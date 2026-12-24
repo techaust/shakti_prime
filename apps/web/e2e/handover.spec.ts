@@ -109,20 +109,6 @@ test.describe('a lead a tele-caller qualifies', () => {
     expect(converter.url()).toBe(customerUrl);
     await context.close();
   });
-
-  test('switches her own presence on her profile', async ({ page }) => {
-    await page.goto('/settings/profile');
-    await expect(page.getByRole('heading', { name: 'Taking new leads', level: 2 })).toBeVisible();
-    const present = page.getByLabel('I am present in Shakti Supreme');
-    await present.check();
-    await expect(page.getByText('You are present in Shakti Supreme.')).toBeVisible();
-    await expect(present).toBeChecked();
-    await expectNoAxeViolations(page);
-    await present.uncheck();
-    await expect(page.getByText('You are away in Shakti Supreme.')).toBeVisible();
-    await page.reload();
-    await expect(page.getByLabel('I am present in Shakti Supreme')).not.toBeChecked();
-  });
 });
 
 test.describe('a qualified lead with no Lead Converter in its company', () => {

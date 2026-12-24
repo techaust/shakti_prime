@@ -61,7 +61,9 @@ test.describe('a visit confirmed for a Field Engineer', () => {
       .filter({ has: engineer.locator(`a[href="${href}"]`) })
       .first();
     await expect(notice.getByRole('link', { name: 'A visit was booked for you' })).toBeVisible();
-    await expect(notice.getByText('Not read yet')).toBeVisible();
+    // New, and whose visit it is.
+    await expect(notice.getByRole('button', { name: /^Mark as read: / })).toBeVisible();
+    await expect(notice).toContainText(`Project ${projectNo}`);
     await expectNoAxeViolations(engineer, { include: '[role="dialog"]' });
     // The notice alone: the centre lists whatever other journeys left. Its time is masked.
     await snap(engineer, 'field-notice-visit', { element: notice, mask: [notice.locator('time')] });

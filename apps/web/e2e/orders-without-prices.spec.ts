@@ -117,7 +117,7 @@ test.describe('as the Inventory Manager', () => {
 
     // The search finds it by its number, from this page.
     await page
-      .getByRole('button', { name: /^Search or go to/ })
+      .getByRole('button', { name: /^Find a / })
       .first()
       .click();
     const palette = page.getByRole('dialog');

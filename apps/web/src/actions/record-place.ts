@@ -35,7 +35,7 @@ export type RecordPlace = ({ found: true } & RecordElsewhere) | ({ found: false 
  * companies with the role and team they hold there, under row security, and only where that role
  * opens the page; so of a record they could not read anywhere it says exactly what it says of one
  * that does not exist, with words made from the address alone. Null for an address that names no
- * record. The sentences are made here, so no page carries them until they are needed.
+ * record, and for a page their role does not open. The sentences are made here, so no page carries them until they are needed.
  */
 export async function findRecordElsewhere(
   rawInput: unknown,
@@ -70,6 +70,8 @@ export async function findRecordElsewhere(
     const nav = await getTranslations('nav');
     const mayList = visibleNav(principal.permissions).some((i) => i.id === asked.list.screen);
     if (owner === undefined) {
+      // The page itself is not theirs to open: a screen that is not there, whatever it asks about.
+      if (!opensRecord(principal.permissions, asked)) return null;
       return {
         found: false,
         title: t(`missing.${asked.kind}`),

@@ -16,7 +16,7 @@ import { ORCHESTRATOR_JOURNEY } from './support/users';
 // approval, recorded through `agents.run.record` with no model. The Project Manager approves the
 // installation's visit, sees it proposed on the board and confirms it there; approves the request
 // for the survey's papers, which J7 queues on the customer's chat; a General Manager approves the
-// alert of the late survey, and the Project Manager finds its notice and marks it Not needed. No
+// alert of the late survey, and the Project Manager finds its notice and says that she is on it. No
 // name or number here is client data.
 
 test.describe.configure({ mode: 'serial' });
@@ -110,7 +110,7 @@ test.describe('as a General Manager', () => {
 test.describe('as the Project Manager told', () => {
   test.use(signedInAs('projectManager'));
 
-  test('finds the late step’s notice and marks it Not needed', async ({ page }) => {
+  test('finds the late step’s notice and says that she is on it', async ({ page }) => {
     const projectNo = ORCHESTRATOR_JOURNEY.project[projectName()];
     // The notice is written by the notify worker after the alert's commit.
     const bell = page.getByRole('button', { name: /^Notifications, (\d+|more than 99) unread$/ });
@@ -125,12 +125,12 @@ test.describe('as the Project Manager told', () => {
       await expect(notice).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
     await expect(notice.getByRole('link', { name: 'A project step is late' })).toBeVisible();
-    const notNeeded = notice.getByRole('group', { name: 'Not needed: tell us why' });
-    await expect(notNeeded).toBeVisible();
+    const question = notice.getByRole('group', { name: 'Is it right that this step is late?' });
+    await expect(question).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await snap(page, 'orchestrator-late-notice', { element: notice });
-    await notNeeded.getByRole('button', { name: 'In hand' }).click();
-    await expect(page.getByText('Marked not needed.')).toBeVisible();
-    await expect(notNeeded).toHaveCount(0);
+    await question.getByRole('button', { name: 'Yes, I am on it' }).click();
+    await expect(page.getByText('Noted: you are on it.')).toBeVisible();
+    await expect(question).toHaveCount(0);
   });
 });

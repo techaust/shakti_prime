@@ -109,7 +109,7 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
 
     // ⌘K finds the quote by its number (RPT-03).
     await page
-      .getByRole('button', { name: /^Search or go to/ })
+      .getByRole('button', { name: /^Find a / })
       .first()
       .click();
     const palette = page.getByRole('dialog');

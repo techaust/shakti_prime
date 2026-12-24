@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -87,6 +87,9 @@ test.describe('the help panel', () => {
   test('prints the role guide through the render worker and opens it', async ({ page }) => {
     await page.goto('/home');
     const panel = await openHelp(page, 'Home');
+    // Her own part of Home, and nothing about another role (F35).
+    await expect(panel.getByText('Your calls due today', { exact: false })).toBeVisible();
+    await expect(panel.getByText(/team's targets|Executive|accounts/)).toHaveCount(0);
     // The guide's file is printed by the render worker (in the app when no queue is set up), then
     // opened at its signed address; the address is fetched here, since a browser without a PDF
     // viewer saves a PDF rather than showing it.
@@ -183,18 +186,48 @@ test.describe('the ? key on Converting', () => {
       }),
     );
     await expect(page.getByRole('dialog', { name: 'Converting' })).toHaveCount(0);
-    await openHelp(page, 'Converting');
+    const panel = await openHelp(page, 'Converting');
+    // The panel does not say to press a key that does something else here (F39).
+    await expect(
+      panel.getByText('Here the ? key shows the list of keys', { exact: false }),
+    ).toBeVisible();
+    await expect(panel.getByText('Press ? on any screen', { exact: false })).toHaveCount(0);
+  });
+});
+
+test.describe('the help with no signal', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('says that it could not be shown, and reads it again', async ({ page }) => {
+    await page.goto('/leads');
+    const lose = (route: Route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback();
+    await page.route('**/leads', lose);
+    const panel = page.getByRole('dialog', { name: 'Help' });
+    await pressUntil(page, '?', () => expect(panel).toBeVisible({ timeout: 1_000 }));
+    const failed = panel.getByRole('alert');
+    await expect(failed).toContainText("We couldn't show the help for this screen");
+    await page.unroute('**/leads', lose);
+    await failed.getByRole('button', { name: 'Try again' }).click();
+    await expect(panel.getByRole('heading', { name: 'What you can do' })).toBeVisible();
+    await expect(failed).toHaveCount(0);
   });
 });
 
 test.describe('a role with no guide', () => {
   test.use(signedInAs('hrAdmin'));
 
-  test('sees the help and the feedback form, and no guide to download', async ({ page }) => {
+  test('sees the help and the feedback form, and is told that there is no guide yet', async ({
+    page,
+  }) => {
     await page.goto('/hr/people');
     const panel = await openHelp(page, 'People');
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toHaveCount(0);
+    await expect(
+      panel.getByText('There is no one-page guide for your role yet.', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
   });
 });
 

@@ -201,10 +201,12 @@ describe('findRecordElsewhere', () => {
     expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);
   });
 
-  it('names a list only to whoever opens it, and nothing for an address of no record', async () => {
-    // HR opens no orders: the words come from the address, and lead to no list.
+  it('names no record of a screen the role does not open, nor for an address of no record', async () => {
+    // HR opens no orders, and a Cold Calling caller no form for a quote: the screen is not there.
     signIn({ 1: 'hr_admin' }, 1);
-    expect(await ask(`/orders/2/${order}`)).toEqual({ ...missingOrder, list: null });
+    expect(await ask(`/orders/2/${order}`)).toBeNull();
+    signIn({ 2: 'tele_caller_cc' }, 2);
+    expect(await ask('/quotes/new', `company=2&lead=${order}`)).toBeNull();
     expect(await ask('/orders')).toBeNull();
     expect(await ask('/orders/2/not-an-id')).toBeNull();
   });

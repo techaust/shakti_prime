@@ -15,60 +15,64 @@ import { seededUsers } from './support/users';
 // another journey running at the same time sees. The sign-in also passes the code screen.
 test.use(signedOut);
 
-test('the profile switches the theme and the higher contrast, and keeps them', async ({ page }) => {
+test('the menu under the name keeps the theme and the contrast, and the page the rest', async ({
+  page,
+}) => {
   const person = seededUsers().profileUsers[projectName()];
   await signInThroughScreens(page, person.email, person.secret);
   await page.goto('/settings/profile');
-  await expect(page.getByRole('heading', { name: 'Your profile', level: 1 })).toBeVisible();
-  const html = page.locator('html');
-  // The choices are radios inside their labels, drawn as one segmented control.
-  const choose = async (name: string) => {
-    await page
-      .locator('label')
-      .filter({ hasText: new RegExp(`^${name}$`) })
-      .click();
-    await expect(page.getByRole('radio', { name })).toBeChecked();
-  };
-
-  const contrast = page.getByRole('switch', { name: 'Stronger contrast' });
-  // A save waits for the server, which a busy machine may take a while to answer.
-  const saved = async () => {
-    await expect(contrast).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
-  };
-  // A retry after a failed attempt starts from the defaults again.
-  if ((await contrast.getAttribute('aria-checked')) === 'true') {
-    await contrast.click();
-    await saved();
-  }
-  await choose('As the device');
+  await expect(page.getByRole('heading', { name: 'Password and devices', level: 1 })).toBeVisible();
+  // Three parts at most, one heading style, and no switch: those are in the person's menu.
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText(
+    'Change your password',
+  );
+  await expect(page.getByRole('main').getByRole('switch')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('radio')).toHaveCount(0);
   await expectNoAxeViolations(page);
   // "Where you are signed in" lists this run's own sign-in: its times are `time` elements, which
   // snap() masks, and its network address changes from run to run.
   const signIns = page.getByRole('region', { name: 'Where you are signed in' });
   await snap(page, 'profile', { mask: [signIns.getByText(/^Network address /)] });
 
-  await choose('Dark');
-  await expect(html).toHaveAttribute('data-theme', /dark/);
-  await choose('Light');
-  await expect(html).toHaveAttribute('data-theme', /light/);
+  const html = page.locator('html');
+  const account = await accountButton(page);
+  const menu = page.getByRole('menu');
+  const contrast = page.getByRole('menuitemcheckbox', { name: /^Stronger contrast/ });
+  const open = async () => {
+    if (!(await menu.isVisible())) await account.click();
+    await expect(menu).toBeVisible();
+  };
+  /** Presses a choice of the menu and waits until the profile keeps it. */
+  const choose = async (press: () => Promise<void>) => {
+    await open();
+    const saved = page.waitForResponse((answer) => answer.request().method() === 'POST');
+    await press();
+    await saved;
+  };
+  const theme = (name: string) => page.getByRole('menuitemradio', { name });
+  // A retry after a failed attempt starts from the defaults again.
+  await open();
+  if ((await contrast.getAttribute('aria-checked')) === 'true') {
+    await choose(() => contrast.click());
+  }
 
-  await contrast.click();
-  await expect(contrast).toHaveAttribute('aria-checked', 'true');
-  // Saved on the profile once the switch is no longer busy.
-  await saved();
+  await choose(() => theme('Dark').click());
+  await expect(html).toHaveAttribute('data-theme', /dark/);
+  await choose(() => theme('Light').click());
+  await expect(html).toHaveAttribute('data-theme', /light/);
+  await choose(() => contrast.click());
+  await expect(html).toHaveAttribute('data-contrast', 'high');
   await page.reload();
-  await expect(contrast).toHaveAttribute('aria-checked', 'true');
+  await expect(html).toHaveAttribute('data-contrast', 'high');
   await expectNoAxeViolations(page);
 
-  // The person's menu draws its items afresh at each opening: it shows the choice made in it before.
-  const account = await accountButton(page);
-  await account.click();
-  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  // The menu draws its items afresh at each opening: it shows the choice made in it before.
+  await choose(() => theme('Dark').click());
   await expect(html).toHaveAttribute('data-theme', /dark/);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  await account.click();
-  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+  await expect(menu).toHaveCount(0);
+  await open();
+  await expect(theme('Dark')).toBeChecked();
   // A sign-out that gets no answer keeps the page, and the theme with it.
   const lose = (route: Route) =>
     route.request().method() === 'POST' ? route.abort() : route.fallback();
@@ -79,16 +83,11 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   ).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', /dark/);
   await page.unroute('**/settings/profile', lose);
-  await account.click();
-  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  // On a phone the menu opened from the sheet, which closes with one more press.
-  if (projectName() === 'phone') await page.keyboard.press('Escape');
+  await open();
+  await expect(theme('Dark')).toBeChecked();
 
   // Back to the defaults, so the next run starts from the same screen.
-  await contrast.click();
-  await expect(contrast).toHaveAttribute('aria-checked', 'false');
-  await saved();
-  await choose('As the device');
+  await choose(() => contrast.click());
+  await expect(html).not.toHaveAttribute('data-contrast', 'high');
+  await choose(() => theme('As the device').click());
 });

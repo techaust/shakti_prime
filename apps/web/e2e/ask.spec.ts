@@ -33,7 +33,7 @@ async function expectSourcesAndFigure(open: Locator): Promise<void> {
 /** Goes to Knowledge through the search box, which goes there without loading the page anew. */
 async function goToKnowledge(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: /^Search or go to/ })
+    .getByRole('button', { name: /^Find a / })
     .first()
     .click();
   await page.getByRole('combobox').fill('Knowledge');

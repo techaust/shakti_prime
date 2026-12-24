@@ -32,8 +32,8 @@ const isPhone = () => projectName() === 'phone';
 
 /** Opens the search box and gives back its dialog. */
 async function openPalette(page: Page) {
-  await (await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())).click();
-  const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+  await (await hydrated(page.getByRole('button', { name: /^Find a / }).first())).click();
+  const palette = page.getByRole('dialog', { name: 'Search', exact: true });
   await expect(palette.getByRole('combobox')).toBeFocused();
   return palette;
 }
@@ -266,7 +266,9 @@ test.describe('the search box, as an Executive', () => {
     // The same with words as long as a village's name can make them.
     const order = orders.first();
     await order.evaluate((item) => {
-      const words = item.querySelectorAll('span')[1];
+      const words = [...item.querySelectorAll('span')].find(
+        (s) => s.textContent.startsWith('Purchase order to') && s.children.length === 0,
+      );
       if (words) words.textContent = 'Purchase order to '.repeat(8);
     });
     expect(await order.evaluate(cut)).toBe(0);
@@ -298,8 +300,9 @@ test.describe('the search box, as an Executive', () => {
       route.request().method() === 'POST' ? route.abort() : route.fallback(),
     );
     await palette.getByRole('combobox').fill('warehouse');
-    const sentence = "We couldn't search just now. Please try again in a minute.";
-    await expect(palette.getByRole('paragraph').filter({ hasText: sentence })).toBeVisible();
+    await expect(palette.getByRole('alert')).toContainText(
+      "We couldn't search for people and records",
+    );
     await expect(palette.getByRole('option', { name: 'Hubs and bins' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -331,14 +334,17 @@ test.describe('the search box says what it finds', () => {
     test('pages only, by name or by an everyday word', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(palette.getByPlaceholder('Type the name of a page')).toBeVisible();
+      await expect(palette.getByPlaceholder('Name of a screen')).toBeVisible();
       await palette.getByRole('combobox').fill('password');
-      await expect(palette.getByRole('option').first()).toContainText('Change password');
+      await expect(palette.getByRole('option').first()).toContainText('Password and devices');
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/settings\/profile#change-password$/);
+      await expect(page).toHaveURL(/\/settings\/profile$/);
       const again = await openPalette(page);
       await again.getByRole('combobox').fill('zzzz');
-      await expect(again.getByText('No page matches that. Try another word for it.')).toBeVisible();
+      await expect(again.getByText('Nothing matches “zzzz”')).toBeVisible();
+      await expect(again.getByText('Try another word for the screen.')).toBeVisible();
+      // HR writes no leads, so the box offers none.
+      await expect(again.getByRole('button', { name: 'Add as a new lead' })).toHaveCount(0);
     });
   });
 
@@ -347,9 +353,7 @@ test.describe('the search box says what it finds', () => {
     test('customers, numbers and pages', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(
-        palette.getByPlaceholder('Type a name, village, phone number or page'),
-      ).toBeVisible();
+      await expect(palette.getByPlaceholder('Name, village, phone or number')).toBeVisible();
     });
   });
 });
@@ -406,7 +410,7 @@ test.describe('changing company', () => {
     const title = `This customer belongs to ${SNAPSHOT_COMPANY.name}`;
     for (const [address, says] of [
       [`/customers/${snapshotDealerId}?company=1`, title],
-      ['/customers/01990000-0000-7000-8000-00000000dead', "We couldn't find this screen"],
+      ['/customers/01990000-0000-7000-8000-00000000dead', "We couldn't find this customer"],
     ] as const) {
       const answer = await holdActions(page);
       await page.goto(address);
@@ -433,10 +437,14 @@ test.describe('changing company', () => {
   }) => {
     await page.goto('/orders/1/01990000-0000-7000-8000-00000000dead');
     await expect(
-      page.getByRole('heading', { name: "We couldn't find this screen", level: 1 }),
+      page.getByRole('heading', { name: "We couldn't find this order", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Orders' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
     await expect(page.getByRole('main')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /^Search or go to/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Find a / }).first()).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -449,8 +457,8 @@ test.describe('a part of the shell that does not load', () => {
     {
       part: 'search',
       says: "Search didn't open.",
-      open: (page: Page) => page.getByRole('button', { name: /^Search or go to/ }).first(),
-      shows: (page: Page) => page.getByRole('dialog', { name: 'Search or go to a page' }),
+      open: (page: Page) => page.getByRole('button', { name: /^Find a / }).first(),
+      shows: (page: Page) => page.getByRole('dialog', { name: 'Search', exact: true }),
       on: 'every width',
     },
     {
@@ -520,7 +528,7 @@ test.describe('a part of the shell that does not load', () => {
 
   test('its message closes, and the next press tries again', async ({ page }) => {
     await page.goto('/leads/new');
-    const search = page.getByRole('button', { name: /^Search or go to/ }).first();
+    const search = page.getByRole('button', { name: /^Find a / }).first();
     await hydrated(search);
     const found = await loseScripts(page);
     await search.click();
@@ -529,7 +537,7 @@ test.describe('a part of the shell that does not load', () => {
     await expect(message).toHaveCount(0);
     await found();
     await search.click();
-    await expect(page.getByRole('dialog', { name: 'Search or go to a page' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Search', exact: true })).toBeVisible();
   });
 });
 
@@ -991,9 +999,9 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await keep(company);
     await expect(company).toContainText('All companies');
 
-    const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
+    const search = await hydrated(page.getByRole('button', { name: /^Find a / }));
     await search.click();
-    const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+    const palette = page.getByRole('dialog', { name: 'Search', exact: true });
     await expect(palette.getByRole('combobox')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
@@ -1154,10 +1162,9 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     const company = page.getByRole('button', { name: /^Showing / });
     // On a wide screen the words give way to the picture before a piece of them shows.
     if (!isPhone()) {
-      await expect(page.getByText('Search or go to', { exact: true }).first()).toHaveCSS(
-        'opacity',
-        '0',
-      );
+      await expect(
+        page.getByText('Find a customer, order or screen', { exact: true }).first(),
+      ).toHaveCSS('opacity', '0');
     }
     await expect(key).toBeHidden();
     // Every icon still drawn on the company button lies inside it.
