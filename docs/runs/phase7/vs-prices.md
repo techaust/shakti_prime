@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the last round is built on the mended helper (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights; every check but the journeys has run |
-| Next step | the journeys on a fresh database, then `report: vs-prices last`; after it the prep with the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | built and reported (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights; the suite's one failure mended and its file passing, the journeys green |
+| Next step | the lead's look; then the prep: `main` taken in, the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -462,6 +462,9 @@ The review of the helper (`fix/fu-read-then-done`) found that a second press can
 
 ### 24-12-2026, seat 9: the last round (lane 961, in the cloud, worktree `vs-prices`)
 
+**First, for the prep:** `main` stands at `23547e136` and holds the helper with its last mends and `feat/vs-kit-rows` with the badge mended. The prep takes both from `main`, and `tooMany` in `pricing/sheet-actions.tsx` can go there.
+**The commands of the orders** (`confirm-order.ts`, `dealer-credit.ts`, `order-shared.ts`) are on `fix/fu-as-read-a`, not on `fix/fu-read-then-done`; none of it is taken in here. This branch moved the lock of a dealer's credit into `order-shared.ts` and takes it in `dealer-credit.ts`, so whichever merges second joins the three files by hand.
+
 **`seen` is built on both sides here, for all six rows of this area:** `pricing.list.approve`, `pricing.list.archive`, `sales.dealer_terms.set`, `catalogue.kit.update`, `catalogue.item.update`, `catalogue.pump_curve.set`, each command with its screen. `fix/fu-read-then-done` leaves these six out. `seen` may be left out for now, as the lead ruled there; who sends none (the item import, the journeys' seed) works as before, and no assistant holds one of these rights.
 
 **The findings**
@@ -527,7 +530,7 @@ The press is refused, nothing is saved, the form or the question stays open with
 | Lint of the whole repository; `format:check`; `copy-lint` | clean; the files changed since linted again |
 | Typecheck of the 12 packages | clean; `contracts`, `domain` and `web` again after the codes, `domain` after the last mend |
 | `pnpm build`, `js-budget` | passes; all 155 pages within their limits, none raised |
-| The journeys | not run yet: they wait for a fresh database |
+| The journeys | **green**, on a fresh database and a new build of the final code, no retries, one project at a time: `price-master`, `catalogue`, `dealer-credit`, `orders`, `orders-without-prices`, `uat`, `leave-guard`, `purchase-orders`: 72 passed in light, 72 in dark, 73 on the phone, the signing in of the people included; the one passed over on the computer is the phone's own. No step failed. **The pictures were written afresh and not compared,** so this says nothing of the baselines; none is in a commit |
 
 **The look** at 1280, 400 and 320 px, in light and dark though not each in all six: the lists, one item, the draft and the list in use, Dealer credit, one dealer, and every notice: the approval with one price and with more than it can show, the withdrawal, an item, a kit, a curve, a dealer's terms.
 
@@ -538,11 +541,10 @@ The press is refused, nothing is saved, the form or the question stays open with
 - **With `feat/vs-kit-rows`:** its own list holds here too, nearly every list on a phone and `/design`.
 
 **For the prep, besides**
-- `main` stands at `50bb35da5` and holds migrations up to 0476; what is taken in here is `63a819c69`, through the helper. So our three (0474 to 0476 here) move after its last one, with later journal times. None of `main`'s 0472 to 0476 touches a function they define.
-- `feat/vs-kit-rows` is held at `786c191b8`. There a badge breaks over two lines on a computer, as the Status of Items and Kits shows; its later commits `86346fe80` and `19c033ca7` mend it and come with that branch, so the desktop pictures are made after it.
+- What is taken in here of `main` is `63a819c69`, through the helper; at `50bb35da5` it held migrations up to 0476. So our three (0474 to 0476 here) move after its last one, with later journal times. None of `main`'s 0472 to 0476 touches a function they define.
+- `feat/vs-kit-rows` is held here at `786c191b8`, where a badge breaks over two lines on a computer, as the Status of Items and Kits shows; its later commits `86346fe80` and `19c033ca7` mend it and come with `main`, so the pictures are made after that.
 - `js-budget.json` still needs the owner's `checks-ok`.
-- **Once `fix/fu-read-then-done` is in at `8c9acf4d9` or later,** `tooMany` in `pricing/sheet-actions.tsx` can go: the hook then remembers itself what the notice could show. What stays is `asked`, the facts the question was opened with, which is now the rule for every question, and `failureSince()`. That branch also holds `feat/vs-kit-rows`, and with it the badge.
-- `fix/fu-read-then-done` goes on after `799e91bde` in files this branch changes too: `sales/confirm-order.ts`, `sales/dealer-credit.ts`, `sales/order-shared.ts` (the lock of a dealer's credit moved there) and the contracts of the orders. Whichever merges second joins them by hand.
+- **With the helper's last mends from `main`,** `tooMany` in `pricing/sheet-actions.tsx` can go: the hook then remembers itself what the notice could show. What stays is `asked`, the facts the question was opened with, which is now the rule for every question, and `failureSince()`.
 
 ## Review
 
