@@ -176,9 +176,7 @@ test.describe('as a tele-caller, her team lead and HR', () => {
       await expect(lead.getByRole('region', { name: 'Photo' })).toHaveCount(0);
       await expectNoAxeViolations(lead);
       await openQueue(lead);
-      await (
-        await hydrated(of(days.waiting).getByRole('button', { name: /^Accept / }))
-      ).click();
+      await (await hydrated(of(days.waiting).getByRole('button', { name: /^Accept / }))).click();
       await lead.getByRole('alertdialog').getByRole('button', { name: 'Accept' }).click();
       await expect(lead.getByText('Accepted. The day now counts with it.')).toBeVisible();
       await expect(of(days.waiting)).toHaveCount(0);

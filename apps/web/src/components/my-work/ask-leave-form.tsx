@@ -19,6 +19,7 @@ import { MonthCalendar, MonthSteps } from '../hr/month-calendar';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useStillShown } from '../screens/use-still-shown';
 import { FormPage } from '../shell/form-page';
 
 const FORM = 'ask-leave';
@@ -55,6 +56,7 @@ export function AskLeaveForm({
   const words = useTranslations('myWork');
   const common = useTranslations('common');
   const router = useRouter();
+  const stillShown = useStillShown();
   const [record, setRecord] = useState(records[0]);
   const [kind, setKind] = useState(record.kinds[0]?.id);
   const [days, setDays] = useState<{ from?: string | undefined; to?: string | undefined }>({});
@@ -120,7 +122,7 @@ export function AskLeaveForm({
       },
       (asked) => {
         toast.success(t('saved', { days: asked.days }));
-        router.push(MY_LEAVE_HREF);
+        if (stillShown()) router.push(MY_LEAVE_HREF);
         router.refresh();
       },
     );

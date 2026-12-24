@@ -175,6 +175,15 @@ describe('a claim that cannot be saved', () => {
     expect([2, 3].map((n) => says(n, ON_FILE))).toEqual([false, false]);
   });
 
+  it('leaves the address of the page alone when the answer comes after it was left', async () => {
+    window.history.replaceState(null, '', '/my-work/claims');
+    await save();
+    await unmount();
+    await create.answer(0, { ok: true, data: saved });
+    await settled();
+    expect(window.location.pathname).toBe('/my-work/claims');
+  });
+
   it('says nothing more once the refused spend is taken off', async () => {
     await save();
     await refuse(0, 'expense_receipt_missing', 'lines.1.receiptFileId');
@@ -320,6 +329,14 @@ describe('a claim that still lacks something', () => {
     await type(`${spend(1)}-amount`, '90');
     expect([1, 2].map((n) => says(n, P.amount))).toEqual([false, true]);
     expect(document.body.textContent).toContain('2 things are missing.');
+  });
+
+  it('gives the one spend left no way to be taken off, and the keyboard goes to Add', async () => {
+    await click(button(en.expenses.removeSpend, at(1)));
+    expect(document.activeElement).toBe(button(en.expenses.removeSpend, at(2)));
+    await click(button(en.expenses.removeSpend, at(2)));
+    expect(document.activeElement?.textContent).toBe(en.expenses.addSpend);
+    expect(button(en.expenses.removeSpend, at(3)).closest('.hidden')).not.toBeNull();
   });
 
   it('is not sent without a spend', async () => {

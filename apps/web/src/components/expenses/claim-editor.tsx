@@ -33,6 +33,7 @@ import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useStillShown } from '../screens/use-still-shown';
 import { FormPage } from '../shell/form-page';
 import {
   claimChanges,
@@ -92,6 +93,7 @@ export function ClaimEditor({
   const words = useTranslations('myWork');
   const sayError = useSayError();
   const router = useRouter();
+  const stillShown = useStillShown();
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);
   const [saved, setSaved] = useState(savedAt);
@@ -254,14 +256,15 @@ export function ClaimEditor({
       setDraft((d) => ({ ...d, known: true }));
       setLastSaved(draft);
       setSaved(claim.updatedAt);
-      if (!draft.known) window.history.replaceState(null, '', myClaimHref(claim.id));
+      if (!draft.known && stillShown())
+        window.history.replaceState(null, '', myClaimHref(claim.id));
       if (!andSubmit) {
         toast.success(t('savedDraft'));
         return;
       }
       submit.run({ id: claim.id, entityId: claim.entityId }, () => {
         toast.success(t('sent'));
-        router.push(MY_CLAIMS_HREF);
+        if (stillShown()) router.push(MY_CLAIMS_HREF);
         router.refresh();
       });
     };
