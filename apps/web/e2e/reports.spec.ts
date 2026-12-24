@@ -231,7 +231,9 @@ test.describe('as the Executive, the reports', () => {
       await expect(list).toHaveRole('list');
       const row = list.getByRole('listitem').last();
       await row.locator('summary').click();
-      await expect(row.getByText(/^(Value of orders from these leads|Margin)$/)).toBeInViewport();
+      const figure = row.getByText(/^(Value of orders from these leads|Margin)$/);
+      await figure.scrollIntoViewIfNeeded();
+      await expect(figure).toBeInViewport({ ratio: 1 });
       await expectNoAxeViolations(page);
     }
     // A report's name beside the kind of its dates while there is room, and over it when not.

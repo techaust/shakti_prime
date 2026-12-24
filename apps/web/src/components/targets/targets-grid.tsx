@@ -225,7 +225,7 @@ export function TargetsGrid({
       width="full"
       // Under the title stand the tabs with a line of their own; once the page is scrolled the
       // header's line parts it from the rows that pass under it.
-      className={scrolled ? undefined : '*:first:form-head:border-b-transparent'}
+      className={scrolled ? '' : '*:first:form-head:border-b-transparent'}
       changes={left}
       save={
         left === 0 ? null : (
