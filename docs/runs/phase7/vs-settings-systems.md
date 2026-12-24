@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-systems` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026 |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026; the fix round on seat 19 (lane 997), Opus 5.6 at high, 24-12-2026 |
 | State | done, 24-12-2026: the screens, the journeys in the three projects and the last checks; `feat/vs-shell` is in as of `c89dabd27`. The full `test:security` after that merge is GitHub's run |
-| Next step | the fix round on seat 19 (lane 997), then seat 16 looks again; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
+| Next step | the fix round's code is done (seat 19, lane 997); its suites, journeys and pictures on a fresh database, then seat 16 looks again; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -440,6 +440,46 @@ One table in the code (`apps/web/src/observability/connections.ts`) says per sys
 - **Many messages turned away** (assumption): three since the last one let in, the owner's own "three in a row"; one stray message from a stranger is a figure, not an alarm. One let in afterwards shows otherwise.
 - **The waiting leads** (finding 1; assumption on the form of it): `crm.source.set` puts the messages of that form back to be read in the transaction that connects it, through a definer that takes only the form's own messages and only for a company of the request. The leads themselves are made by the platform right after, by its own command and rules (one customer per number, consent from the form's question, the caller's turn), since a person's request may not make them and Facebook must be asked for each lead. The page waits for that and says how many came in, how many still wait, and why. A second press, or the same press repeated, reads nothing twice.
 - **The assistants** (findings 5 and 8): the server says for each company one of: works, stopped (which switch, by whom, when), spent for today, its service does not answer, no limit set. "Does not answer" is the last five runs there all without the service, the owner's alert's own number (assumption).
+
+### 24-12-2026, seat 19, lane 997 (cloud worktree): the fix round
+
+Findings 1 to 14 are mended; 15 stays as it is, as the lead said. The table above is the code (`PROOFS` in `observability/connections.ts`), and its test has a line for every rule of it and refuses a rule without one. `main` with the shared rows (#490) is in by one merge commit, `722a82576`; this slice's two migrations moved to 0477 and 0478 and redefine nothing that `main`'s 0472 to 0476 touch. No path of `EVAL_PATHS` changed, no package, no limit of `js-budget.json` raised.
+
+**Seen before the change:** the old verdict, run through the new table's 119 lines, gave the wrong answer on 63. Every line of 2, 3, 4, 6, 9 and 10 below is among the lines of that table.
+
+| # | What changed, and where | Test |
+|---|---|---|
+| 1 | Connecting a form, or saving what it lacked, puts the messages that waited for it back in the same transaction (`crm.source.set`, `app.ingest_source_release`); the platform reads them at once (`webhooks/read-waiting.ts`), and the page says how many came in, how many wait and why (`app.ingest_source_outcomes`, `lead-sources-screen.tsx`). Only that form's messages, only for a company of the act; a second press reads nothing twice | domain `lead-ingest.test.ts` (5 new), db `lead-ingest.test.ts` (3), web `tests/lead-ingest.test.ts`, `read-waiting.test.ts` (3); the journey "the leads that waited for a form come in as it is connected". The definers are new, so none could pass before |
+| 2 | Updates that waited an hour need a person; no round for 15 minutes, or a round that sent nothing, cannot be told | the lines of `updates` |
+| 3 | Tally closed is said on both pages, with since when (`tally_connector_companies.unreachable_since`, kept by a trigger): quiet for a day, then a task; never green, never "Up to date" | the lines of `tally`; `tally-standing.test.ts` (3); domain `tally.test.ts` |
+| 4 | Three turned away with none let in since need a person; a server without the setting is "Not set up", in words, and left out of the count | the lines of each system; `page.test.tsx` |
+| 5 | The settings read says for each company how the assistant stands there (`companies`, in place of `companiesWithCap`). Who stopped it and when is written by the database (`agent_configs.stopped_at`, `stopped_by`), which no writer can set. A limit of ₹0 is no limit to work in | `agent-inbox.test.ts` (5 new), `screens/assistants.test.ts`, db `agents.test.ts` |
+| 6 | Failures are counted by cause in the database, whatever their age and however many are newer (`app.webhook_health`); leads are counted, not messages | db `webhooks.test.ts`, `lead-ingest.test.ts` |
+| 7 | A sentence each for a form not connected, its questions, and Facebook's access; "in the last 24 hours" stands only where it is so | `page.test.tsx` and the lines of the forms |
+| 8 | "Stopped for today", "The AI service does not answer" (the last five runs all without it) and no green while the service has no key, on both pages | `agent-inbox.test.ts`, `screens/assistants.test.ts` |
+| 9 | "Stopped by a person", since when, with the day's spend, on the row of Talk to Shakti; not a task | `page.test.tsx`, a line of `voice` |
+| 10 | Records set aside, a computer that never answered (linked or not) and one that reads no company are tasks; a late one cannot be told | the lines of `tally`; `tally.test.ts` |
+| 11 | The trail names the office computer in every act on one, and says "Stopped at" for a stop | `tally.test.ts` |
+| 12 | Since when stands on every line whose read has it, and says of what it is the time | `page.test.tsx` |
+| 13 | At 200 % text no page of the area moves sideways, at 1280 and 400: the state wraps, and hidden words in a table's cells slide with it (`datagrid-box` is `relative`; they were what widened the details page) | measured in Chromium on 7 pages: 190 px, 24 px and 56 px before, 0 after |
+| 14 | At 320 px the activity filters wrap (`wraps` of `ListFilters`) and the three tabs of an assistant are in sight. On a phone a thing to do has its button under its words at full width, always (`TodoItem`) | seen at 400 and 320 px |
+
+The heading after a list on the details page stands further from the list than from what it heads (`connection-details`, `whatsapp-health`, `webhooks-health`).
+
+**Checks**
+- After the merge: typecheck of `contracts`, `db`, `ui`, `domain`, `web` clean; lint of their folders clean (no FATAL); unit tests `contracts` 383, `db` 249, `ui` 272, `domain` 4,490, `tokens` 218, `copy-lint` 20, `web` 3,815 passed and 1 skipped; copy lint and `format:check` clean; `pnpm build` and `js-budget` pass (138 pages; `/settings/lead-sources` 189.1 of 190); `db:generate` finds nothing to write; `db:docs` run. The link check names one bad link, in `fu-label-files.md`, which is `main`'s.
+- **Before the merge only**, since my database holds the old numbers of the migrations: the Postgres files touched (web 15; domain `lead-ingest` 32 and nine others; db seven security files and `phase5-isolation`), each passing after its lists were completed. They have not run on the merged branch.
+- Journeys, pictures neither compared nor written. Before the merge, on a fresh seed, `lead-sources`, `integrations`, `agents`, `tally` and `assistants` in desktop light and phone: 69 passed, 7 skipped, 2 failed (one journey, in both projects, waiting in vain for leads of earlier runs to go; mended since). After it, on the build of the merged code and the same used database **without a new seed**, those less `agents` and with `everything-working`, `tally-releases` and `tally-read-again` in all three projects: 82 passed, 16 skipped, 1 not run, 5 failed. The five are three journeys that each use up a seeded row (Send again, the held Tally check, an assistant stopped and started), which an earlier run had taken; the same three passed on the fresh seed before the merge. **They have to be seen green on a fresh database.** Changed or new: `lead-sources`, `everything-working`, `integrations`
+- `EXPLAIN (ANALYZE)` on 400,000 runs and 200,000 messages: the assistants' settings with how each stands 69.8 ms (its own statement 3.2 ms, on `agent_runs_agent_day_idx`); messages by cause 57.0 ms; 1,000 waiting messages put back 65.5 ms and counted 9.4 ms.
+
+**Pictures**, to be made in the Linux image. New: `everything-working`, `assistant-settings`, `tally-computer-key`, `tally-computer-card`. Changed: `admin-agents`, `agent-runs`, `agent-run-trace`, `agent-inbox`, `integration-health`, `lead-sources`, `tally-checks-empty`, `tally-check-confirm`, `tally-release-form`, `tally-read-again-row`, `tally-read-again-dialog`, `activity-log`, and `design-parts` on the phone (the button of a thing to do). Gone: `sizing-report-spend`, `concierge-spend`, `copilot-spend`, `tally-connector-card`, `tally-connector-key`.
+
+**Assumed, lead to confirm:** the limits in `LIMITS` (three turned away; quiet for 3 days, or 14 for forms and talks; Tally closed for a day; a round in 15 minutes; an update an hour old); five runs without the service count as down; mail and files are named as outside the answer; the page waits at most 8 seconds for the leads that waited, and the rest come in by themselves.
+
+**For the lead**
+- `js-budget.json` still needs the owner's `checks-ok`.
+- Outside the brief's files: `components/shell/list-filters.tsx` (`wraps`), and in the kit `todo-list.tsx` and `datagrid-box`; `components/lead-sources` for finding 1, which `vs-settings-work` also holds.
+- **Not done:** a phone or a screen reader in the hand; Facebook's own answers, which only a real Page gives.
 
 ## Review
 
