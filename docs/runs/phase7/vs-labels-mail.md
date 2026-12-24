@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high; the rest on seat 5 (lane 752), Opus 5.6 at high; the review on seat 18 (lane 772) and its fixes on seat 19 (lane 796), Opus 5.6 at high |
-| State | built, reviewed and fixed; ready for the pictures |
-| Next step | the lead makes the Linux pictures of the four specs on fresh databases and runs the db, domain and web suites once on one (report of lane 796). When `vs-public` is on `main`, one journey gains two lines (report of lane 752) |
+| State | built, reviewed and fixed, its Linux pictures made and the three suites passed with #475 in; ready for the lead |
+| Next step | the lead's integration; the migration is renumbered after `main`'s last. When `vs-public` is on `main`, one journey gains two lines (report of lane 752) |
 
 ## Brief
 **This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
@@ -344,6 +344,27 @@ Change your password now, and tell your manager today.
 **Not run:** the db, domain and web suites on the tree with #475. The slot's database already holds this slice's migration, which is newer than #475's three, and the migrator skips older ones; it takes a fresh database. Also not run: the dark and phone projects, the bin journeys of `labels.spec.ts` (the suites had filled the database), a real printer, a real mail program, paper.
 
 **Skills loaded:** none; the brief names none.
+
+### 24-12-2026, seat 19 (lane 796): the pictures and the suites
+
+Run by the seat's own session on the tree of `2497bd147`, which holds #475. After it only the pictures and this file changed.
+
+**Pictures,** `labels`, `print`, `mail` and `admin.spec.ts` in the Linux image, each project on a fresh database of its own, first with `--update-snapshots=changed`, then compared again on another fresh one:
+
+| Project | Made | Compared again |
+|---|---|---|
+| desktop-light | 77 passed | 77 passed |
+| desktop-dark | 30 passed, 47 skipped | 30 passed, 47 skipped |
+| phone | 30 passed, 47 skipped | 30 passed, 47 skipped |
+
+- The skipped are the paper and letter specs, which are drawn in light alone.
+- **11 files, each opened** (`6e88b3460`). Changed: `print-label-serial`, `print-label-bin` and `print-label-package`, the new layout in pure black. New: `mail-invitation`, `mail-invitation-four-companies`, `mail-wrong-password` and `mail-purchase-order`, each at 640 and 400. Nothing is cut in any of them.
+- `design` of `admin.spec.ts` did not change, though the list above expected it to.
+- On the package's label the customer's name breaks after its first word ("Ramesh", then "Kumar Meena"). It reads well.
+
+**Security suites** on `6e88b3460`, each on a fresh database of its own, as CI has it: db 3,898 passed in 120 files; domain 3,304 passed in 202; web 859 passed and 3 skipped in 77. None failed.
+
+**Not run:** the journeys of the other specs, any real printer, paper or mail program. No email was sent.
 
 ## Review
 
