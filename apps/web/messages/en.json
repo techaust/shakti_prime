@@ -5690,6 +5690,16 @@
       "submit": "Undo the import",
       "keep": "Keep what was added",
       "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
+    },
+    "waits": {
+      "no": {
+        "title": "You can look at this import, but not change it",
+        "detail": "Ask somebody who brings in files of this kind to finish it."
+      },
+      "choose_all": {
+        "title": "Choose All companies to change this import",
+        "detail": "This list is shared by every company, so it changes only with all of them chosen at the top of the page."
+      }
     }
   },
   "customers": {

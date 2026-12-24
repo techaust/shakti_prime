@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { rowParts, screenKind } from '../../screens/import-wizard';
-import { CheckStep } from './check-step';
+import { CheckStep, WaitingStep } from './check-step';
 import { AddedStep, DiscardedStep, LeftStep, StoppedStep, TakenBackStep } from './end-step';
 import type { JobMoreItem } from './job-more';
 import { MatchStep } from './match-step';
@@ -116,7 +116,7 @@ const draw = (page: ReactElement) =>
 
 function plain(over: Partial<ImportJobDto> = {}) {
   const one = { ...job, ...over };
-  return { job: one, kind: screenKind(one.kind), company: 'Shakti Supreme' };
+  return { job: one, kind: screenKind(one.kind), company: 'Shakti Supreme', may: 'yes' as const };
 }
 
 function step(over: Partial<ImportJobDto> = {}, rows: ImportRowDto[] = wrong) {
@@ -229,6 +229,22 @@ describe('the check', () => {
     );
     expect(clean).not.toContain(check.correctRows);
     expect(clean).not.toContain('more:correct');
+  });
+
+  it('shows who may only look the rows, with the reason and nothing to press', () => {
+    for (const may of ['no', 'choose_all'] as const) {
+      const looked = draw(
+        <CheckStep {...step()} may={may} reconciliation={counts} view="attention" />,
+      );
+      expect(looked).toContain(en.imports.waits[may].title);
+      expect(looked).toContain('href="/imports"');
+      expect(looked).not.toContain('Add 2 vendors');
+      expect(looked).not.toContain('?step=columns');
+      const waiting = draw(<WaitingStep {...plain({ state: 'uploaded' })} may={may} />);
+      expect(waiting).toContain(en.imports.waits[may].detail);
+      expect(waiting).not.toContain(en.imports.more);
+    }
+    expect(page).not.toContain(en.imports.waits.no.title);
   });
 
   it('adds nothing where no row is ready, and leads to the file again', () => {

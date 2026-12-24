@@ -24,7 +24,14 @@ import { saveFile } from '../screens/save-file';
 import { Page } from '../shell/page';
 import { Progress } from './adding-step';
 import { hasCorrections, useCorrectionsDownload } from './download-corrections';
-import { ImportSteps, IMPORTS_PATH, PrivacyNotes, useJobLine, type StepProps } from './job-frame';
+import {
+  ImportSteps,
+  IMPORTS_PATH,
+  LookOnly,
+  PrivacyNotes,
+  useJobLine,
+  type StepProps,
+} from './job-frame';
 import { JobMore, UndoQuestion, type JobMoreItem } from './job-more';
 import { RowList, RowTabs } from './row-parts';
 
@@ -57,7 +64,7 @@ export function DiscardedStep({ job, company }: StepProps) {
 }
 
 /** An import left unfinished until its rows were cleared: only a new one can add them. */
-export function LeftStep({ job, kind, company }: StepProps) {
+export function LeftStep({ job, kind, company, may }: StepProps) {
   const t = useTranslations('imports');
   const line = useJobLine();
   return (
@@ -71,7 +78,7 @@ export function LeftStep({ job, kind, company }: StepProps) {
           <Link href={`/imports/new?kind=${kind}`}>{t('privacy.uploadAgain')}</Link>
         </Button>
       }
-      more={<JobMore job={job} kind={kind} items={['discard']} />}
+      more={<JobMore job={job} kind={kind} may={may} items={['discard']} />}
     >
       <p className="max-w-form">{t('privacy.purgedIntro')}</p>
       <PrivacyNotes job={job} />
@@ -160,7 +167,7 @@ function EndFigure({ label, count, note }: { label: string; count: number; note:
 
 /** Step four when every ready row is in: what was new, what was there already and what stayed out. */
 export function AddedStep(props: EndProps & { seeAdded: Route | undefined }) {
-  const { job, kind, company, reconciliation, seeAdded } = props;
+  const { job, kind, company, may, reconciliation, seeAdded } = props;
   const t = useTranslations('imports.done');
   const imports = useTranslations('imports');
   const line = useJobLine();
@@ -187,7 +194,7 @@ export function AddedStep(props: EndProps & { seeAdded: Route | undefined }) {
         )
       }
       {...(seeAdded === undefined ? {} : { secondary: <NewImport /> })}
-      more={<JobMore job={job} kind={kind} items={[...downloads.items, 'undo']} />}
+      more={<JobMore job={job} kind={kind} may={may} items={[...downloads.items, 'undo']} />}
     >
       <ImportSteps state="committed" />
       <FailureMessage failure={downloads.failure} />
@@ -223,7 +230,7 @@ export function AddedStep(props: EndProps & { seeAdded: Route | undefined }) {
 
 /** An import whose rows were taken back: what left the list again, and what stays changed. */
 export function TakenBackStep(props: EndProps) {
-  const { job, kind, company, reconciliation } = props;
+  const { job, kind, company, may, reconciliation } = props;
   const t = useTranslations('imports.done');
   const imports = useTranslations('imports');
   const line = useJobLine();
@@ -235,7 +242,7 @@ export function TakenBackStep(props: EndProps) {
       back={{ href: IMPORTS_PATH, label: imports('back') }}
       width="detail"
       primary={<NewImport main />}
-      more={<JobMore job={job} kind={kind} items={downloads.items} />}
+      more={<JobMore job={job} kind={kind} may={may} items={downloads.items} />}
     >
       <p className="max-w-form">{t('rolledBackIntro', { kind })}</p>
       <Figures>
@@ -260,7 +267,7 @@ export function TakenBackStep(props: EndProps) {
 
 /** Adding stopped at a row: how far it came, where to look, and the undo that starts it over. */
 export function StoppedStep({ batchSize, ...props }: EndProps & { batchSize: number }) {
-  const { job, kind, company } = props;
+  const { job, kind, company, may } = props;
   const t = useTranslations('imports');
   const line = useJobLine();
   const downloads = useDownloads(props);
@@ -275,19 +282,22 @@ export function StoppedStep({ batchSize, ...props }: EndProps & { batchSize: num
       back={{ href: IMPORTS_PATH, label: t('back') }}
       width="detail"
       primary={
-        <Button
-          ref={button}
-          variant="danger"
-          onClick={() => {
-            setUndoing(true);
-          }}
-        >
-          {t('done.rollback')}
-        </Button>
+        may !== 'yes' ? undefined : (
+          <Button
+            ref={button}
+            variant="danger"
+            onClick={() => {
+              setUndoing(true);
+            }}
+          >
+            {t('done.rollback')}
+          </Button>
+        )
       }
-      more={<JobMore job={job} kind={kind} items={downloads.items} />}
+      more={<JobMore job={job} kind={kind} may={may} items={downloads.items} />}
     >
       <ImportSteps state="failed" />
+      <LookOnly may={may} />
       <NoticeBand
         tone="failed"
         title={t('failed.intro', {

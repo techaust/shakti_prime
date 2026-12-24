@@ -57,7 +57,7 @@ export function Progress({ job }: { job: ImportJobDto }) {
  * added or stops. When nothing moves for longer than a batch takes, the person may carry on,
  * which starts the worker again without changing anything else.
  */
-export function AddingStep({ job, kind, company }: StepProps) {
+export function AddingStep({ job, kind, company, may }: StepProps) {
   const t = useTranslations('imports.progress');
   const imports = useTranslations('imports');
   const line = useJobLine();
@@ -115,7 +115,7 @@ export function AddingStep({ job, kind, company }: StepProps) {
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: imports('back') }}
       width="detail"
-      {...(stalled
+      {...(stalled && may === 'yes'
         ? {
             primary: (
               <Button
@@ -155,7 +155,9 @@ export function AddingStep({ job, kind, company }: StepProps) {
           }
         />
       )}
-      {stalled ? <NoticeBand tone="plain" title={t('stalled')} detail={t('stalledNote')} /> : null}
+      {stalled && may === 'yes' ? (
+        <NoticeBand tone="plain" title={t('stalled')} detail={t('stalledNote')} />
+      ) : null}
       <Progress job={current} />
       <p className="text-text-muted">{t('intro')}</p>
       <PrivacyNotes job={job} />

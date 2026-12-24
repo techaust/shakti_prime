@@ -28,6 +28,7 @@ import {
   LEAD_IMPORT_FIELDS,
   limitsInWords,
   mappingProblems,
+  mayChange,
   ROW_NAMING,
   ROW_VIEWS,
   rowFilterOf,
@@ -526,5 +527,24 @@ describe('the upload form', () => {
     expect(fileSize(10)).toEqual({ unit: 'kb', value: '1' });
     expect(fileSize(2048)).toEqual({ unit: 'kb', value: '2' });
     expect(fileSize(3.5 * 1024 * 1024)).toEqual({ unit: 'mb', value: '3.5' });
+  });
+});
+
+describe('who may change an import', () => {
+  const nobody = () => false;
+  const everything = () => true;
+
+  it('is who may bring in its kind', () => {
+    expect(mayChange('vendors', ['leads', 'vendors'], nobody)).toBe('yes');
+    expect(mayChange('vendors', ['leads'], everything)).toBe('no');
+  });
+
+  it('asks for every company on the lists they share, of who would then be allowed', () => {
+    expect(mayChange('items', ['leads'], (key) => key === 'catalogue.write')).toBe('choose_all');
+    expect(mayChange('items', ['leads'], nobody)).toBe('no');
+    expect(
+      mayChange('pin_codes', [], (key, scope) => key === 'imports.write' && scope === 'all'),
+    ).toBe('choose_all');
+    expect(mayChange('pin_codes', [], (_, scope) => scope !== 'all')).toBe('no');
   });
 });

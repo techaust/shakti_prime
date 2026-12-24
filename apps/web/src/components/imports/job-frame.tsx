@@ -2,6 +2,7 @@
 
 import type { ImplementedImportKind, ImportJobDto } from '@shakti/contracts';
 import { StepLine, type Step } from '@shakti/ui/step-line';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -13,6 +14,7 @@ import {
   isForEveryCompany,
   stepStatus,
   type ImportStepState,
+  type MayChange,
 } from '../../screens/import-wizard';
 
 /** The address of the list, where every step leads back to. */
@@ -126,4 +128,13 @@ export interface StepProps {
   kind: ImplementedImportKind;
   /** The company the import belongs to. */
   company: string;
+  /** Whether the person may change this import, or why not. */
+  may: MayChange;
+}
+
+/** Why an import can only be looked at, in the place of the buttons; nothing for who may change it. */
+export function LookOnly({ may }: Pick<StepProps, 'may'>) {
+  const t = useTranslations('imports.waits');
+  if (may === 'yes') return null;
+  return <NoticeBand tone="plain" title={t(`${may}.title`)} detail={t(`${may}.detail`)} />;
 }

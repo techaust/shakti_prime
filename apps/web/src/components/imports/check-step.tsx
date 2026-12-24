@@ -18,6 +18,7 @@ import { hasCorrections, useCorrectionsDownload } from './download-corrections';
 import {
   ImportSteps,
   IMPORTS_PATH,
+  LookOnly,
   PrivacyNotes,
   useJobLine,
   useReadAgain,
@@ -27,7 +28,7 @@ import { JobMore } from './job-more';
 import { RowList, RowTabs } from './row-parts';
 
 /** The columns are matched but the rows were not checked, as when checking them failed. */
-export function CheckRowsStep({ job, kind, company }: StepProps) {
+export function CheckRowsStep({ job, kind, company, may }: StepProps) {
   const t = useTranslations('imports');
   const line = useJobLine();
   const { run, pending, failure } = useCommand(previewImportJob);
@@ -52,6 +53,7 @@ export function CheckRowsStep({ job, kind, company }: StepProps) {
         <JobMore
           job={job}
           kind={kind}
+          may={may}
           items={[
             { id: 'remap', label: t('check.remap'), href: `${jobHref(job)}?step=columns` },
             'discard',
@@ -67,6 +69,24 @@ export function CheckRowsStep({ job, kind, company }: StepProps) {
   );
 }
 
+/** An import before its rows are checked, for a person who may only look at it. */
+export function WaitingStep({ job, kind, company, may }: StepProps) {
+  const t = useTranslations('imports');
+  const line = useJobLine();
+  return (
+    <Page
+      title={t('check.title', { kind })}
+      description={t('check.nothingYet', { about: line(job, company) })}
+      back={{ href: IMPORTS_PATH, label: t('back') }}
+      width="detail"
+    >
+      <ImportSteps state={job.state} />
+      <LookOnly may={may} />
+      <PrivacyNotes job={job} />
+    </Page>
+  );
+}
+
 /**
  * Step three: every row of the file by what has to happen with it. The rows that need a person
  * come first, and the button says how many rows it adds; the question behind it says what stays
@@ -76,6 +96,7 @@ export function CheckStep({
   job,
   kind,
   company,
+  may,
   reconciliation,
   view,
   rows,
@@ -97,10 +118,14 @@ export function CheckStep({
     <Page
       title={t('check.title', { kind })}
       description={t('check.nothingYet', { about: line(job, company) })}
-      back={{ href: `${jobHref(job)}?step=columns`, label: t('steps.map') }}
+      back={
+        may === 'yes'
+          ? { href: `${jobHref(job)}?step=columns`, label: t('steps.map') }
+          : { href: IMPORTS_PATH, label: t('back') }
+      }
       width="detail"
       primary={
-        none ? (
+        may !== 'yes' ? undefined : none ? (
           <Button asChild>
             <Link href={`/imports/new?kind=${kind}`}>{t('privacy.uploadAgain')}</Link>
           </Button>
@@ -119,8 +144,11 @@ export function CheckStep({
         <JobMore
           job={job}
           kind={kind}
+          may={may}
           items={[
-            { id: 'remap', label: t('check.remap'), href: `${jobHref(job)}?step=columns` },
+            ...(may === 'yes'
+              ? [{ id: 'remap', label: t('check.remap'), href: `${jobHref(job)}?step=columns` }]
+              : []),
             ...(correctable
               ? [{ id: 'correct', label: t('check.correctRows'), onSelect: corrections.save }]
               : []),
@@ -130,6 +158,7 @@ export function CheckStep({
       }
     >
       <ImportSteps state="previewed" />
+      <LookOnly may={may} />
       {none ? (
         <NoticeBand tone="failed" title={t('check.none')} detail={t('check.noneNote')} />
       ) : null}

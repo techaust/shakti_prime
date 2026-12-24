@@ -5,7 +5,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { listImportJobs, readImportTabs } from '../../../actions/imports';
+import { listImportJobs, listImportKinds, readImportTabs } from '../../../actions/imports';
 import { ImportList } from '../../../components/imports/import-list';
 import { MoreRows, ReadAgain } from '../../../components/procurement/list-parts';
 import { ListFilters } from '../../../components/shell/list-filters';
@@ -52,10 +52,11 @@ export default async function ImportsPage({
   const steps = stepsAsked(query.show);
   const creators: Record<string, string> = {};
 
-  const [t, imports, tabs, list] = await Promise.all([
+  const [t, imports, tabs, kinds, list] = await Promise.all([
     getTranslations('buying.imports'),
     getTranslations('imports'),
     readImportTabs(),
+    listImportKinds(),
     readSteps(steps, async (page) => {
       const answer = await listImportJobs({
         stage,
@@ -129,6 +130,7 @@ export default async function ImportsPage({
           companies={companyNames(access)}
           showCompany={principal.entityIds.length > 1}
           me={principal.id}
+          mayGoOn={kinds.ok ? kinds.data : []}
         />
       ) : null}
       {list.ok && list.data.nextCursor !== null ? (

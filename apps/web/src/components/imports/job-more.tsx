@@ -18,13 +18,14 @@ export type JobMoreItem = MoreItem | 'discard' | 'undo';
 
 /**
  * What else can be done with an import. Throwing it away, before anything is added, and undoing
- * it, after, each ask first and say what goes and what stays.
+ * it, after, each ask first and say what goes and what stays; only who may change it has them.
  */
 export function JobMore({
   job,
   kind,
-  items,
-}: Pick<StepProps, 'job' | 'kind'> & { items: readonly JobMoreItem[] }) {
+  may,
+  items: all,
+}: Pick<StepProps, 'job' | 'kind' | 'may'> & { items: readonly JobMoreItem[] }) {
   const t = useTranslations('imports');
   const shell = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
@@ -32,6 +33,8 @@ export function JobMore({
   const close = () => {
     setAsking(undefined);
   };
+  const items = may === 'yes' ? all : all.filter((item) => item !== 'discard' && item !== 'undo');
+  if (items.length === 0) return null;
   const props = { job, kind, onClose: close, returnFocusTo: () => [button.current] };
   return (
     <>

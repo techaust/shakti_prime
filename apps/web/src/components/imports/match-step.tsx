@@ -250,7 +250,7 @@ export function MatchStep({
               </Button>
             ),
           })}
-      more={<JobMore job={job} kind={kind} items={['discard']} />}
+      more={<JobMore job={job} kind={kind} may="yes" items={['discard']} />}
     >
       <ImportSteps state="uploaded" />
       <form id={FORM} onSubmit={submit} className="flex min-w-0 flex-col gap-6" noValidate>

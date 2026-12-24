@@ -19,6 +19,8 @@ import type {
   VendorNamesakeDto,
   OpeningStockImportField,
   InstalledBaseImportField,
+  PermissionKey,
+  Scope,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 
@@ -154,6 +156,25 @@ export const IMPORT_FIELDS_BY_KIND: Record<ImplementedImportKind, readonly Impor
  * vendors, the catalogue and the PIN codes. The import itself still belongs to one.
  */
 const SHARED_KINDS: readonly ImportKind[] = ['vendors', 'items', 'pin_codes'];
+
+/** Whether a person may change an import, or why not: other rights, or every company at the top. */
+export type MayChange = 'yes' | 'choose_all' | 'no';
+
+/**
+ * What the person may do with an import of this kind. `allowed` are the kinds they may bring in
+ * with the companies at the top (`listImportKinds()`); the shared lists need all of them chosen.
+ */
+export function mayChange(
+  kind: ImplementedImportKind,
+  allowed: readonly ImplementedImportKind[],
+  can: (key: PermissionKey, scope: Scope) => boolean,
+): MayChange {
+  if (allowed.includes(kind)) return 'yes';
+  const withAll =
+    (kind === 'pin_codes' && can('imports.write', 'all')) ||
+    (kind === 'items' && can('catalogue.write', 'entity'));
+  return withAll ? 'choose_all' : 'no';
+}
 
 /** Whether an import of this kind fills one list for every company. */
 export function isForEveryCompany(kind: ImportKind): boolean {

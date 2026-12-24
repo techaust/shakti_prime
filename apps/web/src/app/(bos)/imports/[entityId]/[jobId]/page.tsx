@@ -13,12 +13,17 @@ import { leadFormOptions } from '../../../../../actions/crm';
 import {
   getImportJob,
   getImportReconciliation,
+  listImportKinds,
   listImportRows,
   listImportTemplates,
 } from '../../../../../actions/imports';
 import type { ActionResult } from '../../../../../actions/result';
 import { AddingStep } from '../../../../../components/imports/adding-step';
-import { CheckRowsStep, CheckStep } from '../../../../../components/imports/check-step';
+import {
+  CheckRowsStep,
+  CheckStep,
+  WaitingStep,
+} from '../../../../../components/imports/check-step';
 import {
   AddedStep,
   DiscardedStep,
@@ -34,6 +39,7 @@ import { companyNames, screenAccess, screenTitle } from '../../../../../screens/
 import { addressValue } from '../../../../../screens/buying-list';
 import { addedScreen } from '../../../../../screens/import-added';
 import {
+  mayChange,
   rowFilterOf,
   rowParts,
   screenKind,
@@ -71,12 +77,18 @@ export default async function ImportJobPage({
   if (!Number.isInteger(entityId) || entityId < 1 || entityId > 32_767 || !UUID.test(jobId)) {
     notFound();
   }
-  const found = await getImportJob({ entityId, jobId });
+  const [found, kinds] = await Promise.all([getImportJob({ entityId, jobId }), listImportKinds()]);
   if (!found.ok) {
     const failure = firstFailure(found);
     // Another company's job, or one that never existed, reads the same (docs/07-security.md §3).
-    const missing = ['not_found', 'forbidden', 'validation_failed'].includes(found.error);
+    const missing = ['import_job_missing', 'not_found', 'forbidden', 'validation_failed'].includes(
+      found.error,
+    );
     return missing || failure === undefined ? <MissingImport /> : <Unread failure={failure} />;
+  }
+  if (!kinds.ok) {
+    const failure = firstFailure(kinds);
+    return failure === undefined ? <MissingImport /> : <Unread failure={failure} />;
   }
   const job = found.data;
   const kind = screenKind(job.kind);
@@ -86,12 +98,18 @@ export default async function ImportJobPage({
     job,
     kind,
     company: companyNames(access)[job.entityId] ?? '',
+    may: mayChange(kind, kinds.data, can),
   };
   const { key, ...props } = step;
 
   if (job.state === 'uploaded' || job.state === 'mapped' || job.state === 'previewed') {
     if (job.purgedAt !== null) return <LeftStep key={key} {...props} />;
-    if (job.state === 'uploaded' || addressValue(query.step) === 'columns') {
+    if (props.may !== 'yes' && job.state !== 'previewed') {
+      return <WaitingStep key={key} {...props} />;
+    }
+    // Only who may change the matching goes back to it.
+    const rematch = props.may === 'yes' && addressValue(query.step) === 'columns';
+    if (job.state === 'uploaded' || rematch) {
       const [templates, top, options] = await Promise.all([
         listImportTemplates({ entityId, kind: job.kind }),
         listImportRows({ entityId, jobId, limit: 1 }),

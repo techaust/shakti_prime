@@ -1,4 +1,4 @@
-import type { ImportJobDto, ImportJobStage } from '@shakti/contracts';
+import type { ImplementedImportKind, ImportJobDto, ImportJobStage } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
@@ -22,6 +22,7 @@ export async function ImportList({
   companies,
   showCompany,
   me,
+  mayGoOn,
 }: {
   jobs: readonly ImportJobDto[];
   stage: ImportJobStage;
@@ -31,6 +32,8 @@ export async function ImportList({
   showCompany: boolean;
   /** The person reading, whose own files say so. */
   me: string;
+  /** The kinds the person may bring in, whose rows have the button. */
+  mayGoOn: readonly ImplementedImportKind[];
 }) {
   const [t, imports] = await Promise.all([
     getTranslations('buying.imports'),
@@ -108,13 +111,14 @@ export async function ImportList({
         ? {
             actions: {
               label: t('columns.actions'),
-              cell: (job: ImportJobDto) => (
-                <Button asChild variant="secondary" size="sm">
-                  <Link href={jobHref(job)} aria-label={t('goOnOf', { file: job.file.name })}>
-                    {t('goOn')}
-                  </Link>
-                </Button>
-              ),
+              cell: (job: ImportJobDto) =>
+                mayGoOn.includes(screenKind(job.kind)) ? (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link href={jobHref(job)} aria-label={t('goOnOf', { file: job.file.name })}>
+                      {t('goOn')}
+                    </Link>
+                  </Button>
+                ) : null,
             },
           }
         : {})}
