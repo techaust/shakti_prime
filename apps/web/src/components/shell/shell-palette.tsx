@@ -32,6 +32,7 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
+import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
 
@@ -182,7 +183,9 @@ export function ShellPalette({
       id: entry.id,
       icon: iconOf(entry, iconSprite),
       onSelect: () => {
-        router.push(entry.href);
+        leavePage(() => {
+          router.push(entry.href);
+        });
       },
     };
     if (entry.kind === 'page' || entry.kind === 'own' || entry.kind === 'action') {

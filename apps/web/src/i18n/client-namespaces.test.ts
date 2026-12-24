@@ -9,7 +9,8 @@ import {
   publicErrorKeys,
 } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
-import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+import { addWords } from './add-messages';
+import { CLIENT_SCOPES, PAGE_WORDS, type ClientScope } from './client-namespaces';
 import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
@@ -26,9 +27,10 @@ function resolveImport(from: string, spec: string): string | undefined {
   );
 }
 
-/** The top-level group a client file translates, and the group of `auth` it does. */
+/** The top-level group a client file translates, the group of `auth` it does, and any part of a group. */
 const NAMESPACE = /useTranslations\(\s*[`'"]([a-zA-Z]+)/g;
 const AUTH_GROUP = /useTranslations\(\s*[`'"]auth\.([a-zA-Z]+)/g;
+const PART = /useTranslations\(\s*[`'"]([a-zA-Z]+\.[a-zA-Z]+)/g;
 
 /**
  * The namespaces the client components reachable from `entries` translate: every file a
@@ -113,7 +115,7 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
 
   it('gives each route folder the provider of its own scope', () => {
     const provides = (file: string, scope: string) =>
-      readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}">`);
+      readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}"`);
     expect(provides(join(app, 'layout.tsx'), 'root')).toBe(true);
     expect(provides(join(bos, 'layout.tsx'), 'bos')).toBe(true);
     for (const name of segments) {
@@ -122,6 +124,28 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
         ok: true,
       });
     }
+  });
+});
+
+describe('the words one page alone shows', () => {
+  it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, part }) => {
+    const file = join(bos, `.${page}`, 'page.tsx');
+    expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
+    expect([...clientNamespaces([file], PART)]).toContain(`${group}.${part}`);
+    // No other page of the scope shows them, since its layout leaves them out.
+    const others = routeFiles(join(bos, `.${scope}`)).filter((other) => other !== file);
+    for (const other of others) {
+      expect([...clientNamespaces([other], PART)], other).not.toContain(`${group}.${part}`);
+    }
+  });
+
+  it('join the words of the group their layout sent', () => {
+    expect(
+      addWords(
+        { leads: { add: 'Add lead' }, nav: { home: 'Home' } },
+        { leads: { new: { a: 'A' } } },
+      ),
+    ).toEqual({ leads: { add: 'Add lead', new: { a: 'A' } }, nav: { home: 'Home' } });
   });
 });
 
