@@ -341,6 +341,11 @@ export const PRIVACY_ERASED_RECORDS = [
   // The person's name and GSTIN on a customer that stays for its other people.
   'customer_names',
   'leads',
+  // fu-erase-own: what an erasure asks about by kind is counted by kind.
+  'tasks',
+  'chats',
+  'calls',
+  'enquiry_notes',
   'qualifications',
   'sizings',
   // DP1b: the papers of a customer erased whole, the papers sent that were never filed, the

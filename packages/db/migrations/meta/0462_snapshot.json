@@ -25736,6 +25736,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "said": {
+          "name": "said",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "order_id": {
           "name": "order_id",
           "type": "uuid",

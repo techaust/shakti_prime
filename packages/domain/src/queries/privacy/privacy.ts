@@ -212,7 +212,8 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
            r.export_expires_at as "exportExpiresAt",
            coalesce(r.export_expires_at <= pg_catalog.now(), false) as "exportExpired",
            r.export_counts as "exportCounts", r.erased_at as "erasedAt",
-           r.erasure_json as "erasureJson", ${SUBJECT_TOLD}
+           -- Without the ids it keeps for looking again.
+           r.erasure_json - 'reach' as "erasureJson", ${SUBJECT_TOLD}
       from privacy_requests r
      where r.id = ${input.requestId} and r.entity_id = ${input.entityId}`)) as unknown as
     RequestRecord[] | [];

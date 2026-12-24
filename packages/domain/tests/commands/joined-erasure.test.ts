@@ -308,7 +308,7 @@ describe('a joined customer whose only person asks, on a customer with others', 
           ? { name: 'Erased file', deleted: true, pending: true }
           : { name: 'Light bill.jpg', deleted: false, pending: false },
       ]);
-      expect(answer.asked.map((item) => item.kind)).toEqual(joined ? [] : ['document']);
+      expect(answer.asked.map((item) => item.kind)).toEqual(joined ? [] : ['customer', 'document']);
       const kept = { record: 'documents', count: 1, reason: 'may_be_others' };
       if (joined) expect(answer.kept).not.toContainEqual(kept);
       else expect(answer.kept).toContainEqual(kept);
@@ -342,7 +342,7 @@ describe('a joined customer whose only person asks, on a customer with others', 
       }),
     );
     await join(stays.account, asks.account);
-    await erase({ kind: 'contact', id: asks.person });
+    await erase({ kind: 'contact', id: asks.person }, 'keep');
     expect(await accounts(asks.account)).toMatchObject([named(asks)]);
   });
 });

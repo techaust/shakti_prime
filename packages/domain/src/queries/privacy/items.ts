@@ -59,7 +59,8 @@ export const privacyItemsFrom = (source: SQL) => sql`
            ${ORDER} as "order"
       from ${source} x
       left join lateral (
-        select true as visible, a.name as text, null::text as detail, a.id as account_id
+        select true as visible, a.name as text, case when a.gstin is not null then 'gstin' end as detail,
+               a.id as account_id
           from accounts a where x.kind = 'customer' and a.id = x.record_id
         union all
         select true, pl.name, o.state, o.account_id

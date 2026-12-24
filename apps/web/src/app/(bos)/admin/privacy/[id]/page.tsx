@@ -4,7 +4,11 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
 import { CaseFacts } from '../../../../../components/privacy/case-facts';
-import { ErasureAfter, ErasureBefore } from '../../../../../components/privacy/erasure-told';
+import {
+  ErasureAfter,
+  ErasureBefore,
+  ErasureSince,
+} from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -52,8 +56,12 @@ export default async function PrivacyCasePage({
   }
   const { data } = request;
   const canWrite = hasGrant(principal.permissions, 'privacy.write', 'entity');
+  // Before the erasure, and again while something waits for an order: then of what came since.
   const chooses =
-    canWrite && data.kind === 'erasure' && data.state === 'in_progress' && data.erasedAt === null;
+    canWrite &&
+    data.kind === 'erasure' &&
+    data.state === 'in_progress' &&
+    (data.erasedAt === null || (data.erasure?.waiting.length ?? 0) > 0);
   const read = chooses
     ? await listPrivacyItems({ entityId, requestId: id, theirs: query.theirs === 'all' })
     : undefined;
@@ -65,11 +73,16 @@ export default async function PrivacyCasePage({
       request={data}
       facts={<CaseFacts request={data} />}
       before={before}
+      since={
+        data.erasure !== null && before !== undefined ? (
+          <ErasureSince request={data} before={before} companies={companies} />
+        ) : null
+      }
       told={
-        before !== undefined ? (
-          <ErasureBefore request={data} before={before} companies={companies} />
-        ) : data.erasure !== null ? (
+        data.erasure !== null ? (
           <ErasureAfter request={data} />
+        ) : before !== undefined ? (
+          <ErasureBefore request={data} before={before} companies={companies} />
         ) : null
       }
       companies={companies}
