@@ -261,7 +261,7 @@ async function heldLead(ctx: CommandContext, found: OpportunityRow): Promise<Opp
 /**
  * Adds the enquiry to the lead: a lead in nurture is reopened first (`crm.opportunity.reopen`, in
  * this transaction), then a timeline row on the lead that names who asked again when that is known
- * (`whoAsked`; the lead keeps the person it has, or none), the consent given now (on that person,
+ * (`whoAsked`; the lead keeps the person it has, or none) and says so when it is not, the consent given now (on that person,
  * else on the contact with the typed number, else the customer's owner), the referral code's partner when the lead has
  * none, an audit row and `crm.lead.attached`. Answers the lead as `attached`.
  */
@@ -293,25 +293,26 @@ export async function attachEnquiry(
   }
 
   const owner = await customerOwner(ctx, lead.accountId);
+  // Nobody can be named: the contact with the typed number, for the consent and the entry.
+  let holder: { id: string; phoneId: string } | undefined;
+  if (asker === undefined && said !== undefined && 'phone' in said) {
+    [holder] = await ctx.tx
+      .select({ id: schema.accountContacts.contactId, phoneId: schema.contactPhones.id })
+      .from(schema.accountContacts)
+      .innerJoin(
+        schema.contactPhones,
+        eq(schema.contactPhones.contactId, schema.accountContacts.contactId),
+      )
+      .where(
+        and(
+          eq(schema.accountContacts.accountId, lead.accountId),
+          eq(schema.contactPhones.e164, said.phone),
+        ),
+      )
+      .limit(1);
+  }
   if (input.consent !== undefined) {
-    let contactId = asker?.id ?? owner.contact.id;
-    if (asker === undefined && said !== undefined && 'phone' in said) {
-      const [match] = await ctx.tx
-        .select({ id: schema.accountContacts.contactId })
-        .from(schema.accountContacts)
-        .innerJoin(
-          schema.contactPhones,
-          eq(schema.contactPhones.contactId, schema.accountContacts.contactId),
-        )
-        .where(
-          and(
-            eq(schema.accountContacts.accountId, lead.accountId),
-            eq(schema.contactPhones.e164, said.phone),
-          ),
-        )
-        .limit(1);
-      if (match) contactId = match.id;
-    }
+    const contactId = asker?.id ?? holder?.id ?? owner.contact.id;
     await ctx.tx.insert(schema.consents).values({
       id: newId(),
       contactId,
@@ -333,7 +334,11 @@ export async function attachEnquiry(
       pipelineKey: input.pipelineKey,
       sourceCode: input.sourceCode ?? null,
       consent: input.consent !== undefined,
-      ...(asker === undefined ? {} : { contactId: asker.id }),
+      // Else the entry says so, with the number: what it brings is not the lead's person's
+      // (`app.privacy_asked_since()`).
+      ...(asker === undefined
+        ? { asker: 'unknown', ...(holder === undefined ? {} : { askedOn: holder.phoneId }) }
+        : { contactId: asker.id }),
     },
   });
   if (input.consent !== undefined) {

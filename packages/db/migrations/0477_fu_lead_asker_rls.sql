@@ -125,6 +125,9 @@ declare
   v_unnamed text[] := array(select app.person_name_key(n)
                               from jsonb_array_elements_text(coalesce(p -> 'unnamedNames', '[]'::jsonb)) n);
   v_person uuid;
+  -- Of an enquiry nobody can be named for: `other` when the name given is nobody's of the customer
+  -- with the number, `unknown` when several people have it and none was told.
+  v_asker text;
 begin
   perform app.require_ingest(p_entity);
   if v_mode is null or v_mode not in ('attach', 'create') then
@@ -281,7 +284,17 @@ begin
             updated_by = excluded.updated_by;
   end if;
 
-  -- The timeline: the lead made or the enquiry repeated, each consent, and the form's message.
+  -- What an enquiry on a known number brings when nobody can be named says so on its entry, with the
+  -- number it came on: it is not the lead's person's (app.privacy_asked_since()). A call or a chat
+  -- that adds nothing of its own to a lead there says nothing.
+  v_asker := case when v_person is not null then null
+                  when v_named <> '' then 'other'
+                  when v_mode = 'create' or p ->> 'message' is not null
+                       or (jsonb_typeof(v_q) = 'object' and v_q <> '{}'::jsonb)
+                       or pg_catalog.cardinality(v_consents) > 0 then 'unknown' end;
+
+  -- The timeline: the lead made or the enquiry repeated, each consent, the name given when it is
+  -- nobody's here, and the form's message.
   insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                  actor_principal_id, payload_json)
     values (app.new_uuid7(), p_entity, v_lead, v_account,
@@ -295,7 +308,9 @@ begin
               else pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
                 'existingAccount', v_existing)
-            end);
+            end
+            || case when v_asker is null then '{}'::jsonb
+                    else pg_catalog.jsonb_build_object('asker', v_asker, 'askedOn', v_phone_id) end);
   insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                  actor_principal_id, payload_json)
     select app.new_uuid7(), p_entity, null, v_account, 'consent_recorded', v_actor,
@@ -303,6 +318,13 @@ begin
                                          'purpose', c.purpose, 'source', c.source)
       from public.consents c
      where c.id = any (v_consents);
+  -- A note, so it goes as every note does: with its lead, its customer or an erasure.
+  if v_asker = 'other' then
+    insert into public.activities (id, entity_id, opportunity_id, account_id, type,
+                                   actor_principal_id, payload_json, body)
+      values (app.new_uuid7(), p_entity, v_lead, v_account, 'note', v_actor,
+              '{"nameGiven": true}'::jsonb, p #>> '{contact,name}');
+  end if;
   if p ->> 'message' is not null then
     insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                    actor_principal_id, body)
