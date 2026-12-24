@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 15:54 UTC
+updated: 24-12-2026 16:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 938
-role: fix
-branch: feat/vs-projects
-run_file: docs/runs/phase7/vs-projects.md
-wait_for: none
-done_when: report: vs-projects fixes
-note: Beside the review of the leads. Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and S2 first.
 
 lane: 974
 role: review

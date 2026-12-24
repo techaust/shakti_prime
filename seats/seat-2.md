@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 13:55 UTC
+updated: 24-12-2026 16:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 904
@@ -18,14 +18,6 @@ run_file: docs/runs/phase7/vs-settings-work.md
 wait_for: report: vs-settings-work fixes
 done_when: review: vs-settings-work check
 note: Your fourteen findings by the ways you found them, two people on each of the five forms, the website's key once more, then what the fixes brought with them, and your scores. An excellent review.
-
-lane: 939
-role: review
-branch: feat/vs-projects
-run_file: docs/runs/phase7/vs-projects.md
-wait_for: report: vs-projects fixes
-done_when: review: vs-projects check
-note: S1 to S17 by the ways you found them, D1 to D6 of seat 7 with two people at once, then what the fixes brought with them, and your scores. An excellent review.
 
 lane: 953
 role: review
