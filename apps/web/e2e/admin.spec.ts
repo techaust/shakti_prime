@@ -8,7 +8,7 @@ import {
   test,
   showCompany,
 } from './support/fixtures';
-import { openCompany } from './support/settings';
+import { moreButton, openCompany } from './support/settings';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS } from './support/users';
 
 test.describe('as an Executive', () => {
@@ -16,11 +16,11 @@ test.describe('as an Executive', () => {
 
   // The team and the Activity log are shown for the snapshot company, where only the seed writes
   // (users.ts), so the screenshots show real rows; only times are masked.
-  test('team members', async ({ page }) => {
-    await page.goto('/admin/users');
-    await expect(page.getByRole('heading', { name: 'Team members', level: 1 })).toBeVisible();
+  test('the people', async ({ page }) => {
+    await page.goto('/admin/users?view=all');
+    await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    const grid = dataGrid(page, 'Team members');
+    const grid = dataGrid(page, 'People');
     await expect(grid.getByText('Geeta Kumari')).toBeVisible();
     await expectNoAxeViolations(page);
     // snap() leaves the main menu out of every picture (e2e/support/snap.ts).
@@ -29,36 +29,38 @@ test.describe('as an Executive', () => {
 
   test('changes a person only while every company they work in is viewed', async ({ page }) => {
     // Kavita Rawat works in all four companies.
-    const note = page.getByRole('note').filter({ hasText: /^Some people here also work in/ });
-    const open = async () => {
-      await (
-        await hydrated(page.getByRole('button', { name: 'Actions for Kavita Rawat' }))
-      ).click();
+    const note = page.getByText('Kavita Rawat also works in a company you are not viewing');
+    const change = page.getByRole('link', { name: 'Change roles' });
+    const end = page.getByRole('button', { name: /^Sign out / }).filter({ visible: true });
+    const more = async () => {
+      await (await moreButton(page)).click();
       const items = page.getByRole('menu').getByRole('menuitem');
-      await expect(items.filter({ hasText: 'Sign-ins' })).toBeVisible();
-      return items.filter({
-        hasText: /^(Change roles|Suspend|Reactivate|Reset authenticator app)$/,
-      });
+      await expect(items.filter({ hasText: 'Move all leads' })).toBeVisible();
+      return items;
     };
     await page.goto('/admin/users');
     await showCompany(page, SNAPSHOT_COMPANY.name);
+    await page.getByRole('link', { name: /^All \d/ }).click();
+    await dataGrid(page, 'People').getByRole('link', { name: 'Kavita Rawat' }).click();
+    await expect(page.getByRole('heading', { name: 'Kavita Rawat', level: 1 })).toBeVisible();
     await expect(note).toBeVisible();
-    await expect(await open()).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expect(change).toHaveCount(0);
     // Her sign-ins are read, and none is ended from here.
-    const sheet = page.getByRole('dialog', { name: /^Sign-ins for Kavita Rawat/ });
-    const end = sheet.getByRole('button', { name: /^Sign out/ });
-    await page.getByRole('menuitem', { name: 'Sign-ins' }).click();
-    await expect(sheet.getByText('Signed in', { exact: true }).first()).toBeVisible();
+    await expect(
+      dataGrid(page, 'Signed in on')
+        .getByText(/^Since /)
+        .first(),
+    ).toBeVisible();
     await expect(end).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toBeHidden();
+    await expect(await more()).toHaveText(['Move all leads']);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Escape');
 
     await showCompany(page, 'All companies');
+    await expect(change).toBeVisible();
     await expect(note).toHaveCount(0);
-    await expect(await open()).toHaveText(['Change roles', 'Suspend']);
-    await page.getByRole('menuitem', { name: 'Sign-ins' }).click();
     await expect(end.first()).toBeVisible();
+    await expect(await more()).toHaveText(['Move all leads', 'Suspend']);
   });
 
   test('activity log', async ({ page }) => {
