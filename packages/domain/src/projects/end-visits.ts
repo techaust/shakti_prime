@@ -25,7 +25,8 @@ interface EndedVisitRow {
  * `app.cancel_visits_of_ended_project()` finds and writes them, since the person who ends a project
  * need not schedule visits and the platform reads none; each then goes through the `schedule_slot`
  * machine. Each has its audit row, whose command says why, and the people on a confirmed one are
- * told, as when a person cancels it. A visit whose time has come stays as it is. It is no correction
+ * told, as when a person cancels it. The customer is told once for all of them: the last event of
+ * the act lists them, since afterwards a proposed visit looks as a confirmed one does. A visit whose time has come stays as it is. It is no correction
  * of the agent that proposed a visit, so nothing here records a reversal (`recordReversal()`).
  *
  * `seen` is what the person's question said would be cancelled and told of (`visitsToCome()`); when
@@ -45,8 +46,8 @@ export async function cancelVisitsToCome(
           from app.cancel_visits_of_ended_project(${project.entityId}::smallint,
                                                   ${project.id}::uuid)`,
   )) as unknown as EndedVisitRow[];
-  const told = visits.filter((visit) => visit.state_before === 'confirmed').length;
-  if (seen !== null && (seen.toCome !== visits.length || seen.told !== told)) {
+  const told = visits.filter((visit) => visit.state_before === 'confirmed');
+  if (seen !== null && (seen.toCome !== visits.length || seen.told !== told.length)) {
     throw new DomainError('conflict', 'the visits still to come changed', {
       reason: 'project_visits_changed',
     });
@@ -80,7 +81,17 @@ export async function cancelVisitsToCome(
         entityId: project.entityId,
         aggregateType: 'schedule_slot',
         aggregateId: visit.slot_id,
-        payload: { projectId: project.id },
+        payload: {
+          projectId: project.id,
+          cancelledBy: ctx.principal.kind === 'user' ? ctx.principal.id : null,
+          visits:
+            visit === told.at(-1)
+              ? told.map((v) => ({
+                  slotId: v.slot_id,
+                  startsAt: new Date(v.starts_at).toISOString(),
+                }))
+              : [],
+        },
       });
     }
   }
