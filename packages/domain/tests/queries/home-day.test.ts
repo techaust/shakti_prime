@@ -13,7 +13,7 @@ import { unassignedLeadsSql } from '../../src/ai/chief/checks';
 import { listWaitingThreads } from '../../src/queries/messaging/whatsapp';
 import { listExpenseClaims } from '../../src/queries/finance/expense-approval';
 import { getLeaveScreen } from '../../src/queries/hr/hr';
-import { listCallQueue } from '../../src/queries/calls/call-queue';
+import { listCallQueue, listTeamQueues } from '../../src/queries/calls/call-queue';
 import { readPurchaseOrderReport } from '../../src/queries/inventory/reports';
 import { listSalesOrders } from '../../src/queries/sales/list-orders';
 import { readAgeing } from '../../src/queries/finance/ageing';
@@ -25,6 +25,7 @@ import {
   homeLeadsWithoutOwner,
   homeNewLeads,
   homeTeamCallbacks,
+  homeTeamCallsLate,
 } from '../../src/queries/home/calls';
 import {
   homeLeadsHandedOver,
@@ -163,6 +164,10 @@ const READS: Record<
   },
   homeTeamCallbacks: {
     run: (c) => homeTeamCallbacks(c, NOW),
+    roles: ['executive', 'general_manager', 'sales_team_lead'],
+  },
+  homeTeamCallsLate: {
+    run: (c) => homeTeamCallsLate(c, {}, NOW),
     roles: ['executive', 'general_manager', 'sales_team_lead'],
   },
   homeChatsWaiting: {
@@ -445,8 +450,9 @@ describe('callbacks', () => {
     expect(of(team, d.people.tele_caller_lc)).toEqual([d.leads.handedCalled]);
     expect(of(team, d.both)).toEqual([d.leads.bothOwn]);
     expect(team.moreLanes).toBe(0);
-    const names = team.lanes.map((x) => x.person?.name.toLowerCase() ?? '');
-    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y)));
+    // Whose call was due first comes first.
+    const firsts = team.lanes.map((x) => x.marks[0]?.startsAt ?? '');
+    expect(firsts).toEqual([...firsts].sort());
     // The other company's callers, and in this one the other team's lead reads none of these.
     const all = [...team.lanes].flatMap((x) => x.marks.map((m) => m.opens));
     for (const id of Object.values(twin.leads)) expect(all).not.toContain(id);
@@ -454,6 +460,73 @@ describe('callbacks', () => {
       homeTeamCallbacks(c, NOW),
     );
     expect(outsider.lanes).toEqual([]);
+  });
+});
+
+describe('homeTeamCallsLate', () => {
+  const query = (c: HomeCtx, input: unknown) => homeTeamCallsLate(c, input, NOW);
+  const peopleOf = (x: Awaited<ReturnType<typeof homeTeamCallsLate>>) =>
+    x.people.map((p) => [p.person.id, p.count, p.first, p.before]);
+
+  it('counts the late callbacks and first calls of everybody in the team, one a lead', async () => {
+    const team = await lists(
+      d.people.sales_team_lead,
+      query,
+      'leads',
+      ['lateDays', 'lateToday', 'firstLate'],
+      ['noOwnerTeam', 'firstLateOther', 'calledToday', 'archived', 'dueLater'],
+    );
+    expect(team.row('firstLate')).toMatchObject({
+      reason: 'first_call',
+      at: at(-2 * HOUR),
+      person: { id: d.people.tele_caller_cc.id },
+    });
+    expect(team.row('lateDays')).toMatchObject({ reason: 'callback', at: at(-3 * DAY) });
+    const line = await read(d.people.sales_team_lead, (c) => homeTeamCallsLate(c, {}, NOW));
+    expect(peopleOf(line)).toEqual([[d.people.tele_caller_cc.id, 3, 1, 1]]);
+    // A company reader has every team's.
+    const gm = await read(d.people.general_manager, (c) => homeTeamCallsLate(c, {}, NOW));
+    expect(gm.people.find((p) => p.person.id === d.otherCaller.id)).toMatchObject({
+      count: 1,
+      first: 1,
+      before: 0,
+    });
+    expect(gm.people.reduce((n, p) => n + p.count, 0)).toBe(gm.count);
+  });
+
+  it('has a Lead Converter’s late call, which no calling queue holds, and one person’s part', async () => {
+    const lc = d.people.tele_caller_lc.id;
+    await asMigrator(async (m) => {
+      await m`update opportunities set stage_id = (
+                select id from pipeline_stages where key = 'qualified' and pipeline_id = (
+                  select pipeline_id from opportunities where id = ${d.leads.handedCalled}))
+               where id = ${d.leads.handedCalled}`;
+      await m`update tasks set due_at = ${at(-HOUR)}::timestamptz
+               where opportunity_id = ${d.leads.handedCalled}`;
+    });
+    try {
+      const lead = d.people.sales_team_lead;
+      const line = await read(lead, (c) => homeTeamCallsLate(c, {}, NOW));
+      expect(peopleOf(line)).toEqual([
+        [d.people.tele_caller_cc.id, 3, 1, 1],
+        [lc, 1, 0, 0],
+      ]);
+      const queues = await read(lead, (c) => listTeamQueues(c, {}, NOW));
+      expect(queues.find((q) => q.callerId === lc)?.due ?? 0).toBe(0);
+      const own = await read(lead, (c) => query(c, { personId: lc }));
+      expect(own.count).toBe(1);
+      expect(own.rows.map((r) => r.id)).toEqual([d.leads.handedCalled]);
+      const others = await read(lead, (c) => query(c, { personId: d.otherCaller.id }));
+      expect(others).toMatchObject({ count: 0, rows: [] });
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update tasks set due_at = ${at(4 * HOUR)}::timestamptz
+                 where opportunity_id = ${d.leads.handedCalled}`;
+        await m`update opportunities set stage_id = (
+                  select stage_id from opportunities where id = ${d.leads.handedOver})
+                 where id = ${d.leads.handedCalled}`;
+      });
+    }
   });
 });
 
@@ -693,6 +766,30 @@ describe('homeUnpricedLists', () => {
     );
     expect(exec.row('draft').missing).toBeGreaterThan(0);
     expect(exec.row('draft').name).toEqual(expect.any(String));
+  });
+
+  it('says how many are the group’s own, which every company answers', async () => {
+    const run = (who: Principal, entityId: number) =>
+      read(who, (c) => homeUnpricedLists(c, { limit: 50 }, NOW), entityId);
+    const [was, wasTwin] = [
+      await run(d.people.executive, E),
+      await run(twin.people.executive, OTHER),
+    ];
+    expect(was.shared).toBe(wasTwin.shared);
+    await asMigrator(
+      (m) => m`update price_lists set entity_id = null where id = ${d.priceLists.draft}`,
+    );
+    try {
+      const mine = await run(d.people.executive, E);
+      const theirs = await run(twin.people.executive, OTHER);
+      expect([mine.count, mine.shared]).toEqual([was.count, was.shared + 1]);
+      expect([theirs.count, theirs.shared]).toEqual([wasTwin.count + 1, was.shared + 1]);
+      expect(theirs.rows.map((r) => r.id)).toContain(d.priceLists.draft);
+    } finally {
+      await asMigrator(
+        (m) => m`update price_lists set entity_id = ${E} where id = ${d.priceLists.draft}`,
+      );
+    }
   });
 });
 

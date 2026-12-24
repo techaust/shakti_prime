@@ -1164,6 +1164,7 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeLeaveToDecide: (ctx) => homeAnswers.homeLeaveToDecide(firstCompany(ctx)),
   homeClaimsToCheck: (ctx) => homeAnswers.homeClaimsToCheck(firstCompany(ctx)),
   homeTeamCallbacks: (ctx) => homeCalls.homeTeamCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeTeamCallsLate: (ctx) => homeCalls.homeTeamCallsLate(firstCompany(ctx), {}, new Date(NOW)),
   homeChatsWaiting: (ctx) => homeCalls.homeChatsWaiting(firstCompany(ctx)),
   homeLateFirstCalls: (ctx) => homeCalls.homeLateFirstCalls(firstCompany(ctx), {}, new Date(NOW)),
   homeLeadsWithoutOwner: (ctx) => homeCalls.homeLeadsWithoutOwner(firstCompany(ctx)),

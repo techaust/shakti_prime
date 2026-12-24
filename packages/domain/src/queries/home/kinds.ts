@@ -6,6 +6,7 @@ import {
   homeLateFirstCalls,
   homeLeadsWithoutOwner,
   homeNewLeads,
+  homeTeamCallsLate,
 } from './calls';
 import {
   homeLeadsHandedOver,
@@ -35,6 +36,7 @@ export const HOME_WAITING_READS: Record<
   (ctx: HomeCtx, input: unknown, now: Date) => Promise<HomeWaitingDto>
 > = {
   callbacks_late: homeLateCallbacks,
+  team_calls_late: homeTeamCallsLate,
   chats_waiting: (ctx, input) => homeChatsWaiting(ctx, input),
   leads_new: homeNewLeads,
   first_calls_late: homeLateFirstCalls,

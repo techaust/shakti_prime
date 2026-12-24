@@ -535,6 +535,8 @@ async function readAll(here: Staff): Promise<void> {
   await measure('homeCallbacks', cc, (c) => calls.homeCallbacks(c, NOW));
   await measure('homeTeamCallbacks', lead, (c) => calls.homeTeamCallbacks(c, NOW));
   await measure('homeTeamCallbacks', gm, (c) => calls.homeTeamCallbacks(c, NOW));
+  await measure('homeTeamCallsLate', lead, (c) => calls.homeTeamCallsLate(c, {}, NOW));
+  await measure('homeTeamCallsLate', gm, (c) => calls.homeTeamCallsLate(c, {}, NOW));
   await measure('homeChatsWaiting', cc, (c) => calls.homeChatsWaiting(c));
   await measure('homeChatsWaiting', gm, (c) => calls.homeChatsWaiting(c));
   await measure('homeLateFirstCalls', gm, (c) => calls.homeLateFirstCalls(c, {}, NOW));

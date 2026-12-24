@@ -11,8 +11,13 @@ const count = z.number().int().min(0);
 
 /** The most marks a lane carries; `more` counts the rest. */
 export const HOME_LANE_MARKS_MAX = 12;
-/** The most callers whose lanes a team's day carries; `moreLanes` counts the rest. */
-export const HOME_TEAM_LANES_MAX = 12;
+/** The marks a caller's lane has on a team's day: the late ones first, then the next to come. */
+export const HOME_TEAM_MARKS_MAX = 3;
+/**
+ * The most callers a team's day answers, of whom Home shows a few: it chooses them with what else
+ * is late for each, so it needs them all. `moreLanes` counts any beyond.
+ */
+export const HOME_TEAM_LANES_MAX = 50;
 /** The rows a waiting line names on Home. */
 export const HOME_WAITING_ROWS = 3;
 /** The most rows a page of a waiting line's own list carries. */
@@ -21,6 +26,7 @@ export const HOME_WAITING_PAGE_MAX = 50;
 /** What can wait for a person on Home. Each kind counts, names and lists one set of records. */
 export const HOME_WAITING_KINDS = [
   'callbacks_late',
+  'team_calls_late',
   'chats_waiting',
   'leads_new',
   'first_calls_late',
@@ -56,14 +62,23 @@ export const HomeWaitingInput = z
   .strict();
 export type HomeWaitingInput = z.infer<typeof HomeWaitingInput>;
 
+/** The late calls of a team, or of one person of it. */
+export const HomeTeamCallsInput = HomeWaitingInput.extend({
+  personId: IdSchema.optional(),
+}).strict();
+export type HomeTeamCallsInput = z.input<typeof HomeTeamCallsInput>;
+
 /** A page of one waiting line's own list, in one company of the person's. */
 export const HomeListInput = z
   .object({
     kind: HomeWaitingKindSchema,
     entityId: EntityIdSchema,
     cursor: z.string().min(1).max(500).optional(),
+    /** One person's part of the team's late calls, the one kind that is counted by person. */
+    personId: IdSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((list) => list.personId === undefined || list.kind === 'team_calls_late');
 export type HomeListInput = z.input<typeof HomeListInput>;
 
 /** A person by id and name. */
@@ -96,7 +111,7 @@ export const HomeWaitingRowDto = z
     days: count.nullable().default(null),
     /** What the record is worth or owes; a purchase order's only with `procurement.rate.read`. */
     amount: MoneySchema.nullable().default(null),
-    /** Why an order is held for credit. */
+    /** Why an order is held for credit; of a team's late call, which call it is. */
     reason: z.string().nullable().default(null),
     /** How far a held order takes its dealer over the limit; only for who decides on credit. */
     overBy: MoneySchema.nullable().default(null),
@@ -129,6 +144,8 @@ export const HomeWaitingDto = z
     limitSet: z.boolean().nullable().default(null),
     /** How many of them are past that limit, for a kind that also holds those that are not. */
     late: count.nullable().default(null),
+    /** How many of them are the whole group's, so that every company answers the same ones. */
+    shared: count.default(0),
     rows: z.array(HomeWaitingRowDto).max(HOME_WAITING_PAGE_MAX),
     next: z.string().nullable(),
   })
@@ -142,6 +159,30 @@ export const HomeFirstCallsDto = HomeWaitingDto.extend({
   ),
 }).strict();
 export type HomeFirstCallsDto = z.infer<typeof HomeFirstCallsDto>;
+
+/** Which call of a lead is late, in the `reason` of a row of `team_calls_late`. */
+export const HOME_LATE_CALLS = ['callback', 'first_call'] as const;
+
+/**
+ * The late calls of a team, one a lead: a callback whose time has passed, or no call at all past
+ * the first-call limit; with who has to make them, the most first.
+ */
+export const HomeTeamCallsDto = HomeWaitingDto.extend({
+  people: z.array(
+    z
+      .object({
+        person: HomePersonDto,
+        count,
+        /** How many of them are first calls. */
+        first: count,
+        /** How many are callbacks of a day before today, which no line of today shows. */
+        before: count,
+        at: z.iso.datetime(),
+      })
+      .strict(),
+  ),
+}).strict();
+export type HomeTeamCallsDto = z.infer<typeof HomeTeamCallsDto>;
 
 /**
  * The customers with a payment past its due date and what they owe of it, by days past the date
