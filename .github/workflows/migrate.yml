@@ -1,28 +1,22 @@
 name: Migrate a hosted database
 
-# Applies the migrations to a hosted database from a reviewed commit on main, then checks every
-# migration is applied as it is on disk (docs/runbooks/deploy.md §2; docs/14-reviews/2026-09-audit.md
-# L24). The steps are the action `.github/actions/migrate-database`, which the release workflow
-# runs for production too.
+# Applies the migrations to production's database, the only hosted one (DECISIONS, 20-12-2026), then
+# checks every migration is applied as it is on disk (docs/runbooks/deploy.md §2;
+# docs/14-reviews/2026-09-audit.md L24). The steps are the action
+# `.github/actions/migrate-database`, which the release workflow runs too.
 #
-# Each choice runs in the GitHub environment of the same name (docs/14-reviews/2026-09-audit.md
-# M45), which holds that database's own secrets and, as its variable `SUPABASE_PROJECT_REF`, the
-# Supabase project they must reach; no project is written in this file. Production's settings on
-# GitHub are the gate (docs/runbooks/deploy.md §1): its required reviewer makes the run wait for
-# the owner's approval, and its one deployment branch rule, `main`, is what keeps every other ref
-# out, since a branch's copy of this file could drop the guard below. A release (`release.yml`)
-# migrates production on its own, after checking CI. This workflow's production choice is for work
-# between releases, such as a password rotation (docs/runbooks/deploy.md §5): it checks out the
-# commit the newest release tagged, the code production runs, so it applies no migration a release
-# has not checked, never main's head. Preview migrates to main's head.
+# It runs in the GitHub environment `production` (docs/14-reviews/2026-09-audit.md M45), which holds
+# that database's own secrets and, as its variable `SUPABASE_PROJECT_REF`, the Supabase project they
+# must reach; no project is written in this file. Production's settings on GitHub are the gate
+# (docs/runbooks/deploy.md §1): its required reviewer makes the run wait for the owner's approval,
+# and its one deployment branch rule, `main`, is what keeps every other ref out, since a branch's
+# copy of this file could drop the guard below. A release (`release.yml`) migrates production on its
+# own, after checking CI. This workflow is for work between releases, such as a password rotation
+# (docs/runbooks/deploy.md §5): it checks out the commit the newest release tagged, the code
+# production runs, so it applies no migration a release has not checked, never main's head.
 on:
   workflow_dispatch:
     inputs:
-      environment:
-        description: Which database
-        type: choice
-        options: [preview, production]
-        required: true
       seed:
         description: Seed the reference data after migrating (safe to re-run; keeps Admin edits)
         type: boolean
@@ -52,39 +46,10 @@ jobs:
             exit 1
           fi
 
-  migrate-preview:
-    name: Migrate preview
-    needs: guard
-    if: inputs.environment == 'preview'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Preview's own secrets and project, in its environment.
-    environment: preview
-    concurrency:
-      group: migrate-preview
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/migrate-database
-        with:
-          environment: preview
-          project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
-          database-url-migrator: ${{ secrets.DATABASE_URL_MIGRATOR }}
-          app-user-password: ${{ secrets.APP_USER_PASSWORD }}
-          auth-service-password: ${{ secrets.AUTH_SERVICE_PASSWORD }}
-          outbox-publisher-password: ${{ secrets.OUTBOX_PUBLISHER_PASSWORD }}
-          database-ca-cert: ${{ secrets.DATABASE_CA_CERT }}
-          app-reader-password: ${{ secrets.APP_READER_PASSWORD }}
-          webhook-receiver-password: ${{ secrets.WEBHOOK_RECEIVER_PASSWORD }}
-          seed: ${{ inputs.seed }}
-          rotate-passwords: ${{ inputs.rotate_passwords }}
-
   migrate-production:
     name: Migrate production
     needs: guard
-    if: inputs.environment == 'production' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The owner approves the run (the environment's required reviewer), the environment's branch

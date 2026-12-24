@@ -2,14 +2,14 @@ name: Migrate a hosted database
 description: >-
   Checks the database secrets, applies the migrations, checks every migration is applied as it is
   on disk and seeds the reference data (docs/runbooks/deploy.md §2). Used by the migrate workflow
-  for every environment and by the release workflow for production, so each runs the same steps.
+  and by the release workflow, so each runs the same steps.
 
 # The secrets come in as inputs and reach only the steps that use them, never `pnpm install` and
 # its packages' install scripts. A missing secret reads as empty and the first step stops the run;
 # nothing falls back to another one. The caller checks out the commit first.
 inputs:
   environment:
-    description: The GitHub environment's name (production or preview), for the messages.
+    description: The GitHub environment's name (production), for the messages.
     required: true
   project-ref:
     description: The Supabase project the migrator address must name, the environment's variable SUPABASE_PROJECT_REF.
