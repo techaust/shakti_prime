@@ -185,7 +185,7 @@ async function holdDraft(ctx: CommandContext, priceListId: string): Promise<void
     .where(eq(pl.id, priceListId))
     .limit(1)
     .for('share');
-  if (!list || list.archivedAt !== null) {
+  if (list?.archivedAt !== null) {
     throw new DomainError('conflict', 'price list is closed', { reason: 'price_list_closed' });
   }
   if (list.approvedAt !== null) {

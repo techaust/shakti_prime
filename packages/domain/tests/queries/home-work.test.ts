@@ -1,4 +1,5 @@
 import {
+  BUYING_TAB_COUNT_LIMIT,
   newId,
   STAFF_ROLE_KEYS,
   type HomeWaitingDto,
@@ -255,6 +256,34 @@ async function walk(who: Principal, kind: HomeWaitingKind, entityId = E) {
   return whole;
 }
 
+/** Every row of an area's list, page after page: a database other suites used holds more than one. */
+async function whole<T>(
+  who: Principal,
+  page: (
+    ctx: HomeCtx,
+    at: { cursor?: string },
+  ) => Promise<{ rows: readonly T[]; next: string | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let at: { cursor?: string } = {};
+  for (;;) {
+    const found = await read(who, (c) => page(c, at));
+    rows.push(...found.rows);
+    if (found.next === null) return rows;
+    at = { cursor: found.next };
+  }
+}
+/** An answer of the areas' own shape: `items` and `nextCursor`. */
+const paged = <T>(p: { items: readonly T[]; nextCursor: string | null }) => ({
+  rows: p.items,
+  next: p.nextCursor,
+});
+/** The whole list as an answer of one page has it. */
+const all = async <T>(
+  who: Principal,
+  page: Parameters<typeof whole<T>>[1],
+): Promise<{ items: T[] }> => ({ items: await whole(who, page) });
+
 /** What a company's fixture holds under a key, for a check that none of it shows in the other. */
 const idsOf = (...groups: Record<string, string>[]) => groups.flatMap((g) => Object.values(g));
 
@@ -266,24 +295,27 @@ describe('goods coming in (Store Manager, Inventory Manager)', () => {
     for (const role of ['store_manager', 'inventory_manager'] as const) {
       const me = d.people[role];
       const goods = await read(me, (c) => homeGoodsIn(c, NOW));
-      const list = await read(me, (c) =>
-        listPurchaseWork(c, { entityId: E, view: 'due', limit: 100 }, NOW),
+      const list = await all(me, async (c, at) =>
+        paged(await listPurchaseWork(c, { entityId: E, view: 'due', limit: 50, ...at }, NOW)),
       );
       const tabs = await read(me, (c) => readPurchaseTabs(c, { entityId: E }, NOW));
       expect(goods.count).toBe(list.items.length);
-      expect(goods.count).toBe(tabs.due);
+      // The tab counts no further than its limit.
+      expect(Math.min(goods.count, BUYING_TAB_COUNT_LIMIT)).toBe(tabs.due);
       expect(goods.rows.map((r) => r.id)).toEqual(list.items.slice(0, 10).map((r) => r.id));
       expect(goods.late).toBe(list.items.filter((r) => r.overdue).length);
-      expect(goods.rows.map((r) => r.id)).toEqual([
+      const own = new Set(Object.values(w.orders));
+      expect(list.items.map((r) => r.id).filter((id) => own.has(id))).toEqual([
         w.orders.late,
         w.orders.today,
         w.orders.soon,
         w.orders.noDay,
       ]);
       // Nine days past its day is late, by the workshop's seven; an approved one was never sent.
-      expect(goods.rows[0]).toMatchObject({ daysLate: 9, expectedAt: day(-9), moreItems: 1 });
-      expect(goods.rows[1]).toMatchObject({ daysLate: null, expectedAt: day(0) });
-      expect(goods.rows[0]?.firstItem).toBe(`Home day pipe ${d.tag}`);
+      const row = (id: string) => goods.rows.find((r) => r.id === id);
+      expect(row(w.orders.late)).toMatchObject({ daysLate: 9, expectedAt: day(-9), moreItems: 1 });
+      expect(row(w.orders.today)).toMatchObject({ daysLate: null, expectedAt: day(0) });
+      expect(row(w.orders.late)?.firstItem).toBe(`Home day pipe ${d.tag}`);
       // No rate, no amount, under any name.
       expect(JSON.stringify(goods)).not.toMatch(/amount|rate|total|cost/i);
     }
@@ -301,7 +333,9 @@ describe('goods coming in (Store Manager, Inventory Manager)', () => {
 
 describe('dispatches (Store Manager, Inventory Manager)', () => {
   const list = (who: Principal, kind: 'to_pick' | 'ready') =>
-    read(who, (c) => listDispatchWork(c, { entityId: E, view: 'to_do', kind, limit: 100 }, NOW));
+    all(who, async (c, at) =>
+      paged(await listDispatchWork(c, { entityId: E, view: 'to_do', kind, limit: 50, ...at }, NOW)),
+    );
 
   it('To leave and To pick count what the Dispatch list shows', async () => {
     const me = d.people.inventory_manager;
@@ -364,8 +398,14 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
   it('late and to approve: Buying’s Needs attention of that kind, and the stock report', async () => {
     const me = d.people.inventory_manager;
     const work = (only: 'late' | 'approve') =>
-      read(me, (c) =>
-        listPurchaseWork(c, { entityId: E, view: 'attention', only, limit: 100 }, NOW),
+      all(me, async (c, at) =>
+        paged(
+          await listPurchaseWork(
+            c,
+            { entityId: E, view: 'attention', only, limit: 50, ...at },
+            NOW,
+          ),
+        ),
       );
     const report = (view: 'overdue' | 'awaiting_approval') =>
       read(me, (c) => readPurchaseOrderReport(c, { entityId: E, view, limit: 100 }, NOW));
@@ -382,8 +422,10 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
   it('counts to check: those in review, with how many items differ, and never to a counter', async () => {
     const me = d.people.inventory_manager;
     const mine = await walk(me, 'counts_to_check');
-    const list = await read(me, (c) =>
-      listCountWork(c, { entityId: E, view: 'open', state: 'review', limit: 100 }),
+    const list = await all(me, async (c, at) =>
+      paged(
+        await listCountWork(c, { entityId: E, view: 'open', state: 'review', limit: 50, ...at }),
+      ),
     );
     expect([...mine.ids].sort()).toEqual(list.items.map((i) => i.id).sort());
     expect(mine.rows.find((r) => r.id === w.counts.review)).toMatchObject({
@@ -398,8 +440,8 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
   });
 
   it('how far a count is: two numbers to the one who counts, not what the records expect', async () => {
-    const list = await read(d.people.store_manager, (c) =>
-      listCountWork(c, { entityId: E, view: 'open', limit: 100 }),
+    const list = await all(d.people.store_manager, async (c, at) =>
+      paged(await listCountWork(c, { entityId: E, view: 'open', limit: 50, ...at })),
     );
     const mine = list.items.find((i) => i.id === w.counts.counting);
     expect(mine?.progress).toEqual({ itemsInBins: 3, toCount: 2, recountOpen: 0 });
@@ -409,8 +451,8 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
   it('warranty claims at the supplier, and what does not move: the rows of their lists', async () => {
     const me = d.people.inventory_manager;
     const mine = await walk(me, 'claims_at_supplier');
-    const list = await read(me, (c) =>
-      listWarrantyClaims(c, { entityId: E, state: 'rma_raised', limit: 100 }),
+    const list = await all(me, async (c, at) =>
+      paged(await listWarrantyClaims(c, { entityId: E, state: 'rma_raised', limit: 50, ...at })),
     );
     expect([...mine.ids].sort()).toEqual(list.items.map((i) => i.id).sort());
     expect(mine.ids).toContain(w.claims.atSupplier);
@@ -620,7 +662,9 @@ describe('Accounts', () => {
 
   it('records of Tally with no order: the page that matches them, a purchase without its amount', async () => {
     const mine = await walk(me(), 'tally_records_unmatched');
-    const list = await read(me(), (c) => listReconQueue(c, { entityId: E, limit: 50 }));
+    const list = await all(me(), async (c, at) =>
+      paged(await listReconQueue(c, { entityId: E, limit: 50, ...at })),
+    );
     const counts = await read(me(), (c) => readTallyWorkCounts(c, { entityId: E }, NOW));
     expect([...mine.ids].sort()).toEqual(list.items.map((i) => i.voucherId).sort());
     expect(mine.count).toBe(counts.toMatch);
@@ -648,7 +692,7 @@ describe('Accounts', () => {
   it('claims to check and to pay: their tabs, each with its sum', async () => {
     const sums = await read(me(), (c) => homeMoneyWork(c, NOW));
     const tabs = await read(me(), (c) => countExpenseClaims(c, { entityId: E }));
-    const all = async (view: 'waiting' | 'approved') => {
+    const tab = async (view: 'waiting' | 'approved') => {
       const list = await read(me(), (c) =>
         listExpenseClaims(c, { entityId: E, view, cursor: null }),
       );
@@ -657,8 +701,8 @@ describe('Accounts', () => {
     };
     const check = await walk(me(), 'claims_to_check');
     const pay = await walk(me(), 'claims_to_pay');
-    const waiting = await all('waiting');
-    const approved = await all('approved');
+    const waiting = await tab('waiting');
+    const approved = await tab('approved');
     expect([...check.ids].sort()).toEqual(waiting.map((i) => i.id).sort());
     expect([...pay.ids].sort()).toEqual(approved.map((i) => i.id).sort());
     expect(sums.claimsToCheck).toEqual({ count: check.count, total: tabs.waiting.total });
@@ -682,7 +726,9 @@ describe('Accounts', () => {
 
   it('adds up receipts alone, and counts the reminders of today in India', async () => {
     const sums = await read(me(), (c) => homeMoneyWork(c, NOW));
-    const list = await read(me(), (c) => listReconQueue(c, { entityId: E, limit: 50 }));
+    const list = await all(me(), async (c, at) =>
+      paged(await listReconQueue(c, { entityId: E, limit: 50, ...at })),
+    );
     const receipts = list.items.filter((i) => i.type === 'receipt' && i.state === 'unlinked');
     expect(sums.receiptsUnmatched).toEqual({
       count: receipts.length,
@@ -698,7 +744,10 @@ describe('Accounts', () => {
       const list = await read(who, (c) =>
         listPaymentsDue(c, { entityId: E, view: 'all', sort: 'oldest' }, NOW),
       );
-      const late = list.items.filter((i) => i.daysLate > 0);
+      const { items } = await all(who, async (c, at) =>
+        paged(await listPaymentsDue(c, { entityId: E, view: 'all', sort: 'oldest', ...at }, NOW)),
+      );
+      const late = items.filter((i) => i.daysLate > 0);
       expect(mine.rows.map((r) => r.accountId)).toEqual(late.slice(0, 5).map((i) => i.accountId));
       expect(mine.customers).toBe(list.late.customers);
       expect(mine.customers).toBe(late.length);
@@ -707,18 +756,28 @@ describe('Accounts', () => {
       expect(past.count).toBe(mine.customers);
       expect(past.amount).toBe(mine.pastDue);
     }
-    const mine = await read(me(), (c) => homeWhoToAsk(c, NOW));
-    expect(mine.rows[0]).toMatchObject({ name: `Home dealer ${d.tag}`, daysLate: 40 });
-    // Somebody who owes and is not late yet is on that page, and is not to be asked.
-    const due = await read(me(), (c) =>
-      listPaymentsDue(c, { entityId: E, view: 'all', sort: 'oldest' }, NOW),
-    );
-    expect(due.items.map((i) => i.accountId)).toContain(w.customer.account);
-    expect(mine.rows.map((r) => r.accountId)).not.toContain(w.customer.account);
-    const farmer = mine.rows.find((r) => r.accountId === d.accounts.farmer);
-    expect(farmer).toMatchObject({ daysLate: 5, lastReminderOn: day(0) });
+    // A Lead Converter's are the customers of their own orders: here the one who is late.
+    const lc = d.people.tele_caller_lc;
+    const mine = await read(lc, (c) => homeWhoToAsk(c, NOW));
+    expect(mine).toMatchObject({ customers: 1, pastDue: '115000.25' });
+    expect(mine.rows).toHaveLength(1);
+    expect(mine.rows[0]).toMatchObject({
+      accountId: d.accounts.farmer,
+      name: `Home farmer ${d.tag}`,
+      daysLate: 5,
+      lastReminderOn: day(0),
+    });
     // All they owe, the part due in three days included, as the page it opens says.
-    expect(Number(farmer?.owed)).toBeCloseTo(115000.25 + 115500 + 1000.25, 2);
+    expect(Number(mine.rows[0]?.owed)).toBeCloseTo(115000.25 + 115500 + 1000.25, 2);
+    // Somebody who owes and is not late yet is on that page, and is not to be asked.
+    const due = await all(me(), async (c, at) =>
+      paged(await listPaymentsDue(c, { entityId: E, view: 'all', sort: 'oldest', ...at }, NOW)),
+    );
+    const early = due.items.find((i) => i.accountId === w.customer.account);
+    expect(early).toMatchObject({ daysLate: 0, owed: '700.00' });
+    const asked = await read(me(), (c) => homeWhoToAsk(c, NOW));
+    for (const r of asked.rows) expect(r.daysLate).toBeGreaterThan(0);
+    expect(asked.customers).toBe(due.items.filter((i) => i.daysLate > 0).length);
   });
 
   it('dealers over their limit: as Dealer credit judges each, the furthest over first', async () => {
@@ -726,7 +785,12 @@ describe('Accounts', () => {
     const list = await read(me(), (c) =>
       listDealerStandings(c, { entityId: E, view: 'attention', limit: 100 }, NOW),
     );
-    const over = list.items.filter((i) => i.reasons.includes('over_limit'));
+    const standings = await all(me(), async (c, at) =>
+      paged(
+        await listDealerStandings(c, { entityId: E, view: 'attention', limit: 50, ...at }, NOW),
+      ),
+    );
+    const over = standings.items.filter((i) => i.reasons.includes('over_limit'));
     expect(mine.ids).toEqual(over.map((i) => i.accountId));
     expect(mine.ids).toContain(d.accounts.dealer);
     expect(mine.ids).not.toContain(d.accounts.dealerFine);

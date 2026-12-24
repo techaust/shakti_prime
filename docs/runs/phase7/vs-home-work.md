@@ -132,7 +132,7 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 |---|---|---|---|
 | **S, I** To leave | `homeDispatches` | `/inventory/dispatch?co&view=to_do&kind=ready` | same |
 | S, I Left | `homeDispatches` | each mark its dispatch | a day's; no list of a day |
-| S, I Coming in, Goods coming in | `homeGoodsIn` | `/procurement/orders?co&view=due` | same count, rows and order; beyond 99 the tab says 99 |
+| S, I Coming in, Goods coming in | `homeGoodsIn` | `/procurement/orders?co&view=due` | same count, rows and order; the tab counts no further than a hundred |
 | S Callbacks; a late one; a quote that ends today | `homeCallbacks`, `homeQuotesToday` | the lead; `/home?list=` | one read (tests of `vs-home`) |
 | S Goods to be collected | `homeDispatchesToCollect` | `/home?list=dispatches_to_collect` | one read; the area has no such filter |
 | S Goods going out | `listDispatchWork` | `/inventory/dispatch?co&view=to_do&kind=ready` | the list itself |
