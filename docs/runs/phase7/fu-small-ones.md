@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 3, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed, and the review's six points mended; the journeys and the full suite wait for a new database |
-| Next step | a new database, the journeys and the full suite |
+| State | built, reviewed, and the review's six points mended; the full suite waits for a new database |
+| Next step | a new database and the full suite |
 
 ## Brief
 Each stands in a review and is too small for a slice of its own. A point that turns out larger is reported and left.
@@ -197,11 +197,16 @@ On `94abb99c2`, the final code:
 
 On the merge with `main`, before the six points, on Postgres: the guard's test, `team-lead-across`, Teams, `hr`, `leave-withdrawal`, `handover` and `privacy-coverage` 171 passed; #486's own tests of leave, the team's day, attendance, salary sheets, the schedule and `reader-parity` 150 passed in domain, 6 in web (`leave-events`) and 23 in db (`hr`, `right-deciders`).
 
-**Not run yet, for a new database:** the journeys (schedule, teams, mail, hr, handover) on three projects, then `pnpm test:security` in full. The suite last ran in full at `ef70fd250`, before both later merges of `main` and before the review's six points.
+**Journeys** on a new database, on the build of `94abb99c2`, computer light, computer dark and phone, pictures not compared: schedule, teams, mail, hr and handover, 107 passed (20 of them the sign-ins before the journeys), 54 skipped (emails are light only), none failed and none needed a second try. `handover.spec.ts` finds both new sentences of the notice.
+
+**The full suite** (`pnpm test:security`) waits for a second new database. It last ran in full at `ef70fd250`, before both later merges of `main` and before the review's six points.
 
 **Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`), as before.
 
-**For the lead:** the note on a correction of attendance (`hr.regularisation.approve` and `.reject`) stands in its kept answer as the leave's did, by reading; it belongs with the other notes named under "seat 3: done" and is not built.
+**For the lead**
+
+1. **The review's point 6 is mended the other way round from its fix.** The review asked for a customer with the tag, "then expect no customer". With one there, the Inventory Manager finds the customer: the role holds `crm.account.read` for the company, and SECURITY names it among those who read customers. That is the product as designed, so the case now expects it, and the product is unchanged. What must stay hidden is looked for where it is hidden: from an Inventory Manager of another company, from an HR Admin, and, for the person of that name, from everybody but an Executive.
+2. The note on a correction of attendance (`hr.regularisation.approve` and `.reject`) stands in its kept answer (`idempotency_keys`) as the leave's did, by reading. It belongs with the other notes named under "seat 3: done", and is not built.
 
 ## Review
 
