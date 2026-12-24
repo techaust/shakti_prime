@@ -13404,8 +13404,7 @@
         "rejected": "Leave turned down.",
         "rejectSubmit": "Turn down"
       },
-      "takeBackLabel": "Take back the leave from {from}",
-      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
+      "takeBackLabel": "Take back the leave from {from}"
     },
     "shifts": {
       "title": "Shifts",
@@ -14236,11 +14235,8 @@
       "other": "{person} is away at this time.",
       "crew": {
         "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
-        "doubleBooking": "{person} already has a visit when this crew has one.",
-        "doubleBookingProject": "{person} already has a visit for {projectNo} when this crew has one.",
         "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
-        "away": "{person} is away when this crew has a visit ({kind}).",
-        "awayNoKind": "{person} is away when this crew has a visit."
+        "away": "{person} is away when this crew has a visit ({kind})."
       }
     },
     "board": {
