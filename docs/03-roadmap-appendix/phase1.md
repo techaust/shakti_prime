@@ -206,7 +206,7 @@ The render worker `/api/v1/workers/pdf/render` (`PdfRenderJob`) loads a document
 - `activities`, partitioned by month on `created_at` with its partitions in the closed schema `crm_partitions`: `entity_id`, `opportunity_id`, `account_id`, `type`, `actor_principal_id`, `payload_json` (ids, codes and counts only); readable when its lead is readable; written by commands through `ctx.activity()`.
 - `tasks`: `entity_id`, `opportunity_id`, `assignee_id`, `team_id`, `kind` (`callback`, `follow_up`, `nurture`, `review`), `due_at`, `state` (`open`, `done`, `cancelled`), `done_at`; own, team and company scope on the assignee; commands `crm.task.create`, `.complete`, `.reschedule`, `.cancel`.
 - `tags` and `opportunity_tags` as DATABASE §6.2 describes; `crm.tag.create`, `.archive`, `crm.lead.tag`, `.untag`.
-- Customer edits: `crm.account.update`, `crm.contact.update` (phones, primary number, language), `crm.site.upsert`.
+- Customer edits: `crm.account.update`, `crm.contact.add` (a person with their role and number), `crm.contact.update` (phones, primary number, language), `crm.site.upsert`.
 - Consent: `consents.evidence_file_id`; `crm.consent.record` and `crm.consent.withdraw`; consent text versions live beside the templates, their wording from the client.
 - Account 360 at `/customers/[accountId]`: contacts, sites, leads, the timeline (keyset), tasks and consents; quotes and orders join with S1 and S2. Under 300 ms p95 at 1,000 activities, with the `EXPLAIN` recorded.
 **Built (C2):**
@@ -214,7 +214,7 @@ The render worker `/api/v1/workers/pdf/render` (`PdfRenderJob`) loads a document
 - `ctx.activity()` on the command context, written by `crm.lead.create`, the six opportunity commands, every command below and the set-based import batch (the parity test compares the rows);
 - `tasks` with the task machine and `crm.task.create`, `.complete`, `.reschedule`, `.cancel`;
 - `tags` and `opportunity_tags` with `crm.tag.create`, `.archive`, `crm.lead.tag`, `.untag`;
-- `crm.account.update`, `crm.contact.update`, `crm.site.upsert` and `crm.note.add`;
+- `crm.account.update`, `crm.contact.add`, `crm.contact.update`, `crm.site.upsert` and `crm.note.add`;
 - `consents.evidence_file_id` with `crm.consent.record` and `.withdraw`, the proof uploaded in the consent dialog through P2's uploader as a `consent_evidence` file of the company and named only once it has passed its checks;
 - the queries `listCustomers` (candidates from the definer `app.customer_search_ids()`), `loadAccount360`, `listTimeline` and `listMyTasks`;
 - the screens `/customers` (keyset grid with saved views, phones by their last four digits) and `/customers/[accountId]` (Account 360, dialogs loaded on first use), linked from the leads list and board cards;

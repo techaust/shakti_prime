@@ -50,6 +50,8 @@ function card(n: number, stage: number, state: BoardLeadDto['state'] = 'open'): 
     stageSince: '2026-09-20T04:30:00.000Z',
     size: null,
     sold: false,
+    waitsFor: null,
+    mayCall: true,
     updatedAt: `2026-09-2${String(n)}T04:30:00.000Z`,
   };
 }
@@ -63,6 +65,7 @@ function boardOf(items: BoardLeadDto[], counts?: LeadBoardDto['counts']): LeadBo
     items,
     counts: counts ?? [...tally].map(([stageId, count]) => ({ stageId, count })),
     more: [],
+    searchCapped: false,
   };
 }
 
