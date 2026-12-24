@@ -138,17 +138,35 @@ export async function assertCopied(
   refuse('written-since-copy', `in ${differing.slice(0, 5).join(', ')}${more}`);
 }
 
-/** The customers, leads, orders, payments, files and people there are; a missing table holds none. */
-export async function recordsIn(tx: postgres.ISql): Promise<number> {
-  const tables = new Set((await tablesIn(tx)).map((t) => t.plain));
-  let records = 0;
-  for (const [, table] of KINDS) {
-    if (!tables.has(`public.${table}`)) continue;
-    const [row] = await tx<{ n: number }[]>`
-      select count(*)::int as n from ${tx(`public.${table}`)}`;
-    records += row?.n ?? 0;
-  }
-  return records;
+/** Tables that hold rows on a database's first day: what the migrations and the seed write. */
+export const FIRST_DAY_TABLES: ReadonlySet<string> = new Set([
+  'app.stock_reason_grants',
+  'app.stock_reason_moves',
+  'drizzle.__drizzle_migrations',
+  'public.call_dispositions',
+  'public.document_requirements',
+  'public.entities',
+  'public.lead_sources',
+  'public.permissions',
+  'public.pipeline_stages',
+  'public.pipelines',
+  'public.price_tiers',
+  'public.principals',
+  'public.retention_runs',
+  'public.role_permissions',
+  'public.roles',
+]);
+
+/** The tables with a row in them that no first day has: somebody's work, whatever it is. */
+export async function workIn(tx: postgres.ISql): Promise<string[]> {
+  const tables = (await tablesIn(tx)).filter((t) => t.leaf && !FIRST_DAY_TABLES.has(t.plain));
+  if (tables.length === 0) return [];
+  const rows = await tx.unsafe<{ plain: string; held: boolean }[]>(
+    tables
+      .map((t) => `select ${literal(t.plain)} as plain, exists (select 1 from ${t.name}) as held`)
+      .join(' union all '),
+  );
+  return rows.filter((r) => r.held).map((r) => r.plain);
 }
 
 /** One name for this folder's migrations, for the note a run leaves. */

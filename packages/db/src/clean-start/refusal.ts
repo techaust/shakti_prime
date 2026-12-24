@@ -12,6 +12,10 @@ const REFUSALS = {
     is: 'This is not a terminal of your own: an automatic run or an assistant works here',
     todo: 'Open a new terminal window on your own computer and start it there yourself',
   },
+  stopped: {
+    is: 'You stopped it',
+    todo: 'Start again when you are ready',
+  },
   // The environment.
   'environment-named': {
     is: 'BOS_ENVIRONMENT is set in this window, so the settings of a site were copied into it',
@@ -75,8 +79,8 @@ const REFUSALS = {
     todo: 'Check that this is the right database: there is nothing here that this tool knows how to empty',
   },
   'someone-else': {
-    is: 'Another person is running the clean start on this database now',
-    todo: 'Speak to them first. Start again only once theirs has ended',
+    is: 'The clean start is running on this database already, by another person or in another window of yours',
+    todo: 'Look for the other window, or speak to them. Start again only once that one has ended',
   },
   'release-running': {
     is: 'A release is changing this database now',
@@ -193,7 +197,7 @@ const REFUSALS = {
 export type RefusalCode = keyof typeof REFUSALS;
 
 /** What stands in the database when the run stops; it ends every refusal's message. */
-export type Standing = 'untouched' | 'earlier-run' | 'unknown' | 'emptied';
+export type Standing = 'untouched' | 'earlier-run' | 'unknown' | 'emptied' | 'ending' | 'ended';
 const STANDING: Record<Standing, string> = {
   untouched: 'Nothing was changed.',
   'earlier-run':
@@ -202,6 +206,9 @@ const STANDING: Record<Standing, string> = {
     'Whether the database was emptied is not known. Keep the site shut and start again: the tool reads it from the database.',
   emptied:
     "The database is emptied, and the site must stay shut: the app's logins are barred until a run ends this. Start again to end it.",
+  ending:
+    'Whether this last step was kept is not known. Keep the site shut and start again: if the tool then says that the database was started fresh already, it was kept and all is done.',
+  ended: 'Another run has ended this clean start in the meantime: nothing is left to do.',
 };
 
 export class CleanStartRefused extends Error {
