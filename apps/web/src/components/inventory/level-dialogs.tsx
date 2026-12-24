@@ -160,7 +160,6 @@ export function RemoveLevelQuestion({
   onSaved,
 }: LevelProps & { rule: ReorderRuleRowDto }) {
   const t = useTranslations('inventory.level');
-  const shell = useTranslations('shell');
   const { run, pending, failure } = useCommand(removeReorderRule);
   return (
     <Question
@@ -175,7 +174,7 @@ export function RemoveLevelQuestion({
       serious
       pending={pending}
       {...(failure === undefined ? {} : { error: <FailureWords failure={failure} /> })}
-      failed={shell('moreFailed')}
+      failed={t('questionFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
         run({ ruleId: rule.id }, () => {

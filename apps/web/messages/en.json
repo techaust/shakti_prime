@@ -10686,7 +10686,8 @@
       "removeIntro": "No purchase order is drafted for this item when it runs low at {hub}. Orders already drafted stay.",
       "removeConfirm": "Remove the level",
       "keep": "Keep the level",
-      "removed": "Reorder level removed."
+      "removed": "Reorder level removed.",
+      "questionFailed": "The question did not open. Try again."
     },
     "itemPage": {
       "screen": "Item in stock",
