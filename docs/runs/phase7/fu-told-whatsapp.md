@@ -133,4 +133,8 @@ Not blocked: the seat's own session makes it (`fresh-db.sh` on this slot's datab
 
 Run `51622022245`: one thing failed until now, `src/docs/data-docs.test.ts`: `docs/data` is not in step with the slice's own columns. Run `pnpm db:docs` and commit what it writes. The journeys are still running there; the lead writes here what is not a picture.
 
+### 24-12-2026, the lead: the whole run
+
+Run `51622022245` is through: all three database suites passed on an empty database, and every journey failed at its first try on a picture alone (the notice settings, the WhatsApp templates, the question of a cancelled visit and the two new ones); the second tries stumble over what the first left. So neither the journeys nor the full suite need a database here any more: `pnpm db:docs`, commit, and `report: fu-told-whatsapp done`. The lead makes the five pictures at the merge.
+
 ## Review
