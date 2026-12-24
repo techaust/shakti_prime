@@ -15642,6 +15642,8 @@
       "quotesAlone": "Each line counts the quotes that got that far."
     },
     "table": {
+      "leadsOf": "{n, plural, one {{shown} lead} other {{shown} leads}}",
+      "ordersOf": "{n, plural, =0 {No orders} one {{shown} order worth {value}} other {{shown} orders worth {value}}}",
       "title": "The same, in figures",
       "caption": "{report}, in figures",
       "all": "All",

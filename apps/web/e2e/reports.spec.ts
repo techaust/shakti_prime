@@ -6,8 +6,10 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
 import { PHASE6_REPORTS } from './phase6-reports-fixtures';
@@ -185,6 +187,70 @@ test.describe('as the Executive, the reports', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('tell the orders of the leads apart from the orders confirmed, which are those of Home', async ({
+    page,
+  }) => {
+    // Other journeys confirm orders of this company meanwhile, so the two are read again until none
+    // came between them.
+    await expect(async () => {
+      await page.goto('/home');
+      const home = tableOrCards(page, 'Quotes and orders by company');
+      const line = await rowOf(home, 'Shakti Supreme').first().innerText();
+      const value = /₹[\d,.]+/.exec(line)?.[0] ?? 'no value';
+      await page.goto('/reports/funnel?company=1');
+      await opened(page);
+      await expect(
+        page.getByText('Orders from these leads', { exact: true }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText(/^These are the orders of the leads that came in during these days/),
+      ).toContainText(`worth ${value} were confirmed in these days, as Home counts them.`, {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 60_000 });
+    await page.getByRole('link', { name: 'See the orders confirmed in these days' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Time to deliver orders', level: 1 }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/company=1/);
+  });
+
+  test('keep every figure in sight in half a window, and their words whole with large text', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'desktop-light', 'The widths are set here, whatever the project.');
+    await page.setViewportSize({ width: 820, height: 900 });
+    // Where the table would be cut at the side, its lines open to every figure instead.
+    for (const [address, name] of [
+      [`/reports/funnel?${WEEK}`, `${LEADS}, in figures`],
+      [`/reports/job-cost-variance?company=1&view=segment`, 'Jobs added up by business line'],
+    ] as const) {
+      await page.goto(address);
+      await opened(page);
+      const list = dataGrid(page, name);
+      await expect(list).toHaveRole('list');
+      const row = list.getByRole('listitem').last();
+      await row.locator('summary').click();
+      await expect(row.getByText(/^(Value of orders from these leads|Margin)$/)).toBeInViewport();
+      await expectNoAxeViolations(page);
+    }
+    // A report's name beside the kind of its dates while there is room, and over it when not.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/reports');
+    const name = page.getByText('Orders waiting for stock', { exact: true });
+    await expect(name).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    expect(
+      await name.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return new Set([...words.getClientRects()].map((at) => Math.round(at.top))).size;
+      }),
+    ).toBe(1);
+  });
+
   test('say beside the date what is wrong with it, and take the cursor there', async ({ page }) => {
     await page.goto('/reports/funnel?company=1&from=2024-10-01&to=2025-12-23');
     const wrong = 'A report covers one year at most. Choose a start date from 23-12-2024.';
@@ -236,8 +302,26 @@ test.describe('as the Executive, the reports', () => {
     ).toBeVisible();
     await expect(lines).toHaveValue('');
     await expect(page.locator('[data-report-answer]')).toBeVisible();
+    // A tab beside the choices keeps the page as they do.
+    await done(page);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+    const caller = await hydrated(page.getByRole('link', { name: 'Caller', exact: true }));
+    await caller.click();
+    await expect(
+      page.getByText('There is no internet connection, so the figures stay as they are.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(page.locator('[data-report-answer]')).toBeVisible();
+    await expect(page).not.toHaveURL(/group=caller/);
     await context.setOffline(false);
-    await lines.selectOption('farmer_pumps');
+    await caller.click();
+    await expect(page).toHaveURL(/group=caller/);
+    await (
+      await choices(page)
+    )
+      .getByRole('combobox', { name: 'Business line' })
+      .selectOption('farmer_pumps');
     await expect(page).toHaveURL(/segment=farmer_pumps/);
     await done(page);
     await opened(page);
@@ -401,8 +485,17 @@ for (const [role, label] of [
         await (await hydrated(listed(page, name))).click();
         await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
         await expect(
-          dataGrid(page, name).or(page.getByText('Nothing matches these filters.')),
+          // With no filter set, an empty report says what is not there.
+          dataGrid(page, name).or(
+            page.getByText(
+              /^(No stock is recorded here yet|No order waits for stock|No stock moved in these days|No purchase orders in these days)\.$/,
+            ),
+          ),
         ).toBeVisible();
+        // A report with nothing to choose shows no row of choices, nor a button without words.
+        await expect(page.getByRole('group', { name: CHOICES })).toHaveCount(
+          name === 'Orders waiting for stock' ? 0 : 1,
+        );
         // Neither on the page nor in what the browser was sent.
         expect(await page.content(), name).not.toMatch(/₹|grandTotal|"value(In|Out)?":/);
       }

@@ -16,6 +16,8 @@ One place for every report you can open: sales, stock, projects, money and peopl
 - The list shows only the reports your role can read, and each report counts only the records you can see.
 - A report covers at most one year.
 - The days before have had longer to come to something, so this month reads lower at first.
+- Where leads and orders come from counts the orders of the leads that came in during the days chosen, whenever each order was confirmed. Under its figures you may also read how many orders were confirmed in those days, which is the count on [Home](/home).
+- In Days for each project step, Waiting there now counts every project at a step today, whichever days you choose.
 - Stock, loans and subsidy applications show how things stand now, so nothing stands beside them.
 - In job costs against budget, a job with no full budget is not counted as over or under. Every job is listed under All jobs.
 - Each download is kept in the activity log.

@@ -474,6 +474,7 @@ describe('how long the oldest has waited', () => {
             { state: 'disbursed', loans: 2, oldestDays: 337 },
             { state: 'rejected', loans: 1, oldestDays: 40 },
           ],
+          loans: 6,
           truncated: false,
         }}
       />,
@@ -489,10 +490,11 @@ describe('how long the oldest has waited', () => {
           from: '2026-12-01',
           to: '2026-12-24',
           rows: [
-            { stage: 'inspection', applications: 3, oldestDays: 12 },
+            { stage: 'feasibility', applications: 3, oldestDays: 12 },
             { stage: 'completed', applications: 2, oldestDays: 337 },
             { stage: 'cancelled', applications: 1, oldestDays: 40 },
           ],
+          applications: 6,
           truncated: false,
         }}
       />,

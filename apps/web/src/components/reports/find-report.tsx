@@ -59,7 +59,7 @@ export function ReportList({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {many ? (
-        <span className="relative flex w-full md:w-72">
+        <span className="relative flex w-full max-w-72 max-md:max-w-none">
           <SearchIcon
             aria-hidden
             className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"

@@ -459,6 +459,22 @@ test.describe('the snapshot company’s team lead sets targets', () => {
         mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
       });
     }
+    // One line parts the title from the grid, the tabs' own; the header has its line once rows pass
+    // under it.
+    const line = () =>
+      page
+        .locator('[data-form-page] > div')
+        .first()
+        .evaluate((header) => getComputedStyle(header).borderBottomColor);
+    const none = 'rgba(0, 0, 0, 0)';
+    await expect.poll(line).toBe(none);
+    await page.evaluate(() => {
+      window.scrollTo(0, 200);
+    });
+    await expect.poll(line).not.toBe(none);
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     // The text at twice its size, as a browser's own setting makes it.
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     for (const width of [400, 820, 1024, 1280, 1360]) {

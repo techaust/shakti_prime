@@ -25,6 +25,7 @@ import {
   rowsShown,
   WithEarlier,
 } from './report-parts';
+import { OpenRows } from './open-rows';
 
 /** How far a lead can go, in its order: each is counted among the ones before it. */
 const STAGES = ['leads', 'qualified', 'quoted', 'won'] as const;
@@ -103,6 +104,8 @@ export async function LeadsReport({
       cell: (row: LeadsAndOrdersRowDto) => FIGURES[id](figuresOf(row)),
     })),
   ];
+  const drawn = rowsShown(report.rows, allRows);
+  const caption = t('table.caption', { report: t('library.reports.leads_and_orders.name') });
   return (
     <>
       <ReportAnswer answer={leadsAnswer(report, nameOf)} />
@@ -177,16 +180,51 @@ export async function LeadsReport({
       </WithEarlier>
       {report.rows.length === 0 ? null : (
         <Section title={t('table.title')}>
-          <PlainTable
-            caption={t('table.caption', { report: t('library.reports.leads_and_orders.name') })}
-            columns={columns}
-            rows={rowsShown(report.rows, allRows)}
-            rowKey={(row) => row.key ?? ''}
-            foot={{
-              label: t('table.all'),
-              values: Object.fromEntries(ids.map((id) => [id, FIGURES[id](totals)])),
-            }}
-          />
+          <div className="@container">
+            {/* On a phone the table is cards by itself; with the orders' columns it needs 44rem, and
+                between the two each line is a row that opens. */}
+            <div className={withOrders ? '@max-[44rem]:@md:hidden' : undefined}>
+              <PlainTable
+                caption={caption}
+                columns={columns}
+                rows={drawn}
+                rowKey={(row) => row.key ?? ''}
+                foot={{
+                  label: t('table.all'),
+                  values: Object.fromEntries(ids.map((id) => [id, FIGURES[id](totals)])),
+                }}
+              />
+            </div>
+            {withOrders ? (
+              <div className="hidden @max-[44rem]:@md:block">
+                <OpenRows
+                  label={caption}
+                  rows={[
+                    ...drawn.map((row) => ({
+                      id: row.key ?? 'none',
+                      name: nameOf(row),
+                      of: figuresOf(row),
+                    })),
+                    { id: 'all', name: t('table.all'), of: totals },
+                  ].map(({ id, name, of }) => ({
+                    id,
+                    name,
+                    under: t('table.leadsOf', { n: of.leads, shown: formatCount(of.leads) }),
+                    line: t('table.ordersOf', {
+                      n: of.orders,
+                      shown: formatCount(of.orders),
+                      value: formatRupees(of.ordersValue),
+                    }),
+                    facts: ids.map((figure) => ({
+                      id: figure,
+                      label: t(`table.columns.${figure}`),
+                      value: FIGURES[figure](of),
+                    })),
+                  }))}
+                />
+              </div>
+            ) : null}
+          </div>
           <RestOfRows count={report.rows.length} all={allRows} href={allRowsHref} />
           {report.truncated ? (
             <ReportNote>

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acted, mount, unmount } from '../../testing/mount';
@@ -31,7 +30,7 @@ const OFFLINE = 'There is no internet connection.';
 /** Whether pressing the tab goes on to its address. */
 async function goes(how: MouseEventInit = {}): Promise<boolean> {
   await mount(
-    <ViewLink href={'/reports/funnel?group=caller' as Route} offline={OFFLINE}>
+    <ViewLink href={'/reports/funnel?group=caller'} offline={OFFLINE}>
       Caller
     </ViewLink>,
   );

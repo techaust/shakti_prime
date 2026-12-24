@@ -1,19 +1,18 @@
 import type { JobCostGroupDto, JobCostRowDto, JobCostsAgainstBudgetDto } from '@shakti/contracts';
 import { BarChart } from '@shakti/ui/bar-chart';
-import { Facts } from '@shakti/ui/facts';
-import { Fold } from '@shakti/ui/fold';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { isOneOf } from '../../screens/customers';
 import { formatCount, formatRupees } from '../../screens/format';
 import { otherCosts, usedOfHundred } from '../../screens/job-budget';
 import { marginShareText } from '../../screens/job-costs';
 import { jobGroupsAnswer, jobsAnswer } from '../../screens/report-answers';
 import { REPORT_SEGMENTS } from '../../screens/reports';
+import { OpenRows } from './open-rows';
 import { ReportAnswer, ReportNote, RestOfRows, rowsShown } from './report-parts';
 
 /** The jobs a chart draws; the rest are in the table under it. */
@@ -233,43 +232,6 @@ export async function JobsReport({
   );
 }
 
-/** What a table of money shows where its columns do not fit: a name and a line, which open to it all. */
-function OpenRows({
-  label,
-  rows,
-}: {
-  label: string;
-  rows: readonly {
-    id: string;
-    name: ReactNode;
-    under: ReactNode;
-    line: ReactNode;
-    facts: ComponentProps<typeof Facts>['items'];
-    foot?: ReactNode;
-  }[];
-}) {
-  return (
-    <ul aria-label={label} className="divide-border border-border divide-y border-y">
-      {rows.map(({ id, name, under, line, facts, foot }) => (
-        <li key={id} className="py-1">
-          <Fold
-            title={
-              <span className="flex flex-col">
-                <span className="font-semibold">{name}</span>
-                <span className="text-text-muted text-body-dense font-normal">{under}</span>
-                <span className="text-body-dense font-normal">{line}</span>
-              </span>
-            }
-          >
-            <Facts items={facts} />
-            {foot}
-          </Fold>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const GROUP_COLUMNS = [
   'jobs',
   'budget',
@@ -311,9 +273,10 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
     <>
       <ReportAnswer answer={jobGroupsAnswer(answer)} />
       <Section title={title}>
-        {/* Eight columns of money need more width than six; under it each line is a row that opens. */}
+        {/* Eight columns of money need more width than six: under it each line is a row that opens,
+            down to a phone, where the table is cards by itself. */}
         <div className="@container">
-          <div className="@max-4xl:hidden">
+          <div className="@max-4xl:@md:hidden">
             <PlainTable
               caption={title}
               rows={answer.groups}
@@ -341,7 +304,7 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
               }}
             />
           </div>
-          <div className="@4xl:hidden">
+          <div className="hidden @max-4xl:@md:block">
             <OpenRows
               label={title}
               rows={[

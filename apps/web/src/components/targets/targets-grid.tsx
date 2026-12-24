@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from 'react';
@@ -87,6 +88,7 @@ export function TargetsGrid({
     since: data,
     targets: {},
   });
+  const scrolled = useScrolled();
   const newest = useRef(data);
   useEffect(() => {
     newest.current = data;
@@ -221,6 +223,9 @@ export function TargetsGrid({
       title={t('title')}
       description={t('about', { company, days: daysWords(t, data) })}
       width="full"
+      // Under the title stand the tabs with a line of their own; once the page is scrolled the
+      // header's line parts it from the rows that pass under it.
+      className={scrolled ? undefined : '*:first:form-head:border-b-transparent'}
       changes={left}
       save={
         left === 0 ? null : (
@@ -348,6 +353,20 @@ export function TargetsGrid({
 }
 
 type Words = ReturnType<typeof useTranslations<'targets'>>;
+
+const onScroll = (changed: () => void) => {
+  window.addEventListener('scroll', changed, { passive: true });
+  return () => {
+    window.removeEventListener('scroll', changed);
+  };
+};
+/** Whether the page has been scrolled from its top. */
+const useScrolled = () =>
+  useSyncExternalStore(
+    onScroll,
+    () => window.scrollY > 0,
+    () => false,
+  );
 
 const month = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', ...options }).format(
