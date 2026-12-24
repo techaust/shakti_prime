@@ -48,9 +48,11 @@ describe('a save that failed', () => {
     );
 
   it('names the connection when no answer arrived', () => {
-    const html = words({ error: 'internal', attempt: 1 });
-    expect(html.split(en.errors.answer_lost)).toHaveLength(3);
-    expect(html).not.toContain(en.errors.internal);
+    for (const error of ['internal', 'connection_lost'] as const) {
+      const html = words({ error, attempt: 1 });
+      expect(html.split(en.errors.answer_lost)).toHaveLength(3);
+      expect(html).not.toContain(en.errors[error]);
+    }
   });
 
   it('keeps the sentence and the reference of an answer that did', () => {

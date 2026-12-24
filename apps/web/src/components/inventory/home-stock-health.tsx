@@ -8,6 +8,7 @@ import { readInventoryHome } from '../../actions/inventory-reports';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from '../screens/failure';
 import { HomeFigures, type HomeFigure } from './home-tile';
+import { settle } from '../screens/settle';
 
 /**
  * The Inventory home's stock health (H4), read after the page through `readInventoryHome`: for a
@@ -37,7 +38,7 @@ export function HomeStockHealth({
   const asked = figures.join(',');
   useEffect(() => {
     let live = true;
-    void readInventoryHome({ entityId, figures: asked.split(',') }).then((result) => {
+    void settle(() => readInventoryHome({ entityId, figures: asked.split(',') })).then((result) => {
       if (live) setAnswer(result);
     });
     return () => {

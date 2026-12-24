@@ -16,13 +16,14 @@ import {
   CountMovements,
   ReviewBand,
   ReviewItems,
+  ReviewValue,
 } from '../../../../../../components/inventory/counts/review-parts';
 import { ReadFailed } from '../../../../../../components/screens/read-failed';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { companyParam } from '../../../../../../screens/customers';
-import { formatDate, formatRupees } from '../../../../../../screens/format';
+import { formatDate } from '../../../../../../screens/format';
 import { firstFailure } from '../../../../../../screens/result';
 import {
   countHref,
@@ -212,9 +213,7 @@ export default async function CountReviewPage({
           />
         )}
         {value && review.netValue !== null ? (
-          <p className="text-right font-semibold">
-            {t('netValue', { value: formatRupees(review.netValue) })}
-          </p>
+          <ReviewValue value={review.netValue} items={items} />
         ) : null}
         <CountMovements movements={review.movements} more={review.moreMovements} />
       </Page>

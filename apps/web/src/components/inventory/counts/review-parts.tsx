@@ -106,6 +106,9 @@ export async function ReviewItems({
       ...(item.extra.length === 0
         ? []
         : [t('extra', { count: item.extra.length, serials: item.extra.join(', ') })]),
+      ...item.foundFrom.map(({ serialNo, bin, hub }) =>
+        t('foundFrom', { serial: serialNo, bin, hub }),
+      ),
       ...(Number(item.moved) === 0 ? [] : [t('moved', { qty: signed(item.moved) })]),
       ...(item.firstCount === null
         ? item.countedTwice
@@ -208,6 +211,25 @@ export async function ReviewItems({
           }
         : {})}
     />
+  );
+}
+
+/** What the differences are worth together, and why a unit found in another bin is not in it. */
+export async function ReviewValue({
+  value,
+  items,
+}: {
+  value: string;
+  items: readonly ReviewItem[];
+}) {
+  const t = await getTranslations('inventory.counts.review');
+  return (
+    <div className="flex flex-col gap-1 text-right">
+      <p className="font-semibold">{t('netValue', { value: formatRupees(value) })}</p>
+      {items.some((item) => item.foundElsewhere) ? (
+        <p className="text-text-muted">{t('foundElsewhere')}</p>
+      ) : null}
+    </div>
   );
 }
 

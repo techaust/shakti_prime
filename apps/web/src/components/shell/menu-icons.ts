@@ -1,5 +1,22 @@
+import {
+  CompanyIcon,
+  HelpIcon,
+  InboxIcon,
+  MenuIcon,
+  NotificationsIcon,
+  OpenDownIcon,
+  OpenIcon,
+  SearchIcon,
+  TalkIcon,
+} from '@shakti/ui/icons';
+import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  type LucideIcon,
+  type LucideIconData,
+  type LucideIconNode,
+} from 'lucide-react';
 import { createHash } from 'node:crypto';
-import type { LucideIcon, LucideIconData, LucideIconNode } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { HOME, MENU_AREAS, REPORTS, SETTINGS } from '../../menu';
 import { NAV_ITEMS, type NavItem } from '../../nav';
@@ -13,7 +30,15 @@ import {
   WORD_PRIME,
   WORD_SHAKTI,
 } from '../brand/logo-paths';
-import { areaIconId, entryIconId, LOGO_ID, MARK_ID, MARK_VIEWBOX } from './menu-icon';
+import {
+  areaIconId,
+  entryIconId,
+  LOGO_ID,
+  MARK_ID,
+  MARK_VIEWBOX,
+  shellIconId,
+  type ShellIconName,
+} from './menu-icon';
 
 // The menu's icons as one SVG sprite, read on the server only: `app/menu-icons.svg/route.ts`
 // serves it, and the shell draws each entry's icon with `<use href="…#<entry id>">`
@@ -107,7 +132,21 @@ export function menuSpriteHref(sprite: string): string {
   return `${MENU_ICONS_PATH}?v=${version}`;
 }
 
-/** Every icon the shell draws: each screen's, and those of the menu's entries and areas. */
+const SHELL_ICONS: Record<ShellIconName, LucideIcon> = {
+  company: CompanyIcon,
+  fold: PanelLeftClose,
+  help: HelpIcon,
+  inbox: InboxIcon,
+  menu: MenuIcon,
+  notifications: NotificationsIcon,
+  open: OpenIcon,
+  openDown: OpenDownIcon,
+  search: SearchIcon,
+  talk: TalkIcon,
+  unfold: PanelLeftOpen,
+};
+
+/** Every icon the shell draws: each screen's, those of the menu's entries and areas, and its own. */
 export const SPRITE_ICONS: readonly Pick<NavItem, 'id' | 'icon'>[] = [
   ...NAV_ITEMS,
   ...[HOME, ...MENU_AREAS.flatMap((area) => area.entries), REPORTS, SETTINGS].map((entry) => ({
@@ -115,6 +154,10 @@ export const SPRITE_ICONS: readonly Pick<NavItem, 'id' | 'icon'>[] = [
     icon: entry.icon,
   })),
   ...MENU_AREAS.map((area) => ({ id: areaIconId(area.key), icon: area.icon })),
+  ...Object.entries(SHELL_ICONS).map(([name, icon]) => ({
+    id: shellIconId(name as ShellIconName),
+    icon,
+  })),
 ];
 
 let built: { sprite: string; href: string } | undefined;
