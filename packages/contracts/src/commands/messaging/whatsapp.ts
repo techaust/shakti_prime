@@ -382,8 +382,9 @@ export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput
  * once, on the customer's chat in the company (`threadId` when one is named, as a quote sent on
  * WhatsApp names it), with the template's body values in order, made from the subject by the
  * worker. A project's visit milestone (J9) names its visit (`slotId`), and goes once per visit and
- * confirmed time (`visit_booked`) or per visit and day (`visit_reminder`); no other milestone names
- * one. A project's `installed` and `handover_kit` (J11) go once per project, with no visit.
+ * confirmed time (`visit_booked`), per visit and day (`visit_reminder`) or, for the visits one act
+ * cancelled (`visit_cancelled`), once with the last of them; no other milestone names one. A
+ * project's `installed` and `handover_kit` (J11) go once per project, with no visit.
  */
 export const SendWhatsAppMilestoneInput = z
   .object({
@@ -393,32 +394,42 @@ export const SendWhatsAppMilestoneInput = z
     subjectId: IdSchema,
     threadId: IdSchema.nullable().default(null),
     values: z.array(WhatsAppTemplateValueSchema).max(20),
-    /** The person whose action brought the milestone (a quote's sender), told if it is refused. */
+    /**
+     * The person whose action brought the milestone (a quote's sender, whoever cancelled a visit),
+     * told if it is refused.
+     */
     requestedBy: IdSchema.nullable().default(null),
     /** J9: the visit a project's visit milestone is about; null for every other milestone. */
     slotId: IdSchema.nullable().default(null),
     /**
-     * J9: the visit's start the values were made from; a visit moved since is not due, and its
-     * own move tells the customer. Null for every other milestone.
+     * J9: the start a booking's or a reminder's values were made from; a visit moved since is not
+     * due, and its own move tells the customer. Null for every other milestone.
      */
     visitAt: z.iso.datetime().nullable().default(null),
     /**
-     * J9: who comes, as the values were made for them: `e:<engineer id>` or `c:<crew id>`; a visit
-     * given to another since is not due here. Null for every other milestone.
+     * J9: who comes, as a booking's or a reminder's values were made for them: `e:<engineer id>` or
+     * `c:<crew id>`; a visit given to another since is not due here. Null for every other milestone.
      */
     visitWho: z
       .string()
       .regex(/^[ec]:[0-9a-f-]{36}$/)
       .nullable()
       .default(null),
+    /**
+     * Every start a cancellation (`visit_cancelled`) speaks of, each as the customer was told it;
+     * the message is not sent once one has come. Empty for every other milestone.
+     */
+    visitTimes: z.array(z.iso.datetime()).max(200).default([]),
   })
   .strict()
   .superRefine((v, ctx) => {
     const visit = (WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(v.milestone);
+    const cancelled = v.milestone === 'visit_cancelled';
     if (
       visit !== (v.slotId !== null) ||
-      visit !== (v.visitAt !== null) ||
-      visit !== (v.visitWho !== null)
+      (visit && !cancelled) !== (v.visitAt !== null) ||
+      (visit && !cancelled) !== (v.visitWho !== null) ||
+      cancelled !== v.visitTimes.length > 0
     ) {
       ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });
     }

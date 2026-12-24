@@ -170,6 +170,10 @@ describe('app.alert_counts() (G2 alerts)', () => {
                                               payload_sha256, received_at)
                    values (${newId()}, 'livekit', ${`alert-waiting-${newId()}`},
                            ${tx.json(payload)}, ${sha()}, now() - interval '2 hours')`;
+          // The journeys' seed holds a spending limit of this very scope: it gives way inside this
+          // transaction, which rolls back, so the seed's row is there again afterwards.
+          await tx`delete from agent_configs where agent = 'agent:copilot' and entity_id = 3
+                                               and action_type is null`;
           await tx`insert into agent_configs (id, agent, entity_id, daily_spend_cap_paise,
                                               created_by)
                    values (${newId()}, 'agent:copilot', 3, 4321, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;

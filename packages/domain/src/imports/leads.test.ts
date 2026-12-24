@@ -159,6 +159,9 @@ describe('leads import rows', () => {
     expect(matchKey(' Ram Lal ')).toBe('ramlal');
     expect(matchKey('RAM-LAL.')).toBe('ramlal');
     expect(matchKey(undefined)).toBe('');
+    // Every script, in one Unicode form; import-names.test.ts holds the whole list and the database.
+    expect(matchKey(' रामलाल-मीणा। ')).toBe('रामलालमीणा');
+    expect(matchKey('\u095Bाकिर')).toBe(matchKey('\u091C\u093Cाकिर'));
     const input = (name: string, village?: string) =>
       ({
         entityId: 1,

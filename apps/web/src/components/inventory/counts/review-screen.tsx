@@ -36,7 +36,7 @@ import {
   linesChangingStock,
   formatSignedQty,
 } from '../../../screens/stock-counts';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { ErrorFact, FailureMessage, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 import { useReasonText } from '../use-inventory-text';
@@ -58,7 +58,6 @@ export function ReviewScreen({
 }) {
   const t = useTranslations('inventory.counts.review');
   const states = useTranslations('inventory.counts.states');
-  const errors = useTranslations('errors');
   const reason = useReasonText();
   const router = useRouter();
   const { count, lines, movements, progress } = review;
@@ -92,12 +91,28 @@ export function ReviewScreen({
           <span>{l.itemName}</span>
           <span className="text-text-muted text-sm">{l.sku}</span>
           {l.postRefusal === null ? null : (
-            <span className="text-warning text-sm">{errors(l.postRefusal)}</span>
+            <span className="text-warning text-sm">
+              <ErrorFact reason={l.postRefusal} />
+            </span>
           )}
         </span>
       ),
     },
-    { id: 'serial', header: t('columns.serial'), cell: (l) => l.serialNo ?? '' },
+    {
+      id: 'serial',
+      header: t('columns.serial'),
+      cell: (l) =>
+        l.foundFrom === null ? (
+          (l.serialNo ?? '')
+        ) : (
+          <span className="flex flex-col">
+            <span>{l.serialNo}</span>
+            <span className="text-text-muted text-sm">
+              {t('foundFrom', { bin: l.foundFrom.binCode, hub: l.foundFrom.hubName })}
+            </span>
+          </span>
+        ),
+    },
     {
       id: 'atStart',
       header: t('columns.atStart'),
@@ -239,9 +254,12 @@ export function ReviewScreen({
         empty={<EmptyState message={t('noLines')} />}
       />
       {review.netValue === null ? null : (
-        <p className="text-right font-semibold">
-          {t('netValue', { value: formatRupees(review.netValue) })}
-        </p>
+        <div className="flex flex-col gap-1 text-right">
+          <p className="font-semibold">{t('netValue', { value: formatRupees(review.netValue) })}</p>
+          {lines.some((l) => l.foundFrom?.inCount === false) ? (
+            <p className="text-text-muted text-sm">{t('foundElsewhere')}</p>
+          ) : null}
+        </div>
       )}
 
       <section aria-labelledby="count-movements" className="flex flex-col gap-2">

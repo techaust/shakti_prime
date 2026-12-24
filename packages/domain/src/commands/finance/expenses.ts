@@ -9,7 +9,7 @@ import {
   type ExpenseClaimState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
@@ -111,29 +111,68 @@ async function ownClaim(
   return { claim, employeeId: employee.id, claimantId: employee.userId };
 }
 
-/** Every day one that has come, every receipt the caller's own, and every project one they read. */
+/**
+ * The receipts of `lines` that a claim other than `claimId` holds (one turned down holds none), as
+ * the caller reads the claims. Two claims made at once are left to `expense_lines_receipt_unique`.
+ */
+async function receiptsHeldElsewhere(
+  ctx: CommandContext,
+  claimId: string,
+  lines: readonly ExpenseClaimLineInput[],
+): Promise<Set<string>> {
+  const receipts = lines.flatMap((l) => (l.receiptFileId === null ? [] : [l.receiptFileId]));
+  if (receipts.length === 0) return new Set();
+  const l = schema.expenseLines;
+  const held = await ctx.tx
+    .select({ receipt: l.receiptFileId })
+    .from(l)
+    .where(
+      and(inArray(l.receiptFileId, receipts), eq(l.receiptReleased, false), ne(l.claimId, claimId)),
+    );
+  return new Set(held.flatMap((h) => (h.receipt === null ? [] : [h.receipt])));
+}
+
+/**
+ * Every day one that has come, every receipt one the caller uploaded for a claim and on no other
+ * spend, and every project one they read. A refusal names the first line it is about by its place in the input
+ * (`lines.2.receiptFileId`), so the form can say which spend; never the file's or the project's id,
+ * nor the claim that holds the receipt. Whose the file is comes first, so a receipt on a stranger's
+ * claim is refused as any file of theirs.
+ */
 async function checkLineRefs(
   ctx: CommandContext,
-  entityId: number,
+  claim: { id: string; entityId: number },
   lines: readonly ExpenseClaimLineInput[],
 ): Promise<void> {
+  const { entityId } = claim;
+  const used = await receiptsHeldElsewhere(ctx, claim.id, lines);
   const today = istDay(ctx.now);
-  for (const line of lines) {
+  for (const [position, line] of lines.entries()) {
     // A day still to come is a slip, in the year or the month: nobody has paid it yet.
     if (line.spentOn > today) {
       throw new DomainError('validation_failed', `a spend of ${line.spentOn} is still to come`, {
         reason: 'expense_day_to_come',
+        field: `lines.${String(position)}.spentOn`,
       });
     }
-    if (line.receiptFileId !== null) {
-      await assertOwnUpload(
-        ctx,
-        line.receiptFileId,
-        entityId,
-        'expense_receipt',
-        'expense_receipt_missing',
-      );
+    if (line.receiptFileId === null) continue;
+    const field = `lines.${String(position)}.receiptFileId`;
+    await assertOwnUpload(
+      ctx,
+      line.receiptFileId,
+      entityId,
+      'expense_receipt',
+      'expense_receipt_missing',
+      field,
+    );
+    if (used.has(line.receiptFileId)) {
+      throw new DomainError('conflict', 'a receipt is already on another spend', {
+        reason: 'expense_receipt_used',
+        field,
+      });
     }
+    // The same receipt on a later line of this claim is on another spend too.
+    used.add(line.receiptFileId);
   }
   const projectIds = [
     ...new Set(lines.flatMap((l) => (l.projectId === null ? [] : [l.projectId]))),
@@ -144,9 +183,12 @@ async function checkLineRefs(
     .select({ id: p.id })
     .from(p)
     .where(and(inArray(p.id, projectIds), eq(p.entityId, entityId)));
-  if (found.length !== projectIds.length) {
+  const read = new Set(found.map((project) => project.id));
+  const position = lines.findIndex((l) => l.projectId !== null && !read.has(l.projectId));
+  if (position !== -1) {
     throw new DomainError('not_found', 'a line names a project the caller does not read', {
       reason: 'expense_project_missing',
+      field: `lines.${String(position)}.projectId`,
     });
   }
 }
@@ -217,7 +259,7 @@ export const createExpenseClaim = defineCommand({
       now: ctx.now,
       params: {},
     });
-    await checkLineRefs(ctx, input.entityId, input.lines);
+    await checkLineRefs(ctx, input, input.lines);
     const [claim] = await ctx.tx
       .insert(schema.expenseClaims)
       .values({
@@ -280,7 +322,7 @@ export const updateExpenseClaim = defineCommand({
         state: claim.state,
       });
     }
-    await checkLineRefs(ctx, claim.entityId, input.lines);
+    await checkLineRefs(ctx, claim, input.lines);
     const before = await claimLines(ctx, claim);
     const l = schema.expenseLines;
     const keep = input.lines.map((line) => line.id);

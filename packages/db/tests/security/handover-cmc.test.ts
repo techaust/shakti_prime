@@ -25,6 +25,7 @@ import {
   principalFor,
   removeEntityMatrixFixture,
   withoutContext,
+  withoutIds,
 } from '../../src/testing/index';
 
 const P = '01990000-0000-7000-8000-000000e1';
@@ -329,8 +330,8 @@ async function fileOf(
   purpose: string,
   status = 'ready',
   account?: string,
+  fileId: string = nextId(),
 ): Promise<string> {
-  const fileId = nextId();
   await asMigrator(
     (
       m,
@@ -575,6 +576,16 @@ describe('the handover kit', () => {
     expect(await act(workers(1), [attach(1, handover, kit)])).toEqual([
       { attached: { projectId: sg(1), changed: false } },
     ]);
+    // A kit's id is its request's, in the order of asking: one asked for later replaces it, and one
+    // asked for before that changes nothing, though its file was recorded last.
+    const [askedBefore, askedLast] = [nextId(), await fileOf(1, 'handover_kit_pdf')];
+    expect(await act(workers(1), [attach(1, handover, askedLast)])).toEqual([
+      { attached: { projectId: sg(1), changed: true } },
+    ]);
+    await fileOf(1, 'handover_kit_pdf', 'ready', undefined, askedBefore);
+    expect(await act(workers(1), [attach(1, handover, askedBefore)])).toEqual([
+      { attached: { projectId: sg(1), changed: false } },
+    ]);
   });
 
   it('is read only through its handover, by the project’s readers who are people and read the customer, on both pools', async () => {
@@ -684,7 +695,7 @@ describe('app.handover_kit_for_print()', () => {
           endsOn: '2027-11-30',
         },
       ],
-      items: [{ name: 'Handover suite cable', qty: '30.000' }],
+      items: [{ name: 'Handover suite cable', qty: '30.000', unit: 'metre' }],
       certificates: [
         {
           requirementKey: 'commissioning_report',
@@ -696,7 +707,7 @@ describe('app.handover_kit_for_print()', () => {
     const text = JSON.stringify(kit);
     expect(text).not.toMatch(/price|rate|cost|value|amount|total|phone|email|mobile|last4/i);
     // The ids are random and may hold any four digits, so they are taken out first.
-    expect(text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '')).not.toContain('4821');
+    expect(withoutIds(text)).not.toContain('4821');
     expect(text).not.toContain(identity);
     // The PM Surya Ghar kit carries its first CMC term.
     const { id: sgHandover } = await handoverOf(sg(1));
