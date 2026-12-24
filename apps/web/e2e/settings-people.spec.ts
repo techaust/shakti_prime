@@ -244,7 +244,7 @@ test.describe('who needs somebody, and what ends it', () => {
 
     // Back to one company, so that nothing of this run stands in another.
     await showCompany(page, 'All companies');
-    await change.click();
+    // The address still asks for the form, which can be had from here.
     await (
       await hydrated(page.getByLabel('Shakti Supreme', { exact: true }))
     ).selectOption({ label: 'No access' });
