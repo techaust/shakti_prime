@@ -105,8 +105,9 @@ export const SERVER_ACTION_HEADER = 'next-action';
 const DOWNLOAD_OF = /^(\/hr\/salary-sheets\/[^/]+)\/file$/;
 
 /**
- * The sign-in screen that brings the person back to `from` (a BOS screen; anything else goes
- * home; a download, to the page it is on) once they have signed in, saying why they are there when `reason` names a sign-in reason.
+ * The sign-in screen that brings the person back to `from` (a BOS screen; a download goes to the
+ * page it is on, anything else home) once they have signed in, saying why they are there when
+ * `reason` names a sign-in reason.
  */
 export function signInPath(from: string, reason?: 'session_ended'): string {
   const back = safeReturnPath(from).replace(DOWNLOAD_OF, '$1');
