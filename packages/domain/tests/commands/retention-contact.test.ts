@@ -297,6 +297,15 @@ const SOURCES: Record<string, Source> = {
     table: 'provider_calls',
     make: (c) => rang(c, 'missed_call'),
   },
+  'a call on the lead whose number is no longer theirs': {
+    table: 'provider_calls',
+    make: async (c) => {
+      const { providerCallId } = await rang(c, 'missed_call');
+      await written(
+        (tx) => tx`update provider_calls set contact_phone_id = null where id = ${providerCallId}`,
+      );
+    },
+  },
   'a call with their number and no lead': {
     table: 'provider_calls',
     make: async (c) => {
