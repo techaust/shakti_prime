@@ -124,7 +124,7 @@ test.describe('as an Executive, a company’s UPI ID', () => {
     await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(
-      page.getByText('Some details are missing or incorrect. Please check and try again.'),
+      page.getByText('Check the UPI ID. It is written like name@bank, with no spaces.'),
     ).toBeVisible();
     await expect(upi).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);

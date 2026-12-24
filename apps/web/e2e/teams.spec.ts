@@ -300,7 +300,11 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await move.getByLabel('Give the leads to').selectOption({ label: run.later });
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await move.getByRole('button', { name: 'Move leads' }).click();
-    await expect(page.getByText(`1 lead moved from ${run.caller}.`)).toBeVisible();
+    const moved = page.getByText(`1 lead moved from ${run.caller}.`);
+    await expect(moved).toBeVisible();
+    // It goes by itself once no pointer rests on it, and would lie across the menu opened next.
+    await page.mouse.move(0, 0);
+    await expect(moved).toHaveCount(0);
     await expect(row).not.toContainText('left behind');
 
     // Archived, and focus is where the next team is added.

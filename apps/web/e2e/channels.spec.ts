@@ -65,7 +65,12 @@ test.describe('company numbers as an Executive', () => {
     const notSet = sales.getByText('Not connected');
     const leftOver = sales.getByRole('button', { name: /out of use/ });
     await expect(notSet.or(leftOver)).toBeVisible();
-    if (await leftOver.isVisible()) await leftOver.click();
+    const asked = page.getByRole('alertdialog', { name: /^Take out of use: / });
+    const confirm = asked.getByRole('button', { name: 'Take out of use', exact: true });
+    if (await leftOver.isVisible()) {
+      await leftOver.click();
+      await confirm.click();
+    }
     await expect(notSet).toBeVisible();
 
     // A number outside the 140 series is kept, and the list says every sales call on it fails.
@@ -104,7 +109,16 @@ test.describe('company numbers as an Executive', () => {
     await expect(change).toBeFocused();
 
     // Out of use: the channel is not connected again, and the page lists the number to bring back.
-    await sales.getByRole('button', { name: /out of use/ }).click();
+    // It is asked first, naming what stops and for whom, and keeping the number changes nothing.
+    const out = sales.getByRole('button', { name: /out of use/ });
+    await out.click();
+    await expect(asked).toContainText('Sales calls of RCREF from +91 14000 00401 stop.');
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await asked.getByRole('button', { name: 'Keep the number' }).click();
+    await expect(asked).toBeHidden();
+    await expect(out).toBeFocused();
+    await out.click();
+    await confirm.click();
     await expect(notSet).toBeVisible();
     await list.getByRole('button', { name: 'Close' }).first().click();
     const old = numbers.locator('summary').filter({ hasText: 'Numbers out of use' });
