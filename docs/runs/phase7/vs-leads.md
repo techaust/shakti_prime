@@ -639,15 +639,28 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 
 ### Fifty calls in a row
 
-| Way | So far |
+**Twice fifty wanted, twice fifty in `calls`: each on the customer it was meant for with the outcome that was meant, none twice, none lost, and the two outcomes that were taken back nowhere.** The scripts press what a hand presses and compare the rows at the end.
+
+| | By keyboard, 1280 px | By thumb, 400 px (28) and 360 px (22) | The first review |
+|---|---|---|---|
+| Calls, wanted and stored | 50 and 50 | 50 and 50 | 50 and 50 |
+| From the press to the next lead, its outcomes ready | 166 ms, 242 at most | 180 ms, 313 at most | 185 ms, 333 at most |
+| From there until Call can be pressed | 99 ms, 127 at most | 85 ms, 195 at most | not given |
+
+| In between | What happened |
 |---|---|
-| By keyboard, the number shown by `D` | 35 of 35 on the customer each was meant for, none twice and none lost. The next lead opens after 166 ms (242 at most; the first review: 185 and 333), and Call can be pressed 99 ms later (127 at most). Among them: an outcome taken back by the keyboard (one Shift and Tab to Undo) and another given without a question; the same key twice, 150 ms apart, which only asks on the next customer; a key held 1.8 seconds, saved once |
-| By keyboard, on the company's line | 7 of 7 so far: a customer who rings during a call leaves the page and its call alone; a call back's time half typed stays when a customer rings; a save that met no signal is named, and the same outcome pressed again is stored once |
+| An outcome changed at once | Undo is one Shift and Tab away; the lead opens again with the keyboard on its name, and the other outcome is taken with no question. One row, the second outcome |
+| The same press twice, 150, 350 and 600 ms apart; a key held 1.8 seconds | One row. A second key press asks on the next customer, with Not now under the keyboard; a second tap often lands on nothing, as the page has moved |
+| A call back's time | Asked for, Enter or Save call keeps it, and its task stands at that minute |
+| Words half typed, a time half typed | Both stay while a customer rings, the held outcome goes and the list is read again |
+| A customer rings during a call | The page, the call and the open lead stay; the card names who rings |
+| The signal lost in the middle of a save | The call is named as perhaps not saved. The same outcome pressed again is one row, also where the server had saved it and only its answer was lost |
+| A slow answer | The next lead opens at once. Whatever is pressed next waits for the save: with an answer of 9 seconds the next call was placed after 9. The browser sends one change at a time (Next.js); nothing is lost |
+| A call left on the line by `N` | Named at the top, its lead one press away |
+| The end of the list | "Every call is made", and the last outcome still has its Undo |
 
 ### New findings so far
 
 | No. | Weight | Where | What happens |
 |---|---|---|---|
 | N1 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:37` (`way`, `reading`) | Where the company's line is set up, `D` or Call pressed in the first moment after Calling opens shows the number to dial by hand and does not place the call: Call can be pressed once the rules are read, and whether there is a line is asked after that. The call then goes from the caller's own number. Smallest fix: `reading` waits for that answer too |
-
-One more is being looked at: an outcome whose answer was lost, the customer called again, and the same outcome pressed.
