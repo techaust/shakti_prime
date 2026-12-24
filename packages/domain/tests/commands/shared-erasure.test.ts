@@ -4,12 +4,14 @@ import {
   type NoticeBatchDto,
   type Principal,
   type PrivacyItemDto,
+  type RoleKey,
 } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -2591,11 +2593,11 @@ describe('what was written over while an order is waited for', () => {
   /** A customer others share and a place of theirs, given the erased person's name meanwhile. */
   async function renamed() {
     const [stays, own] = [await customer(), await customer()];
-    await join(stays.account, own.account);
     const orders = [
-      await order(stays.account, own.lead, own.site),
-      await order(stays.account, own.lead, own.site),
+      await order(own.account, own.lead, own.site),
+      await order(own.account, await lead(own.account, own.site), own.site),
     ] as const;
+    await join(stays.account, own.account);
     const answer = await erase(contact(own.person), 'keep');
     await run(exec, updateAccount, {
       entityId: ENTITY,
@@ -2695,6 +2697,10 @@ describe('when an order an erasure waited for has closed', () => {
     return row;
   }
 
+  /** Someone on the staff, with their role in one company. */
+  const staff = async (roleKey: RoleKey, entityId = ENTITY, status = 'active') =>
+    (await createTestUser([{ entityId, roleKey }], { status })).id;
+
   /** Who the notice scan tells of the case now. */
   async function told(id: string): Promise<string[]> {
     const workers = principalFor('system:workers', [ENTITY], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
@@ -2708,9 +2714,12 @@ describe('when an order an erasure waited for has closed', () => {
   it.each(['cancelled', 'dispatched'] as const)(
     'tells whoever may finish it, once, and counts its day from there, when it is %s',
     async (how) => {
-      const colleague = await createTestPrincipal('executive');
-      const elsewhere = await createTestPrincipal('executive', [2]);
-      const manager = await createTestPrincipal('general_manager');
+      const holders = [await staff('executive'), await staff('executive')];
+      const others = [
+        await staff('executive', 2),
+        await staff('general_manager'),
+        await staff('executive', ENTITY, 'suspended'),
+      ];
       const f = await waiting();
       // Nobody can finish it yet, so it is not late.
       expect(await listed(f.id)).toMatchObject({
@@ -2723,9 +2732,8 @@ describe('when an order an erasure waited for has closed', () => {
 
       await setOrder(f.orders[0], how);
       const people = await told(f.id);
-      expect(people).toEqual(expect.arrayContaining([exec.id, colleague.id]));
-      expect(people).not.toContain(elsewhere.id);
-      expect(people).not.toContain(manager.id);
+      expect(people).toEqual(expect.arrayContaining(holders));
+      for (const id of others) expect(people).not.toContain(id);
       expect(new Set(people).size).toBe(people.length);
       expect(await listed(f.id)).toMatchObject({
         waits: 'ready',
@@ -2741,23 +2749,25 @@ describe('when an order an erasure waited for has closed', () => {
   );
 
   it('tells again when what was left waited for a second order, and that has closed too', async () => {
+    const holder = await staff('executive');
     const f = await waiting(2);
     await setOrder(f.orders[0], 'cancelled');
-    expect(await told(f.id)).toContain(exec.id);
+    expect(await told(f.id)).toContain(holder);
     await eraseNow(f.id);
     expect(await listed(f.id)).toMatchObject({ waits: 'order', overdue: false });
     expect(await told(f.id)).toEqual([]);
     // A second look begins in another second than the first, as in life.
     await new Promise((r) => setTimeout(r, 1_100));
     await setOrder(f.orders[1] ?? '', 'cancelled');
-    expect(await told(f.id)).toContain(exec.id);
+    expect(await told(f.id)).toContain(holder);
     expect(await listed(f.id)).toMatchObject({ waits: 'ready' });
   });
 
   it('waits again when the order is taken back from its dispatch', async () => {
+    const holder = await staff('executive');
     const f = await waiting();
     await setOrder(f.orders[0], 'dispatched');
-    expect(await told(f.id)).toContain(exec.id);
+    expect(await told(f.id)).toContain(holder);
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
