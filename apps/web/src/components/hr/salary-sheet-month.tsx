@@ -1,6 +1,10 @@
-import type { SalarySheetCheckDto, SalarySheetCheckLineDto, SalarySheetDto } from '@shakti/contracts';
+import type {
+  SalarySheetCheckDto,
+  SalarySheetCheckLineDto,
+  SalarySheetDto,
+} from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
-import { AttendanceIcon, PersonIcon, ShiftIcon } from '@shakti/ui/icons';
+import { AttendanceIcon, PeopleIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
@@ -58,7 +62,7 @@ export async function LookFirst({
           {payeesNotOnStaff.map(({ userId, name }) => (
             <TodoItem
               key={userId}
-              icon={<PersonIcon />}
+              icon={<PeopleIcon />}
               title={t('payee', { name })}
               detail={t('payeeNote')}
               action={button(
@@ -75,12 +79,7 @@ export async function LookFirst({
               icon={<AttendanceIcon />}
               title={t('waiting', { name })}
               detail={t('waitingNote')}
-              action={button(
-                settles.attendance,
-                decide,
-                t('decideLabel', { name }),
-                t('decide'),
-              )}
+              action={button(settles.attendance, decide, t('decideLabel', { name }), t('decide'))}
             />
           ))}
           {undecided.map(({ employeeId, name }) => (
@@ -100,7 +99,7 @@ export async function LookFirst({
           {noShift.map(({ employeeId, name }) => (
             <TodoItem
               key={`shift ${employeeId}`}
-              icon={<ShiftIcon />}
+              icon={<PeopleIcon />}
               title={t('noShift', { name })}
               detail={t('noShiftNote')}
               action={button(
@@ -204,8 +203,7 @@ export async function MonthByPerson({
           header: t('incentives'),
           align: 'end',
           numeric: true,
-          cell: (l) =>
-            isNothing(l.incentiveAmount) ? nothing : formatRupees(l.incentiveAmount),
+          cell: (l) => (isNothing(l.incentiveAmount) ? nothing : formatRupees(l.incentiveAmount)),
         },
         {
           id: 'claims',
@@ -229,8 +227,7 @@ export async function MonthByPerson({
           header: t('present'),
           align: 'end',
           numeric: true,
-          cell: (l) =>
-            l.daysPresent === null ? nothing : formatCount(l.daysPresent),
+          cell: (l) => (l.daysPresent === null ? nothing : formatCount(l.daysPresent)),
         },
         { id: 'notIn', header: t('notIn'), cell: (l) => days(l, NOT_IN) || nothing },
         {
@@ -306,8 +303,7 @@ export async function SheetVersions({
             {
               id: 'why',
               header: t('why'),
-              cell: (v) =>
-                v.reason ?? <span className="text-text-muted">{t('firstVersion')}</span>,
+              cell: (v) => v.reason ?? <span className="text-text-muted">{t('firstVersion')}</span>,
             },
           ]}
           rows={versions}

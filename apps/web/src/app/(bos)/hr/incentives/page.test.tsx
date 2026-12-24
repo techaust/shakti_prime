@@ -130,10 +130,10 @@ describe('a month of incentives', () => {
   it('waits for whoever confirms it, and says what that pays out', async () => {
     const html = await page();
     expect(html).toContain('November 2026 waits for you to confirm it');
-    expect(html).toContain('₹5,074 for 2 people is paid out when you do.');
+    expect(html).toContain('₹5,074.00 for 2 people is paid out when you do.');
     expect(html).toContain('>Confirm the month<');
-    expect(html).toContain('₹1,834 more than in October 2026');
-    expect(html).toContain('₹5,074 for the month to be confirmed, the rest for customers');
+    expect(html).toContain('₹1,834.00 more than in October 2026');
+    expect(html).toContain('₹5,074.00 for the month to be confirmed, the rest for customers');
     expect(html).toContain('December 2026 is worked out on 01-01-2027');
     expect(html).toContain('More about incentives');
   });
@@ -148,7 +148,7 @@ describe('a month of incentives', () => {
     });
     expect(html).toContain('Your confirmation');
     expect(html).toContain('3 orders to be paid');
-    expect(html).toContain('₹8,414');
+    expect(html).toContain('₹8,414.00');
     expect(html).toMatch(/href="\/hr\/incentives\?payee=person%3A/);
   });
 
@@ -193,7 +193,7 @@ describe('a month of incentives', () => {
     actions.listIncentivePayees.mockReturnValue(refused());
     const half = await page();
     expect(half).toContain('The names did not load');
-    expect(half).toContain('₹22,744');
+    expect(half).toContain('₹22,744.00');
     actions.readIncentiveMonthSummary.mockReturnValue(refused());
     actions.listIncentivePayees.mockReturnValue(listed([]));
     const none = await page();
@@ -255,8 +255,8 @@ describe('one statement', () => {
     expect(html).toContain('Staff, Shakti Supreme. November 2026.');
     expect(html).toContain('14 of 12');
     expect(html).toContain('Target reached');
-    expect(html).toContain('at ₹250 for each order. Earned ₹500.');
-    expect(html).toContain('₹250 is paid out.');
+    expect(html).toContain('at ₹250.00 for each order. Earned ₹500.00.');
+    expect(html).toContain('₹250.00 is paid out.');
     expect(html).toContain('for 1 order to be paid in full');
     expect(html).toContain('Orders that are not paid in full');
     expect(html).toContain('SO-1131');
@@ -280,7 +280,7 @@ describe('one statement', () => {
       statement([line({ metric: null }), stuck], partner),
     );
     const html = await page({ payee: `partner:${PAYEE}` });
-    expect(html).toContain('₹1,000 will never be paid out by itself');
+    expect(html).toContain('₹1,000.00 will never be paid out by itself');
     expect(html).toContain('A credit note settled order SO-1119');
     expect(html).toContain('Cancel it under More, and say why.');
     expect(html).toContain('More about Ravi Agro');

@@ -248,7 +248,7 @@ describe('one person', () => {
     expect(html).toContain('1 late, 1 half day, 1 on leave, 1 absent');
     expect(html).toContain('Earned in November 2026');
     expect(html).toContain('₹5,020');
-    expect(html).toContain(`href="/hr/incentives?company=1&month=2026-11&payee=person:${user}"`);
+    expect(html).toContain(`href="/hr/incentives?company=1&month=2026-11&payee=person%3A${user}"`);
     expect(html).toContain('98000 00001');
     expect(html).toContain('More about Mohan Lal');
   });
@@ -400,7 +400,7 @@ describe('the form of a person', () => {
   };
 
   it('asks of somebody new who they work under, their shift and where they check in', async () => {
-    const html = await pageMarkup(await NewPersonPage());
+    const html = await pageMarkup(await NewPersonPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('Add a person to the staff');
     expect(html).toContain('Choose a manager');
     expect(html).toContain('Choose a shift');
@@ -433,13 +433,13 @@ describe('the form of a person', () => {
   it('is HR’s alone, and of nobody who has left', async () => {
     await expect(edit(sheet({ active: false }))).rejects.toThrow('not found');
     as(LEAD);
-    await expect(NewPersonPage()).rejects.toThrow('not found');
+    await expect(NewPersonPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('not found');
     await expect(edit(sheet())).rejects.toThrow('not found');
   });
 
   it('says so when what it offers did not load', async () => {
     actions.getHrChoices.mockReturnValue(refused());
-    expect(await pageMarkup(await NewPersonPage())).toContain(
+    expect(await pageMarkup(await NewPersonPage({ searchParams: Promise.resolve({}) }))).toContain(
       'The managers, shifts and offices of this company did not load.',
     );
   });

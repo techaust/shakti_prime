@@ -14105,6 +14105,7 @@
     "prepareAgain": "Prepare again"
   },
   "incentives": {
+    "company": "Company",
     "metric": {
       "calls": "Calls",
       "qualified": "Leads qualified",
@@ -16188,8 +16189,6 @@
       "stuckTitle": "{amount} will never be paid out by itself",
       "stuckNote": "{count, plural, one {A credit note settled order {orders}, so no payment comes for it.} other {Credit notes settled orders {orders}, so no payment comes for them.}} {canCancel, select, yes {Cancel it under More, and say why.} other {HR cancels it.}}",
       "earnedIn": "in {month}",
-      "paidOutNote": "counted on the salary sheet",
-      "partnerPaidNote": "can be paid to the partner",
       "waitingOrders": "{count, plural, one {for # order to be paid in full} other {for # orders to be paid in full}}",
       "how": "How it was worked out",
       "target": "{actual} of {target}",
@@ -16252,7 +16251,6 @@
     "made": "Made",
     "version": "Version {version}",
     "versionOf": "Version {version}, {date}",
-    "duePeople": "{count, plural, one {# person} other {# people}}",
     "dueLook": "{count, plural, =0 {Nothing to look at first} one {# thing to look at first} other {# things to look at first}}",
     "dueChanged": "{count, plural, one {# person has changed since it was made} other {# people have changed since it was made}}",
     "check": "Check the month",

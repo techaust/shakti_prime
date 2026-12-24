@@ -1,0 +1,297 @@
+import {
+  newId,
+  type PermissionGrant,
+  type SalarySheetCheckDto,
+  type SalarySheetCheckLineDto,
+  type SalarySheetDto,
+} from '@shakti/contracts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageMarkup } from '../../../../screens/render-page';
+
+// Salary sheets and one month of them, drawn from stand-in answers: the month due and those before
+// it, what to look at first by name, the month person by person, and the versions with their files.
+// The reads are proved on the database (`salary-sheets` of the domain's suite).
+
+const caller = vi.hoisted((): { principal: unknown } => ({ principal: undefined }));
+const actions = vi.hoisted(() => ({
+  listSalarySheets: vi.fn(),
+  checkSalarySheetMonth: vi.fn(),
+  listSalarySheetVersions: vi.fn(),
+  issueSalarySheet: vi.fn(),
+  makeSalarySheetFile: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('not found');
+  },
+  usePathname: () => '/hr/salary-sheets',
+  useRouter: () => ({}),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock(
+  'next-intl/server',
+  async () => (await import('../../../../screens/render-page')).serverWords,
+);
+vi.mock('../../../../auth/current-principal', () => ({
+  currentSession: () =>
+    Promise.resolve({
+      principal: caller.principal,
+      access: {
+        entities: [
+          { entityId: 1, entityName: 'Shakti Supreme' },
+          { entityId: 3, entityName: 'Agro Solar Hub' },
+        ],
+      },
+    }),
+}));
+vi.mock('../../../../actions/salary-sheets', () => actions);
+
+const { default: SalarySheetsPage } = await import('./page');
+const { default: SalarySheetMonthPage } = await import('./[month]/page');
+
+const HR: PermissionGrant[] = [
+  { key: 'hr.export', scope: 'all' },
+  { key: 'hr.attendance.record', scope: 'own' },
+  { key: 'hr.employee.write', scope: 'all' },
+  { key: 'hr.attendance.read', scope: 'all' },
+  { key: 'hr.attendance.manage', scope: 'all' },
+];
+const as = (permissions: PermissionGrant[], entityIds = [1, 3]) => {
+  caller.principal = { id: newId(), kind: 'user', entityIds, permissions };
+};
+const ok = <T,>(data: T) => Promise.resolve({ ok: true, data });
+const refused = () => Promise.resolve({ ok: false, error: 'internal' });
+
+const list = async (query: Record<string, string> = {}) =>
+  pageMarkup(await SalarySheetsPage({ searchParams: Promise.resolve(query) }));
+const month = async (query: Record<string, string> = {}, of = '2026-11') =>
+  pageMarkup(
+    await SalarySheetMonthPage({
+      params: Promise.resolve({ month: of }),
+      searchParams: Promise.resolve(query),
+    }),
+  );
+
+const sheet = (over: Partial<SalarySheetDto> = {}): SalarySheetDto => ({
+  id: newId(),
+  entityId: 1,
+  month: '2026-10',
+  version: 1,
+  reason: null,
+  peopleCount: 12,
+  fileStored: true,
+  madeAt: '2026-11-02T06:00:00.000Z',
+  madeByName: 'Ritu Verma',
+  ...over,
+});
+const line = (over: Partial<SalarySheetCheckLineDto> = {}): SalarySheetCheckLineDto => ({
+  employeeId: newId(),
+  name: 'Arjun Singh',
+  office: 'Jaipur office',
+  joinedOn: null,
+  leftOn: null,
+  hasShift: true,
+  employed: true,
+  scheduledDays: 24,
+  daysPresent: 22.5,
+  lateDays: 2,
+  halfDays: 1,
+  absentDays: 0,
+  paidLeaveDays: 1,
+  unpaidLeaveDays: 0,
+  holidays: 1,
+  weeklyOffDays: 5,
+  undecidedDays: 0,
+  dayOffWorkedDays: 0,
+  extraMinutes: 340,
+  incentiveAmount: '3620.00',
+  claimCount: 0,
+  reimbursedAmount: '0.00',
+  changed: true,
+  ...over,
+});
+const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => ({
+  entityId: 1,
+  month: '2026-11',
+  currentVersion: 0,
+  monthOver: true,
+  peopleCount: 2,
+  changedCount: 0,
+  warnings: {
+    undecidedPeople: 0,
+    noShiftPeople: 0,
+    waitingRegularisations: 0,
+    payeesNotOnStaff: [],
+    undecided: [],
+    noShift: [],
+    waiting: [],
+  },
+  lines: [
+    line(),
+    line({
+      name: 'Vikram Yadav',
+      halfDays: 0,
+      paidLeaveDays: 0,
+      extraMinutes: 60,
+      incentiveAmount: '0.00',
+      claimCount: 2,
+      reimbursedAmount: '3280.00',
+    }),
+  ],
+  nextCursor: null,
+  ...over,
+});
+const waits: SalarySheetCheckDto['warnings'] = {
+  undecidedPeople: 1,
+  noShiftPeople: 1,
+  waitingRegularisations: 1,
+  payeesNotOnStaff: [{ userId: newId(), name: 'Gopal Saini' }],
+  undecided: [{ employeeId: newId(), name: 'Lata Soni' }],
+  noShift: [{ employeeId: newId(), name: 'Sunil Kumawat' }],
+  waiting: [{ employeeId: newId(), name: 'Arjun Singh' }],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  as(HR);
+  actions.listSalarySheets.mockReturnValue(
+    ok({
+      items: [
+        { month: '2026-11', current: null },
+        { month: '2026-10', current: sheet() },
+        { month: '2026-09', current: null },
+      ],
+      nextCursor: null,
+    }),
+  );
+  actions.checkSalarySheetMonth.mockReturnValue(ok(check()));
+  actions.listSalarySheetVersions.mockReturnValue(ok({ month: '2026-11', versions: [] }));
+});
+
+describe('the salary sheets of a company', () => {
+  it('opens on the month due with its state, then the months before it', async () => {
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ warnings: waits })));
+    const html = await list();
+    expect(html).toContain('November 2026');
+    expect(html).toContain('4 things to look at first');
+    expect(html).toContain('href="/hr/salary-sheets/2026-11"');
+    expect(html).toContain('Check the month');
+    expect(html).toContain('Earlier months');
+    expect(html).toContain('Version 1');
+    expect(html).toContain('02-11-2026');
+    expect(html).toContain('Open September 2026');
+  });
+
+  it('downloads a sheet that is made, and says who changed since', async () => {
+    const current = sheet({ month: '2026-11', entityId: 3 });
+    actions.listSalarySheets.mockReturnValue(
+      ok({ items: [{ month: '2026-11', current }], nextCursor: null }),
+    );
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(check({ currentVersion: 1, changedCount: 1 })),
+    );
+    const html = await list({ company: '3' });
+    expect(actions.listSalarySheets).toHaveBeenCalledWith({ entityId: 3, cursor: null });
+    expect(html).toContain(`/hr/salary-sheets/2026-11/file?company=3&sheet=${current.id}`);
+    expect(html).toContain('1 person has changed since it was made');
+    expect(html).toContain('href="/hr/salary-sheets/2026-11?company=3"');
+    expect(html).not.toContain('Earlier months');
+  });
+
+  it('says so with no month yet and when the read failed', async () => {
+    actions.listSalarySheets.mockReturnValue(ok({ items: [], nextCursor: null }));
+    expect(await list()).toContain('No month to show yet');
+    actions.listSalarySheets.mockReturnValue(refused());
+    expect(await list()).toContain('The salary sheets did not load');
+  });
+
+  it('is not found without the right, nor for a company of somebody else', async () => {
+    await expect(list({ company: '2' })).rejects.toThrow('not found');
+    as([{ key: 'hr.attendance.read', scope: 'all' }]);
+    await expect(list()).rejects.toThrow('not found');
+    await expect(month()).rejects.toThrow('not found');
+  });
+});
+
+describe('a month of a company', () => {
+  it('names what to look at first, each with the button that settles it', async () => {
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ warnings: waits })));
+    const html = await month();
+    expect(html).toContain('Shakti Supreme, 2 people.');
+    expect(html).toContain('Not made yet');
+    expect(html).toContain('Gopal Saini is not on the staff list');
+    expect(html).toContain('href="/hr/people/new"');
+    expect(html).toContain('A correction Arjun Singh asked for waits');
+    expect(html).toContain('href="/hr/attendance/team?view=decide"');
+    expect(html).toContain('A check-in of Lata Soni waits to be looked at');
+    expect(html).toContain('Sunil Kumawat has no shift set');
+    expect(html).toMatch(/href="\/hr\/people\/[0-9a-f-]+\/edit\?for=shift"/);
+    expect(html).toContain('Make the sheet');
+  });
+
+  it('gives a reader who settles nothing the names without a button', async () => {
+    as([{ key: 'hr.export', scope: 'all' }]);
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ warnings: waits })));
+    const html = await month();
+    expect(html).toContain('Sunil Kumawat has no shift set');
+    expect(html).not.toContain('/hr/people/');
+    expect(html).not.toContain('/hr/attendance/team');
+  });
+
+  it('shows each person once, the rest of the figures under the name, and the total', async () => {
+    const html = await month();
+    expect(html).toContain('Nothing waits.');
+    expect(html).toContain('24 working days, 2 late days, 1 holiday, 5 weekly days off');
+    expect(html).toContain('1 half day, 1 day of paid leave');
+    expect(html).toContain('5 h 40 min');
+    expect(html).toContain('1 h<');
+    expect(html).toContain('2 claims');
+    expect(html).toContain('6 h 40 min');
+    expect(html).toContain('No sheet is made for this month yet.');
+    expect(html).not.toContain('Changed since');
+  });
+
+  it('makes the next version when somebody changed, and keeps every version and its file', async () => {
+    const first = sheet({ month: '2026-11', reason: null });
+    const second = sheet({
+      month: '2026-11',
+      version: 2,
+      reason: 'A correction was accepted',
+      fileStored: false,
+    });
+    actions.listSalarySheetVersions.mockReturnValue(
+      ok({ month: '2026-11', versions: [second, first] }),
+    );
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(check({ currentVersion: 2, changedCount: 1, lines: [line(), line({ changed: false })] })),
+    );
+    const html = await month({ company: '3' });
+    expect(html).toContain('1 person has changed since version 2');
+    expect(html).toContain('Changed since version 2');
+    expect(html).toContain('Make version 3');
+    expect(html).toContain('The file of version 2 was not stored');
+    expect(html).toContain('Make the file of version 2 again');
+    expect(html).toContain('A correction was accepted');
+    expect(html).toContain('First version');
+    expect(html).toContain(`/hr/salary-sheets/2026-11/file?company=3&sheet=${first.id}`);
+  });
+
+  it('makes no sheet of a month that still runs, nor when the figures did not load', async () => {
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ monthOver: false })));
+    const running = await month();
+    expect(running).toContain('November 2026 is not over yet');
+    expect(running).not.toContain('Make the sheet');
+    actions.checkSalarySheetMonth.mockReturnValue(refused());
+    const failed = await month();
+    expect(failed).toContain('The month's figures did not load');
+    expect(failed).toContain('Versions');
+    expect(failed).not.toContain('Make the sheet');
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check()));
+    actions.listSalarySheetVersions.mockReturnValue(refused());
+    const versionless = await month();
+    expect(versionless).toContain('The salary sheets did not load');
+    expect(versionless).not.toContain('Make the sheet');
+    await expect(month({}, '2026-13')).rejects.toThrow('not found');
+  });
+});

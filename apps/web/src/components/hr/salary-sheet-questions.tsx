@@ -50,9 +50,7 @@ export function MakeSheet({
       <Question
         {...question}
         title={
-          later
-            ? t('questionVersion', { version, month: name })
-            : t('question', { month: name })
+          later ? t('questionVersion', { version, month: name }) : t('question', { month: name })
         }
         detail={later ? t('detailVersion', { previous: seenVersion }) : t('detail')}
         confirmLabel={t('confirm')}

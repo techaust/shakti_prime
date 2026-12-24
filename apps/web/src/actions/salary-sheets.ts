@@ -106,12 +106,12 @@ export interface SalarySheetMadeDto {
   fileStored: boolean;
 }
 
-/** The workbook's words, from `hr.salarySheets.file.*`, for one version of a company's sheet. */
+/** The workbook's words, from `salarySheet.file.*`, for one version of a company's sheet. */
 async function workbookText(
   content: SalarySheetContentDto,
   companyName: string,
 ): Promise<{ text: SalarySheetWorkbookText; fileName: string }> {
-  const t = await getTranslations('hr.salarySheets.file');
+  const t = await getTranslations('salarySheet.file');
   const months = await getTranslations('stockValuation');
   const monthLabel = (month: string) => {
     const parts = monthParts(month);
