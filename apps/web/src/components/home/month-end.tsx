@@ -103,7 +103,7 @@ export async function MonthEnd({
               m.incentives === false
                 ? button(
                     'hr-incentives',
-                    incentivesHref(m.entityId, m.month) as Route,
+                    incentivesHref(m.entityId, m.month),
                     t('look'),
                     t('incentives'),
                   )

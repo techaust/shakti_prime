@@ -66,7 +66,7 @@ async function inOrder(page: Page, first: Locator): Promise<void> {
 
 const pictured = (page: Page, name: string) => snap(page, name, { mask: [page.getByText(YEAR)] });
 
-const journey = (role: SignedInRole, says: string, run: (page: Page) => Promise<void>) =>
+const journey = (role: SignedInRole, says: string, run: (page: Page) => Promise<void>) => {
   test.describe(says, () => {
     test.use(signedInAs(role));
     test('opens on what needs a hand, and each thing opens its records', async ({ page }) => {
@@ -74,6 +74,7 @@ const journey = (role: SignedInRole, says: string, run: (page: Page) => Promise<
       await run(page);
     });
   });
+};
 
 journey('homeStore', 'the store manager', async (page) => {
   await expect(title(page, 'The store today')).toBeVisible();

@@ -44,11 +44,13 @@ export async function dispatchNames(rows: readonly DispatchWorkRowDto[]) {
   const names = new Map(
     await Promise.all(rows.map(async (r) => [r.id, await dispatchName(r)] as const)),
   );
-  return (row: DispatchWorkRowDto) => (
-    <Link href={dispatchHref(row.id)} className={LINK}>
-      {names.get(row.id)}
-    </Link>
-  );
+  return function NamedDispatch(row: DispatchWorkRowDto) {
+    return (
+      <Link href={dispatchHref(row.id)} className={LINK}>
+        {names.get(row.id)}
+      </Link>
+    );
+  };
 }
 
 /** What is packed and has not left: ready, or what it still waits for. */

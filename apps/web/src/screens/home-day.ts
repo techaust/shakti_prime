@@ -1,7 +1,5 @@
-import {
-  HOME_LANE_MARKS_MAX,
-  HOME_TEAM_NEXT_MAX,
-  type HomeLaneDto,
+import type {
+  HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
   HomePastDueDto,
@@ -11,6 +9,7 @@ import {
   PipelineStagesDto,
 } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '@shakti/domain';
+import { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values';
 import type { WaitingPerson } from './home-waiting';
 import { IST_OFFSET_MS, istDay } from './ist';
 
@@ -179,7 +178,13 @@ export function callerLanes(
   let rows = 0;
   const shown = callers.slice(0, TEAM_LANES).filter((c) => (rows += c.rows) <= TEAM_ROWS);
   return {
-    lanes: shown.map(({ rows: _rows, ...lane }) => lane),
+    lanes: shown.map(({ person, entityId, late, next, more }) => ({
+      person,
+      entityId,
+      late,
+      next,
+      more,
+    })),
     more: callers.length - shown.length,
   };
 }

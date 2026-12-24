@@ -11,7 +11,7 @@ import en from '../../../messages/en.json';
 
 const NOW = new Date('2026-12-23T05:30:00.000Z');
 
-const answers = vi.hoisted(() => ({ by: {} as Record<string, unknown> }));
+const answers = vi.hoisted((): { by: Record<string, unknown> } => ({ by: {} }));
 vi.mock('../../actions/home-work', () => {
   const names = [
     'homeGoodsOut',
