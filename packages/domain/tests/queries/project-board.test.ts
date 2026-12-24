@@ -813,6 +813,16 @@ describe('who files a project’s papers', () => {
   });
 
   it('says so to whoever the filing’s own read answers, and to nobody else', async () => {
+    // What the company asks for is its setting: every paper that only identity or bank ones answer.
+    const closed = await asMigrator(
+      (m) => m<{ key: string }[]>`
+        select requirement_key as key from document_requirements
+         where entity_id = ${E} and flow = 'surya_ghar' and active and mandatory
+         group by requirement_key
+        having bool_and(accepted_kinds <@ array['identity_proof', 'bank_proof'])
+         order by requirement_key`,
+    );
+    expect(closed.map((r) => r.key)).toContain('identity_proof');
     for (const [who, p, may] of [
       [manager, theirs, true],
       [gm, theirs, true],
@@ -828,7 +838,7 @@ describe('who files a project’s papers', () => {
       expect([...read.fileElsewhere].sort(), who.roleKey).toEqual(
         hasGrant(who.permissions, 'documents.sensitive.read', 'own')
           ? []
-          : ['bank_proof', 'identity_proof'],
+          : closed.map((r) => r.key),
       );
       const filing = asPrincipal(who, (ctx) =>
         missingDocuments(ctx.tx, {
