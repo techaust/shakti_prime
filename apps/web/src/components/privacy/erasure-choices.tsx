@@ -180,6 +180,8 @@ export function ErasureChoices({
   const [seen, setSeen] = useState(items);
   // What was pressed since the list was read, before the list says so itself.
   const [pressed, setPressed] = useState<Record<string, PrivacyItemChoice>>({});
+  // Of those, what was saved: a later press that fails goes back to it.
+  const stored = useRef<Record<string, PrivacyItemChoice>>({});
   const [shown, setShown] = useState<Record<string, number>>({});
   const [failed, setFailed] = useState('');
   const [unready, setUnready] = useState({ key: '', times: 0 });
@@ -196,6 +198,9 @@ export function ErasureChoices({
   useEffect(() => {
     leftNow.current = left;
   }, [left]);
+  useEffect(() => {
+    stored.current = {};
+  }, [items]);
   const groups = privacyItemGroups(items);
 
   /** Saves one choice about these records of one kind; `key` is where a failure is told. */
@@ -210,6 +215,7 @@ export function ErasureChoices({
       { entityId, requestId, kind, recordIds, choice },
       (saved) => {
         waiting.current -= 1;
+        for (const k of keys) stored.current[k] = choice;
         if (waiting.current === 0 && saved.left !== leftNow.current) router.refresh();
       },
       {
@@ -217,9 +223,11 @@ export function ErasureChoices({
         onFailed: ({ error }) => {
           waiting.current -= 1;
           setFailed(key);
-          setPressed((p) =>
-            Object.fromEntries(Object.entries(p).filter(([k]) => !keys.includes(k))),
-          );
+          setPressed((p) => {
+            const back = Object.entries(p).filter(([k]) => !keys.includes(k));
+            const was = Object.entries(stored.current).filter(([k]) => keys.includes(k));
+            return Object.fromEntries([...back, ...was]);
+          });
           // Only a record the case no longer asks about makes this list wrong. Reading the page
           // again with no signal would lose it.
           if (error === 'privacy_item_missing') router.refresh();

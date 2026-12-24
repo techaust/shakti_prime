@@ -114,6 +114,19 @@ describe('a choice about a record', () => {
     expect(asked).toEqual([{ erase: [{ kind: 'note', count: 1 }], keep: [] }]);
   });
 
+  it('goes back to the last that was saved, not to what the page was read with', async () => {
+    const asked = await shown();
+    await acted(() => radio('keep')?.click());
+    answers[0]?.({ ok: true, data: { left: 0 } });
+    await settled();
+    await acted(() => radio('erase')?.click());
+    answers[1]?.({ ok: false, error: 'internal' });
+    await settled();
+    expect(radio('keep')?.checked).toBe(true);
+    await erase();
+    expect(asked).toEqual([{ erase: [], keep: [{ kind: 'note', count: 1 }] }]);
+  });
+
   it('is asked for beside the first record without one, which gets the focus', async () => {
     const other = { ...NOTE, recordId: '01a2a4b1-de10-7043-9c48-000000000002', choice: null };
     const asked = await shown([NOTE, other]);
