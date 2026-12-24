@@ -342,13 +342,13 @@ async function main(): Promise<void> {
     ['the GM', gm],
     ['the team lead', lead],
   ] as const) {
-    let next: string | null = null;
+    const next: { cursor: string | null } = { cursor: null };
     await measure(`13 the queue’s first page, ${name}`, who, async (ctx) => {
       const page = await listAttendanceToDecide(ctx, { entityId: E });
-      next = page.nextCursor;
+      next.cursor = page.nextCursor;
       return page;
     });
-    const cursor = next;
+    const { cursor } = next;
     if (cursor !== null) {
       await measure(`13 the queue’s second page, ${name}`, who, (ctx) =>
         listAttendanceToDecide(ctx, { entityId: E, cursor }),
