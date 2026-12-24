@@ -641,7 +641,11 @@ Beside the drawing, also not named by the builder: late callbacks are one line (
 **Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.
 
 ### 24-12-2026, seat 20 (lane 1057): the check after the fix round
-Opus 5.6 at high. **Under way.** The code of the fixes is read whole; the database is migrated and seeded; the build waits for the machine's lock. First things to prove by running, from the reading:
+Opus 5.6 at high. **Under way.** The code of the fixes is read whole; the database is migrated and seeded, with a world of my own beside the journeys' (94 people, 20 of them with two different day roles in two companies; four companies with 8 callers and 2 converters each); the build waits for the machine's lock.
+
+**Figures against plain SQL, by the queries** (every read of Home's day, for every person of my world, in each company of theirs, as that person acts there; the SQL is mine, from the brief's words): **4,232 comparisons agree, none differs**, at 11:00, at 23:59:30 and 00:00:30 in India around 26-12-2026 and around 01-01-2027. Each list, page after page, holds as many as its count.
+
+First things to prove by running, from the reading:
 
 - `components/home/lead.tsx` `TeamTargets`: a team with a target of the month alone, looked at on "Today", would read "No target is set for the team yet." (H1 for the team lead).
 - `components/home/day.tsx`: "and n more" of a caller opens the queue, which leaves out callbacks later today.
