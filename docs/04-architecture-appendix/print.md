@@ -9,7 +9,8 @@ Run it with `pnpm spike:print` (once per machine first: `pnpm --filter web exec 
 ## What was built
 | Part | Where |
 |---|---|
-| A4 quotation template: entity letterhead, customer block, line table with a header row repeated on every page, tax totals, amount in words, terms, signatory, QR block bottom-right, footer with the entity, the quotation number and "Page X of Y" | `apps/web/src/print/quote-template.ts` |
+| A4 quotation template: the price, how long it holds and whom to ask first, then the lines with a header row repeated on every page, the tax for each rate, the totals, the amount in words, the terms, the bank account and the two places to sign | `apps/web/src/print/quote-template.ts` |
+| The parts every A4 paper is made of: the letterhead and head, the band of answers, the lines, the totals, the cancelled box, the places to sign, and the foot with the company, the paper, its number, "Page 1 of 2" and, on every page of a cancelled paper, that it is cancelled and the day | `apps/web/src/print/paper.ts` |
 | QR label template, 50 × 25 mm and 100 × 50 mm, one label per page at the stock size | `apps/web/src/print/label-template.ts` |
 | Shared print styles: Inter embedded from local files as data URLs, the light theme's colour tokens generated from `@shakti/tokens`, no dark rules | `apps/web/src/print/styles.ts`, `apps/web/src/print/fonts/` |
 | Rupees with lakh and crore grouping from the money string itself (no floating point), DD-MM-YYYY in IST | `apps/web/src/print/format.ts` |
@@ -54,7 +55,7 @@ Where the time goes, for the 1-page quotation: loading the page with the inlined
 J10's pack for the electricity company (`apps/web/scripts/spike/discom-pack-print.ts`): a 10 kWp project of 25 panels with their 25 serials and five documents listed, the net meter's pack (the largest, with both declarations), the four parts on 5 A4 pages and 35 KB, rendered on the lead's Linux cloud VM (02-12-2026, Node 24, playwright-core 1.64 with the headless shell, other builders running): 344 ms cold (the browser launched for it), then 169, 176 and 195 ms warm, inside the render route's 60 s (`maxDuration`).
 
 ## The handover kit's print budget (J11)
-`apps/web/scripts/spike/print-handover-kit.ts` (run by hand: `pnpm --filter web exec tsx scripts/spike/print-handover-kit.ts`) prints a PM Surya Ghar kit with 25 warranty cards as the render worker does: a PDF certificate's pages drawn as JPEG pictures at 150 pixels an inch, a photo inlined. Linux x64 on a cloud VM, Node 24.23, Chromium headless shell build 1248; result in `results/print-handover-kit.json`. Times count drawing the certificate pages plus the render; the median of 3 warm runs.
+`apps/web/scripts/spike/print-handover-kit.ts` (run by hand: `pnpm --filter web exec tsx scripts/spike/print-handover-kit.ts`) prints a PM Surya Ghar kit with the warranties of 25 serials as the render worker does: a PDF certificate's pages drawn as JPEG pictures at 150 pixels an inch, a photo inlined. Linux x64 on a cloud VM, Node 24.23, Chromium headless shell build 1248; result in `results/print-handover-kit.json`. Times count drawing the certificate pages plus the render; the median of 3 warm runs.
 
 | Kit | Pages | Size | Time |
 |---|---|---|---|
@@ -69,7 +70,7 @@ Every kit prints well inside the render route's 60 s. The kit's upload limit of 
 |---|---|
 | HTML templates rendered by headless Chromium, in English, Inter embedded (BLUEPRINT §5) | Met |
 | Printed and shared outputs always light (BLUEPRINT §11, DESIGN §1 rule 6) | Met: only the light tokens are in the stylesheet, and the renderer forces the light scheme |
-| Light theme, entity letterhead, A4 with 15 mm margins, Inter embedded, QR block bottom-right (DESIGN §6) | Met; bottom margin is 18 mm to make room for the page footer |
+| Light theme, entity letterhead, A4 with 15 mm margins, Inter embedded, one style for every paper (DESIGN §6) | Met: `paper.ts`, held by `paper.test.ts`; page counts, page breaks, the figures and the UPI codes are read from the PDFs themselves (`apps/web/e2e/print-pdf.spec.ts`); the bottom margin is 18 mm to make room for the page footer |
 | ₹ with lakh and crore grouping, DD-MM-YYYY (DESIGN §9, §11.1) | Met |
 | Every printed word from the catalogue (DESIGN §11.4) | Met: `print.*` keys, checked by the copy lint |
 | The same templates drive print views and labels (BLUEPRINT §5) | Partly: the templates are plain HTML strings, which the render worker prints as the quotation and the company proof page; no screen shows them as HTML |

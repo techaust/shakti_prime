@@ -5031,37 +5031,52 @@
     }
   },
   "print": {
-    "quote": {
-      "title": "Quotation",
-      "number": "Quotation number",
+    "paper": {
+      "number": "Number",
       "date": "Date",
-      "validUntil": "Valid until",
-      "for": "Quotation for",
+      "order": "Order",
+      "for": "For",
       "placeOfSupply": "Place of supply",
-      "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
       "columns": {
         "position": "No.",
         "item": "Item",
         "hsn": "HSN",
-        "quantity": "Qty",
+        "quantity": "Quantity",
         "rate": "Rate (₹)",
         "gst": "GST",
-        "amount": "Amount (₹)"
+        "beforeGst": "Before GST (₹)"
       },
-      "taxable": "Taxable value",
-      "tax": "{tax} at {rate}",
+      "beforeGst": "Before GST",
       "rounding": "Rounding",
       "total": "Total",
-      "inWords": "Amount in words",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
+    },
+    "quote": {
+      "title": "Quotation",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask",
       "terms": "Terms",
-      "signatory": "For {entity}",
-      "preparedBy": "Prepared by {name}",
       "scan": "Scan to open this quotation",
-      "page": "Page {page} of {total}",
       "placeOfSupplyState": "{state} ({code})",
-      "taxHead": "{tax}",
       "gstRate": "{rate}%",
       "gstComposite": "{goods}% and {services}%",
       "fileName": "Quotation {number}.pdf",
@@ -5089,6 +5104,7 @@
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
+      "bankAndBranch": "{bank}, {branch}",
       "accountName": "Account name",
       "accountNumber": "Account number",
       "ifsc": "IFSC",
@@ -5109,8 +5125,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -5192,13 +5208,9 @@
     },
     "proforma": {
       "title": "Proforma invoice",
-      "number": "Proforma number",
-      "date": "Date",
-      "order": "Order number",
-      "for": "Proforma for",
-      "cancelled": "Cancelled",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",
@@ -5206,47 +5218,51 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
-      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
-      }
+      },
+      "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
+      "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
+      "pay": {
+        "now": "{of, plural, =1 {Pay now} other {Pay now, payment {position} of {of}}}",
+        "several": "Pay now, {count} of the {of} payments",
+        "total": "Total to pay",
+        "asOn": "As on {date}",
+        "received": "Already received: {amount}",
+        "nothing": "Nothing to pay now",
+        "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
+        "settled": "Every payment of this order is settled."
+      },
+      "scan": "Scan to pay by UPI",
+      "scanOr": "Or scan to pay by UPI",
+      "payment": "{position}. {label}"
     },
     "purchaseOrder": {
       "title": "Purchase order",
-      "number": "Order number",
-      "date": "Date",
-      "expected": "Expected on",
+      "expected": "Deliver by",
+      "ask": "To ask about this order",
       "to": "To",
-      "gstin": "GSTIN",
       "deliverTo": "Deliver to",
-      "placeOfSupply": "Place of supply",
       "state": "{state} ({code})",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "gst": "GST",
-        "rate": "Rate",
-        "amount": "Amount"
-      },
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
-      "cancelled": "Cancelled",
-      "printed": "Printed on {date}",
+      "cancelledNote": "Please do not send goods against this order.",
       "fileName": "Purchase order {number}.pdf",
       "note": "Note"
     },
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -5255,58 +5271,63 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print",
       "empty": "The records held no stock here when this count started.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:",
       "foundFrom": "The records had it in bin {bin}, {hub}.",
       "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
-      "titleTransfer": "Delivery challan for stock transfer",
-      "number": "Challan number",
-      "date": "Date",
-      "order": "Order number",
+      "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
+      "from": "Leaves from",
       "to": "Deliver to",
-      "collect": "Collected at",
-      "from": "Sent from",
-      "transferTo": "Sent to",
-      "gstin": "GSTIN",
-      "placeOfSupply": "Place of supply",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
       "ewayBill": "E-way bill",
       "packages": "Packages",
       "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "value": "Value with GST"
+        "value": "Value with GST (₹)"
       },
-      "kitPart": "Part of this kit",
-      "serials": "Serial numbers: {serials}",
+      "serials": "Serial numbers:",
       "total": "Total value with GST",
-      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
-      "received": "Received in good condition",
-      "printed": "Printed on {date}",
+      "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
       "fileName": "Delivery challan {number}.pdf",
-      "collectedBy": "Collected by"
+      "collectedBy": "Collected by",
+      "kitParts": "In this kit:",
+      "cancelledNote": "Please do not send or hand over goods against this challan.",
+      "sign": {
+        "handedOver": "Handed over by",
+        "received": "Received by",
+        "receivedNote": "All came in good condition, except what is written below.",
+        "missing": "Missing or damaged"
+      }
     },
     "discomPack": {
       "title": "Pack for the electricity company",
@@ -5316,7 +5337,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -5347,9 +5367,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5448,44 +5466,38 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
+        "warranty": "The warranty dates of each product with a serial number",
         "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -13797,6 +13809,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",

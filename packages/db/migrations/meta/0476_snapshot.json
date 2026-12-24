@@ -1,6 +1,6 @@
 {
-  "id": "93b0b0ec-6425-4e09-bce7-8bdb9a292d9d",
-  "prevId": "968270eb-b947-47cf-b9f6-1ad0d18b9bff",
+  "id": "8fa3e8f8-5383-4c53-992c-9bd2f659145f",
+  "prevId": "233986a9-d5ad-4dba-aa1a-6d31783215a9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8120,6 +8120,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cancelled_pdf_file_id": {
+          "name": "cancelled_pdf_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -8147,6 +8153,21 @@
           "columns": [
             {
               "expression": "pdf_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_challans_cancelled_pdf_idx": {
+          "name": "delivery_challans_cancelled_pdf_idx",
+          "columns": [
+            {
+              "expression": "cancelled_pdf_file_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8224,6 +8245,21 @@
           "tableTo": "files",
           "columnsFrom": [
             "pdf_file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "delivery_challans_cancelled_pdf_fk": {
+          "name": "delivery_challans_cancelled_pdf_fk",
+          "tableFrom": "delivery_challans",
+          "tableTo": "files",
+          "columnsFrom": [
+            "cancelled_pdf_file_id",
             "entity_id"
           ],
           "columnsTo": [
@@ -15533,11 +15569,7 @@
         },
         "import_jobs_state_check": {
           "name": "import_jobs_state_check",
-          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed', 'discarded')"
-        },
-        "import_jobs_discarded_purged_check": {
-          "name": "import_jobs_discarded_purged_check",
-          "value": "\"import_jobs\".\"state\" <> 'discarded' or \"import_jobs\".\"purged_at\" is not null"
+          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed')"
         },
         "import_jobs_format_check": {
           "name": "import_jobs_format_check",
@@ -29379,39 +29411,6 @@
             },
             {
               "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "purchase_orders_entity_ended_idx": {
-          "name": "purchase_orders_entity_ended_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state_changed_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
