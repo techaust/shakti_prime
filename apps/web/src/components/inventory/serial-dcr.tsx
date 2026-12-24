@@ -1,11 +1,26 @@
 'use client';
 
-import { Button, toast, useDeferredPart } from '@shakti/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  Input,
+  Textarea,
+  toast,
+} from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
-
-// Few who read an order or a serial record a certificate: the form is fetched when one does.
-const loadDialog = () => import('./serial-dcr-dialog').then((m) => m.CertificateDialog);
+import { useRouter } from 'next/navigation';
+import { useState, type SyntheticEvent } from 'react';
+import { setSerialDcrCertificate } from '../../actions/dispatch-gates';
+import { DCR_CERTIFICATE_NO_MAX } from '../../screens/contract-values';
+import { FailureMessage } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand } from '../screens/use-command';
 
 /** A panel serial the certificate number may be recorded on. */
 export interface CertificateSerial {
@@ -15,58 +30,106 @@ export interface CertificateSerial {
 
 /**
  * Record a DCR certificate number (J8, `inventory.serial.dcr_certificate.set`): one number, with
- * a reason, for the serials chosen, every listed one chosen at first. The button opens the form;
- * the page reloads with what the serials now carry.
+ * a reason, for the serials chosen, every listed one chosen at first. The page reloads with what
+ * the serials now carry.
  */
-export function RecordCertificateButton({
+export function CertificateDialog({
   entityId,
   serials,
-  label,
-  current = null,
+  current,
+  onClose,
 }: {
   entityId: number;
   serials: readonly CertificateSerial[];
-  label: string;
-  /** The number one serial already carries, offered to change. */
-  current?: string | null;
+  current: string | null;
+  onClose: () => void;
 }) {
+  const t = useTranslations('dispatch.gates.certificate');
   const common = useTranslations('common');
-  const { pending, request } = useDeferredPart(loadDialog);
-  const [CertificateDialog, setDialog] = useState<Awaited<ReturnType<typeof loadDialog>>>();
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  const record = useCommand(setSerialDcrCertificate);
+  const [chosen, setChosen] = useState<string[]>(() => serials.map((s) => s.id));
+  const many = serials.length > 1;
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    record.run(
+      {
+        entityId,
+        serialIds: chosen,
+        certificateNo: formText(data, 'certificateNo'),
+        reason: formText(data, 'reason'),
+      },
+      (answer) => {
+        toast.success(t('recorded', { count: answer.changed.length }));
+        onClose();
+        router.refresh();
+      },
+    );
+  }
+
   return (
-    <>
-      <Button
-        ref={button}
-        variant="secondary"
-        pending={pending}
-        onClick={(e) => {
-          request(
-            [e.currentTarget],
-            (dialog) => {
-              setDialog(() => dialog);
-              setOpen(true);
-            },
-            () => {
-              toast.error(common('openFailed'));
-            },
-          );
-        }}
-      >
-        {label}
-      </Button>
-      {open && CertificateDialog !== undefined ? (
-        <CertificateDialog
-          entityId={entityId}
-          serials={serials}
-          current={current}
-          onClose={() => {
-            setOpen(false);
-            button.current?.focus();
-          }}
-        />
-      ) : null}
-    </>
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <form id="dcr-certificate" onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{t('title')}</DialogTitle>
+            <DialogDescription>{t('intro')}</DialogDescription>
+          </DialogHeader>
+          {many ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-sm font-medium">{t('serials')}</legend>
+              <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+                {serials.map((s) => (
+                  <label key={s.id} className="flex items-center gap-2 font-mono text-sm">
+                    <input
+                      type="checkbox"
+                      className="accent-accent size-4"
+                      checked={chosen.includes(s.id)}
+                      onChange={(e) => {
+                        const on = e.currentTarget.checked;
+                        setChosen((now) => (on ? [...now, s.id] : now.filter((id) => id !== s.id)));
+                      }}
+                    />
+                    {s.serialNo}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <p className="text-sm">{t('oneSerial', { serial: serials[0]?.serialNo ?? '' })}</p>
+          )}
+          <Field id="dcr-certificate-number" label={t('number')} helper={t('numberHelper')}>
+            <Input
+              name="certificateNo"
+              defaultValue={current ?? ''}
+              maxLength={DCR_CERTIFICATE_NO_MAX}
+              required
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+            />
+          </Field>
+          <Field id="dcr-certificate-reason" label={t('reason')} helper={t('reasonHelper')}>
+            <Textarea name="reason" required maxLength={300} rows={2} />
+          </Field>
+          {record.failure === undefined ? null : <FailureMessage failure={record.failure} />}
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose}>
+              {common('notNow')}
+            </Button>
+            <Button type="submit" pending={record.pending} disabled={chosen.length === 0}>
+              {t('submit')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
