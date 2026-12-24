@@ -16219,6 +16219,7 @@
       "detailEvent": "{said}. It then counts for the day.",
       "detailDay": "{said}. The day then counts with that time.",
       "confirm": "Accept",
+      "turned": "The day would then start at {in} and end at {out}. Turn it down, and they can ask again with the right times.",
       "done": "Accepted. The day now counts with it."
     },
     "turnDown": {

@@ -78,6 +78,27 @@ describe('action results (review 3)', () => {
     expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
   });
 
+  it('say when a corrected day would start and end, and nothing that is not two times', () => {
+    const refusal = (dayTimes: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'round', {
+          reason: 'regularisation_times_backwards',
+          dayTimes,
+        }),
+      );
+    const times = { checkInAt: '2026-11-25T09:30:00.000Z', checkOutAt: '2026-11-25T06:30:00.000Z' };
+    expect(refusal({ ...times, name: 'kept back' })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+      dayTimes: times,
+    });
+    expect(refusal({ checkInAt: '15:00', checkOutAt: null })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+    });
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [

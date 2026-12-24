@@ -1,6 +1,6 @@
 'use client';
 
-import type { ScheduleConflictDto } from '@shakti/contracts';
+import type { CorrectedDayTimes, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -17,6 +17,8 @@ export interface CommandFailure {
   count?: number | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
   conflicts?: ScheduleConflictDto[] | undefined;
+  /** When the day would start and end, of a correction refused for them. */
+  dayTimes?: CorrectedDayTimes | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -144,6 +146,7 @@ export function useCommand<T, I = unknown>(
           field: result.field,
           count: result.count,
           conflicts: result.conflicts,
+          dayTimes: result.dayTimes,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

@@ -138,6 +138,16 @@ export const RegularisationDto = z
 export type RegularisationDto = z.infer<typeof RegularisationDto>;
 
 /**
+ * When a day would start and end with a correction accepted, as the refusal of one that turns the
+ * day round says it (`details.dayTimes`).
+ */
+export const CorrectedDayTimes = z.object({
+  checkInAt: z.iso.datetime(),
+  checkOutAt: z.iso.datetime(),
+});
+export type CorrectedDayTimes = z.infer<typeof CorrectedDayTimes>;
+
+/**
  * `hr.attendance.review`: one decision on up to `CHECK_IN_REVIEW_MAX` check-ins waiting for
  * review, with a note, which a rejection always carries.
  */

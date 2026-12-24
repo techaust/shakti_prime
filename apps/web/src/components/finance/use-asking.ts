@@ -48,6 +48,7 @@ export function useAsking<T, I>(
   );
 
   return {
+    failure,
     ask: () => {
       setOpening((n) => n + 1);
       setOpen(true);
