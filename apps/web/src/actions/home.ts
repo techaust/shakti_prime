@@ -190,13 +190,14 @@ export async function homeBriefing(): Promise<ActionResult<BriefingCardDto[]>> {
       ]),
     ].sort((a, b) => a - b);
     const { requestId } = await requestMeta();
+    const now = await testNow();
     const parts = await Promise.all(
       entityIds.map(async (entityId) => {
         const principal = await signedInIn(entityId);
         return executeQuery(
           principal,
           { entityIds: [entityId], requestId },
-          (context) => readBriefingCard(context),
+          (context) => readBriefingCard(context, now),
           { name: 'homeBriefing' },
         );
       }),

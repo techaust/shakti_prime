@@ -38,7 +38,10 @@ const COUNTED_TO = 100;
 
 const sum = (numbers: readonly number[]) => numbers.reduce((n, x) => n + x, 0);
 
-/** What nobody waits for: one sentence, what comes next, and one button (point 3). */
+/**
+ * What nobody waits for: one sentence, what comes next, and one button (point 3): the header's own
+ * for whoever calls, unless a quote waits for its answer.
+ */
 async function Quiet({
   sections,
   next,
@@ -52,20 +55,13 @@ async function Quiet({
   reports: boolean;
 }) {
   const t = await getTranslations('home.quiet');
-  const a = await getTranslations('home.actions');
   const calls = sections.some((s) => s === 'caller' || s === 'converter' || s === 'lead');
   const button: { href: Route; text: string } | undefined =
     unanswered > 0
       ? { href: '/home?list=quotes_unanswered', text: t('seeQuotes', { count: unanswered }) }
-      : sections.includes('converter')
-        ? { href: '/converting', text: a('openConverting') }
-        : sections.includes('caller')
-          ? { href: '/calling', text: a('startCalling') }
-          : sections.includes('lead')
-            ? { href: '/calling', text: a('openTeam') }
-            : reports
-              ? { href: '/reports', text: t('reports') }
-              : undefined;
+      : reports && !calls
+        ? { href: '/reports', text: t('reports') }
+        : undefined;
   return (
     <section className="flex max-w-form flex-col items-start gap-1">
       <h2 className="text-h3">{t('plain')}</h2>

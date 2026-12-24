@@ -270,9 +270,13 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     <Page
       width="detail"
       title={
-        <Suspense fallback={t('day.title')}>
-          <HomeTitle section={first} />
-        </Suspense>
+        view === 'day' ? (
+          <Suspense fallback={t('day.title')}>
+            <HomeTitle section={first} />
+          </Suspense>
+        ) : (
+          t(`views.${view}`)
+        )
       }
       description={<DayAndCompanies viewer={viewer} now={now} />}
       {...(mainButton === undefined ? {} : { primary: mainButton })}
