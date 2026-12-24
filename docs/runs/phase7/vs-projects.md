@@ -265,6 +265,22 @@ Read, and very good. **The load:** as built, an approval takes a load only when 
 
 Part one is a careful piece; the differences from the drawing stand, each for its reason. With the review's findings, the fix round takes out the five reads that only their tests still call (`listCmcRegister`, `cmcRegisterCounts`, `listProjects`, `listProjectFilters`, `readProjectDocumentAsks`): what their tests prove about who sees what is asked of the reads in their place, and nothing of it is lost (`feat/vs-returns`, lane 886, is the pattern). What you saw in the shell and the kit is given to `feat/vs-kit-rows` and `feat/vs-shell-panels`.
 
+### 24-12-2026, the lead: both reviews, one round
+
+Two reviews that fit together: the data and the rights hold, 8,157 comparisons without a difference, and what is wrong is what a person meets. **All of S1 to S17 and D1 to D9 are mended in one round,** S1 and S2 first (the lead's earlier word on the five unused reads stands too):
+
+1. **S1:** the box shows the day that is stored, always. A test of the switch, and one that no other form of the slice holds a value its box does not show.
+2. **S2, D5:** who may file stays as the rights have it: over the company, or the customer's owner. An engineer on the project reads what is missing and that the Project Manager files it; what they add on the site comes by their survey, checks and signature. The line "The engineer adds it from the site" stands only where that is so.
+3. **D1, D2, S8:** the rule of `feat/vs-money`: what is written is what the page showed, or nothing. The gate's answer writes its own fields under the application's lock; *Portal details* and the project's people send what they were opened on and are refused when it changed, with who changed what.
+4. **D3, D4** with the two tests of D9: a visit whose step is done asks nothing; an order with goods still to send is not "arrived".
+5. **D6:** the load is asked for before feasibility's papers are sent; the answer page says so where there is none.
+6. **S3:** the command asks a customer only for papers a customer gives, and says what it left out; with none of those missing the button is *File it*.
+7. **S6:** the red count and "need you" only for who can act. **S7:** columns follow their own width, in rem.
+8. **S9** and the 4 px beside the bell come with `feat/vs-kit-rows` and `feat/vs-shell-panels`; take the first in when it is reported.
+9. **S12:** a reason of its own; **S17:** a mark of its own for a step not needed, from the kit's line of steps.
+
+Then `report: vs-projects fixes` with your scores and the list of pictures; seat 2 looks again, and seat 7 at D1 to D6.
+
 ## Review
 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
