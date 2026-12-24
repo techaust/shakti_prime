@@ -14533,6 +14533,33 @@
       "stopIntro": "From the month you choose, this rule pays nothing. Months already worked out keep what they earned.",
       "stopSubmit": "Stop rule",
       "stopDone": "Rule stopped."
+    },
+    "lines": {
+      "for": "For",
+      "done": "Done",
+      "each": "Each",
+      "earned": "Earned",
+      "paidOut": "Paid out",
+      "total": "Total",
+      "notYet": "Not yet",
+      "commission": "Referral commission",
+      "ofTarget": "{actual} of {target} for the month",
+      "order": "Order {number}",
+      "orderKw": "Order {number}, {kw} kW",
+      "slab": "from {pct} % of the target",
+      "creditNote": "Settled with a credit note, so no payment releases it.",
+      "outcome": {
+        "no_target": "No target was set for the month, so nothing was earned.",
+        "below_slab": "Too little was done for the target to pay."
+      },
+      "waits": {
+        "order_paid": "Paid out once the order is paid in full.",
+        "month_confirmed": "Paid out once HR confirms the month."
+      },
+      "state": {
+        "withdrawn": "Taken back, as the order is no longer paid in full.",
+        "cancelled": "Cancelled by HR."
+      }
     }
   },
   "fieldPhotos": {
@@ -16081,6 +16108,23 @@
         "copyNote": "To be paid for these spends, copy them into a new claim. The receipts come with them.",
         "copiedNote": "These spends are already on your claim of {day}, {total}. A bill can be claimed only once."
       }
+    },
+    "incentives": {
+      "failed": "Your incentives did not load",
+      "earned": "Earned",
+      "in": "in {month}",
+      "paidOut": "Paid out",
+      "confirmed": "HR has confirmed the month",
+      "notConfirmed": "HR has not confirmed the month yet",
+      "waiting": "Waits",
+      "waitingNote": "each line says what for",
+      "withdrawn": "Taken back",
+      "withdrawnNote": "no longer paid",
+      "how": "How it was worked out",
+      "caption": "What each result earned in {month}",
+      "nothing": "You earned no incentive in this month.",
+      "emptyTitle": "No month has been worked out yet",
+      "emptyNote": "A month's incentives show here the day after it ends."
     }
   }
 }
