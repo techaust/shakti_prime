@@ -160,6 +160,7 @@ const ids = {
   transfer: '',
   customerReturn: '',
   supplierReturn: '',
+  openReturn: '',
   count: '',
   openCount: '',
   claim: '',
