@@ -216,6 +216,14 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 
 ## Review
 
+### People, seat 16, lane 1000 (in progress, 24-12-2026)
+On the code of `b28dd3d05` (only this page changed since), production build, fresh seed, the eleven roles signed in through the screens, Chromium. *Tried* means I did it; *read* means by the code alone. No verdict yet: searches as a tele-caller are done, and the other roles, the notices, the way back, not found, the slow line and the filter row are still to be tried.
+
+| | Severity | Where | What happens, to whom | How | Main too? | Smallest fix |
+|---|---|---|---|---|---|---|
+| P1 | medium | `packages/domain/src/queries/search-text.ts` (`phoneDigits`) | **A tele-caller types a customer's number as it is dialled, with a 0 in front, and is told that nobody has it.** `09876540053`, `0 98765 40053` and `0091 9876540053` find nothing; `98765 40053`, `+91 98765 40053` and `40053` find Hemraj Yadav. The box then offers *Add as a new lead*, for a customer who is there already | tried | the search is; the button is new here, and makes the miss cost more | Drop a leading `0` or `0091` when more than ten digits are typed |
+| P2 | medium | `apps/web/src/screens/palette-words.ts` (`calling`, `new-lead`) | A tele-caller's own everyday words find nothing: "callback", "call back", "missed call", "my calls", "calls today", "new farmer". Each gets *Nothing matches* and *Add as a new lead*. "add farmer" finds Customers, not *Add a lead* | tried | not compared | Add the words to the two lines |
+
 ### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
 Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
 
