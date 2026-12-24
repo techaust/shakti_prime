@@ -103,3 +103,48 @@ In point 2's first red run one of the 7 failed on its own fixture (a project on 
 5. The migration redefines `app.privacy_export_records()`, `notifications_type_check` and `notification_preferences_type_check`; compare each with `main`'s latest when it moves.
 
 ## Review
+
+### Review (seat 15, lane 1011)
+
+Judged at `e48601f29`, the final code (`1ed05bef0` adds reports only), against `d860ac2e3`, where the slice left `feat/vs-field-2`. Work in progress; the table grows until the commit "review: fu-field-server done". *Confirmed* means I ran it on 54332 through the real push and pull, as `app_user`. *Older* means it was so before this slice.
+
+#### High
+None so far in the slice itself. **At the merge with `main`** one thing is of that weight, for the prep: see "The migration beside `main`".
+
+#### Medium
+
+**M1. A true check-in at a job with no site is lost when the site is entered before it arrives.** *Confirmed.* `packages/domain/src/commands/hr/attendance.ts:205-213`, the policy in `0455`.
+- **What happens:** the engineer checks in at 09:00 and out at 17:00 without signal; the office enters the site at noon; the push at 18:00 answers `attendance_site_left_out` to both. The office keeps nothing of the day, and To check offers only to take the change away (`engine.ts`, `resolve()` destroys a `rejected` row). The sentence sends them back to the job to check in there, hours later. The check-out is told "the **check-in** was not recorded".
+- Nobody can enter a site today, so it cannot happen yet. It starts with the command the report proposes, and the new notice is what prompts the office to enter the site: one person's check-in then costs the others theirs. `day-hands.test.tsx` calls this case "nothing is lost", because the refused row stands in To check.
+- **Smallest mend:** take it. The person is on the job, and the office knows the site: record the check-in with the project's own site and `needs_review` true (the policy already allows that row), and say nothing of a fault. The refusal is then needed nowhere.
+
+**M2. Off the job, a check-out dated a few minutes before its check-in is refused on every visit but the first.** *Confirmed.* `0455`, `app.attendance_open_visit()`, `came`.
+- **What happens:** in and out at a job yesterday, in again today at 20:11, taken off, out dated 20:01 (the clock put back, or the second phone's clock behind the first's): `attendance_not_checked_in`, "or you had already checked out of it". The same with no visit before it is `applied`, and that is the only case the test has. The last check-in at or before 20:01 is yesterday's, which is closed, and the function looks no further. The report's assumption ("taken with its time and marked for review") holds for the first visit alone.
+- With yesterday's check-in left open, the check-out ends yesterday's visit and a second one today's.
+- **Smallest mend:** choose among the check-ins that are still open: the last at or before the time, else the earliest after it. One test with a closed visit before.
+
+**M3. The phone's "Send for approval" sends the website's spends, and both answers say yes.** *Confirmed,* 10 of 12 rounds (seed 90918). `expenses.ts`, `submitExpenseClaim`; `contracts/src/finance/expenses.ts`, `SubmitExpenseClaimInput`.
+- **What happens:** the phone sends update (with `seen`) and submit in one batch; a save of the website's form lands between them. The phone is answered `applied`, `applied`, and what stands submitted is the website's claim. A claim sent for approval cannot be changed, so the spend of the road is gone for good. The window is the time between two commands, or between the update and a *Send* pressed later without a pull.
+- **Smallest mend:** `submit` takes the same optional `seen` and holds to it under its lock; the app gives the lines it last saved.
+
+**M4. The website's form still writes over the phone's work without a word.** *Confirmed; older, and named in the report.* `apps/web/src/components/expenses/claim-editor.tsx:151`.
+- **In practice:** the page is open since the morning, the phone adds spends all day, *Save* in the evening removes them. In 8 of 12 rounds at the same second both were told yes and the phone's spend was gone; in the other 4 the phone came second and was told. Nobody is told in the first case: not the page, not the phone, whose change was `applied` and left its outbox, and the next pull takes the spend off it. The receipt stays a file no spend names. The contract and API say that a change without `seen` writes over; no screen does.
+- An older app is the same, but updates itself away. The website will not until its row is taken.
+- **Smallest mend:** the form gives `seen` from `lastSaved`, which it already keeps, and shows `errors.changed_since_read`, which this slice already brought. It is the other half of point 4 and need not wait for the helper's notice.
+
+#### Low
+
+| | What, where | Mend |
+|---|---|---|
+| L1 | *Confirmed.* The same check-out off the job sent twice at once with no `Idempotency-Key` (`/attendance/check-in` leaves it optional): one is taken, the other is told `attendance_not_checked_in`, "not recorded". 25 of 25. The push has a key each and answers `applied` twice. On the job it is `record_id_taken` (*older*). `attendance.ts:333, 271` | Look for the id once more after the lock |
+| L2 | *Confirmed.* An old visit's check-out lengthens another day: in nine days ago, off the job, out dated on a day of three hours at 19:00: that day goes from `half_day` to `present`, 600 minutes, no review when it is made near the site. Anyone on a job could do so before | A check-out more than a day after its check-in is for review |
+| L3 | *Confirmed.* `markOf()` reads a description as a number: a claim made again with "100.5" for "100.50" is answered as the same, and the change is dropped. `expenses.ts:157` | Compare the spends as text |
+| L4 | *Confirmed.* The notice's key is the project alone, so a site lost anew after it was mended is told to nobody who was told before; a new owner is. Nothing removes a site today | None now; the command that enters a site decides |
+| L5 | API and the migration say "whoever may correct the project is told"; nobody can correct it (the report's own point 1) | "whoever runs the project" |
+
+#### The migration beside `main`
+`main` is at `50bb35da5`, its last migration `0476`. Moved after it as it is, `fu_field_true_words` would drop, with no conflict shown in the migration itself:
+- from `notifications_type_check` and `notification_preferences_type_check`: **`visit_cancel_not_told`** (`0472`). Every notice of a visit whose customer was not told would fail;
+- from `app.privacy_export_records()`: **`approvedToDate`, `cancelledAt` and `cancelReason`** of a leave (`0467`). `privacy-coverage.test.ts` on `main` would fail.
+
+Take both from `main`'s text and add this slice's own: `project_site_missing`, and the `withinSite` line. The rest is untouched on `main`: `attendance_events_insert`, `attendance_events_place_check`, `app.notice_project_people()`. `checkLineRefs()` in `expenses.ts` conflicts and takes the whole claim on `main`.
