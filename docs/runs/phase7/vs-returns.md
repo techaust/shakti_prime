@@ -109,7 +109,7 @@ All are for people: an agent and a voice session are refused. S12 and S15 stand 
 | Typecheck of web | 93ff2ded4 | **fails, all in vs-stock's unfinished screens**: `components/inventory/counts`, `item-parts.tsx`, `dispatch-list.test.tsx` and their pages; none in a file of mine |
 | Lint of contracts; of domain; of web's `src/actions` and `tests` | 7296d5e5a | clean |
 | `pnpm format:check` | 93ff2ded4 | **22 files of vs-stock's screens** want Prettier; every file I touched is clean |
-| `pnpm build` and `js-budget` | | BUILD |
+| `pnpm build` | e12f9ce58 | **fails** at the type check, on the same files of vs-stock's screens. So `js-budget` was not run. My part of the app is one actions file that no page imports yet |
 | `check-doc-links.py` | 93ff2ded4 | one bad path, in `fu-label-files.md`, which was there before |
 | `copy-lint`, `db:docs`, `machines:docs` | | not run: no copy, schema or state machine changed |
 
