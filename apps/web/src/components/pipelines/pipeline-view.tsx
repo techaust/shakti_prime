@@ -79,7 +79,7 @@ export function PipelineView({
                   // A closing stage holds none, which is a dash for the eye and the words aloud.
                   cell: (s: StageSettingsDto) =>
                     s.kind === 'open' ? (
-                      format.number(leads[s.id] ?? 0)
+                      <span data-dynamic>{format.number(leads[s.id] ?? 0)}</span>
                     ) : (
                       <>
                         <span aria-hidden className="text-text-muted">

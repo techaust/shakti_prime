@@ -20,7 +20,7 @@ export function SettingTabs({ label, tabs }: { label: string; tabs: readonly Set
         <PageTab
           key={tab.href}
           current={tab.current}
-          {...(tab.count === undefined ? {} : { count: tab.count })}
+          {...(tab.count === undefined ? {} : { count: <span data-dynamic>{tab.count}</span> })}
           asChild
         >
           <PageLink href={tab.href} scroll={false}>
