@@ -350,4 +350,8 @@ Read before anything was changed: every commit between the early check and `d709
 - `pnpm build` compiled; its script weights, the journeys and the pictures come next.
 - Added meanwhile: `sales-start.spec.ts` (a quote by keyboard alone, a refusal in words, no signal, a quote that ran out, the Store Manager's order) with its fixtures, and `quotes/pages.test.tsx` (a list that could not be read). None of the journeys has run yet.
 
+### 24-12-2026, the owner: mark 15 is yes
+
+Whoever may make a dealer's order (`sales.order.create`) sees that dealer's credit limit and what they owe before making it, for that dealer and on that page; nothing else of the money area opens to them. SECURITY says so, and a test by role holds it.
+
 ## Review
