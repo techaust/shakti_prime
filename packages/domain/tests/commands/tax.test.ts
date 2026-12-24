@@ -1,4 +1,5 @@
 import { newId, type Principal } from '@shakti/contracts';
+import { schema } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -9,13 +10,16 @@ import {
   type CatalogueFixture,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { setCompositeRule } from '../../src/commands/tax/set-composite-rule';
 import { setTaxRate } from '../../src/commands/tax/set-tax-rate';
+import { takeBackCompositeRule } from '../../src/commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../../src/commands/tax/take-back-tax-rate';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { resolveRate } from '../../src/tax';
 
 // Tax rows are shared by every company and the suites never clean shared tables, so each test
 // uses its own HSN code or its own dates on a segment the catalogue fixture leaves alone, and
@@ -42,6 +46,15 @@ afterAll(async () => {
              where id = any(${[...created.rules]}::uuid[]) or effective_from >= ${FAR_OFF}::date`;
   });
   await closeDb();
+});
+
+// The splits share one business line, where a rate has a code of its own: each test meets none that
+// another left, whichever far-off years the two drew.
+beforeEach(async () => {
+  await asMigrator(
+    (m) => m`delete from composite_supply_rules
+              where segment = ${SEGMENT} and effective_from >= ${FAR_OFF}::date`,
+  );
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
@@ -87,6 +100,23 @@ async function effectiveTo(table: 'tax_rates' | 'composite_supply_rules', id: st
           select effective_to::text as to from composite_supply_rules where id = ${id}`,
   );
   return rows[0]?.to;
+}
+
+/** The rate the engine takes on each day, for a code or an item, from the rows as they stand. */
+async function taxedAt(target: { hsn?: string; itemId?: string }, days: string[]) {
+  const rows = await asPrincipal(accounts, async ({ tx }) => tx.select().from(schema.taxRates));
+  return days.map((day) => {
+    const on = [`${day}T00:00:00+05:30`, `${day}T23:59:59+05:30`].map(
+      (at) =>
+        resolveRate(rows, {
+          hsn: target.hsn ?? null,
+          itemId: target.itemId ?? null,
+          on: new Date(at),
+        }).ratePct,
+    );
+    expect(new Set(on).size).toBe(1);
+    return on[0];
+  });
 }
 
 describe('tax.rate.set', () => {
@@ -226,6 +256,91 @@ describe('tax.rate.set', () => {
     expect(count?.n).toBe(4);
   });
 
+  it('taxes the last day typed at the rate itself, and the day after at the next', async () => {
+    const day = dates();
+    for (const target of [{ hsn: hsn() }, { itemId: fx.items.pump }]) {
+      await rate(accounts, { ...target, ratePct: '18.00', effectiveFrom: day(0) });
+      await rate(accounts, {
+        ...target,
+        ratePct: '5.00',
+        effectiveFrom: day(30),
+        lastDay: day(60),
+      });
+      expect(await taxedAt(target, [29, 30, 59, 60, 61].map(day))).toEqual([
+        '18.00',
+        '5.00',
+        '5.00',
+        '5.00',
+        '18.00',
+      ]);
+    }
+  });
+
+  it('takes a rate for one day alone', async () => {
+    const code = hsn();
+    const day = dates();
+    await rate(accounts, { hsn: code, ratePct: '18.00', effectiveFrom: day(0) });
+    await rate(accounts, { hsn: code, ratePct: '5.00', effectiveFrom: day(9), lastDay: day(9) });
+    expect(await taxedAt({ hsn: code }, [8, 9, 10].map(day))).toEqual(['18.00', '5.00', '18.00']);
+  });
+
+  it('sets a sooner rate before one still to come, which follows it, with every change in the trail', async () => {
+    const code = hsn();
+    const day = dates();
+    const first = await rate(accounts, { hsn: code, ratePct: '18.00', effectiveFrom: day(0) });
+    const later = await rate(accounts, { hsn: code, ratePct: '12.00', effectiveFrom: day(100) });
+    const recorded = memoryAuditSink();
+    const sooner = await asPrincipal(accounts, (context) =>
+      runCommand(
+        setTaxRate,
+        { context, audit: recorded, outbox },
+        { hsn: code, ratePct: '5.00', effectiveFrom: day(50) },
+      ),
+    );
+    created.rates.add(sooner.id);
+    expect(sooner).toMatchObject({ effectiveFrom: day(50), lastDay: day(99) });
+    expect(await taxedAt({ hsn: code }, [49, 50, 99, 100, 101].map(day))).toEqual([
+      '18.00',
+      '5.00',
+      '5.00',
+      '12.00',
+      '12.00',
+    ]);
+    expect(recorded.records.map((r) => [r.aggregateId, r.before, r.after])).toEqual([
+      [first.id, { lastDay: day(99) }, { lastDay: day(49) }],
+      [sooner.id, null, expect.objectContaining({ ratePct: '5.00', lastDay: day(99) })],
+    ]);
+    // It may not run into the one to come, nor start with it.
+    for (const input of [
+      { effectiveFrom: day(20), lastDay: day(50) },
+      { effectiveFrom: day(100) },
+      { effectiveFrom: day(100), lastDay: day(120) },
+    ]) {
+      await expect(
+        run(accounts, setTaxRate, { hsn: code, ratePct: '28.00', ...input }),
+      ).rejects.toMatchObject({ details: { reason: 'tax_rate_overlap' } });
+    }
+    expect(await effectiveTo('tax_rates', later.id)).toBeNull();
+  });
+
+  it('leaves one rate a day when two people set one for the same code at the same moment', async () => {
+    const code = hsn();
+    const day = dates();
+    await rate(accounts, { hsn: code, ratePct: '18.00', effectiveFrom: day(0) });
+    const other = await createTestPrincipal('executive');
+    const both = await Promise.allSettled([
+      rate(accounts, { hsn: code, ratePct: '12.00', effectiveFrom: day(20) }),
+      rate(other, { hsn: code, ratePct: '5.00', effectiveFrom: day(10) }),
+    ]);
+    expect(both.map((b) => b.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(await taxedAt({ hsn: code }, [9, 10, 19, 20].map(day))).toEqual([
+      '18.00',
+      '5.00',
+      '5.00',
+      '12.00',
+    ]);
+  });
+
   it('sets the rate of one item, and refuses an item that does not exist', async () => {
     const day = dates();
     await expect(
@@ -253,6 +368,179 @@ describe('tax.rate.set', () => {
         code: 'validation_failed',
       });
     }
+  });
+});
+
+describe('tax.rate.take_back', () => {
+  /** A rate and the one that followed it, both in the far-off years. */
+  async function two(day: (days: number) => string) {
+    const code = hsn();
+    const first = await rate(accounts, { hsn: code, ratePct: '18.00', effectiveFrom: day(0) });
+    const second = await rate(accounts, { hsn: code, ratePct: '12.00', effectiveFrom: day(30) });
+    return { code, first, second };
+  }
+
+  it('is denied to roles without tax.rates.write and to an agent', async () => {
+    const { second } = await two(dates());
+    const input = { taxRateId: second.id, reason: 'Typed for the wrong code' };
+    for (const principal of [
+      await createTestPrincipal('general_manager'),
+      await createTestPrincipal('sales_team_lead', [1]),
+      principalFor('agent:sizing', [1]),
+    ]) {
+      await expect(run(principal, takeBackTaxRate, input)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    expect(await effectiveTo('tax_rates', second.id)).toBeNull();
+  });
+
+  it('is refused from fewer than every company, by the command and by the database', async () => {
+    const { second } = await two(dates());
+    for (const principal of [
+      await createTestPrincipal('accounts', [1]),
+      await createTestPrincipal('executive', [1, 2, 3]),
+    ]) {
+      await expect(
+        run(principal, takeBackTaxRate, { taxRateId: second.id, reason: 'Wrong code' }),
+      ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'tax_group_scope' } });
+      await expect(
+        asPrincipal(principal, ({ tx }) =>
+          tx.execute(sql`select app.take_back_tax_rate(${second.id}::uuid)`),
+        ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+      const offered = await asPrincipal(principal, async ({ tx }) =>
+        tx.execute(sql`select app.unused_tax_rows()`),
+      );
+      expect(offered).toHaveLength(0);
+    }
+    expect(await effectiveTo('tax_rates', second.id)).toBeNull();
+  });
+
+  it('takes an unused rate away with its reason in the trail, and the one before goes on', async () => {
+    const day = dates();
+    const { code, first, second } = await two(day);
+    const recorded = memoryAuditSink();
+    const answer = await asPrincipal(accounts, (context) =>
+      runCommand(
+        takeBackTaxRate,
+        { context, audit: recorded, outbox },
+        { taxRateId: second.id, reason: '  The circular says 5 per cent  ' },
+      ),
+    );
+    expect(answer).toEqual({ id: second.id, goesOnId: first.id });
+    expect(await taxedAt({ hsn: code }, [29, 30, 31].map(day))).toEqual([
+      '18.00',
+      '18.00',
+      '18.00',
+    ]);
+    expect(await effectiveTo('tax_rates', first.id)).toBeNull();
+    expect(recorded.records.map((r) => [r.aggregateId, r.entityId, r.before, r.after])).toEqual([
+      [
+        second.id,
+        null,
+        {
+          hsn: code,
+          itemId: null,
+          ratePct: '12.00',
+          effectiveFrom: day(30),
+          lastDay: null,
+          sourceRef: null,
+        },
+        { takenBackReason: 'The circular says 5 per cent' },
+      ],
+      [first.id, null, { lastDay: day(29) }, { lastDay: null }],
+    ]);
+    // The right rate may now start on the very same day.
+    await rate(accounts, { hsn: code, ratePct: '5.00', effectiveFrom: day(30) });
+    expect(await taxedAt({ hsn: code }, [29, 30].map(day))).toEqual(['18.00', '5.00']);
+    await expect(
+      run(accounts, takeBackTaxRate, { taxRateId: second.id, reason: 'Twice' }),
+    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'tax_row_gone' } });
+  });
+
+  it('joins the two pieces a rate with a last day had made', async () => {
+    const code = hsn();
+    const day = dates();
+    await rate(accounts, { hsn: code, ratePct: '18.00', effectiveFrom: day(0) });
+    const bounded = await rate(accounts, {
+      hsn: code,
+      ratePct: '5.00',
+      effectiveFrom: day(30),
+      lastDay: day(59),
+    });
+    await run(accounts, takeBackTaxRate, { taxRateId: bounded.id, reason: 'Ends a month later' });
+    const rows = await asMigrator(
+      (m) => m<{ rate: string; from: string; to: string | null }[]>`
+        select rate_pct::text as rate, effective_from::text as from, effective_to::text as to
+          from tax_rates where hsn = ${code}`,
+    );
+    expect(rows).toEqual([{ rate: '18.00', from: day(0), to: null }]);
+  });
+
+  it('needs a reason', async () => {
+    const { second } = await two(dates());
+    for (const reason of [undefined, '', '   ']) {
+      await expect(
+        run(accounts, takeBackTaxRate, { taxRateId: second.id, reason }),
+      ).rejects.toMatchObject({ code: 'validation_failed' });
+    }
+  });
+});
+
+describe('tax.composite.take_back', () => {
+  const split = {
+    segment: SEGMENT,
+    goodsSharePct: '70.00',
+    servicesSharePct: '30.00',
+    goodsRatePct: '5.00',
+    servicesRatePct: '18.00',
+  };
+
+  it('is denied without tax.rates.write and refused from one company', async () => {
+    const day = dates();
+    const made = await rule(accounts, { ...split, effectiveFrom: day(0), lastDay: day(9) });
+    const input = { compositeRuleId: made.id, reason: 'Wrong shares' };
+    await expect(
+      run(await createTestPrincipal('general_manager'), takeBackCompositeRule, input),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    const narrow = await createTestPrincipal('accounts', [2]);
+    await expect(run(narrow, takeBackCompositeRule, input)).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'tax_group_scope' },
+    });
+    await expect(
+      asPrincipal(narrow, ({ tx }) =>
+        tx.execute(sql`select app.take_back_composite_rule(${made.id}::uuid)`),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    expect(await effectiveTo('composite_supply_rules', made.id)).toBe(day(10));
+  });
+
+  it('takes an unused split away, and the one before goes on to the last day it had', async () => {
+    const day = dates();
+    const first = await rule(accounts, { ...split, effectiveFrom: day(0), lastDay: day(99) });
+    const wrong = await rule(accounts, {
+      ...split,
+      goodsSharePct: '30.00',
+      servicesSharePct: '70.00',
+      effectiveFrom: day(40),
+      lastDay: day(99),
+    });
+    expect(await effectiveTo('composite_supply_rules', first.id)).toBe(day(40));
+    const recorded = memoryAuditSink();
+    await asPrincipal(accounts, (context) =>
+      runCommand(
+        takeBackCompositeRule,
+        { context, audit: recorded, outbox },
+        { compositeRuleId: wrong.id, reason: 'The shares were the wrong way round' },
+      ),
+    );
+    expect(await effectiveTo('composite_supply_rules', first.id)).toBe(day(100));
+    expect(recorded.records.map((r) => [r.aggregateId, r.after])).toEqual([
+      [wrong.id, { takenBackReason: 'The shares were the wrong way round' }],
+      [first.id, { lastDay: day(99) }],
+    ]);
   });
 });
 
@@ -305,12 +593,6 @@ describe('tax.composite.set', () => {
           from composite_supply_rules where segment = ${SEGMENT} and effective_from = ${day(30)}`,
     );
     expect(after).toEqual([{ goods: '60.00', services: '40.00', to: null }]);
-    // Close it so no later test of this run meets an open period on this segment.
-    await rule(accounts, { ...split, effectiveFrom: day(40), lastDay: day(49) });
-    await asMigrator(
-      (m) => m`delete from composite_supply_rules
-                where segment = ${SEGMENT} and effective_from = ${day(50)}`,
-    );
   });
 
   it('is refused to Accounts acting for one company, by the command and by the database', async () => {

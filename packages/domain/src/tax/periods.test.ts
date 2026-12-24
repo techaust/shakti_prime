@@ -155,7 +155,8 @@ describe('what taking a rate back leaves', () => {
 it('never leaves a day with two rates, and a rate set takes no day from having one', () => {
   forAllSeeded(24_122_026, 200, (random) => {
     const days = Array.from({ length: 640 }, (_, n) => addDays('2026-06-01', n));
-    const covered = (rows: P[]) => days.map((day) => rows.filter((r) => effectiveOn(r, day)).length);
+    const covered = (rows: P[]) =>
+      days.map((day) => rows.filter((r) => effectiveOn(r, day)).length);
     let rows = after(['a', '2026-06-01']);
     for (let step = 0; step < 8; step += 1) {
       const before = covered(rows);

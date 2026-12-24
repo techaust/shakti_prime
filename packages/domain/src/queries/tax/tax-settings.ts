@@ -21,14 +21,17 @@ const MOST = 2000;
 
 /** The rates and splits this caller may take back: none to one who may not change them from here. */
 async function unusedRows(ctx: Pick<RequestContext, 'tx'>): Promise<ReadonlySet<string>> {
-  const rows = (await ctx.tx.execute(
-    sql`select app.unused_tax_rows() as id`,
-  )) as unknown as { id: string }[];
+  const rows = (await ctx.tx.execute(sql`select app.unused_tax_rows() as id`)) as unknown as {
+    id: string;
+  }[];
   return new Set(rows.map((r) => r.id));
 }
 
 /** The rows of each code or item, or of each business line. */
-function byTarget<T>(rows: readonly T[], target: (row: T) => string | null): Map<string | null, T[]> {
+function byTarget<T>(
+  rows: readonly T[],
+  target: (row: T) => string | null,
+): Map<string | null, T[]> {
   const groups = new Map<string | null, T[]>();
   for (const row of rows) {
     const key = target(row);

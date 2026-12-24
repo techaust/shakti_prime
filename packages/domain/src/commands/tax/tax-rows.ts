@@ -26,7 +26,10 @@ export function withLastDay<T extends Pick<TaxRateRow | CompositeRuleRow, 'effec
 /** What each table calls its definer and its refusals. */
 const TABLES = {
   tax_rates: { remove: sql`app.take_back_tax_rate`, used: 'tax_rate_used' },
-  composite_supply_rules: { remove: sql`app.take_back_composite_rule`, used: 'composite_rule_used' },
+  composite_supply_rules: {
+    remove: sql`app.take_back_composite_rule`,
+    used: 'composite_rule_used',
+  },
 } as const;
 
 /** Removes a row no paper carries; false when one does. It waits for a paper being made with it. */
@@ -37,9 +40,8 @@ async function remove(
 ): Promise<boolean> {
   const rows = (await ctx.tx.execute(
     sql`select ${TABLES[table].remove}(${id}::uuid) as removed`,
-  )) as unknown as { removed: boolean | null }[];
-  if (rows[0]?.removed == null) throw takenBackAlready(id);
-  return rows[0].removed;
+  )) as unknown as { removed: boolean }[];
+  return rows[0]?.removed === true;
 }
 
 export function takenBackAlready(id: string): DomainError {

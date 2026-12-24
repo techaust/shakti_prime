@@ -57,16 +57,12 @@ describe('the last day a person types, and the first day without it that the tab
   it.each([
     ['an HSN code', { hsn: HSN, itemId: null }],
     ['one item', { hsn: null, itemId: ITEM }],
-  ])(
-    'taxes %s at its rate on its last day, from the first minute to the last',
-    (_name, target) => {
-      const pct = (on: Date) =>
-        resolveRate(rates(target), { hsn: HSN, itemId: ITEM, on }).ratePct;
-      for (const on of minutes('2027-03-30')) expect(pct(on)).toBe('5.00');
-      for (const on of minutes(LAST_DAY)) expect(pct(on)).toBe('5.00');
-      for (const on of minutes('2027-04-01')) expect(pct(on)).toBe('18.00');
-    },
-  );
+  ])('taxes %s at its rate on its last day, from the first minute to the last', (_name, target) => {
+    const pct = (on: Date) => resolveRate(rates(target), { hsn: HSN, itemId: ITEM, on }).ratePct;
+    for (const on of minutes('2027-03-30')) expect(pct(on)).toBe('5.00');
+    for (const on of minutes(LAST_DAY)) expect(pct(on)).toBe('5.00');
+    for (const on of minutes('2027-04-01')) expect(pct(on)).toBe('18.00');
+  });
 
   it.each(['item', 'kit'] as const)(
     'taxes a quote for %s by the split on its last day, and by the next one the day after',

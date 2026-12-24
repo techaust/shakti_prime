@@ -14,8 +14,8 @@ update public.composite_supply_rules r set planned_to = r.effective_to
    and not exists (select 1 from public.composite_supply_rules n
                     where n.effective_from = r.effective_to and n.segment = r.segment);
 --> statement-breakpoint
--- 2. Removes one rate that no quote, order or purchase order carries: true when it is gone, false
---    when a paper carries it, null when there is no such rate. No request role may delete a rate
+-- 2. Removes one rate that no quote, order or purchase order carries, and answers whether it did: false
+--    when a paper carries it, or there is no such rate. No request role may delete a rate
 --    (0008), and the caller may not read every company's papers, so this looks for them. The rate is
 --    held for update first: a line being written with it holds its key, so that paper is finished
 --    and then seen, and one begun after waits and is refused by its foreign key. A proforma copies
@@ -28,16 +28,13 @@ begin
     raise exception 'tax.rates.write for every company is required' using errcode = '42501';
   end if;
   perform 1 from public.tax_rates r where r.id = p_id for update;
-  if not found then
-    return null;
-  end if;
-  if exists (select 1 from public.quote_lines l where l.tax_rate_id = p_id)
-     or exists (select 1 from public.sales_order_lines l where l.tax_rate_id = p_id)
-     or exists (select 1 from public.po_lines l where l.tax_rate_id = p_id) then
-    return false;
-  end if;
-  delete from public.tax_rates r where r.id = p_id;
-  return true;
+  -- A statement of its own, so it sees the papers that finished while the line above waited.
+  delete from public.tax_rates r
+   where r.id = p_id
+     and not exists (select 1 from public.quote_lines l where l.tax_rate_id = p_id)
+     and not exists (select 1 from public.sales_order_lines l where l.tax_rate_id = p_id)
+     and not exists (select 1 from public.po_lines l where l.tax_rate_id = p_id);
+  return found;
 end
 $$;
 --> statement-breakpoint
@@ -50,15 +47,11 @@ begin
     raise exception 'tax.rates.write for every company is required' using errcode = '42501';
   end if;
   perform 1 from public.composite_supply_rules r where r.id = p_id for update;
-  if not found then
-    return null;
-  end if;
-  if exists (select 1 from public.quote_lines l where l.composite_rule_id = p_id)
-     or exists (select 1 from public.sales_order_lines l where l.composite_rule_id = p_id) then
-    return false;
-  end if;
-  delete from public.composite_supply_rules r where r.id = p_id;
-  return true;
+  delete from public.composite_supply_rules r
+   where r.id = p_id
+     and not exists (select 1 from public.quote_lines l where l.composite_rule_id = p_id)
+     and not exists (select 1 from public.sales_order_lines l where l.composite_rule_id = p_id);
+  return found;
 end
 $$;
 --> statement-breakpoint

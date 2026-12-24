@@ -62,9 +62,7 @@ export function planPeriod<T extends TaxPeriod>(
     return null;
   }
   const goesOn =
-    current !== null &&
-    to !== null &&
-    (current.effectiveTo === null || current.effectiveTo > to);
+    current !== null && to !== null && (current.effectiveTo === null || current.effectiveTo > to);
   return {
     cut: current,
     effectiveTo: sooner(to, next?.effectiveFrom ?? null),

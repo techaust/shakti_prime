@@ -85,7 +85,5 @@ export const TakeBackCompositeRuleInput = z
 export type TakeBackCompositeRuleInput = z.infer<typeof TakeBackCompositeRuleInput>;
 
 /** What goes on in the place of what was taken back: null when nothing applies on its first day. */
-export const TakenBackDto = z
-  .object({ id: IdSchema, goesOnId: IdSchema.nullable() })
-  .strict();
+export const TakenBackDto = z.object({ id: IdSchema, goesOnId: IdSchema.nullable() }).strict();
 export type TakenBackDto = z.infer<typeof TakenBackDto>;
