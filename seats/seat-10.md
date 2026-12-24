@@ -1,15 +1,7 @@
 seat: 10
 max_agents: 2
-updated: 24-12-2026 23:45 UTC
+updated: 24-12-2026 23:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1072
-role: review
-branch: feat/vs-settings-work
-run_file: docs/runs/phase7/vs-settings-work.md
-wait_for: none
-done_when: review: vs-settings-work check
-note: Moved here from seat 3, whose account waits for its limit; the reviews you follow stand in the run file with their scenarios. Start now; the reviews you follow stand in the run file with their scenarios, take each one again as it was found. Your fourteen findings by the ways you found them, two people on each of the five forms, the website's key once more, then what the fixes brought with them, and your scores. An excellent review.
 
 lane: 1073
 role: build
@@ -26,3 +18,11 @@ run_file: docs/runs/phase7/vs-visits.md
 wait_for: report: vs-visits fixes
 done_when: review: vs-visits check
 note: The check of your own review's findings and of the lead's rulings: run each high and medium case again, two people at once in both orders, then your scores again.
+
+lane: 1077
+role: build
+branch: feat/vs-assistants
+run_file: docs/runs/phase7/vs-assistants.md
+wait_for: none
+done_when: report: vs-assistants done
+note: Moved here from seat 5, whose account waits for its limit; go on from what is pushed (e07f26323). Beside the tests that fail by chance: start now, it has waited long enough. The Agent Inbox, Ask, Talk to Shakti, Files and the Playbook. The early check is seat 14's and excellent; the lead's word at the end of the report opens the screens.

@@ -1,6 +1,6 @@
 seat: 5
 max_agents: 2
-updated: 24-12-2026 17:17 UTC
+updated: 24-12-2026 23:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 914
@@ -10,11 +10,3 @@ run_file: docs/runs/phase7/fu-chance-tests.md
 wait_for: none
 done_when: report: fu-chance-tests done
 note: The settings of people are built with a careful hand, thank you; their review opens. Now what costs the whole line most: tests that fail by chance. The review of the money area stays yours and opens when it is reported done.
-
-lane: 950
-role: build
-branch: feat/vs-assistants
-run_file: docs/runs/phase7/vs-assistants.md
-wait_for: none
-done_when: report: vs-assistants done
-note: Beside the tests that fail by chance: start now, it has waited long enough. The Agent Inbox, Ask, Talk to Shakti, Files and the Playbook. The early check is seat 14's and excellent; the lead's word at the end of the report opens the screens.

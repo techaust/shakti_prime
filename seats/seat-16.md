@@ -1,7 +1,15 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 20:37 UTC
+updated: 24-12-2026 23:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1076
+role: fix
+branch: feat/vs-settings-work
+run_file: docs/runs/phase7/vs-settings-work.md
+wait_for: none
+done_when: report: vs-settings-work ready
+note: First in line once a place is free. Moved here from seat 14, whose account waits for its limit. The lead's list of 25-12-2026 at the end of the report is all that is left.
 
 lane: 998
 role: review
