@@ -207,4 +207,8 @@ All "Yes": 2 and 5 (Tier A), 4 (two parts), 12 (one company at a time on the boa
 - *Book it* "if they may be messaged" may reuse the check `fu-visit-cancelled` builds, once it is in.
 - `check-doc-links.py` finds one bad path, in the run file of `fu-label-files`, which came with `main`.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the reads and the board's arithmetic stand. 1: good catch, theirs is word for word yours, so one falls away at the merge. 2: yes, a Field Engineer sends from the queue what they may send on the project's page; the one condition. 3: it is `fix/fu-leave-cancel`'s, in its fix round. Assumptions 1 to 7 stand.
+
 ## Review
