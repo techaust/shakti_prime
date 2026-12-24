@@ -1,33 +1,30 @@
 'use client';
 
-import type { ShiftDto, ShiftListDto } from '@shakti/contracts';
-import {
-  Button,
-  DataGrid,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  StatusBadge,
-  toast,
-  useFocusTargets,
-  type DataGridColumn,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import type { ShiftDto, ShiftListDto, ShiftPeopleDto } from '@shakti/contracts';
+import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
+import { AddIcon } from '@shakti/ui/icons';
+import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type SyntheticEvent } from 'react';
-import { listShifts, setShift } from '../../actions/hr';
-import { ISO_WEEKDAYS } from '../../screens/contract-values';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
-import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
-import { companyName, useDayName, useWeekdayText, type CompanyOption } from './hr-text';
+import Link from 'next/link';
+import { useRef, useState } from 'react';
+import { countShiftPeople, listShifts, setShift } from '../../actions/hr';
+import { FailureMessage } from '../screens/failure';
+import { useQuery } from '../screens/use-command';
+import { Page } from '../shell/page';
+import { companyName, useWeekdayText, type CompanyOption } from './hr-text';
+import { useBackToPlace, useFormAddress, useSettingRows } from './setting-lists';
+import {
+  FormComing,
+  NotFresh,
+  NotInUseFilter,
+  RowActions,
+  SettingName,
+  SharedRowsNote,
+  useFetchedForm,
+} from './setting-parts';
+import { useChangeOfUse } from './setting-use';
+
+const SHIFTS = '/hr/shifts';
 
 /** The working day a new shift starts from: HR-1's answer (`WORKSHOP_DEFAULTS.hr`). */
 export interface ShiftStart {
@@ -37,351 +34,251 @@ export interface ShiftStart {
   graceMinutes: number;
 }
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const GROUP = 'group';
+const idOf = (shift: ShiftDto) => shift.id;
 
 /**
  * HR › Shifts (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01): the working patterns of each
- * company and of the whole group. HR adds, changes and archives them; a new one starts from the
- * working day HR-1 gave.
+ * company and of the whole group, with how many people work each, since a change touches all of
+ * them at once. HR adds and changes them, and takes one out of use once asked.
  */
 export function ShiftsScreen({
   initial,
+  people: firstPeople,
   companies,
+  coversGroup,
+  canChooseAll,
   start,
 }: {
+  /** Every shift the person may read, those not in use too. */
   initial: ShiftListDto;
-  /** Where a new shift may belong: the whole group (`id` null) first when the request covers it. */
+  /** How many people work each; undefined when it could not be counted. */
+  people: ShiftPeopleDto | undefined;
+  /** Where a new shift may belong: every company (`id` null) first when the request covers it. */
   companies: readonly CompanyOption[];
+  coversGroup: boolean;
+  /** Whether All companies is there to choose at the top. */
+  canChooseAll: boolean;
   start: ShiftStart;
 }) {
   const t = useTranslations('hr.shifts');
   const hr = useTranslations('hr');
+  const setting = useTranslations('hr.settings');
+  const common = useTranslations('common');
   const weekdays = useWeekdayText();
-  const [shifts, setShifts] = useState(initial.shifts);
-  const [showArchived, setShowArchived] = useState(false);
-  const [editing, setEditing] = useState<{ shift: ShiftDto | undefined } | undefined>();
-  const { load, failure } = useQuery<ShiftListDto>();
-  const addButton = useRef<HTMLButtonElement>(null);
-  const editButtons = useFocusTargets<string>();
+  const list = useSettingRows(
+    initial.shifts,
+    () => listShifts({ includeArchived: true }),
+    (answer: ShiftListDto) => answer.shifts,
+    idOf,
+  );
+  const [people, setPeople] = useState(firstPeople);
+  const count = useQuery<ShiftPeopleDto>();
+  const address = useFormAddress(SHIFTS);
+  const changed = list.rows.find((shift) => shift.id === address.changing);
+  const formOpen = address.adding || changed !== undefined;
+  const form = useFetchedForm(() => import('./shift-form').then((m) => m.ShiftForm), formOpen);
+  const [onlyNotInUse, setOnlyNotInUse] = useState(false);
+  const main = useRef<HTMLButtonElement>(null);
+  const places = useFocusTargets<string>();
+  const backTo = useBackToPlace(!formOpen, places, main);
 
-  function reload(includeArchived = showArchived) {
-    load(
-      () => listShifts({ includeArchived }),
-      (list) => {
-        setShifts(list.shifts);
-      },
+  function reload() {
+    list.reload();
+    count.load(countShiftPeople, setPeople);
+  }
+
+  const use = useChangeOfUse({
+    action: setShift,
+    idOf,
+    inUse: (shift: ShiftDto) => !shift.archived,
+    whole: (shift, archived) => ({ ...shift, archived }),
+    onSaved: (saved) => {
+      list.keep(saved);
+      reload();
+    },
+    onAsk: reload,
+    places,
+    main,
+    backTo,
+  });
+
+  const workedBy = (shift: ShiftDto) =>
+    people?.shifts.find((counted) => counted.shiftId === shift.id)?.people;
+  const mayChange = (shift: ShiftDto) => shift.entityId !== null || coversGroup;
+
+  const back = { href: SHIFTS, label: t('title') } as const;
+  if (formOpen) {
+    if (form.Form === undefined) {
+      return (
+        <FormComing
+          title={
+            changed === undefined
+              ? t('form.addTitle')
+              : t('form.changeTitle', { name: changed.name })
+          }
+          back={back}
+          failed={form.failed}
+          onRetry={form.retry}
+        />
+      );
+    }
+    return (
+      <form.Form
+        key={changed?.id ?? 'add'}
+        shift={changed}
+        people={changed === undefined ? undefined : workedBy(changed)}
+        companies={companies}
+        start={start}
+        back={back}
+        onClose={() => {
+          if (changed !== undefined) backTo(changed.id);
+          else backTo();
+          address.close();
+        }}
+        onSaved={(saved) => {
+          list.keep(saved);
+          backTo(saved.id);
+          address.close();
+          toast.success(t('form.saved'));
+          reload();
+        }}
+      />
     );
   }
 
-  const columns: DataGridColumn<ShiftDto>[] = [
-    { id: 'name', header: t('columns.name'), primary: true, cell: (s) => s.name },
-    {
-      id: 'company',
-      header: t('columns.company'),
-      cell: (s) => (s.entityId === null ? hr('wholeGroup') : companyName(companies, s.entityId)),
-    },
-    {
-      id: 'hours',
-      header: t('columns.hours'),
-      cell: (s) => t('hours', { start: s.startTime, end: s.endTime }),
-    },
-    {
-      id: 'lunch',
-      header: t('columns.lunch'),
-      numeric: true,
-      cell: (s) => hr('minutes', { count: s.lunchMinutes }),
-    },
-    {
-      id: 'grace',
-      header: t('columns.grace'),
-      numeric: true,
-      cell: (s) => hr('minutes', { count: s.graceMinutes }),
-    },
-    { id: 'off', header: t('columns.daysOff'), cell: (s) => weekdays(s.weeklyOffDays) },
-    {
-      id: 'status',
-      header: t('columns.status'),
-      cell: (s) => (
-        <StatusBadge tone={s.archived ? 'neutral' : 'success'}>
-          {s.archived ? hr('archived') : hr('inUse')}
-        </StatusBadge>
-      ),
-    },
-    {
-      id: 'actions',
-      header: <span className="sr-only">{t('columns.actions')}</span>,
-      align: 'end',
-      cell: (s) => (
-        <Button
-          ref={editButtons.ref(s.id)}
-          variant="secondary"
-          size="sm"
-          aria-label={t('editLabel', { name: s.name })}
-          onClick={() => {
-            setEditing({ shift: s });
-          }}
-        >
-          {t('edit')}
-        </Button>
-      ),
-    },
-  ];
+  const notInUse = list.rows.filter((shift) => shift.archived);
+  const showing = onlyNotInUse && notInUse.length > 0;
+  const rows = showing ? notInUse : list.rows.filter((shift) => !shift.archived);
+  const only = companies.length === 1 ? companies[0]?.name : undefined;
 
+  /** How many people work a shift, never a nought for a count that is not there. */
+  function peopleText(shift: ShiftDto): string {
+    const counted = workedBy(shift);
+    if (counted === undefined) return t('people.notCounted');
+    if (counted === 0) return t('people.nobody');
+    return shift.entityId === null && !coversGroup && only !== undefined
+      ? t('people.of', { count: counted, company: only })
+      : t('people.count', { count: counted });
+  }
+
+  const without = people?.withoutShift ?? 0;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex min-h-9 items-center gap-2">
-          <input
-            type="checkbox"
-            className="accent-accent size-4"
-            checked={showArchived}
-            onChange={(e) => {
-              setShowArchived(e.currentTarget.checked);
-              reload(e.currentTarget.checked);
-            }}
-          />
-          {t('showArchived')}
-        </label>
-        <Button
-          ref={addButton}
-          onClick={() => {
-            setEditing({ shift: undefined });
-          }}
-        >
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      primary={
+        <Button ref={main} onClick={address.add}>
+          <AddIcon aria-hidden />
           {t('add')}
         </Button>
-      </div>
-      <FailureMessage failure={failure} />
-      <DataGrid
-        caption={t('caption')}
-        columns={columns}
-        rows={shifts}
-        rowKey={(s) => s.id}
-        empty={<EmptyState message={t('empty')} />}
-      />
-      {editing === undefined ? null : (
-        <ShiftForm
-          shift={editing.shift}
-          companies={companies}
-          start={start}
-          returnFocusTo={() => [
-            editing.shift === undefined ? addButton.current : editButtons.get(editing.shift.id),
-            addButton.current,
-          ]}
-          onClose={() => {
-            setEditing(undefined);
-          }}
-          onSaved={() => {
-            setEditing(undefined);
-            reload();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function ShiftForm({
-  shift,
-  companies,
-  start,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
-  shift: ShiftDto | undefined;
-  companies: readonly CompanyOption[];
-  start: ShiftStart;
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const t = useTranslations('hr.shifts.form');
-  const dayName = useDayName();
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(setShift);
-  const { fieldError, formFailure } = useFieldFailure(failure, [
-    'name',
-    'startTime',
-    'endTime',
-    'lunchMinutes',
-    'graceMinutes',
-    'weeklyOffDays',
-  ]);
-  const [problem, setProblem] = useState<'name' | 'times' | 'minutes' | 'days' | undefined>();
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const data = new FormData(e.currentTarget);
-    const name = formText(data, 'name');
-    const startTime = formText(data, 'startTime');
-    const endTime = formText(data, 'endTime');
-    const lunchMinutes = Number(formText(data, 'lunchMinutes'));
-    const graceMinutes = Number(formText(data, 'graceMinutes'));
-    const weeklyOffDays = data.getAll('weeklyOffDays').map(Number);
-    if (name.length === 0) {
-      setProblem('name');
-      return;
-    }
-    if (!TIME.test(startTime) || !TIME.test(endTime) || startTime === endTime) {
-      setProblem('times');
-      return;
-    }
-    if (
-      !Number.isInteger(lunchMinutes) ||
-      lunchMinutes < 0 ||
-      lunchMinutes > 240 ||
-      !Number.isInteger(graceMinutes) ||
-      graceMinutes < 0 ||
-      graceMinutes > 120
-    ) {
-      setProblem('minutes');
-      return;
-    }
-    if (weeklyOffDays.length > 6) {
-      setProblem('days');
-      return;
-    }
-    setProblem(undefined);
-    const company = shift === undefined ? formText(data, 'company') : undefined;
-    const entityId =
-      shift !== undefined ? shift.entityId : company === GROUP ? null : Number(company);
-    run(
-      {
-        ...(shift === undefined ? {} : { id: shift.id }),
-        entityId,
-        name,
-        startTime,
-        endTime,
-        lunchMinutes,
-        graceMinutes,
-        weeklyOffDays,
-        archived: shift === undefined ? false : data.get('archived') === 'on',
-      },
-      () => {
-        toast.success(t('saved'));
-        onSaved();
-      },
-    );
-  }
-
-  const offDays = shift?.weeklyOffDays ?? [];
-  return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
+      }
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>
-              {shift === undefined ? t('addTitle') : t('editTitle', { name: shift.name })}
-            </DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          {shift === undefined ? (
-            <Field id="shift-company" label={t('company')}>
-              <Select name="company" defaultValue={String(companies[0]?.id ?? GROUP)}>
-                {companies.map((c) => (
-                  <option key={c.id ?? GROUP} value={c.id === null ? GROUP : String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          <Field
-            id="shift-name"
-            label={t('name')}
-            error={problem === 'name' ? t('nameMissing') : fieldError('name')}
-          >
-            <Input name="name" maxLength={120} defaultValue={shift?.name ?? ''} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              id="shift-start"
-              label={t('startTime')}
-              error={problem === 'times' ? t('timesInvalid') : fieldError('startTime')}
-            >
-              <Input
-                name="startTime"
-                type="time"
-                defaultValue={shift?.startTime ?? start.startTime}
-              />
-            </Field>
-            <Field id="shift-end" label={t('endTime')} error={fieldError('endTime')}>
-              <Input name="endTime" type="time" defaultValue={shift?.endTime ?? start.endTime} />
-            </Field>
-            <Field
-              id="shift-lunch"
-              label={t('lunchMinutes')}
-              error={problem === 'minutes' ? t('minutesInvalid') : fieldError('lunchMinutes')}
-            >
-              <Input
-                name="lunchMinutes"
-                inputMode="numeric"
-                maxLength={3}
-                defaultValue={String(shift?.lunchMinutes ?? start.lunchMinutes)}
-              />
-            </Field>
-            <Field
-              id="shift-grace"
-              label={t('graceMinutes')}
-              helper={t('graceHelper')}
-              error={fieldError('graceMinutes')}
-            >
-              <Input
-                name="graceMinutes"
-                inputMode="numeric"
-                maxLength={3}
-                defaultValue={String(shift?.graceMinutes ?? start.graceMinutes)}
-              />
-            </Field>
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 font-medium">{t('daysOff')}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {ISO_WEEKDAYS.map((d) => (
-                <label key={d} className="flex min-h-9 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="weeklyOffDays"
-                    value={String(d)}
-                    className="accent-accent size-4"
-                    defaultChecked={offDays.includes(d)}
+      <div className="flex min-w-0 flex-col gap-4">
+        <NotFresh failure={list.failure} pending={list.reading || count.pending} onRetry={reload} />
+        <FailureMessage failure={use.failure} />
+        <NotInUseFilter count={notInUse.length} on={showing} onChange={setOnlyNotInUse} />
+        {rows.length === 0 ? (
+          <EmptyState
+            title={t(notInUse.length === 0 ? 'emptyTitle' : 'noneInUseTitle')}
+            message={t(notInUse.length === 0 ? 'empty' : 'noneInUse', {
+              start: start.startTime,
+              end: start.endTime,
+            })}
+            action={
+              <Button variant="secondary" onClick={address.add}>
+                {t('add')}
+              </Button>
+            }
+          />
+        ) : (
+          <PlainTable
+            caption={t(showing ? 'captionNotInUse' : 'caption')}
+            rows={rows}
+            rowKey={idOf}
+            columns={[
+              {
+                id: 'name',
+                header: t('columns.name'),
+                primary: true,
+                cell: (shift) => (
+                  <SettingName
+                    name={shift.name}
+                    detail={
+                      shift.entityId === null
+                        ? hr('wholeGroup')
+                        : companyName(companies, shift.entityId)
+                    }
+                    notInUse={shift.archived}
                   />
-                  {dayName(d)}
-                </label>
-              ))}
-            </div>
-            {problem === 'days' ? <p className="text-danger text-sm">{t('daysInvalid')}</p> : null}
-          </fieldset>
-          {shift === undefined ? null : (
-            <label className="flex min-h-9 items-center gap-2">
-              <input
-                type="checkbox"
-                name="archived"
-                className="accent-accent size-4"
-                defaultChecked={shift.archived}
-              />
-              {t('archived')}
-            </label>
-          )}
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+                ),
+              },
+              {
+                id: 'hours',
+                header: t('columns.hours'),
+                cell: (shift) => (
+                  <span className="flex flex-col gap-0.5">
+                    <span className="tabular-nums">
+                      {t('hours', { start: shift.startTime, end: shift.endTime })}
+                    </span>
+                    <span className="text-text-muted text-body-dense">
+                      {t('hoursMore', { lunch: shift.lunchMinutes, grace: shift.graceMinutes })}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                id: 'off',
+                header: t('columns.daysOff'),
+                cell: (shift) => weekdays(shift.weeklyOffDays),
+              },
+              {
+                id: 'people',
+                header: t('columns.people'),
+                cell: (shift) => (
+                  <span className={workedBy(shift) === undefined ? 'text-text-muted' : undefined}>
+                    {peopleText(shift)}
+                  </span>
+                ),
+              },
+            ]}
+            actions={{
+              label: common('rowActions', { name: t('title') }),
+              cell: (shift) =>
+                mayChange(shift) ? (
+                  <RowActions
+                    name={shift.name}
+                    label={setting('change')}
+                    spoken={setting('changeLabel', { name: shift.name })}
+                    place={shift.id}
+                    places={places}
+                    onPress={() => {
+                      address.change(shift.id);
+                    }}
+                    items={[use.item(shift, rows)]}
+                  />
+                ) : null,
+            }}
+          />
+        )}
+        {rows.some((shift) => !mayChange(shift)) ? (
+          <SharedRowsNote canChooseAll={canChooseAll} />
+        ) : null}
+        {without === 0 ? null : (
+          <p className="text-text-muted max-w-form">
+            {t('withoutShift', { count: without, start: start.startTime, end: start.endTime })}{' '}
+            <Link href="/hr/people" className="text-accent-text underline underline-offset-4">
+              {setting('openStaff')}
+            </Link>
+          </p>
+        )}
+      </div>
+      {use.question(list.rows, rows, (shift) => {
+        const counted = workedBy(shift);
+        return counted === undefined
+          ? t('takeOut.notCounted')
+          : t('takeOut.detail', { count: counted });
+      })}
+    </Page>
   );
 }

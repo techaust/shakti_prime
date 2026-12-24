@@ -42,11 +42,13 @@ import {
   type LeaveWithdrawnDto,
   type ShiftDto,
   type ShiftListDto,
+  type ShiftPeopleDto,
 } from '@shakti/contracts';
 import {
   adjustLeave as adjustLeaveCommand,
   approveLeave as approveLeaveCommand,
   cancelLeave as cancelLeaveCommand,
+  countShiftPeople as countShiftPeopleQuery,
   createEmployee as createEmployeeCommand,
   deactivateEmployee as deactivateEmployeeCommand,
   executeCommand,
@@ -290,6 +292,17 @@ export async function listShifts(rawInput: unknown): Promise<ActionResult<ShiftL
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => listShiftsQuery(ctx, input), {
       name: 'listShifts',
+    });
+  });
+}
+
+/** How many people of the companies viewed work each shift, and how many have none. */
+export async function countShiftPeople(): Promise<ActionResult<ShiftPeopleDto>> {
+  return toResult('countShiftPeople', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => countShiftPeopleQuery(ctx), {
+      name: 'countShiftPeople',
     });
   });
 }
