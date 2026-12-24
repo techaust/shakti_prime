@@ -675,6 +675,7 @@ declare
   v_created_at timestamptz;
   v_thread uuid;
   v_kind text;
+  v_in_use boolean;
 begin
   if app.user_id() is null or not app.has_perm('messaging.process:entity') then
     raise exception 'messaging.process is required' using errcode = '42501';
@@ -688,11 +689,12 @@ begin
   if v_thread is null then
     return false;
   end if;
-  perform 1 from public.entity_channels ec
+  select ec.is_active into v_in_use
+    from public.entity_channels ec
     join public.whatsapp_threads t on t.channel_id = ec.id
-   where t.id = v_thread and ec.is_active
+   where t.id = v_thread
      for share of ec;
-  if not found then
+  if v_in_use is not true then
     return false;
   end if;
   if v_kind <> 'system'
@@ -737,6 +739,7 @@ declare
   v_thread uuid;
   v_status text;
   v_attempted_at timestamptz;
+  v_in_use boolean;
 begin
   if app.user_id() is null or not app.has_perm('messaging.process:entity') then
     raise exception 'messaging.process is required' using errcode = '42501';
@@ -779,11 +782,12 @@ begin
     return;
   end if;
   if p_refusal = 'number_out_of_use' then
-    perform 1 from public.entity_channels ec
+    select ec.is_active into v_in_use
+      from public.entity_channels ec
       join public.whatsapp_threads t on t.channel_id = ec.id
-     where t.id = v_thread and ec.is_active
+     where t.id = v_thread
        for share of ec;
-    if found then
+    if v_in_use then
       return query select v_thread, v_status, false;
       return;
     end if;
