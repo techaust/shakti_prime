@@ -9,6 +9,10 @@ import type { PrivacyItemKind } from './items';
  * never touched, and what shows neither is asked, one record at a time. One entry for each table
  * with a customer side in `PRIVACY_COVERAGE`.
  *
+ * One rule stands over the list: from when somebody else asked on an enquiry, another person of the
+ * customer or one nobody could name, the enquiry, its notes, tasks and sites and an order made from
+ * it since are left out of a copy and asked about, whatever else shows whose they are.
+ *
  * `packages/db/tests/security/privacy-shared.test.ts` holds it against the database's catalogue: a
  * table with no entry fails, and so do a key to a person's record that `links` does not name and a
  * text, list or JSON column that neither `holds` nor `codes` names.
