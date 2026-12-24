@@ -12,9 +12,9 @@ import type {
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { addressOf } from './address';
 import { IST_OFFSET_MS, istDay } from './ist';
 import {
-  addressOf,
   istTime,
   visitHref,
   type ScheduleAddress,
@@ -111,7 +111,7 @@ export function placeOfMove(
 
 /** The form that moves a visit, at the place it was dropped on or offered. */
 export function moveVisitHref(entityId: number, slotId: string, place?: VisitPlace): Route {
-  return addressOf(`${visitHref(entityId, slotId)}/move`, { who: place?.who, at: place?.at });
+  return addressOf(`${visitHref(entityId, slotId)}/move`, { ...place });
 }
 
 export function recordAwayHref(entityId: number): Route {

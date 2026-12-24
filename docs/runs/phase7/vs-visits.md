@@ -445,6 +445,17 @@ It holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. The merge is `e818
 - **A date is held together** by the kit's `keepDates()`, in place of this slice's own.
 - **Still wanted of the shell:** `ListFilters` wide enough for its words.
 
+#### Checks without a database, on the code after the merge
+| Check | Result |
+|---|---|
+| typecheck, lint, format, copy lint, whole | passed (lint of `apps/web/src/screens` and web's typecheck again after the last change) |
+| unit tests | contracts 382, domain 4,514, db 249, web 3,598 and 1 skipped, ui 271, tokens 218, voice 51, voice-agent 72, field 591, tally-connector 151 and 1 skipped, copy-lint 20; none failed |
+| `db:generate`, `db:docs`, `machines:docs` | nothing to write |
+| build; `js-budget` | passed; 151 pages within budget, no limit raised. After the merge an order's page (212.2 of 212) and `/projects` (192.1 of 192) were over it. The addresses in `screens/projects.ts` had brought the queue's and the schedule's along, so what builds an address is a file of its own now (`address.ts`): 211.8 and 192.0. **Neither has room to spare** |
+| `check-doc-links.py` | one bad path, not ours (`fu-label-files.md`) |
+
+Lighthouse was not run.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.

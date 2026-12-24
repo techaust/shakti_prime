@@ -3,7 +3,7 @@
 
 import type { ApprovalsGroup, ApprovalsSide } from '@shakti/contracts';
 import type { Route } from 'next';
-import { addressOf } from './visit-links';
+import { addressOf } from './address';
 
 /** What the address narrows the queue by, as its read takes it. */
 export interface ApprovalsFilters {
