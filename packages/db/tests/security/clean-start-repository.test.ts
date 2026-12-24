@@ -6,6 +6,7 @@ import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { GO_LIVE_PLACE, PRE_LAUNCH_MARK, readDatabaseMarks } from '../../src/database-marks';
 import { assertOwnShell } from '../../src/clean-start/address';
+import { countIn } from '../../src/clean-start/database';
 import {
   APP_SCHEMAS,
   madeByMigrations,
@@ -110,6 +111,21 @@ describe('what the app has made', () => {
     expect(
       (await onSuiteDatabase((sql) => strangersIn(sql, new Set(), []))).length,
     ).toBeGreaterThan(900);
+  });
+
+  it('can be counted and dated on the real tables, by kind and altogether', async () => {
+    const count = await onSuiteDatabase(countIn);
+    expect(count.kinds.map((k) => k.name)).toEqual([
+      'Customers',
+      'Leads',
+      'Orders',
+      'Payments',
+      'Files',
+      'Team members',
+    ]);
+    expect(count.tables.length).toBeGreaterThan(200);
+    expect(count.total).toBeGreaterThan(500);
+    expect(count.newest).toBeInstanceOf(Date);
   });
 
   it('covers the schemas the backup copies, so a copy holds all that is dropped', () => {

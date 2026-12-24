@@ -18,10 +18,14 @@ export const PRE_LAUNCH_MARK = 'shakti pre-launch: made-up data only';
  * them, so a live database that was put back stays live.
  */
 export const GO_LIVE_PLACE = 'the comment on the schema public';
-const POSTGRES_OWN_COMMENT = 'standard public schema';
+/** What PostgreSQL itself writes in the two places when it makes them. */
+const POSTGRES_OWN = {
+  database: 'default administrative connection database',
+  schema: 'standard public schema',
+};
 
 export interface DatabaseMarks {
-  /** The database's comment as it stands, whatever it says. */
+  /** The database's comment, whatever a person wrote there; null when nobody did. */
   database: string | null;
   live: boolean;
 }
@@ -35,8 +39,8 @@ export async function readDatabaseMarks(sql: postgres.ISql): Promise<DatabaseMar
       from pg_database d where d.datname = current_database()`;
   if (row === undefined) throw new Error("the database's marks cannot be read");
   return {
-    database: row.database,
-    live: row.schema !== null && row.schema !== POSTGRES_OWN_COMMENT,
+    database: row.database === POSTGRES_OWN.database ? null : row.database,
+    live: row.schema !== null && row.schema !== POSTGRES_OWN.schema,
   };
 }
 

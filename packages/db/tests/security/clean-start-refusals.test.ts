@@ -316,14 +316,15 @@ describe('the marks', () => {
   const goLive = (text: string) => bench.admin.unsafe(`comment on schema public is '${text}'`);
 
   it('refuses without the mark, and with another one', async () => {
-    await mark(null);
-    await refusedUntouched('no-mark');
+    for (const none of [null, '', 'default administrative connection database']) {
+      await mark(none);
+      await refusedUntouched('no-mark');
+    }
     for (const text of [
       PRE_LAUNCH_MARK.toUpperCase(),
       `${PRE_LAUNCH_MARK} `,
       `${PRE_LAUNCH_MARK}.`,
       'shakti clean start under way',
-      'default administrative connection database',
     ]) {
       await mark(text);
       await refusedUntouched('other-mark');
