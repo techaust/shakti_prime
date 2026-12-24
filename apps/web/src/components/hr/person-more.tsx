@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ComponentProps, type ComponentType } from 'react';
 import { deactivateEmployee } from '../../actions/hr';
+import { istDate } from '../../screens/attendance';
 import { useAsking } from '../finance/use-asking';
 import type { ChangeLeaveDialogProps } from './change-leave-dialog';
 
@@ -18,7 +19,8 @@ const loadAskLeave = () => import('./leave-request-form').then((m) => m.AskLeave
 /**
  * What HR does beside changing a person's details, for the header's More: the leave they have left,
  * leave asked for in their name, their sign-in, and that they have left (`hr.employee.deactivate`),
- * which asks for their last day.
+ * which asks for their last day. Until that day has passed they work as before, so a day still to
+ * come is not taken.
  */
 export function PersonMore({
   employeeId,
@@ -120,7 +122,12 @@ export function PersonMore({
           label: t('leftQuestion.leftOn'),
           helper: t('leftQuestion.dateHelper'),
           control: <DateInput onValueChange={setLeftOn} />,
-          problem: leftOn === undefined ? t('leftQuestion.leftOnMissing') : undefined,
+          problem:
+            leftOn === undefined
+              ? t('leftQuestion.leftOnMissing')
+              : leftOn > istDate(new Date().toISOString())
+                ? t('leftQuestion.leftOnAhead')
+                : undefined,
         }}
         onConfirm={() => {
           run({ id: employeeId, leftOn }, () => t('leftQuestion.saved', { name }));

@@ -31,6 +31,7 @@ export const personFormPlace = (
 export const staffHref = (place: {
   view: StaffView;
   lacks?: StaffMissing | undefined;
+  company?: string | undefined;
   q?: string | undefined;
   show?: string | undefined;
 }): Route => withQuery(STAFF_HREF, { ...place });

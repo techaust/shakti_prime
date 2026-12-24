@@ -82,9 +82,13 @@ export const EmployeeSheetDto = z
     shift: ShiftDto.nullable(),
     /** The leave types a request for them may name: in use, of their company or the group. */
     leaveTypes: z.array(NamedChoiceDto),
-    balances: z.array(LeaveBalanceDto),
+    /** Each kind with whether it is paid: days of an unpaid one are not days they have left to take. */
+    balances: z.array(LeaveBalanceDto.extend({ isPaid: z.boolean() }).strict()),
+    /** The newest of each, with how many there are in all. */
     requests: z.array(LeaveRequestRowDto),
+    requestCount: z.number().int().min(0),
     movements: z.array(LeaveMovementRowDto),
+    movementCount: z.number().int().min(0),
   })
   .strict();
 export type EmployeeSheetDto = z.infer<typeof EmployeeSheetDto>;

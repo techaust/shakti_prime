@@ -138,6 +138,27 @@ describe('a month of incentives', () => {
     expect(html).toContain('More about incentives');
   });
 
+  it('says that nothing is worked out for the month the address asks for', async () => {
+    const html = await page({ month: '2026-12' });
+    expect(html).toContain('Nothing is worked out for December 2026');
+    expect(html).toContain('This is November 2026.');
+    expect(await page({ month: '2026-10' })).not.toContain('Nothing is worked out');
+    actions.readIncentiveStatement.mockReturnValue(statement([line({})]));
+    expect(await page({ month: '2026-12', payee: `person:${PAYEE}` })).toContain(
+      'Nothing is worked out for December 2026',
+    );
+  });
+
+  it('gives Confirm the month the whole bar of a phone, with the file under More', async () => {
+    expect(await page()).toMatch(
+      /<div class="mr-2 max-md:hidden"><button[^>]*>Download file<\/button><\/div><button[^>]*>Confirm the month</,
+    );
+    actions.readIncentiveMonthSummary.mockReturnValue(ok(summary({ confirmed: true })));
+    const confirmed = await page();
+    expect(confirmed).toContain('Download file');
+    expect(confirmed).not.toContain('max-md:hidden"><button');
+  });
+
   it('says of each person what their money waits for, and adds the list up', async () => {
     const html = await page();
     expect(actions.listIncentivePayees).toHaveBeenCalledWith({

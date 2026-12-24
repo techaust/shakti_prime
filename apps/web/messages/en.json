@@ -11435,7 +11435,8 @@
         "dateHelper": "As DD-MM-YYYY.",
         "leftOnMissing": "Type their last day.",
         "confirm": "Yes, has left",
-        "saved": "{name} is under Left from now on."
+        "saved": "{name} is under Left from now on.",
+        "leftOnAhead": "Enter this on or after the last day."
       },
       "askForm": {
         "title": "Ask for leave for {name}",
@@ -16134,8 +16135,13 @@
       "changes": "Changes to the leave left",
       "changesCaption": "Changes to the leave left, newest first",
       "when": "When",
-      "why": "Why"
-    }
+      "why": "Why",
+      "lineJoins": "{company}. Joins on {date}.",
+      "kindUnpaid": "{type}: {days}, unpaid",
+      "newestOf": "The newest {shown} of {count}."
+    },
+    "allCompanies": "All companies",
+    "joinsOn": "Joins on {date}"
   },
   "incentiveMonth": {
     "title": "Incentives",

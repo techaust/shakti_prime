@@ -4,6 +4,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { listStaff } from '../../../../actions/hr';
 import { ListPlace } from '../../../../components/finance/list-place';
 import { StaffHere, StaffLeft, StaffMissingList } from '../../../../components/hr/staff';
@@ -13,12 +14,14 @@ import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { istDate } from '../../../../screens/attendance';
+import { companyParam } from '../../../../screens/customers';
 import { formatCount } from '../../../../screens/format';
 import { readGrown, stepsParam } from '../../../../screens/grown-list';
 import { oneParam } from '../../../../screens/money-company';
 import { firstFailure } from '../../../../screens/result';
 import {
-  NEW_PERSON_HREF,
+  newPersonHref,
   STAFF_LACKS,
   staffHref,
   staffPlace,
@@ -36,7 +39,8 @@ const LISTS = { missing: StaffMissingList, here: StaffHere, left: StaffLeft } as
 /**
  * Staff (docs/runs/phase7/vs-people.md point 18, PRD HR-01): the people the reader leads, or
  * everybody for HR and the Executive, by name and in three views: what is missing, with the button
- * that settles it, who works here and who has left. Row security decides every row.
+ * that settles it, who works here and who has left; of every company, or of one (`?company=`).
+ * Row security decides every row.
  */
 export default async function StaffPage({
   searchParams,
@@ -48,12 +52,21 @@ export default async function StaffPage({
   const settles = can('hr.employee.write', 'all');
   const q = oneParam(query.q)?.slice(0, 80);
   const steps = stepsParam(query.show);
+  // Everybody's list, or one company's: the address names one of those the reader works in.
+  const names = companyNames(access);
+  const ids = principal.entityIds;
+  const entityId = companyParam(query.company);
+  if (entityId !== undefined && !ids.includes(entityId)) notFound();
+  const company = entityId === undefined ? undefined : String(entityId);
   const asked = staffPlace(query, settles, q !== undefined);
-  const [t, first] = await Promise.all([getTranslations('staff'), readStaff(asked, q, steps)]);
+  const [t, first] = await Promise.all([
+    getTranslations('staff'),
+    readStaff({ ...asked, entityId }, q, steps),
+  ]);
   const nothingMissing =
     asked.unnamed && asked.view === 'missing' && first.ok && first.data.items.length === 0;
   const view = nothingMissing ? 'here' : asked.view;
-  const read = nothingMissing ? await readStaff({ view }, q, steps) : first;
+  const read = nothingMissing ? await readStaff({ view, entityId }, q, steps) : first;
   const counts = read.ok ? read.data.counts : undefined;
   const missing = counts?.missing;
   const count = { missing: missing?.any, here: counts?.here, left: counts?.left };
@@ -66,7 +79,7 @@ export default async function StaffPage({
       primary={
         settles ? (
           <Button asChild>
-            <Link href={NEW_PERSON_HREF}>{t('add')}</Link>
+            <Link href={newPersonHref(company)}>{t('add')}</Link>
           </Button>
         ) : null
       }
@@ -82,7 +95,7 @@ export default async function StaffPage({
                 ? { urgentText: t('urgent') }
                 : {})}
             >
-              <Link href={staffHref({ view: name, q })} scroll={false}>
+              <Link href={staffHref({ view: name, company, q })} scroll={false}>
                 {t(`tabs.${name}`)}
               </Link>
             </PageTab>
@@ -94,8 +107,8 @@ export default async function StaffPage({
         label={t('filters')}
         startsOver={['show']}
         search={{ param: 'q', label: t('search'), least: 2 }}
-        filters={
-          view === 'missing' && missing !== undefined
+        filters={[
+          ...(view === 'missing' && missing !== undefined
             ? [
                 {
                   param: 'lacks',
@@ -107,8 +120,18 @@ export default async function StaffPage({
                   })),
                 },
               ]
-            : []
-        }
+            : []),
+          ...(ids.length > 1
+            ? [
+                {
+                  param: 'company',
+                  label: t('company'),
+                  all: t('allCompanies'),
+                  options: ids.map((id) => ({ value: String(id), label: names[id] ?? String(id) })),
+                },
+              ]
+            : []),
+        ]}
       />
       {failure !== undefined ? (
         <ReadFailed title={t('failed')} failure={failure} />
@@ -122,14 +145,15 @@ export default async function StaffPage({
           ) : (
             <List
               rows={read.data.items}
-              companies={principal.entityIds.length > 1 ? companyNames(access) : undefined}
+              companies={ids.length > 1 ? names : undefined}
+              today={istDate(new Date().toISOString())}
             />
           )}
           <GrowList
             shown={read.data.items.length}
             steps={steps}
             more={read.data.nextCursor !== null}
-            href={staffHref({ view, lacks: asked.lacks, q, show: String(steps + 1) })}
+            href={staffHref({ view, lacks: asked.lacks, company, q, show: String(steps + 1) })}
           />
         </ListPlace>
       ) : null}
@@ -139,7 +163,11 @@ export default async function StaffPage({
 
 /** One view of the staff list, as long as the address asks for, with every view's count. */
 const readStaff = (
-  { view, lacks }: { view: StaffView; lacks?: StaffMissing | undefined },
+  {
+    view,
+    lacks,
+    entityId,
+  }: { view: StaffView; lacks?: StaffMissing | undefined; entityId: number | undefined },
   q: string | undefined,
   steps: number,
 ) =>
@@ -150,6 +178,7 @@ const readStaff = (
     const answer = await listStaff({
       view,
       ...(lacks === undefined ? {} : { lacks }),
+      ...(entityId === undefined ? {} : { entityId }),
       ...(q === undefined ? {} : { q }),
       ...page,
     });

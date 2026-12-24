@@ -17,6 +17,7 @@ const actions = vi.hoisted(() => ({
   listSalarySheets: vi.fn(),
   checkSalarySheetMonth: vi.fn(),
   listSalarySheetVersions: vi.fn(),
+  readSalarySheetElsewhere: vi.fn(),
   issueSalarySheet: vi.fn(),
   makeSalarySheetFile: vi.fn(),
 }));
@@ -56,6 +57,7 @@ const HR: PermissionGrant[] = [
   { key: 'hr.employee.write', scope: 'all' },
   { key: 'hr.attendance.read', scope: 'all' },
   { key: 'hr.attendance.manage', scope: 'all' },
+  { key: 'hr.leave.approve', scope: 'entity' },
 ];
 const as = (permissions: PermissionGrant[], entityIds = [1, 3]) => {
   caller.principal = { id: newId(), kind: 'user', entityIds, permissions };
@@ -109,6 +111,7 @@ const line = (over: Partial<SalarySheetCheckLineDto> = {}): SalarySheetCheckLine
   claimCount: 0,
   reimbursedAmount: '0.00',
   changed: true,
+  claimMonths: [],
   ...over,
 });
 const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => ({
@@ -118,14 +121,18 @@ const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => 
   monthOver: true,
   peopleCount: 2,
   changedCount: 0,
+  totals: { incentives: '3620.00', claims: '3280.00' },
   warnings: {
     undecidedPeople: 0,
     noShiftPeople: 0,
+    waitingPeople: 0,
     waitingRegularisations: 0,
+    leaveAskedPeople: 0,
     payeesNotOnStaff: [],
     undecided: [],
     noShift: [],
     waiting: [],
+    leaveAsked: [],
   },
   lines: [
     line(),
@@ -145,11 +152,14 @@ const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => 
 const waits: SalarySheetCheckDto['warnings'] = {
   undecidedPeople: 1,
   noShiftPeople: 1,
+  waitingPeople: 1,
   waitingRegularisations: 1,
-  payeesNotOnStaff: [{ userId: newId(), name: 'Gopal Saini' }],
-  undecided: [{ employeeId: newId(), name: 'Lata Soni' }],
+  leaveAskedPeople: 1,
+  payeesNotOnStaff: [{ userId: newId(), name: 'Gopal Saini', employeeId: null }],
+  undecided: [{ employeeId: newId(), name: 'Lata Soni', counted: false, forOthers: false }],
   noShift: [{ employeeId: newId(), name: 'Sunil Kumawat' }],
-  waiting: [{ employeeId: newId(), name: 'Arjun Singh' }],
+  waiting: [{ employeeId: newId(), name: 'Arjun Singh', forOthers: false }],
+  leaveAsked: [{ employeeId: newId(), name: 'Pooja Sharma', forOthers: false }],
 };
 
 beforeEach(() => {
@@ -167,6 +177,7 @@ beforeEach(() => {
   );
   actions.checkSalarySheetMonth.mockReturnValue(ok(check()));
   actions.listSalarySheetVersions.mockReturnValue(ok({ month: '2026-11', versions: [] }));
+  actions.readSalarySheetElsewhere.mockReturnValue(ok({ count: 0, people: [] }));
 });
 
 describe('the salary sheets of a company', () => {
@@ -174,7 +185,7 @@ describe('the salary sheets of a company', () => {
     actions.checkSalarySheetMonth.mockReturnValue(ok(check({ warnings: waits })));
     const html = await list();
     expect(html).toContain('November 2026');
-    expect(html).toContain('4 things to look at first');
+    expect(html).toContain('5 things to look at first');
     expect(html).toContain('href="/hr/salary-sheets/2026-11"');
     expect(html).toContain('Check the month');
     expect(html).toContain('Earlier months');
@@ -202,6 +213,29 @@ describe('the salary sheets of a company', () => {
     expect(html).toContain('1 person has changed since it was made');
     expect(html).toContain('href="/hr/salary-sheets/2026-11?company=3"');
     expect(html).not.toContain('Earlier months');
+  });
+
+  it('keeps what is open beside a sheet that is made, and says when it could not be checked', async () => {
+    const current = sheet({ month: '2026-11' });
+    actions.listSalarySheets.mockReturnValue(
+      ok({ items: [{ month: '2026-11', current }], nextCursor: null }),
+    );
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(check({ currentVersion: 1, warnings: waits })),
+    );
+    const open = await list();
+    expect(open).toContain('5 things to look at first');
+    expect(open).toContain('/file?');
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ currentVersion: 1 })));
+    expect(await list()).not.toContain('look at first');
+    actions.checkSalarySheetMonth.mockReturnValue(refused());
+    const unchecked = await list();
+    expect(unchecked).toContain('It could not be checked whether anything has changed since.');
+    expect(unchecked).toContain('/file?');
+    actions.listSalarySheets.mockReturnValue(
+      ok({ items: [{ month: '2026-11', current: null }], nextCursor: null }),
+    );
+    expect(await list()).toContain('What is still open could not be checked.');
   });
 
   it('shows a year of months, and a year more when asked', async () => {
@@ -246,14 +280,95 @@ describe('a month of a company', () => {
     const html = await month();
     expect(html).toContain('Shakti Supreme, 2 people.');
     expect(html).toContain('Not made yet');
-    expect(html).toContain('Gopal Saini is not on the staff list');
-    expect(html).toContain('href="/hr/people/new"');
+    const [payee] = waits.payeesNotOnStaff;
+    expect(html).toContain("No staff record is linked to Gopal Saini's sign-in");
+    expect(html).toContain('An incentive was released to them this month');
+    expect(html).toContain(`href="/hr/people/new?sign-in=${payee?.userId ?? ''}"`);
     expect(html).toContain('A correction Arjun Singh asked for waits');
     expect(html).toContain('href="/hr/attendance/team?view=decide"');
-    expect(html).toContain('A check-in of Lata Soni waits to be looked at');
+    expect(html).toContain('A check-in or check-out of Lata Soni waits to be looked at');
+    expect(html).toContain('The day shows as not decided on the sheet.');
+    expect(html).toContain('Leave Pooja Sharma asked for waits');
+    expect(html).toContain('href="/hr/leave"');
     expect(html).toContain('Sunil Kumawat has no shift set');
+    expect(html).toContain('Days they do not come are not counted as absent until a shift is set.');
     expect(html).toMatch(/href="\/hr\/people\/[0-9a-f-]+\/edit\?for=shift"/);
     expect(html).toContain('Make the sheet');
+  });
+
+  it('leads to the record that is there when the sign-in alone is missing on it', async () => {
+    const [userId, employeeId] = [newId(), newId()];
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(
+        check({
+          warnings: {
+            ...check().warnings,
+            payeesNotOnStaff: [{ userId, employeeId, name: 'Gopal Saini' }],
+          },
+        }),
+      ),
+    );
+    const html = await month();
+    expect(html).toContain(`href="/hr/people/${employeeId}/edit?for=sign-in&sign-in=${userId}"`);
+    expect(html).toContain('Link the sign-in of Gopal Saini');
+    expect(html).not.toContain('/hr/people/new');
+  });
+
+  it('says of a check-out beside a counted day that the day counts as it stands', async () => {
+    const [late] = waits.undecided;
+    if (late === undefined) throw new Error('no name');
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(
+        check({
+          warnings: {
+            ...check().warnings,
+            undecidedPeople: 1,
+            undecided: [{ ...late, counted: true }],
+          },
+        }),
+      ),
+    );
+    const html = await month();
+    expect(html).toContain('The day counts as it stands until it is decided.');
+    expect(html).not.toContain('Nothing waits');
+    expect(html).not.toContain('not decided on the sheet');
+  });
+
+  it('leaves what is the reader’s own to somebody else in HR, without a button', async () => {
+    const mine = <T extends { forOthers: boolean }>(list: T[]): T[] =>
+      list.map((p) => ({ ...p, forOthers: true }));
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(
+        check({
+          warnings: {
+            ...waits,
+            payeesNotOnStaff: [],
+            noShiftPeople: 0,
+            noShift: [],
+            undecided: mine(waits.undecided).map((p) => ({ ...p, counted: false })),
+            waiting: mine(waits.waiting),
+            leaveAsked: mine(waits.leaveAsked),
+          },
+        }),
+      ),
+    );
+    const html = await month();
+    expect(html.split('Somebody else in HR decides it.')).toHaveLength(4);
+    expect(html).not.toContain('view=decide');
+    expect(html).not.toContain('href="/hr/leave"');
+  });
+
+  it('names who is on another company’s staff too, in one line', async () => {
+    const people = ['Arjun Singh', 'Lata Soni', 'Pooja Sharma', 'Ravi Meena'].map((name) => ({
+      employeeId: newId(),
+      name,
+    }));
+    actions.readSalarySheetElsewhere.mockReturnValue(ok({ count: 5, people }));
+    expect(await month()).toContain(
+      'Arjun Singh, Lata Soni, Pooja Sharma and 2 more are on the staff of another company too: a day worked there counts as absent here.',
+    );
+    actions.readSalarySheetElsewhere.mockReturnValue(ok({ count: 1, people: people.slice(0, 1) }));
+    expect(await month()).toContain('Arjun Singh is on the staff of another company too');
   });
 
   it('gives a reader who settles nothing the names without a button', async () => {
@@ -273,9 +388,18 @@ describe('a month of a company', () => {
     expect(html).toContain('5 h 40 min');
     expect(html).toContain('1 h<');
     expect(html).toContain('2 claims');
+    expect(html).toContain('Incentives released');
+    expect(html).not.toContain('>with ');
     expect(html).toContain('6 h 40 min');
     expect(html).toContain('No sheet is made for this month yet.');
     expect(html).not.toContain('Changed since');
+  });
+
+  it('says with which month a claim was paid when it is not the sheet’s own', async () => {
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(check({ lines: [line({ claimCount: 2, claimMonths: ['2026-08', '2026-09'] })] })),
+    );
+    expect(await month()).toContain('with August 2026, September 2026');
   });
 
   it('makes the next version when somebody changed, and keeps every version and its file', async () => {
@@ -308,6 +432,8 @@ describe('a month of a company', () => {
     const running = await month();
     expect(running).toContain('November 2026 is not over yet');
     expect(running).not.toContain('Make the sheet');
+    expect(running).toContain('Nothing waits.<');
+    expect(running).not.toContain('The sheet can be made');
     actions.checkSalarySheetMonth.mockReturnValue(refused());
     const failed = await month();
     expect(failed).toContain("The month's figures did not load");

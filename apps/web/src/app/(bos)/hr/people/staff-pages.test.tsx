@@ -157,6 +157,29 @@ describe('Staff', () => {
     );
   });
 
+  it('asks for one company’s staff when the reader works in several', async () => {
+    actions.listStaff.mockReturnValue(found([row({ missing: ['shift'] })], undefined, 'next'));
+    const html = await page({ view: 'missing', company: '3' });
+    expect(actions.listStaff).toHaveBeenCalledWith({ view: 'missing', entityId: 3, limit: 50 });
+    expect(html).toContain('All companies');
+    expect(html).toContain('href="/hr/people?view=here&company=3"');
+    expect(html).toContain('href="/hr/people?view=missing&company=3&show=2"');
+    expect(html).toContain('href="/hr/people/new?company=3"');
+    await expect(page({ company: '2' })).rejects.toThrow('not found');
+    as(HR, [1]);
+    expect(await page()).not.toContain('All companies');
+  });
+
+  it('says of somebody who joins later when they join, in place of where they are today', async () => {
+    actions.listStaff.mockReturnValue(
+      found([row({ joinedOn: '2027-01-20' }), row({ today: 'in' })]),
+    );
+    const html = await page({ view: 'here' });
+    expect(html.split('Joins on 20-01-2027')).toHaveLength(2);
+    expect(html).toContain('In, on time');
+    expect(await one(sheet({ joinedOn: '2027-01-20' }))).toContain('Joins on 20-01-2027.');
+  });
+
   it('has nothing of what is missing, nor Add a person, for a team lead', async () => {
     as(LEAD);
     actions.listStaff.mockReturnValue(found([row({})], { here: 1, left: 0 }));
@@ -185,6 +208,7 @@ describe('Staff', () => {
 });
 
 const CASUAL = { id: newId(), name: 'Casual' };
+const UNPAID = { id: newId(), name: 'Without pay' };
 const PERSON = newId();
 const sheet = (over: Partial<EmployeeSheetDto['employee']> = {}): EmployeeSheetDto => ({
   employee: {
@@ -205,9 +229,14 @@ const sheet = (over: Partial<EmployeeSheetDto['employee']> = {}): EmployeeSheetD
   managerName: null,
   shift: null,
   leaveTypes: [CASUAL],
-  balances: [{ leaveTypeId: CASUAL.id, leaveTypeName: 'Casual', days: 4.5 }],
+  balances: [
+    { leaveTypeId: UNPAID.id, leaveTypeName: 'Without pay', isPaid: false, days: 30 },
+    { leaveTypeId: CASUAL.id, leaveTypeName: 'Casual', isPaid: true, days: 4.5 },
+  ],
   requests: [],
+  requestCount: 0,
   movements: [],
+  movementCount: 0,
 });
 const totals = {
   daysPresent: 16.5,
@@ -253,6 +282,40 @@ describe('one person', () => {
     expect(html).toContain(`href="/hr/incentives?company=1&month=2026-11&payee=person%3A${user}"`);
     expect(html).toContain('98000 00001');
     expect(html).toContain('More about Mohan Lal');
+  });
+
+  it('counts the paid days left alone, the unpaid under them', async () => {
+    const html = await one(sheet());
+    expect(html).toContain('4.5 days');
+    expect(html).toContain('Casual: 4.5, Without pay: 30, unpaid');
+    expect(html).not.toContain('34.5');
+  });
+
+  it('says how many leaves and changes there are when only the newest are read', async () => {
+    const movement: EmployeeSheetDto['movements'][number] = {
+      id: newId(),
+      entityId: 1,
+      employeeId: PERSON,
+      leaveTypeId: CASUAL.id,
+      leaveTypeName: 'Casual',
+      kind: 'grant',
+      days: 1,
+      reason: null,
+      leaveRequestId: null,
+      createdAt: '2026-04-01T06:00:00.000Z',
+    };
+    const long = {
+      ...sheet(),
+      requests: [leave({})],
+      requestCount: 63,
+      movements: [movement],
+      movementCount: 71,
+    };
+    const html = await one(long);
+    expect(html).toContain('The newest 1 of 63.');
+    expect(html).toContain('The newest 1 of 71.');
+    expect(html).toContain('>71<');
+    expect(await one({ ...long, requestCount: 1, movementCount: 1 })).not.toContain('The newest');
   });
 
   it('lists several things that are missing, each with its button', async () => {
@@ -430,6 +493,28 @@ describe('the form of a person', () => {
     expect(html).toMatch(/selected="">Suresh Verma \(has left\)/);
     expect(html).toMatch(/selected="">Night \(archived\)/);
     expect(html).toMatch(/selected="">Sikar road \(as written before\)/);
+  });
+
+  it('opens with the sign-in the salary sheet leads to, on a record that has none and a new one', async () => {
+    const signIn = { id: newId(), name: 'Gopal Saini' };
+    actions.getHrChoices.mockReturnValue(ok({ ...choices, people: [signIn] }));
+    actions.getEmployee.mockReturnValue(ok(sheet()));
+    const query = { for: 'sign-in', 'sign-in': signIn.id };
+    const linked = await pageMarkup(
+      await EditPersonPage({
+        params: Promise.resolve({ id: PERSON }),
+        searchParams: Promise.resolve(query),
+      }),
+    );
+    expect(linked).toMatch(/selected="">Gopal Saini</);
+    expect(linked).toContain('value="Mohan Lal"');
+    expect(linked).toContain('days of a month whose salary sheet is not made yet are counted anew');
+    const fresh = async (id: string) =>
+      pageMarkup(await NewPersonPage({ searchParams: Promise.resolve({ 'sign-in': id }) }));
+    expect(await fresh(signIn.id)).toMatch(/selected="">Gopal Saini</);
+    expect(await fresh(signIn.id)).toContain('value="Gopal Saini"');
+    // One the company does not offer is not chosen.
+    expect(await fresh(newId())).toMatch(/selected="">No sign-in</);
   });
 
   it('is HR’s alone, and of nobody who has left', async () => {

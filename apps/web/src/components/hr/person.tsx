@@ -102,7 +102,9 @@ export async function PersonFigures({
   const list = (parts: (string | false)[]) => parts.filter(Boolean).join(t('separator'));
   const totals = attendance?.totals;
   const workingDays = attendance?.workingDays ?? 0;
-  const left = balances.reduce((sum, b) => sum + b.days, 0);
+  // Days of an unpaid kind are not theirs to take with pay, so they stand under the figure alone.
+  const left = balances.reduce((sum, b) => sum + (b.isPaid ? b.days : 0), 0);
+  const kinds = [...balances.filter((b) => b.isPaid), ...balances.filter((b) => !b.isPaid)];
   return (
     <Figures>
       {attendance === undefined || totals === undefined ? null : (
@@ -136,7 +138,11 @@ export async function PersonFigures({
           text:
             balances.length === 0
               ? t('noKinds')
-              : list(balances.map((b) => t('kind', { type: b.leaveTypeName, days: b.days }))),
+              : list(
+                  kinds.map((b) =>
+                    t(b.isPaid ? 'kind' : 'kindUnpaid', { type: b.leaveTypeName, days: b.days }),
+                  ),
+                ),
           sense: 'same',
         }}
       />
@@ -166,7 +172,7 @@ const STATE_TONE = {
 /** The leave the person asked for, newest first, with what became of it. */
 export async function LeaveAsked({ sheet }: { sheet: EmployeeSheetDto }) {
   const t = await getTranslations('staff.one');
-  const { employee, requests } = sheet;
+  const { employee, requests, requestCount } = sheet;
   const readers = { person: employee.userId !== null, manager: employee.managerId !== null };
   return (
     <Section title={t('leave')}>
@@ -223,9 +229,17 @@ export async function LeaveAsked({ sheet }: { sheet: EmployeeSheetDto }) {
               : {})}
           />
         )}
+        <NewestOf shown={requests.length} count={requestCount} />
       </div>
     </Section>
   );
+}
+
+/** Said under a list that holds the newest rows alone: how many there are in all. */
+async function NewestOf({ shown, count }: { shown: number; count: number }) {
+  if (count <= shown) return null;
+  const t = await getTranslations('staff.one');
+  return <p className="text-text-muted text-body-dense">{t('newestOf', { shown, count })}</p>;
 }
 
 /**
@@ -326,11 +340,14 @@ export async function PersonDetails({
 }
 
 /** Every change to the leave left, for whoever asks how it came to be. */
-export async function LeaveChanges({ movements }: Pick<EmployeeSheetDto, 'movements'>) {
+export async function LeaveChanges({
+  movements,
+  movementCount,
+}: Pick<EmployeeSheetDto, 'movements' | 'movementCount'>) {
   if (movements.length === 0) return null;
   const [t, hr] = await Promise.all([getTranslations('staff.one'), getTranslations('hr')]);
   return (
-    <Fold title={t('changes')} count={movements.length}>
+    <Fold title={t('changes')} count={movementCount}>
       <PlainTable
         caption={t('changesCaption')}
         columns={[
@@ -355,6 +372,7 @@ export async function LeaveChanges({ movements }: Pick<EmployeeSheetDto, 'moveme
         rows={movements}
         rowKey={(m) => m.id}
       />
+      <NewestOf shown={movements.length} count={movementCount} />
     </Fold>
   );
 }

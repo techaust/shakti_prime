@@ -22,7 +22,7 @@ import {
   screenTitle,
   type ScreenAccess,
 } from '../../../../../screens/access';
-import { teamAttendanceHref } from '../../../../../screens/attendance';
+import { istDate, teamAttendanceHref } from '../../../../../screens/attendance';
 import { formatDate } from '../../../../../screens/format';
 import { incentivesHref } from '../../../../../screens/incentives';
 import { recordId } from '../../../../../screens/money-company';
@@ -66,7 +66,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </Page>
     );
   }
-  const { employee, balances, leaveTypes, movements } = read.data;
+  const { employee, balances, leaveTypes, movements, movementCount } = read.data;
   const edits = screen.can('hr.employee.write', 'all') && employee.active;
   const company = companyNames(screen.access)[employee.entityId] ?? '';
   const shown = figures.ok ? figures.data : {};
@@ -84,7 +84,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </StatusBadge>
         )
       }
-      description={t('line', { company, date: formatDate(employee.joinedOn) })}
+      description={t(employee.joinedOn > istDate(new Date().toISOString()) ? 'lineJoins' : 'line', {
+        company,
+        date: formatDate(employee.joinedOn),
+      })}
       secondary={
         edits ? (
           <Button asChild variant="secondary">
@@ -123,7 +126,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <div className="grid min-w-0 items-start gap-x-9 gap-y-7 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-7 lg:col-span-2">
           <LeaveAsked sheet={read.data} />
-          <LeaveChanges movements={movements} />
+          <LeaveChanges movements={movements} movementCount={movementCount} />
         </div>
         <PersonDetails sheet={read.data} company={company} />
       </div>

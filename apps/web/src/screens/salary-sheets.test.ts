@@ -36,14 +36,18 @@ describe('the parts of the address the pages read', () => {
 
 describe('what to look at before a sheet is made', () => {
   const person = (n: number) => ({ employeeId: `e${String(n)}`, name: `Person ${String(n)}` });
+  const waiting = (n: number) => ({ ...person(n), forOthers: false });
   const nothing = {
     undecidedPeople: 0,
     noShiftPeople: 0,
+    waitingPeople: 0,
     waitingRegularisations: 0,
+    leaveAskedPeople: 0,
     payeesNotOnStaff: [],
     undecided: [],
     noShift: [],
     waiting: [],
+    leaveAsked: [],
   };
 
   it('counts a person once for each thing, beyond the names the lists hold', () => {
@@ -52,15 +56,18 @@ describe('what to look at before a sheet is made', () => {
       thingsToLookAt({
         ...nothing,
         undecidedPeople: 60,
-        undecided: [person(1)],
+        undecided: [{ ...waiting(1), counted: true }],
         noShiftPeople: 1,
         noShift: [person(1)],
         // Two corrections of one person.
+        waitingPeople: 1,
         waitingRegularisations: 2,
-        waiting: [person(2)],
-        payeesNotOnStaff: [{ userId: 'u1', name: 'Person 3' }],
+        waiting: [waiting(2)],
+        leaveAskedPeople: 55,
+        leaveAsked: [waiting(1)],
+        payeesNotOnStaff: [{ userId: 'u1', name: 'Person 3', employeeId: null }],
       }),
-    ).toBe(63);
+    ).toBe(118);
   });
 });
 

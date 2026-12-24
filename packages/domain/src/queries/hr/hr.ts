@@ -122,7 +122,7 @@ export async function listEmployees(
 async function balancesOf(
   tx: RequestTx,
   employeeIds: readonly string[],
-): Promise<(LeaveBalanceDto & { employeeId: string })[]> {
+): Promise<(LeaveBalanceDto & { employeeId: string; isPaid: boolean })[]> {
   if (employeeIds.length === 0) return [];
   const b = schema.leaveBalances;
   const t = schema.leaveTypes;
@@ -131,12 +131,13 @@ async function balancesOf(
       employeeId: b.employeeId,
       leaveTypeId: b.leaveTypeId,
       leaveTypeName: t.name,
+      isPaid: t.isPaid,
       days: sql<string>`sum(${b.days})`,
     })
     .from(b)
     .innerJoin(t, eq(t.id, b.leaveTypeId))
     .where(inArray(b.employeeId, [...employeeIds]))
-    .groupBy(b.employeeId, b.leaveTypeId, t.name)
+    .groupBy(b.employeeId, b.leaveTypeId, t.name, t.isPaid)
     .orderBy(t.name);
   return rows.map((r) => ({ ...r, days: Number(r.days) }));
 }
@@ -278,20 +279,26 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
       : await ctx.tx.select().from(schema.shifts).where(eq(schema.shifts.id, row.shiftId)).limit(1);
   const t = schema.leaveTypes;
   const offered = await ctx.tx
-    .select({ id: t.id, name: t.name })
+    .select({ id: t.id, name: t.name, isPaid: t.isPaid })
     .from(t)
     .where(and(isNull(t.archivedAt), or(isNull(t.entityId), eq(t.entityId, row.entityId))))
     .orderBy(asc(t.name));
   const held = await balancesOf(ctx.tx, [row.id]);
-  const balances: LeaveBalanceDto[] = [
+  const balances: EmployeeSheetDto['balances'] = [
     ...offered.map((o) => ({
       leaveTypeId: o.id,
       leaveTypeName: o.name,
+      isPaid: o.isPaid,
       days: held.find((h) => h.leaveTypeId === o.id)?.days ?? 0,
     })),
     ...held
       .filter((h) => !offered.some((o) => o.id === h.leaveTypeId))
-      .map((h) => ({ leaveTypeId: h.leaveTypeId, leaveTypeName: h.leaveTypeName, days: h.days })),
+      .map((h) => ({
+        leaveTypeId: h.leaveTypeId,
+        leaveTypeName: h.leaveTypeName,
+        isPaid: h.isPaid,
+        days: h.days,
+      })),
   ];
   const requests = await requestRows(
     ctx,
@@ -307,15 +314,25 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     .where(eq(b.employeeId, row.id))
     .orderBy(desc(b.createdAt), desc(b.id))
     .limit(EMPLOYEE_SHEET_ROWS);
+  const [requestCount, movementCount] = await Promise.all([
+    requests.length < EMPLOYEE_SHEET_ROWS
+      ? requests.length
+      : ctx.tx.$count(schema.leaveRequests, eq(schema.leaveRequests.employeeId, row.id)),
+    movements.length < EMPLOYEE_SHEET_ROWS
+      ? movements.length
+      : ctx.tx.$count(b, eq(b.employeeId, row.id)),
+  ]);
   return EmployeeSheetDto.parse({
     // The phone is HR's alone; a manager or the GM reads the record without it (review finding 2).
     employee: { ...toEmployeeDto(row), phone: phoneShown ? row.phone : null },
     phoneShown,
     managerName,
     shift: shift === undefined ? null : toShiftDto(shift),
-    leaveTypes: offered,
+    leaveTypes: offered.map(({ id, name }) => ({ id, name })),
     balances,
     requests,
+    requestCount,
+    movementCount,
     movements: movements.map((m) => ({
       ...toLeaveMovementDto(m.movement),
       leaveTypeName: m.leaveTypeName,

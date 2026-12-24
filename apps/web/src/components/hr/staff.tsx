@@ -11,6 +11,8 @@ interface StaffProps {
   rows: readonly StaffRowDto[];
   /** The companies' names, when the reader sees several. */
   companies: Readonly<Record<number, string>> | undefined;
+  /** Today in India: whoever joins later is not at work yet. */
+  today: string;
 }
 
 /** The person's name as the way to their page, with the place they check in at and the company. */
@@ -41,8 +43,9 @@ function personColumn(
 const nothing = (words: string) => <span className="text-text-muted">{words}</span>;
 
 /** Who works here: under whom, on which shift, and where they are today. */
-export async function StaffHere({ rows, companies }: StaffProps) {
+export async function StaffHere({ rows, companies, today: now }: StaffProps) {
   const t = await getTranslations('staff');
+  const later = (r: StaffRowDto) => r.joinedOn > now;
   return (
     <PlainTable
       caption={t('caption.here')}
@@ -54,20 +57,24 @@ export async function StaffHere({ rows, companies }: StaffProps) {
           cell: (r) => r.managerName ?? nothing(t('noManager')),
         },
         { id: 'shift', header: t('shift'), cell: (r) => r.shiftName ?? nothing(t('noShift')) },
-        // Only for a reader of attendance, and only of the people that covers.
-        ...(rows.some((r) => r.today !== undefined)
+        // Only for a reader of attendance, and only of the people that covers; when somebody joins
+        // is anyone's to read who reads the list.
+        ...(rows.some((r) => r.today !== undefined || later(r))
           ? [
               {
                 id: 'today',
                 header: t('today'),
-                cell: ({ today }: StaffRowDto) =>
-                  today === undefined ? null : today === 'late' || today === 'waiting' ? (
+                cell: (r: StaffRowDto) => {
+                  const { today } = r;
+                  if (later(r)) return nothing(t('joinsOn', { date: formatDate(r.joinedOn) }));
+                  return today === undefined ? null : today === 'late' || today === 'waiting' ? (
                     <StatusBadge tone="warning">{t(`presence.${today}`)}</StatusBadge>
                   ) : today === 'in' ? (
                     t('presence.in')
                   ) : (
                     nothing(t(`presence.${today}`))
-                  ),
+                  );
+                },
               },
             ]
           : []),
