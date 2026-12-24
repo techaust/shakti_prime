@@ -42613,6 +42613,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "routed_reason": {
+          "name": "routed_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -42879,6 +42885,10 @@
           "name": "tasks_done_at_check",
           "value": "(\"tasks\".\"state\" <> 'done') = (\"tasks\".\"done_at\" is null)"
         },
+        "tasks_routed_reason_check": {
+          "name": "tasks_routed_reason_check",
+          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
+        },
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
@@ -43097,6 +43107,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "teams_live_name_unique": {
+          "name": "teams_live_name_unique",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"teams\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

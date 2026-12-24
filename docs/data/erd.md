@@ -655,6 +655,7 @@ erDiagram
     uuid team_id FK "null"
     text kind
     text title "null"
+    text routed_reason "null"
     timestamptz due_at
     text state
     timestamptz done_at "null"

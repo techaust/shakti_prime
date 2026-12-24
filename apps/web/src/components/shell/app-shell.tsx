@@ -236,7 +236,7 @@ export function AppShell({
     <div data-shell className="bg-ground flex min-h-dvh">
       <a
         href="#main-content"
-        className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-2"
       >
         {t('skipToContent')}
       </a>

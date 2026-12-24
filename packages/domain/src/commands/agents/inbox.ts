@@ -26,7 +26,9 @@ type ActionRow = typeof schema.agentActions.$inferSelect;
 
 /**
  * The suggestion, locked, and its action; one the caller cannot read is not found. Every decision
- * locks the item first, so two decisions on one suggestion take turns and the second is refused.
+ * locks the item before it reads it, so two decisions on one suggestion take turns and the second is
+ * refused. The lead it is about is locked before the item: a lead that changes team takes its open
+ * items along (`app.lead_takes_its_work()`), so everybody holds the lead first.
  */
 async function lockSuggestion(
   ctx: CommandContext,
@@ -34,6 +36,15 @@ async function lockSuggestion(
 ): Promise<{ item: ItemRow; action: ActionRow }> {
   requireEntity(ctx, input.entityId);
   const i = schema.inboxItems;
+  const o = schema.opportunities;
+  const [subject] = await ctx.tx
+    .select({ type: i.subjectType, id: i.subjectId })
+    .from(i)
+    .where(and(eq(i.id, input.itemId), eq(i.entityId, input.entityId)))
+    .limit(1);
+  if (subject?.type === 'opportunity') {
+    await ctx.tx.select({ id: o.id }).from(o).where(eq(o.id, subject.id)).for('update');
+  }
   const [item] = await ctx.tx
     .select()
     .from(i)

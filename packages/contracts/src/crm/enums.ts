@@ -176,6 +176,13 @@ export const ACTIVITY_NOTE_MAX = 2000;
 export const TaskKindSchema = z.enum(['callback', 'follow_up', 'nurture', 'review']);
 export type TaskKind = z.infer<typeof TaskKindSchema>;
 
+/**
+ * Why a task went to somebody other than the person it is meant for: a sizing review whose lead has
+ * no team, or whose team has no other team lead, goes to a General Manager or an Executive.
+ */
+export const TaskRoutedReasonSchema = z.enum(['no_team_lead']);
+export type TaskRoutedReason = z.infer<typeof TaskRoutedReasonSchema>;
+
 /** Where a task stands (`tasks.state`), written only by the task machine. */
 export const TaskStateSchema = z.enum(['open', 'done', 'cancelled']);
 export type TaskState = z.infer<typeof TaskStateSchema>;

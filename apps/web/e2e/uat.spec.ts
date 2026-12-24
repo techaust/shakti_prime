@@ -224,9 +224,9 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
     // The enquiry, in the journeys' company, whose price list the seed keeps.
     const name = fresh('Om Prakash Sharma');
     await page.goto('/leads/new');
-    await page
-      .getByLabel('Company', { exact: true })
-      .selectOption({ label: QUOTE_JOURNEY_COMPANY.name });
+    // A choice made before the page's scripts are there leaves the lines of business as they were.
+    const company = await hydrated(page.getByLabel('Company', { exact: true }));
+    await company.selectOption({ label: QUOTE_JOURNEY_COMPANY.name });
     await page.getByLabel('Customer name').fill(name);
     await page.getByLabel('Mobile number').fill(freshMobile());
     await page.getByLabel('Line of business').selectOption({ label: 'Residential Rooftop' });

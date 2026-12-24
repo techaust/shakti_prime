@@ -52,11 +52,9 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
  */
 const TYPE_ROLES_TO_COME: readonly string[] = [
   'app/(bos)',
-  'app/(public)',
   'components/activity',
   'components/agents',
   'components/ask',
-  'components/auth',
   'components/calling',
   'components/calls',
   'components/companies',

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { JOURNEY_SERVER_ENV } from './e2e/setup/server-env';
+import { JOURNEY_SERVER_ENV, SERVER_LOG } from './e2e/setup/server-env';
 import { partTestMatch } from './e2e/support/parts';
 
 /**
@@ -119,12 +119,13 @@ export default defineConfig({
           // The production build, started as a local production run (apps/web/src/auth/deps.ts).
           // `next` straight from the script's PATH: under `pnpm exec`, pnpm 12 on Linux outlives
           // the runner's stop and leaves the server holding the port.
-          command: `next start -p ${port}`,
+          // Its output is kept, as CI keeps it, since a journey reads its own mail there (mail.ts);
+          // a server that stops by itself has its last lines printed, as CI does.
+          command: `next start -p ${port} > ${SERVER_LOG} 2>&1 || node e2e/setup/print-server-log.mjs ${SERVER_LOG}`,
           url: `${baseURL}/api/v1/health`,
           env: JOURNEY_SERVER_ENV,
           reuseExistingServer: process.env.CI === undefined,
           timeout: 120_000,
-          stdout: 'pipe',
         },
       }),
 });

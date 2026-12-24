@@ -13,6 +13,7 @@ import { searchCallLeads } from '../../actions/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDateTime, formatPhone } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
+import { mayBeSaved } from '../screens/settle';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { UnsavedCall } from './use-call-logging';
 
@@ -176,7 +177,7 @@ export function UnsavedCalls({
       className="border-danger bg-surface flex min-w-0 flex-col gap-2 rounded-md border p-3 text-sm"
     >
       <p role="alert" className="break-words">
-        {t(call.failure.error === 'internal' ? 'unsure' : 'refused', { name: call.customerName })}
+        {t(mayBeSaved(call.failure) ? 'unsure' : 'refused', { name: call.customerName })}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

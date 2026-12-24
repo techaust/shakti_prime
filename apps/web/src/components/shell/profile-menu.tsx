@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation';
 import { type ComponentProps, type ReactNode } from 'react';
 import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
+import { useSayError } from '../../i18n/use-error-words';
 import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 import type { CompanyOption } from './menu-triggers';
 import { leavePage } from './leave-page';
@@ -120,10 +121,10 @@ export function ProfileItems({
   const t = useTranslations('shell');
   const person = useTranslations('shell.person');
   const themes = useTranslations('theme');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   const refused = (key: ErrorKey, reference?: string) => {
-    toast.error(errors(key), {
+    toast.error(sayError(key, reference), {
       ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
     });
   };

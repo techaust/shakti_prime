@@ -100,6 +100,12 @@ import {
 import { fieldAppProfile } from '../../src/queries/field/me';
 import { getRoleGrants, listRoles } from '../../src/queries/admin/roles';
 import { searchPeople } from '../../src/queries/admin/search-people';
+import {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from '../../src/queries/admin/teams';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
@@ -581,6 +587,10 @@ const NO_CUSTOMER = newId();
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
+  // Admin › Teams, the choice of a team, and the open leads a change of team takes along.
+  listTeamOptions: (ctx) => listTeamOptions(ctx),
+  listTeamPeople: (ctx) => listTeamPeople(ctx, { teamId: newId() }),
+  countOpenLeads: (ctx) => countOpenLeads(ctx, { userId: ctx.principal.id }),
   // F1: a person's phones and the feature flags.
   listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
   readFeatureFlags: (ctx) => readFeatureFlags(ctx),
@@ -1091,6 +1101,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // Admin › Teams.
+  teamsScreen: (ctx) => teamsScreen(ctx),
   // FN5: what paying a month would take.
   previewExpenseReimbursement: (ctx) =>
     previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),

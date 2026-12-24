@@ -7,6 +7,7 @@ import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { firstFailure } from '../../../screens/result';
+import { PageErrorSentences } from '../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,9 @@ export default async function InboxPage() {
   return (
     <Page title={t('inbox.title')} description={t('inbox.intro')} width="detail">
       {page.ok ? (
-        <InboxScreen initial={page.data} companies={companyNames(access)} />
+        <PageErrorSentences keys={page.data.items.map((i) => i.refusalReason)}>
+          <InboxScreen initial={page.data} companies={companyNames(access)} />
+        </PageErrorSentences>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}
