@@ -12,13 +12,13 @@
 ## Brief
 Ten areas are drawn by now, and nearly every report says the same: what keeps a screen from 10 is a part of the kit. **Mend each once, here,** in `packages/ui`, `components/screens` and the page header, so that every area gains without a change of its own. This merges right after the menu and before the areas: their pictures are then made once. So it is short, and speed matters: what takes long is named and left.
 
-**First the approved drawing** ([design-proposal](../../13-client-packs/design-proposal/readme.md)): each part as it stands there, at 1440, 820 and 400 px. Then, in this order:
+**First the approved drawing** ([visual-build](visual-build.md) says where it stands): each part as it stands there, at 1440, 820 and 400 px. Then, in this order:
 
 1. **A table on a phone is compact rows with lines,** as drawn, not a card for each row with every label (`PlainTable`, `DataGrid`, `CardList`): the name, one line under it, the figure or the state at the right, the row's button at its right or under it at full width. A column says whether it stands on a phone, and may have a shorter name there. Every page that uses these parts must stay right without a change; where a column's choice matters, name the page for its area.
 2. **The last column keeps room for its button,** in the page and in a picture (`plain-table.tsx`, `e2e/support/snap.ts`).
 3. **Text at twice its size at 400 px:** a label and its value stand under each other when they do not fit, dates and amounts never run past their card, and `StatusBadge` wraps.
 4. **A box with its unit in it** (hours, metres, ₹, %), for `Field` and `NumberStepper`; the unit is read out with the label.
-5. **What is pressed is large enough** (docs/08-design-system.md §9): a name in a phone's list and a link beside a record are 22 and 19 px high today.
+5. **What is pressed is large enough** (44 px, `docs/08-design-system.md`, principle 5): a name in a phone's list and a link beside a record are 22 and 19 px high today.
 6. **A switch of two or three parts** (drawn on Messages and on Returns), by the keyboard as a group of choices; chips stand in for it today.
 7. **The page's header:** the main button stands before More, as drawn; on a phone the way back stands as near the title as drawn.
 8. **`ListBeside` at the drawn 264 and 300 px;** a place for a note in the form page's bar; `PageMore` with a `buttonRef`; an icon for the assistant and one for a PIN code.
