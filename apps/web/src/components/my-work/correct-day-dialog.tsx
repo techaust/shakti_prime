@@ -22,7 +22,8 @@ import { requestRegularisation } from '../../actions/attendance';
 import { instantOf, istTime, typedTime } from '../../screens/attendance';
 import { dayWithName } from '../../screens/calendar-days';
 import { ATTENDANCE_NOTE_MAX, ATTENDANCE_NOTE_MIN } from '../../screens/contract-values';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
+import { FormFailure } from '../screens/form-failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
@@ -63,6 +64,15 @@ export function CorrectDayDialog({
     typed.checkOut === ''
       ? null
       : instantOf(day.date, typed.checkOut, cameIn !== '' && typed.checkOut < cameIn);
+  const [inAt, outAt] = [istTime(day.firstInAt), istTime(day.lastOutAt)];
+  const now =
+    inAt === ''
+      ? outAt === ''
+        ? undefined
+        : t('nowOut', { time: outAt })
+      : outAt === ''
+        ? t('now', { time: inAt })
+        : t('nowBoth', { in: inAt, out: outAt });
   const noTimes = checkInAt === null && checkOutAt === null;
   const reason = typed.reason.trim();
   const problems = {
@@ -118,14 +128,7 @@ export function CorrectDayDialog({
           <DialogHeader>
             <DialogTitle>{t('title', { day: dayWithName(day.date, 'long') })}</DialogTitle>
             <DialogDescription>
-              {day.firstInAt === null
-                ? null
-                : `${
-                    day.lastOutAt === null
-                      ? t('now', { time: istTime(day.firstInAt) })
-                      : t('nowBoth', { in: istTime(day.firstInAt), out: istTime(day.lastOutAt) })
-                  } `}
-              {t('intro')}
+              {[now, t('intro')].filter((words) => words !== undefined).join(' ')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -162,7 +165,7 @@ export function CorrectDayDialog({
               }}
             />
           </Field>
-          <FailureMessage failure={formFailure} />
+          <FormFailure failure={formFailure} />
           <DialogFooter>
             <Button
               variant="secondary"

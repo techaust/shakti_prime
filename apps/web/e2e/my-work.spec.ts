@@ -13,7 +13,7 @@ import { HR_JOURNEY } from './support/users';
 // My work (docs/runs/phase7/vs-people.md points 12 and 13): one place for a person's own days,
 // leave and claims. A tele-caller reads what waits for her, walks her month with the keyboard and
 // goes from page to page; a leave form she has begun is not lost by leaving it, with no signal too;
-// and a person with nothing on it yet is told what will stand there. What the pages do is in the
+// and a person with nothing recorded yet is told what will stand there. What the pages do is in the
 // journeys of each (attendance, hr, expenses, incentives).
 
 /** The month before this one, in India, as the address and as the heading say it. */
@@ -78,12 +78,44 @@ test.describe('a tele-caller', () => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowLeft');
     await expect(day(10)).toBeFocused();
+    // The stop goes with the focus, so that Tab goes on from here and not back to another day.
+    await expect(day(10)).toHaveAttribute('tabindex', '0');
+    await expect(days.locator('button[tabindex="0"]')).toHaveCount(1);
     await page.keyboard.press('Enter');
     await expect(day(10)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('region', { name: `10-${key.slice(5)}-` })).toContainText(
       'Counts as',
     );
     await expectNoAxeViolations(page);
+  });
+
+  test('her month stays in its squares on the narrowest screen and with twice the text', async ({
+    page,
+  }) => {
+    await page.goto(`/my-work/attendance?month=${lastMonth().key}`);
+    const days = page.getByRole('table', { name: /^Your days in / });
+    await expect(days).toBeVisible();
+    /** The words that run over their square, and how much wider than the screen the page is. */
+    const over = () =>
+      days.evaluate((table) => ({
+        words: [...table.querySelectorAll('button')].flatMap((square) => {
+          const edge = square.getBoundingClientRect();
+          return [...square.querySelectorAll('span[aria-hidden]')].flatMap((line) => {
+            const box = document.createRange();
+            box.selectNodeContents(line);
+            const { left, right, width } = box.getBoundingClientRect();
+            const fits = width === 0 || (left >= edge.left - 0.5 && right <= edge.right + 0.5);
+            return fits ? [] : [line.textContent];
+          });
+        }),
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+    const screen = page.viewportSize() ?? { width: 1280, height: 800 };
+    await page.setViewportSize({ width: 320, height: 720 });
+    expect(await over()).toEqual({ words: [], page: 0 });
+    await page.setViewportSize(screen);
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    expect(await over()).toEqual({ words: [], page: 0 });
   });
 
   test('leave begun is not lost by leaving it, with no signal too', async ({ page, context }) => {
@@ -110,7 +142,7 @@ test.describe('a tele-caller', () => {
     await expect(note).toHaveValue('A wedding in the family');
     // Asked for with no signal, the sentence stands under the form and what was typed stays.
     await page.getByRole('button', { name: /^Ask for / }).click();
-    await expect(page.getByRole('alert').filter({ hasText: /\w/ })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: /\w/ })).toBeInViewport({ ratio: 1 });
     await expect(note).toHaveValue('A wedding in the family');
     await context.setOffline(false);
 
@@ -121,12 +153,13 @@ test.describe('a tele-caller', () => {
   });
 });
 
-test.describe('a person with nothing on it yet', () => {
+test.describe('a person with nothing recorded yet', () => {
   test.use(signedInAs('snapshotTracker'));
 
   test('is told what will stand there', async ({ page }) => {
     await page.goto('/my-work');
     await expect(page.getByRole('heading', { name: 'My work', level: 1 })).toBeVisible();
+    // HR has given them no shift, so no day is known to be missed and none is put here.
     await expect(page.getByText('Nothing waits for you.')).toBeVisible();
     await expect(page.getByText('No claim of yours waits to be paid.')).toBeVisible();
     await expectNoAxeViolations(page);

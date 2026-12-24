@@ -3,7 +3,6 @@ import { Section } from '@shakti/ui/section';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listRegularisations, readMyAttendanceMonth } from '../../../../actions/attendance';
-import { readDaysOff } from '../../../../actions/hr';
 import { AttendanceMonth } from '../../../../components/my-work/attendance-month';
 import { Corrections } from '../../../../components/my-work/corrections';
 import { MyWorkPage } from '../../../../components/my-work/my-work-page';
@@ -13,7 +12,6 @@ import { ListFilters } from '../../../../components/shell/list-filters';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { offeredMonths } from '../../../../screens/attendance';
-import { lastDayOf } from '../../../../screens/calendar-days';
 import { companyParam } from '../../../../screens/customers';
 import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list';
 import { MY_WORK_TAB_HREF, myAttendanceHref } from '../../../../screens/my-work';
@@ -43,31 +41,28 @@ export default async function MyAttendancePage({
   const month = asked !== undefined && months.includes(asked) ? asked : (months[0] ?? '');
   const company = companyParam(query.company);
   const steps = stepsParam(query.show);
-  const [t, words, read, corrections] = await Promise.all([
+  const [t, words, read] = await Promise.all([
     getTranslations('myWork.attendance'),
     getTranslations('myWork'),
     readOwnMonth(month, company),
-    readGrown(steps, async ({ cursor }) => {
-      const page = await listRegularisations({ view: 'mine', cursor: cursor ?? null });
-      if (!page.ok) return page;
-      return { ok: true, data: { items: page.data.rows, nextCursor: page.data.nextCursor } };
-    }),
   ]);
   const failure = firstFailure(read);
-  const refused = firstFailure(corrections);
   const own = read.ok ? read.data : undefined;
   const shown = own?.records.find((r) => r.employeeId === own.employeeId)?.entityId;
+  // Of the company whose month is shown, once it is known which that is.
+  const corrections = await readGrown(steps, async ({ cursor }) => {
+    const page = await listRegularisations({
+      view: 'mine',
+      entityId: shown ?? company,
+      cursor: cursor ?? null,
+    });
+    if (!page.ok) return page;
+    return { ok: true, data: { items: page.data.rows, nextCursor: page.data.nextCursor } };
+  });
+  const refused = firstFailure(corrections);
   const names = companyNames(screen.access);
   const first = own?.records[0]?.entityId;
   const param = shown === undefined || shown === first ? undefined : String(shown);
-  const daysOff =
-    own?.employeeId == null || month !== months[0]
-      ? undefined
-      : await readDaysOff({
-          employeeId: own.employeeId,
-          fromDate: own.today,
-          toDate: lastDayOf(month),
-        });
 
   return (
     <MyWorkPage screen={screen} tab="attendance">
@@ -94,7 +89,6 @@ export default async function MyAttendancePage({
         <AttendanceMonth
           key={`${own.employeeId}/${own.month}`}
           screen={{ ...own, employeeId: own.employeeId }}
-          daysOff={daysOff?.ok === true ? daysOff.data.days : []}
           months={Object.fromEntries(
             months.map((m) => [m, myAttendanceHref(m === months[0] ? undefined : m, param)]),
           )}
@@ -104,7 +98,13 @@ export default async function MyAttendancePage({
         <ReadFailed title={t('corrections.failed')} failure={refused} />
       )}
       {corrections.ok && corrections.data.items.length > 0 ? (
-        <Section title={t('corrections.title')}>
+        <Section
+          title={
+            shown === undefined || (own?.records.length ?? 0) < 2
+              ? t('corrections.title')
+              : t('corrections.titleIn', { company: names[shown] ?? '' })
+          }
+        >
           <Corrections rows={corrections.data.items} />
           <GrowList
             shown={corrections.data.items.length}

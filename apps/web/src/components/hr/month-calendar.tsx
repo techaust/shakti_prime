@@ -4,7 +4,7 @@ import { Button, cn } from '@shakti/ui';
 import { BackIcon, OpenIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   daysLater,
   dayWithName,
@@ -78,9 +78,13 @@ export function MonthCalendar({
     (first === undefined || first <= day) && (last === undefined || day <= last);
   const weeks = weeksOf(month);
   const open = weeks.flat().filter((day): day is string => day !== null && mayChoose(day));
-  // The one day the Tab key stops at.
+  // The one day the Tab key stops at: the one the keyboard is on, or was last.
+  const [reached, setReached] = useState<string>();
   const stop =
-    open.find(isChosen) ?? open.find((day) => day === today) ?? (open.length > 0 ? open[0] : null);
+    open.find((day) => day === reached) ??
+    open.find(isChosen) ??
+    open.find((day) => day === today) ??
+    (open.length > 0 ? open[0] : null);
 
   function move(event: KeyboardEvent, day: string) {
     const by = MOVE[event.key];
@@ -146,8 +150,13 @@ export function MonthCalendar({
                         <span
                           key={line}
                           aria-hidden
-                          // A phone's day is a finger wide, so it keeps the first word only.
-                          className={cn('max-w-full', at > 0 && 'max-md:hidden')}
+                          // By the square's own width against the size of the text: a phone's day
+                          // keeps the first word, a narrower one its number and its colour, and the
+                          // day chosen says the rest in full.
+                          className={cn(
+                            'max-w-full',
+                            at > 0 ? '@max-[5rem]:hidden' : '@max-[2.75rem]:hidden',
+                          )}
                         >
                           {line}
                         </span>
@@ -157,29 +166,39 @@ export function MonthCalendar({
               );
               return (
                 <td key={day} className="max-md:p-px p-0.5">
-                  {onChoose === undefined ? (
-                    <span className={look} aria-current={day === today ? 'date' : undefined}>
-                      {words}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      data-day={day}
-                      aria-pressed={on}
-                      aria-current={day === today ? 'date' : undefined}
-                      tabIndex={day === stop ? 0 : -1}
-                      disabled={!mayChoose(day)}
-                      className={cn(look, 'hover:border-border-strong disabled:opacity-50')}
-                      onKeyDown={(event) => {
-                        move(event, day);
-                      }}
-                      onClick={() => {
-                        onChoose(day);
-                      }}
-                    >
-                      {words}
-                    </button>
-                  )}
+                  <div className={cn(wide && '@container')}>
+                    {onChoose === undefined ? (
+                      <span className={look} aria-current={day === today ? 'date' : undefined}>
+                        {words}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-day={day}
+                        aria-pressed={on}
+                        aria-current={day === today ? 'date' : undefined}
+                        tabIndex={day === stop ? 0 : -1}
+                        disabled={!mayChoose(day)}
+                        className={cn(
+                          look,
+                          'enabled:hover:border-border-strong',
+                          // A day to come that has something to say, as leave approved, is read.
+                          !(wide && mark?.lines?.length) && 'disabled:opacity-50',
+                        )}
+                        onFocus={() => {
+                          setReached(day);
+                        }}
+                        onKeyDown={(event) => {
+                          move(event, day);
+                        }}
+                        onClick={() => {
+                          onChoose(day);
+                        }}
+                      >
+                        {words}
+                      </button>
+                    )}
+                  </div>
                 </td>
               );
             })}
@@ -242,7 +261,7 @@ export function MonthSteps({
     );
   };
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2.5">
       {step(-1, words.before, <BackIcon aria-hidden />)}
       <Heading aria-live="polite" className="text-h3 min-w-36 text-center">
         {monthName(month)}

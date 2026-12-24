@@ -35,6 +35,7 @@ afterAll(closeDb);
 // company 2; the days are in October 2026, Monday 5th to Sunday 11th, all in the past.
 
 const E = 2;
+const OTHER = 1;
 const SHA = 'b'.repeat(64);
 const NOW = new Date('2026-12-02T06:30:00Z');
 
@@ -373,6 +374,14 @@ describe('listRegularisations', () => {
     );
     expect(rows.map((r) => r.id)).toEqual([askerFix]);
     expect(rows[0]).toMatchObject({ askedByMe: true, canDecide: false });
+    // My attendance shows one company's corrections at a time.
+    const both = await createTestPrincipal('hr_admin', [E, OTHER], { id: asker.principal.id });
+    const of = async (entityId: number) =>
+      (await read(both, (ctx) => listRegularisations(ctx, { entityId, view: 'mine' }))).rows.map(
+        (r) => r.id,
+      );
+    expect(await of(E)).toEqual([askerFix]);
+    expect(await of(OTHER)).toEqual([]);
   });
 });
 

@@ -90,20 +90,18 @@ function Told({ words, link }: { words: string; link: ReactNode }) {
 export async function PersonFigures({
   balances,
   attendance,
-  workingDays,
   incentives,
   hrefs,
 }: {
   balances: EmployeeSheetDto['balances'];
   attendance: PersonFiguresDto['attendance'];
-  /** The working days of the month so far, when the reader has the month. */
-  workingDays: number;
   incentives: PersonFiguresDto['incentives'];
   hrefs: { attendance: Route; incentives: Route | undefined };
 }) {
   const t = await getTranslations('staff.one');
   const list = (parts: (string | false)[]) => parts.filter(Boolean).join(t('separator'));
   const totals = attendance?.totals;
+  const workingDays = attendance?.workingDays ?? 0;
   const left = balances.reduce((sum, b) => sum + b.days, 0);
   return (
     <Figures>
@@ -121,7 +119,7 @@ export async function PersonFigures({
                 list([
                   totals.late > 0 && t('late', { count: totals.late }),
                   totals.halfDays > 0 && t('halfDays', { count: totals.halfDays }),
-                  totals.onLeave > 0 && t('onLeave', { count: totals.onLeave }),
+                  attendance.leaveDays > 0 && t('onLeave', { count: attendance.leaveDays }),
                   totals.absent > 0 && t('absent', { count: totals.absent }),
                   totals.waitingReview > 0 && t('waiting', { count: totals.waitingReview }),
                 ]) || (workingDays === 0 ? '' : t('allPresent'))

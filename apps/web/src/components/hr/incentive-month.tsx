@@ -44,7 +44,7 @@ export async function MonthWaits({
   );
 }
 
-/** What the month came to: earned beside the month before, paid out and still waiting. */
+/** What the month came to: earned beside the month before, released and still waiting. */
 export async function MonthFigures({ summary }: { summary: IncentiveMonthSummaryDto }) {
   const t = await getTranslations('incentiveMonth');
   const { totals, before, confirmed, onConfirm } = summary;
@@ -71,9 +71,9 @@ export async function MonthFigures({ summary }: { summary: IncentiveMonthSummary
         }}
       />
       <Figure
-        label={t('paidOut')}
+        label={t('released')}
         value={formatRupees(totals.released)}
-        comparison={{ text: t(confirmed ? 'paidOutConfirmed' : 'paidOutNot'), sense: 'same' }}
+        comparison={{ text: t(confirmed ? 'releasedConfirmed' : 'releasedNot'), sense: 'same' }}
       />
       <Figure
         label={t('waiting')}
@@ -167,7 +167,7 @@ export async function MonthPayees({
         },
         {
           id: 'released',
-          header: t('paidOut'),
+          header: t('released'),
           align: 'end',
           numeric: true,
           cell: (r) => (isNothing(r.totals.released) ? nothing : formatRupees(r.totals.released)),

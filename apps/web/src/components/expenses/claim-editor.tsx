@@ -30,7 +30,8 @@ import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
+import { FormFailure } from '../screens/form-failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
@@ -101,6 +102,9 @@ export function ClaimEditor({
   const [problems, setProblems] = useState<ReadonlyMap<string, readonly SpendProblem[]>>(new Map());
   const [noSpends, setNoSpends] = useState(false);
   const [uploading, setUploading] = useState(0);
+  /** How often the claim went to another company, which lets go of every receipt. */
+  const [moved, setMoved] = useState(0);
+  const moves = useRef(0);
   /** The receipt each spend was last refused with, and how often one was. */
   const [refused, setRefused] = useState<
     ReadonlyMap<string, { receipt: string | null; times: number }>
@@ -277,6 +281,7 @@ export function ClaimEditor({
   }
 
   function uploadFor(lineId: string) {
+    const since = moved;
     return async (file: File, controls: UploadControls): Promise<UploadResult> => {
       change(lineId, { receiptFileId: null });
       // The uploader says itself how this one stands, so it stays once the claim is saved.
@@ -303,8 +308,11 @@ export function ClaimEditor({
         return result;
       } finally {
         const kept = !controls.signal.aborted && result !== undefined && result.status !== 'failed';
-        if (kept && recorded !== undefined) change(lineId, { receiptFileId: recorded });
-        setUploading((n) => n - 1);
+        // One still on its way when the claim went to another company belongs to the first.
+        if (moves.current === since) {
+          if (kept && recorded !== undefined) change(lineId, { receiptFileId: recorded });
+          setUploading((n) => n - 1);
+        }
       }
     };
   }
@@ -361,6 +369,9 @@ export function ClaimEditor({
           value={String(draft.entityId)}
           onValueChange={(value) => {
             // A receipt and a job belong to one company, so they do not go along to another.
+            moves.current += 1;
+            setMoved(moves.current);
+            setUploading(0);
             setDraft((d) => ({
               ...d,
               entityId: Number(value),
@@ -477,8 +488,9 @@ export function ClaimEditor({
               </div>
             ) : (
               <Uploader
-                // Afresh once its file is refused, so it no longer says that the receipt was added.
-                key={refused.get(line.id)?.times ?? 0}
+                // Afresh once its file is refused, or is let go as the claim goes to another
+                // company, so it no longer says that the receipt was added.
+                key={`${String(moved)}/${String(refused.get(line.id)?.times ?? 0)}`}
                 id={`${line.id}-receipt`}
                 label={t('receipt')}
                 hint={
@@ -555,7 +567,7 @@ export function ClaimEditor({
             : null}
       </p>
       {/* One about a spend stands at that spend, and goes with the receipt or job it is about. */}
-      <FailureMessage failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
+      <FormFailure failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
       {guard.question}
     </FormPage>
   );

@@ -27,7 +27,7 @@ export async function DaySummary({
 }) {
   const t = await getTranslations('teamAttendance.day');
   if (people === 0) return null;
-  const { late, waiting, not_in: notIn, away, day_off: off } = byPresence;
+  const { late, waiting, not_in: notIn, away, day_off: off, later, no_shift: noShift } = byPresence;
   return (
     <p>
       {t.rich('summary', {
@@ -41,6 +41,8 @@ export async function DaySummary({
         t(past ? 'notInPast' : 'notIn', { count: notIn }),
         t('away', { count: away }),
         t('off', { count: off }),
+        t('later', { count: later }),
+        t('noShift', { count: noShift }),
       ]
         .filter((words) => words !== '')
         .map((words) => ` ${words}`)

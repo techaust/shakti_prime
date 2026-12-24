@@ -47,6 +47,18 @@ export const LeavePreviewDto = z
     leftAfter: z.number(),
     /** Days of this type already asked for and still waiting, which `leftAfter` leaves out. */
     waitingDays: z.number().min(0),
+    /**
+     * The first leave, approved or waiting, that has one of the days already: the command refuses
+     * the request for it (`leave_overlaps`). Null when there is none.
+     */
+    overlaps: z
+      .object({
+        fromDate: CalendarDateSchema,
+        toDate: CalendarDateSchema,
+        state: z.enum(['requested', 'approved']),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type LeavePreviewDto = z.infer<typeof LeavePreviewDto>;
@@ -154,6 +166,14 @@ const CorrectionDecisionShape = {
   checkOutAt: z.iso.datetime().nullable(),
   reason: z.string(),
   requestedAt: z.iso.datetime(),
+  /**
+   * The times accepted for the day before, which stand until this one is; null when none was. A
+   * time asked for now takes the place of its own; one left out stays.
+   */
+  accepted: z
+    .object({ checkInAt: z.iso.datetime().nullable(), checkOutAt: z.iso.datetime().nullable() })
+    .strict()
+    .nullable(),
 };
 
 export const AttendanceToDecideDto = z.discriminatedUnion('kind', [
@@ -323,9 +343,17 @@ export const PersonFiguresDto = z
   .object({
     /** What the record lacks, for HR and the Executive, of someone still on the staff. */
     missing: z.array(StaffMissingSchema).optional(),
-    /** The month at work, for a reader of the person's attendance and for the person. */
+    /**
+     * The month at work, for a reader of the person's attendance and for the person: its totals,
+     * and the working days so far with those of them on leave, as My attendance says them.
+     */
     attendance: z
-      .object({ month: AttendanceMonthSchema, totals: AttendanceTotalsDto })
+      .object({
+        month: AttendanceMonthSchema,
+        totals: AttendanceTotalsDto,
+        workingDays: z.number().int().min(0),
+        leaveDays: z.number().int().min(0),
+      })
       .strict()
       .optional(),
     /**

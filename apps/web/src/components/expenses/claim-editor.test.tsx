@@ -292,10 +292,16 @@ describe('a claim that cannot be saved', () => {
   });
 
   it('says anything about no one spend once, under them all', async () => {
+    const seen: string[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      seen.push(this.textContent);
+    });
     await save();
     await refuse(0, 'expense_receipt_used');
     await settled();
     expect(times(en.errors.expense_receipt_used)).toBe(1);
+    // Save stands at the foot of a phone's screen, so the sentence is brought into sight.
+    expect(seen).toEqual([en.errors.expense_receipt_used]);
     expect([1, 2, 3].some((n) => says(n, en.errors.expense_receipt_used))).toBe(false);
     expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, true, true]);
   });
@@ -319,6 +325,68 @@ describe('a claim that cannot be saved', () => {
     await settled();
     expect(actions.submitExpenseClaim.mock.calls[0]?.[0]).toEqual({ id: copy.id, entityId: 1 });
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/my-work/claims');
+  });
+});
+
+describe('a claim of somebody on the staff of two companies', () => {
+  const upload = (n: number, answer: Promise<unknown>) => {
+    sendFile.mockImplementation(
+      (_file: File, _for: unknown, _c: unknown, _t: unknown, record: (id: string) => void) => {
+        record(receipt(n));
+        return answer;
+      },
+    );
+  };
+  const done = { status: 'done', message: en.expenses.receiptReady };
+  const goTo = async (company: string) => {
+    const chip = [...document.querySelectorAll('label')].find((l) => l.textContent === company);
+    await click(chip ?? document.createElement('label'));
+  };
+  const sentReceipts = (call: number) =>
+    (create.action.mock.calls[call]?.[0] as { lines: { receiptFileId: string }[] }).lines.map(
+      (l) => l.receiptFileId,
+    );
+  beforeEach(async () => {
+    await unmount();
+    await mount(
+      <ClaimEditor
+        editing={copy}
+        screen={screen}
+        companies={[
+          { id: 1, name: 'Shakti Supreme' },
+          { id: 3, name: 'Agro Solar Hub' },
+        ]}
+        receiptLimit={{ contentTypes: ['image/png'], maxBytes: 1024 }}
+      />,
+    );
+  });
+
+  it('no longer says that a receipt was added once the claim goes to another company', async () => {
+    upload(9, Promise.resolve(done));
+    await choosePhoto(2);
+    await settled();
+    expect(says(2, en.expenses.receiptReady)).toBe(true);
+    await goTo('Agro Solar Hub');
+    expect(times(en.expenses.receiptReady)).toBe(0);
+    expect(times(ON_FILE)).toBe(0);
+    await save();
+    expect(create.action.mock.calls[0]?.[0]).toMatchObject({ entityId: 3 });
+    expect(sentReceipts(0)).toEqual([null, null, null]);
+    await create.answer(0, { ok: false, error: 'network' });
+  });
+
+  it('lets go of one still going up, which belongs to the company before', async () => {
+    let arrive: (answer: unknown) => void = () => undefined;
+    upload(9, new Promise((resolve) => (arrive = resolve)));
+    await choosePhoto(2);
+    await goTo('Agro Solar Hub');
+    await acted(() => {
+      arrive(done);
+    });
+    await settled();
+    await save();
+    expect(sentReceipts(0)).toEqual([null, null, null]);
+    await create.answer(0, { ok: false, error: 'network' });
   });
 });
 

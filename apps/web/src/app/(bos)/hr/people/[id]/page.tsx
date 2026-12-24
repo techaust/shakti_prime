@@ -1,5 +1,4 @@
 import type { EmployeeDto } from '@shakti/contracts';
-import { workingDaysIn } from '@shakti/domain';
 import { Button, StatusBadge } from '@shakti/ui';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -118,7 +117,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <PersonFigures
         balances={balances}
         attendance={shown.attendance}
-        workingDays={shown.attendance === undefined ? 0 : workingDaysIn(shown.attendance.totals)}
         incentives={shown.incentives}
         hrefs={figureHrefs(screen, employee, shown)}
       />

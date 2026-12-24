@@ -20,7 +20,7 @@ import { IncentiveLines } from './incentive-lines';
 
 /**
  * One person's or partner's incentives of a month (docs/runs/phase7/vs-people.md point 19): what
- * will never be paid out by itself first, then what it came to, how it was worked out against the
+ * will never be released by itself first, then what it came to, how it was worked out against the
  * target, and which orders still wait. An order goes by its number: never the customer's name nor
  * what is owed.
  */
@@ -70,10 +70,10 @@ export async function IncentiveStatement({
           comparison={{ text: t('earnedIn', { month }), sense: 'same' }}
         />
         <Figure
-          label={words('paidOut')}
+          label={words('released')}
           value={formatRupees(totals.released)}
           comparison={{
-            text: words(confirmed ? 'paidOutConfirmed' : 'paidOutNot'),
+            text: words(confirmed ? 'releasedConfirmed' : 'releasedNot'),
             sense: 'same',
           }}
         />

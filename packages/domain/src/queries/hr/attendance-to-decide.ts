@@ -11,12 +11,12 @@ import {
   type AttendanceDecisionKind,
   type AttendanceToDecideDto,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
-import { sql, type SQL } from 'drizzle-orm';
+import { schema, type RequestContext } from '@shakti/db';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { CHECK_IN_CLOCK_AHEAD_MS } from '../../commands/hr/attendance';
-import type { AttendanceDay } from '../../hr/attendance-day';
+import { standingTimes, type AttendanceDay } from '../../hr/attendance-day';
 import { loadAttendanceDays } from '../../hr/attendance-load';
 import {
   assertCompany,
@@ -139,10 +139,61 @@ const queueRowJson = sql`jsonb_build_object(
 const iso = (value: string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
 
+type Accepted = Extract<AttendanceToDecideDto, { kind: 'correction' }>['accepted'];
+const dayKey = (row: { employee_id: string; day: string }) => `${row.employee_id}/${row.day}`;
+
+/** The times already accepted for the days of these corrections, by person and day. */
+async function acceptedTimes(
+  tx: Ctx['tx'],
+  rows: readonly QueueRow[],
+): Promise<ReadonlyMap<string, Accepted>> {
+  const corrections = rows.filter((row) => row.kind === 'correction');
+  if (corrections.length === 0) return new Map();
+  const r = schema.regularisations;
+  const approved = await tx
+    .select({
+      id: r.id,
+      employeeId: r.employeeId,
+      onDate: r.onDate,
+      checkInAt: r.checkInAt,
+      checkOutAt: r.checkOutAt,
+      decidedAt: r.decidedAt,
+    })
+    .from(r)
+    .where(
+      and(
+        inArray(r.employeeId, [...new Set(corrections.map((row) => row.employee_id))]),
+        inArray(r.onDate, [...new Set(corrections.map((row) => row.day))]),
+        eq(r.state, 'approved'),
+      ),
+    );
+  return new Map(
+    corrections.map((row) => {
+      const stands = standingTimes(
+        approved.flatMap((a) =>
+          a.decidedAt !== null && a.employeeId === row.employee_id && a.onDate === row.day
+            ? [{ ...a, decidedAt: a.decidedAt }]
+            : [],
+        ),
+      );
+      return [
+        dayKey(row),
+        stands === null
+          ? null
+          : {
+              checkInAt: stands.checkInAt?.toISOString() ?? null,
+              checkOutAt: stands.checkOutAt?.toISOString() ?? null,
+            },
+      ];
+    }),
+  );
+}
+
 function toDecideDto(
   row: QueueRow,
   employeeName: string,
   places: ReadonlyMap<string, string>,
+  accepted: ReadonlyMap<string, Accepted>,
 ): AttendanceToDecideDto {
   const person = { id: row.id, employeeId: row.employee_id, employeeName, day: row.day };
   if (row.kind === 'correction') {
@@ -153,6 +204,7 @@ function toDecideDto(
       checkOutAt: iso(row.check_out_at),
       reason: row.reason ?? '',
       requestedAt: iso(row.requested_at) ?? '',
+      accepted: accepted.get(dayKey(row)) ?? null,
     };
   }
   return {
@@ -230,10 +282,11 @@ export async function listAttendanceToDecide(
     ctx.tx,
     page.map((r) => r.attendance_site_id),
   );
+  const accepted = await acceptedTimes(ctx.tx, page);
   const last = page.at(-1);
   return AttendanceToDecidePageDto.parse({
     counts: { checkIns: found.checkIns, corrections: found.corrections },
-    rows: page.map((r) => toDecideDto(r, people.get(r.employee_id)?.name ?? '', places)),
+    rows: page.map((r) => toDecideDto(r, people.get(r.employee_id)?.name ?? '', places, accepted)),
     nextCursor:
       found.rows.length > input.limit && last !== undefined
         ? encodeCursor({ day: last.day, kind: last.kind, at: last.at, id: last.id })
@@ -305,7 +358,12 @@ export async function readAttendanceDecision(
   }
   const person = (await peopleOf(ctx.tx, [row.employee_id])).get(row.employee_id);
   if (person === undefined) return missing(input.kind, input.id);
-  const shown = toDecideDto(row, person.name, await siteNames(ctx.tx, [row.attendance_site_id]));
+  const shown = toDecideDto(
+    row,
+    person.name,
+    await siteNames(ctx.tx, [row.attendance_site_id]),
+    await acceptedTimes(ctx.tx, [row]),
+  );
   if (shown.kind === 'check_in') {
     return AttendanceDecisionDto.parse({
       ...shown,

@@ -264,7 +264,35 @@ describe('readLeavePreview', () => {
       balance: 10.5,
       leftAfter: -7.5,
       waitingDays: before.waitingDays + 1,
+      overlaps: null,
     });
+  });
+
+  it('says which leave has one of the days already, which the command refuses', async () => {
+    await leave(own, '2042-03-10', '2042-03-12');
+    await leave(own, '2042-03-17', '2042-03-18', 'requested');
+    await leave(own, '2042-03-24', '2042-03-25', 'cancelled');
+    await leave(own, '2042-03-24', '2042-03-25', 'rejected');
+    const cases = [
+      ['2042-03-12', '2042-03-14', { fromDate: '2042-03-10', toDate: '2042-03-12' }, 'approved'],
+      ['2042-03-18', '2042-03-18', { fromDate: '2042-03-17', toDate: '2042-03-18' }, 'requested'],
+      ['2042-03-05', '2042-03-31', { fromDate: '2042-03-10', toDate: '2042-03-12' }, 'approved'],
+    ] as const;
+    for (const [fromDate, toDate, held, state] of cases) {
+      const input = { employeeId: own.id, leaveTypeId: casual.id, fromDate, toDate };
+      expect((await preview(caller, input)).overlaps).toEqual({ ...held, state });
+      expect(await refusal(run(caller, requestLeave, input))).toMatchObject({
+        reason: 'leave_overlaps',
+      });
+    }
+    // The days between, and days taken back or turned down, are free.
+    for (const [fromDate, toDate] of [
+      ['2042-03-13', '2042-03-15'],
+      ['2042-03-24', '2042-03-25'],
+    ]) {
+      const free = { employeeId: own.id, leaveTypeId: casual.id, fromDate, toDate };
+      expect((await preview(caller, free)).overlaps).toBeNull();
+    }
   });
 
   it('answers a span of days off with no day, which the command refuses', async () => {
@@ -509,8 +537,17 @@ describe('readLeaveRequest', () => {
         reason: 'leave_request_missing',
       });
     }
+    // What else of the kind waits is said to the decider, on the row and on the page.
+    const alone = row?.otherWaitingDays ?? -1;
+    await leave(own, '2041-04-16', '2041-04-16', 'requested');
+    expect(await one(lead, id)).toMatchObject({ otherWaitingDays: alone + 1 });
+    expect(
+      (await asPrincipal(lead, (ctx) => getLeaveScreen(ctx))).toDecide.find((r) => r.id === id),
+    ).toMatchObject({ days: 2, otherWaitingDays: alone + 1 });
+
     await run(lead, approveLeave, { id });
     const decided = await one(lead, id);
+    expect(decided.otherWaitingDays).toBe(alone + 1);
     expect(decided).toMatchObject({ state: 'approved', canDecide: false, canApprove: false });
     expect(decided.leftAfter).toBe(decided.balance);
   });

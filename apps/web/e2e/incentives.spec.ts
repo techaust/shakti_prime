@@ -97,7 +97,7 @@ test.describe('as HR, incentive rules and statements', () => {
     await expect(page).toHaveURL(new RegExp(`payee=person(:|%3A)${converterId}`));
     await expect(page.getByRole('heading', { name: 'Kishan Verma', level: 1 })).toBeVisible();
     await expect(page.getByText('at ₹500.00 for each order. Earned ₹1,000.00.')).toBeVisible();
-    await expect(page.getByText('₹500.00 is paid out.')).toBeVisible();
+    await expect(page.getByText('₹500.00 is released.')).toBeVisible();
     await expect(page.getByText('for 1 order to be paid in full')).toBeVisible();
     const waits = page.getByRole('region', { name: 'What still waits' });
     await expect(waits).toContainText(seed.waitingSoNo);
@@ -133,7 +133,7 @@ test.describe('as the Lead Converter, her own statement', () => {
     const lines = dataGrid(page, `What each result earned in ${label}`);
     await expect(rowOf(lines, seed.waitingSoNo)).toContainText('Not yet');
     await expect(rowOf(lines, seed.waitingSoNo)).toContainText(
-      'Paid out once the order is paid in full.',
+      'Released once the order is paid in full.',
     );
     await expect(rowOf(lines, seed.paidSoNo).getByText('₹500.00')).toHaveCount(3);
     await expect(page.getByText('Referral commission')).toHaveCount(0);

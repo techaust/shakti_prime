@@ -60,7 +60,7 @@ describe('amounts', () => {
 });
 
 describe('the lines of a statement', () => {
-  it('come to one result for each thing counted, with what is paid out of it', () => {
+  it('come to one result for each thing counted, with what is released of it', () => {
     const results = incentiveResults([
       line({ state: 'released' }),
       line({}),

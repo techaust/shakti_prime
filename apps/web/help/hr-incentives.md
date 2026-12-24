@@ -1,13 +1,13 @@
 # Incentives
 
-What each person and referral partner earned in a month that has ended, what is paid out and what still waits.
+What each person and referral partner earned in a month that has ended, what is released and what still waits.
 
 ## What you can do
 
 - Choose the month and the company. The top of the page says what the month came to, beside the month before.
 - See the staff or the referral partners by name, with what each one's money waits for. Find one by name.
 - Open a name to see how it was worked out against the target, and which orders still wait for a customer's payment.
-- HR and the Executive confirm a month. That pays out the incentives that wait for it, such as those for calls and leads qualified.
+- HR and the Executive confirm a month. That releases the incentives that wait for it, such as those for calls and leads qualified.
 - Cancel a partner's commission on an order a credit note settled, under More on their page, with a reason.
 - Download the month as a file, if you may download reports; each download is kept in the activity log.
 - See your own results under My work, on the Incentives page there.
@@ -15,6 +15,6 @@ What each person and referral partner earned in a month that has ended, what is 
 ## Good to know
 
 - A month's incentives are worked out the day after it ends, once the company has an incentive rule.
-- An incentive is paid out when the order is paid in full, or when the month is confirmed, as its rule says.
+- An incentive is released when the order is paid in full, or when the month is confirmed, as its rule says. What is released to staff goes on the salary sheet.
 - Confirming a month cannot be undone.
 - With no monthly target set, or too little done for the target to pay, nothing is earned.

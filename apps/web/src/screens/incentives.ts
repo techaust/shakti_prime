@@ -84,7 +84,7 @@ export function rupeesApart(
 
 export const isNothing = (amount: string): boolean => paise(amount) === 0n;
 
-/** One step of a rule that paid in a month, with all it earned and what of it is paid out. */
+/** One step of a rule that paid in a month, with all it earned and what of it is released. */
 export interface IncentiveStep {
   slabPct: string;
   rate: string;

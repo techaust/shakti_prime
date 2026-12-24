@@ -127,6 +127,11 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
                   : []),
               ]}
             />
+            {waits && r.otherWaitingDays > 0 ? (
+              <p className="text-text-muted">
+                {words('otherWaiting', { count: r.otherWaitingDays })}
+              </p>
+            ) : null}
           </Section>
           <Section title={t('reason')}>
             {r.note === null ? (

@@ -130,7 +130,7 @@ describe('a month of incentives', () => {
   it('waits for whoever confirms it, and says what that pays out', async () => {
     const html = await page();
     expect(html).toContain('November 2026 waits for you to confirm it');
-    expect(html).toContain('₹5,074.00 for 2 people is paid out when you do.');
+    expect(html).toContain('₹5,074.00 for 2 people is released when you do.');
     expect(html).toContain('>Confirm the month<');
     expect(html).toContain('₹1,834.00 more than in October 2026');
     expect(html).toContain('₹5,074.00 for the month to be confirmed, the rest for customers');
@@ -257,7 +257,7 @@ describe('one statement', () => {
     expect(html).toContain('14 of 12');
     expect(html).toContain('Target reached');
     expect(html).toContain('at ₹250.00 for each order. Earned ₹500.00.');
-    expect(html).toContain('₹250.00 is paid out.');
+    expect(html).toContain('₹250.00 is released.');
     expect(html).toContain('for 1 order to be paid in full');
     expect(html).toContain('Orders that are not paid in full');
     expect(html).toContain('SO-1131');
@@ -281,7 +281,7 @@ describe('one statement', () => {
       statement([line({ metric: null }), stuck], partner),
     );
     const html = await page({ payee: `partner:${PAYEE}` });
-    expect(html).toContain('₹1,000.00 will never be paid out by itself');
+    expect(html).toContain('₹1,000.00 will never be released by itself');
     expect(html).toContain('A credit note settled order SO-1119');
     expect(html).toContain('Cancel it under More, and say why.');
     expect(html).toContain('More about Ravi Agro');

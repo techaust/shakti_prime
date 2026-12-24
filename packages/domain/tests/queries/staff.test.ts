@@ -179,6 +179,13 @@ beforeAll(async () => {
   });
   hrOtherCompany = await insertStaff(`Staff ${TAG} Second company`, { entityId: SECOND });
 
+  // One is on approved leave today.
+  await asMigrator(
+    (m) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                                         to_date, days, state, requested_by, decided_by, decided_at)
+             values (${newId()}, ${E}, ${taken}, ${leaveType}, '2026-10-14', '2026-10-15', 2,
+                     'approved', ${hrUser.id}, ${hrUser.id}, '2026-10-01T10:00:00+05:30')`,
+  );
   // The member came in late today, and has incentives of two closed months.
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -301,6 +308,9 @@ describe('listStaff', () => {
     const today = (id: string) => rows.find((r) => r.id === id)?.today;
     expect(today(member.id)).toBe('late');
     expect(today(lead.id)).toBe('not_in');
+    // Leave comes first on the day itself, and nobody is missed whose hours are not known.
+    expect(today(taken)).toBe('away');
+    expect(today(bare)).toBe('no_shift');
     const later = rows.find((r) => r.name.endsWith('Later'));
     expect(later).toBeDefined();
     expect(Object.keys(later ?? {})).not.toContain('today');
@@ -326,7 +336,13 @@ describe('readPersonFigures', () => {
       if (person === undefined) throw new Error('not covered');
       return (await attendanceMonthTotals(ctx.tx, [person], '2026-10', NOW)).get(member.id);
     });
-    expect(seen.attendance).toEqual({ month: '2026-10', totals: month });
+    // The 1st to the 14th without its two Sundays.
+    expect(seen.attendance).toEqual({
+      month: '2026-10',
+      totals: month,
+      workingDays: 12,
+      leaveDays: 0,
+    });
     expect(seen.attendance?.totals.late).toBe(1);
     const statement = await asPrincipal(hr.principal, (ctx) =>
       readIncentiveStatement(ctx, {
