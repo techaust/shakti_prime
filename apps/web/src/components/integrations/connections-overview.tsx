@@ -168,6 +168,10 @@ export async function ConnectionsOverview({
                 <span data-dynamic>
                   {r.at === null ? (
                     <span className="text-text-muted">{t('notRecorded')}</span>
+                  ) : isProblem(r.reason) ? (
+                    t.rich(`since.${sinceOf(r.reason)}`, momentValues(r.at))
+                  ) : r.state === 'quiet' ? (
+                    t.rich('since.since', momentValues(r.at))
                   ) : (
                     <DateTime value={r.at} />
                   )}

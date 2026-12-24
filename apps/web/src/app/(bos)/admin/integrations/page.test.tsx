@@ -74,21 +74,53 @@ async function pageOver(read: ActionResult<IntegrationHealthResponse>): Promise<
 const over = (changed: Partial<IntegrationHealthResponse> = {}) =>
   pageOver({ ok: true, data: { ...HEALTHY, ...changed } });
 
+/** The answer's own line, which a screen reader is told of as well. */
+const answerOf = (page: string) =>
+  (/<span role="status">(.*?)<\/span>/.exec(page)?.[1] ?? '').replace(/<[^>]*>/g, '').trim();
+const provider = (
+  name: IntegrationHealthResponse['webhooks']['providers'][number]['provider'],
+  changed: Partial<IntegrationHealthResponse['webhooks']['providers'][number]>,
+): Partial<IntegrationHealthResponse> => ({
+  webhooks: {
+    ...HEALTHY.webhooks,
+    providers: HEALTHY.webhooks.providers.map((p) =>
+      p.provider === name ? { ...p, ...changed } : p,
+    ),
+  },
+});
+
 describe('Is everything working?', () => {
-  it('says Yes when nothing needs a person, and lists nothing to do', async () => {
+  it('says Yes when every connection is shown to work, and lists nothing to do', async () => {
     const page = await over();
-    expect(page).toContain('Yes. All connections are working.');
+    expect(answerOf(page)).toMatch(/^Yes\. All 8 connections that are set up work\./);
     expect(page).toContain('Checked at ');
+    expect(page).toContain('Last or since');
     expect(page).not.toContain('What to do');
   });
 
-  it('says No with how many, and gives each line what to press', async () => {
+  it('says Yes and names a connection that is rightly quiet, with since when', async () => {
+    const page = await over(
+      provider('google_leadform', {
+        received24h: 0,
+        processed24h: 0,
+        lastReceivedAt: minutesAgo(3 * 24 * 60),
+        lastProcessedAt: minutesAgo(3 * 24 * 60),
+      }),
+    );
+    expect(answerOf(page)).toMatch(
+      /^Yes\. 7 of 8 connections work\. Google forms is quiet, which can be right\./,
+    );
+    expect(page).toContain('Nothing has come in for a day.');
+    expect(page).toContain('Since <time');
+  });
+
+  it('says No and names what is not well, and gives each line what to press', async () => {
     const [computer] = HEALTHY.connectors;
     if (computer === undefined) throw new Error('the fixture has a computer');
     const page = await over({
       connectors: [{ ...computer, health: 'silent', lastHeartbeatAt: minutesAgo(90) }],
     });
-    expect(page).toContain('No. 1 of 8 connections needs a person.');
+    expect(answerOf(page)).toMatch(/^No\. Tally needs a person\./);
     expect(page).not.toContain('Yes.');
     expect(page).toContain('Accounts computer sends nothing from Tally');
     expect(page).toContain('Silent since ');
@@ -96,18 +128,53 @@ describe('Is everything working?', () => {
     expect(page).toMatch(/href="\/admin\/integrations\/tally"[^>]*>See the computer</);
   });
 
+  it('says No over messages that are all turned away, whatever else is well', async () => {
+    const page = await over(
+      provider('meta_whatsapp', {
+        received24h: 0,
+        processed24h: 0,
+        refused24h: 30,
+        lastReceivedAt: minutesAgo(2_000),
+        lastProcessedAt: minutesAgo(2_000),
+        refusedAt: [minutesAgo(1), minutesAgo(2), minutesAgo(3)],
+      }),
+    );
+    expect(answerOf(page)).toMatch(/^No\. WhatsApp needs a person\./);
+    expect(page).toContain('WhatsApp: the last messages were turned away');
+  });
+
   it('never says Yes when a connection could not be checked', async () => {
     const page = await over({ unread: ['messaging'] });
-    expect(page).not.toContain('Yes.');
-    expect(page).toContain('One connection could not be checked.');
-    expect(page).toContain('Not checked');
+    expect(answerOf(page)).toMatch(/^Nothing shows yet whether WhatsApp works\./);
+    expect(page).toContain('Not known');
+  });
+
+  it('leaves a system with no settings on the server out of the count', async () => {
+    const page = await over(
+      provider('livekit', { configured: false, lastReceivedAt: null, lastProcessedAt: null }),
+    );
+    expect(answerOf(page)).toMatch(/^Yes\. All 7 connections that are set up work\./);
+    expect(page).toContain('Not set up');
+    expect(page).toContain('The server holds no settings for it yet.');
+  });
+
+  it('says that a person stopped Talk to Shakti, since when, and what it spent today', async () => {
+    const page = await over({
+      voiceStoppedAt: minutesAgo(120),
+      aiSpend: {
+        ...HEALTHY.aiSpend,
+        voice: { ...HEALTHY.aiSpend.voice, today: '12.50', talksToday: 2 },
+      },
+    });
+    expect(answerOf(page)).toContain('Talk to Shakti is quiet, which can be right.');
+    expect(page).toContain('Stopped by a person.');
+    expect(page).toContain('₹12.50 spent today');
   });
 
   it('keeps the page when the whole read failed, and offers to try again', async () => {
     const page = await pageOver({ ok: false, error: 'internal', reference: 'REF-1' });
     expect(page).toContain('Is everything working?');
-    expect(page).not.toContain('Yes.');
-    expect(page).toContain('8 connections could not be checked.');
+    expect(answerOf(page)).toBe('The connections could not be checked.');
     expect(page).toContain('The connections could not be checked');
     expect(page).toContain('Try again');
     expect(page).toContain('REF-1');

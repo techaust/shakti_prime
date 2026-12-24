@@ -1,5 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { JOURNEY_SERVER_ENV } from './setup/server-env';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
@@ -12,6 +15,33 @@ import { snap } from './support/snap';
 function freshMobile(): string {
   const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
+
+/** A lead of a Google form, posted to the route Google calls, as `tests/lead-ingest.test.ts` has it. */
+async function googleLead(
+  request: APIRequestContext,
+  formId: number,
+  name: string,
+): Promise<number> {
+  const answer = await request.post('/api/v1/webhooks/google/leadform', {
+    data: {
+      lead_id: randomUUID(),
+      api_version: '1.0',
+      form_id: formId,
+      campaign_id: 20000000001,
+      google_key: JOURNEY_SERVER_ENV.GOOGLE_LEADFORM_KEY,
+      is_test: false,
+      user_column_data: [
+        { column_id: 'FULL_NAME', column_name: 'Full Name', string_value: name },
+        {
+          column_id: 'PHONE_NUMBER',
+          column_name: 'User Phone',
+          string_value: `+91${freshMobile().replace(' ', '')}`,
+        },
+      ],
+    },
+  });
+  return answer.status();
 }
 
 async function openLeadSources(page: Page): Promise<void> {
@@ -110,6 +140,70 @@ test.describe('lead sources as an Executive', () => {
     await question.getByRole('button', { name: 'Disconnect' }).click();
     await expect(page.getByText(`${name} is disconnected.`)).toBeVisible();
     await expect(item).toHaveCount(0);
+  });
+
+  test('the leads that waited for a form come in as it is connected', async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the sources are edited in one project');
+    const run = String(Date.now()).slice(-9);
+    const formId = Number(`7${run}`);
+    const lead = `Hemraj ${runLetters(run.slice(-6))}`;
+    for (const name of [lead, `${lead} Meena`]) {
+      expect(await googleLead(request, formId, name)).toBe(200);
+    }
+    // The answer says that they wait, and leads to where the form is connected.
+    const waiting = page
+      .getByRole('list', { name: 'What to do' })
+      .getByRole('listitem')
+      .filter({ hasText: /leads wait for a form nobody connected/ });
+    await expect(async () => {
+      await page.goto('/admin/integrations');
+      await expect(waiting).toHaveCount(1, { timeout: 3_000 });
+    }).toPass();
+    await expect(page.getByRole('status').filter({ hasText: /^No\. / })).toContainText('Google');
+    await waiting.getByRole('link', { name: 'Connect it' }).click();
+    await expect(page.getByRole('heading', { name: 'Lead sources', level: 1 })).toBeVisible();
+
+    await openLeadSources(page);
+    const form = `Google form ${run.slice(-6)}`;
+    await page.getByRole('button', { name: 'Connect a form' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Kind of form').selectOption({ label: 'Google lead form' });
+    await dialog.getByLabel('Form ID').fill(String(formId));
+    await dialog.getByLabel('Name shown here').fill(form);
+    await dialog.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
+    for (const [key, target] of [
+      ['FULL_NAME', 'Full name'],
+      ['PHONE_NUMBER', 'Mobile number'],
+    ] as const) {
+      await dialog.getByLabel('Add a question').fill(key);
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await dialog.getByLabel(key, { exact: true }).selectOption({ label: target });
+    }
+    // Two presses connect it once.
+    await dialog.getByRole('button', { name: 'Save form' }).dblclick();
+    try {
+      await expect(
+        page.getByRole('status').filter({ hasText: `2 leads that waited for ${form} came in.` }),
+      ).toBeVisible();
+      await expectNoAxeViolations(page);
+      // They are leads of the company the form was connected to.
+      await page.goto('/customers');
+      const search = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
+      await search.fill(lead);
+      await search.press('Enter');
+      await expect(page.getByRole('link', { name: `${lead} Meena` }).first()).toBeVisible();
+      await page.goto('/admin/integrations');
+      await expect(page.getByRole('heading', { name: 'All connections' })).toBeVisible();
+      await expect(waiting).toHaveCount(0);
+    } finally {
+      await openLeadSources(page);
+      await page.getByRole('button', { name: `Disconnect ${form}` }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+      await expect(page.getByText(`${form} is disconnected.`)).toBeVisible();
+    }
   });
 
   test('shows the screen', async ({ page }) => {

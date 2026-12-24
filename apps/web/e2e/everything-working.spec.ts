@@ -11,11 +11,9 @@ import {
   test,
 } from './support/fixtures';
 import { pickMore } from './support/more';
-import { runLetters } from './support/run-letters';
 import {
   computerCard,
   leaveKey,
-  linkCompany,
   setUpComputer,
   stopComputer,
   TALLY,
@@ -29,7 +27,7 @@ import { SNAPSHOT_COMPANY } from './support/users';
 // in `src/app/(bos)/admin/integrations/page.test.tsx`, where the health check's answer is given.
 
 const ADDRESS = '/admin/integrations';
-const NO = /^No\. \d+ of \d+ connections? needs? a person\./;
+const NO = /^No\. .+ needs? a person\./;
 
 const todo = (page: Page) => page.getByRole('list', { name: 'What to do' }).getByRole('listitem');
 
@@ -42,7 +40,11 @@ test.describe('as an Executive', () => {
     await expect(
       page.getByRole('heading', { name: 'Is everything working?', level: 1 }),
     ).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: NO })).toContainText('Checked at');
+    const answer = page.getByRole('status').filter({ hasText: NO });
+    await expect(answer).toContainText('Checked at');
+    // It names what is not well, and never says Yes beside it.
+    await expect(answer).toContainText('Updates between screens');
+    await expect(answer).not.toContainText('Yes.');
     // The snapshot company's one update that was held back, and the connection it belongs to.
     const held = todo(page).filter({ hasText: '1 update was held back' });
     await expect(held.getByRole('button', { name: 'Send again' })).toBeVisible();
@@ -57,7 +59,8 @@ test.describe('as an Executive', () => {
       expect(await line.getByRole('button').or(line.getByRole('link')).count()).toBeLessThan(2);
     }
     await expectNoAxeViolations(page);
-    await snap(page, 'everything-working');
+    // Which systems another journey has just sent something to is not this picture's.
+    await snap(page, 'everything-working', { mask: [answer] });
   });
 
   test('a computer that never answered is a line, until it is stopped', async ({
@@ -67,13 +70,8 @@ test.describe('as an Executive', () => {
     const name = `Till ${testInfo.project.name} ${run}`;
     await setUpComputer(page, name);
     await leaveKey(page);
-    // The health check counts a computer once it is to read a company.
-    await linkCompany(page, {
-      computer: name,
-      company: 'RCREF',
-      tally: `RCREF till ${testInfo.project.name} ${runLetters(run)}`,
-    });
     try {
+      // It is told of before any company is linked to it, to whoever views them all.
       await page.goto(ADDRESS);
       const line = todo(page).filter({ hasText: `${name} has not answered yet` });
       await expect(line).toHaveCount(1);
