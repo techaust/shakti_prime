@@ -111,6 +111,12 @@ describe('StatusBadge', () => {
     expect(html).toContain('bg-danger-soft');
     expect(html).toContain('text-danger');
   });
+
+  it('gives way to large text: it may take a second line and grow with it', () => {
+    const html = renderToStaticMarkup(<StatusBadge tone="danger">Nothing ordered</StatusBadge>);
+    expect(html).toContain('min-h-5');
+    expect(html).not.toMatch(/whitespace-nowrap|(^|[ "])h-5/);
+  });
 });
 
 interface Row {

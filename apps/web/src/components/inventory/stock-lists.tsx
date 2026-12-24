@@ -4,22 +4,28 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { formatQty, stockCardHref } from '../../screens/inventory';
+import { ROW_NAME } from './row-name';
 import { supplyWords } from './supply-words';
 
 /** The companies' names by id, given while a person looks at several. */
 export type CompanyNames = Readonly<Record<number, string>> | undefined;
 
-/** An item as a row names it: its name opens its page, its code, unit and company stand under it. */
-async function itemCell(row: RunningLowRowDto | StockItemRowDto, companies: CompanyNames) {
+/**
+ * An item as a row names it: its name opens its page, high enough for a finger, and its code, unit
+ * and company stand under it.
+ */
+async function itemCell(
+  row: RunningLowRowDto | StockItemRowDto,
+  companies: CompanyNames,
+  list: string,
+) {
   const t = await getTranslations('inventory.stockList');
   const company = companies?.[row.entityId];
   return (
     <span className="flex min-w-0 flex-col">
-      <Link
-        href={stockCardHref(row.entityId, row.itemId)}
-        className="font-semibold hover:underline"
-      >
+      <Link href={stockCardHref(row.entityId, row.itemId, list)} className={ROW_NAME}>
         {row.itemName}
       </Link>
       <span className="text-text-muted text-body-dense">
@@ -30,6 +36,14 @@ async function itemCell(row: RunningLowRowDto | StockItemRowDto, companies: Comp
       </span>
     </span>
   );
+}
+
+/**
+ * A row's figures in one line, where the table has less room than a small page and draws cards:
+ * the columns they have in the table are left out there.
+ */
+function PhoneFigures({ children }: { children: ReactNode }) {
+  return <span className="text-body-dense tabular-nums @md:hidden">{children}</span>;
 }
 
 const NEED_TONE = {
@@ -48,10 +62,33 @@ async function needCell(row: RunningLowRowDto) {
     orders: row.waiting.orders,
     qty: formatQty(row.waiting.qty),
   });
+  // "30 free, level 100" has said what is free, unless other hubs hold some too.
+  const levelSaysFree = row.lowAt.length === 1 && row.lowAt[0]?.free === row.free;
   return (
     <span className="flex flex-col items-start gap-0.5">
       <StatusBadge tone={NEED_TONE[row.need]}>{badge}</StatusBadge>
-      <span className="text-text-muted text-body-dense">{words.forNeed(row)}</span>
+      {/* The level itself, under it, says that the item is below it. */}
+      {row.need === 'nothing_ordered' && row.hasPreferredVendor ? null : (
+        <span className="text-text-muted text-body-dense">{words.forNeed(row)}</span>
+      )}
+      {row.lowAt.map((place) => (
+        <span key={place.hubId} className="text-text-muted text-body-dense tabular-nums">
+          {row.lowAt.length === 1
+            ? t('level', { free: formatQty(place.free), level: formatQty(place.reorderLevel) })
+            : t('levelAt', {
+                hub: place.hubName,
+                free: formatQty(place.free),
+                level: formatQty(place.reorderLevel),
+              })}
+        </span>
+      ))}
+      <PhoneFigures>
+        {t(levelSaysFree ? 'besideLevel' : 'onPhone', {
+          free: formatQty(row.free),
+          held: formatQty(row.held),
+          due: formatQty(row.supply.dueIn),
+        })}
+      </PhoneFigures>
       {row.hiddenByCount ? (
         <span className="text-text-muted text-body-dense">{t('partCounted')}</span>
       ) : null}
@@ -77,13 +114,16 @@ const keyOf = (row: { entityId: number; itemId: string }) =>
 export async function RunningLowList({
   rows,
   companies,
+  list,
 }: {
   rows: readonly RunningLowRowDto[];
   companies: CompanyNames;
+  /** The list's address without its path, for the way back from an item. */
+  list: string;
 }) {
   const t = await getTranslations('inventory.lowList');
   const [item, need] = await Promise.all([
-    drawn(rows, keyOf, (row) => itemCell(row, companies)),
+    drawn(rows, keyOf, (row) => itemCell(row, companies, list)),
     drawn(rows, keyOf, needCell),
   ]);
   const none = <span className="text-text-muted">{t('none')}</span>;
@@ -100,6 +140,7 @@ export async function RunningLowList({
           header: t('columns.free'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => formatQty(row.free),
         },
         {
@@ -107,6 +148,7 @@ export async function RunningLowList({
           header: t('columns.held'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => formatQty(row.held),
         },
         {
@@ -114,6 +156,7 @@ export async function RunningLowList({
           header: t('columns.due'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => (Number(row.supply.dueIn) === 0 ? none : formatQty(row.supply.dueIn)),
         },
       ]}
@@ -125,12 +168,15 @@ export async function RunningLowList({
 export async function StockItemsList({
   rows,
   companies,
+  list,
 }: {
   rows: readonly StockItemRowDto[];
   companies: CompanyNames;
+  /** The list's address without its path, for the way back from an item. */
+  list: string;
 }) {
   const t = await getTranslations('inventory.stockList');
-  const item = await drawn(rows, keyOf, (row) => itemCell(row, companies));
+  const item = await drawn(rows, keyOf, (row) => itemCell(row, companies, list));
   return (
     <PlainTable
       caption={t('caption')}
@@ -143,6 +189,13 @@ export async function StockItemsList({
           header: t('columns.where'),
           cell: (row) => (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <PhoneFigures>
+                {t('onPhone', {
+                  onHand: formatQty(row.onHand),
+                  held: formatQty(row.held),
+                  free: formatQty(row.free),
+                })}
+              </PhoneFigures>
               <span>
                 {row.places
                   .map((place) => t('place', { hub: place.hubName, qty: formatQty(place.onHand) }))
@@ -157,6 +210,7 @@ export async function StockItemsList({
           header: t('columns.onHand'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => formatQty(row.onHand),
         },
         {
@@ -164,6 +218,7 @@ export async function StockItemsList({
           header: t('columns.held'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => formatQty(row.held),
         },
         {
@@ -171,6 +226,7 @@ export async function StockItemsList({
           header: t('columns.free'),
           align: 'end',
           numeric: true,
+          hideOnPhone: true,
           cell: (row) => formatQty(row.free),
         },
       ]}

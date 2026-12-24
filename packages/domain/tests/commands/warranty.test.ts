@@ -8,6 +8,7 @@ import {
   inLetters,
   principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,7 +26,6 @@ import {
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
-import { withoutIds } from '../fixtures/without-ids';
 
 afterAll(closeDb);
 

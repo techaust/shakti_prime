@@ -1,9 +1,4 @@
-import {
-  hasGrant,
-  LIVE_STOCK_COUNT_STATES,
-  type HiddenHubDto,
-  type Principal,
-} from '@shakti/contracts';
+import { hasGrant, LIVE_STOCK_COUNT_STATES, type HiddenHubDto } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { assertEntityInScope } from '../../commands/imports/shared';
@@ -45,12 +40,22 @@ export function companyItems(items: readonly CompanyItem[]): SQL {
 
 export const companyItemKey = (i: CompanyItem): string => `${String(i.entityId)}/${i.itemId}`;
 
-/** Whether the counts stay blind for this person, as `app.stock_count_hidden()` decides it. */
-export function countsBlind(principal: Principal): boolean {
-  return (
-    hasGrant(principal.permissions, 'inventory.count.record', 'own') &&
-    !hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')
-  );
+/**
+ * The companies of the request in which the counts stay blind for this person, as
+ * `app.stock_count_hidden()` decides it row by row. Over several companies the request carries only
+ * the rights held in every one, and a counter of one alone still counts blind there, so the
+ * database, which knows each role, is asked.
+ */
+export async function blindCompanies(
+  ctx: Pick<Ctx, 'tx' | 'principal' | 'entityIds'>,
+): Promise<readonly number[]> {
+  const { permissions, entityIds } = ctx.principal;
+  if (hasGrant(permissions, 'inventory.stock.adjust', 'entity')) return [];
+  if (hasGrant(permissions, 'inventory.count.record', 'own')) return ctx.entityIds;
+  if (entityIds.length <= 1) return [];
+  const [row] = (await ctx.tx.execute(sql`
+    select app.stock_count_blind() as companies`)) as unknown as { companies: number[] }[];
+  return row?.companies ?? [];
 }
 
 /** The states of a live count. */
@@ -71,11 +76,13 @@ export async function hiddenHubsOf(
   companies: readonly number[],
   hubId?: string,
 ): Promise<HiddenHubDto[]> {
-  if (!countsBlind(ctx.principal)) return [];
+  const blind = await blindCompanies(ctx);
+  const hidden = companies.filter((id) => blind.includes(id));
+  if (hidden.length === 0) return [];
   return (await ctx.tx.execute(sql`
     select c.entity_id as "entityId", w.id as "hubId", w.name as "hubName"
       from stock_counts c join warehouses w on w.id = c.warehouse_id
-     where c.entity_id = any(${companyArray(companies)}) and ${liveCount}
+     where c.entity_id = any(${companyArray(hidden)}) and ${liveCount}
        ${hubId === undefined ? sql`` : sql`and c.warehouse_id = ${hubId}`}
      order by w.code, c.entity_id`)) as unknown as HiddenHubDto[];
 }

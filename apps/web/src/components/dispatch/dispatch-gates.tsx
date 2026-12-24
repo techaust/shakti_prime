@@ -119,8 +119,10 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
   const ewayHold = result.data.eway?.hold ?? null;
   const paymentHolds = result.data.payment === 'open';
   const loanCounts = loan !== null && loan.dispatch !== 'none';
+  // A payment or a loan holds it, and the reader is told only who sees to it.
+  const { accounts } = result.data;
   // Nothing holds or was checked for this dispatch: the sheet stays as it was.
-  if (ewayHold === null && !paymentHolds && !loanCounts && !dcr?.required) return null;
+  if (ewayHold === null && !paymentHolds && !loanCounts && !accounts && !dcr?.required) return null;
   // The order opens for a person of the Orders screen who may read this order (S4).
   const opensOrder = result.data.orderReadable && can('crm.account.read', 'own');
   const missing = (dcr?.problems ?? []).filter(
@@ -136,6 +138,9 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
         )}
         {paymentHolds ? (
           <TodoItem icon={wait} title={t('payment.waiting')} detail={t('payment.waitsFor')} />
+        ) : null}
+        {accounts ? (
+          <TodoItem icon={wait} title={t('accounts.title')} detail={t('accounts.detail')} />
         ) : null}
         {loan === null || !loanCounts ? null : (
           <TodoItem

@@ -99,7 +99,7 @@ export async function DispatchSteps({
 }
 
 /** What a dispatch carries: each line with its serial numbers, and how much of it is picked. */
-async function Carries({
+export async function Carries({
   dispatch,
   bins,
 }: {
@@ -110,10 +110,7 @@ async function Carries({
   const t = await getTranslations('dispatch.sheet');
   const picking = dispatch.state === 'draft';
   const valued = dispatch.lines.some((line) => line.value !== null);
-  const binsOf = (line: DispatchLineDto) =>
-    (bins?.lines.find((entry) => entry.lineId === line.id)?.bins ?? [])
-      .map((bin) => bin.code)
-      .join(', ');
+  const shelfOf = (line: DispatchLineDto) => bins?.lines.find((entry) => entry.lineId === line.id);
   return (
     <Section title={t('linesCaption')} note={String(dispatch.lines.length)}>
       <PlainTable
@@ -156,11 +153,13 @@ async function Carries({
                   id: 'bin',
                   header: t('bin'),
                   cell: (line: DispatchLineDto) => {
-                    const from = binsOf(line);
-                    return from === '' ? (
-                      <span className="text-text-muted">{t('noBin')}</span>
-                    ) : (
-                      from
+                    const shelf = shelfOf(line);
+                    const from = shelf?.bins.map((bin) => bin.code).join(', ') ?? '';
+                    if (from !== '') return from;
+                    return (
+                      <span className="text-text-muted">
+                        {shelf?.counted === true ? t('beingCounted') : t('noBin')}
+                      </span>
                     );
                   },
                 },

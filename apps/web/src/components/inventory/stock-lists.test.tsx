@@ -1,0 +1,59 @@
+import type { RunningLowRowDto } from '@shakti/contracts';
+import { createTranslator } from 'next-intl';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { RunningLowList } from './stock-lists';
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: string) =>
+    Promise.resolve(
+      createTranslator({ locale: 'en', messages: en, namespace: namespace as 'inventory' }),
+    ),
+}));
+
+const HUB = '01990000-0000-7000-8000-0000000000e2';
+const row = (over: Partial<RunningLowRowDto>): RunningLowRowDto => ({
+  entityId: 1,
+  itemId: '01990000-0000-7000-8000-0000000000e1',
+  sku: 'CABLE-4',
+  itemName: 'Cable 4 mm',
+  unit: 'metre',
+  category: 'cable',
+  need: 'nothing_ordered',
+  free: '30.000',
+  held: '0.000',
+  waiting: { orders: 0, qty: '0.000' },
+  supply: { dueIn: '0.000', nextDueOn: null, nextOrder: null, lateOrder: null, draftOrder: null },
+  hasPreferredVendor: true,
+  lowAt: [{ hubId: HUB, hubName: 'Jaipur', free: '30.000', reorderLevel: '100.000' }],
+  hiddenByCount: false,
+  ...over,
+});
+const LIST = 'view=low&q=cable';
+const drawn = async (rows: RunningLowRowDto[]) =>
+  renderToStaticMarkup(await RunningLowList({ rows, companies: undefined, list: LIST }));
+
+describe('what runs low', () => {
+  it('says how much is free against which level', async () => {
+    const text = await drawn([row({})]);
+    expect(text).toContain('30 free, level 100');
+    // Beside it, a phone's line of figures does not say the same again.
+    expect(text).toContain('0 held, 0 due in');
+    expect(text).not.toContain('30 free, 0 held');
+  });
+
+  it('names each hub where it runs low at more than one', async () => {
+    const two = [
+      { hubId: HUB, hubName: 'Jaipur', free: '30.000', reorderLevel: '100.000' },
+      { hubId: HUB, hubName: 'Sikar', free: '5.500', reorderLevel: '40.000' },
+    ];
+    const text = await drawn([row({ lowAt: two })]);
+    expect(text).toContain('Jaipur: 30 free, level 100');
+    expect(text).toContain('Sikar: 5.5 free, level 40');
+  });
+
+  it('opens an item with the way back to this list, as it was searched', async () => {
+    expect(await drawn([row({})])).toContain(`?list=${encodeURIComponent(LIST)}"`);
+  });
+});

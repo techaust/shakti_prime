@@ -19,6 +19,7 @@ import { ReadFailed } from '../../../../components/screens/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
+import { companyParam } from '../../../../screens/customers';
 import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list';
 import { firstFailure } from '../../../../screens/result';
 
@@ -45,6 +46,9 @@ export default async function HubsPage({
 }) {
   const { principal, activeEntityId } = await screenAccess(navRequires('inventory-hubs'));
   const query = await searchParams;
+  // Hubs are the group's: the company of the address is only carried to the other tabs of Stock.
+  const asked = companyParam(query.company);
+  const company = asked !== undefined && principal.entityIds.includes(asked) ? asked : undefined;
   const steps = stepsParam(query.show);
   const holdsWrite = hasGrant(principal.permissions, 'inventory.stock.adjust', 'all');
   const [t, names, covers] = await Promise.all([
@@ -95,7 +99,7 @@ export default async function HubsPage({
         {...(hub !== undefined && (edits || prints)
           ? { more: <HubMore hub={hub} edits={edits} labels={prints} /> }
           : {})}
-        tabs={<StockTabs current="hubs" grants={principal.permissions} />}
+        tabs={<StockTabs current="hubs" grants={principal.permissions} company={company} />}
       >
         {holdsWrite && !edits ? (
           <NoticeBand tone="plain" title={t('groupNote')} detail={t('groupNoteHow')} />
@@ -106,7 +110,11 @@ export default async function HubsPage({
         ) : null}
         {chosen !== undefined && hubs.length > 1 ? (
           <div className="max-w-80">
-            <HubSelect hubs={hubs.map(({ id, name }) => ({ id, name }))} current={chosen.id} />
+            <HubSelect
+              hubs={hubs.map(({ id, name }) => ({ id, name }))}
+              current={chosen.id}
+              company={company}
+            />
           </div>
         ) : null}
         {read?.ok === true ? (
@@ -122,7 +130,11 @@ export default async function HubsPage({
             shown={read.data.items.length}
             steps={steps}
             more={read.data.nextCursor !== null}
-            href={withQuery(PATH, { hub: chosen?.id, show: String(steps + 1) })}
+            href={withQuery(PATH, {
+              company: company === undefined ? undefined : String(company),
+              hub: chosen?.id,
+              show: String(steps + 1),
+            })}
           />
         ) : null}
       </Page>

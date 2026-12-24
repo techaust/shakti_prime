@@ -18,6 +18,7 @@ import {
 import type { DispatchAct } from '../../screens/dispatch';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { useOpenFile } from '../files/use-open-file';
+import { useInBrowser } from '../inventory/use-in-browser';
 import { FailureMessage } from '../screens/failure';
 import type { DispatchFacts } from './dispatch-dialogs';
 import { useKeptPlace } from './use-kept-place';
@@ -77,7 +78,9 @@ export function DispatchTasks({
   const path = usePathname();
   const file = useOpenFile();
   const { bar: place, acted } = useKeptPlace(dispatch);
-  const [task, setTask] = useState<Task | undefined>(start);
+  const [asked, setTask] = useState<Task | undefined>(start);
+  // A form the address asks for opens in the browser alone: a dialog is not in the server's page.
+  const task = useInBrowser() ? asked : undefined;
   const [returnFocusTo, setReturnFocusTo] = useState<{ to: ReturnFocusTo }>({
     to: () => [place.current],
   });

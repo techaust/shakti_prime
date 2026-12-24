@@ -16,6 +16,7 @@ import {
   createTestPrincipal,
   createTestVoicePrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cancelStockCount, startStockCount } from '../../src/commands/inventory/counts';
@@ -46,7 +47,6 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 import { everyPage } from '../stock/work-fixture';
-import { withoutIds } from '../fixtures/without-ids';
 
 // The Warranty claims screens' reads (vs-returns): who has the next move and since when, what a
 // claim can be started on, and what is recorded of a claim; for every role, over one company and

@@ -6,11 +6,11 @@ import {
   createTestPrincipal,
   principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listCustomerProducts } from '../../src/queries/inventory/claim-work';
 import { getWarrantyClaim, readWarrantyClaimCosts } from '../../src/queries/inventory/warranty';
-import { withoutIds } from '../fixtures/without-ids';
 
 afterAll(closeDb);
 

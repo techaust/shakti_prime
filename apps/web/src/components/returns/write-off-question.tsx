@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { scrapSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
 import { lineQty } from '../../screens/returns';
-import { FailureWords } from '../screens/failure';
+import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 import type { LeftoverLot } from './leftover-more';
 

@@ -1,8 +1,6 @@
 // Addresses and display rules of the warranty screens (R3, docs/03-roadmap-appendix/phase3.md
 // §7.5). Browser code: types only from the contracts.
 import type { ClaimWait, ClaimWorkView, WarrantyClaimState } from '@shakti/contracts';
-import type { Route } from 'next';
-import { withQuery } from './grown-list';
 
 export const CLAIMS_PATH = '/inventory/warranty';
 export const CLAIM_NEW_PATH = '/inventory/warranty/new';
@@ -37,6 +35,8 @@ export function claimsAsk(
   const kept = CLAIM_TABS[tab].length > 1 ? holds(tab) : undefined;
   return kept === undefined ? { view: tab } : { view: tab, state: kept };
 }
+
+export { warrantyClaimHref } from './warranty-claim-href';
 
 /** The tab a claim in this state stands on. */
 export function claimTab(state: WarrantyClaimState): ClaimWorkView {
@@ -85,11 +85,6 @@ export function claimWait(state: WarrantyClaimState): ClaimWait | undefined {
     case 'rejected':
       return undefined;
   }
-}
-
-/** One claim's page, with the question of a step open when `act` names one. */
-export function warrantyClaimHref(entityId: number, claimId: string, act?: ClaimAct): Route {
-  return withQuery(`${CLAIMS_PATH}/${claimId}`, { company: String(entityId), act });
 }
 
 /** The five steps of a claim (BLUEPRINT §8.4), each the state it reaches. */

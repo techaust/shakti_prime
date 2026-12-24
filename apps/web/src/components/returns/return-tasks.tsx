@@ -11,7 +11,7 @@ import type { ReturnAct } from '../../screens/returns';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { AskedForm } from '../inventory/asked-form';
 import { useInBrowser } from '../inventory/use-in-browser';
-import { FailureWords } from '../screens/failure';
+import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 
 // The form is fetched when it is first opened.

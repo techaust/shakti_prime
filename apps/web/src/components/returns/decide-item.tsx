@@ -13,7 +13,7 @@ import { disposeReturn } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
 import { stockCardHref } from '../../screens/inventory';
 import { lineQty, undecided } from '../../screens/returns';
-import { SaveFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useReturnActed } from './return-tasks';

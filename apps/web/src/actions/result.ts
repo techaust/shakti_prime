@@ -1,4 +1,4 @@
-import { DomainError } from '@shakti/contracts';
+import { DomainError, ScheduleConflictDto } from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -8,12 +8,22 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
- * (docs/08-design-system.md §11).
+ * (`details.inTheWay`), the serial number a refusal of one is about, which the person scanned or
+ * typed (`details.serialNo`), and, for an unexpected failure, the reference the person reads to
+ * support (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as
+ * the save found them.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: ErrorKey; reference?: string; field?: string; count?: number };
+  | {
+      ok: false;
+      error: ErrorKey;
+      reference?: string;
+      field?: string;
+      count?: number;
+      serialNo?: string;
+      conflicts?: ScheduleConflictDto[];
+    };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
 function firstIssuePath(
@@ -57,6 +67,13 @@ function firstIssueReason(
   return key === message ? key : undefined;
 }
 
+/** The clashes a refused save names, when it is the schedule's (`overrideFor()`). */
+function refusedClashes(domain: DomainError): ScheduleConflictDto[] | undefined {
+  if (domain.code !== 'conflict') return undefined;
+  const clashes = ScheduleConflictDto.array().min(1).safeParse(domain.details?.conflicts);
+  return clashes.success ? clashes.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -68,15 +85,19 @@ export function actionFailure(
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
+  const conflicts = refusedClashes(domain);
+  if (conflicts !== undefined) return { ok: false, error, conflicts };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
   const inTheWay = domain.details?.inTheWay;
+  const serialNo = domain.details?.serialNo;
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
+    ...(typeof serialNo === 'string' && /(?:^|_)serial_/.test(error) ? { serialNo } : {}),
   };
 }
 

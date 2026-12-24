@@ -40,6 +40,35 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
+    const clash = {
+      kind: 'unavailable',
+      personId: '01990000-0000-7000-8000-00000000c501',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave',
+      neededMin: null,
+      gapMin: null,
+    };
+    const refusal = (details: Record<string, unknown>) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'clash', { reason: 'schedule_conflict', ...details }),
+      );
+    expect(refusal({ conflicts: [clash], inner: 'kept back' })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+      conflicts: [clash],
+    });
+    // Conflicts of another kind, or a clash with anything beside it, are not answered.
+    expect(refusal({ conflicts: [{ ...clash, startsAt: '2098-12-02' }] })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+    });
+    expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -47,6 +76,19 @@ describe('action results (review 3)', () => {
       userId: 'someone',
     });
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
+  });
+
+  it('name the serial number a refusal is about, which the person scanned, and no other detail', () => {
+    const e = new DomainError('validation_failed', 'stock count refused', {
+      reason: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+      itemId: 'someone’s',
+    });
+    expect(actionFailure('x', e)).toEqual({
+      ok: false,
+      error: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+    });
   });
 
   it('name the first field of an input problem', () => {

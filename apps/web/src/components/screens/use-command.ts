@@ -1,5 +1,6 @@
 'use client';
 
+import type { ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -14,6 +15,10 @@ export interface CommandFailure {
   field?: string | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
+  /** The serial number the refusal is about, one the person scanned or typed. */
+  serialNo?: string | undefined;
+  /** The clashes a visit's or a crew's save was refused for. */
+  conflicts?: ScheduleConflictDto[] | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -140,6 +145,8 @@ export function useCommand<T, I = unknown>(
           reference: result.reference,
           field: result.field,
           count: result.count,
+          serialNo: result.serialNo,
+          conflicts: result.conflicts,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });
@@ -178,6 +185,7 @@ export function useQuery<T>(form?: string) {
             reference: result.reference,
             field: result.field,
             count: result.count,
+            serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

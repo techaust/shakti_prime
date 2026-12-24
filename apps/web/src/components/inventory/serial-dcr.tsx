@@ -19,7 +19,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { setSerialDcrCertificate } from '../../actions/dispatch-gates';
 import { DCR_CERTIFICATE_NO_MAX } from '../../screens/contract-values';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -162,7 +162,7 @@ export function CertificateDialog({
           <Field id="dcr-certificate-reason" label={t('reason')} helper={t('reasonHelper')}>
             <Textarea name="reason" required maxLength={300} rows={2} />
           </Field>
-          {record.failure === undefined ? null : <FailureMessage failure={record.failure} />}
+          {record.failure === undefined ? null : <SaveFailure failure={record.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

@@ -109,6 +109,21 @@ export function ItemSheet({
                 {t('item.archivedNote')}
               </p>
             )}
+            {canWrite && item.takenOutByUndo ? (
+              <div className="flex flex-col items-start gap-2">
+                <p>{t('item.undoneNote')}</p>
+                <Button
+                  ref={archiveButton}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDialog('archive');
+                  }}
+                >
+                  {t('keepOut.submit')}
+                </Button>
+              </div>
+            ) : null}
             {canWrite && item.isActive ? (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -231,7 +246,7 @@ export function ItemSheet({
                 }}
                 onDone={(archived) => {
                   setDialog(undefined);
-                  changed({ ...item, ...archived });
+                  changed({ ...item, ...archived, takenOutByUndo: false });
                 }}
               />
             ) : null}
@@ -370,7 +385,8 @@ function ArchiveItemDialog({
   onClose: () => void;
   onDone: (archived: ItemDto) => void;
 }) {
-  const t = useTranslations('catalogue.archiveItem');
+  // An item an undone import took out of sale is kept out; any other leaves the catalogue now.
+  const t = useTranslations(item.takenOutByUndo ? 'catalogue.keepOut' : 'catalogue.archiveItem');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(archiveItem);
   return (

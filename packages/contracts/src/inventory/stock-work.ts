@@ -45,8 +45,19 @@ const itemFields = {
   category: ItemCategorySchema,
 };
 
+/** What the overview counts of the items a company holds, each a list of its own. */
+export const STOCK_ITEMS_ONLY = ['no_movement', 'in_quarantine'] as const;
+export const StockItemsOnlySchema = z.enum(STOCK_ITEMS_ONLY);
+export type StockItemsOnly = z.infer<typeof StockItemsOnlySchema>;
+
 /** All items: each item a company holds, once. */
-export const ListStockItemsInput = z.object(stockFilters).strict();
+export const ListStockItemsInput = z
+  .object({
+    ...stockFilters,
+    /** Only what has not moved for the workshop's days, or stands in a quarantine bin. */
+    only: StockItemsOnlySchema.optional(),
+  })
+  .strict();
 export type ListStockItemsInput = z.input<typeof ListStockItemsInput>;
 
 export const StockItemRowDto = z

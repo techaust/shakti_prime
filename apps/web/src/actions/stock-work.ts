@@ -38,11 +38,12 @@ import {
   readStockTabs as readStockTabsQuery,
 } from '@shakti/domain';
 import type { ActionResult } from './result';
-import { narrowedRead as read } from './support';
+import { readAsHeld as read } from './support';
 
 // Thin wrappers (docs/06-api.md §4) for the reads of the stock, dispatch and stock count screens
 // (vs-stock): request context → query → DTO. A read that names a company runs in a request narrowed
-// to it; a list without one reads every company of the caller's request. Each query checks its input
+// to it, with the rights the caller's role holds there, as its page reads them; a list without one
+// reads every company of the caller's request, with the rights held in each of them. Each query checks its input
 // and the caller's rights. A rate and a value at cost come in answers of their own, never in a list.
 
 /** The hubs in use by name, for a filter or a picker. */

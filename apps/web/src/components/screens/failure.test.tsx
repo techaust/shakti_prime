@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
-import { FailureWords, SaveFailure, useFieldFailure } from './failure';
+import { useFieldFailure } from './failure';
+import { FailureWords, SaveFailure } from './save-failure';
 import type { CommandFailure } from './use-command';
 
 function PhoneForm({ failure }: { failure: CommandFailure | undefined }) {

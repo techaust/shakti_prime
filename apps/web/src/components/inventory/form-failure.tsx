@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { SaveFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import type { CommandFailure } from '../screens/use-command';
 
 /**

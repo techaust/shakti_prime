@@ -20,11 +20,15 @@ async function holdsOf(
 ): Promise<Map<string, DispatchHold[]>> {
   const known = await knownGatesOf(ctx, ready);
   return new Map(
-    ready.map((d) => [
-      d.id,
+    ready.map((d) => {
+      const { accountsToClear, ...gates } = known.get(d.id) ?? { accountsToClear: false };
       // Gates that gave no answer are left out, and the record then counts them as closed.
-      departureHolds(dispatchRecord(d, { vehicleNo: d.ewayVehicleNo, ...known.get(d.id) }), now),
-    ]),
+      const holds = departureHolds(
+        dispatchRecord(d, { vehicleNo: d.ewayVehicleNo, ...gates }),
+        now,
+      );
+      return [d.id, accountsToClear ? [...holds, 'accounts_to_clear'] : holds];
+    }),
   );
 }
 
@@ -52,8 +56,8 @@ export async function dispatchHoldsOf(
  * from the facts `inventory.dispatch.depart` reads, so the sheet offers Send off exactly when the
  * gate would let the dispatch go in the vehicle its e-way bill names (the vehicle is asked for as
  * it leaves). Any other reader of the dispatch is told the holds they may read: the payment with
- * `finance.read`, the loan and the panels as `readDispatchGates()` answers them. Reasons only, and
- * none for a dispatch in another state. On both pools.
+ * `finance.read`, the loan and the panels as `readDispatchGates()` answers them, and, of one they
+ * may not read that holds it, only that Accounts sees to it. Reasons only, and none for a dispatch in another state. On both pools.
  */
 export async function readDispatchHolds(
   ctx: Ctx,

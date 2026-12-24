@@ -3,6 +3,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { withQuery } from '../../screens/grown-list';
 import { visibleNav } from '../../screens/menu-access';
 import { tabCount } from '../../screens/tab-count';
 
@@ -32,21 +33,36 @@ export async function StockTabs({
 }) {
   const t = await getTranslations('inventory.stockTabs');
   const open = new Set(visibleNav(grants).map((screen) => screen.id));
-  const of = company === undefined ? '' : `company=${String(company)}`;
+  const of = company === undefined ? undefined : String(company);
   const tabs = [
-    { key: 'low', screen: 'inventory-stock', href: `/inventory/stock?view=low&${of}`, count: low },
+    {
+      key: 'low',
+      screen: 'inventory-stock',
+      href: withQuery('/inventory/stock', { view: 'low', company: of }),
+      count: low,
+    },
     {
       key: 'items',
       screen: 'inventory-stock',
-      href: `/inventory/stock?view=items&${of}`,
+      href: withQuery('/inventory/stock', { view: 'items', company: of }),
       count: items,
     },
-    { key: 'hubs', screen: 'inventory-hubs', href: '/inventory/hubs', count: null },
-    { key: 'overview', screen: 'inventory-home', href: '/inventory', count: null },
+    {
+      key: 'hubs',
+      screen: 'inventory-hubs',
+      href: withQuery('/inventory/hubs', { company: of }),
+      count: null,
+    },
+    {
+      key: 'overview',
+      screen: 'inventory-home',
+      href: withQuery('/inventory', { company: of }),
+      count: null,
+    },
     {
       key: 'value',
       screen: 'inventory-valuation',
-      href: `/inventory/valuation?${of}`,
+      href: withQuery('/inventory/valuation', { company: of }),
       count: null,
     },
   ] as const;
@@ -65,7 +81,7 @@ export async function StockTabs({
               {...(count === undefined ? {} : { count })}
               {...(urgent ? { urgentText: t('lowUrgent') } : {})}
             >
-              <Link href={tab.href.replace(/[?&]$/, '') as Route}>{t(tab.key)}</Link>
+              <Link href={tab.href as Route}>{t(tab.key)}</Link>
             </PageTab>
           );
         })}

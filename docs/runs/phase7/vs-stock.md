@@ -5,9 +5,9 @@
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high |
-| State | part A is built and reported (24-12-2026): the reads and the screens |
-| Next step | its review; then `main` and vs-shell's later pushes, and the pictures on Linux |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893) |
+| State | part A is built, reviewed by seat 9 and mended (24-12-2026): the fix round is done |
+| Next step | the lead looks at the migration of the blind count, then the merge: `main` after 63a819c69 and the pictures on Linux |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives the stock area its drawn screens. It is work done standing up, with a phone in one hand: picking, counting and receiving come before the desk.
@@ -451,6 +451,138 @@ Then your scores again, with what keeps each from 10.
 ### 24-12-2026, the lead: and the number box of the kit
 
 `NumberStepper` and `settled()` in `packages/ui` may change for the first point, for every page that uses them: the steps are for the two buttons, what is typed stays as typed and is refused in words when it cannot be. Name the pages that use it in the report.
+
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a count posted after another count (tried: 90 metres taken out in place of 2), a dispatch marked ready after somebody picked more, an adjustment recorded twice.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
+### 24-12-2026, the lead: the camera is opened on `main` already
+
+`fix/fu-camera-microphone` gives the site's own pages the camera and the microphone (Talk to Shakti needs it) and merges before this slice. At the join this branch's line in `next.config.ts` and in `asvs-l2.md` gives way to it; the sentence in SECURITY names the microphone too.
+
+### 24-12-2026, the lead: two numbers for one thing
+
+*Running low* counts items, those an order waits for included; *Below the reorder level* on `/inventory` counts rules, an item once a hub. The figure takes the list's number and leads to it (found by `feat/vs-home-work`, finding 1).
+
+### 24-12-2026, seat 10 (lane 893), in the cloud: the fix round
+Every finding of the review is mended by the lead's answers, but for one half of *Stock on hand*, which waits for a yes. The failing tests were committed before the mends. No permission key and no dependency changed, no limit was raised, and no protected file was touched.
+
+**For the lead first**
+1. **A leak found by `main`'s guard at the last check, and mended: the blind count over two companies.** A person who counts in one company and is General Manager, Project Manager or Accounts of the next read, with *All companies* chosen, the stock their own live count hides from them. It is older than this slice (the policies of H3) and stood on every read of stock, the reports and the stock card too. See *Two roles* below. It adds one migration that touches four policies of `main`: please look at that one yourself.
+2. **What a person read is what happens:** the commit "report: fu-read-then-done helper" was not there at 11:35 and 13:36, and was when I looked just before the last security suite (made at 14:46). It is not taken in: it holds the shared check and no command of these screens, and I was told not to build the commands' side; its branch still changes the check after it. Left to that branch with their screens: a count posted after another count, a dispatch marked ready after somebody picked more, an adjustment recorded twice. A trial merge clashes in `result.ts` alone (one field beside another).
+3. **Stock on hand** has the one change you allowed (`offset 0`, the way of the new lists): for a Store Manager during a count its p95 goes from 4.8 s to 1.1 s. An index `items (category, sku, id)` would bring it to 27 ms (tried, then dropped). That is a second change, so it is yours to say.
+4. **Four figures of the overview still open the purchase orders' report** (to order, waiting for approval, overdue, received today). The lists that hold exactly those rows exist only on `feat/vs-buying`; a small follow-up once it is on `main`.
+5. **Other branches use the number box** and must refuse in words with `numberProblem()`, since it corrects nothing now: `feat/vs-sales` (`line-editor.tsx`), `feat/vs-settings-people` (`office-form.tsx`), and `feat/vs-home-work` and `feat/vs-returns` where they carry the picking screen.
+6. **vs-returns, at its merge:** it holds the same `use-in-browser.ts`, so one copy stays; and `SaveFailure` and `FailureWords` now come from `components/screens/save-failure`, not `failure`, so its imports of them change (typecheck names each).
+7. **The pictures need the Linux run:** the baselines to renew are listed below.
+
+**The findings**
+
+| # | Finding | Mend | Held by |
+|---|---|---|---|
+| 1 | High: picking writes a number nobody typed | the box hands over what is typed; the steps are the buttons'. A part of a piece, more than is left and too many decimals are each refused in words, and the server refuses the same | `number-value`, `number-stepper`, `picking-screen`, `whole-pieces` tests; journeys `dispatch` (7.5 of 12.5), `design` |
+| 2 | A Store Manager reads "Everything is in place" of a dispatch that is held | `app.dispatch_waits_on_accounts()` answers yes or no and nothing more; the band, the badge and the list say "Cannot leave yet" and "Accounts sees to it", and *Send off* is not offered | `dispatch-holds` on Postgres; the lists of definers; journey `dispatch-gates` |
+| 3 | A lost answer told as our fault | `SaveFailure` in *Adjust*, *Move*, *Make a dispatch* and a panel's certificate | a test of each |
+| 4 | False zeros while a hub is counted | said once to be hidden, on the item, its movements, the dispatch and the picking; no "None on hand" under it | component tests; journey `stock-counts` |
+| 5 | The first of two quick scans is lost | codes are taken one at a time, in the order they came | `scan-field` test |
+| 6 | 20 typed for 2 saved as 2 | as row 1: "That is more than is left…" | as row 1 |
+| 7 | A refused set of serial numbers does not name the one | the sentence names it | domain and action tests |
+| 8 | The counting card at double text | the bin stands above the name when there is no room | journey `stock-counts`, on a phone at 200 % |
+| 9 | No test holds the key of a press | the test sends twice after a lost answer and asks for one key; with a new key on each press 2 of its 11 cases fail | `use-command.hook.test.ts`; journey `inventory`: the answer is lost after the server has it, a second press, one movement |
+| 10 | The camera can never open | `camera=(self)`, with its own failing test first. Then `main` brought camera and microphone together, so its line in `next.config.ts`, in ASVS 10.2.2 and its test stand in place of mine; SECURITY §8 names both and why | `permissions-policy.test.ts` (`main`'s) |
+| 11 | *Stock on hand* takes 4.8 s | point 3 above | measured |
+| 12, 13 | The overview shows zeros and opens reports; a figure is not its list | zeros fold into one line that opens; each figure opens the list of the same rows, e-way bills running out too | `inventory-home` in the domain counts each figure against its list; journey `inventory-home` opens each |
+| 14 | One read for each count in review | one statement for the page; the review's function takes what moved in place | measured below; `stock-counts` |
+| 15 | "Picked 10" to a person who took 2 | what was taken now | `picking-screen` test |
+| 16 | A second counter replaces the first in silence | "Another person had counted it before, and your count stands now", with no figure | `count-by-another` on Postgres |
+| 17 | 7.5 pumps counted | refused for `nos` and `set`, by the screen and the server | domain and screen tests |
+| 18 | *Count again* on one press | it asks first | journey `stock-counts` |
+| 19 | The way back loses the search; two tabs lose the company | the way back carries the list's address, all tabs the company | journey `inventory` |
+| 20 | *Running low* hides the level | "30 free, level 100" | `stock-lists` test |
+| 21 | Tall rows on a phone, figures one under another, a 22 px link | figures in one line of the row, the item's three across, the row's link 44 px high | journeys; pictures |
+
+**What takes the number box:** `/inventory/dispatch/[id]/pick` and the preview `/design`; both send what stands in them. The field app has a stepper of its own.
+**The badge** (`StatusBadge` of the kit) may wrap, and nothing else of it changed. It is drawn by some 130 files in every area: stock, dispatch, counts, returns, buying, catalogue, orders, quotes, projects, loans, finance, HR, calling, knowledge, agents, users, teams, privacy, integrations, Tally and the shell. It looks the same until its words have no room.
+
+**What the merges changed.** `origin/main` up to 63a819c69 (#488), which holds vs-shell (#487), and `origin/feat/vs-shell` before it, each by a merge commit.
+- The slice's migrations stand after `main`'s last, with later times (0474 to 0479 today): the search of dispatches, the lists' indexes, *counted by another*, the accounts' hold, the review's one read, the blind count by company. I checked each function, policy, constraint and index of `main`'s new ones against them: none is defined twice, and the review's function was built on `main`'s latest version (its answers are the same).
+- #483 worked beside these lists and no index stands twice: this slice's three (balances by company, item and hub in place of the older one without the hub; items by name; delivered dispatches by day) are in none of `main`'s.
+- Resolved by hand: `use-command.ts` and `result.ts` (a clash of visits beside the serial number), the journey `inventory` (it waits for the saved message to go), `phase4-sweep`, `en.json` (its groups stand in `main`'s order again), the copy lint's keys, the header. `docs/data` is written anew.
+
+**Two roles in two companies** (the guard `several-company-reads`). A request over several companies carries a right only when every role holds it, at the narrowest reach, so a right that opens can never open too much there. One right also hides: `inventory.count.record` keeps the count blind, and it fell away with the rest.
+
+| The 16 reads of `actions/stock-work.ts` | Told too much? | Where it stands now |
+|---|---|---|
+| *All items*, *Running low*, the tab numbers, an item's waits and holds, a dispatch's bins | **yes, what a live count hides**, for a counter of one company | the policies ask each company's own role; in the list as rows no team decides (an item's waits and holds: under the reason for names of customers) |
+| The counts, their tabs, how many differ | the list's "items corrected" while another count hides the ledger, with the same mend; nothing expected ever; how many differ is refused unless both roles correct stock | in the list |
+| Rates, the value of an item | no: refused unless the role in both, or in the company named, reads them, and then that company's alone | in the list |
+| Vendors of an item | no: every reader of stock is told who supplies it, with no rate | in the list |
+| Dispatches: tabs, lists, search, what holds each | no: rows of companies whose dispatches both roles read; a customer's name comes by the customers' own rule at the narrowest reach, and what holds one as the yes or no of row 2 | in the list |
+| Hubs by name, one hub | no: hubs are the group's | in the list |
+
+- **The mend:** `app.stock_count_blind()` answers in which companies of the request the counts are blind (the request's right, or the caller's own role there), and the four `*_count_blind` policies, `app.stock_count_hidden()` and `app.stock_count_hides()` go by it. The lists say so by the same answer. Nobody else reads more or less.
+- **A read that names a company takes the rights held there**, no more and no less, as vs-returns does (its finding 6). At its merge, its `narrowedRead()` in `actions/support.ts` replaces the helper here: use its `readAsHeld()` for these 16.
+- **Tests:** `stock-two-roles` (14 cases on both pools: the count, its differences, the value, the rates, the dispatches; 6 failed first) and two at the actions.
+- **vs-returns' own policy on leftovers** (`surplus_pool`) repeats the old condition of H3 and needs the same line.
+- **Left as it is, and stricter than need be:** who counts in one company and corrects stock in the next counts blind in both while *All companies* is chosen; choosing the company shows it.
+- **Other screens' actions still act with the rights held in both companies**, as before (picking, posting, adjusting: refused under *All companies* to a person whose other role lacks the right). It opens nothing; it is `main`'s way, and vs-returns mended its own.
+
+**The lead's later notes.** *Two numbers for one thing:* the overview's figure *Running low* is the list's own count now (items, those an order waits for included), says the list's words and leads to it; a test in the domain and the journey hold it. The old report *Stock on hand* still counts rules below their level, on its own page.
+
+**Beside the findings**
+- *Pages over their weight.* Counting stood 0.5 kB over its limit with the mends, and a customer's page 0.1 to 0.2 kB over after vs-shell and `main` came in (some 60 bytes of it this slice's). The words of a lost save (`save-failure.tsx`), the rule of whole pieces and the address of a claim now stand in files of their own, so a page carries only what it draws. Counting is 189.9 kB of 190: **the next thing added there needs a look.**
+- *Seen, not this slice's:* a person who types in a list's search and opens a row within a third of a second stays on the list, because the search's answer comes over the press (`components/shell/list-filters.tsx`, the shell's). The journey `warranty` met it; it waits for the search now.
+
+**Pictures.** Each changed screen was looked at from the built app on a computer, at 400 and at 320 px, in light and dark and with text at double size: Stock's two lists, an item, an item while it is counted (as Store Manager), Dispatch, a held dispatch (as Store Manager), picking, *Hubs and bins*, the overview, Stock counts, counting, the review and its question. None moves sideways at any of these but one that I then mended (an item on a computer with doubled text moved 80 px: *Show all movements* wraps now). Beside the drawing the phone's rows are closer, not the same: a row of *All items* is some 128 px at 400 px and one of *Running low* 144 to 160, against about 110 in the drawing and 214 at the review.
+Baselines that change (made by nobody here; the branch still carries the old screens'): `stock-list`, `stock-card`, `stock-adjust-dialog`, `stock-move-dialog`, `stock-reverse-dialog`, `stock-hubs`, `serial-dcr`, `stock-valuation` and its two dialogs, `dispatch-list`, `dispatch-sheet`, `dispatch-picking`, `dispatch-gates-loan`, `dispatch-gates-panels`, `count-to-count`, `count-serials`, `count-review`, `inventory-home`, `inventory-home-section` (now the Executive's), `inventory-home-gm-view`, the two `labels-*` and three `reservations-*` dialogs, `inventory-report-stock-on-hand` and `/design` (the number box). A badge elsewhere looks the same.
+
+**Scores again**
+
+| Point | Stock, All items | An item | Dispatch, one dispatch | Picking | Stock counts | Counting | The review | Hubs and bins | Overview, value |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 9 | 10 | 10 | 10 | 9 | 10 | 10 | 9 | 10 |
+| 3 Actions | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 4 Menu and way back | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 9 |
+| 5 Words and states | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 8 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 Beside the drawing | 9 | 10 | 9 | 9 | 9 | 9 | 9 | not drawn | not drawn |
+| 10 Critique | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+
+- **2:** a phone's row is still taller than the drawing's; a bin's row on a phone holds one word and a button under it.
+- **4:** four purchasing figures of the overview open a report until `feat/vs-buying` is on `main`.
+- **6:** axe is clean and text at double size fits, but nobody has tried a screen reader or a real phone.
+- **7:** inside every limit, but no Lighthouse was run; counting has 0.1 kB left.
+- **8:** the baselines are to be made on Linux.
+- **9:** the review's table of differences stands, less the item's figures.
+- **10:** what these screens do when somebody else acted first waits for `fix/fu-read-then-done`.
+
+**Checks.** The last code is e253d5578; every commit after it is empty or this document. Where a check ran on an earlier commit, it says so.
+
+| Check | Where | Result |
+|---|---|---|
+| Typecheck, whole repository | e253d5578 | 12 of 12 tasks |
+| Lint: `domain`, `db`, `web`'s actions and tests | e253d5578 | clean |
+| Lint: the rest of `web`'s `src` | 292774fa6 (nothing in it changed since but `stock-work.ts`, linted) | clean |
+| Lint: `contracts`, `ui`, `tokens`, `tools`, the journeys and scripts of `web` | 4ae0db0e5, before the last merge of `main`; this slice changed none of them since | clean |
+| Format, copy lint | e253d5578 | clean |
+| Unit tests | e253d5578 | domain 4,466, db 249, web 3,548 and 1 skipped |
+| Unit tests | contracts 292774fa6; ui and tokens 4ae0db0e5 | 382; 256 and 218 |
+| `db:docs`, `machines:docs`, `drizzle-kit check` | e253d5578 | nothing to write; fine |
+| **The security suite, whole** (`integrate.sh`, `security dbverify`) | e253d5578 | **INTEGRATION PARTIAL, both rc=0**: db 3,970, domain 3,736, web 979 and 3 skipped |
+| The same, the run before | bef6f9682 | db 3,970, domain 3,721 and 1 failed (`several-company-reads`, the finding above), web never started. Everything ran again since the policies changed |
+| Build; page weights | e253d5578 | passes; every page inside its limit |
+| Journeys with axe, pictures not compared, each project from a fresh copy of one seeded database: 13 specs | before `main`'s #488 and before the mend of the blind count | desktop-light 124 passed; desktop-dark 122 and 2 skipped; phone 122 and 2 skipped |
+| Journeys again: `stock-counts`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `design` | e253d5578 | desktop-light 90 passed; phone 90 passed |
+| Reads at volume | the reads changed in the round, and again as four kinds of reader after the policies changed | [stock](../../04-architecture-appendix/stock.md): four rows over 300 ms at p95 there, and three reads of a person with two roles, each with its reason; all but one (the differences of eight big counts at once, 384 ms) are a counter's while counts are live |
+| Links of the documents | e253d5578 | one bad, `main`'s own (`fu-label-files.md`) |
+
+**Not run:** the pictures against their baselines and the baselines themselves (Linux run at the merge), Lighthouse, a screen reader, a real phone; desktop-dark after the last merge. Commits of `main` after 63a819c69 are not taken in, as you said.
+
+**Skills loaded:** none in this round, though the agent's rules ask for those the brief names; AGENTS §5 and §6 were followed as written.
+**`packages/ui/package.json`** has one more line, an export of the number's own rules; its scripts are as they were.
 
 ## Review
 

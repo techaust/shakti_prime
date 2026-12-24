@@ -30,6 +30,7 @@
     "./more-menu": "./src/more-menu.tsx",
     "./notice-band": "./src/notice-band.tsx",
     "./number-stepper": "./src/number-stepper.tsx",
+    "./number-value": "./src/number-value.ts",
     "./page-tabs": "./src/page-tabs.tsx",
     "./phone-sort": "./src/phone-sort.tsx",
     "./plain-table": "./src/plain-table.tsx",

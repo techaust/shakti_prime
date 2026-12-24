@@ -62,7 +62,8 @@ async function dispatchOrder(page: Page, orderId: string, serial: string | null)
 async function expectHeld(page: Page, waitsFor: string, who: string): Promise<void> {
   await expect(page.getByText('Cannot leave yet', { exact: true })).toBeVisible();
   await expect(page.getByText(waitsFor, { exact: true })).toBeVisible();
-  await expect(page.getByText(who)).toBeVisible();
+  // In the band, and for some again under what it needs before it leaves.
+  await expect(page.getByText(who).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
 }
 
@@ -107,6 +108,22 @@ test.describe("a dispatch waiting for the customer's loan", () => {
       await page.mouse.move(0, 0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'dispatch-gates-loan', { mask: sheetMasks(page) });
+    });
+  });
+
+  test.describe('as the Store Manager of company 1', () => {
+    test.use(signedInAs('storeManager'));
+
+    test('is told that it cannot leave yet and who sees to it, and not what it waits for', async ({
+      page,
+    }) => {
+      expect(loanSheet).not.toBe('');
+      await page.goto(loanSheet);
+      await expectHeld(page, 'This dispatch cannot leave yet', 'Accounts sees to it.');
+      await expect(checks(page).getByText('Everything is in place')).toHaveCount(0);
+      // The customer's own name is "Journey loan farm".
+      await expect(page.getByRole('main')).not.toContainText(/loan(?! farm)|payment/i);
+      await expectNoAxeViolations(page);
     });
   });
 

@@ -3,8 +3,10 @@
 // Hiding a button is a courtesy: every command checks again, and row security decides the rows.
 
 import type { StatusTone } from '@shakti/ui';
+import { numberProblem } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 import type { DISPATCH_STATES } from './contract-values';
+import { partOfPiece } from './whole-pieces';
 import { istDay } from './ist';
 
 export type DispatchStateView = (typeof DISPATCH_STATES)[number];
@@ -25,8 +27,11 @@ export type DispatchTab = (typeof DISPATCH_TABS)[number];
 /** What the address asks the list for. */
 export interface DispatchListAsk {
   view: DispatchTab;
-  /** Only what is to be picked, or only what is ready, on *To do*. */
-  kind?: 'to_pick' | 'ready';
+  /**
+   * Only what is to be picked, or only what is ready, on *To do*; only what has an e-way bill that
+   * runs out, *On the road*.
+   */
+  kind?: 'to_pick' | 'ready' | 'bill_ends';
 }
 
 /** The list's tab and kind of work from its address. */
@@ -34,7 +39,8 @@ export function dispatchAsk(
   view: string | string[] | undefined,
   kind: string | string[] | undefined,
 ): DispatchListAsk {
-  if (view === 'on_the_road' || view === 'delivered') return { view };
+  if (view === 'on_the_road') return kind === 'bill_ends' ? { view, kind } : { view };
+  if (view === 'delivered') return { view };
   return kind === 'to_pick' || kind === 'ready' ? { view: 'to_do', kind } : { view: 'to_do' };
 }
 
@@ -125,6 +131,22 @@ export function dispatchActions(
 /** A stored quantity as people read it: `5.000` is `5`, `2.500` is `2.5`. */
 export function plainQty(qty: string): string {
   return qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty;
+}
+
+/**
+ * Why the quantity typed on the picking screen cannot be taken from a line that has `left` left, or
+ * undefined when it can. The command refuses the same: a part of a piece only when it is not all
+ * that is left, which an order made before pieces were checked may hold.
+ */
+export function pickProblem(
+  qty: number | null,
+  left: number,
+  unit: string,
+): 'missing' | 'more' | 'whole' | 'decimals' | undefined {
+  if (qty === null || qty <= 0) return 'missing';
+  const problem = numberProblem(qty, { max: left, decimals: 3 });
+  if (problem === 'more' || problem === 'decimals') return problem;
+  return qty !== left && partOfPiece(unit, qty) ? 'whole' : undefined;
 }
 
 /** Whether a line is picked whole. */

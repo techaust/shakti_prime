@@ -68,6 +68,11 @@ describe('the list’s address', () => {
     expect(dispatchAsk(undefined, undefined)).toEqual({ view: 'to_do' });
     expect(dispatchAsk('to_do', 'ready')).toEqual({ view: 'to_do', kind: 'ready' });
     expect(dispatchAsk('on_the_road', 'ready')).toEqual({ view: 'on_the_road' });
+    expect(dispatchAsk('on_the_road', 'bill_ends')).toEqual({
+      view: 'on_the_road',
+      kind: 'bill_ends',
+    });
+    expect(dispatchAsk('to_do', 'bill_ends')).toEqual({ view: 'to_do' });
     expect(dispatchAsk('delivered', undefined)).toEqual({ view: 'delivered' });
     expect(dispatchAsk('anything', 'anything')).toEqual({ view: 'to_do' });
     expect(dispatchAsk(['delivered', 'to_do'], undefined)).toEqual({ view: 'to_do' });

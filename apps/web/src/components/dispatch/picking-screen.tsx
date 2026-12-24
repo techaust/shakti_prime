@@ -7,12 +7,14 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pickDispatch, resolveDispatchScan } from '../../actions/dispatch';
-import { dispatchHref, plainQty } from '../../screens/dispatch';
+import { dispatchHref, pickProblem, plainQty } from '../../screens/dispatch';
+import { partOfPiece } from '../../screens/whole-pieces';
 import { CameraDialog, useScannedCodes } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
 import { WorkCard, WorkLines, WorkProgress, type WorkLine } from '../inventory/bin-work';
 import { SerialEntry } from '../inventory/serial-entry';
-import { SaveFailure } from '../screens/failure';
+import { useSerialFailure } from '../inventory/use-serial-failure';
+import { SaveFailure } from '../screens/save-failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
@@ -23,6 +25,8 @@ export interface PickLine {
   id: string;
   itemName: string;
   sku: string;
+  /** What it is counted in: `nos`, `metre`. */
+  unit: string;
   tracked: boolean;
   qty: string;
   qtyPicked: string;
@@ -30,7 +34,11 @@ export interface PickLine {
   bins: string[];
 }
 
-const leftOf = (line: PickLine) => Number(line.qty) - Number(line.qtyPicked);
+/** To the ledger's three decimals: 12.3 less 7.1 is 5.2, and no stray digits after it. */
+const leftOf = (line: PickLine) => Number((Number(line.qty) - Number(line.qtyPicked)).toFixed(3));
+
+/** The quantity's box. */
+const QTY_BOX = 'pick-qty';
 
 /** A quantity with the ledger's three decimals. */
 const stockQty = (value: number) => value.toFixed(3);
@@ -41,6 +49,7 @@ const stockQty = (value: number) => value.toFixed(3);
  * serial takes its serials by the camera, a handheld scanner or typed, each read as Q1's label or as
  * the maker's number (`resolveDispatchScan`); another takes a quantity. Saving moves them into the
  * hub's dispatch bin; only a serial held for the order line is taken, which the pick itself checks.
+ * A quantity is what was typed: one that cannot be is refused in words, never made another.
  * What is scanned and not saved stays on the screen when saving fails, as with no signal.
  */
 export function PickingScreen({
@@ -68,6 +77,8 @@ export function PickingScreen({
   const [scanned, setScanned] = useState<Readonly<Record<string, string[]>>>({});
   const [camera, setCamera] = useState(false);
   const pick = useCommand(pickDispatch);
+  const failure = useSerialFailure(pick.failure);
+  const shelf = useTranslations('inventory.shelf');
   const card = useRef<HTMLElement>(null);
   const cameraButton = useRef<HTMLButtonElement>(null);
 
@@ -76,8 +87,14 @@ export function PickingScreen({
   const line = open.find((each) => each.id === chosen) ?? open[0];
   const left = line === undefined ? 0 : leftOf(line);
   const codes = (line === undefined ? undefined : scanned[line.id]) ?? [];
-  const [taken, setTaken] = useState<{ line: string; qty: number | null } | undefined>();
-  const qty = taken !== undefined && taken.line === line?.id ? taken.qty : left;
+  const [taken, setTaken] = useState<
+    { line: string; qty: number | null; pressed: boolean } | undefined
+  >();
+  const ofLine = taken?.line === line?.id ? taken : undefined;
+  const qty = ofLine === undefined ? left : ofLine.qty;
+  const problem = line === undefined ? undefined : pickProblem(qty, left, line.unit);
+  // An empty box is on its way to a number until Save is pressed; the others are wrong at once.
+  const said = problem === 'missing' && ofLine?.pressed !== true ? undefined : problem;
 
   // The next item takes the keyboard's place once it stands there, never on arriving.
   const shown = useRef(line?.id);
@@ -94,6 +111,7 @@ export function PickingScreen({
     codes,
     onCodesChange: setCodes,
     expected: left,
+    subject: line?.id ?? '',
     resolve: async (code): Promise<ScanResolution> => {
       if (line === undefined) return { verdict: 'unknown' };
       const answer = await settle(() =>
@@ -110,11 +128,26 @@ export function PickingScreen({
     scan.forget();
     setChosen(id);
   };
-  const save = () => {
-    if (line === undefined) return;
-    const what = line.tracked ? { serialNos: codes } : { qty: stockQty(qty ?? 0) };
+  const save = async () => {
+    if (line === undefined || pick.pending) return;
+    if (!line.tracked && problem !== undefined) {
+      setTaken({ line: line.id, qty, pressed: true });
+      document.getElementById(QTY_BOX)?.focus();
+      return;
+    }
+    // One scanned a moment ago may still be on its way to be looked up.
+    const serialNos = line.tracked ? [...((await scan.all()) ?? [])] : undefined;
+    if (serialNos?.length === 0) return;
+    const what = serialNos === undefined ? { qty: stockQty(qty ?? 0) } : { serialNos };
     pick.run({ entityId, dispatchId, lineId: line.id, ...what }, (answer) => {
-      toast.success(t('picked', { qty: plainQty(answer.qtyPicked), item: line.itemName }));
+      toast.success(
+        t('picked', {
+          qty: serialNos === undefined ? plainQty(stockQty(qty ?? 0)) : String(serialNos.length),
+          item: line.itemName,
+          picked: plainQty(answer.qtyPicked),
+          all: plainQty(answer.qty),
+        }),
+      );
       setCodes([]);
       setTaken(undefined);
       scan.forget();
@@ -150,8 +183,8 @@ export function PickingScreen({
   const saveWords = open.length > 1 ? t('saveNext') : t('save');
   const saving = {
     pending: pick.pending,
-    onClick: save,
-    disabled: line.tracked ? codes.length === 0 : (qty ?? 0) <= 0,
+    onClick: () => void save(),
+    disabled: line.tracked && codes.length === 0,
   };
   return (
     <Page
@@ -213,14 +246,29 @@ export function PickingScreen({
             }}
           />
         ) : (
-          <Field id="pick-qty" label={t('qty')}>
+          <Field
+            id={QTY_BOX}
+            label={t('qty')}
+            error={
+              said === undefined
+                ? undefined
+                : {
+                    missing: t('qtyMissing'),
+                    more: t('qtyMore', { left: plainQty(stockQty(left)) }),
+                    whole: shelf('qtyWhole'),
+                    decimals: t('qtyDecimals'),
+                  }[said]
+            }
+          >
             <NumberStepper
+              key={line.id}
               value={qty}
               onValueChange={(next) => {
-                setTaken({ line: line.id, qty: next });
+                setTaken({ line: line.id, qty: next, pressed: false });
               }}
               min={0}
               max={left}
+              decimals={partOfPiece(line.unit, 0.5) ? 0 : 3}
               lessLabel={t('less')}
               moreLabel={t('more')}
             />
@@ -233,7 +281,7 @@ export function PickingScreen({
             </Button>
           </div>
         ) : null}
-        {pick.failure === undefined ? null : <SaveFailure failure={pick.failure} />}
+        {failure === undefined ? null : <SaveFailure failure={failure} />}
       </WorkCard>
       <WorkLines
         title={t('next')}

@@ -11,8 +11,10 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode } from 'react';
 import { archiveBin, archiveHub } from '../../actions/inventory';
-import { FailureMessage, FailureWords } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
+import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
+import { withQuery } from '../../screens/grown-list';
 import type { Hub } from './hub-forms';
 import { useHubBins } from './use-hub-bins';
 
@@ -21,7 +23,11 @@ const HubForm = dynamic(() => import('./hub-forms').then((m) => m.HubForm));
 const BinForm = dynamic(() => import('./hub-forms').then((m) => m.BinForm));
 const LabelsDialog = dynamic(() => import('./labels-dialog').then((m) => m.LabelsDialog));
 
-const hubHref = (hubId: string) => `/inventory/hubs?hub=${hubId}` as Route;
+const hubHref = (hubId: string, company?: number) =>
+  withQuery('/inventory/hubs', {
+    company: company === undefined ? undefined : String(company),
+    hub: hubId,
+  }) as Route;
 
 type Task =
   | { kind: 'hub'; hub: Hub | undefined }
@@ -221,9 +227,12 @@ export function AddBinButton({ hub }: { hub: Hub }) {
 export function HubSelect({
   hubs,
   current,
+  company,
 }: {
   hubs: readonly { id: string; name: string }[];
   current: string;
+  /** The company the other tabs of Stock are of, kept in the address. */
+  company: number | undefined;
 }) {
   const t = useTranslations('inventory.hubs');
   const router = useRouter();
@@ -232,7 +241,7 @@ export function HubSelect({
       <Select
         value={current}
         onChange={(event) => {
-          router.push(hubHref(event.currentTarget.value));
+          router.push(hubHref(event.currentTarget.value, company));
         }}
       >
         {hubs.map((hub) => (

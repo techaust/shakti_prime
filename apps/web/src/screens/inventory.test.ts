@@ -6,6 +6,7 @@ import {
   rupeesOfRate,
   serialHref,
   stockCardHref,
+  stockListHref,
 } from './inventory';
 
 describe('stock screens', () => {
@@ -33,11 +34,31 @@ describe('stock screens', () => {
 
   it('link the stock card and a serial in their company', () => {
     expect(stockCardHref(2, 'abc')).toBe('/inventory/stock/2/abc');
+    expect(stockCardHref(2, 'abc', 'view=low&q=cable 4')).toBe(
+      '/inventory/stock/2/abc?list=view%3Dlow%26q%3Dcable+4',
+    );
     expect(serialHref(3, 'def')).toBe('/inventory/serials/def?company=3');
   });
 
   it('read today in India', () => {
     expect(istDate(new Date('2026-11-23T19:00:00Z'))).toBe('2026-11-24');
     expect(istDate(new Date('2026-11-23T18:00:00Z'))).toBe('2026-11-23');
+  });
+});
+
+describe('stockListHref()', () => {
+  it('goes back to the list as it was, its search, tab, filters and length', () => {
+    expect(stockListHref(2, 'view=low&hub=h1&category=cable&q=cable 4&show=3')).toBe(
+      '/inventory/stock?view=low&hub=h1&category=cable&q=cable+4&show=3',
+    );
+    expect(stockListHref(2, 'view=items&company=1&only=in_quarantine')).toBe(
+      '/inventory/stock?view=items&company=1&only=in_quarantine',
+    );
+  });
+
+  it('goes to the list of the company when no list says where the person came from', () => {
+    for (const list of [undefined, '', ['view=low'], 'next=//elsewhere.example', '//evil']) {
+      expect(stockListHref(2, list)).toBe('/inventory/stock?company=2');
+    }
   });
 });

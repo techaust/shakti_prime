@@ -1,6 +1,6 @@
 {
-  "id": "3f8759d6-c3dd-4bdf-8708-15787b18fe8e",
-  "prevId": "efaeb442-895c-4512-b7a0-433a43f14246",
+  "id": "a8d57f1b-0e2a-4b54-b8ae-8b0b750ff876",
+  "prevId": "bc24c819-74e3-460b-b15c-eeefc30668e3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6086,7 +6086,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(name)",
             "type": "stored"
           }
         },
@@ -7504,7 +7504,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(village)",
             "type": "stored"
           }
         },
@@ -9666,34 +9666,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15775,6 +15747,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kept_in_use": {
+          "name": "kept_in_use",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "held_back": {
+          "name": "held_back",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15950,6 +15936,14 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
+        },
+        "import_rows_kept_in_use_check": {
+          "name": "import_rows_kept_in_use_check",
+          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
+        },
+        "import_rows_held_back_check": {
+          "name": "import_rows_held_back_check",
+          "value": "not \"import_rows\".\"held_back\" or \"import_rows\".\"state\" = 'valid'"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -18282,6 +18276,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18356,27 +18356,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -18419,6 +18398,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "items_archived_by_import_check": {
+          "name": "items_archived_by_import_check",
+          "value": "\"items\".\"archived_by_import\" is null or \"items\".\"archived_at\" is not null"
+        },
         "items_hsn_check": {
           "name": "items_hsn_check",
           "value": "\"items\".\"hsn\" ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'"
@@ -35285,6 +35268,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "serials_vendor_idx": {
+          "name": "serials_vendor_idx",
+          "columns": [
+            {
+              "expression": "vendor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"serials\".\"vendor_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -36038,12 +36037,6 @@
             },
             {
               "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -38073,6 +38066,33 @@
         }
       },
       "indexes": {
+        "stock_returns_entity_created_idx": {
+          "name": "stock_returns_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "stock_returns_entity_kind_state_idx": {
           "name": "stock_returns_entity_kind_state_idx",
           "columns": [
@@ -44416,6 +44436,12 @@
           "notNull": true,
           "default": true
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44573,6 +44599,10 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
+        },
+        "vendors_archived_by_import_check": {
+          "name": "vendors_archived_by_import_check",
+          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",
@@ -45925,6 +45955,33 @@
           "method": "btree",
           "with": {}
         },
+        "warranty_claims_entity_created_idx": {
+          "name": "warranty_claims_entity_created_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "warranty_claims_account_idx": {
           "name": "warranty_claims_account_idx",
           "columns": [
@@ -45972,8 +46029,8 @@
           "method": "btree",
           "with": {}
         },
-        "warranty_claims_supplier_serial_unique": {
-          "name": "warranty_claims_supplier_serial_unique",
+        "warranty_claims_supplier_serial_idx": {
+          "name": "warranty_claims_supplier_serial_idx",
           "columns": [
             {
               "expression": "supplier_serial_id",
@@ -45982,7 +46039,7 @@
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "where": "\"warranty_claims\".\"supplier_serial_id\" is not null",
           "concurrently": false,
           "method": "btree",

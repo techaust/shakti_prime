@@ -27,6 +27,7 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { listRunningLow, listStockItems } from '../../src/queries/inventory/stock-lists';
 import { listPurchaseOrders } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
@@ -84,6 +85,21 @@ async function countPages<T extends { nextCursor: string | null }>(
   }
 }
 
+/** Pages through a list to the row wanted; undefined when no page holds it. */
+async function findRow<T extends { nextCursor: string | null }, R>(
+  read: (cursor: string | undefined) => Promise<T>,
+  rowsOf: (page: T) => readonly R[],
+  wanted: (row: R) => boolean,
+): Promise<R | undefined> {
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await read(cursor);
+    const row = rowsOf(page).find(wanted);
+    if (row !== undefined || page.nextCursor === null) return row;
+    cursor = page.nextCursor;
+  }
+}
+
 /**
  * The rows of the list each figure opens (`figureHref` in `apps/web/src/screens/inventory-home.ts`,
  * with the same filters), paged to its end and read as the viewer, in one transaction.
@@ -136,16 +152,16 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
         }),
       (p) => p.items,
     );
-  const report = (filters: Record<string, unknown>) =>
+  // Stock health opens the Stock list: Running low, and All items narrowed.
+  const stock = (only: 'no_movement' | 'in_quarantine') =>
     countPages(
       (c) =>
-        readStockOnHand(ctx, {
-          entityId: E,
-          limit: 100,
-          ...filters,
-          ...(c === undefined ? {} : { cursor: c }),
-        }),
-      (p) => p.rows,
+        listStockItems(
+          ctx,
+          { entityId: E, only, limit: 50, ...(c === undefined ? {} : { cursor: c }) },
+          now,
+        ),
+      (p) => p.items,
     );
   return {
     toPick: await dispatchCount('to_pick'),
@@ -162,17 +178,13 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
     claimsSerialIdentified: await claims(CLAIM_FIGURE_STATES.claimsSerialIdentified),
     claimsReplacementIssued: await claims(CLAIM_FIGURE_STATES.claimsReplacementIssued),
     supplierClaims: await claims(CLAIM_FIGURE_STATES.supplierClaims),
-    belowReorder: await report({ belowReorder: true }),
-    noMovement: await countPages(
+    belowReorder: await countPages(
       (c) =>
-        readStockAgeing(
-          ctx,
-          { entityId: E, noMovement: true, limit: 100, ...(c === undefined ? {} : { cursor: c }) },
-          now,
-        ),
-      (p) => p.rows,
+        listRunningLow(ctx, { entityId: E, limit: 50, ...(c === undefined ? {} : { cursor: c }) }),
+      (p) => p.items,
     ),
-    inQuarantine: await report({ binKind: 'quarantine' }),
+    noMovement: await stock('no_movement'),
+    inQuarantine: await stock('in_quarantine'),
   };
 }
 
@@ -386,16 +398,35 @@ describe('the stock reports', () => {
       readMovements(c, { entityId: E, ...thisMonth }),
     );
     expect(reasons.withValues).toBe(true);
-    const ageing = await asPrincipal({ ...exec, entityIds: [E] }, (c) =>
-      readStockAgeing(c, { entityId: E, limit: 100 }),
+    // Both lists are read on to the fixture's own row: the longest without movement comes first and
+    // the suppliers are by name, so other suites' and earlier runs' rows may fill the first page.
+    const pump = await findRow(
+      (cursor) =>
+        asPrincipal({ ...exec, entityIds: [E] }, (c) =>
+          readStockAgeing(c, {
+            entityId: E,
+            limit: 100,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        ),
+      (page) => page.rows,
+      (r) => r.itemId === d.pump,
     );
-    const pump = ageing.rows.find((r) => r.itemId === d.pump);
     expect(pump).toMatchObject({ onHand: '2.000', hubCodes: [`IH${d.tag}`], noMovement: false });
     expect(pump !== undefined && 'value' in pump ? pump.value : undefined).toBe('36000.00');
-    const vendors = await asPrincipal(manager, (c) =>
-      readPurchaseOrderReport(c, { entityId: E, ...thisMonth, limit: 100 }),
+    const row = await findRow(
+      (cursor) =>
+        asPrincipal(manager, (c) =>
+          readPurchaseOrderReport(c, {
+            entityId: E,
+            ...thisMonth,
+            limit: 100,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        ),
+      (page) => [...page.rows],
+      (r) => 'vendorId' in r && r.vendorId === d.vendor,
     );
-    const row = vendors.rows.find((r) => 'vendorId' in r && r.vendorId === d.vendor);
     expect(row).toMatchObject({
       orders: 1,
       lines: 1,

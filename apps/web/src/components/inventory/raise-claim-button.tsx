@@ -4,7 +4,7 @@ import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { warrantyClaimHref } from '../../screens/warranty';
+import { warrantyClaimHref } from '../../screens/warranty-claim-href';
 import { AskedForm } from './asked-form';
 import type { RaiseClaimOn } from './raise-claim-dialog';
 

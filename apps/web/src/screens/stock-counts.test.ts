@@ -148,6 +148,7 @@ const reviewed = (over: Partial<StockCountReviewLineDto>): StockCountReviewLineD
   counted: '40.000',
   recountOpen: false,
   variance: '0.000',
+  foundFrom: null,
   value: null,
   postRefusal: null,
   ...over,

@@ -77,11 +77,10 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     // The replacement comes into stock first, as the store finds it.
     await page.goto('/inventory/stock?view=items');
     await (await hydrated(page.getByLabel('Item name or code'))).fill(j.sku);
-    const item = rowOf(dataGrid(page, 'Stock by item'), j.sku);
-    // The list has answered: a click while it draws again is lost.
-    await expect(page.getByText('Clear them')).toBeVisible();
-    await expect(item).toHaveCount(1);
-    await item.getByRole('link', { name: j.pump }).click();
+    // The search has answered once the item stands alone.
+    const stock = dataGrid(page, 'Stock by item');
+    await expect(stock.getByRole('link')).toHaveCount(1);
+    await rowOf(stock, j.sku).getByRole('link', { name: j.pump }).click();
     await (await hydrated(page.getByRole('button', { name: 'Adjust stock' }))).click();
     const adjust = page.getByRole('dialog', { name: `Adjust stock of ${j.pump}` });
     await adjust.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });

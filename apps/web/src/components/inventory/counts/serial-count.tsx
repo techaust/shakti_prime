@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { CameraDialog, useScannedCodes } from '../../../screens/scan/scan-field';
 import { newSerialResolver } from '../../../screens/scan/scan-state';
-import { SaveFailure } from '../../screens/failure';
+import { SaveFailure } from '../../screens/save-failure';
 import { SerialEntry } from '../serial-entry';
 import { COUNT_FORM, useSaveCount, type CountFormProps } from './use-save-count';
 
@@ -53,7 +53,10 @@ export function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemove
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          save({ serialNos: codes });
+          // One scanned a moment ago may still be waiting its turn.
+          void scan.all().then((all) => {
+            if (all !== undefined) save({ serialNos: all });
+          });
         }}
       >
         <p className="text-text-muted">{t('serialsSoFar', { count: codes.length })}</p>

@@ -148,47 +148,24 @@ type QueryCall = Parameters<typeof executeQuery>;
 
 type NamedRead<T> = (who: QueryCall[0], within: QueryCall[1]) => Promise<T>;
 
-function readWithin<T>(
-  name: string,
-  rawInput: unknown,
-  run: NamedRead<T>,
-  caller: (entityId: number | undefined) => Promise<Principal>,
-): Promise<ActionResult<T>> {
-  return toResult(name, async () => {
-    const entityId = companyOf(rawInput);
-    const principal = await caller(entityId);
-    const { requestId } = await requestMeta();
-    return run(principal, {
-      requestId,
-      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
-    });
-  });
-}
-
 /**
- * Runs one read for the signed-in person, in a request narrowed to the company its input names,
- * for the lists that read one company or every company of the caller's request. The rights are
- * those of the whole request: over several companies, the ones held in each of them.
- */
-export function narrowedRead<T>(
-  name: string,
-  rawInput: unknown,
-  run: NamedRead<T>,
-): Promise<ActionResult<T>> {
-  return readWithin(name, rawInput, run, () => signedIn());
-}
-
-/**
- * `narrowedRead()` with the rights the person holds in the company the input names, as its page
- * shows them there: neither more nor less for the other companies they view beside it. One they do
- * not view, or hold no role in, is `forbidden`; an input that names none reads as `narrowedRead()`.
+ * Runs one read for the signed-in person: in the company its input names, with the rights they hold
+ * there, as its page shows them, neither more nor less for the other companies they view beside it;
+ * or, when the input names none, over every company of their request, with the rights held in each
+ * of them. A company they do not view, or hold no role in, is `forbidden`.
  */
 export function readAsHeld<T>(
   name: string,
   rawInput: unknown,
   run: NamedRead<T>,
 ): Promise<ActionResult<T>> {
-  return readWithin(name, rawInput, run, (entityId) =>
-    entityId === undefined ? signedIn() : signedInIn(entityId),
-  );
+  return toResult(name, async () => {
+    const entityId = companyOf(rawInput);
+    const principal = entityId === undefined ? await signedIn() : await signedInIn(entityId);
+    const { requestId } = await requestMeta();
+    return run(principal, {
+      requestId,
+      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
+    });
+  });
 }

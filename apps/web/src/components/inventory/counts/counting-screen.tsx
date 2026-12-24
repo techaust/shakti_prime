@@ -14,7 +14,8 @@ import {
   countReviewHref,
   type CountBin,
 } from '../../../screens/stock-counts';
-import { SaveFailure } from '../../screens/failure';
+import { partOfPiece } from '../../../screens/whole-pieces';
+import { SaveFailure } from '../../screens/save-failure';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountFailure, CountMore } from './count-tasks';
@@ -339,10 +340,11 @@ const unlisted = (bin: StockCountBinDto, item: ItemDto): Row => ({
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
+  const shelf = useTranslations('inventory.shelf');
   const { row } = props;
   const { save, fieldError, formFailure } = useSaveCount(props);
   const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
-  const [wrong, setWrong] = useState(false);
+  const [wrong, setWrong] = useState<'qty' | 'whole'>();
   return (
     <form
       id={COUNT_FORM}
@@ -351,15 +353,23 @@ function QuantityCount(props: CountFormProps) {
       onSubmit={(e: SyntheticEvent) => {
         e.preventDefault();
         const qty = countedQtyFromTyped(typed);
-        setWrong(qty === undefined);
-        if (qty !== undefined) save({ qty });
+        const problem =
+          qty === undefined ? 'qty' : partOfPiece(row.unit, Number(qty)) ? 'whole' : undefined;
+        setWrong(problem);
+        if (qty !== undefined && problem === undefined) save({ qty });
       }}
     >
       <Field
         id="count-qty"
         label={t('qty', { unit: row.unit })}
         helper={t('qtyHelper')}
-        error={wrong ? t('qtyInvalid') : fieldError('qty')}
+        error={
+          wrong === undefined
+            ? fieldError('qty')
+            : wrong === 'whole'
+              ? shelf('qtyWhole')
+              : t('qtyInvalid')
+        }
       >
         <Input
           value={typed}

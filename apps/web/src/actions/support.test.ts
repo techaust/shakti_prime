@@ -13,7 +13,7 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { narrowedRead, readAsHeld, signedInIn } = await import('./support');
+const { readAsHeld, signedInIn } = await import('./support');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -34,12 +34,12 @@ describe('signedInIn', () => {
   });
 });
 
-describe('narrowedRead', () => {
+describe('readAsHeld', () => {
   const companiesOf = async (rawInput: unknown) => {
     const run = vi.fn((_who: unknown, within: { entityIds?: readonly number[] }) =>
       Promise.resolve(within.entityIds),
     );
-    return { answer: await narrowedRead('listWork', rawInput, run), run };
+    return { answer: await readAsHeld('listWork', rawInput, run), run };
   };
 
   it('narrows the request to the company its input names, and to none when it names none', async () => {
@@ -60,9 +60,7 @@ describe('narrowedRead', () => {
     expect(nobody.answer).toMatchObject({ ok: false });
     expect(nobody.run).not.toHaveBeenCalled();
   });
-});
 
-describe('readAsHeld', () => {
   const read = (rawInput: unknown) =>
     readAsHeld('readWork', rawInput, (who, within) =>
       Promise.resolve({ who: who.id, entityIds: within.entityIds }),

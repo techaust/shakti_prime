@@ -9,7 +9,7 @@ import { createContext, use, useRef, useState, type ReactNode, type RefObject } 
 import { rejectWarrantyClaim } from '../../actions/warranty';
 import type { ClaimAct } from '../../screens/warranty';
 import { useKeptPlace } from '../dispatch/use-kept-place';
-import { FailureWords } from '../screens/failure';
+import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 import { AskedForm } from './asked-form';
 import { useInBrowser } from './use-in-browser';

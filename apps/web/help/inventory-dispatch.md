@@ -18,5 +18,6 @@ The goods to pick and send, on the road and delivered.
 - Each item you save stays picked, so you can stop and go on later.
 - A consignment that needs an e-way bill leaves only with a valid one for its vehicle.
 - The file of the package labels is deleted 30 days after it is printed, because it names the customer. While the dispatch is ready to leave or on the road, print the labels again to get a new one.
+- When a dispatch says that Accounts sees to it, something has to be settled there first. Send off shows once it is.
 - On the road, a dispatch whose e-way bill runs out stands first. Ask Accounts to extend it.
 - The customer's warranty starts on the day the arrival is recorded.

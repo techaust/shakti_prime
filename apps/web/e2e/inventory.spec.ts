@@ -9,6 +9,7 @@ import {
   projectName,
   rowOf,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -78,6 +79,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     ).toContainText('Found (gain)');
 
     // Two metres from the first bin to the second: the newest movement of this project's item.
+    await savedMessagesGone(page);
     await chooseMore(page, `More about ${item.name}`, 'Move between bins');
     const move = page.getByRole('dialog', { name: `Move ${item.name} between bins` });
     await move.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
@@ -100,6 +102,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(moved).toContainText(`${STOCK_JOURNEY.hub.name}, bin ${toBin}`);
 
     // Made in error: reversed from its row, with a note of this run.
+    await savedMessagesGone(page);
     await moved.getByRole('button', { name: /^Reverse: / }).click();
     const reverse = page.getByRole('dialog', { name: 'Reverse this movement' });
     await snap(page, 'stock-reverse-dialog', { element: reverse });
@@ -118,6 +121,67 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
       .filter({ hasText: 'Moved between bins' })
       .first();
     await expect(undone).toContainText('Undone by a reversal');
+  });
+
+  test('an answer lost on its way back is no second movement when it is sent again', async ({
+    page,
+  }) => {
+    const item = STOCK_JOURNEY.items[projectName()];
+    const [bin] = STOCK_JOURNEY.bins;
+    const note = `Found under the bench, walk R${String(Date.now()).slice(-8)}`;
+    await openItem(page, item);
+    await (await hydrated(page.getByRole('button', { name: 'Adjust stock' }))).click();
+    const adjust = page.getByRole('dialog', { name: `Adjust stock of ${item.name}` });
+    await adjust.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await adjust.getByLabel('Bin', { exact: true }).selectOption({ label: `${bin} (Storage)` });
+    await adjust.getByLabel('Change').selectOption({ label: 'Found (add stock)' });
+    await adjust.getByLabel('Quantity').fill('1.5');
+    await adjust.getByLabel('Reason').fill(note);
+
+    // The server saves it, and the connection goes before its answer is here.
+    let saved = 0;
+    await page.route('**/inventory/stock/**', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const answer = await route.fetch();
+      expect(answer.ok()).toBe(true);
+      saved += 1;
+      return route.abort('connectionreset');
+    });
+    const save = adjust.getByRole('button', { name: 'Save adjustment' });
+    await save.click();
+    await expect(adjust.getByRole('alert')).toContainText('Nothing is saved twice.');
+    expect(saved).toBe(1);
+    await expectNoAxeViolations(page);
+    await page.unroute('**/inventory/stock/**');
+    await save.click();
+    await expect(page.getByText('Stock adjusted.')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Show all movements' }).click();
+    const movements = dataGrid(page, 'Stock movements, newest first');
+    const written = movements
+      .locator('tbody tr')
+      .or(movements.getByRole('listitem'))
+      .filter({ hasText: note });
+    await expect(written).toHaveCount(1);
+    await expect(written).toContainText('1.5');
+  });
+
+  test('goes back to the list as it was, with its search, tab and filter', async ({ page }) => {
+    const item = STOCK_JOURNEY.items[projectName()];
+    const list = `/inventory/stock?view=items&company=1&category=cable&q=${item.sku}`;
+    await page.goto(list);
+    const back = page.locator('main').getByRole('link', { name: 'Stock', exact: true });
+    await rowOf(dataGrid(page, 'Stock by item'), item.sku)
+      .getByRole('link', { name: item.name })
+      .click();
+    await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible();
+    await expect(back.first()).toHaveAttribute('href', list);
+    await back.first().click();
+    await expect(page.getByLabel('Item name or code')).toHaveValue(item.sku);
+    // The other tabs of Stock keep the company.
+    await expect(
+      page.getByRole('link', { name: 'Hubs and bins', exact: true }).first(),
+    ).toHaveAttribute('href', '/inventory/hubs?company=1');
   });
 
   test('sets a reorder level, and is asked before it is removed', async ({ page }) => {

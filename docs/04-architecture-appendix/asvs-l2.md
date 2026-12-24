@@ -214,7 +214,7 @@
 | 8.1.4 | Abnormal request numbers detected | not met | SR1-L4: caps on sign-in, the field app, ingest, the connector and Realtime only; no per-person view of request volume |
 | 8.2.1 | Anti-caching headers | met | as 8.1.1 |
 | 8.2.2 | No sensitive data in browser storage | met | none in `localStorage`; one inbound caller's number waits in `sessionStorage` until the new-lead form reads and removes it (`apps/web/src/calls/new-lead-phone.ts:16`) |
-| 8.2.3 | Client storage cleared at sign-out | met | the website keeps none; the field app deletes the earlier person's records before another person's first sync (`docs/07-security.md` §2, Mobile) |
+| 8.2.3 | Client storage cleared at sign-out | met | the website keeps none; the field app deletes the records pulled from the office at every sign-out, and keeps only the person's own work the office has not seen, a form not saved for 30 days at most (`docs/07-security.md` §2, Mobile) |
 | 8.3.1 | Sensitive data in bodies or headers, not addresses | not met | SR1-L2: the Exotel inbound secret is a path segment (`webhooks/exotel/incoming/[secret]`), and the set-password link carries its token in the address |
 | 8.3.2 | People can export or remove their data | not met | SR1-M5: DP1 (in flight) builds the rights requests |
 | 8.3.3 | Clear language about collection and consent | not met | SR1-M5: consent is recorded (`crm.consent.*`); the privacy notice with the grievance contact is DP1's |
@@ -239,7 +239,7 @@
 | # | Requirement | Verdict | Evidence |
 |---|---|---|---|
 | 10.2.1 | No unauthorised phone-home or data collection | met | Sentry's telemetry off (`next.config.ts`); outbound calls only through the provider wrappers (`apps/web/src/integrations`) |
-| 10.2.2 | No unneeded access to privacy features | met | `Permissions-Policy` denies camera, microphone, location and payment on the website; the field app asks only for what its screens use |
+| 10.2.2 | No unneeded access to privacy features | met | `Permissions-Policy` denies location and payment on the website, and gives the camera (serial numbers) and the microphone (Talk to Shakti) to its own pages alone; the field app asks only for what its screens use |
 | 10.3.1 | Updates over secure, signed channels | met | the connector's signed self-updates; the field app through EAS |
 | 10.3.2 | Integrity protection; no code from untrusted sources | met | nonce-based scripts; Turnstile is the one third-party script (`csp.ts`) |
 | 10.3.3 | Protection against subdomain takeover | not met | SR1-L11: the DNS records of `shaktiprime.com` have no review on record; in the pentest's scope |
