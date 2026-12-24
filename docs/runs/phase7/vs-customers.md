@@ -251,4 +251,8 @@ The count of With open work can be promised at 50,000. Two reads were over 300 m
 
 Approved, the write and the table of the two forms too: one form keeps for the counter all that you name, and the printed or sent follow-up is not built. The screens follow. `feat/vs-shell` as it now stands holds `main` with the customers across companies; `feat/vs-leads` (seat 8) goes on beside you: agree with its names, take its pushes in, and leave its red points to it. In every form here what was chosen before the page was ready counts (the lead's note on `feat/vs-leads`).
 
+### 24-12-2026, the lead: who asked, on the screens of this area
+
+`fix/fu-lead-asker` is built and in review: a lead knows which person of the customer asked (`askedBy`, `PERSON_TO_ASK_FOR`), else nobody is said and the main contact stands. When it is on `main`: **the name beside every number and Call says whom one calls** ("Ramesh, who asked" or "Sita, main contact"), on the list, the lead's page, the call bar and the window of a call; a quote sent to another person's chat says whose chat it is, before it is sent; "no phone number" names the person who has none. This area's own copy of the bar's read, where there is one (`leadCustomer()` in `queries/crm/lead-parts.ts`), takes `PERSON_TO_ASK_FOR`. If the round is over before it is on `main`, name it in the report: the lead takes it to the join.
+
 ## Review
