@@ -76,6 +76,7 @@ export * from './dto/item';
 export * from './dto/price';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';
@@ -123,6 +124,7 @@ export * from './commands/catalogue/items';
 export * from './commands/tax/set-tax';
 export * from './commands/admin/users';
 export * from './commands/admin/roles';
+export * from './commands/admin/teams';
 // F1 field app foundation.
 export * from './commands/admin/feature-flags';
 export * from './commands/field/devices';

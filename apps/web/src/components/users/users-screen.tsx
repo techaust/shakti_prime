@@ -1,6 +1,6 @@
 'use client';
 
-import type { UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contracts';
+import type { TeamOptionsDto, UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contracts';
 import {
   Button,
   DataGrid,
@@ -25,7 +25,7 @@ import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { needsEveryCompany, userActions } from '../../screens/user-roles';
+import { needsEveryCompany, roleNeed, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -82,6 +82,7 @@ export function UsersScreen({
   companies,
   companyNames,
   roleKeys,
+  teamOptions,
   only,
   startInviting = false,
   canRevokePhones = false,
@@ -91,7 +92,9 @@ export function UsersScreen({
   companies: { id: number; name: string }[];
   companyNames: Record<number, string>;
   roleKeys: string[];
-  /** The one team member shown, when the palette's search opened them. */
+  /** The teams of the companies being viewed, and the roles that need one. */
+  teamOptions: TeamOptionsDto;
+  /** The one team member shown, when a link or the palette's search opened them. */
   only?: string | undefined;
   /** Opens the invite dialog on arrival, for the palette's "Invite a person". */
   startInviting?: boolean;
@@ -189,11 +192,13 @@ export function UsersScreen({
         ) : (
           <ul className="flex flex-col gap-0.5">
             {u.entityRoles.map((r) => (
-              <li key={r.entityId}>
-                {t('roleIn', {
-                  company: companyNames[r.entityId] ?? '',
-                  role: roles(r.roleKey),
-                })}
+              <li key={r.entityId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <RoleInCompany
+                  company={companyNames[r.entityId] ?? ''}
+                  role={roles(r.roleKey)}
+                  team={teamOptions.teams.find((team) => team.id === r.teamId)?.name}
+                  needsTeam={r.teamId === null && roleNeed(r.roleKey, teamOptions) !== undefined}
+                />
               </li>
             ))}
           </ul>
@@ -301,6 +306,7 @@ export function UsersScreen({
               <InviteForm
                 companies={companies}
                 roleKeys={roleKeys}
+                teamOptions={teamOptions}
                 onCancel={close}
                 onDone={(user) => {
                   setRows((all) => [user, ...all.filter((u) => u.id !== user.id)]);
@@ -313,6 +319,7 @@ export function UsersScreen({
                 user={dialog.user}
                 companies={companies}
                 roleKeys={roleKeys}
+                teamOptions={teamOptions}
                 onCancel={close}
                 onDone={(user) => {
                   replace(user);
@@ -400,6 +407,31 @@ export function UsersScreen({
         ) : null}
       </Sheet>
     </div>
+  );
+}
+
+/** A role in a company with its team; No team only where the role loses something without one. */
+function RoleInCompany({
+  company,
+  role,
+  team,
+  needsTeam,
+}: {
+  company: string;
+  role: string;
+  team: string | undefined;
+  needsTeam: boolean;
+}) {
+  const t = useTranslations('users');
+  return (
+    <>
+      <span>
+        {team === undefined
+          ? t('roleIn', { company, role })
+          : t('roleInTeam', { company, role, team })}
+      </span>
+      {needsTeam ? <StatusBadge tone="warning">{t('rolesField.noTeam')}</StatusBadge> : null}
+    </>
   );
 }
 

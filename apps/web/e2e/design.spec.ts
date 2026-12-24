@@ -814,3 +814,114 @@ test('the further parts hold on every phone, with large text too', async ({ page
   await panel.getByRole('button', { name: 'All replies' }).press('Enter');
   await holdsOnEveryPhone(page);
 });
+
+/** Whether what holds the focus is in sight: neither its top nor its foot is under another part. */
+const focusInSight = (page: Page) =>
+  page.evaluate(() => {
+    const held = document.activeElement;
+    if (held === null) return false;
+    const at = held.getBoundingClientRect();
+    const middle = at.left + at.width / 2;
+    return [at.top + 2, at.bottom - 2].every((y) => {
+      const top = document.elementFromPoint(middle, y);
+      return top !== null && (held.contains(top) || top.contains(held));
+    });
+  });
+
+test.describe('the page of a form', () => {
+  const count = (page: Page) => page.getByRole('status').filter({ visible: true });
+
+  test('keeps Save in sight and counts what is not saved', async ({ page }) => {
+    await page.goto('/design?view=form');
+    const name = await hydrated(page.getByLabel('Name of the hub'));
+    const phone = page.getByLabel('Phone number of the hub');
+    const save = page.getByRole('button', { name: 'Save changes' });
+    const undo = page.getByRole('button', { name: 'Undo changes' });
+    await expect(page.getByText('Open today')).toBeVisible();
+    await expect(page.getByText(/not saved$/).filter({ visible: true })).toHaveCount(0);
+    await expect(save).toBeDisabled();
+    await snap(page, 'design-form');
+
+    const before = await name.boundingBox();
+    await name.fill('Bikaner hub');
+    await expect(count(page).getByText('1 change not saved')).toBeVisible();
+    // The box being typed in stays where it is.
+    expect(await name.boundingBox()).toEqual(before);
+    await phone.fill('98290 00000');
+    await expect(count(page).getByText('2 changes not saved')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // At the end of the form the count and the buttons are still there.
+    await page.getByLabel('Closes at').last().scrollIntoViewIfNeeded();
+    await expect(count(page).getByText('2 changes not saved')).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(undo).toBeInViewport({ ratio: 1 });
+    // On a phone they stand together in the bar at the foot, above the bar of screens.
+    if (projectName() === 'phone') {
+      const bar = await page.locator('[data-action-bar]').boundingBox();
+      const screens = await page.getByRole('navigation', { name: 'Main screens' }).boundingBox();
+      if (bar === null || screens === null) throw new Error('a bar is not drawn');
+      expect(bar.y).toBeGreaterThan(480);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(screens.y + 1);
+      await expect(page.locator('[data-action-bar]').getByRole('status')).toBeVisible();
+    }
+
+    // Typed back as it was, a box counts no more.
+    await phone.fill('');
+    await expect(count(page).getByText('1 change not saved')).toBeVisible();
+    await undo.click();
+    await expect(name).toHaveValue('Central hub');
+    await expect(page.getByText(/not saved$/).filter({ visible: true })).toHaveCount(0);
+
+    await name.fill('Bikaner hub');
+    await save.click();
+    await expect(page.getByText(/not saved$/).filter({ visible: true })).toHaveCount(0);
+    await expect(name).toHaveValue('Bikaner hub');
+  });
+
+  test('is asked about before it is left', async ({ page }) => {
+    await page.goto('/design?view=form');
+    const name = await hydrated(page.getByLabel('Name of the hub'));
+    await name.fill('Bikaner hub');
+    await page.getByRole('link', { name: 'Colours, sizes and controls' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(name).toHaveValue('Bikaner hub');
+    await page.getByRole('link', { name: 'Colours, sizes and controls' }).click();
+    await question.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(page).toHaveURL(/\/design$/);
+  });
+
+  test('hides no box behind its header or its bar, however long the title is', async ({ page }) => {
+    test.slow();
+    await page.goto('/design?view=form');
+    const first = await hydrated(page.getByLabel('Name of the hub'));
+    const last = page.getByLabel('Closes at').last();
+    for (const title of [
+      undefined,
+      'Opening hours of a hub that opens early in the season, breaks at noon and closes late. '.repeat(
+        3,
+      ),
+    ]) {
+      if (title !== undefined) {
+        await page.getByRole('heading', { level: 1 }).evaluate((heading, words) => {
+          heading.textContent = words;
+        }, title);
+      }
+      for (const [start, key] of [
+        [last, 'Shift+Tab'],
+        [first, 'Tab'],
+      ] as const) {
+        await start.focus();
+        const hidden: string[] = [];
+        for (let i = 1; i < 30; i += 1) {
+          await page.keyboard.press(key);
+          const box = await page.evaluate(() => document.activeElement?.id ?? '');
+          expect(box).toMatch(/^form-/);
+          if (!(await focusInSight(page))) hidden.push(`${key} ${box}`);
+        }
+        expect(hidden).toEqual([]);
+      }
+    }
+  });
+});
