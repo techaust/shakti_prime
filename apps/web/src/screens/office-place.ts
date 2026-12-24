@@ -80,3 +80,8 @@ export function readPlace(typed: string): ReadPlace {
 export function placeText({ lat, lng }: PlaceNumbers): string {
   return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 }
+
+/** The place on a map outside the product: the two numbers go with it, and nothing else. */
+export function placeOnMap({ lat, lng }: PlaceNumbers): string {
+  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}

@@ -36,3 +36,10 @@ export function holidayOrder(
     earlier: sorted.filter((h) => h.date < today),
   };
 }
+
+/** `?year=2027`, a year the list can be read for; undefined for none and for anything else. */
+export function yearParam(value: string | string[] | undefined): number | undefined {
+  if (typeof value !== 'string' || !/^\d{4}$/.test(value)) return undefined;
+  const year = Number(value);
+  return year >= 2000 && year <= 2100 ? year : undefined;
+}

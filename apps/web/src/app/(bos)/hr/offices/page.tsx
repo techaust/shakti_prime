@@ -1,14 +1,13 @@
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
 import { listAttendanceSites } from '../../../../actions/attendance';
-import { OfficesScreen } from '../../../../components/hr/offices-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { OfficesScreen, OfficeTabs } from '../../../../components/hr/offices-screen';
+import { ReadFailed } from '../../../../components/screens/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
+import { screenAccess, screenTitle } from '../../../../screens/access';
+import { settingCompany } from '../../../../screens/setting-company';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -29,29 +28,30 @@ export default async function OfficesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('hr-offices'));
-  const query = await searchParams;
-  const asked = companyParam(query.company);
-  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
-  if (entityId === undefined) notFound();
+  const screen = await screenAccess(navRequires('hr-offices'));
+  const { company, companies } = settingCompany(screen, (await searchParams).company);
   const t = await getTranslations('hr.attendance.offices');
-  const sites = await listAttendanceSites({ entityId });
-  const names = companyNames(access);
+  const sites = await listAttendanceSites({ entityId: company.id });
+  const failure = firstFailure(sites);
+  if (!sites.ok || failure !== undefined) {
+    return (
+      <Page
+        title={t('title')}
+        description={t('intro')}
+        width="detail"
+        tabs={<OfficeTabs companies={companies} current={company.id} />}
+      >
+        {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
+      </Page>
+    );
+  }
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {sites.ok ? (
-        <OfficesScreen
-          entityId={entityId}
-          companies={Object.fromEntries(
-            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
-          )}
-          sites={sites.data.sites}
-          defaultRadius={WORKSHOP_DEFAULTS.attendance.geofenceMetres}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(sites)} />
-      )}
-    </Page>
+    <OfficesScreen
+      key={company.id}
+      company={company}
+      companies={companies}
+      sites={sites.data.sites}
+      defaultRadius={WORKSHOP_DEFAULTS.attendance.geofenceMetres}
+    />
   );
 }

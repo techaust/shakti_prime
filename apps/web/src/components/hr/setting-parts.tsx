@@ -5,15 +5,25 @@ import { FailedState } from '@shakti/ui/failed-state';
 import { FilterToggle } from '@shakti/ui/filter-toggle';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { NoticeBand } from '@shakti/ui/notice-band';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { FormSkeleton } from '@shakti/ui/skeletons';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import Link from 'next/link';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import type { SettingCompany } from '../../screens/setting-company';
 import { Page } from '../shell/page';
 import type { CompanyOption } from './hr-text';
 import { morePlace } from './setting-lists';
@@ -54,6 +64,7 @@ export function RowActions({
   items,
   place,
   places,
+  linkAs,
 }: {
   name: string;
   label: string;
@@ -64,6 +75,8 @@ export function RowActions({
   /** Files both buttons, so that the focus comes back to the one that was pressed. */
   place: string;
   places: FocusTargets<string>;
+  /** The link of an item that opens a page. */
+  linkAs?: ComponentProps<typeof MoreMenu>['linkAs'];
 }) {
   const common = useTranslations('common');
   return (
@@ -76,8 +89,40 @@ export function RowActions({
         label={common('rowActions', { name })}
         failed={common('openFailed')}
         items={items}
+        {...(linkAs === undefined ? {} : { linkAs })}
       />
     </span>
+  );
+}
+
+/** A link to a place on the map, in a window of its own that is not told where it came from. */
+export function MapLink(props: ComponentProps<'a'>) {
+  return <a {...props} target="_blank" rel="noopener noreferrer" />;
+}
+
+/**
+ * The companies of a setting that belongs to one company, as the page's tabs: the address holds
+ * the company, so Back and a shared link keep it. A person who views one company sees none.
+ */
+export function CompanyTabs({
+  companies,
+  current,
+  hrefOf,
+}: {
+  companies: readonly SettingCompany[];
+  current: number;
+  hrefOf: (company: number) => Route;
+}) {
+  const t = useTranslations('hr.settings');
+  if (companies.length < 2) return null;
+  return (
+    <PageTabs label={t('companies')}>
+      {companies.map(({ id, name }) => (
+        <PageTab key={id} current={id === current} asChild>
+          <Link href={hrefOf(id)}>{name}</Link>
+        </PageTab>
+      ))}
+    </PageTabs>
   );
 }
 

@@ -1,6 +1,6 @@
 import type { HolidayDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { holidayOrder } from './holidays';
+import { holidayOrder, yearParam } from './holidays';
 
 // HR › Holidays (docs/03-roadmap-appendix/phase5.md §5). The days and names are test values.
 
@@ -86,5 +86,19 @@ describe('holidayOrder', () => {
     const given = [december, january];
     holidayOrder(given, 2026, noon('2026-06-01'));
     expect(given).toEqual([december, january]);
+  });
+});
+
+describe('the year in the address', () => {
+  it('is a year the list can be read for', () => {
+    expect(yearParam('2027')).toBe(2027);
+    expect(yearParam('2000')).toBe(2000);
+    expect(yearParam('2100')).toBe(2100);
+  });
+
+  it('is nothing for no year, several or anything else', () => {
+    for (const value of [undefined, ['2026', '2027'], '', '27', '1999', '2101', '2027x', '-2027']) {
+      expect(yearParam(value)).toBeUndefined();
+    }
   });
 });

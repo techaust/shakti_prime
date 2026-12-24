@@ -99,11 +99,15 @@ export const morePlace = (place: string) => `${place} more`;
  */
 export function useRowQuestion(places: FocusTargets<string>, main: RefObject<HTMLElement | null>) {
   const [id, setId] = useState<string>();
+  const [opening, setOpening] = useState(0);
   const after = useRef<string | undefined>(undefined);
   return {
     id,
+    /** The command's form: each opening starts with no word of the last refusal. */
+    opening: String(opening),
     ask: (row: string) => {
       after.current = morePlace(row);
+      setOpening((n) => n + 1);
       setId(row);
     },
     close: () => {

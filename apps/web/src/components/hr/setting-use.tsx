@@ -40,7 +40,7 @@ export function useChangeOfUse<T extends { name: string }>({
   const t = useTranslations('hr.settings');
   const common = useTranslations('common');
   const question = useRowQuestion(places, main);
-  const command = useCommand(action, question.id);
+  const command = useCommand(action, question.opening);
   const words = useErrorWords(command.failure?.error);
 
   function change(row: T, archived: boolean, shown: readonly T[]) {
