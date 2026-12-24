@@ -1,4 +1,4 @@
-import { mkdtempSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NamedCopy } from './copy';
@@ -18,6 +18,21 @@ const REGION = 'ap-south-1';
 
 type RunAws = (args: string[]) => Promise<unknown>;
 
+const PREFIX = 'shakti-copy-';
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** Takes away the file of a run that was cut off before it could: one file in a folder of its own. */
+function clearEarlier(temporary: string): void {
+  for (const name of readdirSync(temporary).filter((each) => each.startsWith(PREFIX))) {
+    try {
+      rmSync(join(temporary, name, 'copy.dump'), { force: true });
+      rmdirSync(join(temporary, name));
+    } catch {
+      // Another person's on a shared computer: not this one's to read or remove.
+    }
+  }
+}
+
 /**
  * The backup bucket, read with the AWS command line as the person is signed in to it. The copy is
  * downloaded into a folder only this person reads, and removed once it was checked. Only AWS's
@@ -26,12 +41,20 @@ type RunAws = (args: string[]) => Promise<unknown>;
 export function bucketCopies(aws: RunAws = awsAnswer, temporary = tmpdir()): CopyStore {
   return {
     async open(copy) {
-      const folder = mkdtempSync(join(temporary, 'copy-'));
+      clearEarlier(temporary);
+      const folder = mkdtempSync(join(temporary, PREFIX));
       const file = join(folder, 'copy.dump');
       const done = () => {
+        for (const signal of SIGNALS) process.removeListener(signal, stop);
         rmSync(file, { force: true });
         rmdirSync(folder);
       };
+      // The file holds the whole database: it does not outlive this program.
+      const stop = () => {
+        done();
+        process.exit(130);
+      };
+      for (const signal of SIGNALS) process.once(signal, stop);
       try {
         await aws([
           's3api',

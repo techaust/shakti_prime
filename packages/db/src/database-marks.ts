@@ -8,7 +8,7 @@ import { APP_SCHEMAS } from './app-schemas';
  *
  * The pre-launch mark is the comment on the database itself. The owner sets it in the SQL editor on
  * the first day, and only a database that carries it takes made-up data or may be emptied. No copy
- * holds it, since `pg_dump` of schemas leaves the database's comment out. Nothing in this
+ * puts it back: the archive carries it, but only `pg_restore --create` writes it, which no step here uses. Nothing in this
  * repository writes it, which a test in `tests/security` reads every file for.
  */
 export const PRE_LAUNCH_MARK = 'shakti pre-launch: made-up data only';

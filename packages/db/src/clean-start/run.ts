@@ -13,9 +13,9 @@ import {
   lockTables,
   noteStartedFresh,
   noteUnderWay,
-  recordsIn,
   setLogins,
   working,
+  workIn,
   type DatabaseCount,
 } from './database';
 import type { FilesStore } from './files-store';
@@ -88,6 +88,17 @@ export function sayWayBack(terminal: Terminal, key: string, now: Date): void {
   );
 }
 
+const few = (names: readonly string[]) =>
+  `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${String(names.length - 5)} more` : ''}`;
+
+export async function noWork(
+  tx: postgres.ISql,
+  code: 'records-came-back' | 'records-left',
+): Promise<void> {
+  const work = await workIn(tx);
+  if (work.length > 0) refuse(code, few(work));
+}
+
 async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
   const typed = await terminal.ask(`${first === '' ? '' : `${first}\n`}To go on, type: ${words}`);
   if (typed.trim() !== words) refuse('not-agreed');
@@ -120,11 +131,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       const { files: left, more } = await files.left();
       if (left === 0) return;
       terminal.say(`Files in the store: ${String(left)}${more ? ' or more' : ''}.`);
-      await agree(
-        terminal,
-        'the files are gone',
-        'Empty the bucket shakti-prime-production-files in the S3 console now, with every earlier version. The bucket shakti-prime-production-backups beside it holds the way back: leave it alone.',
-      );
+      await agree(terminal, 'the files are gone', files.empty);
     }
     const { files: left } = await files.left();
     if (left > 0) refuse('files-left', `at least ${String(left)}`);
@@ -138,14 +145,14 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       await assertNoStrangers(tx, loginRoles);
       const now = await clockIn(tx);
       if (copy === undefined) {
-        if ((await recordsIn(tx)) > 0) refuse('records-came-back');
+        await noWork(tx, 'records-came-back');
       } else {
         assertWithinTheHour(copy.startedAt, now);
         await assertCopied(tx, copy.contents);
       }
       await setLogins(tx, loginRoles, false);
       await working(() => work.empty(tx));
-      if ((await recordsIn(tx)) > 0) refuse('records-left');
+      await noWork(tx, 'records-left');
       // Read last, so that a mark set while this worked still stops it.
       await assertPhase(tx, copy === undefined ? 'again' : 'first');
       await noteUnderWay(tx, now, copy);
@@ -176,15 +183,16 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
 
   const firstDay = async (tx: postgres.TransactionSql) => {
     await assertPhase(tx, 'again');
-    const problems = await working(() => work.problems(tx));
-    if ((await recordsIn(tx)) > 0) problems.push('it holds records already');
+    const problems = await working(() => tools.work.problems(tx));
+    const work = await workIn(tx);
+    if (work.length > 0) problems.push(`it holds records already: ${few(work)}`);
     if (problems.length > 0) refuse('not-first-day', problems.join('; '));
   };
 
   const secondTime = async (copy: string) => {
     terminal.say(`An earlier clean start was stopped in the middle. Its copy is ${copy}.`);
     sayWayBack(terminal, copy, await database.now());
-    if ((await database.transaction(recordsIn)) > 0) refuse('records-came-back');
+    await database.transaction((tx) => noWork(tx, 'records-came-back'));
     await agree(terminal, 'finish the clean start');
     await siteShut();
     await empty(undefined);
@@ -203,8 +211,11 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     terminal.say("The database is emptied, and the app's logins are barred.");
     await database.signOut(loginRoles);
     terminal.say("The app's logins are signed out.");
+    // These two work on connections of their own: only while this run still holds its session.
+    await database.now();
     await working(() => work.migrate());
     terminal.say('The tables are made again.');
+    await database.now();
     await working(() => work.seed());
     terminal.say('The companies, roles and lists are in place again.');
 
@@ -219,6 +230,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       await clearNote(tx);
       await noteStartedFresh(tx);
       await setLogins(tx, loginRoles, true);
+      standing = 'ending';
     });
     terminal.say('The clean start is done, and its mark is gone: it can never run here again.');
     terminal.say('The site is still shut: open it only once the steps that follow are done.');
@@ -226,7 +238,9 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     if (error instanceof CleanStartRefused) {
       // That refusal is read from the note of a run that is still open.
       const early = error.code === 'live-too-early' && standing === 'untouched';
-      throw error.at(early ? 'earlier-run' : standing);
+      // The note was there when this run emptied the database: only another run's end takes it off.
+      const ended = standing === 'emptied' && ['live', 'no-mark'].includes(error.code);
+      throw error.at(early ? 'earlier-run' : ended ? 'ended' : standing);
     }
     throw new CleanStartRefused('work-failed', undefined, standing, { cause: error });
   } finally {

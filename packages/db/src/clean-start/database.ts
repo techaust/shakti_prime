@@ -138,17 +138,35 @@ export async function assertCopied(
   refuse('written-since-copy', `in ${differing.slice(0, 5).join(', ')}${more}`);
 }
 
-/** The customers, leads, orders, payments, files and people there are; a missing table holds none. */
-export async function recordsIn(tx: postgres.ISql): Promise<number> {
-  const tables = new Set((await tablesIn(tx)).map((t) => t.plain));
-  let records = 0;
-  for (const [, table] of KINDS) {
-    if (!tables.has(`public.${table}`)) continue;
-    const [row] = await tx<{ n: number }[]>`
-      select count(*)::int as n from ${tx(`public.${table}`)}`;
-    records += row?.n ?? 0;
-  }
-  return records;
+/** Tables that hold rows on a database's first day: what the migrations and the seed write. */
+export const FIRST_DAY_TABLES: ReadonlySet<string> = new Set([
+  'app.stock_reason_grants',
+  'app.stock_reason_moves',
+  'drizzle.__drizzle_migrations',
+  'public.call_dispositions',
+  'public.document_requirements',
+  'public.entities',
+  'public.lead_sources',
+  'public.permissions',
+  'public.pipeline_stages',
+  'public.pipelines',
+  'public.price_tiers',
+  'public.principals',
+  'public.retention_runs',
+  'public.role_permissions',
+  'public.roles',
+]);
+
+/** The tables with a row in them that no first day has: somebody's work, whatever it is. */
+export async function workIn(tx: postgres.ISql): Promise<string[]> {
+  const tables = (await tablesIn(tx)).filter((t) => t.leaf && !FIRST_DAY_TABLES.has(t.plain));
+  if (tables.length === 0) return [];
+  const rows = await tx.unsafe<{ plain: string; held: boolean }[]>(
+    tables
+      .map((t) => `select ${literal(t.plain)} as plain, exists (select 1 from ${t.name}) as held`)
+      .join(' union all '),
+  );
+  return rows.filter((r) => r.held).map((r) => r.plain);
 }
 
 /** One name for this folder's migrations, for the note a run leaves. */
@@ -156,7 +174,8 @@ const migrationsName = () => createHash('sha256').update(migrationHashes().join(
 
 /**
  * Refuses unless the database has exactly this folder's migrations, each as it is here: it is made
- * again from them, and must be the release that production runs. An emptied one names them in its note.
+ * again from them, and must be the release that production runs. An emptied one names them in its
+ * note, which decides there: a migration that failed leaves the table of them behind, and empty.
  */
 export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
   const phase = await phaseIn(tx);
@@ -171,7 +190,7 @@ export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
   const here = new Set(migrationHashes());
   const there = new Set(applied.map((row) => row.hash));
   const more = [...there].filter((hash) => !here.has(hash)).length;
-  const fewer = [...here].filter((hash) => !there.has(hash)).length;
+  const fewer = phase.kind === 'again' ? 0 : [...here].filter((hash) => !there.has(hash)).length;
   if (more + fewer > 0) {
     refuse('other-migrations', `${String(more)} only there, ${String(fewer)} only here`);
   }

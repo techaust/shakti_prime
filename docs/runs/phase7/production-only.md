@@ -418,7 +418,7 @@ A change to a workflow is in commits of its own, for the owner's `checks-ok`. No
 
 **Stopped in the middle.** Before 10 is committed nothing has changed. After it the app's logins cannot sign in, so the site stays shut even if somebody opens it, and only 13 gives them back. A second run reads the note, asks for the project, checks the marks, the lock and the site, and goes on from 10. It asks for no new copy (of an empty database it would be worth nothing) but **it refuses if the database holds one customer, lead, order, payment, file or person again**: somebody put a copy back, and a run that skips the copy must never remove records.
 
-**Where it keeps this.** In the database's own comment, the place of the mark: it survives the emptying, changes in the same transaction as the emptying, is in no copy (`pg_dump` of schemas leaves it out), and leaves nothing behind.
+**Where it keeps this.** In the database's own comment, the place of the mark: it survives the emptying, changes in the same transaction as the emptying, comes back with no copy (the archive carries it, but only `pg_restore --create` writes it, and no document may use that), and leaves nothing behind.
 
 **The mark of go-live** has a place of its own, the comment on the schema `public`, so the wrong mark set by hand on a live database does not take it away. A copy carries it, so a live database put back stays live. Any words there but PostgreSQL's own count as a mark of go-live.
 

@@ -140,6 +140,27 @@ describe('stopped after it', () => {
     expect((await bench.state()).rows).toBe(1);
   });
 
+  it('is ended after a migration that failed, whose empty table the migrator leaves behind', async () => {
+    const migrate = bench.tools.work.migrate;
+    bench.tools.work.migrate = async () => {
+      await bench.admin.unsafe(`create schema drizzle;
+        create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`);
+      throw new Error('a migration failed');
+    };
+    expect((await refused()).code).toBe('work-failed');
+    bench.tools.work.migrate = migrate;
+    await cleanStart(bench.tools);
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+  });
+
+  it('refuses the second run for any work at all, in a table that is not shown by name', async () => {
+    await runAndKill('seed');
+    await bench.admin`insert into stock_movements values (9, 1, 'x')`;
+    const error = await refused();
+    expect(error.code).toBe('records-came-back');
+    expect(error.message).toContain('public.stock_movements');
+  });
+
   it('refuses the second run when a record or the site comes back while its question stands', async () => {
     await runAndKill('seed');
     const answer = bench.hooks.answer;
@@ -202,15 +223,20 @@ describe('the end of the run', () => {
   it('stays shut while a file is left, asks three times, and a second run ends it', async () => {
     const answer = bench.hooks.answer;
     let asked = 0;
+    const asks: string[] = [];
     bench.hooks.answer = (question) => {
       if (!question.includes('files are gone')) return answer?.(question) ?? '';
       asked += 1;
+      asks.push(question);
       return agree(question);
     };
     const error = await refused();
     expect(error.code).toBe('files-left');
     expect(error.message).toContain('The database is emptied, and the site must stay shut');
     expect(asked).toBe(3);
+    // A rehearsal names its own folder, never the group's bucket.
+    expect(`${asks.join()}${error.message}`).toContain(bench.spec.files);
+    expect(`${asks.join()}${error.message}`).not.toMatch(/S3|shakti-prime-production/);
     expect(bench.lines.join('\n')).toContain('Files in the store: 1.');
     expect((await bench.state()).signIn).toEqual([false, false]);
     bench.hooks.answer = answer;
@@ -282,6 +308,44 @@ describe('the end of the run', () => {
       expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
     },
   );
+
+  it('goes no further once its session is lost, and says so when another run ended it', async () => {
+    const lose = async () => {
+      await bench.admin`select pg_terminate_backend(pid) from pg_stat_activity
+         where datname = current_database() and application_name = 'shakti-clean-start'`;
+      await new Promise((done) => setTimeout(done, 200));
+    };
+    const other = { ...bench.tools, work: { ...bench.tools.work } };
+    const migrate = bench.tools.work.migrate;
+    bench.tools.work.migrate = async () => {
+      await migrate();
+      await lose();
+      await cleanStart(other);
+    };
+    const error = await refused();
+    expect(['connection-changed', 'database-unreadable']).toContain(error.code);
+    // The other run's five steps alone, after this one's two: this one did not seed.
+    expect(bench.steps).toEqual([
+      ...['empty', 'migrate'],
+      ...['empty', 'migrate', 'seed', 'problems', 'problems'],
+    ]);
+    expect((await bench.state()).signIn).toEqual([true, true]);
+  });
+
+  it('says that nothing is left to do when another run took the note off', async () => {
+    const worked = bench.hooks.worked;
+    bench.hooks.worked = async (step) => {
+      if (step === 'seed') {
+        const database = bench.project.split('/')[1] ?? '';
+        await bench.admin.unsafe(`comment on database ${database} is null`);
+        await bench.admin.unsafe(
+          `comment on schema public is 'shakti: started fresh on 01-01-2026'`,
+        );
+      }
+      await worked?.(step);
+    };
+    expect((await refused()).message).toContain('nothing is left to do');
+  });
 
   it('changes nothing when the emptying itself fails', async () => {
     bench.tools.work.empty = async (tx) => {

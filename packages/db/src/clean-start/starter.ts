@@ -31,27 +31,28 @@ export const AUTOMATION = [
   'KUBERNETES_SERVICE_HOST',
   'npm_lifecycle_event',
   'VITEST',
-  'CLAUDECODE',
-  'CLAUDE_CODE_REMOTE',
-  'CLAUDE_CODE_SESSION_ID',
   'AI_AGENT',
   'CURSOR_AGENT',
   'CODEX_SANDBOX',
   'GEMINI_CLI',
 ] as const;
+/** An assistant sets dozens of names, and new ones with each version; all of them begin so. */
+const ASSISTANT = /^(CLAUDE|CCR_)/;
 
 /** Why this may not be a person who sits at a terminal and started it; none when nothing says so. */
 export function starterProblems(env: Environment, terminal: Terminal): CleanStartRefused[] {
   const problems: CleanStartRefused[] = [];
   if (!terminal.isPerson) problems.push(new CleanStartRefused('no-person'));
-  const set = new Set(
-    Object.entries(env)
-      .filter(([, value]) => value !== undefined && value !== '')
-      .map(([name]) => name.toUpperCase()),
-  );
-  const found = AUTOMATION.filter((name) => set.has(name.toUpperCase()));
+  const known = new Set(AUTOMATION.map((name) => name.toUpperCase()));
+  const found = Object.entries(env)
+    .filter(([, value]) => value !== undefined && value !== '')
+    .map(([name]) => name.toUpperCase())
+    .filter((name) => known.has(name) || ASSISTANT.test(name));
   if (found.length > 0) {
-    problems.push(new CleanStartRefused('automated', `set here: ${found.join(', ')}`));
+    const more = found.length > 5 ? ` and ${String(found.length - 5)} more` : '';
+    problems.push(
+      new CleanStartRefused('automated', `set here: ${found.slice(0, 5).join(', ')}${more}`),
+    );
   }
   return problems;
 }
@@ -71,7 +72,15 @@ export function processTerminal(
     async ask(question) {
       const lines = createInterface({ input, output });
       try {
-        return await lines.question(`${question}\n> `);
+        return await new Promise<string>((resolve, reject) => {
+          // Ctrl-D closes the line without an answer; Ctrl-C rejects the question.
+          lines.once('close', () => {
+            reject(new CleanStartRefused('stopped'));
+          });
+          lines.question(`${question}\n> `).then(resolve, () => {
+            reject(new CleanStartRefused('stopped'));
+          });
+        });
       } finally {
         lines.close();
       }

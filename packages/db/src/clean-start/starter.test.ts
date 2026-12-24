@@ -35,6 +35,16 @@ describe('assertPerson', () => {
     }
   });
 
+  it('refuses any name of an assistant, listed or not', () => {
+    for (const name of ['CLAUDECODE', 'CLAUDE_CODE_SOMETHING_NEW', 'CCR_ANYTHING', 'claude_pid']) {
+      expect(
+        codeOf(() => {
+          assertPerson({ [name]: '1' }, person);
+        }),
+      ).toBe('automated');
+    }
+  });
+
   it('refuses this very process, which an agent or a workflow runs', () => {
     expect(
       codeOf(() => {
@@ -54,6 +64,16 @@ describe('processTerminal', () => {
       { cwd: join(here, '../..'), encoding: 'utf8', input: 'remove 19 records\n' },
     );
     expect(run.stderr).toBe('false');
+  });
+
+  it('says that the person stopped it, on Ctrl-D and on Ctrl-C', async () => {
+    for (const key of ['\u0004', '\u0003']) {
+      const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => undefined });
+      const output = Object.assign(new PassThrough(), { isTTY: true, columns: 80 });
+      const answer = processTerminal(input, output).ask('Type');
+      input.write(key);
+      await expect(answer).rejects.toMatchObject({ code: 'stopped' });
+    }
   });
 
   it('needs both the screen and the keyboard to be a terminal', () => {

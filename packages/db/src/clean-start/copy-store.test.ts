@@ -1,6 +1,8 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bucketCopies } from './copy-store';
 
@@ -44,6 +46,34 @@ describe('bucketCopies', () => {
       copy.version,
     ]);
     found.done();
+    expect(readdirSync(temporary)).toEqual([]);
+  });
+
+  it('leaves no copy behind when it is stopped, and clears one that an earlier run left', async () => {
+    mkdirSync(join(temporary, 'shakti-copy-earlier'));
+    writeFileSync(join(temporary, 'shakti-copy-earlier', 'copy.dump'), 'a whole database');
+    const store = join(dirname(fileURLToPath(import.meta.url)), 'copy-store.ts');
+    const script = `import { writeFileSync, readdirSync } from 'node:fs';
+      import { bucketCopies } from ${JSON.stringify(store)};
+      const temporary = ${JSON.stringify(temporary)};
+      void bucketCopies((args) => {
+        writeFileSync(args.at(-1), 'a whole database');
+        process.stdout.write(readdirSync(temporary).join());
+        setInterval(() => undefined, 1000);
+        return new Promise(() => undefined);
+      }, temporary).open(${JSON.stringify(copy)});`;
+    const run = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    const there = await new Promise<string>((done) => {
+      run.stdout.once('data', (chunk: Buffer) => {
+        done(chunk.toString());
+      });
+    });
+    // Its own folder alone: the earlier one is gone already.
+    expect(there).toMatch(/^shakti-copy-\w{6}$/);
+    run.kill('SIGINT');
+    await new Promise((done) => run.once('close', done));
     expect(readdirSync(temporary)).toEqual([]);
   });
 

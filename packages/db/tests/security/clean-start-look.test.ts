@@ -78,7 +78,7 @@ describe('the look', () => {
       QSTASH_TOKEN: 'made-up',
     };
     writeFileSync(join(bench.pgTools, 'version'), 'pg_restore (PostgreSQL) 16.9\n');
-    bench.tools.files = () => ({ left: () => Promise.reject(new Error('made-up')) });
+    bench.tools.files = () => ({ empty: '', left: () => Promise.reject(new Error('made-up')) });
     const before = await whole();
     expect(await look()).toEqual([
       'environment-named',

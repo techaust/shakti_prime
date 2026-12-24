@@ -9,11 +9,10 @@ import {
   clockIn,
   countIn,
   phaseIn,
-  recordsIn,
 } from './database';
 import { pgRestore } from './pg-tools';
-import { CleanStartRefused, refuse } from './refusal';
-import { show, type CleanStartTools } from './run';
+import { CleanStartRefused } from './refusal';
+import { noWork, show, type CleanStartTools } from './run';
 import { assertSiteShut } from './site';
 import { starterProblems } from './starter';
 
@@ -92,9 +91,7 @@ export async function lookAhead(
     if (now !== undefined) await check(() => assertSiteShut(tools.fetch, target.site, now));
     if (phase?.kind === 'again') {
       terminal.say('An earlier clean start was stopped in the middle. The next run would end it.');
-      await check(async () => {
-        if ((await database.look(recordsIn)) > 0) refuse('records-came-back');
-      });
+      await check(() => database.look((tx) => noWork(tx, 'records-came-back')));
     } else {
       const count = await check(() => database.look(countIn));
       if (count !== undefined) show(terminal, count);
