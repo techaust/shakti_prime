@@ -135,11 +135,10 @@ describe('whom to ask for on a lead', () => {
     await asMigrator((m) => m`delete from contact_phones where contact_id = ${f.son.id}`);
     const bar = await asPrincipal(caller, (ctx) => loadCallLead(ctx, ref(lead)));
     expect(bar).toMatchObject({ contactName: f.son.name, phoneLast4: null });
-    for (const ask of [dialNumber, dialFacts]) {
-      expect(await reasonOf(asPrincipal(caller, (ctx) => ask(ctx, ref(lead), AT)))).toBe(
-        'dial_number_missing',
-      );
-    }
+    const missing = (ask: (ctx: Parameters<typeof dialFacts>[0]) => Promise<unknown>) =>
+      reasonOf(asPrincipal(caller, ask));
+    expect(await missing((ctx) => dialNumber(ctx, ref(lead), AT))).toBe('dial_number_missing');
+    expect(await missing((ctx) => dialFacts(ctx, ref(lead)))).toBe('dial_number_missing');
     const list = await asPrincipal(caller, (ctx) => listLeads(ctx, { limit: 200 }));
     expect(list.items.find((l) => l.id === lead)?.contact).toEqual({
       id: f.son.id,
