@@ -884,7 +884,26 @@ describe('command and query actions answer a result, never a thrown error (revie
       vendors: [],
       serials: [],
       people: [],
+      staff: [],
     });
+    // An HR Admin finds a colleague's page by their name, and nothing of a customer (P2).
+    const employee = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, office, joined_on, created_by)
+               values (${employee}, 1, ${`Kamla ${tag} colleague`}, 'Jaipur', '2026-04-01',
+                       ${request.principal?.id ?? ''})`,
+    );
+    try {
+      const colleague = ok(await searchPalette({ q: tag }));
+      expect(colleague.found.staff.map((s) => s.id)).toEqual([employee]);
+      expect(colleague.words[`staff-${employee}`]).toEqual({
+        label: `Kamla ${tag} colleague`,
+        hint: 'Staff, Jaipur',
+      });
+      expect(colleague.found.customers).toEqual([]);
+    } finally {
+      await asMigrator((m) => m`delete from employees where id = ${employee}`);
+    }
   });
 
   it('search the palette with All companies chosen: a Sales Team Lead finds their teams’ customers', async () => {
