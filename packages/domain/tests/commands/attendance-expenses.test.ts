@@ -503,7 +503,8 @@ describe('hr.attendance.check_in', () => {
     const rows = await auditOf(event.id);
     expect(rows).toHaveLength(1);
     const text = JSON.stringify(rows);
-    expect(text).not.toContain('26.51');
+    // Nor the latitude; the seconds of a time (10:41:26.517) are not one.
+    expect(text).not.toMatch(/(?<!\d:)26\.51/);
     expect(text).not.toContain('"lat"');
     expect(rows[0]?.after).toMatchObject({ needsReview: true, distanceMetres: 1112 });
   });
