@@ -1,6 +1,6 @@
 import { TakeBackCompositeRuleInput, TakenBackDto } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { lastDayBefore } from '../../tax/last-day';
 import { sameSplit } from '../../tax/same-terms';
@@ -42,13 +42,11 @@ export const takeBackCompositeRule = defineCommand({
     const periods = await ctx.tx.select().from(cr).where(eq(cr.segment, asked.segment));
     const taken = periods.find((p) => p.id === input.compositeRuleId);
     if (!taken) throw takenBackAlready(input.compositeRuleId);
-    const { goesOn, joined } = await takeBackRow(
-      ctx,
-      'composite_supply_rules',
-      periods,
-      taken,
-      sameSplit,
-    );
+    const { goesOn, joined } = await takeBackRow(ctx, periods, taken, {
+      remove: (id) => sql`select app.take_back_composite_rule(${id}::uuid) as removed`,
+      used: 'composite_rule_used',
+      sameTerms: sameSplit,
+    });
     for (const gone of joined === null ? [taken] : [taken, joined]) {
       ctx.audit({
         aggregateType: 'composite_supply_rule',

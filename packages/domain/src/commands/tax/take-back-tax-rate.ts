@@ -1,6 +1,6 @@
 import { TakeBackTaxRateInput, TakenBackDto } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { lastDayBefore } from '../../tax/last-day';
 import { sameRate } from '../../tax/same-terms';
@@ -37,7 +37,11 @@ export const takeBackTaxRate = defineCommand({
       .where(asked.hsn === null ? eq(tr.itemId, asked.itemId ?? '') : eq(tr.hsn, asked.hsn));
     const taken = periods.find((p) => p.id === input.taxRateId);
     if (!taken) throw takenBackAlready(input.taxRateId);
-    const { goesOn, joined } = await takeBackRow(ctx, 'tax_rates', periods, taken, sameRate);
+    const { goesOn, joined } = await takeBackRow(ctx, periods, taken, {
+      remove: (id) => sql`select app.take_back_tax_rate(${id}::uuid) as removed`,
+      used: 'tax_rate_used',
+      sameTerms: sameRate,
+    });
     for (const gone of joined === null ? [taken] : [taken, joined]) {
       ctx.audit({
         aggregateType: 'tax_rate',

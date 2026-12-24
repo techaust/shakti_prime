@@ -790,6 +790,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
   ...TC2_CONNECTOR_INPUTS,
   'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },

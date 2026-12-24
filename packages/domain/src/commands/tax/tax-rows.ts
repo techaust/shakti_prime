@@ -1,5 +1,5 @@
 import { type CompositeRuleRow, DomainError, type TaxRateRow } from '@shakti/contracts';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { lastDayBefore } from '../../tax/last-day';
 import { planTakeBack, type TakeBackPlan, type TaxPeriod } from '../../tax/periods';
@@ -23,24 +23,9 @@ export function withLastDay<T extends Pick<TaxRateRow | CompositeRuleRow, 'effec
   return { ...rest, lastDay: lastDayBefore(effectiveTo) };
 }
 
-/** What each table calls its definer and its refusals. */
-const TABLES = {
-  tax_rates: { remove: sql`app.take_back_tax_rate`, used: 'tax_rate_used' },
-  composite_supply_rules: {
-    remove: sql`app.take_back_composite_rule`,
-    used: 'composite_rule_used',
-  },
-} as const;
-
-/** Removes a row no paper carries; false when one does. It waits for a paper being made with it. */
-async function remove(
-  ctx: CommandContext,
-  table: keyof typeof TABLES,
-  id: string,
-): Promise<boolean> {
-  const rows = (await ctx.tx.execute(
-    sql`select ${TABLES[table].remove}(${id}::uuid) as removed`,
-  )) as unknown as { removed: boolean }[];
+/** Runs a definer that removes a row no paper carries; false when one does. */
+async function remove(ctx: CommandContext, statement: SQL): Promise<boolean> {
+  const rows = (await ctx.tx.execute(statement)) as unknown as { removed: boolean }[];
   return rows[0]?.removed === true;
 }
 
@@ -54,17 +39,22 @@ export function takenBackAlready(id: string): DomainError {
  */
 export async function takeBackRow<T extends TaxPeriod>(
   ctx: CommandContext,
-  table: keyof typeof TABLES,
   periods: readonly T[],
   taken: T,
-  sameTerms: (a: T, b: T) => boolean,
+  table: {
+    /** The definer's call, answering `removed`. */
+    remove: (id: string) => SQL;
+    /** The reason a row on a paper is refused with. */
+    used: string;
+    sameTerms: (a: T, b: T) => boolean;
+  },
 ): Promise<TakeBackPlan<T>> {
-  if (!(await remove(ctx, table, taken.id))) {
+  if (!(await remove(ctx, table.remove(taken.id)))) {
     throw new DomainError('conflict', `tax row ${taken.id} is on a paper`, {
-      reason: TABLES[table].used,
+      reason: table.used,
     });
   }
-  const plan = planTakeBack(periods, taken, sameTerms, () => true);
-  if (plan.joined === null || (await remove(ctx, table, plan.joined.id))) return plan;
-  return planTakeBack(periods, taken, sameTerms, () => false);
+  const plan = planTakeBack(periods, taken, table.sameTerms, () => true);
+  if (plan.joined === null || (await remove(ctx, table.remove(plan.joined.id)))) return plan;
+  return planTakeBack(periods, taken, table.sameTerms, () => false);
 }
