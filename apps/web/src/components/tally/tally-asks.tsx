@@ -12,8 +12,8 @@ import {
 } from '../../actions/tally';
 import { AskMore, AskQuestion, type AskedBy, type AskItem } from '../integrations/ask';
 
-const linkForm = () => import('./link-company-dialog').then((m) => m.LinkCompanyDialog);
-const readAgainForm = () => import('./read-again-dialog').then((m) => m.ReadAgainDialog);
+const linkForm = () => import('./tally-forms').then((m) => m.LinkCompanyDialog);
+const readAgainForm = () => import('./tally-forms').then((m) => m.ReadAgainDialog);
 
 /**
  * A form that More opens, fetched when it is asked for, so the page ships only what it shows.
