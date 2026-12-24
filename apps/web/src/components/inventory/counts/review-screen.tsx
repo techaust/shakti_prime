@@ -36,7 +36,7 @@ import {
   linesChangingStock,
   formatSignedQty,
 } from '../../../screens/stock-counts';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { ErrorFact, FailureMessage, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 import { useReasonText } from '../use-inventory-text';
@@ -58,7 +58,6 @@ export function ReviewScreen({
 }) {
   const t = useTranslations('inventory.counts.review');
   const states = useTranslations('inventory.counts.states');
-  const errors = useTranslations('errors');
   const reason = useReasonText();
   const router = useRouter();
   const { count, lines, movements, progress } = review;
@@ -92,7 +91,9 @@ export function ReviewScreen({
           <span>{l.itemName}</span>
           <span className="text-text-muted text-sm">{l.sku}</span>
           {l.postRefusal === null ? null : (
-            <span className="text-warning text-sm">{errors(l.postRefusal)}</span>
+            <span className="text-warning text-sm">
+              <ErrorFact reason={l.postRefusal} />
+            </span>
           )}
         </span>
       ),

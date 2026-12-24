@@ -34,6 +34,8 @@ export const CONCIERGE_CUSTOMERS: Record<ProjectName, Record<ConciergeDecision, 
 export const CONCIERGE_JOURNEY = {
   /** What each customer wrote. */
   message: 'I need a solar pump for my farm. Can someone guide me?',
+  /** What the customer whose draft is discarded writes after it was drafted. */
+  again: 'Please leave it for now, my brother has found one.',
   /** The assistant's draft on each chat. */
   draft: 'Thank you for writing to us. How deep is the bore on your farm, in feet?',
   /** The tele-caller's own words on the chat they edit. */

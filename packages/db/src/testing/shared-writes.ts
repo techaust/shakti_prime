@@ -246,6 +246,10 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
     writes: ['expense_lines'],
     reason: 'The receipts of the claim just turned down are let go: its own lines, in its company.',
   },
+  lead_takes_its_work: {
+    writes: ['inbox_items', 'tasks'],
+    reason: "The open work about the lead that changed team, in the lead's own company.",
+  },
   job_budget_on_confirm: { writes: ['job_budgets'], reason: "The budget of the order's own job." },
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
