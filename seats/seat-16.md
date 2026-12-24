@@ -1,15 +1,7 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 19:49 UTC
+updated: 24-12-2026 19:50 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 944
-role: fix
-branch: feat/vs-settings
-run_file: docs/runs/phase7/vs-settings.md
-wait_for: none
-done_when: report: vs-settings fixes
-note: The cancelled visit is mended with great care, thank you. This beside the person who asked, and first when both need the machine. Its builder has two other pieces under way: the brief, the report and the review whole, then H1 first: the last day of a GST rate is taxed at another.
 
 lane: 998
 role: review
@@ -34,3 +26,11 @@ run_file: docs/runs/phase7/vs-people-hr.md
 wait_for: report: vs-people-hr fixes
 done_when: review: vs-people-hr check
 note: Your findings by the ways you found them, your scores, and the sheet once more against your own count.
+
+lane: 1051
+role: fix
+branch: feat/vs-settings
+run_file: docs/runs/phase7/vs-settings.md
+wait_for: none
+done_when: report: vs-settings ready
+note: Start now: make your slice ready for main while seat 4 checks its fixes; the check's points come on top. The lead's word at the end of the run file says how.
