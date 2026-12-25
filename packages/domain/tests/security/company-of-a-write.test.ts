@@ -56,7 +56,7 @@ const FORMS: Record<string, unknown> = {
     accountId: newId(),
     contactId: newId(),
     name: 'Two tabs',
-    seen: { name: 'Read before', email: null, preferredLanguage: 'hi', phones: [] },
+    seen: { name: 'Read before', email: null, preferredLanguage: 'en', phones: [] },
   },
   'crm.lead.create': {
     entityId: 1,
