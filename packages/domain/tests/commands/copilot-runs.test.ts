@@ -27,6 +27,7 @@ import {
   testPhone,
   whatsappChannel,
   type WhatsAppChannelFixture,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -658,7 +659,7 @@ describe('the Co-pilot’s brief', () => {
     if (request === undefined) throw new Error('the model was not asked');
     expect(request.model).toBe(AGENT_DEFAULTS.copilot.briefModel);
     expect(request.user).toContain('<untrusted_data source="customer_message">');
-    expect(request.user).not.toContain('98123');
+    expect(withoutIds(request.user)).not.toContain('98123');
     expect(request.user).not.toContain(AADHAAR);
     expect(request.user).not.toContain(l.owner.id);
     // In Shadow, where the Co-pilot starts: recorded, never acted on, no inbox item.

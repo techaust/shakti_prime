@@ -151,7 +151,7 @@ function BrandingUpload({
         }}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-text-muted text-sm">
+        <p className="text-text-muted text-body">
           {current === undefined ? t('none') : t('current', { name: current.name })}
         </p>
         {current === undefined ? null : (

@@ -1,4 +1,5 @@
 import {
+  CrewAsRead,
   CrewDto,
   DomainError,
   newId,
@@ -7,6 +8,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
@@ -78,7 +80,8 @@ async function joiningConflicts(
  * `projects.crew.save` (J5, docs/03-roadmap-appendix/phase4.md §7.2, §14): a new crew of the
  * company or a change to one, with its name, its lead and its members (each a person of the
  * company, the lead among them; the list replaces the one before); archived, it leaves the board
- * and takes no new visit. For the company's schedulers; people only.
+ * and takes no new visit. A crew that a colleague changed since its form was opened (`seen`) is not
+ * written over. For the company's schedulers; people only.
  */
 export const saveCrew = defineCommand({
   name: 'projects.crew.save',
@@ -140,6 +143,20 @@ export const saveCrew = defineCommand({
         memberIds: members.map((r) => r.personId),
         crewArchived: current.archivedAt !== null,
       };
+      if (input.seen !== undefined) {
+        // Every change of the members writes the crew too, so its row says who made the last.
+        await assertAsRead(ctx, {
+          seen: input.seen,
+          now: {
+            name: before.crewName,
+            leadId: before.leadId,
+            memberIds: before.memberIds,
+            archived: before.crewArchived,
+          },
+          dto: CrewAsRead,
+          by: lastChangeOf([current]),
+        });
+      }
       const [changed] = await ctx.tx
         .update(c)
         .set({

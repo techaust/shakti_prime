@@ -133,7 +133,7 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByText('Next call back:')).toBeVisible();
     await expect(page.getByText('Tries without an answer: 1 of 3')).toBeVisible();
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toBeVisible();
 
     // The retry is a task on the customer's page.
@@ -279,7 +279,7 @@ test.describe('calling as a Lead Converter', () => {
     await expect(heading(first)).toBeVisible();
     await page.keyboard.press('3');
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toHaveCount(1);
     await expect(heading(first)).toBeVisible();
     expect(sends.outcomes()).toHaveLength(2);

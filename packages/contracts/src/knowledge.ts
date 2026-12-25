@@ -133,6 +133,15 @@ export const KnowledgeTranscriptSchema = z
   .max(KNOWLEDGE_TRANSCRIPT_MAX_CHARS);
 
 /**
+ * Which text of the recording the page showed: the one of the last correction, or null for the
+ * speech service's own. The text is too long to send back, so the time can only be named.
+ */
+export const TranscriptAsRead = z.object({
+  transcriptCorrectedAt: z.iso.datetime().nullable(),
+});
+export type TranscriptAsRead = z.infer<typeof TranscriptAsRead>;
+
+/**
  * `knowledge.transcript.correct` (people only, `knowledge.vault.write`): a person's corrected
  * transcript of a vault recording replaces the stored one, and the file is read again from it.
  * A transcript in another script is refused by the command with its own reason.
@@ -142,6 +151,7 @@ export const CorrectKnowledgeTranscriptInput = z
     entityId: EntityIdSchema,
     knowledgeFileId: IdSchema,
     transcript: KnowledgeTranscriptSchema,
+    seen: TranscriptAsRead.strict().optional(),
   })
   .strict();
 export type CorrectKnowledgeTranscriptInput = z.input<typeof CorrectKnowledgeTranscriptInput>;

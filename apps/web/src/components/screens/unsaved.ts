@@ -74,3 +74,6 @@ export function askBeforeLeaving(go: (stayed: () => void) => void): void {
   if (asker) asker.ask(sendThenLeave);
   else sendThenLeave();
 }
+
+/** Whether the person has said to leave what is unsaved and the page is about to go. */
+export const leaving = (): boolean => [...unsavedParts].some((part) => part.givenUp);

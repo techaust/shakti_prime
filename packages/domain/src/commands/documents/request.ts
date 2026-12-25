@@ -6,15 +6,19 @@ import {
   DocumentRequestSendOutcomeSchema,
   DocumentRequirementKeySchema,
   DomainError,
+  MissingDocumentsAsRead,
   newId,
+  PAPER_GIVERS,
   RequestDocumentsInput,
   type DocumentFlow,
   type DocumentRequestSendOutcome,
+  type DocumentRequirementKey,
   type MessageRequested,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -39,7 +43,10 @@ const NOT_SENDABLE: Readonly<Record<Exclude<DocumentRequestSendOutcome, 'queued'
   no_consent: 'document_request_no_consent',
 };
 
-export function toDocumentRequestDto(row: RequestRow): DocumentRequestDto {
+function toDocumentRequestDto(
+  row: RequestRow,
+  leftOut: readonly DocumentRequirementKey[],
+): DocumentRequestDto {
   return DocumentRequestDto.parse({
     id: row.id,
     entityId: row.entityId,
@@ -47,6 +54,7 @@ export function toDocumentRequestDto(row: RequestRow): DocumentRequestDto {
     accountId: row.accountId,
     stepKey: row.stepKey,
     requirementKeys: row.requirementKeys,
+    leftOut,
     requestedAt: row.requestedAt.toISOString(),
     requestedBy: row.requestedBy,
     sendOutcome: row.sendOutcome,
@@ -58,13 +66,16 @@ export function toDocumentRequestDto(row: RequestRow): DocumentRequestDto {
 /**
  * `documents.request.create` (a person who writes the project, `projects.write`): asks the
  * project's customer on WhatsApp for the step's mandatory documents that are not filed yet
- * (`app.project_missing_documents()`), recorded with that list, at most once a step a day (the
+ * (`app.project_missing_documents()`) and that a customer gives (`PAPER_GIVERS`), recorded with that
+ * list, the others named in its answer (`leftOut`); refused when none of them is the customer's
+ * (`document_request_not_customers`); at most once a step a day (the
  * day in India). A live project only, a step of its flow, something missing, and a request that
  * can go out now: the company's approved `documents_requested` template, the customer's chat with
  * a number, not opted out, with a WhatsApp consent in force (`app.documents_request_check()`).
  * The request replaces the step's earlier open one, so the customer's files match the newest, and
  * emits `documents.request.created`, on which the platform sends it (`documents.request.deliver`).
- * People only: in Phase 6 the Orchestrator proposes it and a person approves.
+ * People only: in Phase 6 the Orchestrator proposes it and a person approves. When the documents
+ * missing are not those the page showed (`seen`), nothing is asked for.
  */
 export const requestDocuments = defineCommand({
   name: 'documents.request.create',
@@ -103,6 +114,22 @@ export const requestDocuments = defineCommand({
         reason: 'document_request_nothing_missing',
       });
     }
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { requirementKeys: missing },
+        dto: MissingDocumentsAsRead,
+        // A paper filed or taken off, or a change of what the step asks for: no one row says who.
+        by: {},
+      });
+    }
+    const asked = missing.filter((key) => PAPER_GIVERS[key] === 'customer');
+    const leftOut = missing.filter((key) => PAPER_GIVERS[key] !== 'customer');
+    if (asked.length === 0) {
+      throw new DomainError('conflict', 'no document missing is the customer’s to give', {
+        reason: 'document_request_not_customers',
+      });
+    }
     const [check] = (await ctx.tx.execute(
       sql`select app.documents_request_check(${project.id}::uuid) as outcome`,
     )) as unknown as { outcome: string }[];
@@ -126,7 +153,7 @@ export const requestDocuments = defineCommand({
       projectId: project.id,
       accountId: project.accountId,
       stepKey: input.stepKey,
-      requirementKeys: missing,
+      requirementKeys: asked,
       requestedOn: istCalendarDate(ctx.now),
       requestedAt: ctx.now,
       requestedBy: ctx.principal.id,
@@ -145,15 +172,15 @@ export const requestDocuments = defineCommand({
       entityId: project.entityId,
       aggregateType: 'document_request',
       aggregateId: id,
-      payload: { projectId: project.id, requirementKeys: missing },
+      payload: { projectId: project.id, requirementKeys: asked },
     });
     ctx.audit({
       aggregateType: 'document_request',
       aggregateId: id,
       entityId: project.entityId,
-      after: { stepKey: input.stepKey, requirementKeys: missing },
+      after: { stepKey: input.stepKey, requirementKeys: asked },
     });
-    return toDocumentRequestDto(row);
+    return toDocumentRequestDto(row, leftOut);
   },
 });
 

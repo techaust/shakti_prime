@@ -1,279 +1,499 @@
 'use client';
 
-import type { GoodsReceiptRefDto, ReceiveGoodsDto } from '@shakti/contracts';
+import type { GoodsReceiptRefDto, ItemUnit, ReceiveGoodsDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
-import type { Route } from 'next';
+import { Facts } from '@shakti/ui/facts';
+import { PhotoIcon } from '@shakti/ui/icons';
+import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
-import { postGoodsReceipt } from '../../actions/purchase-orders';
-import { outstanding, plainQty, unitsToScan } from '../../screens/purchase-orders';
+import { getReceiveGoods, postGoodsReceipt } from '../../actions/purchase-orders';
+import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
+import { purchaseHref } from '../../screens/buying-links';
+import { byThePiece, outstanding, plainQty } from '../../screens/order-quantities';
+import { quantityWords } from '../../screens/quantity-words';
 import {
   readReceipt,
+  serialsMissing,
   type LineEntry,
-  type ReceiptLine,
-  type ReceiptProblem,
-  type ShortLine,
+  type LineProblem,
 } from '../../screens/receive-goods';
+import type { MovedOn } from '../../screens/receive-moved';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
-import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
-import { FailureMessage } from '../screens/failure';
-import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
-
-/** Loads when it first asks, so the page carries none of its code until then. */
-const ConfirmDialog = dynamic(() => import('./confirm-dialog').then((m) => m.ConfirmDialog));
-
-/** A receipt read from the form, waiting for the person to accept what is short. */
-interface Checked {
-  receipt: {
-    purchaseOrderId: string;
-    vendorInvoiceNo: string | null;
-    vendorInvoiceDate: string | null;
-    lines: ReceiptLine[];
-  };
-  short: ShortLine[];
-}
+import { useCommaWords } from '../screens/use-comma-words';
+import { useCommand, useQuery } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
+import { useFailureWords } from './failure-words';
+import type * as Told from './receive-moved';
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
 const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
 
+const FORM = 'receive-form';
+const boxId = (box: LineProblem['box'], lineId: string) => `receive-${box}-${lineId}`;
+
+/** The refusals that say the order is not as the page shows it. */
+const NOT_AS_SHOWN: ReadonlySet<string> = new Set([
+  'changed_since_read',
+  'purchase_order_not_open',
+  'purchase_order_transition_not_allowed',
+]);
+
+/** Quantities added up unit by unit, since pieces and metres make no sum: "32 pieces, 100 metres". */
+function byUnit(lines: readonly { qty: string; unit: ItemUnit }[]): [ItemUnit, string][] {
+  const sums = new Map<ItemUnit, number>();
+  for (const { qty, unit } of lines) sums.set(unit, (sums.get(unit) ?? 0) + Number(qty));
+  return [...sums].map(([unit, sum]) => [unit, plainQty(sum.toFixed(3))]);
+}
+
 /**
- * Receive goods against a sent purchase order (docs/03-roadmap-appendix/phase3.md §7.2, INV-04):
- * line by line, the quantity in the purchase unit and the bin (the hub's receiving bin unless
- * another is chosen); every serial of a tracked item scanned with a handheld scanner or the
- * camera, or typed, until the count matches. The count starts empty with what is still to come
- * beside it, and a receipt that is short says so before it is saved. No rate is on this screen:
- * the receipt takes the order's rate on the server.
+ * Receive goods against a sent purchase order (docs/03-roadmap-appendix/phase3.md §7.2, INV-04), made
+ * for a phone in one hand: line by line the quantity in the unit it is bought in and the bin (the
+ * hub's receiving bin unless another is chosen), and every serial of a tracked item scanned with a
+ * handheld scanner or the camera, or typed. No count is filled in, so nobody saves goods that did not
+ * come. While a serial is missing the main button scans it and the line says how many are left; then
+ * it saves, after a question that repeats what goes into stock, what is held for checking and what is
+ * still to come. No rate is on this screen: the receipt takes the order's rate on the server.
+ *
+ * When somebody else has received goods of the order since the person began to count, nothing is
+ * saved: the page says of each line what is in now, who saved it and when, keeps what was typed, and
+ * asks again before it counts goods that may be in already.
  */
-export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
+export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
   const t = useTranslations('procurement.receive');
   const units = useTranslations('procurement.units');
+  const qtyWords = quantityWords(useTranslations('procurement.qty'));
+  const scanWords = useTranslations('scan');
+  const common = useTranslations('common');
+  const failureWords = useFailureWords();
+  const commaWords = useCommaWords();
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
+  const again = useQuery<{ now: ReceiveGoodsDto; part: typeof Told }>();
+  // The order as the count began, whatever the page is read again beneath it, and as the person has
+  // it before them: read again once somebody else received goods of it.
+  const [opened] = useState(page);
+  const [data, setData] = useState(opened);
+  const [moved, setMoved] = useState<{
+    on: MovedOn;
+    attempt: number;
+    Notice: typeof Told.ReceiveMoved;
+  }>();
   const { order, bins } = data;
-  const open = order.lines.filter((l) => outstanding(l.qty, l.qtyReceived) !== '0');
+  const waits = order.state === 'sent' || order.state === 'partially_received';
   const receivingBin = bins.find((b) => b.kind === 'receiving')?.id ?? bins[0]?.id ?? '';
   const [entries, setEntries] = useState<Record<string, LineEntry>>(() =>
     Object.fromEntries(
-      open.map((l) => [
+      order.lines.map((l) => [
         l.id,
-        {
-          qty: '',
-          binId: receivingBin,
-          serials: [],
-          certificate: [],
-        },
+        { qty: '', binId: receivingBin, serials: [], certificate: [] },
       ]),
     ),
   );
-  const [problem, setProblem] = useState<ReceiptProblem | undefined>();
-  const [checked, setChecked] = useState<Checked | undefined>();
-  const saveButton = useRef<HTMLButtonElement>(null);
-  // Once saved, the buttons stay held until the order's sheet opens, so nothing is received twice.
+  /** A line somebody began to count stays on the page, also when all of it is in by now. */
+  const begun = (id: string) => {
+    const entry = entries[id];
+    return (
+      entry !== undefined &&
+      (entry.qty.trim() !== '' || entry.serials.length + entry.certificate.length > 0)
+    );
+  };
+  const open = order.lines.filter((l) => outstanding(l.qty, l.qtyReceived) !== '0' || begun(l.id));
+  const [invoiceNo, setInvoiceNo] = useState('');
+  const [invoiceDate, setInvoiceDate] = useState<{ iso?: string | undefined; text: string }>({
+    text: '',
+  });
+  // What is wrong is said once Save was pressed, and goes from a box as soon as it is put right.
+  const [checked, setChecked] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // Once saved, the buttons stay held until the order's page opens, so nothing is received twice.
   const [saved, setSaved] = useState(false);
+  const mainButton = useRef<HTMLButtonElement>(null);
+  const told = useRef<HTMLDivElement>(null);
   const resolvers = useMemo(
     () => Object.fromEntries(order.lines.map((l) => [l.id, newSerialResolver(l.serialPattern)])),
     [order.lines],
   );
 
+  const read = readReceipt(open, entries);
+  const leftToScan = (l: (typeof open)[number]) => {
+    const entry = entries[l.id];
+    return entry === undefined ? 0 : serialsMissing(l, entry);
+  };
+  const missing = open.filter((l) => leftToScan(l) > 0);
+  const toScan = missing.reduce((sum, l) => sum + leftToScan(l), 0);
+  const dateWrong = invoiceDate.text !== '' && invoiceDate.iso === undefined;
+  const started = open.filter((l) => {
+    const entry = entries[l.id];
+    return begun(l.id) || (entry !== undefined && entry.binId !== receivingBin);
+  }).length;
+  const changes = started + Number(invoiceNo.trim() !== '') + Number(invoiceDate.text !== '');
+  const guard = useLeaveGuard(changes > 0 && !saved && waits);
+
   function setEntry(lineId: string, change: Partial<LineEntry>) {
-    // A count put right is no longer over or missing; saving says what still is.
-    setProblem(undefined);
-    setEntries((current) => {
-      const entry = current[lineId];
-      return entry === undefined ? current : { ...current, [lineId]: { ...entry, ...change } };
+    setEntries((now) => {
+      const entry = now[lineId];
+      return entry === undefined ? now : { ...now, [lineId]: { ...entry, ...change } };
     });
   }
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const read = readReceipt(open, entries);
-    setProblem(read.ok ? undefined : read.problem);
-    if (!read.ok) return;
-    const invoiceNo = formText(data, 'vendorInvoiceNo');
-    const invoiceDate = formText(data, 'vendorInvoiceDate');
-    const receipt = {
-      purchaseOrderId: order.id,
-      vendorInvoiceNo: invoiceNo === '' ? null : invoiceNo,
-      vendorInvoiceDate: invoiceDate === '' ? null : invoiceDate,
-      lines: read.lines,
-    };
-    if (read.short.length > 0) setChecked({ receipt, short: read.short });
-    else save(receipt);
-  }
+  const refusal = post.failure;
+  const notAsShown = refusal !== undefined && NOT_AS_SHOWN.has(refusal.error);
+  const readAgain = (attempt: number) => {
+    // What says it is fetched with it, since goods are seldom received by two people at once.
+    again.load(
+      async () => {
+        const [answer, part] = await Promise.all([
+          getReceiveGoods({ purchaseOrderId: order.id }),
+          import('./receive-moved'),
+        ]);
+        return answer.ok ? { ok: true, data: { now: answer.data, part } } : answer;
+      },
+      ({ now, part }) => {
+        // Told from the page as it was opened, so a second change leaves out nothing of the first.
+        setMoved({ on: part.movedOn(opened, now), attempt, Notice: part.ReceiveMoved });
+        setData(now);
+        setChecked(true);
+        setAsking(false);
+      },
+    );
+  };
 
-  function save(receipt: Checked['receipt']) {
+  // One that is not as shown is told by what is different now, unless that could not be read.
+  const reading = again.pending ? undefined : notAsShown ? again.failure : refusal;
+
+  /** The next line that waits for a serial: its camera on a phone, its box for a handheld scanner. */
+  const scan = () => {
+    const [line] = missing;
+    if (line === undefined) return;
+    const box = document.getElementById(boxId('serials', line.id));
+    box?.focus();
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    box
+      ?.closest('[data-serials]')
+      ?.querySelector<HTMLElement>(`button[aria-label="${scanWords('camera')}"]`)
+      ?.click();
+  };
+  const ask = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (post.pending || again.pending || saved) return;
+    const [first] = read.problems;
+    if (first === undefined && !dateWrong) {
+      setAsking(true);
+      return;
+    }
+    setChecked(true);
+    document
+      .getElementById(
+        dateWrong || first === undefined ? 'receipt-invoice-date' : boxId(first.box, first.id),
+      )
+      ?.focus();
+  };
+  const save = () => {
     if (saved) return;
-    post.run(receipt, (ref: GoodsReceiptRefDto) => {
-      setSaved(true);
-      toast.success(t('posted', { number: ref.grnNo }));
-      router.push(`/procurement/orders/${order.id}` as Route);
-      router.refresh();
-    });
-  }
+    post.run(
+      {
+        purchaseOrderId: order.id,
+        seen: { received: data.received },
+        vendorInvoiceNo: invoiceNo.trim() === '' ? null : invoiceNo.trim(),
+        vendorInvoiceDate: invoiceDate.iso ?? null,
+        lines: read.lines,
+      },
+      (ref: GoodsReceiptRefDto) => {
+        setSaved(true);
+        toast.success(t('posted', { number: ref.grnNo }));
+        router.push(purchaseHref(order.id));
+        router.refresh();
+      },
+      {
+        onFailed: (failure) => {
+          if (NOT_AS_SHOWN.has(failure.error)) readAgain(failure.attempt);
+        },
+      },
+    );
+  };
 
-  const problemText =
-    problem === undefined
-      ? undefined
-      : problem.key === 'over'
-        ? t('over', { item: problem.item, over: problem.over })
-        : problem.key === 'nothing'
-          ? t('nothing')
-          : t(problem.key, { item: problem.item });
+  const problemWords = (lineId: string, box: LineProblem['box']) => {
+    const found = read.problems.find((p) => p.id === lineId && p.box === box);
+    if (found === undefined) return undefined;
+    // A count over the order's, or more serials than units, is wrong the moment it stands there.
+    const atOnce = found.key === 'over' || found.key === 'allIn' || found.key === 'serialsOver';
+    if (!checked && !atOnce) return undefined;
+    if (found.key === 'over') return t('over', { over: found.over });
+    if (found.key === 'serialsShort' || found.key === 'serialsOver') {
+      return t(found.key, { count: found.count });
+    }
+    const { qty = '' } = entries[lineId] ?? {};
+    const asked =
+      found.key === 'qtyWrong'
+        ? commaWords(qty, byThePiece(lineOf(lineId)?.purchaseUnit))
+        : undefined;
+    return asked ?? t(found.key);
+  };
+  const lineOf = (id: string) => open.find((l) => l.id === id);
+  const heldBin = (id: string | null) => bins.find((b) => b.id === id)?.kind === 'quarantine';
+  const counted = (held: boolean) =>
+    byUnit(
+      read.lines.flatMap(({ poLineId, qty, binId }) => {
+        const line = lineOf(poLineId);
+        return line === undefined || heldBin(binId) !== held
+          ? []
+          : [{ qty, unit: line.purchaseUnit }];
+      }),
+    )
+      .map(([unit, qty]) => qtyWords(qty, unit))
+      .join(', ');
+  const came = counted(false);
+  const held = counted(true);
+  const due = read.short.map((s) =>
+    t('dueItem', { qty: qtyWords(s.short, lineOf(s.id)?.purchaseUnit ?? 'nos'), item: s.item }),
+  );
+  const sums = [
+    {
+      id: 'in',
+      label: t('intoStock'),
+      value: came !== '' ? came : t(held === '' ? 'nothingYet' : 'nothingSold'),
+    },
+    ...(held === '' ? [] : [{ id: 'held', label: t('held'), value: held }]),
+    {
+      id: 'due',
+      label: t('stillToCome'),
+      value: read.problems.some((p) => p.box === 'qty' && p.key !== 'nothing')
+        ? t('countsWrong')
+        : due.length === 0
+          ? t('allCame')
+          : due.map((item) => <p key={item}>{item}</p>),
+    },
+  ];
 
+  // What the count being saved may count twice: a line of it that somebody else received meanwhile.
+  const twice = (moved?.on.lines ?? []).flatMap((line) =>
+    read.lines.some((l) => l.poLineId === line.id) && Number(line.now) > Number(line.was)
+      ? [
+          t('dueItem', {
+            item: line.item,
+            qty: qtyWords(outstanding(line.now, line.was), lineOf(line.id)?.purchaseUnit ?? 'nos'),
+          }),
+        ]
+      : [],
+  );
   return (
-    <form onSubmit={submit} className="flex max-w-4xl flex-col gap-5" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="receipt-invoice" label={t('invoiceNo')}>
-          <Input name="vendorInvoiceNo" maxLength={40} autoComplete="off" />
-        </Field>
-        <Field id="receipt-invoice-date" label={t('invoiceDate')}>
-          <DateInput name="vendorInvoiceDate" />
-        </Field>
-      </div>
-      <ul className="flex flex-col gap-4">
-        {open.map((line) => {
-          const entry = entries[line.id];
-          if (entry === undefined) return null;
-          const count = unitsToScan(entry.qty, line.unitFactor);
-          return (
-            <li key={line.id} className="border-border flex flex-col gap-3 rounded-lg border p-4">
-              <div>
-                <p className="font-medium">{line.itemName}</p>
-                <p className="text-text-muted text-sm">
-                  {t('lineFacts', {
-                    sku: line.sku,
-                    ordered: plainQty(line.qty),
-                    received: plainQty(line.qtyReceived),
-                    unit: units(line.purchaseUnit),
-                  })}
-                </p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  id={`receive-qty-${line.id}`}
-                  label={t('qty', { unit: units(line.purchaseUnit) })}
-                  helper={t('toCome', {
-                    left: outstanding(line.qty, line.qtyReceived),
-                    ordered: plainQty(line.qty),
-                  })}
-                >
-                  <Input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={entry.qty}
-                    onChange={(e) => {
-                      setEntry(line.id, { qty: e.target.value });
-                    }}
-                  />
-                </Field>
-                <Field id={`receive-bin-${line.id}`} label={t('bin')}>
-                  <Select
-                    value={entry.binId}
-                    onChange={(e) => {
-                      setEntry(line.id, { binId: e.target.value });
-                    }}
+    <FormPage
+      title={t('title')}
+      description={t('intro', { hub: order.hubName })}
+      back={{ href: purchaseHref(order.id), label: order.poNo }}
+      changes={saved || !waits ? 0 : changes}
+      save={
+        !waits ? (
+          <Button asChild>
+            <Link href={purchaseHref(order.id)}>{t('moved.openOrder')}</Link>
+          </Button>
+        ) : toScan > 0 ? (
+          <Button ref={mainButton} onClick={scan}>
+            <PhotoIcon aria-hidden />
+            {t('scan')}
+          </Button>
+        ) : (
+          <Button
+            // The question gives the keyboard back to the button that asked it, while it stands: a
+            // new one lets it go to what somebody else received instead, which is read out so.
+            key={moved?.attempt}
+            ref={mainButton}
+            type="submit"
+            form={FORM}
+            pending={post.pending || again.pending || saved}
+          >
+            {t('submit')}
+          </Button>
+        )
+      }
+      cancel={
+        <Button asChild variant="secondary">
+          <Link href={purchaseHref(order.id)}>{common('notNow')}</Link>
+        </Button>
+      }
+    >
+      <form id={FORM} onSubmit={ask} className="flex flex-col gap-5" noValidate>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="receipt-invoice" label={t('invoiceNo')}>
+            <Input
+              maxLength={40}
+              autoComplete="off"
+              value={invoiceNo}
+              onChange={(event) => {
+                setInvoiceNo(event.target.value);
+              }}
+            />
+          </Field>
+          <Field
+            id="receipt-invoice-date"
+            label={t('invoiceDate')}
+            helper={t('dateHelper')}
+            error={checked && dateWrong ? t('dateWrong') : undefined}
+          >
+            <DateInput
+              onValueChange={(iso, text) => {
+                setInvoiceDate({ iso, text });
+              }}
+            />
+          </Field>
+        </div>
+        <ul className="border-border divide-border @container flex flex-col divide-y border-y">
+          {open.map((line) => {
+            const entry = entries[line.id];
+            if (entry === undefined) return null;
+            const left = serialsMissing(line, entry);
+            const short = read.short.find((s) => s.id === line.id);
+            const toCome = qtyWords(outstanding(line.qty, line.qtyReceived), line.purchaseUnit);
+            const partly = plainQty(line.qtyReceived) !== '0';
+            return (
+              <li
+                key={line.id}
+                className="grid grid-cols-1 gap-x-6 gap-y-3 py-5 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+              >
+                <div className="flex min-w-0 flex-col gap-2">
+                  <div>
+                    <h2 className="text-body font-medium break-words">{line.itemName}</h2>
+                    <p className="text-text-muted break-words">
+                      {partly
+                        ? t('toCome', { left: toCome, ordered: plainQty(line.qty) })
+                        : t('ordered', { ordered: toCome })}
+                    </p>
+                  </div>
+                  <div className="max-w-full min-w-0 @lg:self-start">
+                    <Select
+                      aria-label={t('bin', { item: line.itemName })}
+                      value={entry.binId}
+                      onChange={(event) => {
+                        setEntry(line.id, { binId: event.target.value });
+                      }}
+                    >
+                      {bins.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {t(`binKinds.${b.kind}`, { code: b.code })}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  {heldBin(entry.binId) ? <p className="text-text-muted">{t('heldNote')}</p> : null}
+                </div>
+                <div className="flex min-w-0 flex-col gap-3">
+                  <Field
+                    id={boxId('qty', line.id)}
+                    label={t('qty')}
+                    actions={<span className="text-text-muted">{units(line.purchaseUnit)}</span>}
+                    helper={
+                      entry.qty.trim() === '' || short === undefined
+                        ? undefined
+                        : t('short', { short: short.short })
+                    }
+                    error={problemWords(line.id, 'qty')}
                   >
-                    {bins.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {t(`binKinds.${b.kind}`, { code: b.code })}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-              {line.isSerialTracked ? (
-                <ScanField
-                  id={`receive-serials-${line.id}`}
-                  label={t('serials')}
-                  helper={
-                    entry.qty.trim() === ''
-                      ? t('countFirst')
-                      : count === undefined
-                        ? t('wholeUnits')
-                        : t('serialsHelper', { count })
-                  }
-                  codes={entry.serials}
-                  onCodesChange={(serials) => {
-                    setEntry(line.id, { serials });
-                  }}
-                  resolve={resolvers[line.id] ?? newSerialResolver(null)}
-                  {...(count === undefined ? {} : { expected: count })}
-                />
-              ) : null}
-              {/* J8: a DCR panel's certificate number, optional, for every serial of the line. */}
-              {line.isDcr && line.isSerialTracked ? (
-                <ScanField
-                  id={`receive-certificate-${line.id}`}
-                  label={t('certificate')}
-                  helper={t('certificateHelper')}
-                  codes={entry.certificate}
-                  onCodesChange={(certificate) => {
-                    setEntry(line.id, { certificate });
-                  }}
-                  resolve={certificateResolver}
-                  wrongPattern={(code) => t('certificateWrongPattern', { code })}
-                  expected={1}
-                />
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {problemText === undefined ? null : (
-        <p role="alert" className="text-danger text-sm">
-          {problemText}
-        </p>
-      )}
-      {post.failure === undefined || checked !== undefined ? null : (
-        <FailureMessage failure={post.failure} />
-      )}
-      <div className="flex gap-2">
-        <Button ref={saveButton} type="submit" pending={post.pending || saved}>
-          {t('submit')}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            router.back();
-          }}
-        >
-          {t('back')}
-        </Button>
-      </div>
-      {checked === undefined ? null : (
-        <ConfirmDialog
-          title={t('shortTitle')}
-          intro={t('shortIntro')}
-          confirm={t('submit')}
-          pending={post.pending || saved}
-          failure={post.failure}
-          returnFocusTo={() => [saveButton.current]}
-          onConfirm={() => {
-            save(checked.receipt);
-          }}
-          onClose={() => {
-            setChecked(undefined);
-          }}
-        >
-          <ul className="flex flex-col gap-1 text-sm">
-            {checked.short.map((s) => (
-              <li key={s.id}>
-                {t('shortLine', {
-                  item: s.item,
-                  came: s.came,
-                  expected: s.expected,
-                  short: s.short,
-                })}
+                    <Input
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={entry.qty}
+                      onChange={(event) => {
+                        setEntry(line.id, { qty: event.target.value });
+                      }}
+                    />
+                  </Field>
+                  {line.isSerialTracked && (left !== 0 || entry.serials.length > 0) ? (
+                    <div data-serials>
+                      <ScanField
+                        id={boxId('serials', line.id)}
+                        label={t('serials')}
+                        helper={
+                          left > 0
+                            ? t('toScan', { count: left })
+                            : left === 0
+                              ? t('allScanned', { count: entry.serials.length })
+                              : ''
+                        }
+                        error={problemWords(line.id, 'serials')}
+                        codes={entry.serials}
+                        onCodesChange={(serials) => {
+                          setEntry(line.id, { serials });
+                        }}
+                        resolve={resolvers[line.id] ?? newSerialResolver(null)}
+                        {...(left === 0 && entry.qty.trim() === ''
+                          ? {}
+                          : { expected: entry.serials.length + left })}
+                      />
+                    </div>
+                  ) : null}
+                  {/* J8: a DCR panel's certificate number, optional, for every serial of the line. */}
+                  {line.isDcr && line.isSerialTracked ? (
+                    <ScanField
+                      id={`receive-certificate-${line.id}`}
+                      label={t('certificate')}
+                      helper={t('certificateHelper')}
+                      codes={entry.certificate}
+                      onCodesChange={(certificate) => {
+                        setEntry(line.id, { certificate });
+                      }}
+                      resolve={certificateResolver}
+                      wrongPattern={(code) => t('certificateWrongPattern', { code })}
+                      expected={1}
+                    />
+                  ) : null}
+                </div>
               </li>
-            ))}
-          </ul>
-        </ConfirmDialog>
-      )}
-    </form>
+            );
+          })}
+        </ul>
+        {moved === undefined ? null : (
+          <div ref={told}>
+            <moved.Notice moved={moved.on} order={order} waits={waits} attempt={moved.attempt} />
+          </div>
+        )}
+        <div className="border-border rounded-lg border p-4">
+          <Facts
+            items={
+              toScan > 0
+                ? [
+                    ...sums,
+                    { id: 'scan', label: t('serialsLeft'), value: String(toScan), numeric: true },
+                  ]
+                : sums
+            }
+          />
+        </div>
+      </form>
+      {guard.question}
+      <Question
+        open={asking}
+        onOpenChange={setAsking}
+        title={t('askTitle')}
+        detail={
+          <>
+            {twice.length === 0 ? null : (
+              <span className="text-text mb-2 block font-medium">
+                {t('askTwice', { what: twice.join(', ') })}
+              </span>
+            )}
+            {came === '' ? null : <span className="block">{t('askIn', { what: came })}</span>}
+            {held === '' ? null : <span className="block">{t('askHeld', { what: held })}</span>}
+            <span className="block">
+              {due.length === 0 ? t('askAll') : t('askDue', { what: due.join(', ') })}
+            </span>
+          </>
+        }
+        confirmLabel={t(twice.length === 0 ? 'submit' : 'submitOthers')}
+        keepLabel={t('keepCounting')}
+        pending={post.pending || again.pending || saved}
+        error={failureWords(reading)}
+        failed={common('openFailed')}
+        returnFocusTo={() => [
+          told.current?.querySelector<HTMLElement>('[role="group"]'),
+          mainButton.current,
+        ]}
+        onConfirm={save}
+      />
+    </FormPage>
   );
 }

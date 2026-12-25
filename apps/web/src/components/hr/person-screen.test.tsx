@@ -7,7 +7,7 @@ import en from '../../../messages/en.json';
 import { LeaveRequestFields } from './leave-request-form';
 import { PersonScreen } from './person-screen';
 
-vi.mock('../../actions/hr', () => ({}));
+vi.mock('../../actions/hr', () => ({ cancelLeaving: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // A person's page and the fields of asking for leave, rendered with the catalogue: HR's "Ask for
@@ -22,7 +22,7 @@ function render(node: ReactNode): string {
 
 const CASUAL = { id: '01990000-0000-7000-8000-00000000d501', name: 'Casual' };
 
-const sheet = (active: boolean): EmployeeSheetDto => ({
+const sheet = (active: boolean, leftOn = active ? null : '2026-11-30'): EmployeeSheetDto => ({
   employee: {
     id: '01990000-0000-7000-8000-00000000d502',
     entityId: 1,
@@ -34,7 +34,7 @@ const sheet = (active: boolean): EmployeeSheetDto => ({
     office: null,
     joinedOn: '2025-04-01',
     active,
-    leftOn: active ? null : '2026-11-30',
+    leftOn,
   },
   phoneShown: false,
   managerName: null,
@@ -71,6 +71,46 @@ describe("asking for leave on a person's page", () => {
     );
     expect(html).toContain('>Casual</option>');
     expect(html.match(/Type a date as DD-MM-YYYY\./g)).toHaveLength(1);
+  });
+});
+
+describe('leaving and coming back', () => {
+  const BACK = 'Put back on the list';
+  it('offers HR Mark as left for a person on the staff, and Put back for one who left', () => {
+    expect(page(true, true)).toContain('Mark as left');
+    expect(page(true, true)).not.toContain(BACK);
+    expect(page(false, true)).toContain(BACK);
+    expect(page(false, true)).not.toContain('Mark as left');
+  });
+
+  it('shows a last day still to come, with another day and Take it back for HR alone', () => {
+    const leaving = (canEdit: boolean) =>
+      render(
+        <PersonScreen
+          sheet={sheet(true, '2027-01-31')}
+          companies={[{ id: 1, name: 'Company' }]}
+          canEdit={canEdit}
+        />,
+      );
+    const html = leaving(true);
+    expect(html).toContain('Leaves on 31-01-2027');
+    expect(html).toContain('Until that day is over they work as before.');
+    expect(html).toContain('Take it back');
+    expect(html).toContain('Change last day');
+    expect(html).toMatch(ASK);
+    expect(html).not.toContain('Mark as left');
+    expect(html).not.toContain(BACK);
+    const reader = leaving(false);
+    expect(reader).toContain('Leaves on 31-01-2027');
+    expect(reader).not.toContain('Take it back');
+    expect(reader).not.toContain('Change last day');
+  });
+
+  it('offers neither to anyone else', () => {
+    for (const active of [true, false]) {
+      expect(page(active, false)).not.toContain('Mark as left');
+      expect(page(active, false)).not.toContain(BACK);
+    }
   });
 });
 
