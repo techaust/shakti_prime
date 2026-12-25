@@ -1,7 +1,15 @@
 seat: 14
 max_agents: 2
-updated: 25-12-2026 01:39 UTC
+updated: 25-12-2026 02:16 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1098
+role: build
+branch: fix/fu-phone-keeps
+run_file: docs/runs/phase7/fu-phone-keeps.md
+wait_for: none
+done_when: report: fu-phone-keeps done
+note: Start now. Moved here from seat 13, whose account waits for its limit; go on from what is pushed (871c95ed0). Go on: the early check is answered. Point 7 goes out (seat 15 has one round for every file), the rest stays; main in, the refused claim, then done.
 
 lane: 1095
 role: build
@@ -10,14 +18,6 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: none
 done_when: report: fu-phone-empty done
 note: Start now. Moved here from seat 2, whose account waits for its limit; go on from what is pushed (cf23efa28). The app's part, now: fix/fu-phone-keeps is written and pushed, no need to wait for its report. The lead's word stands at the end of the report.
-
-lane: 1079
-role: fix
-branch: fix/fu-person-leaves
-run_file: docs/runs/phase7/fu-person-leaves.md
-wait_for: none
-done_when: report: fu-person-leaves ready
-note: The last mends after the check of seat 17: the lead's ruling of 25-12-2026 stands at the end of the report.
 
 lane: 909
 role: review
