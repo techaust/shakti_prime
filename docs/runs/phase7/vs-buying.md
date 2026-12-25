@@ -475,6 +475,10 @@ All thirteen, as the check proposes, each small, N1 to N4 with a test that fails
 
 Then lint, types, the unit tests, the suites and journeys of the area, the build and `js-budget`, and `report: vs-buying ready`. No further review: the lead reads the difference and GitHub runs every check.
 
+### 25-12-2026, the lead: the comma's rule, to be exact
+
+It stands in `packages/ui/src/commas.ts` on `feat/vs-stock` (`withoutCommas()`, `commaProblem()`), beside `number-value.ts`; western groups are refused too. Take both files with their tests word for word; what the ruling above says of western groups does not hold.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
