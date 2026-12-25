@@ -362,3 +362,51 @@ Judged from the code, the queries' answers and `customer-told.test.tsx` (run her
 - `docs/data`, which seat 2 still writes.
 - Several visits' changes of the project's site: no visit message names the site (read).
 - The database on 54331 is used: it holds these customers, and company 4's number was replaced.
+
+### 25-12-2026, seat 20 (lane 1038), Opus 5.6 at high: **interim, handed on to seat 4**
+**No verdict: stopped by the lead before the end.** Judged so far: `a7448ba43`, on 54332, by the real commands and workers, WhatsApp stood in for. Nothing high or medium was seen.
+
+| Point | How | What was seen |
+|---|---|---|
+| 1. M1 | *run* | The four ways of my table are mended: each person reads "cancelled: day 1", or the office is asked to call. So too when the other visit is moved twice (events in both orders), cancelled by somebody else, or goes with its project, each with that visit told and untold. Moved away and back, or given to another engineer: rightly no cancellation. "Done" is refused before the start. 40 rounds raced, half with a third visit confirmed at that moment: the last word was true each time, no deadlock |
+| 2. M2 | *run* | The farmer on the old number, the son on the new: the son reads nothing, of a move or a cancellation; the question says `no_chat`; one call for the move's time, one for the cancellation. The farmer on the new number too: he is told there |
+| 3. Once | *run* | 20 rounds with the events given twice at one moment beside two sweeps: one notice for each visit and reason. L5's: one. L7: the farmer cannot be told and the son's message fails later, or both fail later: one notice, which says that others were told. Two visits of one time cancelled by two people are two notices, to two people, for one customer and one hour: within the ruling |
+| 4. Lives | *run* | Below |
+| 5. Decisions | 1, 2 and the changed test *run*; 3, 4, 5 *read* | My opinion, below |
+| 6. What the mends could break | partly *run*, partly *read* | Checks on the notice kinds and refusals keep all of `main`'s values, `erasure_ready` too (*run*). No function of ours in `app.visit*`, `app.whatsapp_*` or `app.notice_visit*` is open to `public` or `readonly_reporter` (*run*). `app.visit_booked_occasion()` against 0330 and `app.whatsapp_send_facts()` against 0183: only the slice's lines (*run*); the others were compared in lane 1010 up to 0480, 0482's not line by line. Locks: chat, then message, then visits, shared where two could cross (*read*), and no deadlock in the races. The new notices keep visit ids, a start and a count, no name, number or words (*read*). A customer erased in the middle of a silence: no message, no new notice; the sweep counts the project each hour until the day passes (*run*) |
+| 7. Rules taken out | *run* for two | Below |
+
+**The lives,** compared before any event was given a second time, each call counted only for the visit it is about: 380 lives, 2,010 messages read, 139 calls.
+
+| Seeds | Lives | Left over |
+|---|---|---|
+| 3000 to 3049, the walk that found M1: one person, nothing fails; two people, failures | 100 | nobody waits for a cancelled visit (it was 1 and 2) |
+| 9000 to 9039, pairs, two people, nothing fails | 40 | nobody waits (it was 2) |
+| 41000 to 41059, one person, nothing fails | 60 | nobody waits |
+| 42000 to 42059, one person, failures and answers that never come | 60 | 42011, 42023, below |
+| 43000 to 43059, the same with two people | 60 | nobody waits |
+| 44000 to 44059, two people, two projects, failures | 60 | nobody waits |
+
+- No message was untrue at the moment it was read, no visit had two notices of one cancellation, nothing hung.
+- **42011, 42023 (new, low):** two visits of one time are cancelled, one word speaks for both and fails: the call is asked for the second alone. The hourly sweep then sends the first one's cancellation. Until then the office has been asked to call about the same hour.
+- **9018, 9032 (new, low):** a customer who read "cancelled: day 1" is told so again after a third visit was booked for day 1 and moved away. True, but a repeat after "booked: day 2". Shown by a small case too: a visit once cancelled in silence counts as waited for again (`app.visit_times_called_off()`, a booking since the word).
+- **9004, 43014, 43027, 44029, 44052 (low, not named by the builder):** told that nobody comes at a time, and a later visit for that time is told to the other person alone. No call, since that booking arrived.
+- An event given a second time says something new: 12 lives of the 100, 60, 60, 60 and 60. The two read in full are decision 1; the rest were not read one by one.
+- Days named that the person was not waiting for: a booking reported failed later, or both days after a failed move (decision 2), but for 9018 and 9032.
+
+**The five decisions, as an opinion:**
+1. Right to leave, as the next follow-up. Run three ways (the booking message failed, no chat, no template): two visits given by phone for day 1, one cancelled in silence, the other moved: nobody is asked to call about day 1. **The changed test is right and hides no silence:** back at day 1 while the first message waits, the customer reads day 1 once. If that first message fails, nobody is told, as with any first booking.
+2. Right: "cancelled: day 1 and day 2" is true, though day 2 may be new to them.
+3. The proposed sentence is the better one; I would take it.
+4. Acceptable here, but first among the follow-ups: a quote holds more about a person than a visit does.
+5. Right.
+
+**Rules taken out:** unbroken, 126 tests of the three visit files pass. A booking or move that looks back at nobody (ways 1 and 3): 6 fail. A cancellation that looks back at nobody (way 4): 3 fail. **Not run by me:** way 2, M2's three places, "once", L7.
+
+**Suspected, not proved**
+- A relative alone erased, the customer staying: whether the office is then asked to call about "one more person" who is erased. My first try stopped at the erasure's own question and proved nothing.
+- The runbook (`incidents.md`, the visit's step 3) still says "another visit of the project" and seems not to name the new notice about a visit's time.
+
+**Not looked at:** the masking and the export of #494 beside the new facts, beyond what is said above; the slice's `EXPLAIN` numbers; no browser.
+
+**For seat 4:** the database on 54332 is used. One function changed on purpose (`app.visit_cancel_told()`) was put back, and all 33 functions of 0480 and 0482 there match the files. The scripts are in `second/` of the lane's scratch folder: `go.sh`, `walk2.ts`, `mutate.py`.
