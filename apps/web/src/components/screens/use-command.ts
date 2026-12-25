@@ -155,19 +155,7 @@ export function useCommand<T, I = unknown>(
           return;
         }
         leaveIfSignedOut(result.error);
-        const failure: CommandFailure = {
-          error: result.error,
-          reference: result.reference,
-          field: result.field,
-          count: result.count,
-          changed: result.changed,
-          conflicts: result.conflicts,
-          dayTimes: result.dayTimes,
-          asRead: result.asRead,
-          moneyChanged: result.moneyChanged,
-          movedOn: result.movedOn,
-          attempt: (attempts.current += 1),
-        };
+        const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
         onFailed?.(failure);
       });
