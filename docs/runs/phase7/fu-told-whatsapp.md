@@ -362,3 +362,11 @@ Judged from the code, the queries' answers and `customer-told.test.tsx` (run her
 - `docs/data`, which seat 2 still writes.
 - Several visits' changes of the project's site: no visit message names the site (read).
 - The database on 54331 is used: it holds these customers, and company 4's number was replaced.
+
+### Check of the fixes (seat 4, lane 1153)
+Under way, 25-12-2026. Judged: the code of `c03e38a87`; only text and start marks came after it.
+
+**So far**
+- `git diff a7448ba43 HEAD` touches this file alone, so GitHub's run of `a7448ba43` stands for the code as it is.
+- A dry merge with `origin/main` is clean: `main` holds nothing this branch has not taken in, and its last migration is still 0478.
+- On the empty 54331, before any walk filled it: db `phase4-sweep` and `grants` 495 passed; domain, the eight files the slice touches, 278 passed; web, the five files, 175 passed.
