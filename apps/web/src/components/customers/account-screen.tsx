@@ -184,6 +184,7 @@ function DialogButton({ dialog, ...button }: ButtonProps & { dialog: CustomerDia
         <Dialog
           {...about}
           dialog={dialog}
+          returnFocusTo={() => [opened?.button]}
           onDone={() => {
             close();
             about.onDone();

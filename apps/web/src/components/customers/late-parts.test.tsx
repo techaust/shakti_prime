@@ -195,6 +195,17 @@ describe('a dialog of the customer’s page', () => {
     await dialog(words.dialogs.noteTitle);
   });
 
+  it('gives the keyboard back to its button once it is closed', async () => {
+    await show();
+    await click(button(words.timeline.addNote));
+    await dialog(words.dialogs.noteTitle);
+    await click(button(en.common.close));
+    await until(() => {
+      expect(dialogs()).toHaveLength(0);
+      expect(document.activeElement).toBe(button(words.timeline.addNote));
+    });
+  });
+
   it('is the one pressed last, and only that one', async () => {
     const { code, come } = held();
     signal.press = code;

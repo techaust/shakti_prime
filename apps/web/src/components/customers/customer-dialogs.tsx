@@ -15,6 +15,7 @@ import {
   Textarea,
   toast,
   Uploader,
+  type ReturnFocusTo,
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
@@ -97,9 +98,15 @@ export function CustomerDialog({
   dialog,
   view,
   proofLimit,
+  returnFocusTo,
   onDone,
   onCancel,
-}: FormProps & { dialog: CustomerDialogKind; proofLimit: ProofLimit }) {
+}: FormProps & {
+  dialog: CustomerDialogKind;
+  proofLimit: ProofLimit;
+  /** The button that opened it, which gets the keyboard back. */
+  returnFocusTo: ReturnFocusTo;
+}) {
   const common = useTranslations('common');
   const props = { view, onDone, onCancel };
   return (
@@ -109,7 +116,7 @@ export function CustomerDialog({
         if (!isOpen) onCancel();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
         {dialog.kind === 'account' ? (
           <AccountForm {...props} />
         ) : dialog.kind === 'contact' ? (
