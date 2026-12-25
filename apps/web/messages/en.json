@@ -16066,7 +16066,7 @@
       "most": "At most {qty}.",
       "over": "Only {qty} of this delivery can still come back.",
       "overReceipt": "Only {qty} of this receipt can still go back.",
-      "noNumber": "Write a number above zero, or leave it empty.",
+      "noNumber": "Write the quantity of {item} in digits, with a point for a part, like 2.5, or leave it empty.",
       "decimals": "Write a number with up to three decimals.",
       "serials": "Serial numbers",
       "serialsNote": "Scan or type each one. There are {count}.",

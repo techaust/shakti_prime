@@ -25,16 +25,23 @@ import {
 } from '../../src/testing/index';
 
 // The ⌘K search's candidate lookups: app.customer_search_ranked(), app.project_search_ids(),
-// app.dispatch_search_ids() and app.purchase_order_search_ids(), and the Dispatch list's own,
+// app.dispatch_search_ids() and app.purchase_order_search_ids(), the Dispatch list's own,
 // app.dispatch_find_ids(), and what a customer's name finds on Returns and leftovers,
-// app.returned_from_customer(): security definers, most of which use the
-// trigram indexes the policies keep a plain query from using. The oracle is the policies
-// themselves: for every staff role acting in every company, as the person who owns the rows and
-// as one who owns nothing, a lookup answers exactly the rows the same person reads. The rows are
-// the role × company matrix's: one of each kind per company, its numbers under `MX<company>/`.
+// app.returned_from_customer(), and on Warranty claims, app.warranty_claims_of_customer(): security
+// definers, most of which use the trigram indexes the policies keep a plain query from using. The
+// oracle is the policies themselves: for every staff role acting in every company, as the person who
+// owns the rows and as one who owns nothing, a lookup answers exactly the rows the same person reads.
+// The rows are the role × company matrix's: one of each kind per company, its numbers under
+// `MX<company>/`.
 
 type Kind =
-  'customers' | 'projects' | 'dispatches' | 'dispatchList' | 'returnedFrom' | 'purchaseOrders';
+  | 'customers'
+  | 'projects'
+  | 'dispatches'
+  | 'dispatchList'
+  | 'returnedFrom'
+  | 'claimsOf'
+  | 'purchaseOrders';
 
 const KINDS: Record<
   Kind,
@@ -111,6 +118,20 @@ const KINDS: Record<
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
     refusal: /a person with inventory.stock.read or inventory.dispatch.write is required/,
+  },
+  claimsOf: {
+    signature: 'app.warranty_claims_of_customer(text)',
+    lookup: (text) => sql`(select x as id from app.warranty_claims_of_customer(${text}::text) x)`,
+    // No more than the claims' rows tell: the customer each names to this person.
+    readable: (pattern) =>
+      sql`select w.claim_id as id
+            from app.warranty_claim_customers(array(select c.id from warranty_claims c)) w
+           where w.customer_name ilike ${pattern}`,
+    text: (e) => (e === undefined ? 'matrix account' : `matrix account ${String(e)}`),
+    allowed: (p) =>
+      hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(p.permissions, 'inventory.warranty.write', 'entity'),
+    refusal: /a person with inventory.stock.read or inventory.warranty.write is required/,
   },
   purchaseOrders: {
     signature: 'app.purchase_order_search_ids(text, integer)',

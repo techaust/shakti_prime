@@ -221,7 +221,7 @@ export function SourceForm({
             qty.kind === 'wrong' && (tried || qty.why === 'over')
               ? t(
                   qty.why === 'over' && purpose === 'supplier' ? 'overReceipt' : QTY_WORDS[qty.why],
-                  { qty: most },
+                  { qty: most, item: line.itemName },
                 )
               : undefined
           }

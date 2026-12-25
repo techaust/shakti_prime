@@ -923,6 +923,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.visit_replies_of_ended_projects(uuid[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
+      // Whose each warranty claim is, and the claims a customer's name finds, for the claims' readers.
+      'app.warranty_claim_customers(uuid[])',
+      'app.warranty_claims_of_customer(text)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

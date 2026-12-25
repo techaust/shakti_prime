@@ -178,7 +178,6 @@ describe('a number box of a return', () => {
     );
     for (const [typed, words] of [
       ['2.5555', 'Write a number with up to three decimals.'],
-      ['7.', 'Write a number above zero, or leave it empty.'],
       ['90', 'Only 40.5 '],
     ] as const) {
       await type(box('return-source-qty-sl1'), typed);
@@ -187,6 +186,49 @@ describe('a number box of a return', () => {
       expect(page()).toContain(words);
     }
   });
+
+  it.each([
+    ['customer', 'sl1', 'sl2', writes.createReturn],
+    ['supplier', 'sl1', 'sl2', writes.createReturn],
+    ['leftovers', 'i1', 'i2', writes.logSurplus],
+  ] as const)(
+    'names the item whose quantity cannot be read, and saves nothing without it: %s',
+    async (purpose, first, second, save) => {
+      const two = {
+        ...source,
+        lines: source.lines.flatMap((each) => [
+          each,
+          { ...each, sourceLineId: 'sl2', itemId: 'i2', sku: 'PIPE-2', itemName: 'Pipe 2 inch' },
+        ]),
+      };
+      await mount(
+        <SourceForm source={two} purpose={purpose} back={{ href: '/', label: 'Back' }} />,
+      );
+      const unread = box(`return-source-qty-${second}`);
+      const press = async () => {
+        await acted(() => document.querySelector('form')?.requestSubmit());
+        await settled();
+      };
+      await type(box(`return-source-qty-${first}`), '3');
+      await type(reasonBox(), 'Too long for the bore');
+      for (const typed of ['1,5', 'two', '7.']) {
+        await type(unread, typed);
+        await press();
+        const told = document.getElementById(unread.getAttribute('aria-describedby') ?? '');
+        expect(told?.textContent ?? page(), typed).toContain(
+          'Write the quantity of Pipe 2 inch in digits, with a point for a part, like 2.5, or leave it empty.',
+        );
+        expect(page(), typed).not.toContain('quantity of Cable 4 mm in digits');
+        expect(document.activeElement, typed).toBe(unread);
+        expect(save, typed).not.toHaveBeenCalled();
+      }
+      // Written as it says, it goes with the other one.
+      await type(unread, '1.5');
+      await press();
+      expect(page()).not.toContain('in digits');
+      expect(sent(save)).toMatchObject({ lines: [{ qty: '3' }, { qty: '1.5' }] });
+    },
+  );
 
   it.each(TYPED)('writes “%s” of a leftover off', async (typed, qty) => {
     await mount(
