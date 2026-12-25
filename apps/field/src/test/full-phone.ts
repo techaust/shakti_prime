@@ -66,6 +66,63 @@ export async function fillStore(database: Database): Promise<void> {
   });
 }
 
+/**
+ * What two people handed over that no command holds: a refused claim opened again, a check-in the
+ * phone is finding the place of, and a signature drawn. Each with its photo, as the app keeps it.
+ * Answers the claim's id.
+ */
+export async function fillHandedOver(database: Database): Promise<string> {
+  const claimId = 'c1a1d7b0-ba63-47bb-afdc-c19e89ce0001';
+  const checkInId = 'c4ec7b00-ba63-47bb-afdc-c19e89ce0002';
+  const kept = (owner: string, name: string) =>
+    database.get(SYNC_TABLES.photos).create((row) => {
+      files.set(`${PHOTOS}/${name}`, { size: 90_000, sha256: 'f'.repeat(64) });
+      row._setRaw('owner', owner);
+      row._setRaw('uri', `${PHOTOS}/${name}`);
+    });
+  await database.write(async () => {
+    const receipt = await kept(FIRST_DRAWER, 'receipt.jpg');
+    const selfie = await kept(SECOND_DRAWER, 'check-in.jpg');
+    await kept(SECOND_DRAWER, 'signature-two.png');
+    const claim = { id: claimId, entityId: 1, known: false, lines: [] };
+    await database.localStorage.set(draftsKey(FIRST_DRAWER), {
+      [`claim:${claimId}:`]: {
+        kind: `claim:${claimId}`,
+        projectId: null,
+        value: {
+          claim,
+          saved: null,
+          localPhotos: [receipt.id],
+          refused: {
+            name: 'finance.expense.claim.create',
+            reason: 'expense_project_missing',
+            lines: [],
+          },
+        },
+      },
+      // One begun and never handed over is a form.
+      'claim:begun:': {
+        kind: 'claim:begun',
+        projectId: null,
+        value: { claim: { ...claim, id: 'begun' }, saved: null, localPhotos: [] },
+      },
+    });
+    await database.localStorage.set(draftsKey(SECOND_DRAWER), {
+      [`check-in:${checkInId}:`]: {
+        kind: `check-in:${checkInId}`,
+        projectId: null,
+        value: { id: checkInId, type: 'office_in', entityId: 1, photoId: selfie.id },
+      },
+      'signature:': {
+        kind: 'signature',
+        projectId: 'one',
+        value: { strokes: [], name: 'Mohan Lal' },
+      },
+    });
+  });
+  return claimId;
+}
+
 export function fillFiles(): void {
   const file = { size: 90_000, sha256: 'f'.repeat(64) };
   files.set(`${PHOTOS}/site.jpg`, file);

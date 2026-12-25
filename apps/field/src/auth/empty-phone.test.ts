@@ -3,6 +3,9 @@ import logger from '@nozbe/watermelondb/utils/common/logger';
 import * as Sentry from '@sentry/react-native';
 import * as FileSystem from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
+import type { DraftLine } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
+import { giveUpRefused, openRefusedClaim } from '../capture/claims';
 import { changeDraft, draftsWritten } from '../capture/drafts';
 import { recordSignature } from '../jobs/job-actions';
 import { devicePhotoFiles, phoneFiles } from '../jobs/photo-files';
@@ -24,6 +27,7 @@ import {
   CACHE,
   files,
   fillFiles,
+  fillHandedOver,
   fillKeys,
   fillStore,
   leftOn,
@@ -202,6 +206,23 @@ describe('a phone the office ordered emptied', () => {
     });
     await session.checkWithOffice();
     expect(row.emptied).toMatchObject([{ changes: 4, photos: 2 }]);
+  });
+
+  it('counts what was handed over and stands in a draft: a refused claim, a check-in', async () => {
+    const { row, api } = office();
+    const { database, session } = await fullPhone(api);
+    const claimId = await fillHandedOver(database);
+    // The app was closed as it opened the claim again: its command is still there, and is the same.
+    await database.write(() =>
+      database.get(SYNC_TABLES.outbox).create((r) => {
+        r._setRaw('status', 'rejected');
+        r._setRaw('record_id', claimId);
+      }),
+    );
+    await session.checkWithOffice();
+    // With the one change and photo of a full phone; the forms begun are not counted.
+    expect(row.emptied).toMatchObject([{ changes: 3, photos: 4 }]);
+    expect(await leftOn(database)).toEqual([]);
   });
 
   it('never says that nothing went when what is unsent cannot be counted', async () => {
@@ -766,6 +787,94 @@ describe('work under way as the phone empties itself', () => {
     await emptying;
     slow.mockRestore();
     expect(row.emptied).toMatchObject([{ changes: 1 + (await saved), photos: 0 }]);
+    await nothing(database);
+  });
+
+  /** A claim of one spend the office refused, with its receipt; its spend's id is the claim's. */
+  async function refusedClaimOn({ database, engine }: Awaited<ReturnType<typeof working>>) {
+    const claimId = officeId();
+    const receipt = await engine.addPhoto({ ...PHOTO, purpose: 'expense_receipt' });
+    const line: DraftLine = {
+      id: officeId(),
+      category: 'fuel',
+      spentOn: '27-11-2026',
+      amount: '640',
+      description: 'Diesel',
+      receiptFileId: receipt,
+      projectId: null,
+    };
+    const { spentOn: _typed, ...rest } = line;
+    await engine.enqueue({
+      recordId: claimId,
+      collection: 'expense_claims',
+      name: 'finance.expense.claim.create',
+      input: { id: claimId, entityId: ENTITY, lines: [{ ...rest, spentOn: '2026-11-27' }] },
+      photos: [receipt],
+    });
+    const [command] = await database.get(SYNC_TABLES.outbox).query().fetch();
+    await database.write(async () => {
+      await command?.update((r) => {
+        r._setRaw('status', 'rejected');
+        r._setRaw('reason', 'expense_project_missing');
+      });
+    });
+    return claimId;
+  }
+
+  it('counts a refused claim opened again, and a check-in whose place is not found yet', async () => {
+    const phone = await working();
+    const { row, database, engine, empty } = phone;
+    const claimId = await refusedClaimOn(phone);
+    expect(await openRefusedClaim(engine, claimId)).toBe(true);
+    expect(await database.get(SYNC_TABLES.outbox).query().fetchCount()).toBe(0);
+    files.set(PHOTO.uri, { size: PHOTO.size, sha256: PHOTO.sha256 });
+    const place = held();
+    const checkedIn = recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      at: PHOTO.takenAt,
+      photo: PHOTO,
+      position: place.until.then(() => undefined),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await empty();
+    expect(row.emptied).toMatchObject([{ changes: 2, photos: 2 }]);
+    // The place comes after: nothing is written of it any more.
+    place.go();
+    await checkedIn;
+    await nothing(database);
+  });
+
+  it.each([
+    ['opened again', openRefusedClaim],
+    ['given up', giveUpRefused],
+  ])('counts a refused claim being %s as it empties itself, and leaves none of it', async (_, act) => {
+    const phone = await working();
+    const { row, database, engine, empty } = phone;
+    const claimId = await refusedClaimOn(phone);
+    const { until, go } = held();
+    const counting = held();
+    const store = countingOf(database);
+    const count = store.count.bind(store);
+    const slow = jest
+      .spyOn(store, 'count')
+      .mockImplementation((query: unknown, answer: Counted) => {
+        count(query, (rows) => {
+          counting.go();
+          void until.then(() => {
+            answer(rows);
+          });
+        });
+      });
+    const emptying = empty();
+    await counting.until;
+    const refused = expect(act(engine, claimId)).rejects.toThrow(StoreEmptiedError);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    go();
+    await refused;
+    await emptying;
+    slow.mockRestore();
+    expect(row.emptied).toMatchObject([{ changes: 1, photos: 1 }]);
     await nothing(database);
   });
 
