@@ -322,3 +322,8 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - Next joins: leads (seat 8), stock then returns (19), sales (18), customers (13), phone-empty (14), files-certain after its two reviews (1, 5), erase-assistants (7).
 - `fu-hold-stops`: list approved, build waits for files-certain, erase-assistants and phone-empty in `join/two`; put the lane back to seat 7 then. `fu-goods-and-money`: building waits for stock, returns and sales.
 - Tell the owner in the next report: under a legal hold, unmasked papers and raw import files still go at their time, because Aadhaar numbers are never kept.
+
+### 25-12-2026, 17:20
+- `join/two` holds vs-stock (`6333f82e7`); round 51775887181. Next: returns (seat 19, lane 1174), leads (8), sales (18), customers (13), the assistants' mended suites (10).
+- `fu-goods-and-money`: the plan is approved; lane A seat 15 (1173), lane B `fix/fu-goods-parts` seat 4 (1175). **When sales is in `join/two`: settle the payment gate by hand (stock's rule `app.order_payment_gate_now()`, sales' callers, `readsPaymentGate()` with the person), then tell seat 15 to build point 1's plan; when returns is in: point 3.**
+- Put to the owner at 17:20: an overpaid receipt is taken up to what is owed and the rest kept as money to give back (advice yes); a dealer released on credit without credit days: the release asks for them. For the CA: the challan's value of a kit in parts; what becomes of money paid on a cancelled order; a rupee of rounding.
