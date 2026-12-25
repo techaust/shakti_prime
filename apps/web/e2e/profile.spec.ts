@@ -98,7 +98,10 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await contrast.click();
   await expect(contrast).toHaveAttribute('aria-checked', 'false');
   await saved();
+  // The screen changes at once and the save follows: a reload before the answer would lose it.
+  const kept = page.waitForResponse((answer) => answer.request().method() === 'POST');
   await choose('As the device');
+  await kept;
 
   // Off is a choice too, and it wins over a device set to more contrast.
   const standard = await outline(page);
