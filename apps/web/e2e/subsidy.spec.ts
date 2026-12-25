@@ -10,7 +10,7 @@ import {
   test,
 } from './support/fixtures';
 import { linesOf, WAITING } from './support/lists';
-import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
+import { moreOf, onProject, projectHref, tabsOf } from './support/projects';
 import { storageStatePath, SUBSIDY_JOURNEY } from './support/users';
 
 // A PM Surya Ghar project's approval, from the papers sent to the answer recorded
