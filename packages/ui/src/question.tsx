@@ -71,7 +71,8 @@ export interface QuestionProps {
   failed: string;
 }
 
-const loadDialog = () => import('./question-dialog');
+/** For a part that draws a `Question` and is fetched itself: fetches the rest with it. */
+export const loadQuestionDialog = () => import('./question-dialog');
 
 /** Runs `then` once the page has nothing else to do; the answer calls it off. */
 function whenIdle(then: () => void): () => void {
@@ -96,7 +97,7 @@ function whenIdle(then: () => void): () => void {
  */
 export function Question(props: QuestionProps) {
   const { open, onOpenChange, title, failed } = props;
-  const { part, coming } = useAskedPart(loadDialog, open, (notFetched) => {
+  const { part, coming } = useAskedPart(loadQuestionDialog, open, (notFetched) => {
     if (notFetched) toast.error(failed);
     onOpenChange(false);
   });
@@ -104,7 +105,7 @@ export function Question(props: QuestionProps) {
     () =>
       whenIdle(() => {
         // Nobody asked yet, so a failure is kept quiet; the next opening tries again.
-        loadDialog().catch(() => undefined);
+        loadQuestionDialog().catch(() => undefined);
       }),
     [],
   );

@@ -43,7 +43,7 @@ const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
 const DeleteQuestion = asked(() => loadQuestion().then((m) => m.DeleteQuestion));
 const Arrived = dynamic(() => loadTurn().then((m) => m.Arrived));
 /** Fetched once the page stands, also for a first question and an answer that finds no signal. */
-const EARLY = [loadTurn, loadMore, loadQuestion];
+const EARLY = [loadTurn, loadMore, () => loadQuestion().then((m) => m.loadWhole())];
 
 interface Open {
   conversation: AskConversationDto;

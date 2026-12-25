@@ -28,9 +28,6 @@ import type { QuestionProps } from './question';
 const hasWords = (words: ReactNode) =>
   words !== undefined && words !== null && words !== false && words !== '';
 
-/** All that is asked; `failed` is said by `Question`, when it could not fetch this. */
-type Asks = Omit<QuestionProps, 'failed'> & Partial<Pick<QuestionProps, 'failed'>>;
-
 /** The caller's own control, by the id its `Field` gives it. */
 const focusField = (id: string) => document.getElementById(id)?.focus();
 
@@ -50,7 +47,7 @@ function Asked({
   reason,
   keep,
   fieldId,
-}: Asks & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
+}: QuestionProps & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
@@ -153,11 +150,7 @@ function Asked({
   );
 }
 
-/**
- * The question itself, for a part that is fetched as a whole when it is asked (`asked()`): its page
- * then carries neither. Everybody else draws `Question`, which fetches this.
- */
-export function QuestionDialog(props: Asks) {
+export function QuestionDialog(props: QuestionProps) {
   const { open, onOpenChange, pending = false, serious = false, field } = props;
   const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);

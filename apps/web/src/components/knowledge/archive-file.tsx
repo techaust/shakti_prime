@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from '@shakti/ui';
-import { QuestionDialog } from '@shakti/ui/question-dialog';
+import { loadQuestionDialog, Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { archiveKnowledgeFile } from '../../actions/knowledge';
@@ -9,6 +9,9 @@ import { filesHref } from '../../screens/knowledge';
 import { apart } from '../assistants/apart';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+
+/** All that the question needs, so that it is there when the signal has gone by then. */
+export const loadWhole = loadQuestionDialog;
 
 /** The question before a file leaves the list and the search; its answer goes back to Files. */
 export function ArchiveFile({
@@ -27,7 +30,7 @@ export function ArchiveFile({
   const router = useRouter();
   const { run, pending, failure } = useCommand(archiveKnowledgeFile);
   return (
-    <QuestionDialog
+    <Question
       open={open}
       onOpenChange={onOpenChange}
       title={t('title')}
@@ -37,6 +40,7 @@ export function ArchiveFile({
       serious
       pending={pending}
       error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
+      failed={t('failed')}
       onConfirm={() => {
         run({ entityId, knowledgeFileId: file.id }, () => {
           toast(t('done'));

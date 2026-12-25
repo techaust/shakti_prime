@@ -45,7 +45,7 @@ const loadQuestion = () => import('./archive-file');
 const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
 const ArchiveFile = asked(() => loadQuestion().then((m) => m.ArchiveFile));
 /** What a press opens, fetched once the page stands; a reader's page opens nothing. */
-const KEEPERS = [loadCorrect, loadMore, loadQuestion];
+const KEEPERS = [loadCorrect, loadMore, () => loadQuestion().then((m) => m.loadWhole())];
 const NOTHING: typeof KEEPERS = [];
 const RulesOfFile = dynamic(() => import('./rules-of-file').then((m) => m.RulesOfFile));
 
