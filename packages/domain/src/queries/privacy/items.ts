@@ -1,10 +1,13 @@
 import {
   ListPrivacyItemsInput,
   PRIVACY_THEIRS_SHOWN,
+  type PrivacyCopyChoice,
   type PrivacyItemChoice,
   type PrivacyItemClosed,
   type PrivacyItemKind,
   PrivacyItemsDto,
+  PrivacyLeftOutDto,
+  PrivacyLeftOutInput,
   type PrivacyOpenOrder,
   type PrivacyOwnCount,
 } from '@shakti/contracts';
@@ -29,7 +32,7 @@ export interface PrivacyItemRow {
   owner: string | null;
   namesAsker: boolean;
   order: PrivacyOpenOrder | null;
-  choice: PrivacyItemChoice | null;
+  choice: PrivacyItemChoice | PrivacyCopyChoice | null;
 }
 
 /** The order a row `x` names, with its company when the caller may open it. */
@@ -111,6 +114,11 @@ interface Told {
   others: string[];
 }
 
+/** The rows of `app.privacy_copy_chats()` or `app.choose_privacy_copy_chat()`, as a case tells them. */
+export const privacyCopyChatsFrom = (source: SQL) =>
+  privacyItemsFrom(sql`(select k.*, null::uuid as uploaded_by, null::uuid as joined_into,
+                               null::uuid as order_id, null::text as order_no from ${source} k)`);
+
 /** The rows of `source` as one JSON list. */
 const listed = (source: SQL) =>
   sql`coalesce((select json_agg(i) from (${privacyItemsFrom(source)}) i), '[]'::json)`;
@@ -166,4 +174,21 @@ export async function listPrivacyItems(ctx: Ctx, rawInput: unknown): Promise<Pri
     orders: found?.orders ?? [],
     version: found?.version ?? '',
   });
+}
+
+/**
+ * `privacy.request.left_out`: what an access case's copy leaves out until whoever handles it says
+ * whose it is: the chats with no customer on the asker's number that somebody else may have written
+ * in, with what was said of each. The copy itself says only that something is not in it.
+ */
+export async function listPrivacyLeftOut(ctx: Ctx, rawInput: unknown): Promise<PrivacyLeftOutDto> {
+  const input = parseQueryInput(PrivacyLeftOutInput, rawInput, 'privacy.request.left_out');
+  checkPermission(ctx.principal, 'privacy.write', 'entity');
+  assertEntityInScope(ctx.entityIds, input.entityId);
+  const rows = (await ctx.tx.execute(
+    privacyCopyChatsFrom(
+      sql`app.privacy_copy_chats(${input.entityId}::smallint, ${input.requestId}::uuid)`,
+    ),
+  )) as unknown as PrivacyItemRow[];
+  return PrivacyLeftOutDto.parse({ chats: rows.map(dto) });
 }

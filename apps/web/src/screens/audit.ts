@@ -577,6 +577,7 @@ const ACTIONS = {
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
   'privacy.request.item.choose': 'privacyItemChoose',
+  'privacy.request.copy_chat.choose': 'privacyCopyChatChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',

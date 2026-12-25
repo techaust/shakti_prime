@@ -29,10 +29,18 @@ export const PRIVACY_ITEM_KINDS = [
 export const PrivacyItemKindSchema = z.enum(PRIVACY_ITEM_KINDS);
 export type PrivacyItemKind = z.infer<typeof PrivacyItemKindSchema>;
 
-/** The answer to one record; equal to `privacy_request_items_choice_check`. */
+/**
+ * The answer to one record; with `PRIVACY_COPY_CHOICES`, equal to
+ * `privacy_request_items_choice_check`.
+ */
 export const PRIVACY_ITEM_CHOICES = ['erase', 'keep'] as const;
 export const PrivacyItemChoiceSchema = z.enum(PRIVACY_ITEM_CHOICES);
 export type PrivacyItemChoice = z.infer<typeof PrivacyItemChoiceSchema>;
+
+/** Whether a chat an access case asks about is the asker's, and so in their copy. */
+export const PRIVACY_COPY_CHOICES = ['theirs', 'not_theirs'] as const;
+export const PrivacyCopyChoiceSchema = z.enum(PRIVACY_COPY_CHOICES);
+export type PrivacyCopyChoice = z.infer<typeof PrivacyCopyChoiceSchema>;
 
 /**
  * What a case shows, but the choices, as one digest (`app.privacy_erasure_items()`); empty when it
@@ -130,6 +138,45 @@ export const PrivacyItemDto = z
   })
   .strict();
 export type PrivacyItemDto = z.infer<typeof PrivacyItemDto>;
+
+/** `privacy.request.left_out`: what an access case's copy leaves out, for whoever handles it. */
+export const PrivacyLeftOutInput = z
+  .object({ entityId: EntityIdSchema, requestId: IdSchema })
+  .strict();
+export type PrivacyLeftOutInput = z.input<typeof PrivacyLeftOutInput>;
+
+/**
+ * A chat with no customer on the asker's number that somebody else may have written in. It is left
+ * out of the copy until whoever handles the case says that it is theirs.
+ */
+export const PrivacyCopyChatDto = PrivacyItemDto.omit({ choice: true })
+  .extend({ choice: PrivacyCopyChoiceSchema.nullable() })
+  .strict();
+export type PrivacyCopyChatDto = z.infer<typeof PrivacyCopyChatDto>;
+
+export const PrivacyLeftOutDto = z.object({ chats: z.array(PrivacyCopyChatDto) }).strict();
+export type PrivacyLeftOutDto = z.infer<typeof PrivacyLeftOutDto>;
+
+/** How far the chat went on the page that shows its last message: a later one may be anyone's. */
+export const PrivacyCopyChatAsRead = PrivacyCopyChatDto.pick({ at: true });
+export type PrivacyCopyChatAsRead = z.infer<typeof PrivacyCopyChatAsRead>;
+
+/** `privacy.request.copy_chat.choose`: whether one of them is the asker's, by what was read of it. */
+export const ChoosePrivacyCopyChatInput = z
+  .object({
+    entityId: EntityIdSchema,
+    requestId: IdSchema,
+    threadId: IdSchema,
+    choice: PrivacyCopyChoiceSchema,
+    seen: PrivacyCopyChatAsRead,
+  })
+  .strict();
+export type ChoosePrivacyCopyChatInput = z.input<typeof ChoosePrivacyCopyChatInput>;
+
+export const PrivacyCopyChatChosenDto = z
+  .object({ requestId: IdSchema, threadId: IdSchema, choice: PrivacyCopyChoiceSchema })
+  .strict();
+export type PrivacyCopyChatChosenDto = z.infer<typeof PrivacyCopyChatChosenDto>;
 
 /** How many records of one kind go without being asked about, since they are shown to be theirs. */
 export const PrivacyOwnCountSchema = z

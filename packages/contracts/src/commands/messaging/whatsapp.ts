@@ -192,6 +192,8 @@ export const InboundWhatsAppRecorded = z
     optedOut: z.boolean(),
     handledBy: WhatsAppThreadHandlerSchema,
     fileId: IdSchema.nullable(),
+    /** A repeat of a message whose person was erased since: nothing more is done with it. */
+    erased: z.boolean(),
   })
   .strict();
 export type InboundWhatsAppRecorded = z.infer<typeof InboundWhatsAppRecorded>;

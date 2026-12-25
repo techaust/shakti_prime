@@ -1563,8 +1563,16 @@ export function privacyJourneyOf(project: ProjectName) {
     orderPerson: `Journey order person ${tag}`,
     // One whose order was cancelled since, so that the case can be finished.
     readyFarm: `Journey ready farm ${tag}`,
+    // fu-erase-assistants: one whose phone somebody on another customer has too, with a WhatsApp
+    // chat on it that is on neither.
+    numberFarm: `Journey number farm ${tag}`,
+    numberPerson: `Journey number person ${tag}`,
+    numberOther: `Journey same-phone person ${tag}`,
   };
 }
+
+/** What was written in the chat on the number two people have. */
+export const PRIVACY_NUMBER_CHAT = 'When will the pump for the lower field come?';
 
 /** The notes of the customer two people share; the second names the one who asks. */
 export const privacySharedNotes = (person: string) =>

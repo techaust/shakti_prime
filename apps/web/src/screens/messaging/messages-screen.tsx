@@ -97,7 +97,9 @@ function LastWords({ chat }: { chat: ChatDto }) {
   const words = chat.lastWords;
   if (words === null) return t('notWritten');
   if (words.text !== null && words.text !== '') return t('said', { words: words.text });
-  return words.fileKind === null ? t('sentFile') : files(words.fileKind);
+  if (words.fileKind !== null) return files(words.fileKind);
+  // The customer's records were erased, and the number and the words with them.
+  return chat.number === null && !words.hasFile ? t('thread.wordsErased') : t('sentFile');
 }
 
 /** After this the customer can only be sent a ready message. */

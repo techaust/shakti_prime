@@ -1,4 +1,5 @@
 import {
+  PRIVACY_COPY_CHOICES,
   PRIVACY_ITEM_CHOICES,
   PRIVACY_ITEM_KINDS,
   PRIVACY_REQUEST_KINDS,
@@ -600,9 +601,10 @@ const PAIRS: Record<string, readonly string[]> = {
   privacy_requests_steps_check: ['received', 'answered', 'refused', 'answered', 'refused'],
   privacy_requests_export_check: ['access'],
   privacy_requests_erasure_check: ['erasure'],
-  // fu-erase-own: what is asked about, with a quote that waits for its order; the two choices.
+  // fu-erase-own: what is asked about, with a quote that waits for its order; the two choices, and a
+  // copy's two.
   privacy_request_items_kind_check: [...PRIVACY_ITEM_KINDS, 'quote'],
-  privacy_request_items_choice_check: PRIVACY_ITEM_CHOICES,
+  privacy_request_items_choice_check: [...PRIVACY_ITEM_CHOICES, ...PRIVACY_COPY_CHOICES],
   // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
   // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
   // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.

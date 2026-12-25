@@ -571,7 +571,7 @@ describe('what the record says of the ones joined', () => {
     const mine = byId(kept.lead, joined.lead, plain.lead);
     const before = await everyRow(kept, joined, plain);
     const dry = await asPrincipal(workers, (context) => countStaleLeads(context, input));
-    expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, next: null });
+    expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, chats: 0, next: null });
     expect(await everyRow(kept, joined, plain)).toEqual(before);
 
     let requestId = '';
@@ -586,6 +586,8 @@ describe('what the record says of the ones joined', () => {
       joinedCustomers: 1,
       kept: 0,
       failedCustomers: 0,
+      chats: 0,
+      failedChats: 0,
       next: null,
     });
     const rows = await asMigrator(
@@ -1043,6 +1045,12 @@ describe('what goes with them, as in an erasure', () => {
     await erase({ kind: 'lead', id: asks.lead });
     await age(idle.account);
     expect(await clean(idle.lead)).toEqual([idle.lead]);
+    // An erasure leaves the last digits of the one deleted before to the next sweep, which the
+    // clean-up takes itself: only the files' job may change what the checks found.
+    await swept(...askedFiles.slice(0, 1));
+    expect(await checksOf(...askedFiles.slice(0, 1))).toEqual(
+      await checksOf(...idleFiles.slice(0, 1)),
+    );
     const after = await left(idle, idleFiles);
     expect(after).toEqual(await left(asks, askedFiles));
     expect(after).toEqual([

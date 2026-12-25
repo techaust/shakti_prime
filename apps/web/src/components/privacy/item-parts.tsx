@@ -8,7 +8,9 @@ import { customerHref } from '../../screens/customers';
 import { formatDate } from '../../screens/format';
 import { useItemText } from './use-item-text';
 
-// One record of an erasure as the case shows it, whether it is asked about or goes unasked.
+// One record of a case as its page shows it, whether it is asked about or goes unasked.
+
+type Item = Omit<PrivacyItemDto, 'choice'>;
 
 /** Longer words are cut here, with the whole of them behind one press. */
 const SHOWN_WORDS = 240;
@@ -19,7 +21,7 @@ export function ItemAbout({
   entityId,
   companies,
 }: {
-  item: PrivacyItemDto;
+  item: Item;
   /** The case's company, which is not named again. */
   entityId: number;
   companies: Readonly<Record<number, string>>;
@@ -62,7 +64,7 @@ export function ItemAbout({
 }
 
 /** A record's own words, long ones behind one press. */
-export function ItemWords({ item }: { item: PrivacyItemDto }) {
+export function ItemWords({ item }: { item: Item }) {
   const t = useTranslations('privacy.choices');
   const text = item.text ?? '';
   // A customer's row has named it already.
