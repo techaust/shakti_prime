@@ -22,7 +22,7 @@ import {
 import { closeDrafts, keptDrafts } from './drafts';
 
 // One claim through steps in an order nobody wrote down: spends typed here and added on the website,
-// answers and pulls lost, any of its changes or its sending refused, given up, the app closed, a
+// between a pull and its push too, answers and pulls lost, any of its changes or its sending refused, given up, the app closed, a
 // choice made either way. However it goes, a spend is at the office in the end, unless the person
 // chose a version without it or gave it up, and a claim is sent for approval only with spends they
 // have seen, and never once it was given up.
@@ -53,6 +53,8 @@ async function run(seed: number): Promise<void> {
   const database = memoryDatabase(`random-claim-${String(seed)}`);
   let refuse = false;
   let losePull = false;
+  /** What the website does between a round's pull and its push. */
+  let meanwhile: (() => void) | undefined;
   const transport: SyncTransport = {
     ...real,
     pull: (...args) => {
@@ -61,6 +63,8 @@ async function run(seed: number): Promise<void> {
       return Promise.resolve({ ok: false, reason: 'offline' });
     },
     push: (key, commands) => {
+      meanwhile?.();
+      meanwhile = undefined;
       const [first] = commands;
       // A first sending whose answer was lost is the office's already: it is not refused.
       const again = first?.name === 'finance.expense.claim.create' && office.records.has(first.id);
@@ -116,6 +120,17 @@ async function run(seed: number): Promise<void> {
   const atOffice = () =>
     office.records.get(id)?.record as
       { state: string; lines: Record<string, unknown>[] } | undefined;
+  const onWebsite = () => {
+    const record = atOffice();
+    if (record?.state !== 'draft') return;
+    const word = `website ${String(entered.size)}`;
+    entered.add(word);
+    const [some] = record.lines;
+    office.put('expense_claims', id, {
+      ...record,
+      lines: [...record.lines, { ...some, id: officeId(), description: word }],
+    });
+  };
   const look = async () => {
     const now = await sources();
     for (const claim of now.office) for (const word of words(claim)) seen.add(word);
@@ -175,16 +190,13 @@ async function run(seed: number): Promise<void> {
       await sendClaim(engine, work);
     },
     async website() {
-      const record = atOffice();
-      if (record?.state !== 'draft') return;
-      const word = `website ${String(entered.size)}`;
-      entered.add(word);
-      const [some] = record.lines;
-      office.put('expense_claims', id, {
-        ...record,
-        lines: [...record.lines, { ...some, id: officeId(), description: word }],
-      });
+      onWebsite();
       await Promise.resolve();
+    },
+    async websiteMeanwhile() {
+      meanwhile = onWebsite;
+      await engine.syncOnce();
+      meanwhile = undefined;
     },
     async sync() {
       await engine.syncOnce();

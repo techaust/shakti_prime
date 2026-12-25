@@ -1015,4 +1015,11 @@ describe('the places the app keeps anything in', () => {
     );
     expect(using.sort()).toEqual(known);
   });
+
+  it('is written by the sync through its guarded write alone, which ends as the phone is emptied', () => {
+    const engine = readFileSync(`${root}/sync/engine.ts`, 'utf8');
+    const [, made] = engine.split('export function createSyncEngine(');
+    expect(made).toContain('writesUntilEmptied(database)');
+    expect(made).not.toContain('database.write(');
+  });
 });
