@@ -57,7 +57,7 @@ import {
   readEmployeeLeaving,
   readPersonStanding,
 } from '../../src/queries/hr/leaving';
-import { listUsers } from '../../src/queries/admin/list-users';
+import { countUsers, listUsers, readUser } from '../../src/queries/admin/list-users';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
@@ -750,7 +750,7 @@ describe('suspend and reactivate give the true status', () => {
       'invited',
     );
     expect((await run<UserDto>(exec, reactivateUser, { userId: active.id })).status).toBe('active');
-    // Team members reads each so too: Invited, and not among the people who work.
+    // People reads each so too: Invited, and not among the people who work.
     for (const [person, status] of [
       [invited, 'invited'],
       [active, 'active'],
@@ -779,6 +779,95 @@ describe('suspend and reactivate give the true status', () => {
     await run(exec, archiveTeam, { teamId });
     const back = await run<UserDto>(exec, reactivateUser, { userId: p.id });
     expect(back.entityRoles).toEqual([{ entityId: E, roleKey: 'store_manager', teamId: null }]);
+  });
+});
+
+describe('whoever left, in People', () => {
+  const counts = (q: string, who: Principal = exec) =>
+    asPrincipal(who, (ctx) => countUsers(ctx, { q }));
+  const listed = async (view: string, q: string, who: Principal = exec) =>
+    (await asPrincipal(who, (ctx) => listUsers(ctx, { view, q }))).items.map((x) => [x.id, x.left]);
+  const page = (userId: string, who: Principal = exec) =>
+    asPrincipal(who, (ctx) => readUser(ctx, { userId }));
+
+  it('names them among who needs somebody, then has them under Left, then under Suspended once back', async () => {
+    const p = await staff();
+    expect(await counts(p.name)).toMatchObject({ needsYou: 0, working: 1, left: 0 });
+    await leaves(p.employeeId, day(-1));
+    const open = await counts(p.name);
+    expect(open).toMatchObject({ needsYou: 1, working: 1, left: 0 });
+    expect(open.leftSignIns.people).toEqual([await waiting(exec, p.id)]);
+    expect((await page(p.id)).leftSignIn).toEqual(await waiting(exec, p.id));
+    // Named above the list, they are not said a second time in it.
+    expect(await listed('needs_you', p.name)).toEqual([]);
+
+    await run(exec, suspendUser, { userId: p.id, seen: { onStaffElsewhere: false } });
+    expect(await counts(p.name)).toMatchObject({ needsYou: 0, working: 0, left: 1, suspended: 0 });
+    expect(await listed('left', p.name)).toEqual([[p.id, true]]);
+    expect(await listed('suspended', p.name)).toEqual([]);
+    expect((await page(p.id)).leftSignIn).toBeNull();
+
+    await takenBack(p.employeeId);
+    expect(await counts(p.name)).toMatchObject({ left: 0, suspended: 1 });
+    expect(await listed('left', p.name)).toEqual([]);
+    expect(await listed('suspended', p.name)).toEqual([[p.id, false]]);
+  });
+
+  it('asks no team and no way in for somebody gone for good, and both for anybody who may still work here', async () => {
+    const caller = { entityId: E, roleKey: 'tele_caller_cc' as const };
+    const invited = { status: 'invited', password: false };
+    const gone = await staff([caller], invited);
+    const takenOff = await staff([caller], invited);
+    const elsewhere = await staff(
+      [caller, { entityId: OTHER, roleKey: 'tele_caller_cc' }],
+      invited,
+    );
+    await onStaff(elsewhere.id, elsewhere.name, OTHER);
+    const kinds = async (userId: string) => (await page(userId)).needs.map((n) => n.kind);
+    for (const p of [gone, takenOff]) {
+      expect(await kinds(p.id)).toEqual(['never_signed_in', 'needs_team']);
+    }
+    await leaves(gone.employeeId, day(-1));
+    await linked(takenOff.employeeId, null);
+    await leaves(takenOff.employeeId, day(-1));
+    await leaves(elsewhere.employeeId, day(-1));
+    expect(await kinds(gone.id)).toEqual([]);
+    expect(await counts(gone.name)).toMatchObject({ needsYou: 1 });
+    expect((await page(takenOff.id)).leftSignIn).toMatchObject({ takenOff: true });
+    expect(await kinds(takenOff.id)).toEqual(['never_signed_in', 'needs_team']);
+    expect(await kinds(elsewhere.id)).toEqual(['never_signed_in', 'needs_team', 'needs_team']);
+    expect(await counts(elsewhere.name)).toMatchObject({ needsYou: 1 });
+  });
+
+  it('is refused to every other role, and names nobody of a company that is not viewed', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    const others = (['accounts', 'sales_team_lead', 'agent:chief'] as const).map((role) =>
+      principalFor(role, [E]),
+    );
+    for (const who of [hr, gm, workers(), ...others]) {
+      const refused = { code: 'forbidden' };
+      await expect(counts(p.name, who)).rejects.toMatchObject(refused);
+      await expect(listed('left', p.name, who)).rejects.toMatchObject(refused);
+      await expect(page(p.id, who)).rejects.toMatchObject(refused);
+    }
+    const stranger = await createTestExecutive([OTHER]);
+    expect(await counts(p.name, stranger)).toMatchObject({
+      needsYou: 0,
+      all: 0,
+      leftSignIns: { people: [] },
+      nightClosed: [],
+    });
+    const all = await asPrincipal(stranger, (ctx) => countUsers(ctx, {}));
+    expect(all.leftSignIns.people.map((x) => x.userId)).not.toContain(p.id);
+    await expect(page(p.id, stranger)).rejects.toMatchObject({ code: 'not_found' });
+    // A company as the filter names its own people alone.
+    const inCompanies = async (entityId: number) =>
+      (
+        await asPrincipal(exec, (ctx) => countUsers(ctx, { q: p.name, entityId }))
+      ).leftSignIns.people.map((x) => x.userId);
+    expect(await inCompanies(E)).toEqual([p.id]);
+    expect(await inCompanies(OTHER)).toEqual([]);
   });
 });
 
@@ -1082,6 +1171,38 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(await read(hr)).toEqual([]);
     expect(await read(exec)).toEqual([]);
     expect((await close()).closedUserIds).not.toContain(p.id);
+  });
+
+  it('counts whom it closed once among who needs somebody in People, whatever the companies', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff(inCompany(E, OTHER));
+    await leaves(p.employeeId, day(-1));
+    await close();
+    const counts = () => asPrincipal(exec, (ctx) => countUsers(ctx, { q: p.name }));
+    const named = await counts();
+    expect(named).toMatchObject({
+      needsYou: 1,
+      left: 1,
+      suspended: 0,
+      leftSignIns: { people: [] },
+    });
+    expect(named.nightClosed.map((x) => [x.userId, x.entityId])).toEqual([
+      [p.id, E],
+      [p.id, OTHER],
+    ]);
+    // Without a filter the same people are named, and nobody else is lost.
+    const all = await asPrincipal(exec, (ctx) => countUsers(ctx, {}));
+    expect(all.nightClosed).toEqual(await asPrincipal(exec, (ctx) => listNightClosed(ctx)));
+    expect(all.leftSignIns).toEqual(await asPrincipal(exec, (ctx) => listLeftSignIns(ctx)));
+    await takenBack(p.employeeId);
+    expect(await counts()).toMatchObject({
+      needsYou: 1,
+      left: 0,
+      suspended: 1,
+      nightClosed: [{ backOnStaff: true }, {}],
+    });
+    await run(exec, reactivateUser, { userId: p.id });
+    expect(await counts()).toMatchObject({ needsYou: 0, suspended: 0, nightClosed: [] });
   });
 
   /** The night's closing of a person, as its row of the trail has it at that moment. */

@@ -193,7 +193,9 @@ const ACTIONS = {
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
+  'tax.rate.take_back': 'taxRateTakenBack',
   'tax.composite.set': 'compositeRuleSet',
+  'tax.composite.take_back': 'compositeRuleTakenBack',
   'imports.job.create': 'importCreate',
   'imports.job.map': 'importMap',
   'imports.job.preview': 'importPreview',
@@ -959,6 +961,7 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  'bankPart',
   // HR2 attendance review and regularisation
   'regularisationState',
   'checkInReview',
@@ -1063,7 +1066,8 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
-  ['bankAccount', 'text'],
+  ['bankRecorded', 'yesNo'],
+  ['bankParts', 'bankParts'],
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
@@ -1152,6 +1156,7 @@ const FIELD_KINDS = [
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
   ['lastDay', 'date'],
+  ['takenBackReason', 'text'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1929,6 +1934,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
+  }
+  if (kind === 'bankParts' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'bankPart', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

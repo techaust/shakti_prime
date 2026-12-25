@@ -256,6 +256,8 @@ test.describe('as the Inventory Manager of company 1', () => {
     await chooseItem(page, itemForm, CABLE);
     await itemForm.getByRole('button', { name: 'Save item' }).click();
     await expect(itemForm).toBeHidden();
+    // The one item stands on the page, so the quote's form begins with it.
+    await expect(button(page, `More about ${CABLE}`)).toBeVisible();
 
     await button(page, 'Add a quote').click();
     const quote = page.getByRole('dialog', { name: `A quote from ${name}` });

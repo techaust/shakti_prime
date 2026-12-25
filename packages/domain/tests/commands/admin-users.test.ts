@@ -132,7 +132,10 @@ describe('admin.user.invite', () => {
           },
         ),
       ),
-    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'invite_email_taken' } });
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'invite_email_taken', field: 'email' },
+    });
 
     const team2 = await createTestTeam(2, 'entity two team');
     await expect(

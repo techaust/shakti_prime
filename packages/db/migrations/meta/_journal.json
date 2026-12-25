@@ -3470,8 +3470,36 @@
     {
       "idx": 495,
       "version": "7",
-      "when": 1798184363501,
-      "tag": "0495_fu_chat_readers_rls",
+      "when": 1798164104172,
+      "tag": "0495_vs_settings_tax_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1798164105172,
+      "tag": "0496_vs_settings_tax_periods_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1798164106172,
+      "tag": "0497_vs_settings_company_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1798164107172,
+      "tag": "0498_vs_settings_company_rules_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1798187904542,
+      "tag": "0499_fu_chat_readers_rls",
       "breakpoints": true
     }
   ]

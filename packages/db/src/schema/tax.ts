@@ -15,7 +15,11 @@ export const taxRates = pgTable(
     itemId: uuid('item_id').references(() => items.id),
     ratePct: numeric('rate_pct', { precision: 5, scale: 2 }).notNull(),
     effectiveFrom: date('effective_from').notNull(),
+    // The first day the rate no longer applies: the sooner of the end somebody set and the start of
+    // the next rate. `planned_to` keeps the end somebody set, so taking the next rate back gives it
+    // back; null when the rate applied until changed.
     effectiveTo: date('effective_to'),
+    plannedTo: date('planned_to'),
     sourceRef: text('source_ref'),
     ...timestamps,
     ...actors,
@@ -31,6 +35,10 @@ export const taxRates = pgTable(
       'tax_rates_effective_check',
       sql`${t.effectiveTo} is null or ${t.effectiveTo} > ${t.effectiveFrom}`,
     ),
+    check(
+      'tax_rates_planned_check',
+      sql`${t.plannedTo} is null or (${t.effectiveTo} is not null and ${t.effectiveTo} <= ${t.plannedTo})`,
+    ),
   ],
 );
 
@@ -45,7 +53,9 @@ export const compositeSupplyRules = pgTable(
     goodsRatePct: numeric('goods_rate_pct', { precision: 5, scale: 2 }).notNull(),
     servicesRatePct: numeric('services_rate_pct', { precision: 5, scale: 2 }).notNull(),
     effectiveFrom: date('effective_from').notNull(),
+    // As `tax_rates` keeps them.
     effectiveTo: date('effective_to'),
+    plannedTo: date('planned_to'),
     ...timestamps,
     ...actors,
   },
@@ -66,6 +76,10 @@ export const compositeSupplyRules = pgTable(
     check(
       'composite_supply_rules_effective_check',
       sql`${t.effectiveTo} is null or ${t.effectiveTo} > ${t.effectiveFrom}`,
+    ),
+    check(
+      'composite_supply_rules_planned_check',
+      sql`${t.plannedTo} is null or (${t.effectiveTo} is not null and ${t.effectiveTo} <= ${t.plannedTo})`,
     ),
   ],
 );

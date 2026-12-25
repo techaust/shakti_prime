@@ -174,7 +174,7 @@ describe('row actions', () => {
         reactivate: false,
         resetAuthenticator: false,
         // A lock on the sign-in screen is lifted from any company they work in.
-        liftLock: true,
+        letIn: false,
       });
     }
   });
@@ -198,7 +198,7 @@ describe('row actions', () => {
       changeRoles: true,
       reactivate: true,
       suspend: false,
-      liftLock: false,
+      letIn: false,
       inviteAgain: false,
     });
   });
@@ -214,7 +214,7 @@ describe('row actions', () => {
   });
 });
 
-describe('how a sign-in stands, as Team members says it', () => {
+describe('how a sign-in stands, as People says it', () => {
   it('is Left only while no staff list has the person back', () => {
     expect(shownStatus({ status: 'offboarded', left: true })).toBe('offboarded');
     expect(shownStatus({ status: 'offboarded', left: false })).toBe('suspended');

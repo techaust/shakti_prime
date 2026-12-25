@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, type ComponentProps } from 'react';
 
-// Nobody is named on most days, so Home and Team members carry these lists only on a day somebody
+// Nobody is named on most days, so Home and People carry these lists only on a day somebody
 // is. By React's `lazy`: `next/dynamic` would weigh more on Home than what it keeps off it.
 const NamedLeft = lazy(() => import('./left-sign-ins').then((m) => ({ default: m.LeftSignIns })));
 const NamedClosed = lazy(() =>

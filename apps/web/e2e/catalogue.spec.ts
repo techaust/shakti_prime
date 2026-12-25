@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   showCompany,
@@ -13,8 +14,10 @@ import {
 
 // The items, the kits and the GST rates are shared by every company, and the seed writes few of
 // them, so these journeys open the screens and the forms and leave them again: no journey adds a
-// row another journey's screenshot would show. Whoever reads prices finds the items under Prices
-// and items; whoever keeps them and reads no price finds the same under `/catalogue`.
+// row another journey's screenshot would show. The one that follows a rate from its entry to its
+// being taken back uses a code of its own, and takes both its rows back before it ends. Whoever
+// reads prices finds the items under Prices and items; whoever keeps them and reads no price finds
+// the same under `/catalogue`.
 
 /** The seeded items of the pictures: found by these words. */
 const CABLES = 'sq mm';
@@ -51,17 +54,89 @@ test.describe('as an Executive, acting for every company', () => {
 
   test('the GST rates, and the add rate dialog', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toBeVisible();
     await showCompany(page, 'All companies');
     await expectNoAxeViolations(page);
     await snap(page, 'tax-rates');
 
-    await page.getByRole('button', { name: 'Add rate' }).click();
+    const add = await hydrated(page.getByRole('button', { name: 'Add a rate' }));
+    await add.click();
     const dialog = page.getByRole('dialog', { name: 'Add a GST rate' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
+    await expect(add).toBeFocused();
+
+    // The split for solar has a tab of its own, with its own button.
+    await page.getByRole('link', { name: 'Solar split' }).click();
+    const addSplit = await hydrated(page.getByRole('button', { name: 'Add a split' }));
+    await expectNoAxeViolations(page);
+    await snap(page, 'tax-split');
+    await addSplit.click();
+    const split = page.getByRole('dialog', { name: 'Add a composite supply split' });
+    await split.getByLabel('Goods share in per cent').fill('70');
+    await expectNoAxeViolations(page);
+    // What was typed is asked about before it goes.
+    await page.keyboard.press('Escape');
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(split.getByLabel('Goods share in per cent')).toHaveValue('70');
+    await split.getByRole('button', { name: 'Cancel' }).click();
+    await question.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(split).toBeHidden();
+  });
+
+  test('a rate typed with its last day is read with it, and taken back', async ({ page }) => {
+    test.skip(projectName() !== 'desktop-light', 'one project adds the rate');
+    await page.goto('/settings/tax');
+    await showCompany(page, 'All companies');
+    const row = page.getByRole('row').filter({ hasText: 'HSN 99887766' });
+    const add = async (rate: string, from: string, last: string) => {
+      await (await hydrated(page.getByRole('button', { name: 'Add a rate' }))).click();
+      const dialog = page.getByRole('dialog', { name: 'Add a GST rate' });
+      await dialog.getByLabel('HSN code', { exact: true }).fill('99887766');
+      await dialog.getByLabel('GST rate in per cent').fill(rate);
+      await dialog.getByLabel('Applies from').fill(from);
+      await dialog.getByLabel('Last day').fill(last);
+      await dialog.getByRole('button', { name: 'Save rate' }).click();
+      return dialog;
+    };
+    // A first day that has passed is asked about, and the answer leads back to its box.
+    const refused = await add('12', '01-04-2025', '31-03-2027');
+    const passed = page.getByRole('alertdialog', { name: 'Start on 01-04-2025?' });
+    await expect(passed).toContainText('That day is in the past.');
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await passed.getByRole('button', { name: 'Change the date' }).click();
+    await expect(refused.getByLabel('Applies from')).toBeFocused();
+    await refused.getByLabel('Applies from').fill('01-04-2027');
+    await refused.getByRole('button', { name: 'Save rate' }).click();
+    await expect(refused.getByText("The last day can't be before the first day.")).toBeVisible();
+    await refused.getByLabel('Last day').fill('31-03-2028');
+    await refused.getByRole('button', { name: 'Save rate' }).click();
+    await expect(refused).toBeHidden();
+    await expect(row).toContainText('01-04-2027');
+    await expect(row).toContainText('31-03-2028');
+    // A sooner first day than the one to come: the new one ends where that one starts.
+    await expect(await add('5', '01-03-2027', '')).toBeHidden();
+    await expect(row).toHaveCount(2);
+    await expect(row.first()).toContainText('01-03-2027');
+    await expect(row.first()).toContainText('31-03-2027');
+    await expectNoAxeViolations(page);
+    for (const left of [1, 0]) {
+      await row
+        .last()
+        .getByRole('button', { name: /^Take back/ })
+        .click();
+      const question = page.getByRole('alertdialog', { name: /^Take back GST/ });
+      await expect(question).toContainText(left === 1 ? 'goes on' : 'Nothing else applies');
+      await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+      await question.getByLabel('Why you take it back').fill('Typed for a journey');
+      await question.getByRole('button', { name: 'Take it back' }).click();
+      await expect(row).toHaveCount(left);
+      // Its own button went with the row.
+      await expect(page.getByRole('button', { name: 'Add a rate' })).toBeFocused();
+    }
   });
 });
 
@@ -70,9 +145,9 @@ test.describe('as Accounts, in one company', () => {
 
   test('reads the GST rates and is told changes need every company', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toBeVisible();
     await expect(page.getByRole('note')).toContainText('apply to every company in the group');
-    await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a rate' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'tax-rates-one-company');
   });
@@ -132,7 +207,7 @@ test.describe('as a tele-caller, who reads prices only', () => {
 
   test('cannot open the GST rates', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toHaveCount(0);
   });
 });
 

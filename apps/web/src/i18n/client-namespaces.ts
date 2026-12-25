@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -30,6 +30,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -48,6 +50,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'sizing',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
@@ -122,7 +126,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -228,17 +232,19 @@ export const CLIENT_SCOPES = {
     'companies',
     // J3: Settings › Papers to collect.
     'documents',
+    'fields',
     'files',
     'finance',
     // The header of a page that is one form, and what these settings' own parts say.
     'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
-    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'settingsWork',
     'taxSettings',
     'unsaved',
