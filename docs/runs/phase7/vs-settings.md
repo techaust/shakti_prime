@@ -730,6 +730,7 @@ Built in the cloud VM, on 54332. Another seat reviews it.
   - `inbox-rights.test.ts`, "gives nothing of a chat of another company": the test looks for its draft in the first 100 of Shakti Supreme's Inbox, and the journeys' seed left 131 open there.
   - `order-views.test.ts` and `quote-views.test.ts`, "are searched by the customer's name or the number": they count every customer called Gopal and Bhanwar, and the journeys make customers of those names.
   - No file of these three is touched by this slice. The cause of the last two is read from the cases and the journeys' names, not proved on a fresh database: GitHub gives the suite one of its own.
+- **After the suites, one journey failed on the last build:** "the pictures of People", in `settings-people.spec.ts`, and on the phone "a role stands on the line of its company's name". They look for people of the seed on the first page of the list, and the suites had made some hundreds more in that company. Both passed on the fresh database. Since then only a property's name and one sentence changed; `person-leaves` and the other 33 passed on that build too.
 - **Not run:** the journeys outside the settings, HR, the shell, the notices and the field phones; the secret scan (it needs `docker`).
 - **Pictures: none made.** The list is below.
 
@@ -783,7 +784,7 @@ The commands decide as before; none is changed. New cases on Postgres: HR, a Gen
 
 #### Pictures for the lead
 - **To draw again, in three projects:** `team-members` and `people-needs-you` (the tab *Left*), `put-back` (one word), `home-accounts`.
-- **As they are:** `home-left-sign-in`, `mark-as-left`, `person`, `person-fine`, `person-roles`, `invite-error`.
+- **As they are:** `home-left-sign-in`, `mark-as-left`, `person`, `person-fine`, `person-roles`, `invite-error`. I held `person` and `person-roles` against the lead's on a desktop: the same but for this VM's letters and the sign-ins of my own runs. The other four I did not compare.
 
 #### Open, for the lead
 - **On a phone a role stands about 4 pixels lower than its company's name** on a person's page (2 on a desktop), in the pictures already drawn as well. The test of L7 does not see it: it measures the name's box, which is stretched to the height of the link. The mend is one word in the kit's `Facts`, and moves every page with a link in such a list, so I left it.
@@ -795,8 +796,12 @@ The commands decide as before; none is changed. New cases on Postgres: HR, a Gen
 #### Checks, each through the lock
 - **Journeys, pictures ignored, on 54332 while it was fresh:** `person-leaves` and `settings-people` in three projects, 80 passed, 6 skipped (only for a phone). The rest of the settings, `admin`, `shell`, `hr`, `notifications` and `field-phones` on a desktop and a phone, 251 passed, 21 skipped.
 - **Suites on Postgres, whole:** db 129 files, 4,044 passed; domain 227 files, 4,198 passed and the 4 above failed; web 86 files, 1,039 passed, 3 skipped.
-- `pnpm typecheck` of contracts, db, domain, web and field.
-- **Still running as this is written:** the whole lint, the format, the unit tests, the last build with `js-budget`, and the time of the reads.
+- **Unit:** contracts 397, domain 4,645, db 250, ui 275, copy-lint 20, field 702. Web 4,092 passed, 1 skipped and one failed: `page-actions.test.ts` took a property of `StandingSection` called `actions` for the header's. It is called `buttons` now, and the files of `screens`, `shell`, `users` and `leaving` pass (903).
+- `pnpm typecheck` of contracts, db, domain, web and field; whole `pnpm lint`; `copy-lint`; `format:check` named one test file, mended; `db:generate` finds nothing; `db:docs` and `machines:docs` change nothing; `check-doc-links.py` names the one dead link of `fu-label-files.md`, which `main` has too.
+- **`pnpm build` and `js-budget`:** 162 pages within their limits, none raised. `/admin/users` 190.7 of 215 kB, `/admin/users/[id]` 213.3 of 220, `/admin/teams` 209.2 of 210, `/home` 183.9 of 185.
+- **The time of the reads,** with 600 more people, 60 of whom left (`people-explain.ts`, which makes staff records now), 2,706 people in all, as `app_reader`, the middle of 20 runs: the counts with the named people 106 ms, *Needs you* 103 ms, *Left* 29 ms, the other tabs 24 ms, one person 16 ms. From one company 48, 54, 20, 22 and 15 ms. `EXPLAIN (ANALYZE)`: a page of everyone 11 ms, everyone of the companies 2 ms, the open leads of 326 people with a closed sign-in 5 ms, the refusals by the lock 40 ms. The group has far fewer people than this.
+
+**Skills loaded:** none new for this lane; it adds no command and no table.
 
 ## Review
 
