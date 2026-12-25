@@ -28,6 +28,18 @@ const SENT_BY_A_HOOK: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The forms of the public pages. Their button (`components/form-button.tsx`) does not say that the
+ * page is ready, since no script waits there; on a staff page a press would be held and not sent on.
+ */
+const PUBLIC_FORMS = [
+  'code-form',
+  'enrol-form',
+  'forgot-password-form',
+  'set-password-form',
+  'sign-in-form',
+];
+
+/**
  * The dialogs still fetched with `dynamic()`, by the file that opens them, with the branch that
  * draws that file anew and takes its line away. A new one never joins: it is `asked()`.
  */
@@ -263,6 +275,16 @@ function formFaults({ name, file }: Source): string[] {
     return at.has('onSubmit') || at.has('action') ? [] : ['nothing sends it'];
   });
   faults.push(...hiddenForms(file, all));
+  if (
+    !PUBLIC_FORMS.some((form) => name === `components/auth/${form}.tsx`) &&
+    all.some(({ called, at }) => called === 'Button' && at.get('type') === 'submit') &&
+    every(file, ts.isImportDeclaration).some(
+      ({ importClause, moduleSpecifier }) =>
+        /(^|\/)form(-button)?$/.test(textOf(file, moduleSpecifier) ?? '') &&
+        /\bButton\b/.test(importClause?.getText(file) ?? ''),
+    )
+  )
+    faults.push("a public page's button, which does not say that it is ready");
   // The kit's button tells the page that it is ready; drawn as something else (`asChild`) it does not.
   const buttons = all.filter(({ at }) => at.get('type') === 'submit' && !at.has('asChild'));
   // A form's button may stand elsewhere by the form's id, or in the header of its `FormPage`.
@@ -368,6 +390,17 @@ describe('a form pressed before the page is ready', () => {
     );
     expect(kept.length).toBeGreaterThan(4);
     expect(kept.filter((form) => !form.endsWith(': action'))).toEqual([]);
+    // And no staff page takes one of theirs.
+    const taken = screens.filter(
+      ({ name, file }) =>
+        !name.startsWith('app/(public)/') &&
+        file.statements.some(
+          (line) =>
+            ts.isImportDeclaration(line) &&
+            PUBLIC_FORMS.includes(textOf(file, line.moduleSpecifier)?.split('/').pop() ?? ''),
+        ),
+    );
+    expect(taken.map(({ name }) => name)).toEqual([]);
   });
 
   it('never sends its boxes by its address, but for the searches named here', () => {
@@ -391,6 +424,11 @@ describe('a form pressed before the page is ready', () => {
     ['the way every form is drawn', `<form onSubmit={save}>${SAVE}</form>`, []],
     ['an action, which React keeps', `<form action={save}>${SAVE}</form>`, []],
     ['a press made by the page', 'form.requestSubmit();', []],
+    [
+      'the button of the public pages',
+      `import { Button, Field } from '../form'; <form onSubmit={save}>${SAVE}</form>`,
+      ["a public page's button, which does not say that it is ready"],
+    ],
     ['nothing that sends it', `<form>${SAVE}</form>`, ['nothing sends it']],
     // Sent by its address, or to one.
     ['an address', `<form action="/leads" onSubmit={save}>${SAVE}</form>`, ['sent to an address']],

@@ -1,10 +1,11 @@
 'use client';
 
+import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { changePassword, type SetPasswordState } from '../../actions/auth';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
-import { blockWhilePending, Button, Field, FormError, useFormFeedback } from '../form';
+import { blockWhilePending, Field, FormError, useFormFeedback } from '../form';
 import { PasswordTextInput } from './password-text-input';
 
 export function ChangePasswordForm() {
