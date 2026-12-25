@@ -36,6 +36,7 @@ import {
   setAttendanceSite,
 } from '../../src/commands/hr/attendance';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { SYNC_REGISTRY } from '../../src/sync/collections';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // F4 (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01 and FIN-07): HR's offices, a person's
@@ -494,6 +495,32 @@ describe('hr.attendance.check_in', () => {
     expect(JSON.stringify(rows)).not.toMatch(/"(lat|lng|geo|accuracyM)"/);
   });
 
+  it('goes back to the phone of the person who made it, never to HR’s, an Executive’s or an agent’s', async () => {
+    const spec = SYNC_REGISTRY.find((c) => c.collection === 'attendance_events');
+    if (spec === undefined) throw new Error('no check-ins in the pull');
+    const pulled = (who: Principal) =>
+      asPrincipal(who, async ({ tx }) => {
+        const rows = await tx.execute<{ id: string }>(sql`select s.id from (${spec.source()}) s`);
+        return rows.map((r) => r.id);
+      });
+    const { id } = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id)),
+    );
+    expect(await pulled(engineer)).toContain(id);
+    for (const who of [hr, executive, stranger, principalFor('agent:triage', [E])]) {
+      expect(await pulled(who)).not.toContain(id);
+    }
+    // HR and an Executive do read it at the office: it is the pull that keeps to their own.
+    for (const who of [hr, executive]) {
+      const seen = await asPrincipal(who, ({ tx }) =>
+        tx.execute<{ id: string }>(sql`select id from attendance_events where id = ${id}`),
+      );
+      expect(seen).toHaveLength(1);
+    }
+  });
+
   it('audits the check-in with no position', async () => {
     const event = await run<AttendanceEventDto>(
       engineer,
@@ -508,13 +535,43 @@ describe('hr.attendance.check_in', () => {
     expect(text).not.toContain('"lat"');
     expect(rows[0]?.after).toMatchObject({ needsReview: true, distanceMetres: 1112 });
   });
+
+  it('keeps the phone’s own time beside the office’s, in the audit row alone', async () => {
+    const at = new Date().toISOString();
+    const deviceAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const event = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), { at, deviceAt }),
+    );
+    // Recorded at the office's time; the phone's changes neither that nor the mark for review.
+    expect(event).toMatchObject({ occurredAt: at });
+    expect(JSON.stringify(event)).not.toContain(deviceAt);
+    const input = async (id: string) =>
+      (
+        await asMigrator(
+          (m) => m<{ input: Record<string, unknown> }[]>`
+            select input_json as input from audit_logs
+             where aggregate_id = ${id} and command = 'hr.attendance.check_in'`,
+        )
+      )[0]?.input;
+    expect(await input(event.id)).toMatchObject({ at, deviceAt });
+    // An app that sends none is taken as before.
+    const older = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), { at }),
+    );
+    expect(older.needsReview).toBe(event.needsReview);
+    expect(await input(older.id)).not.toHaveProperty('deviceAt');
+  });
 });
 
 describe('finance.expense.claim', () => {
   const line = (receiptFileId: string | null, extra: Record<string, unknown> = {}) => ({
     id: newId(),
     category: 'fuel',
-    spentOn: '2031-03-02',
+    spentOn: '2026-03-02',
     amount: '640.50',
     description: 'Diesel for the site visit',
     receiptFileId,
@@ -687,6 +744,30 @@ describe('finance.expense.claim', () => {
         lines: [line(used)],
       }),
     ).toMatchObject({ code: 'conflict', reason: 'expense_receipt_used' });
+  });
+
+  it('takes no spend of a day still to come, today in India being the last', async () => {
+    const day = (from: number) =>
+      new Date(Date.now() + (5.5 + from * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const claim = (spentOn: string) => ({
+      id: newId(),
+      entityId: E,
+      lines: [line(null, { spentOn })],
+    });
+    for (const spentOn of [day(1), '2099-12-01']) {
+      expect(await failure(engineer, createExpenseClaim, claim(spentOn))).toMatchObject({
+        code: 'validation_failed',
+        reason: 'expense_day_to_come',
+      });
+    }
+    const today = claim(day(0));
+    await run(engineer, createExpenseClaim, today);
+    expect(
+      await failure(engineer, updateExpenseClaim, {
+        ...today,
+        lines: [{ ...today.lines[0], spentOn: day(1) }],
+      }),
+    ).toMatchObject({ reason: 'expense_day_to_come' });
   });
 
   /** The whole detail of the refusal of `lines`, sent as a new claim and as the change of a draft. */

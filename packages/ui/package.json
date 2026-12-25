@@ -14,6 +14,7 @@
     "./class-rules": "./src/class-rules.ts",
     "./bar-chart": "./src/bar-chart.tsx",
     "./beside-row": "./src/beside-row.tsx",
+    "./changed-facts": "./src/changed-facts.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./day-line": "./src/day-line.tsx",
     "./deferred-menu": "./src/deferred-menu.tsx",
