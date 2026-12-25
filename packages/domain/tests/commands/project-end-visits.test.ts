@@ -45,6 +45,7 @@ import { bookVisit } from '../../src/commands/projects/visit-book';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { visitsToCome } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // The end of a project cancels its visits still to come (docs/runs/phase7/fu-visits-end.md point
 // 1), on real Postgres: each way a project ends, by a person or by the platform, against visits in
@@ -64,8 +65,12 @@ const workers = (): Principal => ({
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(
+      command,
+      { context, audit, outbox, hosted: false },
+      await asShownNow(command, input),
+    ),
   ) as Promise<T>;
 }
 

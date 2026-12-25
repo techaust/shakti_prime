@@ -51,6 +51,7 @@ import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getEmployee, getLeaveScreen, getLeaveWithdrawal } from '../../src/queries/hr/hr';
 import { listUnavailability, scheduleBoard } from '../../src/queries/projects/schedule-board';
+import { asShownNow } from '../schedule-shown';
 
 // Cancelling approved leave, taking back a waiting request, the second approver, and the time away
 // that follows (docs/03-roadmap-appendix/phase5.md §6.4). The people, shift, leave types and
@@ -88,8 +89,8 @@ function run<T>(
   input: unknown,
   now = new Date(),
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, now }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox, now }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

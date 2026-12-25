@@ -19,7 +19,8 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 
 /** Its press sends what the page showed, as `seen` or under another name (`shown`, `opened`). */
 const ASKS = `
-    projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
+    projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
+    projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
     projects.project.assign projects.subsidy.application.update projects.template.publish
@@ -130,12 +131,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
   },
-  'feat/vs-visits': {
-    'projects.slot.confirm': 'The schedule: Confirm a visit',
-    'projects.slot.move': 'The schedule: Move a visit',
-    'projects.slot.cancel': 'The schedule: Cancel a visit',
-    'projects.crew.save': 'The schedule: A crew',
-  },
   'feat/vs-assistants': {
     'knowledge.playbook.approve': 'A playbook rule: Approve',
     'knowledge.playbook.edit': 'A playbook rule: Edit',
@@ -156,6 +151,8 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
   'another command, which runs it within its own change': `
     projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
+  'a new record, which nobody has read; its input asks for `seen` of a change': `
+    projects.crew.save`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `

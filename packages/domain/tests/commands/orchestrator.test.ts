@@ -50,6 +50,7 @@ import { alertLateStep, dismissLateStep } from '../../src/commands/projects/sla-
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { asShownNow } from '../schedule-shown';
 
 const E = 3;
 const OTHER = 4;
@@ -69,8 +70,12 @@ const workers = (): Principal => ({
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(
+      command,
+      { context, audit, outbox, hosted: false },
+      await asShownNow(command, input),
+    ),
   ) as Promise<T>;
 }
 

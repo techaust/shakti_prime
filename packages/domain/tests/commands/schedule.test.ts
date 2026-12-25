@@ -87,6 +87,7 @@ import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
 import { readBefore, toldOf } from '../as-read-press';
 import { expectHeldToPage } from '../held-to-page';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -307,8 +308,8 @@ async function fileRequiredDocuments(project: ProjectFacts): Promise<void> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

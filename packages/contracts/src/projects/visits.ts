@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { WhatsAppMilestoneOutcomeSchema } from '../whatsapp';
-import { ProposeSlotInput } from './schedule';
 
 /**
  * Visit booking and the customer's messages (J9, docs/03-roadmap-appendix/phase4.md §8.2, PRD
@@ -13,14 +12,6 @@ import { ProposeSlotInput } from './schedule';
 
 /** The most free times one offer holds. */
 export const VISIT_OFFER_MAX = 3;
-
-/**
- * `projects.visit.book`: a person books one of the slot finder's free times for a project's step
- * (or any time they choose) in one save: J5's `projects.slot.propose`, then `.confirm`, each with
- * its own conflict check; saving over a conflict takes the person's reason, as on the board.
- */
-export const BookVisitInput = ProposeSlotInput;
-export type BookVisitInput = z.input<typeof BookVisitInput>;
 
 /**
  * `projects.visit.offer`: the Concierge's tool asks the slot finder for up to three free times for

@@ -69,6 +69,7 @@ import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
 import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { expectHeldToPage } from '../held-to-page';
+import { asShownNow } from '../schedule-shown';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -259,8 +260,8 @@ async function fileSurvey(order: Order): Promise<void> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

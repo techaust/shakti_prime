@@ -48,6 +48,7 @@ import {
 import { stockMove } from '../../src/stock/move';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../schedule-shown';
 
 afterAll(closeDb);
 
@@ -84,11 +85,11 @@ function run<T = DispatchChangedDto>(
   input: unknown,
   idempotencyKey?: string,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
+  return asPrincipal(principal, async (context) =>
     runCommand(
       command,
       { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
-      input,
+      await asShownNow(command, input),
     ),
   ) as Promise<T>;
 }

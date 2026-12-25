@@ -243,10 +243,9 @@ export const confirmSlot = defineCommand({
 /** Holds a move or a cancellation to the visit its board showed: whether booked, when and by whom. */
 async function assertPlanAsRead(
   ctx: CommandContext,
-  seen: PlannedSlotAsRead | undefined,
+  seen: PlannedSlotAsRead,
   row: SlotRow,
 ): Promise<void> {
-  if (seen === undefined) return;
   await assertAsRead(ctx, {
     seen,
     now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },

@@ -472,6 +472,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
 /** J5: a crew's lead, who must be among its members. */
 const J5_PERSON = newId();
 
+/** J5: what a page showed of a visit that is moved or cancelled. */
+const J5_VISIT_AS_READ = {
+  startsAt: '2097-03-10T04:30:00.000Z',
+  endsAt: '2097-03-10T05:30:00.000Z',
+  engineerId: J5_PERSON,
+  crewId: null,
+  state: 'proposed',
+};
+
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   ...PIPELINE_SAVE_INPUTS,
@@ -1145,8 +1154,14 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: J5_VISIT_AS_READ,
   },
-  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.cancel': {
+    entityId: 1,
+    slotId: newId(),
+    reason: 'customer away',
+    seen: J5_VISIT_AS_READ,
+  },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
   // F3 field jobs in the app.
   'projects.survey.save': {
@@ -1269,6 +1284,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: { visits: [] },
   }, // AG2: a late step's alert is marked Not needed by a person, never by the agent that raised it.
   'projects.sla.dismiss': { entityId: 1, alertId: newId(), reason: 'in_hand' },
 };

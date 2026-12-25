@@ -156,32 +156,45 @@ export const StepVisitsAsRead = z.object({
 });
 export type StepVisitsAsRead = z.infer<typeof StepVisitsAsRead>;
 
+const proposedVisit = z.object({
+  entityId: EntityIdSchema,
+  projectId: IdSchema,
+  ...purpose,
+  ...assignee,
+  ...when,
+  ...override,
+  agentActionId: IdSchema.nullable().default(null),
+  /** The visits the form showed for the step: another one booked meanwhile is told, not doubled. */
+  seen: StepVisitsAsRead.strict().optional(),
+});
+
+function checkProposedVisit(v: z.output<typeof proposedVisit>, ctx: z.RefinementCtx): void {
+  if ((v.milestoneId === null) === (v.subsidyStage === null)) {
+    ctx.addIssue({ code: 'custom', path: ['milestoneId'], message: 'slot_step_required' });
+  }
+  checkVisit(v, ctx);
+}
+
 /**
  * `projects.slot.propose`: a visit to a project's step or stage, by an engineer or a crew. A person
  * or the Orchestrator proposes; nothing is booked until a person confirms (PRJ-04).
  * `agentActionId` is the agent's suggestion a person approved, filled in by the approval itself; a
  * suggestion is refused for a step that has a visit, which a person may give a second one.
  */
-export const ProposeSlotInput = z
-  .object({
-    entityId: EntityIdSchema,
-    projectId: IdSchema,
-    ...purpose,
-    ...assignee,
-    ...when,
-    ...override,
-    agentActionId: IdSchema.nullable().default(null),
-    /** The visits the form showed for the step: another one booked meanwhile is told, not doubled. */
-    seen: StepVisitsAsRead.strict().optional(),
-  })
-  .strict()
-  .superRefine((v, ctx) => {
-    if ((v.milestoneId === null) === (v.subsidyStage === null)) {
-      ctx.addIssue({ code: 'custom', path: ['milestoneId'], message: 'slot_step_required' });
-    }
-    checkVisit(v, ctx);
-  });
+export const ProposeSlotInput = proposedVisit.strict().superRefine(checkProposedVisit);
 export type ProposeSlotInput = z.input<typeof ProposeSlotInput>;
+
+/**
+ * `projects.visit.book` (J9): a person books one of the slot finder's free times for a project's step
+ * (or any time they choose) in one save: J5's `projects.slot.propose`, then `.confirm`, each with
+ * its own conflict check; saving over a conflict takes the person's reason, as on the board. Only a
+ * person's form books, so it always says which visits it showed.
+ */
+export const BookVisitInput = proposedVisit
+  .extend({ seen: StepVisitsAsRead.strict() })
+  .strict()
+  .superRefine(checkProposedVisit);
+export type BookVisitInput = z.input<typeof BookVisitInput>;
 
 /** What the board showed of a visit whoever confirms it: when it is and who goes. */
 export const SlotAsRead = z.object({
@@ -216,7 +229,7 @@ export const MoveSlotInput = z
     ...when,
     ...override,
     /** The visit as the board showed it before it was moved. */
-    seen: PlannedSlotAsRead.strict().optional(),
+    seen: PlannedSlotAsRead.strict(),
   })
   .strict()
   .superRefine(checkVisit);
@@ -228,7 +241,7 @@ export const CancelSlotInput = z
     entityId: EntityIdSchema,
     slotId: IdSchema,
     reason: ReasonSchema,
-    seen: PlannedSlotAsRead.strict().optional(),
+    seen: PlannedSlotAsRead.strict(),
   })
   .strict();
 export type CancelSlotInput = z.input<typeof CancelSlotInput>;
@@ -308,8 +321,12 @@ export const SaveCrewInput = z
   })
   .strict()
   .superRefine((v, ctx) => {
-    if (v.crewId === null && v.seen !== undefined) {
-      ctx.addIssue({ code: 'custom', path: ['seen'], message: 'a new crew was never read' });
+    if ((v.crewId === null) !== (v.seen === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seen'],
+        message: v.crewId === null ? 'a new crew was never read' : 'a change says what it read',
+      });
     }
     if (!v.memberIds.includes(v.leadId)) {
       ctx.addIssue({ code: 'custom', path: ['leadId'], message: 'crew_lead_not_member' });

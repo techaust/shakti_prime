@@ -83,6 +83,7 @@ import { visitMilestoneValues, visitOfferLine } from '../../src/projects/visits'
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // J9 visit booking and the customer's messages (docs/03-roadmap-appendix/phase4.md §8.2, §13, PRD
 // PRJ-04 and WA-01) on real Postgres: a person books a visit through J5's propose and confirm; the
@@ -115,8 +116,8 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 const concierge = (): Principal => agentPrincipal('agent:concierge', E);
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 
