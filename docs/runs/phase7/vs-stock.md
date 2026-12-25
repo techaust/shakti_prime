@@ -795,9 +795,17 @@ Seen on the pages of people and settings and elsewhere, and left as they are, si
 - **Two pages of other areas stand at their limit on this tree:** calling has 96 bytes left (198,904 of 199,000) and projects 163 (191,837 of 192,000). `feat/vs-leads` (7bfc07292) gives calling 1,280. Next closest: payment terms 187,597 of 188,000, teams 209,516 of 210,000, an order 211,505 of 212,000.
 - The `type="number"` boxes of the second table still lose a comma. That the browser drops it is known of Chromium and was not tried here.
 
-**Pictures to draw** (none was written here): `dispatch-sheet`, `inventory-home`, and `stock-list` on a phone, as the entry of lane 1088 says; `inventory-home-gm-view` only if the tabs moved by a figure. No page of the other areas should look different: what changed there is said only in a refusal.
+**Journeys** (the seat's own run on this build, in the Linux image, each project on a fresh database of its own): `inventory`, `dispatch`, `stock-counts`, `qc-costs`, `price-master`, `catalogue`, `dealer-credit`, `inventory-home`, `dispatch-gates`, `subsidy`, `home`, `settings-hr` (the office form), `returns`, `reservations`, `labels`, `warranty`, `field-jobs`, `orders-without-prices`, `stock-valuation`, `expenses` and `design`.
 
-**Journeys:** run by the seat on this build, in the Linux image, each project on a fresh database of its own, pictures not compared. The results follow here.
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| desktop-light | 203 | 1 | 1 |
+| desktop-dark | 201 | 1 | 3 |
+| phone | 201 | 1 | 3 |
+
+- **The one failure, the same in all three:** `qc-costs`, the checklist's editor, waited for the sentence this branch reworded (`boundsWrong`). The journey has the new sentence now, and `qc-costs` whole passes in all three (32 each). No other journey names a sentence this branch reworded or took out (compared with `main`'s catalogue).
+
+**Pictures, drawn in the same image and each looked at beside the old one:** `dispatch-sheet`, `inventory-home`, `inventory-home-gm-view` (Home's new tabs) and `checklists-edit` (the sentence alone) in all three; `field-arrival` on the computer, light and dark (the days of the steps are masked now); `stock-list` on a phone. A second run on fresh databases, with `dispatch`, `field-jobs`, `inventory-home`, `inventory` and `qc-costs` alone, matched every one but `checklists-edit`, which was drawn after it and not compared again. No other picture of the 21 journeys changed; the journeys not named here were not run on the joined tree.
 
 ## Review
 
