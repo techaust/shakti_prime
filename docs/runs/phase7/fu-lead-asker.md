@@ -933,7 +933,46 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 | P19 | Low, tried | `send-dialog.tsx` | When somebody else was named while the dialog stood open, it rightly refuses and shows "What you read" and "Now", but above it still says "Lokesh asked. Bhanwar is another person of this customer", when the lead names Bhanwar by then | Take who asked from the same fresh answer |
 | P20 | Low, tried | the copy's Read me, `export-note` | Mahesh asked again on his brother's lead, by his own number and name, and the row holds his id. His own copy leaves out his words of that day and says "Some enquiries on your phone number were made by somebody else". That is not so here: it was he | Give a person what stands with their own `enquiry_repeated` row; else the sentence without "by somebody else" |
 
-Still running: the journeys, the planted faults, the suites.
+| P21 | Medium, tried | `calling-screen.tsx`, `lead-workspace.tsx`, `lead-board.tsx`, `calling-parts.tsx`, `leads-screen.tsx`, `slot-dialog.tsx` and their tests | **Most of the places P1 and P5 were mended in are held by no test.** With the customer's name put back by hand, one place at a time, all 160 tests of these folders pass: for the headings of Calling and Converting, the queue, the board, the search, the leads list and a visit's details. Only the shared part is tested by itself, and the journey of `calling.spec.ts` reads Calling's heading. `feat/vs-leads` draws every one of these pages anew, so the merge can lose P1 with all checks green | One test of the finished page for each: the name over the number is `askedBy`'s, on Calling, its queue and search, Converting and its board, the list and a visit. Before the merge |
+| P22 | Medium, *before*, tried; the area of messages | `whatsapp-chats.tsx` | **On the son's lead Converting offers the father's chat to write in.** Lokesh has none; the page shows "Bhanwar Convert, +91 … 2109" with its reply box open under Lokesh's heading, and says nothing of it. It takes the customer's chats, the newest first, and does not follow "Who asked?" | The chat of the lead's person first; for another's, the sentence the send dialog has |
+
+#### P1 to P11, by the ways they were found
+| # | Now | The test that holds it, tried by taking the mend out |
+|---|---|---|
+| P1 | **Mended where I found it, open in one moment (P12).** Mukesh's lead: "Mukesh Farmer, Customer: Hariram Farmer, Phone ending 2102, +91 … 2102", his English line. The four of a house are four lines by name in the queue, the search and the board; the dealer's three staff by name with the firm under them; Converting heads Lokesh and Bhanwar apart; a visit names the holder of its number. Two of one name are still equal lines, told apart by the number only. A call not saved is still told by the customer's name ("The call with Mateshwari Pumps may not be saved") | The shared part: caught. The pages: **not caught** (P21), but for Calling's heading in the journey |
+| P2 | **Mended.** The choice gives each lead its own person and number, and a copy by lead is refused with "Log the case for the person who asked, not for the lead" | Caught, 4 cases |
+| P3 | **Mended.** Naresh's copy holds his enquiry and his note; the Read me and the case say what is left out. One sentence is untrue for the one who asked himself (P20) | `asked-by-another.test.ts`, read |
+| P4 | **In part.** The row now says "Names this person. Mahesh Privacy, phone ending 2112, asked on 25-12-2026. Somebody who gave the name Pooja Thirdname …". Above it still stands "we can't tell whether these records belong to this person", and after *Keep* the answer still tells Naresh "we could not tell whether they are yours", for the enquiry that names him. The name a form gave is listed among the notes as a bare name, with no word of what it is | `who-asked.test.tsx`, read |
+| P5 | **Mended** in the list, the queue, the search and Calling | The list's words: **not caught** (P21); the answer behind them: caught |
+| P6 | **Mended.** "Another person asked on this number, as Vikas Webson", on Calling and in the history, for a new lead and for one joined; gone from every table with an erasure that takes it | `set-lead-person.test.ts`, read |
+| P7 | **Mended.** "Hariram Farmer already has an open lead for this. The enquiry from Mukesh Farmer was added to it", and "Enquired again: Mukesh Farmer" | Caught for the form |
+| P8 | **Mended.** "It goes to Bhanwar Convert, phone ending 2109. Lokesh Convert asked …"; the refusal names whose agreement is missing; a change meanwhile is refused and shown (P19 beside it) | `who-asked.test.tsx`, `whatsapp-quotes.test.ts`, read |
+| P9 | **Mended**, built here: below | Caught: a colleague written over, a message still sent |
+| P10 | **In part.** The way out leads to where it helps; the sentence can be false (P15) | `who-asked-dialog.test.tsx`, read |
+| P11 | Left to the areas of customers and quotes, as ruled. The same two places are still so | none |
+
+The person who left (N9 of the brief's household, a number given on): there is still no way to take a person off a customer (P18). A lead of theirs can now be given to another.
+
+#### "Who asked?" in the middle of a call
+- **How long.** One of the customer's people: four presses (the button, the person, the field, Save) and at least three letters typed. By keyboard one Tab from the heading, then 1.4 seconds for a machine that knows the way; the question stands in 0.2 seconds. Nearly all of a person's time is the reason, typed on a phone with a customer waiting. Smallest help: "They said so on the phone" as one press, with the field for anything else.
+- **The call is not lost.** Opened while it rang, saved while it was on the line: the bar went on, ended, and the outcome was saved. Digits, N and D pressed on a choice saved no outcome and moved no lead. Left open for 30 seconds while the call ended, it kept what was typed and gave the focus back to its button.
+- **Refused as it should be:** a name the customer has, five digits, a colleague's customer's number, nothing typed (P17 on the words). A new person with a name only: "We have no phone number for Vikas Webson", with "Add a number", which opens on him and asks for that alone.
+- **No signal:** opened or saved, "The answer did not arrive. Check your connection and try again", and what was typed stays. A double press made one person.
+- **A colleague at the same moment:** nothing is written over; "What you read: Kamla. Now: Dinesh", and the second press saves.
+- **After it,** the name, the last four digits, the opening line's language, the script's card and the queue follow at once. The number already shown and the calling rules do not (P12, P13), nor the chat (P22). The quote on its way to the father was not sent, and the chat says why; the quote's page does not (P14).
+- **Who may:** asked of the server, a caller for another's lead and one of another company get "not found"; Accounts, the project manager, the field engineer, HR and the inventory manager are refused; the General Manager passes. A team lead with a team was not tried by me.
+- **Sizes:** 1280, 400 and 320 px, light or dark, and letters at 200 %: axe clean, nothing wider than the page, every target at least 44 px high on a phone. At 320 px the question is longer than the screen and scrolls; at 200 % it is about four screens long to Save.
+
+#### The brothers, whole
+- **The copies, file by file.** Naresh's holds himself, his number, his enquiry, his note, his place and his chat; Mahesh's the same of his. Neither holds the other's name, number, note, chat or web message, nor the third person's.
+- **The case** says under "What is not in the copy" whom the enquiry names, that Mahesh and "somebody who gave the name Pooja Thirdname" asked on it, by the numbers' endings and the day.
+- **The erasure of Naresh** asked 5 questions; with his name erased and the others' words kept, his name, number, note and chat were in no text or JSON column of any table. The customer is named after Mahesh.
+- **Mahesh after it:** his lead, number, note, chat and web message stand, and Calling gives his name over his number. The kept lead names nobody (P15).
+
+#### Checks
+- **The journeys**, pictures ignored: calling, converting, privacy, whatsapp-quotes, leads, customers, click-to-dial, schedule, duplicates, the incoming call and the walk-in, 91 passed in each of light, dark and phone; none failed, none tried twice.
+- **Planted faults:** 13. Six were caught (above and the Owner said to have asked); seven in the pages were not (P21).
+- **The db security suite,** whole: 3,999 passed. The domain and web files run as this is written.
 
 ### The fixes checked, data and rights (seat 11, lane 995)
 
