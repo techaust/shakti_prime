@@ -316,7 +316,11 @@ describe('a write that a screen sends without a form, opened for the first compa
 
   it.each(writes)('says that the company changed: %s', async (_name, write) => {
     browser.cookie = 2;
-    expect(await write(1, sent([1]))).toEqual({ ok: false, error: 'company_changed' });
+    expect(await write(1, sent([1]))).toEqual({
+      ok: false,
+      error: 'company_changed',
+      person: browser.person,
+    });
     // The company is the reason: with its own in view the same is answered for what it is.
     browser.cookie = 1;
     expect(await write(1, sent([1]))).not.toMatchObject({ error: 'company_changed' });

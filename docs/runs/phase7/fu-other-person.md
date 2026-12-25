@@ -74,6 +74,69 @@ The four decisions stand. **All eight findings now, before the frame's part is c
 
 One more, from the renewal: a page that is drawn anew for somebody else is never shown under the first one's typing. The frame notices it before the paint, not after.
 
+### 25-12-2026, seat 12 (cloud worktree, lane 1118): the frame's part, in work
+Opus 5.6 at high. Written while the work goes on: the journeys have not run yet, and what is still open stands at the end. Paths are under `apps/web/src` unless they say otherwise.
+
+#### How a tab learns of it, and what it does
+- **The note:** each page of the BOS leaves the id of its person and the time the server drew it in the browser's storage (`screens/last-person.ts`), never a name, and it goes at sign-out (`shell/profile-menu.tsx:166`). The browser tells the other tabs of it at once, and a tab that heard nothing reads it when it comes back to the front, is pressed again or is brought back by Back. The newer time wins, so a slow page of the first person tells nobody that she is back. It is used in place of the `BroadcastChannel` of the company: one thing does what would need two, and it works in a browser that has no channel. It is only a reason to ask; the server's session is the truth (`signedInNow()`, which answers the name alone and extends nobody's session).
+- **The cover** (`shell/other-person.tsx`) is the browser's own modal dialog. The root is marked in the same moment (`coverPage()`), before anything is asked or fetched, and the style sheet then shows nothing of the page, on the screen or on paper (`app/globals.css:47`).
+- **Back, and what the first frame shows:** the page marks itself covered as it is put away (`pagehide`, `use-other-person.ts:110`), so what the browser keeps, and shows before a script of ours has run, is an empty page in the ground's colour. It lasts until `pageshow` has read the note, which asks nobody. By the unit test only: no Chromium here has brought a page back from its memory, as seat 13 found too.
+
+#### Refused at the server
+| What | Where |
+|---|---|
+| Every command a page sends, the reads the trail keeps among them | `packages/domain/src/command/execute.ts:203` |
+| What counts, pays, asks or stores before its command: an upload begun and ended, rules drafted from a file, a question to the vault, a sign-in or phone ended, a call placed, the company brought back | `actions/support.ts:36`, used in `files.ts:66`, `:83`, `playbook.ts:217`, `knowledge.ts:190`, `sign-ins.ts:65`, `:94`, `dialling.ts:99`, `company.ts:29` |
+| What reads before its command (an import begun, a salary sheet's file) | `actions/support.ts:158` |
+| The set-up of the second step, its last code, a new password, the company switch | `actions/auth.ts:207`, `:233`, `:274`, `:306` |
+| A question to the assistant, a talk, the live updates' token | `ask/route.ts:129`, `voice/handlers.ts:193`, `realtime/handlers.ts:146` |
+| A salary sheet by its address: led to the month's page | `app/(bos)/hr/salary-sheets/[month]/file/route.ts:46` |
+| A ringing call: its ticket names the person, as before this slice | `calls/ringing-route.ts:71` |
+
+#### Dropped or covered in the browser
+| What | How | Where |
+|---|---|---|
+| Every read by an action: "Load more", lists, sheets | its answer names its person; one for another is dropped and the page covered | `screens/settle.ts:58`, through `use-command.ts:191` |
+| The search | the same | `shell/shell-palette.tsx:135` |
+| The bell and its count | the same | `notifications/notification-bell.tsx:38` |
+| Presence | the same; a change is a command, refused | `shell/own-presences.ts:37` |
+| A file's address | the same; the tab opened for it closes again | `files/use-open-file.ts:33` |
+| The ringing call's new ticket | the same | `calls/screen-pop.tsx:44` |
+| The live updates | refused, and the frame told | `calls/realtime-channel.ts:64` |
+| A page brought by a link | it says its person, and is not drawn in another's frame | `screens/in-view-only.tsx:35` |
+| The frame drawn anew for another (a sign-in renewed by any answer) | covered before it is painted; the tab stays its person's, and so do the forms opened in it | `screens/opened-for.tsx:40` |
+| A live talk | ended, so nobody's words go into another's talk | `voice/voice-screen.tsx:133` |
+| Sound and film | paused | `shell/other-person.tsx:88` |
+| A press held back for ten seconds | goes, is refused, and comes back to its place | the first table |
+| A file on its way | its bytes go to the store's own address; its end is refused and it can be sent again | the first table |
+| "Nobody is signed in" on a covered page | waits, and does not go to sign-in | `screens/settle.ts:61` |
+
+**Neither, and why:** signing out; an order's PDF by its address (read under the rights of whoever is signed in, on a page of its own, not in the trail); alerts of the first person that the browser still brings after the second signed in without her signing out, which are of the browser and no tab, and are as they were on `main`.
+
+#### Seat 13's findings
+| No | State |
+|---|---|
+| 1, high: a form opened after the redraw saves as the second person | Mended: everything in the tab names the person it was opened for (`PageOfProvider`). `opened-for.test.tsx` expects the first person now. The journey with the redraw is written |
+| 2: three actions count or pay first | Mended for the three and `searchKnowledge`, by `signedInOnOwnPage()`. The suite spies the key-value store beside the tables for each of its 19 ways out of a page, and a scan finds an action that counts, pays or asks without it |
+| 3: the browser's half untested | Mended: `settle()` with answers for A, for B and for nobody, a refusal for B, and signed out while covered; the provider drawn again; a page of another in the frame; 14 cases of the tab |
+| 4: ways round the scan | `drawnFor` is a required field of the options, so leaving it out does not compile, and neither does `undefined` by mistake where a page's is meant: the scan lists every file outside the actions that runs a command, every file that names `callerOptions`, every one that asks who is signed in, whatever way the name came, and every call to another address. Actions reach a screen by a plain import alone. **Not tried again with seat 13's 37 probes yet** |
+| 5: Prettier | Done for those files |
+| 6: `docs/06-api.md` | Done, three rows |
+| 7: the live updates say nothing to the frame | Mended; **no test of it yet** |
+| 8: the second step's set-up | Mended as the lead ruled, both steps, with a case on Postgres: the right code from another's page confirms nobody's app |
+
+#### Checks so far, on `62fd230ad` unless it says otherwise
+| Check | Result |
+|---|---|
+| Typecheck, `domain` | passed |
+| Typecheck, `web` | three errors in one suite, mended since; `next build`, which checks the types of `web`, passed after it |
+| `company-of-a-write` whole, fresh database | 424 passed |
+| 13 web suites on Postgres, `whose-page` and `two-tabs` among them | 316 passed, 15 failed: seat 11's new cases of `two-tabs` compare the whole answer, which now names its person. Mended, not run again yet |
+| `js-budget` | **nine pages over, by 0.1 to 0.8 kB:** `/calling` 199.8 of 199, `/admin/teams` 210.8 of 210, `/settings/payment-terms` 188.7 of 188, `/customers/[accountId]` 193.6 of 193, `/settings/lead-sources` 190.6 of 190, `/admin/roles/[roleKey]` 186.6 of 186, `/admin/integrations/tally` 190.3 of 190, `/converting` 202.2 of 202, `/inbox` 193.1 of 193. No limit goes up; seat 11's late theme, not taken in yet, gives some back |
+
+#### Open
+The journeys (`e2e/other-person.spec.ts`, 13 of them, on the computer and the phone, in both themes); the weight; each rule taken out once; seat 11's fixes; the whole checks and suites.
+
 ## Review
 
 ### 25-12-2026, seat 13 (cloud worktree, lane 1119): the early check
