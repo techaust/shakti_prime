@@ -122,6 +122,63 @@ test.describe('as Accounts', () => {
   });
 });
 
+// Who reads a customer's chat (docs/07-security.md §3.2, *WhatsApp*): these four roles open the
+// customer and, with no lead of theirs in the company, not the chat; each is told that there is one.
+for (const role of ['inventoryManager', 'projectManager', 'accounts', 'fieldEngineer'] as const) {
+  test.describe(`a customer with no lead, as ${role}`, () => {
+    test.use(signedInAs(role));
+
+    test('says that there is a chat and when each side wrote, and none of its words', async ({
+      page,
+    }) => {
+      const { accountId, name, message, answer } = WHATSAPP.withoutLead;
+      await page.goto(`/customers/${accountId}?company=1`);
+      await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+      const chat = page.getByRole('region', { name: 'WhatsApp' });
+      await expect(
+        chat.getByText(
+          "This customer has a WhatsApp chat with us. Only people who work with the customer's leads can read it.",
+        ),
+      ).toBeVisible();
+      await expect(chat.getByText(/^The customer last wrote on \d{2}-\d{2}-\d{4}/)).toBeVisible();
+      await expect(
+        chat.getByText(/^We last wrote on .*Message status: Delivered\.$/),
+      ).toBeVisible();
+      await expect(page.getByText('No WhatsApp chat with this customer yet.')).toHaveCount(0);
+      const page360 = await page.content();
+      expect(page360).not.toContain(message);
+      expect(page360).not.toContain(answer);
+      await expectNoAxeViolations(page);
+      await snap(page, `customer-chat-times-${role}`);
+    });
+  });
+}
+
+test.describe('a customer with a lead, as the Inventory Manager', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('says when each side wrote, since the role reads no lead', async ({ page }) => {
+    await openCustomer(page);
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    await expect(chat.getByText(/^This customer has a WhatsApp chat with us\./)).toBeVisible();
+    expect(await page.content()).not.toContain(WHATSAPP.customerMessage);
+  });
+});
+
+for (const role of ['projectManager', 'accounts'] as const) {
+  test.describe(`a customer with a lead, as ${role}`, () => {
+    test.use(signedInAs(role));
+
+    test('reads the chat, as they read the lead', async ({ page }) => {
+      await openCustomer(page);
+      const chat = page.getByRole('region', { name: 'WhatsApp' });
+      await expect(chat.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
+      // To read is not to write: the reply box is for whoever may send.
+      await expect(chat.getByLabel('Reply')).toHaveCount(0);
+    });
+  });
+}
+
 test.describe('as the snapshot company’s caller', () => {
   test.use(signedInAs('snapshotCaller'));
 

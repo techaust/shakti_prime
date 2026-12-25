@@ -105,6 +105,7 @@ const {
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
 const {
+  customerChatFacts,
   listAccountThreads,
   loadThread,
   takeOverThread: takeOver,
@@ -729,6 +730,45 @@ describe('command and query actions answer a result, never a thrown error (revie
     const pages = await expectCustomersOpen(orderRows);
     expect(pages.map((c) => c.orders.map((o) => o.id))).toEqual(orders.map((id) => [id]));
     expect(pages.map((c) => c.quotes.map((q) => q.id))).toEqual(quotes.map((id) => [id]));
+  });
+
+  it('tell whoever opens a customer and not their chats that there is one, and when each side wrote', async () => {
+    const customer = await whatsappCustomer(1);
+    const { channelId } = await whatsappChannel(1);
+    const about = { entityId: 1, accountId: customer.accountId };
+    const wroteAt = new Date(Date.now() - 3_600_000).toISOString();
+    request.principal = await createTestPrincipal('inventory_manager', [1, 2]);
+    // The page opens, and nothing is said of a chat before there is one.
+    ok(await loadAccount360(about));
+    expect(ok(await listAccountThreads(about))).toEqual([]);
+    expect(ok(await customerChatFacts(about))).toBeNull();
+    const thread = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                   contact_phone_id, opportunity_id, last_inbound_at, needs_reply, created_by)
+          values (${thread}, 1, ${channelId}, ${customer.waId}, ${customer.accountId}, ${customer.phoneId},
+                  ${customer.opportunityId}, ${wroteAt}, true, ${customer.owner.id})`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
+          values (${newId()}, 1, ${thread}, 'outbound', 'text', 'Your pump is on its way', 'queued', ${customer.owner.id})`;
+      }),
+    );
+    expect(ok(await listAccountThreads(about))).toEqual([]);
+    expect(await loadThread({ entityId: 1, threadId: thread })).toMatchObject({ ok: false });
+    // Exactly these fields: never a word, a number or a name.
+    const facts = ok(await customerChatFacts(about));
+    expect(facts).toEqual({
+      customerWroteAt: wroteAt,
+      weWrote: { at: expect.any(String) as string, status: 'queued' },
+    });
+    // Accounts read the customer's leads, so the chat itself.
+    request.principal = await createTestPrincipal('accounts', [1, 2]);
+    expect(ok(await listAccountThreads(about)).map((t) => t.id)).toEqual([thread]);
+    expect(ok(await loadThread({ entityId: 1, threadId: thread })).messages).toHaveLength(1);
+    // Outside the request's companies, and with no right to open a customer, the question is refused.
+    expect(await customerChatFacts({ ...about, entityId: 3 })).toMatchObject({ ok: false });
+    request.principal = await createTestPrincipal('hr_admin', [1]);
+    expect(await customerChatFacts(about)).toMatchObject({ ok: false });
   });
 
   it('open a customer’s page and chats in the company named, for a team lead under All companies', async () => {

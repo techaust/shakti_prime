@@ -988,6 +988,16 @@ export const WHATSAPP = {
     phone: { name: 'Hemraj Yadav', phone: '98765 40053' },
   },
   customerMessage: 'Is the 3 HP solar pump available this week?',
+  /**
+   * A customer of company 1 with no lead there, whom the Field Engineer looks after: whoever opens
+   * the customer and not the chat is told when each side last wrote, never these words.
+   */
+  withoutLead: {
+    accountId: '0199e2e0-0000-7000-8000-0000000d0c01',
+    name: 'Hanuman Prasad Swami',
+    message: 'My brother will be at the farm on Sunday.',
+    answer: 'Thank you, we have noted it.',
+  },
   template: { name: 'visit_update', meaning: 'Visit date' },
   snapshot: {
     customer: SNAPSHOT_LEADS[1],

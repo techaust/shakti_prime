@@ -2,6 +2,7 @@ import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/cont
 import {
   asMigrator,
   asPrincipal,
+  asPrincipalOn,
   closeDb,
   createTestPrincipal,
   principalFor,
@@ -63,9 +64,10 @@ const thread = (principal: Principal, threadId: string) =>
   asPrincipal(principal, (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId, limit: 50 }));
 
 /** Whether a principal reads a chat, and whether the database lets it hear the chat's voice notes. */
-async function reads(principal: Principal, threadId: string) {
-  const [row] = await asPrincipal(
+async function reads(principal: Principal, threadId: string, bound?: string) {
+  const [row] = await asPrincipalOn(
     principal,
+    'app_user',
     async ({ tx }) =>
       (await tx.execute(sql`
         select exists (select 1 from whatsapp_threads where id = ${threadId}::uuid) as chat,
@@ -73,6 +75,7 @@ async function reads(principal: Principal, threadId: string) {
         chat: boolean;
         listen: boolean;
       }[],
+    bound,
   );
   return row;
 }
@@ -107,8 +110,10 @@ describe('messaging.voice_note.play', () => {
         code: 'forbidden',
       });
     }
-    // The database refuses an agent that reads the chat itself, not only the command.
-    expect(await reads(principalFor('agent:chief', [1]), note.threadId)).toEqual({
+    // The database refuses an agent that reads the chat itself, in a run bound to it, not only the
+    // command.
+    const chief = principalFor('agent:chief', [1]);
+    expect(await reads(chief, note.threadId, note.threadId)).toEqual({
       chat: true,
       listen: false,
     });

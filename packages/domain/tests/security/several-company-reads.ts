@@ -82,7 +82,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'narrowed',
     reason:
-      'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
+      'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `chatScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
       'apps/web/src/actions/duplicates.ts': [
@@ -91,7 +91,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'previewCustomerMerge.read companyRead',
         'unmergeCustomers companyRead',
       ],
-      'apps/web/src/actions/messaging.ts': ['listAccountThreads listAccountThreads'],
+      'apps/web/src/actions/messaging.ts': [
+        'customerChatFacts readCustomerChatFacts',
+        'listAccountThreads listAccountThreads',
+      ],
       'apps/web/src/screens/messaging/thread-view.ts': [
         'readThreadView readWhatsAppThread, activeWhatsAppNumber',
       ],

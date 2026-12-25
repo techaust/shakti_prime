@@ -43,8 +43,8 @@ import {
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
- * runs with the companies the caller is viewing; a chat is read under its customer's read rule, so
- * a chat of one customer is read and answered in the customer's scope (`chatScope()`), as their
+ * runs with the companies the caller is viewing; a chat is read by who works with its customer,
+ * so a chat of one customer is read and answered in the customer's scope (`chatScope()`), as their
  * page is.
  */
 

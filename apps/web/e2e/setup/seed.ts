@@ -1063,7 +1063,7 @@ for (const project of PROJECTS) {
     customer.phone,
   );
 }
-await ensureWhatsAppJourneys(ids.executive ?? '');
+await ensureWhatsAppJourneys(ids.executive ?? '', ids.fieldEngineer ?? '');
 
 progress('the quotes');
 const quotes = await ensureQuoteJourneys(ids.executive ?? '');

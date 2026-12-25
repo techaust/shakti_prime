@@ -22,8 +22,8 @@ import {
 } from '../../src/testing/index';
 
 // W1 WhatsApp threads and messaging (docs/03-roadmap-appendix/phase2.md §6.1, migrations 0168 and
-// 0169): threads and messages are read under the customer's read rule and written by the platform's
-// definers (`messaging.process`), a person queues a message on a thread they may message, a status
+// 0169): threads and messages are read by who works with the customer (chat-readers.test.ts) and
+// written by the platform's definers (`messaging.process`), a person queues a message on a thread they may message, a status
 // only moves forward, a message keeps what it was written with, a number that opted out gets
 // nothing but the one confirmation of its STOP, Meta's ids are kept where no request reads them,
 // and templates change their status only through the platform. The role × company read of the

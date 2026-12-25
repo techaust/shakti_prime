@@ -408,7 +408,10 @@ describe('who reads a customer’s chat (SECURITY §3.2)', () => {
 });
 
 describe('whoever handles a privacy case', () => {
-  const PRIVACY_ONLY: PermissionGrant[] = [{ key: 'privacy.write', scope: 'all' }];
+  const PRIVACY_ONLY: PermissionGrant[] = [
+    { key: 'privacy.read', scope: 'all' },
+    { key: 'privacy.write', scope: 'all' },
+  ];
   /** A person who handles the cases and neither reads customers nor sends messages. */
   const handler = (entityId: number, permissions = PRIVACY_ONLY) =>
     acting('executive', entityId, { permissions });
@@ -438,16 +441,15 @@ describe('whoever handles a privacy case', () => {
     expect((await reads(handler(3), [chat, other])).message).toEqual([true, false]);
     // The case is the company's: neither another company nor another permission opens the chat.
     expect(await read(handler(4), chat)).toBe(false);
-    expect(await read(handler(3, [{ key: 'reports.read', scope: 'all' }]), chat)).toBe(false);
-    await asMigrator(
-      (m) =>
-        m`update privacy_requests set state = 'in_progress', handled_by = ${at(3).me} where id = ${id}`,
-    );
+    expect(await read(handler(3, [{ key: 'privacy.read', scope: 'all' }]), chat)).toBe(false);
+    const step = (change: SQL) =>
+      rows(
+        handler(3),
+        sql`update privacy_requests set ${change}, updated_by = ${at(3).me} where id = ${id} returning id`,
+      );
+    expect(await step(sql`state = 'in_progress', handled_by = ${at(3).me}`)).toHaveLength(1);
     expect(await read(handler(3), chat)).toBe(true);
-    await asMigrator(
-      (m) =>
-        m`update privacy_requests set state = 'answered', answer = 'sent', closed_at = now() where id = ${id}`,
-    );
+    await step(sql`state = 'answered', answer = 'All done', closed_at = now()`);
     expect(await read(handler(3), chat)).toBe(false);
   });
 

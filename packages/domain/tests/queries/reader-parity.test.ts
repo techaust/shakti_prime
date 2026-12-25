@@ -499,6 +499,7 @@ import {
   listAccountThreads,
   listWaitingThreads,
   listWaitingThreadsAcross,
+  readCustomerChatFacts,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -1012,6 +1013,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listWaitingThreadsAcross: (ctx) =>
     listWaitingThreadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 25 }),
   listAccountThreads: (ctx) => listAccountThreads(ctx, { entityId: 1, accountId: newId() }),
+  readCustomerChatFacts: (ctx) => readCustomerChatFacts(ctx, { entityId: 1, accountId: newId() }),
   readWhatsAppThread: (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId: newId() }),
   readWhatsAppCounts: (ctx) => readWhatsAppCounts(ctx),
   readSendFacts: (ctx) => readSendFacts(ctx, newId()),

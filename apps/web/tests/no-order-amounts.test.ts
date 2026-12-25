@@ -115,7 +115,13 @@ const answer = statusAnswer([
 
 beforeAll(async () => {
   customer = await reminderCustomer(E);
-  manager = await createTestPrincipal('inventory_manager', [E]);
+  // An Inventory Manager opens no chat (`whatsapp_threads_read`); one an Executive lets write to
+  // customers does, and still reads no order's amounts.
+  const role = await createTestPrincipal('inventory_manager', [E]);
+  manager = {
+    ...role,
+    permissions: [...role.permissions, { key: 'messaging.send', scope: 'entity' }],
+  };
   gm = await createTestPrincipal('general_manager', [E]);
   await asMigrator((m) =>
     m.begin(async (tx) => {

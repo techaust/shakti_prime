@@ -28,8 +28,9 @@ import { principals } from './principals';
  * One WhatsApp conversation between a company's number and one customer number
  * (docs/05-database.md §6.2, docs/03-roadmap-appendix/phase2.md §6.1). Opened by the platform on
  * the first inbound message (`app.whatsapp_record_inbound()`, `messaging.process`), never by a
- * person. Read under the customer's read rule, as Account 360: whoever reads the customer in the
- * thread's company reads the thread; a thread no customer is matched to yet (a number held by
+ * person. Read by whoever may open the customer in the thread's company and works with one of
+ * their leads there or may write to them (`whatsapp_threads_read`, docs/07-security.md §3.2); by an
+ * agent only in a run bound to the thread; a thread no customer is matched to yet (a number held by
  * several customers, or one the lead intake has not recorded) is read by holders of
  * `messaging.send` for the whole company, who match it.
  *

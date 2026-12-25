@@ -100,11 +100,12 @@ function toThread(row: ThreadRow): WaitingThreadDto {
 }
 
 /**
- * A chat the caller may answer, over the alias `t`: `app.whatsapp_send_scope_ok()`, whose first
- * line, the grant for the whole company, is asked once here and not again for every chat.
+ * A chat the caller may answer, over the alias `t`: `app.whatsapp_send_scope_ok()`, asked of a chat
+ * only when the caller's own grant does not settle it, which is asked once for the read.
  */
 export const MAY_ANSWER = sql`((select app.has_perm('messaging.send:entity'))
-  or app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id))`;
+  or ((select app.has_perm('messaging.send:own'))
+      and app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id)))`;
 
 /**
  * The page of `/messages` as SQL, exported so the plan of the very statement can be explained:

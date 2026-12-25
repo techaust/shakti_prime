@@ -275,15 +275,16 @@ describe('who may bind a request to a thread', () => {
     expect(Number(row?.n)).toBe(0);
   });
 
-  it('narrows another agent bound to a thread to that thread alone', async () => {
-    // The seeded Chief of Staff, which reads customers at company scope.
+  it('another agent reads no thread of its own accord, and bound to one that thread alone', async () => {
+    // The seeded Chief of Staff, which reads customers at company scope: no rule of its own names a
+    // chat, so with no run bound to one it reads none.
     const chief = principalFor('agent:chief', [1], { id: AGENT_PRINCIPAL_IDS['agent:chief'] });
     const unbound = await read<{ id: string }>(
       chief,
       undefined,
       sql`select id from whatsapp_threads where id in (${a.threadId}, ${b.threadId})`,
     );
-    expect(unbound).toHaveLength(2);
+    expect(unbound).toEqual([]);
     const bound = await read<{ id: string }>(
       chief,
       a.threadId,

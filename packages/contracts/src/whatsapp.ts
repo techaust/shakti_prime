@@ -368,7 +368,7 @@ export const WhatsAppBodySchema = z.string().trim().min(1).max(WHATSAPP_BODY_MAX
 
 /**
  * A thread as the screens show it. `number` is the customer's number, read by whoever reads the
- * thread (the customer's read rule). `optedOut` is whether the number has opted out now, by its
+ * thread (`whatsapp_threads_read`). `optedOut` is whether the number has opted out now, by its
  * STOP or a withdrawn consent; `windowOpenUntil` when the customer's last message's 24-hour window
  * closes.
  */
@@ -536,7 +536,7 @@ export type ListAccountThreadsInput = z.infer<typeof ListAccountThreadsInput>;
 
 /**
  * What whoever may open a customer and not their chats is told of them (`whatsapp_threads_read`,
- * docs/07-security.md §3.4): when each side last wrote, and how far our last message got. Strict,
+ * docs/07-security.md §3.2): when each side last wrote, and how far our last message got. Strict,
  * so that a word, a number or a name never travels with it.
  */
 export const CustomerChatFactsDto = z

@@ -829,6 +829,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
       // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_case_customer(uuid,smallint)',
       'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
@@ -944,6 +945,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // handler acts in one company's request (W1).
       'app.whatsapp_channel_entity(text,text)',
       // A pressed button's chat, number and payload, read before the platform answers it (S3).
+      'app.whatsapp_customer_facts(smallint,uuid)',
       'app.whatsapp_inbound_facts(uuid)',
       // What a milestone of a quote or an order carries, read before it is queued (S3).
       'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)',

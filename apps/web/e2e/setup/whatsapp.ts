@@ -116,6 +116,40 @@ async function unkeptVideo(waId: string): Promise<void> {
   });
 }
 
+/**
+ * The customer with no lead and their chat, written once with fixed ids: straight to the tables,
+ * since a delivery recorded as Meta's would have the lead intake make them a lead.
+ */
+async function customerWithoutLead(engineerId: string, executiveId: string): Promise<void> {
+  const { accountId, name, message, answer } = WHATSAPP.withoutLead;
+  const id = (n: number) => `${accountId.slice(0, -2)}${n.toString(16).padStart(2, '0')}`;
+  const [threadId, inboundId, answerId] = [id(2), id(3), id(4)];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${accountId}, 'farm', ${name}, ${engineerId}) on conflict (id) do nothing`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${accountId}, ${accountId}, 1, ${engineerId}, ${engineerId})
+        on conflict (account_id, entity_id) do update set owner_id = excluded.owner_id`;
+      const [made] = await tx<{ id: string }[]>`
+        insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, handled_by,
+                                      handoff_reason, handed_off_at, last_inbound_at, created_by)
+        select ${threadId}, 1, c.id, '919800000154', ${accountId}, 'people', 'request', now(),
+               now() - interval '2 hours', ${executiveId}
+          from entity_channels c where c.entity_id = 1 and c.channel = 'whatsapp' and c.is_active
+        on conflict (id) do nothing returning id`;
+      if (made === undefined) return;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, body_masked)
+        values (${inboundId}, 1, ${threadId}, 'inbound', 'text', ${`wamid.e2e.${inboundId}`}, ${message})`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
+        values (${answerId}, 1, ${threadId}, 'outbound', 'text', ${answer}, 'queued', ${executiveId})`;
+      for (const status of ['sent', 'delivered']) {
+        await tx`update whatsapp_messages set status = ${status} where id = ${answerId}`;
+      }
+    }),
+  );
+}
+
 /** The number WhatsApp names a customer's phone by: its E.164 digits without the plus. */
 const waIdOf = (typed: string): string => `91${typed.replace(/\D/g, '')}`;
 
@@ -126,7 +160,10 @@ const waIdOf = (typed: string): string => `91${typed.replace(/\D/g, '')}`;
  * new message from each project's customer in company 1 (so each run's reply window is open and the
  * chat waits for a reply) and the snapshot company's one chat, written once and kept open.
  */
-export async function ensureWhatsAppJourneys(executiveId: string): Promise<void> {
+export async function ensureWhatsAppJourneys(
+  executiveId: string,
+  engineerId: string,
+): Promise<void> {
   const executive = principalFor('executive', [1, 2, 3, 4], { id: executiveId });
   for (const entityId of [1, SNAPSHOT_COMPANY.entityId] as const) {
     const number = WHATSAPP.numbers[entityId];
@@ -221,4 +258,5 @@ export async function ensureWhatsAppJourneys(executiveId: string): Promise<void>
               where entity_id = 1 and wa_id = any (${PROJECTS.map((p) => waIdOf(WHATSAPP.customers[p].phone))})
                 and handled_by = 'assistant'`,
   );
+  await customerWithoutLead(engineerId, executiveId);
 }
