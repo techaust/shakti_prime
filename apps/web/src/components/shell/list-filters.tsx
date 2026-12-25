@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Input, Select } from '@shakti/ui';
+import { Button, cn, Input, Select } from '@shakti/ui';
 import { FilterToggle } from '@shakti/ui/filter-toggle';
 import { SearchIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
@@ -40,6 +40,8 @@ export type ListFilter = {
       /** What the list shows while none is chosen: "All companies". */
       all: string;
       options: readonly { value: string; label: string }[];
+      /** The choices are people: the box keeps one width, whatever the longest name is. */
+      ofPeople?: boolean;
     }
 );
 
@@ -216,7 +218,13 @@ export function ListFilters({
       ) : (
         // As wide as what is chosen, which is never cut (`globals.css`); a browser that cannot takes
         // the longest.
-        <span key={filter.param} className="flex w-auto md:max-w-full">
+        <span
+          key={filter.param}
+          className={cn(
+            'flex',
+            filter.ofPeople === true ? 'w-52 max-w-full' : 'w-auto md:max-w-full',
+          )}
+        >
           <Select
             aria-label={filter.label}
             value={chosen(filter.param)}

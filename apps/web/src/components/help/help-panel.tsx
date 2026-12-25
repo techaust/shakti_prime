@@ -101,8 +101,7 @@ export function HelpPanel({
           <ReadFailed
             title={t('readFailed')}
             failure={help.failure}
-            pending={help.pending}
-            onRetry={read}
+            again={{ pending: help.pending, read }}
           />
         )}
         {view === undefined ? null : (

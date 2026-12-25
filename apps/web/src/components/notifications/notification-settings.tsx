@@ -8,7 +8,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { saveNotificationSettings } from '../../actions/notifications';
 import { clockTime } from '../../screens/clock-time';
 import { byGroup } from '../../screens/notice-kinds';
-import { useFieldFailure } from '../screens/failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -103,7 +103,7 @@ export function NotificationSettingsForm({
       title={t('title')}
       description={t('intro')}
       changes={changes}
-      failure={formFailure}
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('save')}

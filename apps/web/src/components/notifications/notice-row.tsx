@@ -14,6 +14,7 @@ import {
   MoneyIcon,
   OrdersIcon,
   PapersIcon,
+  PeopleIcon,
   PlaybookIcon,
   ProjectsIcon,
   PurchasingIcon,
@@ -27,6 +28,7 @@ import Link from 'next/link';
 import { useRef, type ComponentType } from 'react';
 import { markNoticesRead, type NoticeView } from '../../actions/notifications';
 import { dismissLateStep } from '../../actions/projects';
+import { formatDate } from '../../screens/format';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
@@ -68,6 +70,7 @@ const ICONS: Readonly<Record<NoticeView['type'], ComponentType<{ className?: str
   qc_rejected: PapersIcon,
   material_dispatched: DispatchIcon,
   erasure_ready: CustomersIcon,
+  left_can_sign_in: PeopleIcon,
 };
 
 /**
@@ -232,6 +235,20 @@ export function NoticeRow({
   );
 }
 
+/** Who left, when, and whether their sign-in is still open as the panel is read. */
+function leftLine(
+  left: NonNullable<NoticeView['left']>,
+  t: ReturnType<typeof useTranslations<'notifications'>>,
+): string {
+  const { name, leftOn, takenOff, canSignIn } = left;
+  const who = takenOff
+    ? t('leftTakenOff', { name })
+    : leftOn === null
+      ? t('leftNoDay', { name })
+      : t('leftLine', { name, date: formatDate(leftOn) });
+  return `${who} ${t(canSignIn ? 'leftOpen' : 'leftClosed')}`;
+}
+
 /** Whose the notice is and its number: "Shree Traders" and "Order SS/SO/2026-27/0042". */
 function useAbout(notice: NoticeView): { who: string | null; number: string | null } {
   const t = useTranslations('notifications');
@@ -248,5 +265,7 @@ function useAbout(notice: NoticeView): { who: string | null; number: string | nu
             : notice.quoteNo !== null
               ? t('quoteLine', { quoteNo: notice.quoteNo })
               : null);
-  return { who: notice.customerName ?? notice.vendorName, number };
+  const who =
+    notice.left === null ? (notice.customerName ?? notice.vendorName) : leftLine(notice.left, t);
+  return { who, number };
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { Page, PageLayout, type PageProps } from './page';
@@ -25,6 +26,25 @@ describe('the bar of a page’s buttons', () => {
         draw({ primary: nothing, secondary: nothing, actions: nothing, description: nothing }),
       ).toBe(none);
     }
+  });
+});
+
+describe('the bar of a phone with large text', () => {
+  it('lets its buttons go one under another, and the page keep its foot clear of them', () => {
+    const page = draw({
+      primary: <button type="button">Add order</button>,
+      secondary: <button type="button">Export</button>,
+    });
+    expect(page).toMatch(/data-action-bar[^>]*><div data-action-row/);
+    // The bar's own width decides, in the size of the text, so it is the box that is measured.
+    const styles = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(/\[data-action-bar\] \{\s*@apply [^;]*foot-bar:@container /);
+    expect(styles).toMatch(
+      /@container \(width < 15rem\) \{\s*\[data-action-row\] \{\s*@apply flex-wrap;/,
+    );
+    expect(page).toContain('data-bar-page');
+    // A page without a bar keeps no room for one.
+    expect(draw({})).not.toContain('data-bar-page');
   });
 });
 

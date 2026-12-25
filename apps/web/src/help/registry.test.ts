@@ -3,6 +3,7 @@ import {
   GUIDES,
   ROLE_GUIDES,
   STAFF_ROLE_KEYS,
+  type PermissionKey,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../nav';
 import { visibleNav } from '../screens/menu-access';
-import { helpFor, parseHelp, plainText, type HelpInline } from './markdown';
+import { helpFor, parseHelp, plainText, type HelpBlock, type HelpInline } from './markdown';
 import { helpReader, isHelpMark } from './reader';
 import { GENERAL_HELP, helpScreenHref, helpScreenOf, HELP_SCREENS, isHelpRoute } from './registry';
 
@@ -39,25 +40,25 @@ const EVERYBODYS: readonly string[] = [
   'converters: Make a person a Lead Converter',
   'converters: Set how many open leads each converter may hold',
   'converting: Send a quote to the customer',
-  'dealer-credit: Enter what the dealer owes',
-  "dealer-credit: Set a dealer's credit limit and credit days for each company",
+  'dealer-credit: Enter what a dealer owes on a day',
+  "dealer-credit: Set a dealer's credit limit and days to pay",
   'duplicates: Mark a pair Not the same when they are different people or businesses',
   'duplicates: Merge two records that are the same',
+  'finance-ageing: Start with the payments that are more than 30 days late',
+  'finance-expenses: Approve on the list itself when every spend of a claim is within its limit',
+  'finance-expenses: Turn down a claim with a reason the person can read',
+  'finance-job-costs: Start with the jobs over their budget',
   'general: Send feedback from this panel when something is hard to use',
-  'hr-attendance-team: Approve or turn down the corrections people asked for',
-  'hr-attendance-team: Review check-ins that were away from the office',
-  'hr-holidays: Add a holiday for one company or for all of them',
-  'hr-holidays: Remove a holiday added by mistake',
-  'hr-incentive-rules: Give each slab a percentage of the target and an amount in rupees',
-  'hr-incentive-rules: Publish a rule',
+  'hr-attendance: Correct a day',
+  'hr-attendance: Give a time in 24 hours',
+  'hr-holidays: Add a holiday',
   'hr-incentive-rules: Stop a rule from a month you choose',
-  'hr-leave-types: Add a kind of leave with its days each year',
-  'hr-leave-types: Change a kind of leave when its rules change',
+  'hr-leave-types: Add a kind of leave with its days a year',
+  'hr-leave: Approve leave on the list',
   'hr-offices: Add an office or hub',
-  'hr-offices: Edit an office',
   'hr-salary-sheets: Make the sheet for a month from the 2nd of the next month',
   'hr-shifts: Add a shift with its start and end',
-  "hr-shifts: Change a shift's hours or days off",
+  'imports: Add the rows that are ready',
   'inbox: Approve a suggestion to carry it out as it is',
   'inbox: Change it first',
   'inbox: Reject it when it should not happen',
@@ -72,25 +73,29 @@ const EVERYBODYS: readonly string[] = [
   'messages: Hand a chat back to the assistant',
   'messages: Send a message template when the chat has been quiet for a day',
   'my-expenses: Add a receipt for each spend',
-  'my-expenses: Copy a claim that was turned down to a new claim',
+  'my-expenses: Copy a claim that was turned down into a new claim',
   'my-expenses: Save a claim for later',
-  'my-expenses: Start a new claim for a company and add each spend',
+  'my-expenses: Start a new claim and add each spend',
   'projects-documents: Reject a document',
   'projects-schedule: Cancel a booked visit still to come and its customer is told on WhatsApp',
   'projects-schedule: Confirm',
   "projects-schedule: Propose a visit for a project's step",
   'projects-schedule: Set up crews',
-  'projects-subsidy: Cancel project',
+  'projects-subsidy: Cancel the project',
   "projects: Book engineers' visits on Visit schedule",
-  'reconciliation: Link a record to the right order',
-  'settings-tax: Add a GST rate for an HSN code or an item',
+  'settings-tax: Add a rate for an HSN code or an item',
   'settings-tax: Enter rates only as your accountant gives them',
-  'settings-tax: Set the goods and services split of a composite supply for a business line',
   "stock-valuation-checks: Correct a month's figures",
   'stock-valuation-checks: Record a month that has ended',
-  'tally-checks: Confirm the check only after finding each record in Tally and seeing that it was deleted or cancelled there',
   'targets: Set a target for a caller or a team',
 ];
+
+/** A part of a help file, by its heading, that is all for the holders of one grant. */
+const OWN_PARTS: Readonly<Record<string, { part: string; grant: PermissionKey }>> = {
+  'price-master': { part: 'Typing a price list', grant: 'pricing.write' },
+};
+const headingsOf = (blocks: readonly HelpBlock[]) =>
+  blocks.flatMap((b) => (b.kind === 'heading' ? [plainText(b.content)] : []));
 
 describe('the help registry (HP1)', () => {
   it('has a help file for every screen of the menu, and the general help', () => {
@@ -181,10 +186,12 @@ describe('the help registry (HP1)', () => {
     const empty = read.flatMap(({ role, id }) => {
       const { blocks } = readBy(role, `${id}.md`);
       const lists = blocks.filter((b) => b.kind === 'list');
-      const headings = blocks.filter((b) => b.kind === 'heading');
-      const before = parseHelp(source(`${id}.md`), isHelpRoute).document.blocks;
+      const headings = headingsOf(blocks);
+      const before = headingsOf(parseHelp(source(`${id}.md`), isHelpRoute).document.blocks);
+      const own = OWN_PARTS[id];
+      const theirs = own === undefined || grantsForRole(role).some((g) => g.key === own.grant);
       return lists.length > 0 &&
-        headings.length === before.filter((b) => b.kind === 'heading').length
+        headings.join() === before.filter((h) => theirs || h !== own.part).join()
         ? []
         : [`${role} on ${id}`];
     });
@@ -219,7 +226,9 @@ describe('the help registry (HP1)', () => {
     ['inventory_manager', 'customers', ['quote', 'note or a task']],
     ['store_manager', 'inventory-stock', ['Adjust', 'Move']],
     ['general_manager', 'admin-privacy', ['Log a case', 'erase them']],
-    ['tele_caller_cc', 'hr-leave', ['Approve or reject']],
+    ['tele_caller_cc', 'my-leave', ['Approve']],
+    ['store_manager', 'price-master', ['Set a price', 'Add or change', 'Approve the list']],
+    ['general_manager', 'procurement', ['Receive opens']],
   ] as const)('tells a %s nothing on %s of %j (P9)', (role, id, words) => {
     const text = readBy(role, `${id}.md`)
       .blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]))

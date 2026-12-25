@@ -1,11 +1,17 @@
 'use client';
 
+import { toast } from '@shakti/ui';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
-import type { LeaveQuestion } from './leave-question';
+import type { LeaveQuestion, LeaveWords } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
+
+// The question's code comes with the page's own and not with the form, which may be opened, changed
+// and cancelled with no signal: its page fetches a form early (HR's settings do).
+if (typeof window !== 'undefined') import('./leave-question').catch(() => undefined);
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
 interface BrowserNavigation {
@@ -26,12 +32,26 @@ interface BrowserNavigation {
  * and what was typed stay, and the guard goes back to where they were. Holding the press itself
  * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
  * button on the second Back, so either loses the changes to a person who presses Back twice.
+ *
+ * A page that saves by itself passes `goOnceSaved`: when nothing is unsaved any more, what was
+ * asked for goes ahead without an answer, as nothing is lost by it.
  */
-export function useLeaveGuard(unsaved: boolean): {
+export function useLeaveGuard(
+  unsaved: boolean,
+  {
+    goOnceSaved = false,
+    words,
+  }: {
+    goOnceSaved?: boolean;
+    /** The question's own words, where what is lost is no change of a form. */
+    words?: LeaveWords | undefined;
+  } = {},
+): {
   ask: (leave: () => void) => void;
   question: ReactNode;
 } {
   const router = useRouter();
+  const common = useTranslations('common');
   const [leaving, setLeaving] = useState<(() => void) | undefined>();
   const [Question, setQuestion] = useState<typeof LeaveQuestion | undefined>();
 
@@ -39,8 +59,14 @@ export function useLeaveGuard(unsaved: boolean): {
     setLeaving(undefined);
   }
 
-  // Its code comes as the screen opens, since with no signal it could not come when it is asked;
-  // if it did not, each press asks for it again, and it is shown once it is here.
+  // It could not come when it was asked: the press says so and is over, and the next one asks for
+  // it again.
+  const notHere = useEffectEvent(() => {
+    if (leaving === undefined) return;
+    toast.error(common('openFailed'));
+    setLeaving(undefined);
+  });
+  // As the screen opens, and again at each press while it is not here.
   useEffect(() => {
     import('./leave-question').then(
       (m) => {
@@ -48,6 +74,12 @@ export function useLeaveGuard(unsaved: boolean): {
       },
       () => undefined,
     );
+  }, []);
+  useEffect(() => {
+    if (leaving === undefined) return;
+    import('./leave-question').then((m) => {
+      setQuestion(() => m.LeaveQuestion);
+    }, notHere);
   }, [leaving]);
 
   useEffect(() => {
@@ -117,6 +149,12 @@ export function useLeaveGuard(unsaved: boolean): {
     };
   }, [unsaved, router]);
 
+  // `leaving` is still what was asked for in the drawing that finds nothing unsaved; the clean-up
+  // above takes it away for the next one.
+  useEffect(() => {
+    if (goOnceSaved && !unsaved) leaving?.();
+  }, [goOnceSaved, unsaved, leaving]);
+
   return {
     ask: (then) => {
       if (unsaved) setLeaving(() => then);
@@ -125,6 +163,7 @@ export function useLeaveGuard(unsaved: boolean): {
     question:
       leaving && Question ? (
         <Question
+          words={words}
           onStay={stay}
           onLeave={() => {
             stay();

@@ -1,3 +1,4 @@
+import { Section } from '@shakti/ui/section';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { ChangePasswordForm } from '../../../../components/auth/home-forms';
@@ -13,21 +14,26 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Password and devices, from the person's menu: the password change, where the person is signed in
- * (SR1-L1) and, for whoever dials, the phone their calls ring first. Light or dark, the stronger
- * contrast and taking new leads are switches of that menu itself.
+ * The person's own password and devices, from their menu: the phone their calls ring first, where
+ * they are signed in (SR1-L1) and the password change. Taking new leads, the theme, the stronger
+ * contrast and Sign out stand in the menu itself.
  */
 export default async function ProfilePage() {
-  // Everyone who is signed in has these; the page is reached from the person's menu, not the menu.
+  // Everyone who is signed in has a profile; it is reached from the profile menu, not the menu.
   await screenAccess();
   const t = await getTranslations('profile');
+  const auth = await getTranslations('auth');
   return (
-    <Page width="form" title={t('title')} description={t('intro')} className="gap-8">
-      <section id="change-password" className="scroll-mt-20">
-        <ChangePasswordForm />
-      </section>
-      <SignInsSection />
-      <DialPhoneSection />
+    <Page width="form" title={t('title')} description={t('intro')}>
+      <div className="flex flex-col gap-8">
+        <DialPhoneSection />
+        <SignInsSection />
+        <div id="change-password" className="scroll-mt-20">
+          <Section title={auth('changePassword.title')}>
+            <ChangePasswordForm />
+          </Section>
+        </div>
+      </div>
     </Page>
   );
 }

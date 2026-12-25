@@ -136,22 +136,53 @@ export const ProposeSlotInput = z
   });
 export type ProposeSlotInput = z.input<typeof ProposeSlotInput>;
 
+/** What the board showed of a visit whoever confirms it: when it is and who goes. */
+export const SlotAsRead = z.object({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  engineerId: IdSchema.nullable(),
+  crewId: IdSchema.nullable(),
+});
+export type SlotAsRead = z.infer<typeof SlotAsRead>;
+
 /** `projects.slot.confirm`: a proposed visit, checked again for conflicts as it is confirmed. */
 export const ConfirmSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, ...override })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    ...override,
+    seen: SlotAsRead.strict().optional(),
+  })
   .strict();
 export type ConfirmSlotInput = z.input<typeof ConfirmSlotInput>;
 
+/** What it showed whoever moves or cancels one: whether it was booked, and so told, as well. */
+export const PlannedSlotAsRead = SlotAsRead.extend({ state: ScheduleSlotStateSchema });
+export type PlannedSlotAsRead = z.infer<typeof PlannedSlotAsRead>;
+
 /** `projects.slot.move`: a visit to another time, engineer or crew (drag and drop, or the keys). */
 export const MoveSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, ...assignee, ...when, ...override })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    ...assignee,
+    ...when,
+    ...override,
+    /** The visit as the board showed it before it was moved. */
+    seen: PlannedSlotAsRead.strict().optional(),
+  })
   .strict()
   .superRefine(checkVisit);
 export type MoveSlotInput = z.input<typeof MoveSlotInput>;
 
 /** `projects.slot.cancel`: a visit not done, and why. */
 export const CancelSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, reason: ReasonSchema })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    reason: ReasonSchema,
+    seen: PlannedSlotAsRead.strict().optional(),
+  })
   .strict();
 export type CancelSlotInput = z.input<typeof CancelSlotInput>;
 
@@ -198,6 +229,15 @@ export const ScheduleSlotDto = z
   .strict();
 export type ScheduleSlotDto = z.infer<typeof ScheduleSlotDto>;
 
+/** A crew as its form was opened on it. Its people have no order. */
+export const CrewAsRead = z.object({
+  name: z.string(),
+  leadId: IdSchema,
+  memberIds: z.array(IdSchema).transform((ids) => [...ids].sort()),
+  archived: z.boolean(),
+});
+export type CrewAsRead = z.input<typeof CrewAsRead>;
+
 /**
  * `projects.crew.save`: a new crew (`crewId` null) or a change to one: its name, its lead and its
  * members, each a person of the company, the lead among them; `archived` takes it off the board.
@@ -216,9 +256,14 @@ export const SaveCrewInput = z
     archived: z.boolean().default(false),
     /** Why the people joining are added over a clash with the crew's visits to come. */
     ...override,
+    /** Of a change: the crew as its form was opened on it. */
+    seen: CrewAsRead.strict().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.crewId === null && v.seen !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['seen'], message: 'a new crew was never read' });
+    }
     if (!v.memberIds.includes(v.leadId)) {
       ctx.addIssue({ code: 'custom', path: ['leadId'], message: 'crew_lead_not_member' });
     }

@@ -275,14 +275,10 @@ test.describe('the notification centre of the snapshot company’s caller', () =
       ).toBeVisible();
     }
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    // The panel alone: the page behind it is Home, whose line of the day moves with the hour.
     await snap(page, 'notification-centre', {
-      mask: [
-        page.getByText(/\b20\d\d\b/),
-        page.locator('time'),
-        // Home's day and its lines tell the hour the seed ran.
-        page.getByRole('group', { name: 'Today, hour by hour' }),
-        page.getByText(/ at \d\d:\d\d\.$/),
-      ],
+      element: centre,
+      mask: [centre.getByText(/\b20\d\d\b/), centre.locator('time')],
     });
   });
 });

@@ -156,6 +156,7 @@ export {
   updatePipeline,
   updateStage,
 } from './commands/crm/pipeline-settings';
+export { savePipeline } from './commands/crm/save-pipeline';
 export { setDispositions } from './commands/crm/set-dispositions';
 export { setAccountTier } from './commands/crm/set-account-tier';
 export { createQuote } from './commands/sales/create-quote';
@@ -445,13 +446,20 @@ export {
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
-// J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+// vs-buying: purchase orders as work, what they come to, what came in, and the vendors
 export {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from './commands/documents/documents';
+  listPurchaseWork,
+  purchaseWorkOnly,
+  purchaseWorkOpensOn,
+  purchaseWorkRows,
+  readPurchaseTabs,
+} from './queries/procurement/purchase-work';
+export { readPurchaseOrderWorth } from './queries/procurement/purchase-worth';
+export { readPurchaseArrivals } from './queries/procurement/purchase-arrivals';
+export { listVendorWork, readVendorTabs } from './queries/procurement/vendor-work';
+// J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+export { fileDocument, unfileDocument, viewDocument } from './commands/documents/documents';
+export { setDocumentRequirement } from './commands/documents/requirements';
 export {
   CUSTOMER_DOCUMENTS_LIMIT,
   listCustomerDocuments,
@@ -476,7 +484,6 @@ export {
 export {
   listDocumentQueue,
   readDocumentSettings,
-  readProjectDocumentAsks,
   waitingDocumentCounts,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
@@ -499,6 +506,8 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
+export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
+export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
@@ -574,6 +583,7 @@ export {
   SET_BASED_MIN_MS,
 } from './commands/imports/commit-job';
 export { rollbackImportJob } from './commands/imports/rollback-job';
+export { discardImportJob } from './commands/imports/discard';
 export { failImportJob } from './commands/imports/fail-job';
 export { maskImportIdentity, recordImportPurgeFailure } from './commands/imports/mask-identity';
 export { purgeImportRows, recordImportFilesDeleted } from './commands/imports/purge';
@@ -594,7 +604,10 @@ export {
   listImportJobs,
   listImportRows,
   listImportTemplates,
+  readImportTabs,
 } from './queries/imports/import-queries';
+// vs-buying: the kinds of file a person may bring in
+export { listImportKinds } from './queries/imports/import-kinds';
 export {
   parseImportFile,
   detectHeaderRow,
@@ -687,8 +700,8 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
-  accountEnding,
   bankCipherContext,
+  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,
@@ -719,7 +732,16 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
+export { listOrderView } from './queries/sales/order-views';
+export { listQuoteLeads } from './queries/sales/quote-leads';
+export { listQuoteView } from './queries/sales/quote-views';
+export {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from './queries/sales/quote-builder';
 export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
@@ -739,12 +761,19 @@ export {
   searchOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
-export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
   listDealerCredit,
 } from './queries/sales/dealer-credit';
+export { listDealerStandings, readDealerStanding } from './queries/sales/dealer-standings';
 export { listPriceTierOptions } from './queries/pricing/price-tiers';
 export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
@@ -775,7 +804,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { listUsers, listUserSessions } from './queries/admin/list-users';
+export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
 export {
   countOpenLeads,
   listTeamOptions,
@@ -793,7 +822,10 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
+export { readPriceSheet } from './queries/pricing/price-sheet';
+export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,
@@ -831,6 +863,7 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
+  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,
@@ -1423,7 +1456,13 @@ export {
   sealConnectorKey,
 } from './tally/connector-key';
 // HR1 people and leave
-export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from './commands/hr/employees';
 export {
   adjustLeave,
   approveLeave,
@@ -1438,6 +1477,7 @@ export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/h
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeLeftSignIns } from './commands/hr/close-left-sign-ins';
 export { closeIncentiveMonth } from './commands/hr/incentives-close';
 export {
   cancelOrderIncentives,
@@ -1445,14 +1485,21 @@ export {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from './commands/hr/incentives-moves';
-export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from './queries/hr/incentives';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export {
@@ -1490,10 +1537,15 @@ export {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from './queries/hr/attendance';
+// My work and people (docs/runs/phase7/vs-people.md).
+export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
+export { readDaysOff, readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,
   attendanceTotals,
@@ -1519,10 +1571,12 @@ export {
 } from './commands/finance/expense-approval';
 export {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
 export {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -1533,12 +1587,31 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
   getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+export {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from './queries/hr/leaving';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5 and §8.3).
+export { countShiftPeople } from './queries/hr/settings';
+export {
+  incentiveMonthAt,
+  incentiveRulesToRead,
+  incentiveRuleStandings,
+  newVersionEffect,
+  type NewVersionEffect,
+  type RuleStanding,
+  type RuleToRead,
+  type RuleVersion,
+} from './hr/incentive-rule-standing';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,
@@ -1557,12 +1630,15 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
+  searchReconOrders,
   searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
   reconQueueQuery,
 } from './queries/finance/reconciliation';
+export { readTallyLastRead, readTallyWorkCounts } from './queries/finance/tally-work';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1582,6 +1658,11 @@ export { isListedPayment, proformaAsk, type ProformaAsk } from './finance/profor
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
+export {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from './queries/finance/payments-due';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
 export { upiPayeeLink } from './finance/upi-payee';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
@@ -1600,13 +1681,27 @@ export { publishProjectTemplate } from './commands/projects/publish-template';
 export {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
-  projectListQuery,
 } from './queries/projects/list-projects';
+// What a project waits for, and the project screens' reads across companies.
+export {
+  needsAttention,
+  projectWaiting,
+  type ProjectFacts,
+  type ProjectWait,
+  type WaitingViewer,
+} from './projects/waiting';
+export {
+  listContracts,
+  listFinishedProjects,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
+} from './queries/projects/project-board';
+export { readProjectPapers } from './queries/projects/project-papers';
+export { listProjectStaff } from './queries/projects/project-staff';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
@@ -1631,13 +1726,20 @@ export { recordStockValuation, reviseStockValuation } from './commands/finance/s
 export {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
 // FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
-export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from './queries/finance/job-costs';
 export {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,
@@ -1819,9 +1921,7 @@ export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
 export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
 export {
   cmcNextReminderOn,
-  cmcRegisterCounts,
   getProjectHandover,
-  listCmcRegister,
   listProjectMilestoneSends,
 } from './queries/projects/handover';
 export { cmcMachine } from './state-machines/machines/cmc';
@@ -1831,5 +1931,6 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

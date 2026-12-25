@@ -202,6 +202,20 @@ const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[]
     ask: (tx) => tx`select user_id from app.notice_executives(${E}::smallint)`,
     by: ['executive'],
   },
+  'app.notice_left_sign_ins': {
+    kinds: ['left_can_sign_in'],
+    ask: async (tx, _r, maker) => {
+      const left = newId();
+      await bare(
+        tx,
+        () => tx`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on, created_by)
+          values (${left}, ${E}, ${people.store_manager}, 'Reach Left', '2020-01-01', false, '2020-02-01', ${maker})`,
+      );
+      return tx`select recipient_id as user_id
+                  from app.notice_left_sign_ins(${E}::smallint, '2020-02-01', null, ${left}::uuid, 1000)`;
+    },
+    by: ['executive'],
+  },
   'app.notice_briefing_people': {
     kinds: ['chief_briefing'],
     ask: (tx) => tx`select user_id from app.notice_briefing_people(${E}::smallint)`,

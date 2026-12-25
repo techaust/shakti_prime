@@ -61,6 +61,7 @@ const NOTICES: NoticeViewPage = {
       dispatchNo: null,
       poNo: null,
       orderNo: null,
+      left: null,
       quoteNo: null,
       vendorName: null,
     } as unknown as NoticeViewPage['items'][number],

@@ -86,23 +86,18 @@ export function PageLayout({
   children,
 }: PageProps & { form?: FormHeader }) {
   const hasBar = drawn(primary) || drawn(secondary);
-  const buttons = (
-    <>
+  const row = (
+    <div data-action-row>
       {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
       {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
       {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
-    </>
+    </div>
   );
   return (
     <div
       data-form-page={form ? '' : undefined}
-      className={cn(
-        'mx-auto flex w-full flex-col gap-5',
-        // The last line of the page ends above the bar of actions.
-        hasBar && !form && 'foot-bar:pb-18',
-        WIDTHS[width],
-        className,
-      )}
+      data-bar-page={hasBar && !form ? '' : undefined}
+      className={cn('mx-auto flex w-full flex-col gap-5', WIDTHS[width], className)}
     >
       <div
         ref={form?.headerRef}
@@ -149,10 +144,10 @@ export function PageLayout({
                     <p className="text-text-muted text-body-dense">{form.note}</p>
                   ) : null}
                   {form.failure}
-                  <div data-action-row>{buttons}</div>
+                  {row}
                 </>
               ) : (
-                <div data-action-row>{buttons}</div>
+                row
               )}
             </div>
           ) : (

@@ -1,19 +1,28 @@
 'use client';
 
-import type { OwnPhoneDto, OwnSessionDto, OwnSignInsDto } from '@shakti/contracts';
+import type { OwnSignInsDto } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
-import dynamic from 'next/dynamic';
+import { PlainTable } from '@shakti/ui/plain-table';
+import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { momentValues } from '../date-time';
+import { DateTime, momentValues } from '../date-time';
 import { useDeviceName } from '../users/device-name';
 import type { Ending } from './sign-out-form';
+import { onDemand } from '../companies/on-demand';
 
 /**
  * The dialog loads on first use: the profile carries none of its code, nor the dialog's and the
  * toasts' libraries, until a Sign out is pressed (as the shell's menus and toasts load late).
  */
-const SignOutDialog = dynamic(() => import('./sign-out-form').then((m) => m.SignOutDialog));
+const SignOutDialog = onDemand(
+  () => import('./sign-out-form').then((m) => m.SignOutDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+
+const DETAIL = 'text-text-muted text-body-dense block font-normal';
 
 /**
  * The person's own live sign-ins (SR1-L1): browsers newest first, this one marked and kept (the
@@ -27,45 +36,101 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
   const [phones, setPhones] = useState(initial.phones);
   const [ending, setEnding] = useState<Ending | undefined>();
   const others = sessions.filter((s) => !s.current);
+  const signOut = (device: string, onSignOut: (device: string) => void) => (
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-label={t('signOutLabel', { device })}
+      onClick={() => {
+        onSignOut(device);
+      }}
+    >
+      {t('signOut')}
+    </Button>
+  );
 
   return (
     <>
-      <div className="flex flex-col gap-3">
-        <h3 className="text-body font-semibold">{t('websiteHeading')}</h3>
-        <ul className="flex flex-col gap-3">
-          {sessions.map((s) => (
-            <SessionRow
-              key={s.id}
-              session={s}
-              device={deviceName(s.userAgent)}
-              onSignOut={(device) => {
-                setEnding({ kind: 'session', id: s.id, device });
-              }}
-            />
-          ))}
-        </ul>
-        {others.length === 0 ? (
-          <p className="text-text-muted text-body">{t('noOtherSessions')}</p>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-3">
-        <h3 className="text-body font-semibold">{t('phonesHeading')}</h3>
+      <Section title={t('websiteHeading')} level={3}>
+        <PlainTable
+          caption={t('websiteHeading')}
+          rows={sessions}
+          rowKey={(s) => s.id}
+          columns={[
+            {
+              id: 'device',
+              header: t('device'),
+              primary: true,
+              cell: (s) => (
+                <>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{deviceName(s.userAgent)}</span>
+                    {s.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
+                  </span>
+                  <span className={DETAIL}>{t.rich('started', momentValues(s.createdAt))}</span>
+                  {s.ipAddress === null || s.ipAddress === '' ? null : (
+                    <span className={`${DETAIL} break-all`}>
+                      {t('address', { address: s.ipAddress })}
+                    </span>
+                  )}
+                </>
+              ),
+            },
+            {
+              id: 'lastUse',
+              header: t('lastUse'),
+              cell: (s) => <DateTime value={s.lastSeenAt ?? s.createdAt} />,
+            },
+          ]}
+          actions={{
+            label: t('action'),
+            // The profile menu's Sign out ends this one.
+            cell: (s) =>
+              s.current
+                ? null
+                : signOut(deviceName(s.userAgent), (device) => {
+                    setEnding({ kind: 'session', id: s.id, device });
+                  }),
+          }}
+        />
+        {others.length === 0 ? <p className="text-text-muted">{t('noOtherSessions')}</p> : null}
+      </Section>
+      <Section title={t('phonesHeading')} level={3}>
         {phones.length === 0 ? (
-          <p className="text-text-muted text-body">{t('noPhones')}</p>
+          <p className="text-text-muted">{t('noPhones')}</p>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {phones.map((p) => (
-              <PhoneRow
-                key={p.id}
-                phone={p}
-                onSignOut={(device) => {
+          <PlainTable
+            caption={t('phonesHeading')}
+            rows={phones}
+            rowKey={(p) => p.id}
+            columns={[
+              {
+                id: 'device',
+                header: t('device'),
+                primary: true,
+                cell: (p) => (
+                  <>
+                    <span className="font-semibold">{p.name ?? t('phone')}</span>
+                    <span className={DETAIL}>{t.rich('started', momentValues(p.signedInAt))}</span>
+                  </>
+                ),
+              },
+              {
+                id: 'lastUse',
+                header: t('lastUse'),
+                cell: (p) => <DateTime value={p.lastSeenAt ?? p.signedInAt} />,
+              },
+            ]}
+            actions={{
+              label: t('action'),
+              cell: (p) =>
+                signOut(p.name ?? t('phone'), (device) => {
                   setEnding({ kind: 'phone', id: p.id, device });
-                }}
-              />
-            ))}
-          </ul>
+                }),
+            }}
+          />
         )}
-      </div>
+      </Section>
       {ending === undefined ? null : (
         <SignOutDialog
           key={`${ending.kind}:${ending.id}`}
@@ -84,80 +149,5 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
         />
       )}
     </>
-  );
-}
-
-function SessionRow({
-  session,
-  device,
-  onSignOut,
-}: {
-  session: OwnSessionDto;
-  device: string;
-  onSignOut: (device: string) => void;
-}) {
-  const t = useTranslations('profile.signIns');
-  return (
-    <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{device}</span>
-        {session.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
-      </div>
-      <div className="text-text-muted flex flex-col gap-1 text-body">
-        <p>{t.rich('started', momentValues(session.createdAt))}</p>
-        {session.lastSeenAt === null ? null : (
-          <p>{t.rich('lastSeen', momentValues(session.lastSeenAt))}</p>
-        )}
-        {session.ipAddress === null ? null : (
-          <p className="break-all">{t('address', { address: session.ipAddress })}</p>
-        )}
-      </div>
-      {session.current ? null : (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          aria-label={t('signOutLabel', { device })}
-          onClick={() => {
-            onSignOut(device);
-          }}
-        >
-          {t('signOut')}
-        </Button>
-      )}
-    </li>
-  );
-}
-
-function PhoneRow({
-  phone,
-  onSignOut,
-}: {
-  phone: OwnPhoneDto;
-  onSignOut: (device: string) => void;
-}) {
-  const t = useTranslations('profile.signIns');
-  const device = phone.name ?? t('phone');
-  return (
-    <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
-      <span className="font-medium">{device}</span>
-      <div className="text-text-muted flex flex-col gap-1 text-body">
-        <p>{t.rich('started', momentValues(phone.signedInAt))}</p>
-        {phone.lastSeenAt === null ? null : (
-          <p>{t.rich('lastUsed', momentValues(phone.lastSeenAt))}</p>
-        )}
-      </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        aria-label={t('signOutLabel', { device })}
-        onClick={() => {
-          onSignOut(device);
-        }}
-      >
-        {t('signOut')}
-      </Button>
-    </li>
   );
 }

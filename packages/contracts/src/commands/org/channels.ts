@@ -30,6 +30,18 @@ export const ChannelProviderRefSchema = z
 export const DltHeaderSchema = z.string().trim().min(1).max(40);
 
 /**
+ * The number in use on a channel as its form opened with it; every fact null, and not verified, where
+ * the channel had none.
+ */
+export const EntityChannelAsRead = z.object({
+  numberE164: E164Schema.nullable(),
+  providerRef: ChannelProviderRefSchema.nullable(),
+  dltHeader: z.string().nullable(),
+  verified: z.boolean(),
+});
+export type EntityChannelAsRead = z.infer<typeof EntityChannelAsRead>;
+
+/**
  * `org.channel.set`: an Executive records a company's number on one channel. A number already in
  * use on the channel is updated in place (its provider reference, DLT header and verification); a
  * different number takes its place, the old one kept as out of use. `verified` marks that the
@@ -44,6 +56,7 @@ export const SetEntityChannelInput = z
     providerRef: ChannelProviderRefSchema.nullable().optional(),
     dltHeader: DltHeaderSchema.nullable().optional(),
     verified: z.boolean(),
+    seen: EntityChannelAsRead.strict().optional(),
   })
   .strict();
 export type SetEntityChannelInput = z.input<typeof SetEntityChannelInput>;

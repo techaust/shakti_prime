@@ -65,6 +65,7 @@ import { ensureIncentiveJourneys } from './incentives';
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
+import { ensureDealerCreditJourneys } from './dealer-credit';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
@@ -515,6 +516,7 @@ async function ensureReferralPartner(executiveId: string): Promise<void> {
   });
   await executeCommand(executive, {}, setReferralPartner, {
     accountId: lead.account.id,
+    opened: null,
     code: REFERRAL_PARTNER.code,
     isActive: true,
   });
@@ -925,7 +927,7 @@ await ensureTeamLeadAcross({
 
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
-// (the Move all leads journey moves them away), so the Team members list always has one to move.
+// (the Move all leads journey moves them away), so People always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
 for (const project of PROJECTS) {
@@ -1079,6 +1081,7 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
+await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
@@ -1311,7 +1314,7 @@ const voiceCommands = await ensureVoiceCommandJourneys({
   executive: ids.executive ?? '',
   gm: ids.gm ?? '',
 });
-// F1: the phones of Team members › Phones, one owner per project in company 1.
+// F1: the phones of People, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;
 for (const project of PROJECTS) {

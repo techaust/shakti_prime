@@ -37,7 +37,7 @@ const WORDS: Readonly<Record<string, string>> = {
   catalogue:
     'prices and items, product, item, kit, model, specification, pump, panel, solar, item master, catalog, barcode',
   procurement:
-    'purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate, reorder, low stock, running low, vendor bill, reorder level, inward, vendor quotation, compare rate',
+    'procurement, purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate, reorder, low stock, running low, vendor bill, reorder level, inward, vendor quotation, compare rate',
   'inventory-home': 'stock report, store, inventory report, warehouse report, godown report',
   'inventory-dispatch':
     'delivery, delivery challan, challan, transport, vehicle, eway bill, e-way bill, shipment, shipping, truck, packing, transporter, driver, courier, outward, loading, gadi',
@@ -59,7 +59,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'projects-subsidy':
     'papers and approvals, subsidy, pm surya ghar, portal application, electricity company, net metering, discom, feasibility, jvvnl, avvnl, jdvvnl, kusum, meter',
   'projects-cmc':
-    'papers and approvals, maintenance, maintenance contract, amc, service contract, warranty contract',
+    'papers and approvals, maintenance, maintenance contract, amc, cmc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
     'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment, cheque, ledger, customer ledger, late payment, ageing, aging, bakaya',
@@ -72,12 +72,16 @@ const WORDS: Readonly<Record<string, string>> = {
   'hr-people':
     'hr, employee, staff, staff list, manager, worker, new employee, add employee, new staff, add staff, joining, new joining, resign, resignation, people who left, colleague, user, joinee, exit',
   'hr-leave':
-    'leave to decide, hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation, chutti, half day, leave request, leave approval, leave balance',
+    'leave to decide, approve leave, leave request, leave approval, who is away, hr, absence, holiday, day off',
+  'my-work': 'my day, to do, overview, mine',
+  'my-leave':
+    'hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation, chutti, half day, leave request, leave balance',
+  'my-incentives': 'commission, bonus, earnings, my incentive, salary, tankha, vetan',
   'hr-attendance':
     'hr, check in, check out, my days, late, punch, present, absent, location, correction, attendance correction, late coming, haziri',
   'hr-attendance-team':
-    'hr, who is present, absent, late, staff attendance, check in, punch, correction, late coming',
-  'hr-incentives': 'commission, bonus, earnings, my incentive, salary, tankha, vetan',
+    'hr, team attendance, my team, who is present, absent, late, staff attendance, check in, punch, correction, late coming',
+  'hr-incentives': 'commission, bonus, earnings, salary, tankha, vetan, confirm month',
   'hr-incentive-rules': 'commission, slab, bonus rule',
   'hr-salary-sheets':
     'payroll, pay, wages, salary, ca, chartered accountant, payslip, pay slip, salary slip, tankha, vetan',
@@ -85,7 +89,7 @@ const WORDS: Readonly<Record<string, string>> = {
     'expense, claim, reimbursement, bill, receipt, petrol, travel, spend, money back, conveyance, bus ticket, taxi, food, fuel, bike, hotel, toll, kharcha, diesel',
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
   'admin-users':
-    'user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account, suspend, block user',
+    'team member, user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account, suspend, block user',
   'admin-teams': 'group, team lead, callers of a team, no team',
   'admin-roles': 'permission, access, right, who can see',
   'admin-activity': 'audit, history, log, who changed, change history',
@@ -93,20 +97,25 @@ const WORDS: Readonly<Record<string, string>> = {
   'admin-agents': 'ai, assistant, bot, automatic, spending limit, ai cost, cost of ai',
   'settings-companies':
     'company, letterhead, logo, branding, bank details, gstin, company address, bank account',
-  'settings-pipelines': 'stage, lead stage, call outcome, lead score',
+  'settings-pipelines': 'stage, lead stage, hours with a caller',
+  'settings-call-results': 'call outcome, lead score, number key, disposition',
+  'settings-referrals': 'referral, partner, commission, referral code',
   'settings-lead-sources': 'facebook, google, website form, advertisement, campaign, source',
-  'settings-tax': 'gst, tax, hsn, gst rate',
+  'settings-tax': 'gst, tax rates, hsn, gst rate, rates',
   'hr-shifts': 'working hours, timing, office time, duty, weekly off',
   'hr-holidays': 'holiday, holiday list, festival, calendar, office closed',
   'hr-leave-types': 'leave type, casual leave, sick leave, leave balance',
   'hr-offices': 'office location, branch, check in place, attendance location',
-  'settings-whatsapp-templates': 'whatsapp message, message template, template, sms',
-  'settings-document-requirements': 'needed documents, required papers, paper list',
+  'settings-whatsapp-templates':
+    'whatsapp message, whatsapp template, message template, template, sms',
+  'settings-document-requirements':
+    'document requirement, needed documents, required papers, paper list',
   'admin-tally': 'tally, accounts software, connector, sync',
-  'tally-checks': 'tally work, tally, removed voucher, deleted voucher',
+  'tally-checks': 'tally work, tally, tally check, removed voucher, deleted voucher',
   reconciliation:
-    'tally work, tally, match payment, receipt, unmatched payment, invoice, voucher, bank, bank statement, reconcile, receive payment, upi, cash book',
-  'stock-valuation-checks': 'tally work, tally stock, closing stock, stock value, month end',
+    'reconciliation, reconcile, tally work, tally, match payment, receipt, unmatched payment, invoice, voucher, bank, bank statement, receive payment, upi, cash book',
+  'stock-valuation-checks':
+    'stock check, tally work, tally stock, closing stock, stock value, month end',
   'settings-project-steps': 'step, installation step, workflow, project stage',
   'settings-checklists': 'checklist, quality, qc, inspection',
   'settings-payment-terms': 'advance, balance, payment term, instalment, credit days',

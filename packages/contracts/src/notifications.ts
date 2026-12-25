@@ -10,6 +10,7 @@ import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
 import { hasGrant, type PermissionGrant, type PermissionKey, type Scope } from './permissions';
 import { AgentRoleKeySchema, type RoleKey, type StaffRoleKey } from './roles';
+import { CalendarDateSchema } from './tax/engine';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -84,6 +85,9 @@ const Count = z.number().int().min(0);
  * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
  *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
  *   there is something to finish (fu-erase-own).
+ * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
+ *   for every Executive of a company where they still hold a role but the person themselves, once a
+ *   last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -136,6 +140,8 @@ export const NOTICE_TYPES = [
   'visit_cancel_not_told',
   // fu-erase-own: an erasure that waited for an order can be finished.
   'erasure_ready',
+  // A person who left and can still sign in.
+  'left_can_sign_in',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -210,6 +216,7 @@ export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> 
   qc_rejected: [PROJECT_WORK],
   material_dispatched: [PROJECT_WORK],
   erasure_ready: [holds('privacy.write')],
+  left_can_sign_in: [{ role: 'executive' }],
 };
 
 /** A person's role and grants in one company. */
@@ -276,6 +283,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'project_sla_alert',
   // fu-erase-own: a privacy case.
   'privacy_request',
+  // A person who left.
+  'user',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -353,6 +362,23 @@ export const NoticeDto = z
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
+    /**
+     * `left_can_sign_in`: the person, their last day where a company of the reader has one on its
+     * staff list, whether they are only somebody whose sign-in was taken off a record that ended
+     * (`takenOff`), and whether they can still sign in now, read as the notice is, so it never says
+     * so once the sign-in is closed. Null on every other notice, for a reader who may not read the
+     * person, and once they are back on the staff list.
+     */
+    left: z
+      .object({
+        userId: IdSchema,
+        name: z.string(),
+        leftOn: CalendarDateSchema.nullable(),
+        takenOff: z.boolean(),
+        canSignIn: z.boolean(),
+      })
+      .strict()
+      .nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -379,8 +405,22 @@ export type NoticeCountDto = z.infer<typeof NoticeCountDto>;
 export const MarkNoticesReadInput = z.object({ ids: z.array(IdSchema).min(1).max(50) }).strict();
 export type MarkNoticesReadInput = z.infer<typeof MarkNoticesReadInput>;
 
-/** `notifications.notice.read_all`: every unread notice of the caller in the request's companies. */
-export const MarkAllNoticesReadInput = z.object({}).strict();
+/** The most notices a panel names as shown: of a longer list the newest, with `more`. */
+export const NOTICES_SHOWN_MAX = 500;
+
+/**
+ * `notifications.notice.read_all`: the unread notices of the caller in the request's companies that
+ * the panel showed (`seenNotices`): those it drew, by id, and with `more`, when it says that older
+ * ones follow, those older than all of them. One that came since stays unread, also when it is dated
+ * before one on the panel, as a notice is by the moment its work began.
+ */
+export const MarkAllNoticesReadInput = z
+  .object({
+    seenNotices: z
+      .object({ ids: z.array(IdSchema).min(1).max(NOTICES_SHOWN_MAX), more: z.boolean() })
+      .strict(),
+  })
+  .strict();
 export type MarkAllNoticesReadInput = z.infer<typeof MarkAllNoticesReadInput>;
 
 export const NoticesReadDto = z.object({ read: Count }).strict();
@@ -543,6 +583,8 @@ export const NOTICE_EVENT_TYPES = [
   'projects.visit.cancelled',
   'projects.qc.rejected',
   'inventory.dispatch.departed',
+  // HR marked a person as left: the Executives are told while the person can still sign in.
+  'hr.employee.left',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -732,6 +774,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       feedbackId: IdSchema,
     })
     .strict(),
+  // A person was marked as left: the company's Executives are told if they can still sign in.
+  z
+    .object({
+      event: z.literal('hr.employee.left'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      employeeId: IdSchema,
+    })
+    .strict(),
   // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
   z
     .object({
@@ -842,7 +893,10 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
 ]);
 export type NotifyEventInput = z.infer<typeof NotifyEventInput>;
 
-/** `notifications.due.scan`: one company's due calls, lapsing quotes and late first calls. */
+/**
+ * `notifications.due.scan`: one company's due calls, lapsing quotes, late first calls, waiting chats
+ * and people who left and can still sign in.
+ */
 export const ScanNoticesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScanNoticesInput = z.infer<typeof ScanNoticesInput>;
 

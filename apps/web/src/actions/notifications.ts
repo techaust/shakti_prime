@@ -206,9 +206,16 @@ export async function markNoticesRead(
 
 /** Marks every unread notice of the caller in the companies being viewed read. */
 export async function markAllNoticesRead(
+  seenNotices: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<NoticesReadDto>> {
-  return own('markAllNoticesRead', MarkAllNoticesReadInput, markAllCommand, {}, idempotencyKey);
+  return own(
+    'markAllNoticesRead',
+    MarkAllNoticesReadInput,
+    markAllCommand,
+    { seenNotices },
+    idempotencyKey,
+  );
 }
 
 /**

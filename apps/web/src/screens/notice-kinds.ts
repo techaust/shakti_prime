@@ -40,6 +40,7 @@ export const NOTICE_GROUP: Readonly<Record<NoticeType, NoticeGroup>> = {
   chief_briefing: 'company',
   feedback_received: 'company',
   erasure_ready: 'company',
+  left_can_sign_in: 'company',
   agent_acted: 'company',
   agent_demoted: 'company',
 };

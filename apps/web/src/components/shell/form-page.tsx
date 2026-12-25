@@ -3,8 +3,6 @@
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { FailureMessage } from '../screens/failure';
-import type { CommandFailure } from '../screens/use-command';
 import { PageLayout, type PageProps } from './page';
 
 /** What the page keeps free at its top and its foot for the form's header and its bar (`globals.css`). */
@@ -59,8 +57,11 @@ export function FormPage({
   cancel?: ReactNode;
   /** A short line at the buttons, such as what Save does: "Goes to an Executive for approval". */
   note?: ReactNode;
-  /** Why the last save did not go through, but for what a field of the form says itself. */
-  failure: CommandFailure | undefined;
+  /**
+   * Why the last save did not go through, but for what a field of the form or a question over it says
+   * itself: `FailureMessage`, or the area's own words. Null where nothing is left to say here.
+   */
+  failure: ReactNode;
 }) {
   const t = useTranslations('formPage');
   const room = useRoom();
@@ -77,7 +78,7 @@ export function FormPage({
         count,
         noCount,
         note,
-        failure: <FailureMessage failure={failure} />,
+        failure,
         headerRef: room.header,
         barRef: room.bar,
       }}

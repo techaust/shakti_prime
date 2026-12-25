@@ -22,6 +22,7 @@ import {
   type NoticeViewPage,
 } from '../../actions/notifications';
 import { AddMessages } from '../../i18n/add-messages';
+import { NOTICES_SHOWN_MAX } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -139,9 +140,12 @@ export function NotificationPanel({
               className="-ml-3"
               pending={readAll.pending}
               onClick={() => {
-                readAll.run(undefined, () => {
+                // Those shown here and the older ones that follow; one that came since stays new.
+                const shown = items.slice(0, NOTICES_SHOWN_MAX).map((n) => n.id);
+                const more = page?.nextCursor != null || items.length > shown.length;
+                readAll.run({ ids: shown, more }, ({ read: marked }) => {
                   markedRead(items.map((n) => n.id));
-                  onUnreadChange(() => 0);
+                  onUnreadChange((count) => Math.max(0, count - marked));
                   toast.success(t('allRead'));
                 });
               }}
@@ -156,8 +160,7 @@ export function NotificationPanel({
           <ReadFailed
             title={t('readFailed')}
             failure={first.failure}
-            pending={first.pending}
-            onRetry={read}
+            again={{ pending: first.pending, read }}
           />
         ) : page === undefined ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>

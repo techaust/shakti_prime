@@ -28,6 +28,7 @@ const NOTICE: NoticeView = {
   customerName: 'Shree Traders',
   quoteNo: null,
   orderNo: null,
+  left: null,
   feedback: null,
   agent: null,
   actionType: null,

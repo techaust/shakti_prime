@@ -1,213 +1,297 @@
 'use client';
 
 import type { RoleGrantsDto, RolePermissionDto } from '@shakti/contracts';
-import { Button, cn, Field, Select, toast } from '@shakti/ui';
-import { TriangleAlert } from 'lucide-react';
+import { Button, Input, Select, toast } from '@shakti/ui';
+import { SearchIcon } from '@shakti/ui/icons';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
+import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import { useRef, useState } from 'react';
-import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModuleNameKey, PermissionNameKey } from '../../i18n/types';
 import {
   byModule,
+  changedChoices,
   choicesFor,
   costWarning,
   grantsOf,
-  hasChanges,
   initialChoices,
   isScopeChoice,
   permissionMessageKey,
-  summarise,
-  type ChangeSummary,
+  roleViewOf,
   type Choices,
+  type RoleView,
+  type ScopeChoice,
 } from '../../screens/roles';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
+import { Page } from '../shell/page';
+import { onDemand } from '../companies/on-demand';
 
-/** The save dialog, fetched when the Executive first saves rather than with the page. */
-const SaveRoleDialog = dynamic(() => import('./save-role-dialog').then((m) => m.SaveRoleDialog));
+/** The question before a save, fetched when the Executive first saves rather than with the page. */
+const SaveRoleDialog = onDemand(
+  () => import('./save-role-dialog').then((m) => m.SaveRoleDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+
+const VIEWS: readonly RoleView[] = ['can', 'not', 'locked'];
+const viewOfHash = (hash: string): RoleView => VIEWS.find((view) => hash === `#${view}`) ?? 'can';
 
 /**
- * Keeps a permission the keyboard reaches clear of the bar at the bottom, at its tallest on a
- * phone, and of the top bar (WCAG 2.2, 2.4.11): the page scrolls until both are out of the way.
+ * One staff role's permissions (docs/03-roadmap-appendix/phase1.md §6.2) in three views: what it can
+ * do, what it is not given, and what is not its to choose, with why. Each choice offers only the
+ * scopes the permission honours. A changed one stays where it is, marked with what it was, until
+ * Save, which asks with the list of changes and how many people are signed out. Leaving with
+ * changes not saved asks first. From one company of several the page is to read, and says why.
  */
-const CLEAR_OF_BARS = 'scroll-mt-24 scroll-mb-48';
-
-/**
- * One staff role's permissions (docs/03-roadmap-appendix/phase1.md §6.2): the catalogue grouped by module with
- * a scope picker for each, offering only the scopes the permission honours, a locked line with its
- * reason where the role may not choose, a running summary of what the choices change, and a save
- * that names how many people are signed out before it runs. Leaving with changes not saved asks
- * first. A request narrowed to some companies sees why it cannot save instead.
- */
-export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; holdsRole: boolean }) {
+export function RoleEditor({
+  initial,
+  holdsRole,
+  badge,
+  notice,
+}: {
+  initial: RoleGrantsDto;
+  holdsRole: boolean;
+  /** Since when the role differs from how it was set up; drawn by the server's page, as `notice`. */
+  badge?: ReactNode;
+  /** Why nothing can be changed from here. */
+  notice?: ReactNode;
+}) {
   const t = useTranslations('adminRoles');
   const names = useTranslations('roles');
-  const [role, setRole] = useState(initial.role);
+  const permissionName = usePermissionName();
+  const router = useRouter();
   const [saved, setSaved] = useState<Choices>(() => initialChoices(initial.permissions));
   const [chosen, setChosen] = useState<Choices>(saved);
   const [version, setVersion] = useState(initial.version);
   const [confirming, setConfirming] = useState(false);
+  const [view, setView] = useState<RoleView>('can');
+  const [words, setWords] = useState('');
   const saveButton = useRef<HTMLButtonElement>(null);
-  const summaryLine = useRef<HTMLParagraphElement>(null);
-  const summary = summarise(saved, chosen);
-  const changed = hasChanges(summary);
-  const canSave = initial.groupScope && changed;
-  const roleName = names(role.key);
-  const guard = useLeaveGuard(changed);
+  const changed = changedChoices(initial.permissions, saved, chosen);
+  const guard = useLeaveGuard(changed.length > 0);
 
-  return (
-    <div className="flex flex-col gap-8 pb-4">
-      {initial.groupScope ? null : (
-        <p className="border-border bg-warning-soft flex items-start gap-2 rounded-md border px-3 py-2">
-          <TriangleAlert aria-hidden className="text-warning mt-0.5 size-4 shrink-0" />
-          <span>{t('groupScopeNotice')}</span>
-        </p>
-      )}
-      <p className="text-text-muted">{t('people', { count: role.holderCount })}</p>
-      {byModule(initial.permissions).map((group) => (
-        <fieldset key={group.module} className="flex flex-col gap-4">
-          <legend className="text-h3 mb-3">{t(`modules.${group.module as ModuleNameKey}`)}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {group.permissions.map((p) => (
-              <PermissionChoice
-                key={p.key}
-                permission={p}
-                value={chosen[p.key] ?? 'none'}
-                onChange={(value) => {
-                  setChosen((all) => ({ ...all, [p.key]: value }));
-                }}
-              />
-            ))}
-          </div>
-        </fieldset>
+  // The view is in the address after its #, so that Back returns to the one before and leaving the
+  // page is never asked about for it.
+  useEffect(() => {
+    const follow = () => {
+      setView(viewOfHash(window.location.hash));
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => {
+      window.removeEventListener('hashchange', follow);
+    };
+  }, []);
+
+  const typed = words.trim().toLowerCase();
+  const found = initial.permissions.filter((p) =>
+    permissionName(p.key).toLowerCase().includes(typed),
+  );
+  const inView = (which: RoleView) => found.filter((p) => roleViewOf(p, saved) === which);
+  const shown = inView(view);
+  const roleName = names(initial.role.key);
+
+  const tabs = (
+    <PageTabs label={t('views.label')}>
+      {VIEWS.map((which) => (
+        <PageTab
+          key={which}
+          href={`#${which}`}
+          current={which === view}
+          count={inView(which).length}
+        >
+          {t(`views.${which === 'locked' && initial.role.key === 'executive' ? 'kept' : which}`)}
+        </PageTab>
       ))}
-      <div className="bg-surface border-border sticky bottom-phone-bar z-10 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 md:bottom-0 md:-mx-7 md:px-7">
-        {/* Takes focus after a save, when the Save button has nothing left to save. */}
-        <p ref={summaryLine} tabIndex={-1} className="text-text-muted text-sm" aria-live="polite">
-          <SummaryText summary={summary} />
+    </PageTabs>
+  );
+  const page = {
+    title: roleName,
+    description: t('people', { count: initial.role.holderCount }),
+    back: { href: '/admin/roles', label: t('back') } as const,
+    badge,
+    tabs,
+  };
+  const body = (
+    <>
+      {notice}
+      <p className="text-text-muted">{t('roleIntro')}</p>
+      <span className="relative flex w-full max-w-80">
+        <SearchIcon
+          aria-hidden
+          className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+        />
+        <Input
+          type="search"
+          value={words}
+          aria-label={t('find')}
+          placeholder={t('find')}
+          onChange={(e) => {
+            setWords(e.target.value);
+          }}
+          className="pl-9"
+        />
+      </span>
+      {shown.length === 0 ? (
+        <p role="status" className="text-text-muted">
+          {found.length === 0 ? t('findNone') : typed === '' ? t(`none.${view}`) : t('findNone')}
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            disabled={!changed}
-            onClick={() => {
-              setChosen(saved);
-            }}
-          >
-            {t('reset')}
-          </Button>
-          <Button
-            ref={saveButton}
-            disabled={!canSave}
-            onClick={() => {
-              setConfirming(true);
-            }}
-          >
-            {t('save')}
-          </Button>
-        </div>
-      </div>
+      ) : (
+        byModule(shown).map((group) => (
+          <Section key={group.module} title={t(`modules.${group.module as ModuleNameKey}`)}>
+            <ul className="border-border border-t">
+              {group.permissions.map((p) => (
+                <PermissionRow
+                  key={p.key}
+                  permission={p}
+                  name={permissionName(p.key)}
+                  value={chosen[p.key] ?? 'none'}
+                  was={saved[p.key] ?? 'none'}
+                  readOnly={!initial.groupScope}
+                  onChange={(value) => {
+                    setChosen((all) => ({ ...all, [p.key]: value }));
+                  }}
+                />
+              ))}
+            </ul>
+          </Section>
+        ))
+      )}
+    </>
+  );
+
+  if (!initial.groupScope) {
+    return (
+      <Page {...page} width="form">
+        {body}
+      </Page>
+    );
+  }
+  const nothing = changed.length === 0 || undefined;
+  return (
+    <FormPage
+      {...page}
+      changes={changed.length}
+      cancel={
+        <Button
+          variant="secondary"
+          aria-disabled={nothing}
+          onClick={() => {
+            setChosen(saved);
+          }}
+        >
+          {t('reset')}
+        </Button>
+      }
+      // Said in the question that lists the changes.
+      failure={null}
+      save={
+        <Button
+          ref={saveButton}
+          aria-disabled={nothing}
+          onClick={() => {
+            if (changed.length > 0) setConfirming(true);
+          }}
+        >
+          {t('save')}
+        </Button>
+      }
+    >
+      {body}
       {guard.question}
       {confirming ? (
         <SaveRoleDialog
-          roleKey={role.key}
+          roleKey={initial.role.key}
           roleName={roleName}
           grants={grantsOf(initial.permissions, chosen)}
           expectedVersion={version}
-          summary={<SummaryText summary={summary} />}
-          holderCount={role.holderCount}
+          changed={changed}
+          holderCount={initial.role.holderCount}
           holdsRole={holdsRole}
-          returnFocusTo={() => [saveButton.current, summaryLine.current]}
+          returnFocusTo={() => [saveButton.current]}
           onSaved={(result) => {
             setSaved(chosen);
             setVersion(result.version);
-            setRole((r) => ({
-              ...r,
-              grantCount: result.grantCount,
-              customisedAt: result.customisedAt,
-            }));
             setConfirming(false);
             toast.success(t('done', { role: roleName }));
+            // The day it was changed, in the server's badge.
+            router.refresh();
           }}
           onClose={() => {
             setConfirming(false);
           }}
         />
       ) : null}
-    </div>
+    </FormPage>
   );
 }
 
-/** "2 permissions given, 1 narrowed", or that nothing has changed yet. */
-function SummaryText({ summary }: { summary: ChangeSummary }) {
-  const t = useTranslations('adminRoles');
-  if (!hasChanges(summary)) return t('summary.none');
-  const parts = (['added', 'removed', 'widened', 'narrowed'] as const)
-    .filter((k) => summary[k] > 0)
-    .map((k) => t(`summary.${k}`, { count: summary[k] }));
-  return parts.join(', ');
+function usePermissionName() {
+  const t = useTranslations('adminRoles.permissions');
+  return (key: string) => t(permissionMessageKey(key) as PermissionNameKey);
 }
 
-function PermissionChoice({
+function PermissionRow({
   permission,
+  name,
   value,
+  was,
+  readOnly,
   onChange,
 }: {
   permission: RolePermissionDto;
-  value: Choices[string];
-  onChange: (value: Choices[string]) => void;
+  name: string;
+  value: ScopeChoice;
+  was: ScopeChoice;
+  readOnly: boolean;
+  onChange: (value: ScopeChoice) => void;
 }) {
   const t = useTranslations('adminRoles');
   const id = `grant-${permissionMessageKey(permission.key)}`;
-  const name = t(`permissions.${permissionMessageKey(permission.key) as PermissionNameKey}`);
-  if (permission.locked !== null) {
-    // Read-only text a keyboard can still reach, with the reason read out after the value.
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span id={`${id}-label`} className="text-text-muted text-sm font-medium">
-          {name}
-        </span>
-        <p
-          id={id}
-          tabIndex={0}
-          aria-labelledby={`${id}-label ${id}`}
-          aria-describedby={`${id}-note`}
-          className={cn(
-            'border-border text-text rounded-md border border-dashed px-3 py-2',
-            CLEAR_OF_BARS,
-          )}
-        >
-          {t(`scope.${value}`)}
-        </p>
-        <p id={`${id}-note`} className="text-text-subtle text-xs">
-          {t(`locked.${permission.locked}`)}
-        </p>
-      </div>
-    );
-  }
+  const { locked } = permission;
   const warning = costWarning(permission.key);
-  const helper =
-    warning === undefined ? undefined : (
-      <span className="text-warning flex items-start gap-1.5">
-        <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        <span>{t(warning)}</span>
-      </span>
-    );
+  const note = 'text-body-dense block';
+  const text = readOnly || locked !== null;
   return (
-    <Field id={id} label={name} helper={helper}>
-      <Select
-        className={CLEAR_OF_BARS}
-        value={value}
-        onChange={(e) => {
-          const next = e.currentTarget.value;
-          if (isScopeChoice(next)) onChange(next);
-        }}
-      >
-        {choicesFor(permission).map((choice) => (
-          <option key={choice} value={choice}>
-            {t(`scope.${choice}`)}
-          </option>
-        ))}
-      </Select>
-    </Field>
+    <li className="border-border grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-4 border-b py-2">
+      <div className="min-w-0 break-words">
+        {text ? <span>{name}</span> : <label htmlFor={id}>{name}</label>}
+        <span id={`${id}-note`}>
+          {value === was ? null : (
+            <span className={`text-warning ${note}`}>
+              {was === 'none' ? t('wasNone') : t('was', { scope: t(`scope.${was}`) })}
+            </span>
+          )}
+          {locked === null ? null : (
+            <span className={`text-text-muted ${note}`}>{t(`locked.${locked}`)}</span>
+          )}
+          {warning === undefined || locked !== null ? null : (
+            <span className={`text-text-muted ${note}`}>{t(warning)}</span>
+          )}
+        </span>
+      </div>
+      {text ? (
+        <span className="text-text-muted text-right">{t(`scope.${value}`)}</span>
+      ) : (
+        <Select
+          id={id}
+          aria-describedby={`${id}-note`}
+          value={value}
+          onChange={(e) => {
+            const next = e.currentTarget.value;
+            if (isScopeChoice(next)) onChange(next);
+          }}
+        >
+          {choicesFor(permission).map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`scope.${choice}`)}
+            </option>
+          ))}
+        </Select>
+      )}
+    </li>
   );
 }

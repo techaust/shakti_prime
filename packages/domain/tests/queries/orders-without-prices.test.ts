@@ -19,6 +19,7 @@ import {
   sweepPrincipals,
   SWEEP_POOLS,
   tierId,
+  inLetters,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -115,7 +116,7 @@ async function leadAndQuote(entityId: number): Promise<{ lead: string; quote: st
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id,
                  tier_id, price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
                  accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`R${tag}/Q/${quote.slice(-6)}`}, '2098-99', ${lead}, ${w.f.account},
+        values (${quote}, ${entityId}, ${`R${tag}/Q/${inLetters(quote.slice(-6))}`}, '2098-99', ${lead}, ${w.f.account},
                 ${w.f.site}, ${w.f.tierId}, ${priceList}, 'none', '08', 'intra', now() + interval '15 days',
                 'accepted', 'whatsapp_reply', ${QUOTE_TOTAL}, 0, 0, 0, 0, 0, ${QUOTE_TOTAL}, ${owner.id})`;
     }),

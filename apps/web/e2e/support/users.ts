@@ -805,7 +805,15 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+    {
+      voucherId: string;
+      voucherNo: string;
+      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
+      partNo: string;
+      orderId: string;
+      soNo: string;
+      dealer: string;
+    }
   >;
 }
 /**
@@ -1193,7 +1201,7 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
- * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
  * company 1 whose phone the Executive signs out, signed in again by every seed run.
@@ -1590,6 +1598,15 @@ export const JOB_COST_JOURNEY = {
     revenue: '₹45,000.00',
     margin: '₹9,950.00',
     share: '22.11%',
+  },
+  /** A second job of the same day, whose pump cost more than its budget; it is not billed. */
+  over: {
+    orderId: '01990000-0000-7000-8000-0000e2f60110',
+    soNo: 'JRN/SO/2098-99/0911',
+    dispatchNo: 9711,
+    material: '₹34,500.00',
+    budget: '₹30,000.00',
+    by: '₹4,500.00',
   },
 } as const;
 

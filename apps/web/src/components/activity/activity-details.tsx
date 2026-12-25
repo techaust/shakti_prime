@@ -27,6 +27,7 @@ import {
 } from '../../screens/audit';
 import { oneOf, wordsOf } from '../../screens/words';
 import {
+  BANK_PART_CODES,
   COMMISSION_BASES,
   DISPOSITION_NEXT_ACTIONS,
   ACCOUNT_TYPES,
@@ -168,7 +169,7 @@ import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
 import { isScopeChoice, permissionMessageKey } from '../../screens/roles';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { useDeviceName } from '../users/sessions-sheet';
+import { useDeviceName } from '../users/device-name';
 import { OUTCOME_TONE } from './outcome';
 
 /** The names the page brings, so that a value reads as words. */
@@ -542,9 +543,7 @@ function useCodeText(
           ? leads(`board.nurtureReason.${value}`)
           : wordsOf(value);
       case 'importKind':
-        return oneOf(IMPLEMENTED_IMPORT_KINDS, value)
-          ? imports(`upload.kinds.${value}`)
-          : wordsOf(value);
+        return oneOf(IMPLEMENTED_IMPORT_KINDS, value) ? imports(`kinds.${value}`) : wordsOf(value);
       case 'fileType':
         return value.toUpperCase();
       case 'segment':
@@ -771,6 +770,8 @@ function useCodeText(
         return oneOf(LEAVE_MOVEMENT_KINDS, value)
           ? t(`values.leaveMovementKind.${value}`)
           : wordsOf(value);
+      case 'bankPart':
+        return oneOf(BANK_PART_CODES, value) ? t(`values.bankPart.${value}`) : wordsOf(value);
       case 'weekday':
         return oneOf(WEEKDAY_CODES, value) ? t(`values.weekday.${value}`) : wordsOf(value);
       // F4 attendance and expense capture

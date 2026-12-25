@@ -71,10 +71,22 @@ html:has([data-shell]) {
     padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);
   }
 
+  /* The last line of a page ends above its bar of actions. */
+  [data-bar-page] {
+    padding-bottom: calc(4.5rem + var(--page-bar-lines, 0px));
+  }
+
+  /* Where the bar is under 15rem wide inside, as with text at twice its size, its buttons stand one
+     under another (`Page`): two more lines of them, and nothing in a wider window. */
+  html:has([data-action]:not(:empty) ~ [data-action]:not(:empty)) {
+    --page-bar-lines: clamp(0px, (17rem - 100vw) * 99, 2 * var(--control-phone) + 1.5rem);
+  }
+
   /* A page with its own bar of actions (`Page`) has it above the shell's; a form's says its height. */
   html:has([data-action-bar]) {
     scroll-padding-bottom: calc(
-      var(--spacing-phone-bar) + var(--page-bar-room, calc(var(--control-phone) + 1.25rem)) +
+      var(--spacing-phone-bar) +
+        var(--page-bar-room, calc(var(--control-phone) + 1.25rem + var(--page-bar-lines, 0px))) +
         0.75rem
     );
   }
@@ -100,8 +112,8 @@ html:has([data-shell]) {
     @apply foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1;
   }
 
-  [data-action-bar='form'] > p {
-    @apply min-w-0 md:max-w-72 md:text-right;
+  [data-action-bar='form'] > :not([data-action-row]) {
+    @apply min-w-0 empty:hidden md:max-w-72 md:text-right;
   }
 
   /* A button may be one that this person does not get and draws nothing: More then stands beside the
@@ -116,15 +128,16 @@ html:has([data-shell]) {
     @apply flex min-w-0 empty:hidden max-md:flex-auto;
   }
 
-  /* With large text on a small phone a button is never narrower than its longest word: where the
-     words of two do not fit beside each other, the second stands on a line of its own. */
-  @container (width < 12rem) {
+  /* In the bar of a phone the buttons share one line, over two lines of words where they must. Where
+     large text leaves even that no room, a button is never narrower than its longest word and the
+     second stands on a line of its own; the page keeps its foot clear of the taller bar (above). */
+  @container (width < 15rem) {
     [data-action-row] {
       @apply flex-wrap;
     }
 
     :where([data-action-row]) > [data-action] {
-      @apply min-w-min flex-[1_1_min-content];
+      @apply min-w-min;
     }
   }
 }
@@ -133,7 +146,7 @@ html:has([data-shell]) {
   :where([data-action-row]) > [data-action] > * {
     @apply max-md:h-auto max-md:min-h-control-phone max-md:min-w-0 max-md:flex-1 max-md:px-2 max-md:py-1 max-md:text-center max-md:whitespace-normal;
 
-    @container (width < 12rem) {
+    @container (width < 15rem) {
       min-width: min-content;
     }
   }
