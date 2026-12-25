@@ -16,6 +16,7 @@ import {
   requestGuide as requestGuideCommand,
   submitFeedback,
 } from '@shakti/domain';
+import type { AbstractIntlMessages } from 'next-intl';
 import { currentSession } from '../auth/current-principal';
 import { requireFileStore } from '../files/uploads';
 import { guideEdition } from '../print/guide-edition';
@@ -23,6 +24,7 @@ import { screenHelp } from '../help/content';
 import { helpFor, type HelpBlock } from '../help/markdown';
 import { helpReader } from '../help/reader';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
+import { panelWords } from '../i18n/panel-words';
 import { visibleNav } from '../screens/menu-access';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
@@ -34,6 +36,8 @@ export interface HelpView {
   title: string;
   blocks: HelpBlock[];
   guide: boolean;
+  /** The panel's own words, which no page carries. */
+  words: AbstractIntlMessages;
 }
 
 /**
@@ -60,6 +64,7 @@ export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView
       title: help.title,
       blocks: helpFor(help.blocks, holds, opens),
       guide: guideFor(principal.roleKey) !== undefined,
+      words: panelWords('help'),
     };
   });
 }

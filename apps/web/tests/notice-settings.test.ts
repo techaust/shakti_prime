@@ -8,6 +8,7 @@ import {
   principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { panelWords } from '../src/i18n/panel-words';
 
 // The kinds of notice a person is shown in their settings and in an empty notification centre:
 // their own, whichever company they view, and a kind that reached them however they got it. The
@@ -184,6 +185,8 @@ describe('an empty notification centre', () => {
         text: 'No notice we send today is for your role. Your own screens show what waits for you.',
         choices: false,
       },
+      // W5: the panel's own words come with its first page, and no page carries them.
+      words: panelWords('notifications'),
     });
     request.principal = undefined;
     expect(await listNotices({ limit: 5 })).toMatchObject({ ok: false, error: 'unauthorized' });

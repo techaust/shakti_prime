@@ -36,11 +36,12 @@ import {
   type EntityGrants,
 } from '@shakti/domain';
 import type { Route } from 'next';
-import { createTranslator } from 'next-intl';
+import { createTranslator, type AbstractIntlMessages } from 'next-intl';
 import en from '../../messages/en.json';
 import { currentSession } from '../auth/current-principal';
 import { helpScreenHref } from '../help/registry';
 import { helpScreenName } from '../help/screen-names';
+import { panelWords } from '../i18n/panel-words';
 import { actionTypeName } from '../screens/agents';
 import { agentNameKey } from '../screens/contract-values';
 import { comingKinds } from '../screens/notice-kinds';
@@ -76,6 +77,8 @@ export interface NoticeViewPage {
    * have any kind to choose in the settings.
    */
   empty: { text: string; choices: boolean } | null;
+  /** The panel's own words, which no page carries, with the first page; null with a further one. */
+  words: AbstractIntlMessages | null;
 }
 
 /** What will show in an empty centre, by the person's roles in the companies they view. */
@@ -117,6 +120,7 @@ export async function listNotices(rawInput: unknown): Promise<ActionResult<Notic
     return {
       ...page,
       empty: none ? whatWillCome(await rolesHeld(), principal.entityIds) : null,
+      words: input.cursor === undefined ? panelWords('notifications') : null,
       items: page.items.map((n) => {
         const action = actionTypeName(n.actionType);
         return {

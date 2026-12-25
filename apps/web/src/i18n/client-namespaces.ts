@@ -214,10 +214,50 @@ export type ClientScope = keyof typeof CLIENT_SCOPES;
  * no staff page those of the notification settings.
  */
 export const PAGE_WORDS = {
-  '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
-  '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
-  '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
-  '/settings/notifications': { scope: 'bos', group: 'notifications', part: 'settings' },
-} as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
+  '/leads/board': { scope: '/leads', group: 'leads', parts: ['board'] },
+  '/leads/new': { scope: '/leads', group: 'leads', parts: ['new'] },
+  '/leads/walk-in': { scope: '/leads', group: 'leads', parts: ['walkIn'] },
+  '/settings/notifications': {
+    scope: 'bos',
+    group: 'notifications',
+    parts: ['settings', 'types'],
+  },
+} as const satisfies Record<
+  string,
+  { scope: ClientScope; group: Namespace; parts: readonly string[] }
+>;
 
 export type PageWithWords = keyof typeof PAGE_WORDS;
+
+/**
+ * Of the words of Help and of the notices, the ones every page has: those of the button in the top
+ * bar, and what the panel says until its answer has come, or has failed to. The answer brings the
+ * rest (`panelWords()`).
+ */
+export const PANEL_FRAME_WORDS = {
+  help: [
+    'open',
+    'close',
+    'loading',
+    'panelIntro',
+    'panelKey',
+    'panelOwnKey',
+    'readFailed',
+    'titleFor',
+  ],
+  notifications: [
+    'allRead',
+    'bell',
+    'bellMore',
+    'bellMoreLabel',
+    'bellUnread',
+    'close',
+    'loading',
+    'markAllRead',
+    'panelIntro',
+    'panelTitle',
+    'readFailed',
+  ],
+} as const satisfies Partial<Record<Namespace, readonly string[]>>;
+
+export type PanelWithWords = keyof typeof PANEL_FRAME_WORDS;

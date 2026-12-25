@@ -6,6 +6,7 @@ import { AddMessages } from './add-messages';
 import {
   CLIENT_SCOPES,
   PAGE_WORDS,
+  PANEL_FRAME_WORDS,
   type ClientScope,
   type PageWithWords,
 } from './client-namespaces';
@@ -37,6 +38,45 @@ export function keepMessages(
   return kept;
 }
 
+/** What a part of the app sends of the catalogue `all`: the groups of its scope, each cut to its need. */
+export function scopeWords(
+  all: AbstractIntlMessages,
+  scope: ClientScope,
+  {
+    authGroups = [],
+    keep = {},
+  }: { authGroups?: readonly string[]; keep?: KeptMessages | undefined } = {},
+): AbstractIntlMessages {
+  const picked: AbstractIntlMessages = Object.fromEntries(
+    CLIENT_SCOPES[scope].flatMap((ns) => {
+      const group = all[ns];
+      return group === undefined ? [] : [[ns, group]];
+    }),
+  );
+  for (const words of Object.values(PAGE_WORDS)) {
+    const group = words.scope === scope ? picked[words.group] : undefined;
+    if (group === undefined || typeof group === 'string') continue;
+    const parts: readonly string[] = words.parts;
+    picked[words.group] = Object.fromEntries(
+      Object.entries(group).filter(([part]) => !parts.includes(part)),
+    );
+  }
+  if (scope === 'public') {
+    picked.auth = Object.fromEntries(
+      Object.entries(all.auth as AbstractIntlMessages).filter(([group]) =>
+        authGroups.includes(group),
+      ),
+    );
+  }
+  if (picked.errors !== undefined) {
+    picked.errors = sentences(
+      all,
+      scope === 'public' ? publicErrorKeys(authGroups) : SHORT_ERROR_KEYS,
+    );
+  }
+  return keepMessages(picked, scope === 'bos' ? { ...PANEL_FRAME_WORDS, ...keep } : keep);
+}
+
 /**
  * The message groups of one part of the app, for its client components (WEB-1, `CLIENT_SCOPES`).
  * The root layout's provider starts the set; every other scope adds its own groups to it. No part
@@ -56,36 +96,11 @@ export async function ClientMessages({
   keep?: KeptMessages;
   children: ReactNode;
 }) {
-  const namespaces: readonly string[] = CLIENT_SCOPES[scope];
-  if (namespaces.length === 0) return children;
-  const all = (await getMessages()) as AbstractIntlMessages;
-  const picked: AbstractIntlMessages = Object.fromEntries(
-    namespaces.flatMap((ns) => {
-      const group = all[ns];
-      return group === undefined ? [] : [[ns, group]];
-    }),
-  );
-  for (const words of Object.values(PAGE_WORDS)) {
-    const group = words.scope === scope ? picked[words.group] : undefined;
-    if (group === undefined || typeof group === 'string') continue;
-    picked[words.group] = Object.fromEntries(
-      Object.entries(group).filter(([part]) => part !== words.part),
-    );
-  }
-  if (scope === 'public') {
-    picked.auth = Object.fromEntries(
-      Object.entries(all.auth as AbstractIntlMessages).filter(([group]) =>
-        authGroups.includes(group),
-      ),
-    );
-  }
-  if (picked.errors !== undefined) {
-    picked.errors = sentences(
-      all,
-      scope === 'public' ? publicErrorKeys(authGroups) : SHORT_ERROR_KEYS,
-    );
-  }
-  const messages = keep === undefined ? picked : keepMessages(picked, keep);
+  if (CLIENT_SCOPES[scope].length === 0) return children;
+  const messages = scopeWords((await getMessages()) as AbstractIntlMessages, scope, {
+    authGroups,
+    keep,
+  });
   if (scope === 'root') {
     return <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>;
   }
@@ -126,9 +141,7 @@ export async function PageMessages({
   page: PageWithWords;
   children: ReactNode;
 }) {
-  const { group, part } = PAGE_WORDS[page];
-  const words = ((await getMessages()) as AbstractIntlMessages)[group];
-  const own = typeof words === 'object' ? words[part] : undefined;
-  if (own === undefined) return children;
-  return <AddMessages messages={{ [group]: { [part]: own } }}>{children}</AddMessages>;
+  const { group, parts } = PAGE_WORDS[page];
+  const words = keepMessages((await getMessages()) as AbstractIntlMessages, { [group]: parts });
+  return <AddMessages messages={{ [group]: words[group] ?? {} }}>{children}</AddMessages>;
 }

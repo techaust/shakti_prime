@@ -95,6 +95,12 @@ describe('Dialog', () => {
     expect(sheet('right')).toContain('right-0 border-l');
     expect(sheet('left')).toContain('left-0 border-r');
     expect(sheet('left')).toContain('role="dialog"');
+    // The cross of the one at the right stays in the corner while the panel scrolls (N5).
+    const cross = (side: 'left' | 'right') =>
+      /<button[^>]*aria-label="Close"[^>]*class="([^"]*)"/.exec(sheet(side))?.[1]?.split(' ');
+    expect(cross('right')).toContain('fixed');
+    expect(cross('right')).not.toContain('absolute');
+    expect(cross('left')).toContain('absolute');
   });
 
   it('returns focus to the place the screen names when a dialog or sheet closes (WCAG 2.4.3)', () => {

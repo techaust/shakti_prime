@@ -22,6 +22,7 @@ import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
 import { usesOwnHelpKey } from '../../screens/help';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
+import { AddMessages } from '../../i18n/add-messages';
 import { useBackCloses } from '../shell/back-closes';
 import { FailureMessage } from '../screens/failure';
 import { ReadFailed } from '../screens/read-failed';
@@ -104,27 +105,34 @@ export function HelpPanel({
             onRetry={read}
           />
         )}
-        {view === undefined ? null : <HelpBlocks blocks={view.blocks} onNavigate={close} />}
-        {view === undefined ? null : view.guide ? (
-          <GuideSection open={open} />
-        ) : (
-          <section className="border-border flex flex-col gap-2 border-t pt-4">
-            <h3 className="text-h3">{t('guideHeading')}</h3>
-            <p className="text-text-muted text-body">{t('noGuide')}</p>
-          </section>
-        )}
         {view === undefined ? null : (
-          <FeedbackForm
-            key={view.screen}
-            screen={view.screen}
-            text={drafts[view.screen] ?? ''}
-            onText={(text) => {
-              setDrafts((all) => ({ ...all, [view.screen]: text }));
-            }}
-          />
+          // The words from here on came with the help: until then the panel has those of its frame.
+          <AddMessages messages={view.words}>
+            <HelpBlocks blocks={view.blocks} onNavigate={close} />
+            {view.guide ? <GuideSection open={open} /> : <NoGuide />}
+            <FeedbackForm
+              key={view.screen}
+              screen={view.screen}
+              text={drafts[view.screen] ?? ''}
+              onText={(text) => {
+                setDrafts((all) => ({ ...all, [view.screen]: text }));
+              }}
+            />
+          </AddMessages>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** In place of the guide, for a role that has none. */
+function NoGuide() {
+  const t = useTranslations('help');
+  return (
+    <section className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-h3">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-body">{t('noGuide')}</p>
+    </section>
   );
 }
 

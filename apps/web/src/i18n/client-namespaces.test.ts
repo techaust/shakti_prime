@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import en from '../../messages/en.json';
 import {
   AUTH_FORM_ERRORS,
   ONLY_FROM,
@@ -10,7 +11,14 @@ import {
 } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
 import { addWords } from './add-messages';
-import { CLIENT_SCOPES, PAGE_WORDS, type ClientScope } from './client-namespaces';
+import { scopeWords } from './client-messages';
+import {
+  CLIENT_SCOPES,
+  PAGE_WORDS,
+  PANEL_FRAME_WORDS,
+  type ClientScope,
+} from './client-namespaces';
+import { panelWords } from './panel-words';
 import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
@@ -128,16 +136,48 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
 });
 
 describe('the words one page alone shows', () => {
-  it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, part }) => {
+  it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, parts }) => {
     const file = join(bos, `.${page}`, 'page.tsx');
     expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
-    expect([...clientNamespaces([file], PART)]).toContain(`${group}.${part}`);
+    const own = parts.map((part) => `${group}.${part}`);
+    expect([...clientNamespaces([file], PART)]).toEqual(expect.arrayContaining(own));
     // No other page of the scope shows them, since its layout leaves them out.
     const folder = scope === 'bos' ? bos : join(bos, `.${scope}`);
     const others = routeFiles(folder).filter((other) => other !== file);
     for (const other of others) {
-      expect([...clientNamespaces([other], PART)], other).not.toContain(`${group}.${part}`);
+      const used = clientNamespaces([other], PART);
+      expect(
+        own.filter((words) => used.has(words)),
+        other,
+      ).toEqual([]);
     }
+    // Nor does the layout's own set hold them, however it is cut.
+    const sent = scopeWords(en, scope)[group];
+    expect(Object.keys(sent ?? {}).filter((name) => parts.some((part) => part === name))).toEqual(
+      [],
+    );
+  });
+
+  it('leave a staff page with nothing of the notices and of Help but the frame of each (W3, W5)', () => {
+    const { notifications, help } = scopeWords(en, 'bos') as unknown as typeof en;
+    expect(notifications).not.toHaveProperty('settings');
+    expect(notifications).not.toHaveProperty('types');
+    expect({
+      help: Object.keys(help).sort(),
+      notifications: Object.keys(notifications).sort(),
+    }).toEqual({
+      help: [...PANEL_FRAME_WORDS.help].sort(),
+      notifications: [...PANEL_FRAME_WORDS.notifications].sort(),
+    });
+  });
+
+  it('and every other word of the two comes with the panel, the settings page’s apart', () => {
+    const { settings, ...shown } = en.notifications;
+    expect(Object.keys(settings).length).toBeGreaterThan(0);
+    expect(addWords(scopeWords(en, 'bos'), panelWords('notifications')).notifications).toEqual(
+      shown,
+    );
+    expect(addWords(scopeWords(en, 'bos'), panelWords('help')).help).toEqual(en.help);
   });
 
   it('join the words of the group their layout sent', () => {

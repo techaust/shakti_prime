@@ -14,16 +14,17 @@ import {
 import { DoneIcon, NotificationsIcon, SettingsIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   listNotices,
   markAllNoticesRead,
   type NoticeView,
   type NoticeViewPage,
 } from '../../actions/notifications';
+import { AddMessages } from '../../i18n/add-messages';
 import { FailureMessage } from '../screens/failure';
 import { ReadFailed } from '../screens/read-failed';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { useBackCloses } from '../shell/back-closes';
 import type { CompanyOption } from '../shell/menu-triggers';
 import { NoticeRow } from './notice-row';
@@ -55,7 +56,6 @@ export function NotificationPanel({
   returnFocusTo: ReturnFocusTo;
 }) {
   const t = useTranslations('notifications');
-  const shell = useTranslations('shell');
   const [page, setPage] = useState<NoticeViewPage | undefined>();
   const list = useRef<HTMLDivElement>(null);
   const [focusOn, setFocusOn] = useState<string | undefined>();
@@ -72,8 +72,7 @@ export function NotificationPanel({
   }, [open, read]);
 
   const items = page?.items ?? [];
-  const fresh = items.filter((n) => n.readAt === null);
-  const earlier = items.filter((n) => n.readAt !== null);
+  const fresh = items.filter(isNew);
   const close = () => {
     onOpenChange(false);
   };
@@ -112,6 +111,7 @@ export function NotificationPanel({
       (next) => {
         setPage((current) => ({
           ...next,
+          words: current?.words ?? null,
           items: [
             ...(current?.items ?? []),
             ...next.items.filter((n) => !current?.items.some((c) => c.id === n.id)),
@@ -120,23 +120,6 @@ export function NotificationPanel({
       },
     );
   }
-
-  const rows = (notices: readonly NoticeView[]) =>
-    notices.map((notice) => (
-      <NoticeRow
-        key={notice.id}
-        notice={notice}
-        company={companies.find((c) => c.entityId === notice.entityId)?.label}
-        onOpen={close}
-        onRead={() => {
-          markedRead([notice.id]);
-          onUnreadChange((count) => Math.max(0, count - 1));
-        }}
-        onAnswered={() => {
-          change([notice.id], (n) => ({ ...n, alertOpen: false }));
-        }}
-      />
-    ));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -182,58 +165,122 @@ export function NotificationPanel({
             <Skeleton className="h-16" />
             <Skeleton className="h-16" />
           </div>
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={<NotificationsIcon />}
-            title={t('emptyTitle')}
-            message={page.empty?.text}
-            action={
-              <Button asChild variant="secondary">
-                <Link href="/home" onClick={close}>
-                  {t('goHome')}
-                </Link>
-              </Button>
-            }
-          />
-        ) : (
-          <div ref={list} tabIndex={-1} className="flex flex-col focus:outline-none">
-            {fresh.length === 0 ? (
-              <p className="text-text-muted flex items-center gap-2 pb-2">
-                <DoneIcon aria-hidden className="size-4 shrink-0" />
-                {t('allReadLine')}
-              </p>
-            ) : (
-              <Group title={t('new')}>{rows(fresh)}</Group>
-            )}
-            {earlier.length === 0 ? null : <Group title={t('earlier')}>{rows(earlier)}</Group>}
-            <FailureMessage failure={more.failure} />
-            {page.nextCursor === null ? null : (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3 self-start"
-                pending={more.pending}
-                onClick={() => {
-                  if (page.nextCursor !== null) loadMore(page.nextCursor);
-                }}
-              >
-                {more.failure === undefined ? t('loadMore') : shell('partRetry')}
-              </Button>
-            )}
-          </div>
-        )}
-        {page !== undefined && (items.length > 0 || page.empty?.choices === true) ? (
-          <Link
-            href="/settings/notifications"
-            className="text-accent-text inline-flex min-h-8 items-center gap-2 self-start underline-offset-4 hover:underline max-md:min-h-11"
-            onClick={close}
-          >
-            <SettingsIcon aria-hidden className="size-4 shrink-0" />
-            {t('openSettings')}
-          </Link>
         ) : null}
+        {page === undefined ? null : (
+          // The words from here on came with the notices: until then the panel has those of its frame.
+          <AddMessages messages={page.words ?? {}}>
+            {first.failure === undefined ? (
+              <Notices
+                page={page}
+                list={list}
+                more={more}
+                onMore={loadMore}
+                onClose={close}
+                row={(notice) => (
+                  <NoticeRow
+                    key={notice.id}
+                    notice={notice}
+                    company={companies.find((c) => c.entityId === notice.entityId)?.label}
+                    onOpen={close}
+                    onRead={() => {
+                      markedRead([notice.id]);
+                      onUnreadChange((count) => Math.max(0, count - 1));
+                    }}
+                    onAnswered={() => {
+                      change([notice.id], (n) => ({ ...n, alertOpen: false }));
+                    }}
+                  />
+                )}
+              />
+            ) : null}
+            {items.length > 0 || page.empty?.choices === true ? (
+              <SettingsLink onClose={close} />
+            ) : null}
+          </AddMessages>
+        )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+const isNew = (notice: NoticeView) => notice.readAt === null;
+
+/** What the read brought: the new notices and the earlier ones, or what will come to this person. */
+function Notices({
+  page,
+  list,
+  more,
+  onMore,
+  onClose,
+  row,
+}: {
+  page: NoticeViewPage;
+  /** Where the notices stand, for the focus. */
+  list: RefObject<HTMLDivElement | null>;
+  /** The read of the next page. */
+  more: { pending: boolean; failure: CommandFailure | undefined };
+  onMore: (cursor: string) => void;
+  /** A link leads elsewhere; the centre closes. */
+  onClose: () => void;
+  row: (notice: NoticeView) => ReactNode;
+}) {
+  const t = useTranslations('notifications');
+  const shell = useTranslations('shell');
+  const { items, nextCursor, empty } = page;
+  const [fresh, earlier] = [items.filter(isNew), items.filter((n) => !isNew(n))];
+  return items.length === 0 ? (
+    <EmptyState
+      icon={<NotificationsIcon />}
+      title={t('emptyTitle')}
+      message={empty?.text}
+      action={
+        <Button asChild variant="secondary">
+          <Link href="/home" onClick={onClose}>
+            {t('goHome')}
+          </Link>
+        </Button>
+      }
+    />
+  ) : (
+    <div ref={list} tabIndex={-1} className="flex flex-col focus:outline-none">
+      {fresh.length === 0 ? (
+        <p className="text-text-muted flex items-center gap-2 pb-2">
+          <DoneIcon aria-hidden className="size-4 shrink-0" />
+          {t('allReadLine')}
+        </p>
+      ) : (
+        <Group title={t('new')}>{fresh.map(row)}</Group>
+      )}
+      {earlier.length === 0 ? null : <Group title={t('earlier')}>{earlier.map(row)}</Group>}
+      <FailureMessage failure={more.failure} />
+      {nextCursor === null ? null : (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-3 self-start"
+          pending={more.pending}
+          onClick={() => {
+            onMore(nextCursor);
+          }}
+        >
+          {more.failure === undefined ? t('loadMore') : shell('partRetry')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function SettingsLink({ onClose }: { onClose: () => void }) {
+  const t = useTranslations('notifications');
+  return (
+    <Link
+      href="/settings/notifications"
+      className="text-accent-text inline-flex min-h-8 items-center gap-2 self-start underline-offset-4 hover:underline max-md:min-h-11"
+      onClick={onClose}
+    >
+      <SettingsIcon aria-hidden className="size-4 shrink-0" />
+      {t('openSettings')}
+    </Link>
   );
 }
 

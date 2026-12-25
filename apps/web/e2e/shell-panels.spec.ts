@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { browserHistory } from './support/browser-history';
 import {
   expect,
@@ -247,6 +247,30 @@ test.describe('on a phone', () => {
       }
     });
 
+    test('gives its room to its words, and its buttons what theirs need (N1)', async ({ page }) => {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/leads');
+        const search = await hydrated(page.getByRole('button', { name: /^Find a / }).first());
+        await page.route('**/_next/static/**', (route) => route.abort());
+        await search.click();
+        const toast = page.locator('[data-sonner-toast]');
+        await expect(toast).toContainText("Search didn't open.");
+        await page.unroute('**/_next/static/**');
+        const widths = () =>
+          toast.evaluate((el) => {
+            const wide = (part: string) =>
+              el.querySelector(part)?.getBoundingClientRect().width ?? 0;
+            return { words: wide('[data-title]'), again: wide('[data-button][data-action]') };
+          });
+        await expect.poll(async () => (await widths()).again).toBeGreaterThan(0);
+        const { words, again } = await widths();
+        expect(again, `Try again at ${String(width)}`).toBeLessThan(90);
+        expect(words, `the words at ${String(width)}`).toBeGreaterThan(again);
+        await expectNoAxeViolations(page, { include: '[data-sonner-toast]' });
+      }
+    });
+
     test('Help names no key, and keeps what was written when it is closed (P15)', async ({
       page,
     }) => {
@@ -289,8 +313,97 @@ test.describe('on a phone', () => {
     });
   }
 
+  test.describe('the names on a small phone with large text (N6)', () => {
+    test.use(signedInAs('executive'));
+
+    test('break at no letter in the notification settings, and the company is its sign alone', async ({
+      page,
+    }) => {
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/settings/notifications');
+        await expect(page.getByRole('table')).toBeVisible();
+        await doubleTheText(page);
+        const broken = await page
+          .locator('[data-notice-kinds] th[scope="row"]')
+          .evaluateAll((names) =>
+            names.flatMap((name) => {
+              const text = name.firstChild;
+              if (!(text instanceof Text)) return ['no text'];
+              return [...text.data.matchAll(/\S+/g)].flatMap((word) => {
+                const range = document.createRange();
+                range.setStart(text, word.index);
+                range.setEnd(text, word.index + word[0].length);
+                const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+                return lines.size > 1 ? [word[0]] : [];
+              });
+            }),
+          );
+        expect(broken, String(width)).toEqual([]);
+        expect(await tooWide(page), String(width)).toBeLessThanOrEqual(0);
+        // Each tick still stands under the name of its column.
+        const middle = async (part: Locator) => {
+          const at = await part.boundingBox();
+          return (at?.x ?? 0) + (at?.width ?? 0) / 2;
+        };
+        for (const [name, box] of [
+          ['Under the bell', page.getByRole('checkbox', { name: /under the bell/ }).first()],
+          ['As an alert', page.getByRole('checkbox', { name: /as an alert/ }).first()],
+        ] as const) {
+          const [head, tick] = [
+            await middle(page.getByRole('columnheader', { name })),
+            await middle(box),
+          ];
+          expect(Math.abs(head - tick), `${name} at ${String(width)}`).toBeLessThan(2);
+        }
+        const company = page.getByRole('button', { name: /Choose a company$/ });
+        await expect(company).toBeVisible();
+        const cut = await company
+          .locator('span.truncate')
+          .evaluate((name) => name.getClientRects().length > 0);
+        expect(cut, `a piece of the company's name at ${String(width)}`).toBe(false);
+        await expectNoAxeViolations(page);
+      }
+    });
+  });
+
   test.describe('the filters of a list', () => {
     test.use(signedInAs('executive'));
+
+    test('hold their words with large text while one is on, each on one line (N2)', async ({
+      page,
+    }) => {
+      for (const [width, text] of [
+        [320, 100],
+        [320, 150],
+        [320, 200],
+        [400, 100],
+        [400, 200],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/design?view=parts&mine=1');
+        const row = page.getByRole('search', { name: 'Find orders' });
+        await expect(row.getByRole('button', { name: 'Clear 1' })).toBeVisible();
+        await page.addStyleTag({ content: `html { font-size: ${String(text)}% !important; }` });
+        for (const name of ['Waiting for payment', 'My orders']) {
+          const [past, lines] = await row
+            .getByRole('button', { name, exact: true })
+            .evaluate((box) => {
+              const words = box.querySelector('span');
+              const edge = box.getBoundingClientRect().right;
+              const line = parseFloat(getComputedStyle(box).lineHeight);
+              return [
+                (words?.getBoundingClientRect().right ?? Infinity) - edge,
+                (words?.getBoundingClientRect().height ?? Infinity) / line,
+              ] as const;
+            });
+          const at = `${name} at ${String(width)} px, ${String(text)} %`;
+          expect(past, at).toBeLessThan(0);
+          expect(Math.round(lines), at).toBe(1);
+        }
+        expect(await tooWide(page)).toBeLessThanOrEqual(0);
+      }
+    });
 
     test('say how many are chosen, with the way to clear them in sight (P14)', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
@@ -338,6 +451,34 @@ test.describe('the filters of a list, by keyboard', () => {
   });
 });
 
+test.describe('Help by keyboard (N5)', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('shows Close when the focus comes to it, however far the panel is scrolled', async ({
+    page,
+  }) => {
+    test.skip(isPhone(), 'a phone has no such keys');
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/leads');
+    await (await hydrated(page.getByRole('button', { name: 'Help', exact: true }))).click();
+    const panel = page.getByRole('dialog', { name: 'Help: Leads' });
+    const guide = panel.getByRole('button', { name: 'Get your guide' });
+    await guide.focus();
+    await panel.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const close = panel.getByRole('button', { name: 'Close help' });
+    await expect(async () => {
+      await page.keyboard.press('Shift+Tab');
+      await expect(close).toBeFocused({ timeout: 200 });
+    }).toPass();
+    await expect(close).toBeInViewport({ ratio: 1 });
+    // Nothing of the panel lies over it.
+    await close.click();
+    await expect(panel).toHaveCount(0);
+  });
+});
+
 test.describe('help for its reader alone (P9)', () => {
   test.use(signedInAs('fieldEngineer'));
 
@@ -367,6 +508,8 @@ test.describe('the search box finds Help and what the menu under the name holds 
     const box = await openSearch(page);
     await box.getByRole('combobox').fill('logout');
     await expect(box.getByRole('option').first()).toContainText('Password and devices');
+    // A screen that is listed is counted for whoever hears the box, with no record found (N3).
+    await expect(box.getByRole('status')).toHaveText('1 match found');
     await box.getByRole('combobox').fill('help');
     await box.getByRole('option', { name: 'Help for this screen' }).click();
     const panel = page.getByRole('dialog', { name: 'Help: Leads' });
