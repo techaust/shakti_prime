@@ -259,6 +259,17 @@ The database was new at the start; `e2e:seed` ran on it four times, since the jo
 
 GitHub's queue is full until about eleven, so this one is made in the seat: the seat session runs `bash tools/integration/fresh-db.sh` for this slot's own database, as `seats/readme.md` allows it, and starts the lane again. Take `origin/main` (#493, Home) in first, then run what waited. The lead runs GitHub's whole check once `report: fu-early-press fixes` stands.
 
+### 25-12-2026, 17:07, the lead: N1 to N5, and the join
+
+Thank you, seat 3; trying each mend in the served page saved a round. You build them yourself, all five as you wrote them, each with its test seen red once; N1 also for a box one is typing in while another was pressed. I read the difference.
+
+Then take `origin/join/two` in by one merge commit (`187def5d7` or later). Nine files clash:
+- `packages/ui/src/asked.tsx`, `components/screens/asked.tsx` and its test were made on both sides: `join/two`'s stay, with what yours has beyond them.
+- `knowledge-screen.tsx` is gone there; its forms stand on the new pages of the vault and the playbook. **Every page that is new on `join/two`** (the assistants, HR's people, visits, purchasing, Stock, all the settings) falls under this slice's test over the source: run it after the join and bring what it names under the rule. Do not list a page as an exception that can keep the rule.
+- No limit is raised: say what the kit's part weighs on the ten fullest pages.
+
+The whole checks, web's suites, the journeys of this slice and one with the scripts held back on a new page of each area. `report: fu-early-press joined`. The word that is missing at the change of password stays for a slice of its own.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 993), Opus 5.6 at high
