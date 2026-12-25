@@ -1462,8 +1462,11 @@ export {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from './queries/hr/incentives';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export {
@@ -1502,10 +1505,15 @@ export {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from './queries/hr/attendance';
+// My work and people (docs/runs/phase7/vs-people.md).
+export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
+export { readDaysOff, readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,
   attendanceTotals,
@@ -1531,10 +1539,12 @@ export {
 } from './commands/finance/expense-approval';
 export {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
 export {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -1545,6 +1555,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
   getLeaveWithdrawal,
   listEmployees,
   listHolidays,
@@ -1569,12 +1580,15 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
+  searchReconOrders,
   searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
   reconQueueQuery,
 } from './queries/finance/reconciliation';
+export { readTallyLastRead, readTallyWorkCounts } from './queries/finance/tally-work';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1594,6 +1608,11 @@ export { isListedPayment, proformaAsk, type ProformaAsk } from './finance/profor
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
+export {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from './queries/finance/payments-due';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
 export { upiPayeeLink } from './finance/upi-payee';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
@@ -1643,13 +1662,20 @@ export { recordStockValuation, reviseStockValuation } from './commands/finance/s
 export {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
 // FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
-export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from './queries/finance/job-costs';
 export {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,

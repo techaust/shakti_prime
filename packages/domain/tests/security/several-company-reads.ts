@@ -167,6 +167,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'ownPresence loadOwnPresence',
         'ownPresences loadOwnPresences',
       ],
+      'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -380,8 +381,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/attendance.ts': [
         'listAttendanceSites listAttendanceSites',
+        'listAttendanceToDecide listAttendanceToDecide',
         'listCheckInsToReview listCheckInsToReview',
         'listRegularisations listRegularisations',
+        'readAttendanceDayCounts readAttendanceDayCounts',
+        'readAttendanceDecision readAttendanceDecision',
         'readMyAttendanceMonth readMyAttendanceMonth',
         'readTeamAttendanceDay readTeamAttendanceDay',
         'readTeamAttendanceMonth readTeamAttendanceMonth',
@@ -392,6 +396,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'readDaysOff readDaysOff',
+        'readLeaveAway readLeaveAway',
+        'readLeavePreview readLeavePreview',
+        'readLeaveRequest readLeaveRequest',
       ],
     },
   },

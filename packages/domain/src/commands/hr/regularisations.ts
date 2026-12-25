@@ -247,6 +247,31 @@ async function findRequest(ctx: CommandContext, id: string): Promise<Found> {
   return { row, person: await personOf(ctx, row.employeeId) };
 }
 
+/**
+ * Refuses an approval that would turn the day round: a correction accepted since this one was
+ * asked can leave a check-in after its check-out. The refusal says the times the day would have.
+ */
+async function assertDayRunsForward(ctx: CommandContext, { row, person }: Found): Promise<void> {
+  const { days } = await loadAttendanceDays(ctx.tx, [person], row.onDate, row.onDate, ctx.now, {
+    proposed: {
+      id: row.id,
+      employeeId: person.id,
+      onDate: row.onDate,
+      checkInAt: row.checkInAt,
+      checkOutAt: row.checkOutAt,
+      decidedAt: ctx.now,
+    },
+  });
+  const day = days.get(person.id)?.[0];
+  if (day === undefined) throw new DomainError('internal', 'the day was not classified');
+  const { firstInAt, lastOutAt } = day;
+  if (firstInAt === null || lastOutAt === null || firstInAt < lastOutAt) return;
+  throw new DomainError('conflict', 'the day would end before it starts', {
+    reason: 'regularisation_times_backwards',
+    dayTimes: { checkInAt: firstInAt.toISOString(), checkOutAt: lastOutAt.toISOString() },
+  });
+}
+
 /** Fires a move on a request and writes it, the request locked. */
 async function decide(
   ctx: CommandContext,
@@ -288,6 +313,7 @@ async function decide(
   }
   // Decided meanwhile: the move is checked again against the state it has now.
   const { to } = fire(locked.state);
+  if (event === 'approve') await assertDayRunsForward(ctx, found);
   const [row] = await ctx.tx
     .update(r)
     .set({
@@ -314,7 +340,10 @@ async function decide(
 const decidedAnswer = (row: RegularisationRow): RegularisationDecidedDto =>
   RegularisationDecidedDto.strip().parse(toDto(row));
 
-/** `hr.regularisation.approve`: the day takes the request's times from now on. */
+/**
+ * `hr.regularisation.approve`: the day takes the request's times from now on. Refused, with the
+ * request still waiting, when the day would then end before it starts.
+ */
 export const approveRegularisation = defineCommand({
   name: 'hr.regularisation.approve',
   permission: 'hr.attendance.read',

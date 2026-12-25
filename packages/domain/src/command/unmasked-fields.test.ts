@@ -144,6 +144,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'privacy.export.record': { sha256: HEX },
   // fu-erase-own: the digest of what the last question before an erasure showed.
   'privacy.request.erase': { 'seen.version': HEX_32 },
+  // The digest of the records a held daily check's page listed: 43 characters too.
+  'tally.snapshot.confirm': { 'shown.mark': TALLY_KEY },
   // The provider's id of a call and a copied recording's SHA-256.
   'calls.provider_call.record': { callSid: HEX },
   'calls.inbound_call.record': { callSid: HEX },

@@ -1,4 +1,10 @@
-import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import {
+  AsReadChange,
+  CorrectedDayTimes,
+  DomainError,
+  MoneyChangeDto,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -8,9 +14,10 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (`details.inTheWay`), what changed since the page was read when that is why (`details.changed`, or
+ * `assertAsRead()`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
- * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
+ * found them, and a correction refused because the day would end before it starts says its times.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -21,7 +28,9 @@ export type ActionResult<T> =
       field?: string;
       count?: number;
       conflicts?: ScheduleConflictDto[];
+      dayTimes?: CorrectedDayTimes;
       asRead?: AsReadChange;
+      changed?: MoneyChangeDto;
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
@@ -35,6 +44,12 @@ function firstIssuePath(
   const path = first.path;
   return typeof path === 'string' && path !== '' ? path : undefined;
 }
+
+/**
+ * The parts of an input that hold what the page showed. Nobody types them, so one that does not fit
+ * was sent by a page opened before the app was updated: it is to be loaded again, not corrected.
+ */
+const PAGE_FACTS = /^(?:shown|shownValue|seen)(?:\.|$)/;
 
 /** A path into an input as an input problem writes it: names, and positions in a list. */
 const INPUT_PATH = /^[a-z][a-z_]{0,40}(?:\.(?:[a-z][a-z_]{0,40}|\d{1,4})){0,8}$/i;
@@ -87,6 +102,12 @@ export function actionFailure(
 ): Extract<ActionResult<never>, { ok: false }> {
   const domain = toDomainError(e);
   const reason = domain.code === 'validation_failed' ? firstIssueReason(domain.details) : undefined;
+  if (
+    domain.code === 'validation_failed' &&
+    PAGE_FACTS.test(firstIssuePath(domain.details) ?? '')
+  ) {
+    return { ok: false, error: 'page_opened_before' };
+  }
   const error = (reason ?? errorKey(domain)) as ErrorKey;
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
@@ -99,11 +120,15 @@ export function actionFailure(
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
   const inTheWay = domain.details?.inTheWay;
+  const dayTimes = CorrectedDayTimes.safeParse(domain.details?.dayTimes);
+  const changed = MoneyChangeDto.safeParse(domain.details?.changed);
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
+    ...(dayTimes.success ? { dayTimes: dayTimes.data } : {}),
+    ...(changed.success ? { changed: changed.data } : {}),
   };
 }
 

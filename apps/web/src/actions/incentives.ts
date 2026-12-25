@@ -16,6 +16,7 @@ import {
   type IncentiveRuleDto,
   type IncentiveRuleListDto,
   type IncentiveStatementDto,
+  type OwnIncentiveLinesDto,
 } from '@shakti/contracts';
 import {
   archiveIncentiveRule as archiveCommand,
@@ -28,6 +29,7 @@ import {
   listIncentiveRules as listRulesQuery,
   publishIncentiveRule as publishCommand,
   readIncentiveStatement as readStatementQuery,
+  readOwnIncentiveLines as ownLinesQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -165,4 +167,15 @@ export async function cancelIncentive(
     rawInput,
     idempotencyKey,
   );
+}
+
+/** Whether the caller has any incentive of their own, for the tab of My work. */
+export async function readOwnIncentiveLines(): Promise<ActionResult<OwnIncentiveLinesDto>> {
+  return toResult('readOwnIncentiveLines', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => ownLinesQuery(ctx), {
+      name: 'readOwnIncentiveLines',
+    });
+  });
 }
