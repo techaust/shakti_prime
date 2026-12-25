@@ -410,6 +410,10 @@ The other 126 pages stand further off; all 139 pass, and no limit was raised.
 
 **Not run:** the whole security suite (GitHub's), journeys of other areas but `dispatch-gates`, the gitleaks scan (it needs Docker).
 
+### 25-12-2026, the lead: the last look is in
+
+It may merge. The kept note's row is mended with seat 20's lines, but the match by words stays for every other command, so nothing it covered is lost; the case "both say the same" is in `shared-erasure.test.ts` and runs on GitHub first. The refusal list sent `seen.version` as `v1`, which the schema refuses now: it sends a digest.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 852), Opus 5.6 at high: the first review
