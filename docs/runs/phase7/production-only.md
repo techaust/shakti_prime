@@ -704,32 +704,154 @@ The changed workflow files stand each in a commit of its own, with one line that
 
 ### 25-12-2026, seat 12 (lane 1130): the first round of mends, in work
 
-**E1 has met the lead's stop trigger, so nothing of it is in the code: no change of `release.yml`, `next.config.ts` or `ci.yml` for it is committed. The lead rules.** Seen in a clean copy of the commit:
-1. **No version changes.** The frozen lockfile installs the same 1,599 packages, and all 4,815 declared dependencies find the same version as in the ordinary install.
-2. **The flat install does let a package import what it does not declare.** That is what flat means: `web` could import `postgres` or `zod`, which the ordinary install refuses. Nothing found that runs does so: of 29 undeclared imports that find another package than before, the ones looked at stand in tests, examples, benchmarks, browser bundles and strings. The one in running code is `debug`'s optional `supports-color`, which finds 7.2.0 where it found 7.2.0 or 8.1.1.
-3. **The setting given to the install alone is undone.** `pnpm exec` and the adapter's own `pnpm build` compare the install with the settings and lay the ordinary one again; the build then ended with E1's own error. The setting has to stand on the step *Build* too.
-4. **Flat, the adapter gets past E1's error and stops at the next:** 364.5 MB against its limit of 250 MB. 141.7 MB of it are source maps of the server, which Sentry's upload does not delete. Older than the slice too.
-5. **Flat, Chromium and the reading of documents would be left out without a word:** `next.config.ts` names both by their place in pnpm's store, and those patterns find no file.
+Opus 5.6 at high, in the cloud. No hosted service was called; no workflow was started.
 
-**Where it stands:** a third build of the copy, with trial changes for 3, 4 and 5 there alone, is under way. The packed server has not been started yet, and the CI job is not written. The other points were built while these builds ran or waited for the lock.
+#### E1: the lead rules
+**It has met the lead's stop trigger, so nothing of it is in the code:** `release.yml`, `next.config.ts` and `ci.yml` carry no change for it. The way itself works, shown to its end in a clean copy of the commit (`7eb3c2331`, taken with `git archive`).
 
-### 25-12-2026, the lead: E1, and the second round
+**The question:** a flat install lets a package import what it does not declare; that is what flat means. `web` could import `postgres` or `zod`, which the ordinary install refuses. **Nothing that runs does so today**, by a search of every installed package's and our own code's imports. 544 undeclared ones find a package; 515 find the same version either way, 29 another or one where there was none. 23 of the 29 stand in tests, benchmarks, examples, browser bundles, and the words of `lint-fences.test.ts`; five more belong to `eslint`, `jest`, `sinon`, `nise` and the field app's Metro, which the server does not run; the last is `debug`'s optional `supports-color` (7.2.0, where it was 7.2.0 or 8.1.1), for colours in a terminal.
+**What would hold it so:** a release takes only a commit CI passed, and CI builds and typechecks the same commit on the ordinary install, which refuses an undeclared import of our own code. For the packages of others nothing refuses it but the list above, made again when the lockfile changes. **Proposed: accept it, with that said in `release.yml`.** pnpm's limits on hoisting are no way out: Amplify's adapter takes a package only from the top level.
 
-**E1. You were right to stop.** Try the smallest thing first, for one build: keep pnpm's own install and, in the release alone, right before the adapter's build, put a real copy of the one package it cannot follow (`apps/web/node_modules/@opentelemetry/api`) in the place of its link. Then nothing can be imported that is not declared, and the two patterns of `next.config.ts` hold. If `pnpm exec` lays the link again, call the adapter's program by its path.
-- **If the adapter then builds:** that is the way.
-- **If it asks for more than two or three such copies, or packs a server that does not start: the flat install,** for that job alone, is allowed. Your points 1 and 2 are accepted: CI's ordinary install has already refused every undeclared import of that same commit. The setting stands on the job (`env`), so install and build agree.
-- **In both ways:** the server's source maps are deleted once Sentry has them, and the size stands in the log with its limit, so that we see it coming (say what the largest ten parts are, and what is left under 250 MB); **a pattern of `outputFileTracingIncludes` that finds no file stops the build,** by a test of the packed output that names Chromium, its fonts, the PDF reader and the OCR's language file; the packed server starts and answers the health address, a page, an API route, and **renders one PDF.**
-- The CI job as said: when those files change, and once a day on `main`.
+**What was seen**
+1. **No version changes:** the frozen lockfile gives the same 1,599 packages, and all 4,815 declared dependencies find the same version.
+2. **Given to the install alone, the setting is undone.** `pnpm exec`, and the `pnpm build` the adapter runs itself, compare the install with the settings and lay the ordinary one again; the build then ended with the reviewer's own error. The step *Build* needs the setting too. The migration keeps the ordinary install: its action installs again by itself.
+3. **Behind E1's error stands another, older too:** 364.5 MB against the adapter's limit of 250 MB, 141.7 MB of them the server's source maps. Sentry's upload deletes the browser's maps alone. Taken out after Sentry's hook, the server is **224.6 MB**, so 25 MB are left.
+4. **Chromium and the reading of documents would be missing without a word.** `next.config.ts` names both by their place in pnpm's store; in a flat install those patterns find no file, and no PDF would print and no document be masked. Patterns for both places find the same files in both installs (Chromium's 4, the reader's cores 12).
+5. **With the three, the adapter's build ends** (8 minutes 36 seconds on four cores). Moved out of every folder that has a `node_modules`, the packed app answered on 54332: the health address (200, with the commit), *ready* (200), `/sign-in` and `/` (200), `/home` (307), `/api/v1/me` (its envelope, 403). The document reader's engine started and Chromium said its version, both from the packed files. The packed proxy sent `/home` to sign-in and, shut, gave E10's three answers itself.
 
-**The second round, once E1 and the first round are reported:** all of seat 18's and seat 14's findings, N1 to N8 and R1 to R8, each with the test that fails without it, by the fix each proposes. To be exact:
-- **N1/R1:** `bos_realtime` is the app's own and stays; and the rehearsal's database gets Supabase's stand-ins, so that every migration does there what it does on a hosted project. Search the migrations for every other `if exists` or `to_regclass` that a local database skips, and list them in the report.
-- **R2:** as proposed, and `look` opens a copy when one is named. The owner opens a real copy on the real computer a week before: a step of DEPLOY.
-- **N2/R6:** strangers and the migrations are looked at again as the last thing inside the transaction, at the head of `clear`, and in `firstDay`.
-- **N3/R4:** one rule for both: behind the note, whoever the owner's own login wrote is named with its number and asked for, never called a copy put back. The way back ends with step 11, the runbook says so, and everything that can fail comes before it.
-- **N4/R3, N5, N7, N8/R5, R7, R8:** as proposed. **N6:** step 3 before step 2, and `back` asks for the copy's line and opens it before it drops anything.
-- A stopped run and then a release: the way out stands in the runbook.
+**The CI job, ready and not committed.** A workflow of its own and no job of `ci.yml`: with a clock in `ci.yml`, a run with one job would be the newest run of CI on `main`'s commit, and the release and the merge workflow would read it as CI's verdict. By the clock it reads the repository (`contents: read`) and needs nothing else: no secret, no environment, no kept credentials.
+- **Minutes:** about 12 a run (the build here, and an install without a cache), so about 360 a month by the clock and 12 for each pull request that touches one of the files, of the free 2,000. An estimate: it has not run on GitHub, whose machines may be slower.
+- **To make it a required check:** the owner adds it to the ruleset `main`; first it has to run on every pull request and answer at once where nothing it is made of changed, since a required check that does not run holds a pull request for ever.
 
-Seats 18 and 14 look once more afterwards, each at its own.
+<details><summary>The change, as tried: two lines of release.yml, next.config.ts, the workflow</summary>
+
+`release.yml`: `pnpm_config_node_linker: hoisted` under `env:` of the steps *Install* and *Build*.
+
+```diff
+--- a/apps/web/next.config.ts
++++ b/apps/web/next.config.ts
+@@ -1,3 +1,5 @@
++import { readdir, rm } from 'node:fs/promises';
++import { resolve } from 'node:path';
+ import { withSentryConfig } from '@sentry/nextjs/config';
+ import type { NextConfig } from 'next';
+ import createNextIntlPlugin from 'next-intl/plugin';
+@@ -63,8 +65,11 @@
+  */
+ const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
+ 
+-/** The folder of pnpm's store that holds tesseract.js with the packages it loads beside it. */
+-const TESSERACT = '../../node_modules/.pnpm/tesseract.js@*/node_modules';
++/**
++ * Where tesseract.js stands with the packages it loads beside it: in a folder of pnpm's store, or, in
++ * the release's flat install, at the top. Of the two, the one that is not there matches nothing.
++ */
++const TESSERACT = '../../node_modules{/.pnpm/tesseract.js@*/node_modules,}';
+ 
+ const config: NextConfig = {
+   typedRoutes: true,
+@@ -99,7 +104,7 @@
+   // where its own `require()` looks for them (e2e/ocr-trace.spec.ts runs them from the trace).
+   outputFileTracingIncludes: {
+     '/api/v1/workers/pdf/render': [
+-      '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
++      '../../node_modules{/.pnpm/@sparticuz+chromium@*/node_modules,}/@sparticuz/chromium/bin/**',
+       './src/print/fonts/**',
+     ],
+     // The file checks mask a customer's document in the one route the queue delivers events to. The
+@@ -169,4 +174,28 @@
+   });
+ }
+ 
+-export default withSentry(readEveryValue(withNextIntl(config)));
++/**
++ * Takes the server's source maps out of a build Amplify's adapter packs (`NEXT_ADAPTER_PATH`, which
++ * the adapter's own command sets). The adapter packs the server's whole folder, and with the maps
++ * (about 140 MB) it is over Amplify's 250 MB. Set after Sentry's hook, so they are uploaded first;
++ * Sentry itself deletes the browser's maps alone.
++ */
++function withoutServerMaps(next: NextConfig): NextConfig {
++  if ((process.env.NEXT_ADAPTER_PATH ?? '') === '') return next;
++  const first = next.compiler?.runAfterProductionCompile;
++  return {
++    ...next,
++    compiler: {
++      ...next.compiler,
++      runAfterProductionCompile: async (build) => {
++        await first?.(build);
++        const server = resolve(build.projectDir, build.distDir, 'server');
++        for (const file of await readdir(server, { recursive: true })) {
++          if (file.endsWith('.map')) await rm(resolve(server, file));
++        }
++      },
++    },
++  };
++}
++
++export default withoutServerMaps(withSentry(readEveryValue(withNextIntl(config))));
+```
+
+```yaml
+name: The release's build
+
+# Makes the build a release makes (release.yml, its steps *Install* and *Build*) before a release
+# does: on a pull request that changes what it is made of, and on main once a day. It deploys nothing,
+# holds no secret, reads no environment and is no required check. A workflow of its own and no job of
+# ci.yml: a run of CI by the clock would be the newest run on main's commit, and a release and the
+# merge workflow read that one as CI's verdict.
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - apps/web/package.json
+      - apps/web/next.config.ts
+      - apps/web/src/proxy.ts
+      - apps/web/amplify.jsonc
+      - .github/workflows/release.yml
+      - .github/workflows/release-build.yml
+  schedule:
+    # 2 AM in India.
+    - cron: '30 20 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Built as a release is
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install
+        env:
+          pnpm_config_node_linker: hoisted
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        working-directory: apps/web
+        env:
+          pnpm_config_node_linker: hoisted
+          BOS_COMMIT_SHA: ${{ github.sha }}
+        run: pnpm exec adapter-nextjs build
+```
+
+</details>
 
 ## Review
 
