@@ -281,6 +281,8 @@ import {
   SURVEY_FIELDS,
   SURVEY_STATES,
   CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
+  HOME_LANE_MARKS_MAX as CONTRACT_LANE_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX as CONTRACT_TEAM_NEXT_MAX,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -387,6 +389,8 @@ import {
   QUOTE_STATES,
   SALES_ORDER_STATES,
   TARGET_METRICS,
+  HOME_LANE_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX,
   TARGET_PERIODS,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
@@ -606,6 +610,8 @@ describe('the contract values copied for the browser', () => {
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
     expect(TARGET_METRICS).toEqual(TargetMetricSchema.options);
+    expect(HOME_LANE_MARKS_MAX).toBe(CONTRACT_LANE_MARKS_MAX);
+    expect(HOME_TEAM_NEXT_MAX).toBe(CONTRACT_TEAM_NEXT_MAX);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
