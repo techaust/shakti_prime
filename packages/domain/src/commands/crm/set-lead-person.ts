@@ -89,6 +89,7 @@ export const setLeadPerson = defineCommand({
       throw new DomainError(code, `the person of lead ${lead.id} was not set`, { reason });
     }
     const added = { personAdded: person.kind === 'new', numberAdded: person.phone !== undefined };
+    const answers = set.answers ?? [];
     const about = { accountId: lead.accountId, opportunityId: lead.id, entityId: lead.entityId };
     await ctx.activity({
       ...about,
@@ -99,7 +100,7 @@ export const setLeadPerson = defineCommand({
         ...added,
         notSent: set.not_sent,
         // One value, as every value of an entry is; an entry without it answers nothing.
-        ...((set.answers ?? []).length === 0 ? {} : { answers: set.answers?.join(',') }),
+        ...(answers.length === 0 ? {} : { answers: answers.join(',') }),
       },
     });
     await ctx.activity({

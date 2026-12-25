@@ -270,7 +270,7 @@ describe('"Who asked?" after a form nobody could name', () => {
       const sita = await addPerson(f.account, sitaName, number());
       if (order === 'before') await whoAsked(f.lead, theOne(sita));
       const done = await erase(contact(f.person), (i) =>
-        i.text === f.son || i.text === f.sons.message || i.kind !== 'note' ? 'keep' : 'erase',
+        i.text === f.son || i.text === f.sons.message || i.kind === 'lead' ? 'keep' : 'erase',
       );
       if (order === 'after') await whoAsked(f.lead, theOne(sita));
       // Gone with him: his name, his number and his own words.
@@ -390,6 +390,23 @@ describe('an enquiry of somebody who stays, on which another asked', () => {
     });
   });
 
+  it('takes an answer the staff wrote down since from the audit trail with it', async () => {
+    const f = await fatherAndSon();
+    const [first, last] = [f.sons.qualification.discomConsumerNo, `9${testTag(9)}`];
+    await run(exec, setLeadQualification, {
+      entityId: 1,
+      opportunityId: f.lead,
+      facts: { discomConsumerNo: last },
+    });
+    expect(await placesOf([last])).toContain('audit_logs.after_json');
+    // The son, by his father's number, on a customer of his own.
+    const son = (await known([{ name: f.son, phone: f.phone }])).people[0];
+    await erase(contact(son), 'erase');
+    expect(await placesOf([first, last, f.sons.message, f.son])).toEqual([]);
+    expect(await leadState(f.lead)).toEqual({ erased: false, person: f.person });
+    expect(await placesOf([f.own])).toContain('activities.body');
+  });
+
   it('gives up a sizing made since, and nothing made before', async () => {
     const f = await brothers();
     const [old, since] = [newId(), newId()];
@@ -505,6 +522,10 @@ describe('a lead made while two customers were joined', () => {
     for (const one of [a.people[0], b.people[0]]) {
       expect(await asked(await inHand('erasure', contact(one)))).toContain(`note: ${his}`);
     }
+    // Chosen to go with him, it is gone from the audit trail of her customer too.
+    await erase(contact(b.people[0]), 'erase');
+    expect(await placesOf([his, bhanu.name])).toEqual([]);
+    expect(await placesOf([asha.name])).toContain('contacts.name');
   });
 });
 
@@ -555,16 +576,23 @@ describe('the rights of the functions behind it', () => {
 
   it('tells who asked as far as the caller reads the history, and nothing in another company', async () => {
     const f = await fatherAndSon();
-    const call = (who: Principal, readOnly: boolean) =>
-      withRequestContext(who, { readOnly }, ({ tx }) =>
-        tx.execute(sql`select how from app.lead_asked(array[${f.lead}::uuid])`),
+    const call = (who: Principal, reader: boolean) =>
+      withRequestContext(
+        who,
+        {},
+        async ({ tx }) =>
+          (await tx.execute(
+            sql`select how from app.lead_asked(array[${f.lead}::uuid])`,
+          )) as unknown as { how: string }[],
+        { reader },
       );
     const elsewhere = await createTestPrincipal('executive', [2]);
-    for (const readOnly of [false, true]) {
-      expect((await call(exec, readOnly)).map((r) => r.how)).toEqual(
+    // On both pools.
+    for (const reader of [false, true]) {
+      expect((await call(exec, reader)).map((r) => r.how)).toEqual(
         expect.arrayContaining(['asked', 'other']),
       );
-      expect(await call(elsewhere, readOnly)).toHaveLength(0);
+      expect(await call(elsewhere, reader)).toHaveLength(0);
     }
   });
 });

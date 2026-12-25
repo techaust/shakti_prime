@@ -171,7 +171,8 @@ describe('a son who asks from his father’s phone under his own name', () => {
     const requestId = await inHand('erasure', contact(person));
     const items = await itemsOf(requestId);
     expect(items.map((i) => `${i.kind}: ${i.text ?? ''}`)).toEqual(
-      expect.arrayContaining(['lead: Farmer Pumps', `note: ${f.son}`, `note: ${f.sons.message}`]),
+      // Never the enquiry, which is his father's: what was answered on it since, and the words.
+      expect.arrayContaining(['answers: Farmer Pumps', `note: ${f.son}`, `note: ${f.sons.message}`]),
     );
     // His own name in it is told as the sign it is.
     expect(items.find((i) => i.text === f.son)?.namesAsker).toBe(true);
@@ -262,11 +263,17 @@ describe('a person who asked on another customer’s lead while the two were joi
 
   it('is asked about at the erasure of either', async () => {
     const f = await parted();
-    const both = ['lead: Farmer Pumps', `note: ${f.words.message}`];
-    expect(await asked(await inHand('erasure', contact(f.asha)))).toEqual(both);
+    expect(await asked(await inHand('erasure', contact(f.asha)))).toEqual([
+      'lead: Farmer Pumps',
+      `note: ${f.words.message}`,
+    ]);
     const requestId = await inHand('erasure', contact(f.bhanu));
-    expect(await asked(requestId)).toEqual(both);
-    expect((await itemsOf(requestId)).find((i) => i.kind === 'lead')?.enquiry).toEqual({
+    // Hers, whoever asked on it: at his, only what stands on it since he did.
+    expect(await asked(requestId)).toEqual([
+      'answers: Farmer Pumps',
+      `note: ${f.words.message}`,
+    ]);
+    expect((await itemsOf(requestId)).find((i) => i.kind === 'answers')?.enquiry).toEqual({
       theirs: false,
       names: f.ashaName,
       asked: [
@@ -279,10 +286,13 @@ describe('a person who asked on another customer’s lead while the two were joi
       ],
     });
     for (const item of await itemsOf(requestId)) {
-      await choose(requestId, item, item.kind === 'note' ? 'erase' : 'keep');
+      await choose(requestId, item, 'erase');
     }
     await eraseNow(requestId);
-    expect(await placesOf([f.words.message])).toEqual([]);
+    // Gone from the audit trail of her customer too, which he is not on.
+    expect(
+      await placesOf([f.words.message, f.words.qualification.discomConsumerNo, f.bhanuPhone]),
+    ).toEqual([]);
     expect(await leadState(f.lead)).toEqual({ erased: false, person: f.asha });
     expect(await placesOf([f.own])).toContain('activities.body');
   });

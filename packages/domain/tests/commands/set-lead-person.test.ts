@@ -193,7 +193,7 @@ describe('who asked, said by whoever works the lead', () => {
     const stranger = await known([{ name: nameOf('Suresh'), phone: number() }]);
     expect(await reasonOf(set(f.lead, named(stranger.people[0])))).toBe('contact_missing');
     expect(await reasonOf(set(f.lead, named(newId())))).toBe('contact_missing');
-    expect(await reasonOf(set(f.lead, fresh(` ${f.son.name.toUpperCase()} `, number())))).toBe(
+    expect(await reasonOf(set(f.lead, fresh(` ${f.son.name.toUpperCase()} `)))).toBe(
       'lead_person_known',
     );
     const theirs = number();
@@ -203,7 +203,7 @@ describe('who asked, said by whoever works the lead', () => {
                 where account_id = ${held.account}`,
     );
     expect(await reasonOf(set(f.lead, fresh(nameOf('Vikas'), theirs)))).toBe(
-      'customer_held_by_colleague',
+      'lead_person_number_held',
     );
     expect(await personOf(f.lead)).toBe(f.father.id);
     expect(await said(f.lead, 'person_set')).toEqual([]);
@@ -398,18 +398,23 @@ describe('a message on its way when another is named', () => {
 });
 
 describe('the rights of the person named before and the one named now', () => {
-  it('asks about the lead at the erasure of either, and forgets the reason with it', async () => {
+  it('asks about what is written on the lead at the erasure of either, and forgets the reason with it', async () => {
     const f = await family();
     const why = `His brother pays ${nameOf('for')}`;
     await set(f.lead, named(f.son.id), caller, why);
     for (const person of [f.father.id, f.son.id]) {
       const requestId = await inHand('erasure', { kind: 'contact', id: person });
       const items = await itemsOf(requestId);
-      expect(items.find((i) => i.kind === 'lead' && i.recordId === f.lead)?.enquiry).toMatchObject({
-        theirs: person === f.son.id,
-        names: f.son.name,
-        asked: [{ how: 'before', name: f.father.name, phoneLast4: f.father.phone.slice(-4) }],
-      });
+      // It is the son's now, so at his father's erasure only what was written on it is asked about.
+      const lead = items.find((i) => i.kind === 'lead' && i.recordId === f.lead);
+      if (person === f.father.id) expect(lead).toBeUndefined();
+      else {
+        expect(lead?.enquiry).toMatchObject({
+          theirs: true,
+          names: f.son.name,
+          asked: [{ how: 'before', name: f.father.name, phoneLast4: f.father.phone.slice(-4) }],
+        });
+      }
       expect(items.map((i) => i.text)).toContain(why);
       if (person !== f.son.id) continue;
       for (const item of items) await choose(requestId, item, 'erase');
