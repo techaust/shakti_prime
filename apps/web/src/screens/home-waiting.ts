@@ -28,7 +28,7 @@ import type { Route } from 'next';
 import { callerQueueHref, memberOf } from './calling';
 import { companyParam, customerHref } from './customers';
 import { dispatchHref } from './dispatch';
-import { expenseClaimsHref } from './expense-approval';
+import { expenseClaimHref, expenseClaimsHref } from './expense-approval';
 import { DAY_SECTIONS, sectionEntities, type DaySection, type HomeSection } from './home';
 import { reportHref } from './inventory-reports';
 import { istDay } from './ist';
@@ -257,9 +257,9 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     icon: ExpensesIcon,
     late: false,
     screen: 'finance-expenses',
-    row: (r) => expenseClaimsHref(String(r.entityId), 'waiting'),
+    row: (r) => expenseClaimHref(String(r.entityId), r.id, { tab: 'waiting' }),
     button: 'check',
-    list: { one: (entityId) => expenseClaimsHref(String(entityId), 'waiting') },
+    list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'waiting' }) },
   },
   chats_waiting: {
     icon: MessagesIcon,
