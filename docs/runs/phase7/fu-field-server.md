@@ -314,7 +314,7 @@ Each through the lock on 54332: `attendance-expenses.test.ts` (domain) 52 passed
 
 ### Check of the fixes (seat 15, lane 1042)
 
-**May it merge: yes.** M1 to M4, L1 to L3 and the helper's M5 are mended, each found again by the way it was found, on a new database on 54333 through the real push and pull as `app_user`. The migration keeps everything of `main`. No critical, high or medium finding is left or new. Judged at `bdc16dbd9`, level with `main` at `f89d5d880`.
+**May it merge: no, not from this commit. The mends themselves are right; what stands in the way is `main`, which moved while I looked (#496).** On it, this slice's migration would stop everybody whose last day is known from checking in, and break a new notice: three small changes, under "The migration beside `main`" below. With those made and looked at, yes. M1 to M4, L1 to L3 and the helper's M5 are mended, each found again by the way it was found, on a new database on 54333 through the real push and pull as `app_user`. The migration keeps everything of the `main` this branch holds. In the slice itself no critical, high or medium finding is left or new. Judged at `bdc16dbd9`, level with `main` at `f89d5d880`.
 
 #### M1 to M4, before and after
 
@@ -349,10 +349,17 @@ In all 60 rounds the lines were never mixed, the total was my own sum to the pai
 - **Two people yes at once:** none seen, above.
 
 #### The migration beside `main`
-Compared on the migrated database with `origin/main`'s files by script:
+**`main` is at `e9314a9c3` since (#496), with `0479` to `0489`. Moved after them as it is, `fu_field_true_words` would undo two things of `0479` and `0480` (`fu_person_leaves`). Git shows a conflict for the first in `schema/notifications.ts`, and none at all for the second. Before this branch merges:**
+1. **Who is on the staff, of high weight: nobody whose last day is known could check in any more.** `0480` makes `attendance_events_insert` anew with `app.on_staff(e.left_on)` for `e.active`, since `active` is false there as soon as a last day is known, also one weeks ahead. This slice's text of the policy still says `e.active`, and `app.attendance_open_visit()` says it twice. Shown on 54333 with a last day of tomorrow: the row is refused (`42501`), and their open visit is not found. The days of their last weeks would be empty in the salary sheet. **Take `app.on_staff(e.left_on)` in all three places,** with a test of a check-in and of a check-out off the job by somebody whose last day is still to come. The two `person-leaves.test.ts` of `main` ask nothing of a check-in, so do not count on a red suite.
+2. **`left_can_sign_in`** (`0479_fu_person_leaves`) is in both checks of notices there and not here: that notice would fail. Both checks need `main`'s 35 kinds and `project_site_missing`, 36.
+3. **The number is taken and the journal time (`1798123030343`) is before `main`'s last (`1798156706088`),** so a database that has `0489` would skip it without a word. It goes after `0489`, with a later time.
+
+`app.privacy_export_records()` is still `0478`'s on `main`, so this slice's text of it stands. By script over all eleven new migrations, the policy and the two checks are the only things both sides define. The trial merge also conflicts in `notify.ts`, the field app's `en.json`, the journal, the snapshot and `docs/data/`. I did not run M1 to M4 on that `main`.
+
+Against the `main` this branch holds, `f89d5d880`, all is right. Compared on the migrated database with `origin/main`'s files by script:
 - both checks of notices hold the 34 kinds of `0477`, `visit_cancel_not_told` among them, and `project_site_missing`: none lost, one added;
 - `app.privacy_export_records()` is the text of `0478` but for the `withinSite` line; `approvedToDate`, `cancelledAt` and `cancelReason` are there;
-- `0479` follows `0478` in number and journal time, and the 480 migrations of the folder are the 480 applied. What else it writes anew (`attendance_events_place_check`, `attendance_events_insert`) no other migration of `main` has touched.
+- `0479` follows `0478` in number and journal time, and the 480 migrations of the folder are the 480 applied. What else it writes anew (`attendance_events_place_check`, `attendance_events_insert`) no other migration of that `main` has touched.
 
 #### The faults that nothing caught, put in again
 One per turn of the lock, each taken out after; the function is back as migrated.
@@ -367,4 +374,4 @@ One per turn of the lock, each taken out after; the function is back as migrated
 The other two of the six had nothing to catch: the event without a path of its own goes by the event worker, and a draft has one changer. Seven faults more in the mends, all caught: M1 without its review, M2's next visit not looked for, *Send* no choice on the push, the phone sending no `seen` with it, the sending lost behind the choice, the form sending no `seen`, M5's call taken out.
 
 #### Not checked
-The suites whole, the build, lint and typecheck (GitHub's, and the seat's own); the browser, so how the notice of a changed claim looks, and any picture; the app on Android; the three pictures of the notification settings, which still have to be made. L4, L7 and L8 are open as the ruling left them, L7 with its question to the owner. `feat/vs-stock` and `feat/vs-buying` hold a migration `0479` too, by the seat's report: whichever comes second needs this same comparison.
+The suites whole, the build, lint and typecheck (GitHub's, and the seat's own); the browser, so how the notice of a changed claim looks, and any picture; the app on Android; the three pictures of the notification settings, which still have to be made. L4, L7 and L8 are open as the ruling left them, L7 with its question to the owner. `feat/vs-stock` and `feat/vs-buying` write migrations of their own too, by the seat's report: whichever comes second needs this same comparison.
