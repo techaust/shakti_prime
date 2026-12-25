@@ -19,7 +19,7 @@ import { orderHref } from '../../screens/orders';
 import { PhotoPlace } from '../files/photo-place';
 import { linesLeft } from './dispatch-band';
 import { DispatchGates } from './dispatch-gates';
-import { dayWords } from './dispatch-words';
+import { challanOf, dayWords } from './dispatch-words';
 
 /** This many serial numbers stand under a line; more are behind their count. */
 const SERIALS_SHOWN = 6;
@@ -222,6 +222,7 @@ export async function DispatchSheet({
   const t = await getTranslations('dispatch');
   const day = await dayWords(now);
   const { challan } = dispatch;
+  const { note: challanNote } = challanOf(dispatch);
   const order = dispatch.soNo ?? t('orderHidden');
   const goesTo = [dispatch.customerName, ...dispatch.addressLines]
     .filter((part) => part !== null)
@@ -279,11 +280,11 @@ export async function DispatchSheet({
             'challan',
             <>
               <span className="tabular-nums">{challan.challanNo}</span>
-              {challan.pdfFileId === null ? (
+              {challanNote === undefined ? null : (
                 <span role="status" className={`${muted} block font-normal`}>
-                  {t('trip.challanPrinting')}
+                  {t(`trip.${challanNote}`)}
                 </span>
-              ) : null}
+              )}
             </>,
           ),
         ]),

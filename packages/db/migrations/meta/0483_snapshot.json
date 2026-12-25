@@ -1,6 +1,6 @@
 {
-  "id": "5fdfc7f7-f415-4e34-996e-b25caa422823",
-  "prevId": "f20f4ff2-f578-4c5d-91f9-13231eb664b5",
+  "id": "3960f732-ea10-4a3f-89f8-0eddeb621f81",
+  "prevId": "be035c2f-cc4d-4056-8e82-fad94515b8d9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8120,6 +8120,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cancelled_pdf_file_id": {
+          "name": "cancelled_pdf_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -8147,6 +8153,21 @@
           "columns": [
             {
               "expression": "pdf_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_challans_cancelled_pdf_idx": {
+          "name": "delivery_challans_cancelled_pdf_idx",
+          "columns": [
+            {
+              "expression": "cancelled_pdf_file_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8224,6 +8245,21 @@
           "tableTo": "files",
           "columnsFrom": [
             "pdf_file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "delivery_challans_cancelled_pdf_fk": {
+          "name": "delivery_challans_cancelled_pdf_fk",
+          "tableFrom": "delivery_challans",
+          "tableTo": "files",
+          "columnsFrom": [
+            "cancelled_pdf_file_id",
             "entity_id"
           ],
           "columnsTo": [
@@ -9666,34 +9702,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15561,11 +15569,7 @@
         },
         "import_jobs_state_check": {
           "name": "import_jobs_state_check",
-          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed', 'discarded')"
-        },
-        "import_jobs_discarded_purged_check": {
-          "name": "import_jobs_discarded_purged_check",
-          "value": "\"import_jobs\".\"state\" <> 'discarded' or \"import_jobs\".\"purged_at\" is not null"
+          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed')"
         },
         "import_jobs_format_check": {
           "name": "import_jobs_format_check",
@@ -18379,27 +18383,6 @@
           "columns": [
             {
               "expression": "category",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -36154,12 +36137,6 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": false,
@@ -39115,12 +39092,6 @@
         "submitted_by": {
           "name": "submitted_by",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_in_on": {
-          "name": "handed_in_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

@@ -45,21 +45,6 @@ const SECTION_OF_ROLE: Record<StaffRoleKey, HomeSection> = {
 export const DAY_SECTIONS = HOME_SECTIONS;
 export type DaySection = HomeSection;
 
-/**
- * The homes of the work: on a phone what needs the person stands before their day there, as it
- * does for a team lead, since the day of a store or of a team is long.
- */
-const WAITS_FIRST: readonly HomeSection[] = [
-  'lead',
-  'store',
-  'inventory',
-  'project',
-  'field',
-  'accounts',
-  'hr',
-];
-export const waitsFirst = (section: HomeSection): boolean => WAITS_FIRST.includes(section);
-
 /** The views of the General Manager's and the Executive's home: their day, figures and stock. */
 export type HomeView = 'day' | 'figures' | 'inventory';
 

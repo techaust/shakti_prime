@@ -28,9 +28,12 @@ function Company({ show, name }: { show: boolean; name: string | undefined }) {
 export async function SalesBySegmentBlock({
   sales,
   companies,
+  linked,
 }: {
   sales: SalesBySegmentOverviewDto;
   companies: Record<number, string>;
+  /** Whether the reports open for the reader. */
+  linked: boolean;
 }) {
   const t = await getTranslations('home.executive');
   const parts = [
@@ -48,9 +51,11 @@ export async function SalesBySegmentBlock({
       id="home-executive-segments"
       title={t('segmentsHeading')}
       actions={
-        <Button asChild variant="secondary">
-          <Link href="/reports">{t('reportsLink')}</Link>
-        </Button>
+        linked ? (
+          <Button asChild variant="secondary">
+            <Link href="/reports">{t('reportsLink')}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {sales.total.length === 0 ? (
@@ -90,9 +95,12 @@ export async function SalesBySegmentBlock({
 export async function CashBlock({
   cash,
   companies,
+  linked,
 }: {
   cash: CashOverviewDto;
   companies: Record<number, string>;
+  /** Whether the payments due open for the reader. */
+  linked: boolean;
 }) {
   const t = await getTranslations('home.executive');
   const parts = [
@@ -104,9 +112,11 @@ export async function CashBlock({
       id="home-executive-cash"
       title={t('cashHeading')}
       actions={
-        <Button asChild variant="secondary">
-          <Link href="/finance/ageing">{t('openAgeing')}</Link>
-        </Button>
+        linked ? (
+          <Button asChild variant="secondary">
+            <Link href="/finance/ageing">{t('openAgeing')}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {parts.map((part) => (

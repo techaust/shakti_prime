@@ -9,14 +9,15 @@ import { teamProgress } from '../../actions/targets';
 import { callerQueueHref } from '../../screens/calling';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
-import { metricNumber, teamStay } from '../../screens/home';
-import { homeListHref } from '../../screens/home-waiting';
+import { metricNumber, targetPeriods, teamStay } from '../../screens/home';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { PeriodChoice } from './period-choice';
 import { hasTargets } from './progress';
 import { LINK } from './link';
 import { readTeamQueues, readWaiting } from './reads';
+import { ScreenLink } from './screen-link';
 import { TargetBars } from './targets';
 
 // The Sales Team Lead's figures (docs/runs/phase7/vs-home.md point 11): one table of the callers,
@@ -56,18 +57,16 @@ type Row = TeamProgressDto['leaderboard'][number];
  * Who worked in the team: their name, which opens their queue where the lead sees one, why somebody
  * in the team shows no target, and the day they came or left.
  */
-async function Person({ row, queue }: { row: Row; queue: Route | undefined }) {
+async function Person({ row, queue, opens }: { row: Row; queue: Route; opens: boolean }) {
   const t = await getTranslations('home.lead');
   const stay = teamStay(row);
   return (
     <span className="flex flex-col items-start gap-x-2">
-      {queue === undefined ? (
-        <span className="font-medium">{row.callerName}</span>
-      ) : (
-        <Link href={queue} className="font-medium underline-offset-4 hover:underline">
+      <span className="font-medium">
+        <ScreenLink opens={opens} href={queue} className="underline-offset-4 hover:underline">
           {row.callerName}
-        </Link>
-      )}
+        </ScreenLink>
+      </span>
       {row.whyNoTarget === null && stay === null ? null : (
         <span className="text-text-muted text-body-dense flex flex-wrap gap-x-2 font-normal">
           {row.whyNoTarget === null ? null : <span>{t(`noTarget.${row.whyNoTarget}`)}</span>}
@@ -84,7 +83,13 @@ async function Person({ row, queue }: { row: Row; queue: Route | undefined }) {
   );
 }
 
-export async function Callers({ entityIds, period, metric, companies }: TeamView) {
+export async function Callers({
+  entityIds,
+  period,
+  metric,
+  companies,
+  reach,
+}: TeamView & { reach: HomeReach }) {
   const [teams, queues, waiting] = await Promise.all([
     readTeams(entityIds.join(','), period, metric),
     readTeamQueues(),
@@ -141,7 +146,8 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     cell: (row) => (
                       <Person
                         row={row}
-                        queue={seen(row) ? callerQueueHref(row.callerId, team.entityId) : undefined}
+                        queue={callerQueueHref(row.callerId, team.entityId)}
+                        opens={seen(row) && reach.opens(team.entityId, 'calling')}
                       />
                     ),
                   },
@@ -209,25 +215,45 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
 
 const TEAM_TITLE = { day: 'teamDay', week: 'teamWeek', month: 'teamMonth' } as const;
 
-export async function TeamTargets({ entityIds, period, metric, companies }: TeamView) {
-  const teams = await readTeams(entityIds.join(','), period, metric);
-  if (!teams.ok) return <FailedPart part="targets" failure={teams.failure} />;
-  if (teams.data.length === 0) return null;
+/**
+ * The targets of the lead's teams (point 11): of the period the callers' table is on first, the day
+ * unless the lead chose another, and every other period one is set for. With none in any period the
+ * part says so, for each team by its name where there are several.
+ */
+export async function TeamTargets({ entityIds, period: own, metric, companies }: TeamView) {
+  const answers = await Promise.all(
+    TARGET_PERIODS.map((period) => readTeams(entityIds.join(','), period, metric)),
+  );
+  const [failure] = answers.flatMap((a) => (a.ok ? [] : [a.failure]));
+  if (failure !== undefined) return <FailedPart part="targets" failure={failure} />;
+  const teams = answers.flatMap((a) => (a.ok ? a.data : []));
+  if (teams.length === 0) return null;
   const t = await getTranslations('home.targets');
-  return (
-    <Section title={t(TEAM_TITLE[period])}>
-      {teams.data.map((team) => (
+  const ids = [...new Set(teams.map((team) => team.teamId))];
+  const named = (team: TeamProgressDto) =>
+    ids.length > 1 ? <h3 className="font-semibold">{teamName(team, companies)}</h3> : null;
+  const set = teams.filter((team) => hasTargets(team.team));
+  const periods = targetPeriods(set, own);
+  // Who has none in any period, said once under the period the page is on.
+  const without = teams.filter(
+    (team) => team.period === own && !set.some((other) => other.teamId === team.teamId),
+  );
+  const none = without.map((team) => (
+    <div key={team.teamId} className="flex flex-col gap-3">
+      {named(team)}
+      <p className="text-text-muted">{t('teamNone')}</p>
+    </div>
+  ));
+  if (periods.length === 0) return <Section title={t(TEAM_TITLE[own])}>{none}</Section>;
+  return periods.map(({ period, targets }, i) => (
+    <Section key={period} title={t(TEAM_TITLE[period])}>
+      {targets.map((team) => (
         <div key={team.teamId} className="flex flex-col gap-3">
-          {teams.data.length > 1 ? (
-            <h3 className="font-semibold">{teamName(team, companies)}</h3>
-          ) : null}
-          {hasTargets(team.team) ? (
-            <TargetBars metrics={team.team} />
-          ) : (
-            <p className="text-text-muted">{t('teamNone')}</p>
-          )}
+          {named(team)}
+          <TargetBars metrics={team.team} />
         </div>
       ))}
+      {i === 0 ? none : null}
     </Section>
-  );
+  ));
 }

@@ -12,12 +12,13 @@ import { cache } from 'react';
 import { homeOrdersMonth, homePastDues, homeProjectsLate } from '../../actions/home-day';
 import { formatCount } from '../../screens/format';
 import { addOrders, addPastDue, beside } from '../../screens/home-day';
-import { homeListHref } from '../../screens/home-waiting';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { projectHref } from '../../screens/projects';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { LINK, PRESS } from './link';
 import { readNow } from './reads';
+import { ScreenLink } from './screen-link';
 import { homeWords, rupees } from './words';
 
 // The Executive's figures (docs/runs/phase7/vs-home.md point 12): orders this month beside last to
@@ -29,7 +30,7 @@ const readLate = cache(homeProjectsLate);
 
 const LAKH = 100_000;
 
-export async function OrdersConfirmed() {
+export async function OrdersConfirmed({ reach }: { reach: HomeReach }) {
   const months = await readOrders();
   if (!months.ok) return <FailedPart part="orders" failure={firstFailure(months)} />;
   const month = addOrders(months.data);
@@ -50,7 +51,10 @@ export async function OrdersConfirmed() {
   const most = Math.max(...[...month.nowByDay, ...month.beforeByDay].map(Number));
   const by = value.by.toFixed(2);
   return (
-    <Section title={t('title')} link={<Link href="/orders">{t('link')}</Link>}>
+    <Section
+      title={t('title')}
+      link={reach.page('executive', 'orders') ? <Link href="/orders">{t('link')}</Link> : undefined}
+    >
       <Figures>
         <Figure
           label={t('value')}
@@ -236,7 +240,7 @@ export async function MoneyToComeIn({ section }: { section: 'executive' | 'accou
 /** How many late projects Home names before the list holds the rest. */
 const PROJECTS_SHOWN = 3;
 
-export async function LateProjects() {
+export async function LateProjects({ reach }: { reach: HomeReach }) {
   const [late, now] = await Promise.all([readLate(), readNow()]);
   if (!late.ok) return <FailedPart part="stuck" failure={firstFailure(late)} />;
   if (late.data.length === 0) return null;
@@ -270,9 +274,13 @@ export async function LateProjects() {
               key={r.id}
               icon={<ProjectsIcon />}
               title={
-                <Link href={projectHref(r.entityId, r.id)} className={PRESS}>
+                <ScreenLink
+                  opens={reach.opens(r.entityId, 'projects')}
+                  href={projectHref(r.entityId, r.id)}
+                  className={PRESS}
+                >
                   {words.who(r)}
-                </Link>
+                </ScreenLink>
               }
               detail={[
                 r.step === null ? say('step') : words.step(r.step),

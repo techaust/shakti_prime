@@ -784,6 +784,8 @@ const eventCatalogue = {
       'finance.proforma.cancel',
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
+      // D2: the challan of a cancelled dispatch, printed again marked cancelled.
+      'inventory.dispatch.cancel',
       'finance.order.settle_cancelled',
       // J11: a project's handover kit, at the handover and when a person prepares it again.
       'projects.project.complete',

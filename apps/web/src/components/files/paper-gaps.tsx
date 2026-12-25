@@ -1,6 +1,7 @@
 'use client';
 
 import type { PaperGapsDto, PaperGapsInput } from '@shakti/contracts';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { paperGaps } from '../../actions/paper-gaps';
@@ -39,20 +40,25 @@ export function MissingDetails({
   const t = useTranslations('paperGaps');
   if (gaps.length === 0) return null;
   const list = new Intl.ListFormat('en-IN', { type: 'conjunction' });
+  // The band sets its second words in a paragraph, so the list is made of lines and not of <ul>.
   return (
-    <div
-      role="note"
-      className="border-border bg-surface-2 flex flex-col gap-1 rounded-md border p-3 text-sm"
-    >
-      <p>{t('intro', { paper })}</p>
-      <ul className="list-disc pl-5">
-        {gaps.map(({ place, names }) => (
-          <li key={place} className="break-words">
-            {t(`places.${place}`, { names: list.format(names) })}
-          </li>
-        ))}
-      </ul>
-      <p>{t('next')}</p>
+    <div role="note">
+      <NoticeBand
+        tone="plain"
+        title={t('intro', { paper })}
+        detail={
+          <>
+            <span role="list" className="block">
+              {gaps.map(({ place, names }) => (
+                <span key={place} role="listitem" className="block break-words">
+                  {t(`places.${place}`, { names: list.format(names) })}
+                </span>
+              ))}
+            </span>
+            <span className="mt-1 block">{t('next')}</span>
+          </>
+        }
+      />
     </div>
   );
 }

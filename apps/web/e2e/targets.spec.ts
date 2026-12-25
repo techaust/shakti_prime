@@ -223,7 +223,12 @@ test.describe('a caller in no team', () => {
     await expect(targets.getByText(/ of \d/)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'home-caller-no-target', {
-      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/^Now /)],
+      mask: [
+        page.getByText(/\b20\d\d\b/),
+        // Home's day and its lines tell the hour the seed ran.
+        page.getByRole('group', { name: 'Today, hour by hour' }),
+        page.getByText(/ at \d\d:\d\d\.$/),
+      ],
     });
   });
 });

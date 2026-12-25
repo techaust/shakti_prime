@@ -29,8 +29,9 @@ import {
   visitActs,
   visitHref,
   visitOf,
+  whoOf,
 } from '../../../../../../../screens/schedule';
-import { visitFormReads } from '../../../../../../../screens/visit-form-reads';
+import { visitAssignees, visitFormReads } from '../../../../../../../screens/visit-form-reads';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,6 +92,12 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
       </Page>
     );
   }
+  const { assignees, names } = visitAssignees({
+    people: people.data.people,
+    crews: crews.data.crews,
+    own: { who: whoOf(visit.engineerId, visit.crewId), name: who },
+    droppedOn: place?.who,
+  });
   return (
     <VisitForm
       key={`${place?.who ?? ''}:${place?.at ?? ''}`}
@@ -113,11 +120,8 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
       today={today}
-      assignees={{
-        engineers: people.data.people.filter((person) => person.roleKey === 'field_engineer'),
-        crews: crews.data.crews.map((crew) => ({ id: crew.id, name: crew.name })),
-      }}
-      names={Object.fromEntries(people.data.people.map((person) => [person.id, person.name]))}
+      assignees={assignees}
+      names={names}
       customer={visit.customerName ?? t('theCustomer')}
       beside={
         <CustomerBeside

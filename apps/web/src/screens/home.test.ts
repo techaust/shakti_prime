@@ -13,7 +13,6 @@ import {
   subjectValue,
   targetPeriods,
   teamStay,
-  waitsFirst,
 } from './home';
 
 describe('homeSections', () => {
@@ -58,15 +57,6 @@ describe('the day of every role', () => {
   it('opens for each of them', () => {
     for (const role of STAFF_ROLE_KEYS) expect(homeSections([role]), role).toHaveLength(1);
     expect(new Set(homeSections(STAFF_ROLE_KEYS))).toEqual(new Set(HOME_SECTIONS));
-  });
-
-  it('puts what waits before the day on a phone, but for who begins with a call', () => {
-    expect(HOME_SECTIONS.filter((section) => !waitsFirst(section))).toEqual([
-      'caller',
-      'converter',
-      'manager',
-      'executive',
-    ]);
   });
 
   it('gives a view only to who has it, and the day to everybody else', () => {

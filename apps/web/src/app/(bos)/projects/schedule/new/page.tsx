@@ -39,7 +39,7 @@ import {
   visitOf,
 } from '../../../../../screens/schedule';
 import { openSchedule } from '../../../../../screens/schedule-company';
-import { visitFormReads } from '../../../../../screens/visit-form-reads';
+import { visitAssignees, visitFormReads } from '../../../../../screens/visit-form-reads';
 
 export const dynamic = 'force-dynamic';
 
@@ -137,6 +137,11 @@ export default async function BookVisitPage({
     );
   }
   const booked = visits.data.open[0];
+  const { assignees, names } = visitAssignees({
+    people: people.data.people,
+    crews: crews.data.crews,
+    droppedOn: place?.who,
+  });
   return (
     <VisitForm
       // Another project or another time dropped on starts the form afresh.
@@ -154,11 +159,8 @@ export default async function BookVisitPage({
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
       today={today}
-      assignees={{
-        engineers: people.data.people.filter((person) => person.roleKey === 'field_engineer'),
-        crews: crews.data.crews.map(({ id, name: crew }) => ({ id, name: crew })),
-      }}
-      names={Object.fromEntries(people.data.people.map((person) => [person.id, person.name]))}
+      assignees={assignees}
+      names={names}
       customer={view.data.customerName ?? t('theCustomer')}
       notice={
         booked === undefined ? undefined : (

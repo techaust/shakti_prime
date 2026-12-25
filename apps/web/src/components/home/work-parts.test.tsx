@@ -77,7 +77,10 @@ const { GoodsIn, GoodsOut, RunningLow, StockCounts } = await import('./store-man
 const reach: HomeReach = {
   me: 'me',
   viewed: [1],
+  answers: () => true,
   opens: () => true,
+  page: () => true,
+  oneAtATime: false,
   may: () => true,
 };
 const companies = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };

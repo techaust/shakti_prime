@@ -7,6 +7,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  showCompany,
   signedInAs,
   snap,
   test,
@@ -25,7 +26,8 @@ const line = (page: Page, words: string | RegExp): Locator =>
   page.getByRole('main').getByRole('listitem').filter({ hasText: words }).first();
 const title = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('heading', { level: 1, name });
-const day = (page: Page): Locator => page.getByRole('group', { name: 'Today, hour by hour' });
+const DAY = 'Today, hour by hour';
+const day = (page: Page): Locator => page.getByRole('group', { name: DAY });
 
 /** Opens Home at 11:00 of the seed's day and waits until each part has come. */
 async function openHome(page: Page, address = '/home'): Promise<void> {
@@ -82,6 +84,49 @@ async function opensAsMany(page: Page, words: RegExp, rows: (page: Page) => Loca
   }).toPass({ timeout: 60_000 });
 }
 
+/**
+ * The parts of Home the Tab key goes through, in order, and how far it ever goes back up within
+ * one column: 0 where the keyboard only goes down the page.
+ */
+async function byKeyboard(page: Page): Promise<{ parts: string[]; backUp: number }> {
+  const parts: string[] = [];
+  let backUp = 0;
+  let last: { x: number; y: number } | undefined;
+  await page.getByRole('heading', { level: 1 }).click();
+  for (let press = 0; press < 200; press += 1) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const on = document.activeElement;
+      // The part itself, not a choice of a period that stands inside it.
+      const part = [
+        ...document.querySelectorAll('main [role="group"], main section[aria-labelledby]'),
+      ].find((p) => p.contains(on));
+      if (part === undefined) return null;
+      const title = part.getAttribute('aria-labelledby');
+      const { x, y } = part.getBoundingClientRect();
+      return {
+        name:
+          part.getAttribute('aria-label') ??
+          document.getElementById(title ?? '')?.textContent ??
+          '',
+        x,
+        y: y + window.scrollY,
+      };
+    });
+    if (at === null) {
+      if (parts.length > 0) break;
+      continue;
+    }
+    if (parts.at(-1) === at.name) continue;
+    if (last !== undefined && Math.abs(last.x - at.x) < 40) {
+      backUp = Math.max(backUp, last.y - at.y);
+    }
+    parts.push(at.name);
+    last = { x: at.x, y: at.y };
+  }
+  return { parts, backUp };
+}
+
 const records = (page: Page) => page.getByRole('main').getByRole('listitem');
 
 test.describe('a tele-caller', () => {
@@ -123,7 +168,9 @@ test.describe('a tele-caller', () => {
     await expect(month.getByText('0 of 6')).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
-    await snap(page, 'home-caller', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await snap(page, 'home-caller', {
+      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/after today|last day/)],
+    });
 
     // The line opens the very records it counts, and they lead back.
     await line(page, '3 callbacks are late')
@@ -211,6 +258,13 @@ test.describe('a sales team lead', () => {
     await fits(page);
     await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
 
+    // The keyboard goes the way the eye does, on both.
+    const { parts, backUp } = await byKeyboard(page);
+    const dayFirst = parts.indexOf(DAY) < parts.indexOf('Needs you');
+    expect(parts).toEqual(expect.arrayContaining([DAY, 'Needs you']));
+    expect(dayFirst).toBe(projectName() !== 'phone');
+    expect(backUp).toBe(0);
+
     // The period is a choice of the table; the figures and the target follow it.
     await hydrated(page.getByRole('radio', { name: 'This month' }));
     await page
@@ -219,7 +273,9 @@ test.describe('a sales team lead', () => {
       .click();
     await expect(page).toHaveURL(/period=month/);
     await expect(dataGrid(page, 'Work done in your team, This month')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
+    // The team has a target of the day alone, so that is what still shows, and not "No target".
+    await expect(target.getByText('20 of 120')).toBeVisible();
+    await expect(page.getByRole('main').getByText(/^No target is set/)).toHaveCount(0);
     // A caller's name opens their queue.
     await dataGrid(page, 'Work done in your team, This month')
       .getByRole('link', { name: worst, exact: true })
@@ -253,6 +309,13 @@ test.describe('a General Manager', () => {
       /\d+/.exec((await past.getByText(/^\d+ projects/).textContent()) ?? '')?.[0],
     );
     await expect(past.getByText(String(late + 1), { exact: true })).toBeVisible();
+    // What waits begins on the first screen, over the day, which gives a lane three rows at most.
+    const top = (await past.boundingBox())?.y ?? Infinity;
+    expect(top).toBeLessThan((await day(page).boundingBox())?.y ?? 0);
+    expect(top).toBeLessThan((page.viewportSize()?.height ?? 0) / 2);
+    const { parts, backUp } = await byKeyboard(page);
+    expect(parts.indexOf('Past its limit')).toBeLessThan(parts.indexOf(DAY));
+    expect(backUp).toBe(0);
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
     const also = page.getByRole('region', { name: 'Also waiting' });
@@ -388,6 +451,57 @@ test.describe('an Executive of all the companies', () => {
     await late.click();
     await expect(title(page, `${String(count)} projects are late`)).toBeVisible();
     await expect(records(page)).toHaveCount(count);
+  });
+});
+
+test.describe('a General Manager who is a Lead Converter in another company', () => {
+  test.use(signedInAs('homeTwoRoles'));
+
+  const SENTENCE =
+    'Some pages open for one company at a time. Choose the company at the top to open them.';
+  const inMain = (page: Page) => page.getByRole('main').getByRole('link');
+  const addresses = async (page: Page) =>
+    new Set(await inMain(page).evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? '')));
+
+  test('is led to no page that is not found, and told how to open the others', async ({ page }) => {
+    test.slow();
+    await openHome(page);
+    await expect(page.getByText(SENTENCE)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    const held = page.getByRole('main').getByText(/held for credit$/);
+    await expect(held.first()).toBeVisible();
+
+    // Every address on Home, and every one in the lists Home itself opens.
+    const seen = new Set<string>();
+    const open = [...(await addresses(page))];
+    expect(open.length).toBeGreaterThan(3);
+    for (let next = open.shift(); next !== undefined; next = open.shift()) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      await page.goto(next);
+      if (next.startsWith('/home')) await allHere(page);
+      else await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'We couldn’t find this screen' }),
+        next,
+      ).toHaveCount(0);
+      if (next.startsWith('/home?list=')) open.push(...(await addresses(page)));
+    }
+    expect([...seen].some((a) => a.startsWith('/home?list='))).toBe(true);
+
+    // One company: nothing is taken away, so nothing is said, and the General Manager's links are
+    // there again.
+    await openHome(page);
+    await showCompany(page, HOME_JOURNEY.company);
+    await allHere(page);
+    await expect(page.getByText(SENTENCE)).toHaveCount(0);
+    await expect(
+      page
+        .getByRole('region', { name: 'Open leads' })
+        .getByRole('link', { name: 'Open all leads' }),
+    ).toBeVisible();
+    expect((await addresses(page)).size).toBeGreaterThan(3);
   });
 });
 

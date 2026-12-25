@@ -1,4 +1,6 @@
 import type {
+  ConvertingBoardDto,
+  ConvertingLeadDto,
   HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
@@ -6,9 +8,10 @@ import type {
   HomePeopleDto,
   HomeWaitingRowDto,
   HomeWeekDto,
+  NextActionDto,
   PipelineStagesDto,
 } from '@shakti/contracts';
-import { moneyFromPaise, toPaise } from '@shakti/domain';
+import { moneyFromPaise, nextBestActions, toPaise } from '@shakti/domain';
 import { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values';
 import type { WaitingPerson } from './home-waiting';
 import { IST_OFFSET_MS, istDay } from './ist';
@@ -76,7 +79,7 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
 }
 
 /** What is done goes first when there is no room, then what comes last. */
-const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'done'];
+const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'proposed', 'done'];
 
 function shortened(lane: HomeLaneDto): HomeLaneDto {
   const marks = [...lane.marks]
@@ -91,6 +94,54 @@ function shortened(lane: HomeLaneDto): HomeLaneDto {
 
 const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
+/** How many rows of marks a lane of the day takes, so that what waits stays in sight. */
+const LANE_ROWS = 3;
+/** The kit's day line draws no mark narrower than this part of the line (`LEAST_WIDTH`). */
+const LEAST_PART = 0.14;
+/** Marks that hold for the whole day stand side by side in a row of their own. */
+const ALL_DAY_SHOWN = 3;
+
+/** A mark as the day line places it: in minutes of the day, or for the whole of it. */
+interface PlacedMark {
+  from?: number;
+  to?: number;
+  state: 'done' | 'next' | 'late';
+}
+
+/** How many rows the day line needs for these, each in the first where it covers no other. */
+function rowsFor(marks: readonly PlacedMark[], day: { from: number; to: number }): number {
+  const place = (at: number) => Math.min(Math.max((at - day.from) / (day.to - day.from), 0), 1);
+  const ends: number[] = [];
+  for (const { from, to } of marks
+    .flatMap((m) => (m.from === undefined ? [] : [{ from: m.from, to: m.to ?? m.from }]))
+    .sort((a, b) => a.from - b.from)) {
+    const width = Math.max(place(to) - place(from), LEAST_PART);
+    const left = Math.min(place(from), 1 - width);
+    const free = ends.findIndex((end) => end <= left);
+    ends[free === -1 ? ends.length : free] = left + width;
+  }
+  return ends.length + (marks.some((m) => m.from === undefined) ? 1 : 0);
+}
+
+/**
+ * A lane's marks as far as three rows hold them, in their own order: what is late has its place
+ * first, then what is to come, then what is done. `left` counts those there is no room for.
+ */
+export function inThreeRows<M extends PlacedMark>(
+  marks: readonly M[],
+  day: { from: number; to: number },
+): { shown: M[]; left: number } {
+  const kept = new Set<M>();
+  for (const state of ['late', 'next', 'done'] as const) {
+    for (const mark of marks.filter((m) => m.state === state)) {
+      const tried = [...kept, mark];
+      const allDay = tried.filter((m) => m.from === undefined).length;
+      if (allDay <= ALL_DAY_SHOWN && rowsFor(tried, day) <= LANE_ROWS) kept.add(mark);
+    }
+  }
+  return { shown: marks.filter((m) => kept.has(m)), left: marks.length - kept.size };
+}
+
 /** How many callers a team's day names; every other caller's calls stand in the queues. */
 const TEAM_LANES = 6;
 /** How many rows of marks they take together, so that what needs the lead stays in sight. */
@@ -101,7 +152,6 @@ const MARK_MINUTES = 85;
 /** A caller on a team lead's day line. */
 export interface CallerLane {
   person: { id: string; name: string };
-  entityId: number;
   /** All their late calls as one mark, from when the first began to wait, in minutes of today. */
   late: { from: number; person: WaitingPerson; only: HomeMarkDto | undefined } | undefined;
   /** Whom they call next. */
@@ -145,7 +195,6 @@ export function callerLanes(
     }
     const caller: CallerLane = {
       person: { id, name: lane?.person?.name ?? late?.name ?? '' },
-      entityId: lane?.entityId ?? late?.entityIds[0] ?? 0,
       late:
         late === undefined
           ? undefined
@@ -193,15 +242,28 @@ export function firstOf<T extends Pick<HomeWaitingRowDto, 'at'>>(rows: readonly 
   return [...rows].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] ?? null;
 }
 
-/** What Converting asks for next, with the lead of each step, over the companies' boards. */
-export function stepsOf<A extends { opportunityId: string }, L extends { opportunityId: string }>(
-  boards: readonly { actions: readonly A[]; leads: readonly L[]; truncated: boolean }[],
-): { steps: (A & { lead: L | undefined })[]; cut: boolean } {
-  const leads = new Map(boards.flatMap((b) => b.leads).map((l) => [l.opportunityId, l]));
+/** A step of Converting with the lead it is about. */
+export type HomeStep = NextActionDto & { lead: ConvertingLeadDto };
+
+/**
+ * What Converting asks for next over the companies' boards, with the lead of each step: the leads
+ * of them all under the rules and in the order Converting itself has (`nextBestActions()`), so a
+ * call that is late stands first whichever company it is of.
+ */
+export function stepsOf(
+  boards: readonly Pick<ConvertingBoardDto, 'leads' | 'truncated'>[],
+  now: Date,
+): {
+  steps: HomeStep[];
+  cut: boolean;
+} {
+  const all = boards.flatMap((b) => b.leads);
+  const leads = new Map(all.map((l) => [l.opportunityId, l]));
   return {
-    steps: boards
-      .flatMap((b) => b.actions)
-      .map((a) => ({ ...a, lead: leads.get(a.opportunityId) })),
+    steps: nextBestActions(all, now).flatMap((step) => {
+      const lead = leads.get(step.opportunityId);
+      return lead === undefined ? [] : [{ ...step, lead }];
+    }),
     // Converting reads so many leads and no more, so there may be more steps than it answered.
     cut: boards.some((b) => b.truncated),
   };

@@ -42,7 +42,7 @@ import { dealerHref } from './dealer-credit';
 import { dispatchHref } from './dispatch';
 import { expenseClaimHref, expenseClaimsHref } from './expense-approval';
 import { withQuery } from './grown-list';
-import { DAY_SECTIONS, sectionEntities, type DaySection } from './home';
+import { DAY_SECTIONS, sectionEntities, type DaySection, type HomeSection } from './home';
 import { istDay } from './ist';
 import { messagesHref } from './messaging/links';
 import { ordersHref } from './order-filter';
@@ -122,6 +122,8 @@ interface KindRule {
   stop?: 'cannotLeave';
   /** The menu screen whose grants open the record a row leads to. */
   screen: string;
+  /** Grants that page goes by beside those the menu asks for. */
+  reads?: readonly PermissionKey[];
   row: (row: WaitingRow, day: string) => Route | undefined;
   /** The word for who may act; `needs` is the grant it takes, a record's own answer aside. */
   button: WaitingButton;
@@ -130,7 +132,12 @@ interface KindRule {
    * The area's own list, given only where it shows exactly these records: for one company, or for
    * every company the person views.
    */
-  list?: { one?: (entityId: number) => Route; all?: Route };
+  list?: {
+    one?: (entityId: number) => Route;
+    all?: Route;
+    /** The menu screen of that list, where it is not the record's own. */
+    screen?: string;
+  };
 }
 
 const customer = (row: WaitingRow) =>
@@ -275,6 +282,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     icon: LeaveIcon,
     late: false,
     screen: 'hr-leave',
+    reads: ['hr.leave.approve'],
     row: () => '/hr/leave',
     button: 'decide',
     list: { all: '/hr/leave' },
@@ -696,8 +704,17 @@ export interface HomeReach {
   me: string;
   /** The companies the page shows. */
   viewed: readonly number[];
-  /** Whether the menu opens a screen there. */
-  opens: (entityId: number, screen: string) => boolean;
+  /** Whether a screen's page answers at all, with whatever it shows of every company viewed. */
+  answers: (screen: string) => boolean;
+  /**
+   * Whether a screen opens for one company's records as the person reads them there. `reads` are
+   * grants the page goes by beside those of the menu.
+   */
+  opens: (entityId: number, screen: string, reads?: readonly PermissionKey[]) => boolean;
+  /** The same for a page without a company in its address, in each company of a role's. */
+  page: (section: HomeSection, screen: string) => boolean;
+  /** Whether some screens open only while one company is viewed, and not all of them at once. */
+  oneAtATime: boolean;
   may: (entityId: number, grant: readonly [PermissionKey, Scope]) => boolean;
 }
 
@@ -729,7 +746,9 @@ export function rowHref(
   now: Date,
 ): Route | undefined {
   const rule = WAITING[kind];
-  return reach.opens(row.entityId, rule.screen) ? rule.row(row, istDay(now)) : undefined;
+  return reach.opens(row.entityId, rule.screen, rule.reads)
+    ? rule.row(row, istDay(now))
+    : undefined;
 }
 
 /**
@@ -746,7 +765,8 @@ export function lineHref(
   if (line.count === 1 && first !== undefined) return rowHref(line.kind, first, reach, now);
   const [entityId, ...others] = line.entityIds;
   if (entityId === undefined) return undefined;
-  const opens = line.entityIds.every((id) => reach.opens(id, rule.screen));
+  const screen = rule.list?.screen ?? rule.screen;
+  const opens = line.entityIds.every((id) => reach.opens(id, screen, rule.reads));
   if (opens && others.length === 0 && rule.list?.one !== undefined) return rule.list.one(entityId);
   // The area's list holds every company viewed, so it is the same one only if all were asked.
   const whole = reach.viewed.every((id) => line.asked.includes(id));
@@ -755,19 +775,25 @@ export function lineHref(
 }
 
 /**
- * Where a caller's late calls open for their team lead: the caller's own queue where it holds just
- * these, and otherwise Home's list of them, since the queue leaves a Lead Converter's calls out.
+ * Where a caller's late calls open for their team lead: the caller's own queue where it opens and
+ * holds just these, and otherwise Home's list of them, since the queue leaves a Lead Converter's
+ * calls out.
  */
 export function lateCallsHref(
   person: WaitingPerson,
   queues: readonly TeamQueueDto[],
+  reach: Pick<HomeReach, 'opens'>,
 ): { href: Route; queue: boolean } {
   const [entityId, ...others] = person.entityIds;
   const held =
     others.length > 0
       ? undefined
       : queues.find((q) => q.callerId === person.id && q.entityId === entityId);
-  if (held !== undefined && held.due + held.late === person.count) {
+  if (
+    held !== undefined &&
+    held.due + held.late === person.count &&
+    reach.opens(held.entityId, 'calling')
+  ) {
     return { href: callerQueueHref(held.callerId, held.entityId), queue: true };
   }
   return {
@@ -791,10 +817,16 @@ export function mayAct(
   return held && (answers.length === 0 || answers.some((r) => r.mayDecide === true));
 }
 
-/** The word on a line's button: the act for who may do it, "Open" for everybody else. */
+/**
+ * The word on a line's button: the act for who may do it where the record opens, "Open" for
+ * everybody else.
+ */
 export function lineButton(
   line: Pick<WaitingLine, 'kind' | 'entityIds' | 'rows'>,
   reach: HomeReach,
 ): WaitingButton {
-  return mayAct(line, reach) ? WAITING[line.kind].button : 'open';
+  const { button, screen, reads } = WAITING[line.kind];
+  return mayAct(line, reach) && line.entityIds.some((id) => reach.opens(id, screen, reads))
+    ? button
+    : 'open';
 }

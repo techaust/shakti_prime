@@ -5,7 +5,6 @@ import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { callerQueueHref } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatTime } from '../../screens/format';
@@ -14,6 +13,7 @@ import {
   callerLanes,
   dayFrame,
   hoursBeside,
+  inThreeRows,
   mergeLanes,
   minutesToday,
 } from '../../screens/home-day';
@@ -25,35 +25,60 @@ import {
   type HomeReach,
   type WaitingLine,
 } from '../../screens/home-waiting';
+import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { quoteHref } from '../../screens/quotes';
 import { firstFailure } from '../../screens/result';
+import { withQuery } from '../../screens/grown-list';
+import { scheduleHref } from '../../screens/visit-links';
 import { FailedPart } from './home-part';
+import { LINK } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
+import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
 import { workLanes } from './work-lanes';
 
 const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
-/** The menu screen that opens a lane's records, and the whole of what the line has no room for. */
+/** The menu screen that opens a lane's records. */
 const LANES = {
-  callbacks: { screen: 'customers', all: '/calling', allScreen: 'calling' },
-  quotes: { screen: 'quotes', all: homeListHref('quotes_lapsing_today'), allScreen: 'home' },
-  visits: { screen: 'projects', all: '/projects/schedule', allScreen: 'projects-schedule' },
-  left: {
-    screen: 'inventory-dispatch',
-    all: '/inventory/dispatch',
-    allScreen: 'inventory-dispatch',
-  },
-  to_leave: {
-    screen: 'inventory-dispatch',
-    all: '/inventory/dispatch',
-    allScreen: 'inventory-dispatch',
-  },
-} as const satisfies Record<
-  HomeLaneDto['lane'],
-  { screen: string; all: string; allScreen: string }
->;
+  callbacks: 'customers',
+  quotes: 'quotes',
+  visits: 'projects',
+  left: 'inventory-dispatch',
+  to_leave: 'inventory-dispatch',
+} as const satisfies Record<HomeLaneDto['lane'], string>;
+
+/**
+ * The page that holds what a lane has no room for; undefined where none does. Calling holds what
+ * is due now and callbacks come later, so only Converting shows those; the schedule and the
+ * dispatches show one company at a time; and what left today stands partly among the delivered.
+ */
+function restHref(
+  lane: HomeLaneDto['lane'],
+  entityIds: readonly number[],
+  day: string,
+  reach: HomeReach,
+): Route | undefined {
+  if (lane === 'callbacks') {
+    return reach.page('converter', 'converting') ? '/converting' : undefined;
+  }
+  if (lane === 'quotes') return homeListHref('quotes_lapsing_today');
+  const [entityId, ...others] = entityIds;
+  if (entityId === undefined || others.length > 0) return undefined;
+  if (lane === 'visits') {
+    return reach.opens(entityId, 'projects-schedule')
+      ? scheduleHref({ entityId, tab: 'day', day })
+      : undefined;
+  }
+  return lane === 'to_leave' && reach.opens(entityId, 'inventory-dispatch')
+    ? withQuery('/inventory/dispatch', {
+        company: String(entityId),
+        view: 'to_do',
+        kind: 'ready',
+      })
+    : undefined;
+}
 
 function markHref(
   lane: HomeLaneDto['lane'],
@@ -61,7 +86,7 @@ function markHref(
   entityId: number,
   reach: HomeReach,
 ): Route | undefined {
-  if (!reach.opens(entityId, LANES[lane].screen)) return undefined;
+  if (!reach.opens(entityId, LANES[lane])) return undefined;
   if (lane === 'callbacks') {
     return mark.accountId === null ? undefined : customerHref(mark.accountId, entityId);
   }
@@ -160,31 +185,48 @@ export async function HomeDay({
   const merged = mergeLanes(day.data.lanes);
   const kinds: DayLane[] = merged
     .filter((l) => l.person === null)
-    .map((lane) => {
-      const rule = LANES[lane.lane];
-      const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
-      return {
-        id: lane.lane,
-        name: t(`lanes.${lane.lane}`),
-        items: lane.marks.map((m) => toMark(lane.lane, m)),
-        ...(more === undefined
-          ? {}
-          : {
-              more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
-                <Link href={rule.all as Route}>{more}</Link>
-              ) : (
-                more
-              ),
-            }),
-      };
-    });
+    .map((lane) => ({
+      id: lane.lane,
+      name: t(`lanes.${lane.lane}`),
+      items: lane.marks.map((m) => toMark(lane.lane, m)),
+    }));
+  /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
+  const withRoom = (own: DayLane, frame: { from: number; to: number }): DayLane => {
+    const lane = merged.find((l) => l.person === null && l.lane === own.id);
+    if (lane === undefined) return own;
+    const { shown, left } = inThreeRows(own.items, frame);
+    const count = lane.more + left;
+    if (count === 0) return own;
+    const of = day.data.lanes.filter(
+      (l) => l.person === null && l.lane === lane.lane && l.marks.length > 0,
+    );
+    const href = restHref(
+      lane.lane,
+      of.map((l) => l.entityId),
+      istDay(now),
+      reach,
+    );
+    const words = t('more', { count: formatCount(count) });
+    return {
+      ...own,
+      items: shown,
+      more:
+        href === undefined ? (
+          words
+        ) : (
+          <Link href={href} className={LINK}>
+            {words}
+          </Link>
+        ),
+    };
+  };
   const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
   // A few callers of a team, whoever has something late first: a lane of its own for each of them
   // stands on the queues.
   const team = isLead
     ? callerLanes(merged, line('team_calls_late')?.people ?? [], now)
     : { lanes: [], more: 0 };
-  const callers = team.lanes.map(({ person, entityId, late, next, more }): DayLane => {
+  const callers = team.lanes.map(({ person, late, next, more }): DayLane => {
     const items = next.map((m) => toMark('callbacks', m));
     if (late?.only !== undefined) items.unshift(toMark('callbacks', late.only));
     else if (late !== undefined) {
@@ -197,22 +239,15 @@ export async function HomeDay({
         timeText: t('times.since', { from: words.time(at) }),
         from: late.from,
         ...(late.from < nowMinute ? { to: nowMinute } : {}),
-        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : []).href,
+        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : [], reach).href,
       });
     }
     return {
       id: person.id,
       name: person.name,
       items,
-      ...(more === 0
-        ? {}
-        : {
-            more: (
-              <Link href={callerQueueHref(person.id, entityId)}>
-                {t('more', { count: formatCount(more) })}
-              </Link>
-            ),
-          }),
+      // What comes later today is in no queue yet, so the words have no way to go.
+      ...(more === 0 ? {} : { more: t('more', { count: formatCount(more) }) }),
     };
   });
   const moreCallers = team.more + day.data.moreCallers;
@@ -267,7 +302,7 @@ export async function HomeDay({
         to={frame.to}
         hours={hoursBeside(frame.hours, nowMinute).map((at) => ({ at, text: clock(at) }))}
         now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
-        lanes={lanes}
+        lanes={lanes.map((lane) => withRoom(lane, frame))}
         emptyText={t('empty')}
         linkAs={MarkLink}
       />
@@ -279,10 +314,10 @@ export async function HomeDay({
         </p>
       ) : null}
       {moreCallers > 0 ? (
-        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
-          <Link href="/calling" className="underline-offset-4 hover:underline">
+        <p className={join('text-text-muted text-body-dense', roomForLinks)}>
+          <ScreenLink opens={reach.page('lead', 'calling')} href="/calling" className={LINK}>
             {t('moreCallers', { count: moreCallers })}
-          </Link>
+          </ScreenLink>
         </p>
       ) : null}
     </div>

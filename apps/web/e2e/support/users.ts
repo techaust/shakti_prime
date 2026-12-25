@@ -242,6 +242,15 @@ export const SIGNED_IN_ROLES = [
     entityIds: [4],
     twoFactor: false,
   },
+  // A General Manager who looks after a few leads as a Lead Converter of the journeys' company
+  // (OTHER_ROLES): with both companies in view, much of the first opens nothing (home.spec.ts).
+  {
+    key: 'homeTwoRoles',
+    name: 'Rekha Solanki',
+    roleKey: 'general_manager',
+    entityIds: [4],
+    twoFactor: true,
+  },
   // The team lead of the journeys' company whose team people joined and left this month
   // (TEAM_DAY_JOURNEY, targets.spec.ts).
   {
@@ -253,6 +262,11 @@ export const SIGNED_IN_ROLES = [
   },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
+
+/** The role somebody of `SIGNED_IN_ROLES` has in a further company, beside their own. */
+export const OTHER_ROLES = {
+  homeTwoRoles: { 2: 'tele_caller_lc' },
+} as const satisfies Partial<Record<SignedInRole, Record<number, string>>>;
 
 /**
  * H1's stock journeys (inventory.spec.ts), written by the seed (`e2e/setup/stock.ts`): a hub with
