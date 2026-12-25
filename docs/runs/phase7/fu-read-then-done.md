@@ -502,6 +502,10 @@ Each through the lock, on the code of this push.
 
 It may merge. Before the pull request, here: **3, 4, 5** as the review proposes (one line and one assertion each, seen to fail) and **8** with the lock by name. **1** and **7** go to `feat/vs-buying` with its form, **2** to whoever joins `feat/vs-settings` with this. **6** is noted for the areas that make `seen` required. Then lint, types, the unit tests and the suites touched, and `report: fu-as-read-a ready`; no further review.
 
+### 25-12-2026, the lead: on its way to `main`
+
+The four points are read. The branch holds `main` (#493) and travels in `feat/vs-areas` with the erasure, a person who leaves, prices and projects, since no file of theirs clashes with it; the whole suites and every journey run on GitHub there. Nothing more is to do here.
+
 ## Review
 
 ### Review, the helper (seat 15, lane 977)
