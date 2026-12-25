@@ -38,7 +38,12 @@ export function stubBrowser() {
  * without a browser, and what is drawn on the server alone runs no effect. Mounted twice first, as
  * React does in development.
  */
-export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) {
+export async function mountHook<P, R>(
+  hook: (props: P) => R,
+  first: NoInfer<P>,
+  /** What the page has around the part: providers, which draw nothing either. */
+  around: (part: ReactNode, props: P) => ReactNode = (part) => part,
+) {
   const { document } = stubBrowser();
   const container = Object.assign(new EventTarget(), {
     nodeType: 1,
@@ -55,7 +60,7 @@ export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) 
   }
   const render = (props: P) =>
     act(async () => {
-      root.render(createElement(StrictMode, null, createElement(Part, { props })));
+      root.render(createElement(StrictMode, null, around(createElement(Part, { props }), props)));
       await answers();
     });
   await render(first);

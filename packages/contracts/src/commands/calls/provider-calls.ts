@@ -94,15 +94,15 @@ export type DialledAsRead = z.infer<typeof DialledAsRead>;
 
 /**
  * `calls.call.dial`: a call to one phone of a lead's customer; without `contactPhoneId`, the main
- * number of the customer's owner contact, as the workspaces dial it. With `seen` the number called
- * is the one the page showed, or none.
+ * number of the customer's owner contact, as the workspaces dial it. The number called is the one
+ * the page showed (`seen`), or none.
  */
 export const DialCallInput = z
   .object({
     entityId: EntityIdSchema,
     opportunityId: IdSchema,
     contactPhoneId: IdSchema.optional(),
-    seen: DialledAsRead.strict().optional(),
+    seen: DialledAsRead.strict(),
   })
   .strict();
 export type DialCallInput = z.input<typeof DialCallInput>;

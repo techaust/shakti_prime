@@ -435,7 +435,8 @@ export async function listLeftSignIns(): Promise<ActionResult<LeftSignInsDto>> {
   return toResult('listLeftSignIns', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => listLeftSignInsQuery(ctx), {
+    const now = await testNow();
+    return executeQuery(principal, { requestId }, (ctx) => listLeftSignInsQuery(ctx, now), {
       name: 'listLeftSignIns',
     });
   });
@@ -458,7 +459,8 @@ export async function listNightClosed(): Promise<ActionResult<NightClosedDto[]>>
   return toResult('listNightClosed', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => listNightClosedQuery(ctx), {
+    const now = await testNow();
+    return executeQuery(principal, { requestId }, (ctx) => listNightClosedQuery(ctx, now), {
       name: 'listNightClosed',
     });
   });

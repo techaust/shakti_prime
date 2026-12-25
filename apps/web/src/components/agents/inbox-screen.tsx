@@ -45,6 +45,7 @@ import {
   type InboxDecision,
   type InboxPress,
 } from '../../screens/inbox';
+import { firstInSight, FIRST_ROW, FirstOpen } from '../assistants/first-open';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
@@ -138,7 +139,8 @@ function choose(params: URLSearchParams, item: string | null, how: 'push' | 'rep
  * What waits in the Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): a list by kind beside
  * the item chosen, which the address keeps, so the way back returns to the list. A person's answer
  * waits ten seconds with an Undo before it is sent (`useHeld`); meanwhile the item is out of the
- * list and the next one is open. An answer that is refused puts the item back in its place with
+ * list and the next one is open. Before one is chosen, the first stands open where there is room
+ * beside the list; a phone shows the list alone. An answer that is refused puts the item back in its place with
  * the reason and the words the person typed.
  *
  * Keyboard: J and K (or the arrows on the list) move between items, E goes to the first box, O
@@ -151,6 +153,7 @@ export function InboxScreen({
   counts,
   companies,
   person,
+  givesLeads = false,
   opened,
   openedFailure,
 }: {
@@ -159,6 +162,8 @@ export function InboxScreen({
   companies: Record<number, string>;
   /** Who is signed in: what they typed is kept for them alone. */
   person: string;
+  /** They may give a lead to somebody, so handed work leads to the board where it is done. */
+  givesLeads?: boolean;
   /** The item the address names, when the first page lacks it; null when it is not in the inbox. */
   opened?: InboxItemDto | null | undefined;
   /** Why the item the address names could not be read. */
@@ -233,7 +238,7 @@ export function InboxScreen({
       ? ''
       : words.what({
           group: groupOf(item),
-          subjectName: item.subjectName,
+          subjectName: item.subjectName ?? item.project?.customerName ?? null,
           projectNo: item.project?.projectNo ?? null,
           subjectType: item.subjectType,
         });
@@ -313,6 +318,11 @@ export function InboxScreen({
   const inOrder = groups.flatMap((g) => g.items);
   const known = chosenId === null ? undefined : list.known[chosenId];
   const chosen = known === undefined || away.has(known.id) ? undefined : known;
+  // The first item, beside the list until one is chosen. It stays while it waits, so that one that
+  // arrives above it never changes what stands under the pointer.
+  const [firstId, setFirstId] = useState(inOrder[0]?.id);
+  const first = inOrder.find((i) => i.id === firstId) ?? inOrder[0];
+  if (first?.id !== firstId) setFirstId(first?.id);
   useRowInSight(chosen?.id);
   const isGone = (id: string) =>
     left.includes(id) || (opened === null && list.known[id] === undefined);
@@ -361,11 +371,33 @@ export function InboxScreen({
     if (press !== null) open(press.input.itemId, chosenId === null ? 'push' : 'replace');
   }
 
+  /** One item, open, with its boxes and buttons. */
+  const opening = (item: InboxItemDto) => (
+    <InboxItem
+      key={item.id}
+      item={item}
+      givesLeads={givesLeads}
+      company={several ? companies[item.entityId] : undefined}
+      draft={drafts[item.id] ?? {}}
+      onDraft={(name, value) => {
+        setDrafts((now) => ({ ...now, [item.id]: { ...now[item.id], [name]: value } }));
+      }}
+      problem={problem?.itemId === item.id ? problem : undefined}
+      failure={refusals[item.id]?.failure}
+      gone={isGone(item.id)}
+      onDecide={(decision) => {
+        decide(item, decision);
+      }}
+    />
+  );
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // The first item is open only where it is in sight.
+    const inSight = firstInSight(beside.current);
     keys.current?.onInboxKey(event, {
       shown,
       inOrder,
-      chosen,
+      chosen: chosen ?? (inSight ? first : undefined),
       list: beside.current,
       holding: hold.held !== null,
       isGone,
@@ -405,6 +437,7 @@ export function InboxScreen({
         {kinds.length > 1 || several || filtered ? (
           <ListFilters
             label={t('filters.label')}
+            wraps
             startsOver={['item']}
             filters={[
               {
@@ -466,7 +499,7 @@ export function InboxScreen({
           <ListBeside
             listLabel={t('list.label')}
             list={
-              <div className="flex flex-col gap-5">
+              <div className={`flex flex-col gap-5 ${FIRST_ROW}`}>
                 {groups.map((g) => (
                   <InboxGroupRows
                     key={g.group}
@@ -500,6 +533,7 @@ export function InboxScreen({
                             item: item.id,
                           })}
                           prefetch={false}
+                          data-first={chosenId === null && item === first ? '' : undefined}
                           onClick={(event) => {
                             if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                             event.preventDefault();
@@ -548,26 +582,7 @@ export function InboxScreen({
                 ? {
                     id: chosen.id,
                     label: whatOf(chosen),
-                    body: (
-                      <InboxItem
-                        key={chosen.id}
-                        item={chosen}
-                        company={several ? companies[chosen.entityId] : undefined}
-                        draft={drafts[chosen.id] ?? {}}
-                        onDraft={(name, value) => {
-                          setDrafts((now) => ({
-                            ...now,
-                            [chosen.id]: { ...now[chosen.id], [name]: value },
-                          }));
-                        }}
-                        problem={problem?.itemId === chosen.id ? problem : undefined}
-                        failure={refusals[chosen.id]?.failure}
-                        gone={isGone(chosen.id)}
-                        onDecide={(decision) => {
-                          decide(chosen, decision);
-                        }}
-                      />
-                    ),
+                    body: opening(chosen),
                   }
                 : chosenId !== null && known === undefined
                   ? {
@@ -588,7 +603,13 @@ export function InboxScreen({
                 {t('list.back')}
               </button>
             }
-            nothing={<p className="text-text-muted">{t('list.nothingChosen')}</p>}
+            nothing={
+              first === undefined || chosenId !== null ? (
+                <p className="text-text-muted">{t('list.nothingChosen')}</p>
+              ) : (
+                <FirstOpen label={whatOf(first)}>{opening(first)}</FirstOpen>
+              )
+            }
           />
         </div>
       )}
@@ -703,7 +724,7 @@ function InboxGroupRows({
             size="sm"
             variant="ghost"
             // A long name goes on to the next line rather than push the page sideways.
-            className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
+            className="-mx-2.5 h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
             onClick={() => {
               onTogether(one.calls);
             }}
@@ -739,10 +760,14 @@ function Row({
   const t = useTranslations('agentInbox.list');
   const words = useInboxWords();
   const line = words.line(item);
+  const place = [company, words.projectOf(item)].filter(Boolean).join(', ');
   return (
     <>
-      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
-        <span className="min-w-0 font-medium break-words">{words.whom(item)}</span>
+      {/* The dates stand in one column; at twice the text each goes under its name instead. */}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+        <span className="line-clamp-2 min-w-0 flex-[1_1_7rem] font-medium break-words">
+          {words.whom(item)}
+        </span>
         <span className="text-text-muted text-caption shrink-0 tabular-nums">
           <DateTime value={whenOf(item)} />
         </span>
@@ -750,8 +775,8 @@ function Row({
       {line === null || line === '' ? null : (
         <span className="text-text-muted line-clamp-2 break-words">{line}</span>
       )}
-      {company === undefined ? null : (
-        <span className="text-text-muted text-caption">{company}</span>
+      {place === '' ? null : (
+        <span className="text-text-muted text-caption break-words">{place}</span>
       )}
       {refused ? <span className="text-danger font-medium">{t('notSent')}</span> : null}
     </>

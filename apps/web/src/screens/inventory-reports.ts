@@ -21,10 +21,11 @@ import {
 } from './contract-values';
 import { csvText } from './csv';
 import { formatDate, formatDateTime, formatRupees } from './format';
+import { reportAddress } from './report-choices';
 
 export type { InventoryReport };
 
-/** Each report's address under `/inventory/reports/`. */
+/** Each report's address under `/reports/`. */
 export const REPORT_SLUGS: Record<InventoryReport, string> = {
   stock_on_hand: 'stock-on-hand',
   movements: 'movements',
@@ -38,15 +39,14 @@ export function reportOfSlug(slug: string): InventoryReport | undefined {
   return INVENTORY_REPORTS.find((key) => REPORT_SLUGS[key] === slug);
 }
 
-/** A report's address with its query, empty values left out. */
-export function reportHref(key: InventoryReport, query: Record<string, string | undefined>): Route {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '') params.set(name, value);
-  }
-  const text = params.toString();
-  return `/inventory/reports/${REPORT_SLUGS[key]}${text === '' ? '' : `?${text}`}` as Route;
-}
+/** A report's address with what is chosen, empty values left out. */
+export const reportHref = (
+  key: InventoryReport,
+  chosen: Record<string, string | undefined>,
+): Route => {
+  const kept = Object.entries(chosen).filter((entry): entry is [string, string] => !!entry[1]);
+  return reportAddress(`/reports/${REPORT_SLUGS[key]}`, Object.fromEntries(kept));
+};
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -363,7 +363,7 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
             text(r.hubCodes.join(', ')),
             date(r.lastMovedAt),
             text(r.daysSince === null ? DASH : count(r.daysSince)),
-            text(r.noMovement ? words.yes : ''),
+            text(r.noMovement ? words.yes : DASH),
             ...('value' in r ? [text(r.value === null ? DASH : formatRupees(r.value))] : []),
           ],
         })),

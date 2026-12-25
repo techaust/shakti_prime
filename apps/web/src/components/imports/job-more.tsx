@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ComponentProps } from 'react';
 import { discardImportJob, rollbackImportJob } from '../../actions/imports';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { useCommand } from '../screens/use-command';
 import { useFailureWords } from '../procurement/failure-words';
 import { IMPORTS_PATH } from './import-steps';

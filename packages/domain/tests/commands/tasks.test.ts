@@ -15,6 +15,7 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { cancelTask, completeTask, createTask, rescheduleTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // crm.task.create, .complete, .reschedule and .cancel (docs/03-roadmap-appendix/phase1.md §6.5): a task is on a
 // lead the caller may work on, for the caller or, with crm.lead.assign at the scope that covers
@@ -87,7 +88,7 @@ async function task(who: Principal, opportunityId: string, extra: object = {}): 
     entityId: 1,
     opportunityId,
     kind: 'callback',
-    dueAt: later(),
+    dueAt: callBackIn(24),
     ...extra,
   })) as Task;
 }
@@ -143,6 +144,25 @@ describe('crm.task.create', () => {
     await expect(task(caller, lead, { dueAt: later(-2) })).rejects.toMatchObject(
       reason('task_due_in_past'),
     );
+  });
+
+  it('refuses a call back outside the calling hours, and takes other work at any hour', async () => {
+    const lead = await leadOf(caller);
+    const at = (time: string) => new Date(`2097-03-11T${time}+05:30`).toISOString();
+    for (const time of ['08:59:59', '21:00:00', '22:30:00']) {
+      await expect(task(caller, lead, { dueAt: at(time) })).rejects.toMatchObject({
+        code: 'validation_failed',
+        details: {
+          reason: 'callback_outside_calling_hours',
+          issues: [{ path: 'dueAt' }],
+        },
+      });
+    }
+    for (const time of ['09:00:00', '20:59:59']) {
+      expect(await task(caller, lead, { dueAt: at(time) })).toMatchObject({ dueAt: at(time) });
+    }
+    const late = await task(caller, lead, { kind: 'follow_up', dueAt: at('22:30:00') });
+    expect(late.state).toBe('open');
   });
 
   it('a caller cannot give a task to someone else', async () => {

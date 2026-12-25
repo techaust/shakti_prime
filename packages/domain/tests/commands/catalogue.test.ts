@@ -17,6 +17,7 @@ import { archiveItem, createItem, updateItem } from '../../src/commands/catalogu
 import { archiveKit, createKit, updateKit } from '../../src/commands/catalogue/kits';
 import { setPumpCurve } from '../../src/commands/catalogue/pump-curve';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
+import { asShown } from '../as-shown';
 
 afterAll(closeDb);
 
@@ -64,8 +65,8 @@ function run<T = Record<string, unknown>>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 
@@ -517,7 +518,7 @@ describe('catalogue.pump_curve.set', () => {
       runCommand(
         setPumpCurve,
         { context, audit: recorded, outbox: emitted },
-        { itemId: pump.id, points: curve.slice(1) },
+        { itemId: pump.id, points: curve.slice(1), seen: { curve } },
       ),
     );
     expect(second.curve).toEqual(curve.slice(1));

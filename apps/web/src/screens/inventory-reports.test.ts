@@ -30,7 +30,7 @@ describe('the stock reports’ addresses and filters (H4)', () => {
     expect(reportOfSlug('purchase-orders')).toBe('purchase_orders');
     expect(reportOfSlug('valuation')).toBeUndefined();
     expect(reportHref('ageing', { company: '1', noMovement: '1', cursor: undefined })).toBe(
-      '/inventory/reports/ageing?company=1&noMovement=1',
+      '/reports/ageing?company=1&noMovement=1',
     );
   });
 

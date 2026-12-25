@@ -2,6 +2,7 @@ import {
   DomainError,
   hasGrant,
   IntegrationHealthResponse,
+  type IntegrationHealthStorePart,
   WEBHOOK_PROVIDERS,
   type DeliveryCheck,
   type Principal,
@@ -16,6 +17,8 @@ import {
   readOutboxHealth,
   readScheduledJobs,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
+  readVoiceStoppedAt,
   readWebhookHealth,
   runDeliveryProbe,
   type ExecuteOptions,
@@ -23,7 +26,8 @@ import {
 } from '@shakti/domain';
 import { logger } from '../log';
 import { readDeliveryCheck, rememberProbe } from '../workers/events/probe';
-import { refusedLastDay } from '../webhooks/refusals';
+import { takesWebhooks } from '../webhooks/providers';
+import { lastRefusals, refusedLastDay } from '../webhooks/refusals';
 import { lastPublisherRun } from '../workers/outbox';
 
 /**
@@ -37,14 +41,25 @@ export function assertIntegrationHealth(principal: Principal): void {
   }
 }
 
-/** A store that did not answer leaves its part of the page empty rather than failing the page. */
-async function fromStore<T>(requestId: string, read: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await read();
-  } catch (error) {
-    logger.log('warn', 'integrations.store_unavailable', { requestId, error });
-    return undefined;
-  }
+/**
+ * A store that did not answer leaves its part of the page empty rather than failing the page; the
+ * answer names the part in `unread`, so the empty part is never read as nothing wrong.
+ */
+function storeReader(requestId: string) {
+  const unread = new Set<IntegrationHealthStorePart>();
+  const read = async <T>(
+    part: IntegrationHealthStorePart,
+    from: () => Promise<T>,
+  ): Promise<T | undefined> => {
+    try {
+      return await from();
+    } catch (error) {
+      logger.log('warn', 'integrations.store_unavailable', { requestId, part, error });
+      unread.add(part);
+      return undefined;
+    }
+  };
+  return { read, unread };
 }
 
 /**
@@ -75,7 +90,11 @@ export async function readIntegrationHealth(
   const connectors = await executeQuery(
     principal,
     { requestId },
-    (context) => readTallyConnectorHealth(context, now),
+    async (context) => ({
+      linked: await readTallyConnectorHealth(context, now),
+      unlinked: await readUnlinkedTallyConnectors(context, now),
+      voiceStoppedAt: await readVoiceStoppedAt(context),
+    }),
     { name: 'readTallyConnectorHealth' },
   );
   const aiSpend = await executeQuery(
@@ -96,29 +115,45 @@ export async function readIntegrationHealth(
   const whatsapp = await executeQuery(principal, { requestId }, readWhatsAppCounts, {
     name: 'readWhatsAppCounts',
   });
-  const messaging = await fromStore(requestId, () =>
+  const store = storeReader(requestId);
+  const messaging = await store.read('messaging', () =>
     messagingHealth(keyValue, whatsapp.numbers, now),
   );
   const [lastRun, check, refused] = await Promise.all([
-    fromStore(requestId, () => lastPublisherRun(keyValue)),
-    fromStore(requestId, () => readDeliveryCheck(keyValue, now)),
-    fromStore(requestId, () =>
-      Promise.all(WEBHOOK_PROVIDERS.map((p) => refusedLastDay(keyValue, p, now))),
+    store.read('publisher_run', () => lastPublisherRun(keyValue)),
+    store.read('delivery_check', () => readDeliveryCheck(keyValue, now)),
+    store.read('refused', () =>
+      Promise.all(
+        WEBHOOK_PROVIDERS.map(async (p) => ({
+          lastDay: await refusedLastDay(keyValue, p, now),
+          at: await lastRefusals(keyValue, p),
+        })),
+      ),
     ),
   ]);
   return IntegrationHealthResponse.parse({
     generatedAt: now.toISOString(),
+    unread: [...store.unread],
     outbox: { byType: outbox.byType, lastPublisherRun: lastRun ?? null },
     deliveryCheck: check ?? null,
     webhooks: {
-      providers: stored.providers.map((p) => ({
-        ...p,
-        refused24h: refused?.[WEBHOOK_PROVIDERS.indexOf(p.provider)] ?? 0,
-      })),
+      providers: stored.providers.map((p) => {
+        const turnedAway = refused?.[WEBHOOK_PROVIDERS.indexOf(p.provider)];
+        return {
+          ...p,
+          configured: takesWebhooks(p.provider),
+          refused24h: turnedAway?.lastDay.all ?? 0,
+          refusedWrong24h: turnedAway?.lastDay.wrong ?? 0,
+          refusedAt: turnedAway?.at ?? [],
+        };
+      }),
       failed: stored.failed,
+      unknownNumber: stored.unknownNumber,
     },
     deadLetters: outbox.deadLetters,
-    connectors,
+    connectors: connectors.linked,
+    unlinkedConnectors: connectors.unlinked,
+    voiceStoppedAt: connectors.voiceStoppedAt,
     whatsapp: whatsapp.numbers.map((n) => {
       const quality = messaging?.quality.find((q) => q.entityId === n.entityId);
       return {

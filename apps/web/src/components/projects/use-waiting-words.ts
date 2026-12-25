@@ -35,14 +35,6 @@ export function useWaitingWords() {
       : stepName({ key: step.key, title: step.title });
   };
   const papers = (row: WaitingRow) => row.waiting.papers.map((key) => docs(key));
-  /** What an ask names: the customer's papers, and those it leaves out. */
-  const askWords = ({ waiting }: WaitingRow) => ({
-    papers: waiting.fromCustomer.map((key) => docs(key)).join(', '),
-    notAsked: waiting.papers
-      .filter((key) => !waiting.fromCustomer.includes(key))
-      .map((key) => docs(key))
-      .join(', '),
-  });
   const visitWords = (key: 'line' | 'detail', visit: WaitingVisitDto) => {
     const values = {
       day: formatDate(visit.startsAt),
@@ -111,7 +103,7 @@ export function useWaitingWords() {
     }
   }
 
-  return { badge, line, placeName, papers, askWords, visitWords, authority, handedIn };
+  return { badge, line, placeName, papers, visitWords, authority, handedIn };
 }
 
 /** The words of `useWaitingWords()`, for the parts it is handed to. */

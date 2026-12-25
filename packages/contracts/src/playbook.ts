@@ -115,19 +115,26 @@ export const PlaybookDirectiveRefInput = z
   .strict();
 export type PlaybookDirectiveRefInput = z.input<typeof PlaybookDirectiveRefInput>;
 
-/**
- * `knowledge.playbook.retire`: a draft or an approved directive, with the reason. Only settling a
- * clash runs it with no page of the directive behind it, and leaves `seen` out.
- */
+/** `knowledge.playbook.retire`: a draft or an approved directive, with the reason. */
 export const RetirePlaybookDirectiveInput = z
   .object({
     entityId: EntityIdSchema,
     directiveId: IdSchema,
     reason: PlaybookNoteSchema,
-    seen: PlaybookDirectiveAsRead.strict().optional(),
+    seen: PlaybookDirectiveAsRead.strict(),
   })
   .strict();
 export type RetirePlaybookDirectiveInput = z.input<typeof RetirePlaybookDirectiveInput>;
+
+/** The two directives of a pair as its page showed them side by side: the draft, and the other. */
+export const PlaybookPairAsRead = PlaybookWordsAsRead.extend({
+  otherType: PlaybookDirectiveTypeSchema,
+  otherAudience: PlaybookAudienceSchema,
+  otherTitle: z.string(),
+  otherText: z.string(),
+  otherState: PlaybookDirectiveStateSchema,
+});
+export type PlaybookPairAsRead = z.infer<typeof PlaybookPairAsRead>;
 
 /**
  * `knowledge.playbook.resolve_conflict`: an open conflict or overlap is not a conflict (with a
@@ -139,6 +146,7 @@ export const ResolvePlaybookConflictInput = z
     checkId: IdSchema,
     resolution: PlaybookResolutionSchema,
     note: PlaybookNoteSchema,
+    seen: PlaybookPairAsRead.strict(),
   })
   .strict();
 export type ResolvePlaybookConflictInput = z.input<typeof ResolvePlaybookConflictInput>;
@@ -365,6 +373,8 @@ export const PlaybookOtherDto = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema.nullable(),
+    type: PlaybookDirectiveTypeSchema,
+    audience: PlaybookAudienceSchema,
     title: z.string(),
     text: z.string(),
     state: PlaybookDirectiveStateSchema,

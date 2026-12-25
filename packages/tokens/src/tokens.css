@@ -122,7 +122,7 @@
   --sidebar-width: 14.5rem;
   --sidebar-collapsed: 3.5rem;
   --topbar-height: 3.25rem;
-  --phone-bar-height: min(3.75rem, 18.75vw);
+  --phone-bar-height: min(3.75rem, 22.5vw);
   --content-form: 45rem;
   --content-detail: 75rem;
 }

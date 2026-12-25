@@ -185,7 +185,11 @@ export const handOverLead = defineCommand({
     }
 
     // Before the Team Lead is handed the lead below, when nobody else could take it.
-    await closeRoutedWork(ctx, { id: input.opportunityId, entityId: input.entityId });
+    await closeRoutedWork(
+      ctx,
+      { id: input.opportunityId, entityId: input.entityId },
+      { permission: 'crm.handover.run', minScope: 'entity' },
+    );
     const lockedUntil = new Date(assigned.locked_until ?? ctx.now).toISOString();
     const [moved] = (await ctx.tx.execute(
       sql`select status, relationship_id as "relationshipId", previous_team_id as "previousTeamId"

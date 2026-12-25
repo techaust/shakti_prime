@@ -58,7 +58,7 @@ import {
   askSourceLabelsAcross,
   readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
-import { listWaitingThreads, listWaitingThreadsAcross } from '../../src/queries/messaging/whatsapp';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listNotices, listNoticesAcross } from '../../src/queries/notifications/notices';
 
 // What a team lead of two companies reads with All companies chosen (AUDIT M24): each list holds
@@ -577,7 +577,9 @@ describe('the other reads of a team lead of two companies (All companies)', () =
 
   it('the chats waiting for a reply are the teams’', async () => {
     const chats = async (who: Principal, input: object = {}) =>
-      (await listWaitingThreadsAcross(who, readOf(who), input)).items.map((t) => t.id);
+      (await listChatsAcross(who, readOf(who), { view: 'waiting', ...input })).items.map(
+        (t) => t.id,
+      );
     expect(await views(f.lead, chats)).toEqual([[f.thread], [f.thread], []]);
     expect(await chats(f.lead, { entityId: 1 })).toEqual([f.thread]);
     expect(await chats(f.lead, { entityId: 2 })).toEqual([]);
@@ -587,10 +589,19 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     expect(await chats(stranger)).toEqual([]);
     const gm = await manager();
     const { read, scopes } = reading(gm);
-    expect(await listWaitingThreadsAcross(gm, read, { limit: 50 })).toEqual(
-      await withRequestContext(gm, {}, (ctx) => listWaitingThreads(ctx, { limit: 50 })),
-    );
-    expect(scopes).toEqual([undefined]);
+    // The longest wait comes first, so the chats of the tests before stand ahead of this one: the
+    // pages are read to the end, each once for both companies.
+    const seen: string[] = [];
+    let pages = 0;
+    let cursor: string | undefined;
+    do {
+      const page = await listChatsAcross(gm, read, { view: 'waiting', limit: 50, cursor });
+      seen.push(...page.items.map((t) => t.id));
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+    } while (cursor !== undefined);
+    expect(seen).toContain(f.thread);
+    expect(scopes).toEqual(Array.from({ length: pages }, () => undefined));
   });
 
   it('each caller’s queue is counted in its company', async () => {
@@ -946,7 +957,11 @@ describe('every role but the team lead’s', () => {
     ],
     ['inbox', (w, r) => listInboxAcross(w, r, { limit: 20 }), (c) => listInbox(c, { limit: 20 })],
     ['inbox count', countInboxAcross, countInbox],
-    ['chats', (w, r) => listWaitingThreadsAcross(w, r, {}), (c) => listWaitingThreads(c, {})],
+    [
+      'chats',
+      (w, r) => listChatsAcross(w, r, { view: 'waiting' }, now),
+      (c) => listChatsAcross(c.principal, (_, read) => read(c), { view: 'waiting' }, now),
+    ],
     ['queues', (w, r) => listTeamQueuesAcross(w, r, {}, now), (c) => listTeamQueues(c, {}, now)],
     [
       'leads by words',

@@ -1,31 +1,12 @@
-import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { listDuplicates } from '../../../actions/duplicates';
-import { DuplicatesScreen } from '../../../components/duplicates/duplicates-screen';
-import { FailureMessage } from '../../../components/screens/failure';
-import { Page } from '../../../components/shell/page';
+import { redirect } from 'next/navigation';
 import { navRequires } from '../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { firstFailure } from '../../../screens/result';
+import { screenAccess } from '../../../screens/access';
+import { PAIRS_HREF } from '../../../screens/pairs';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('duplicates'), (await getTranslations('duplicates'))('title'));
-}
-
-/** Duplicates (CRM-03): the possible duplicates a team lead and above decide, surest first. */
+/** The pairs that may be one record are a view of the customers list; their old address opens it. */
 export default async function DuplicatesPage() {
-  const { access } = await screenAccess(navRequires('duplicates'));
-  const t = await getTranslations('duplicates');
-  const page = await listDuplicates({ limit: 25 });
-  return (
-    <Page title={t('title')} description={t('intro')}>
-      {page.ok ? (
-        <DuplicatesScreen initial={page.data} companies={companyNames(access)} />
-      ) : (
-        <FailureMessage failure={firstFailure(page)} />
-      )}
-    </Page>
-  );
+  await screenAccess(navRequires('duplicates'));
+  redirect(PAIRS_HREF);
 }

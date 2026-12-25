@@ -1,8 +1,9 @@
 /**
  * The caller's number from the screen-pop to the New lead form (PRD TEL-05: an unknown number
- * opens the form with the number filled in). It goes through this tab's session storage, never the
+ * opens the form with the number filled in), and the number typed in the search box that nobody has.
+ * It goes through this tab's session storage, never the
  * address, so a customer's number reaches no address bar, history or log. It is taken once, and
- * only within two minutes of the call, by a form as it opens: never into a form already open,
+ * only within two minutes, by a form as it opens: never into a form already open,
  * which may hold what the person is typing.
  */
 
@@ -37,6 +38,16 @@ export function takeHandedPhone(now: number = Date.now()): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A whole Indian number as people type it (`98765 43210`, `098765-43210`, `+91 98765.43210`,
+ * `0091 98765 43210`), in the form it is kept in; undefined for a piece of one or any other text.
+ */
+export function dialledPhone(typed: string): string | undefined {
+  const digits = typed.replaceAll(/[\s\-().]/g, '');
+  const own = /^(?:\+91|0*91|0*)([1-9]\d{9})$/.exec(digits)?.[1];
+  return own === undefined ? undefined : `+91${own}`;
 }
 
 /** The number as a caller types it: an Indian mobile as "98765 43210", any other as given. */

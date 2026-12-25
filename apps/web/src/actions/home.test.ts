@@ -39,7 +39,7 @@ vi.mock('@shakti/domain', async (importOriginal) => ({
   },
 }));
 
-const { homeCaller, homeCredit, homePipeline, homeResponseTimes } = await import('./home');
+const { homeCaller, homePipeline, homeResponseTimes, homeSales } = await import('./home');
 const { myProgress } = await import('./targets');
 
 function signIn(roles: { entityId: number; roleKey: string }[], viewed: number[]): void {
@@ -75,12 +75,12 @@ describe('the home actions', () => {
   it('read nothing in a company the person views without that section, or does not view', async () => {
     signIn(
       [
-        { entityId: 1, roleKey: 'accounts' },
-        { entityId: 2, roleKey: 'accounts' },
+        { entityId: 1, roleKey: 'executive' },
+        { entityId: 2, roleKey: 'executive' },
       ],
       [2],
     );
-    await homeCredit();
+    await homeSales();
     expect(state.calls.map((c) => c.entityIds)).toEqual([[2]]);
     state.calls = [];
     await homeResponseTimes();

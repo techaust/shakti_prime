@@ -1,203 +1,111 @@
 'use client';
 
 import type { ConciergeDraftDto } from '@shakti/contracts';
-import { Button, Field, Textarea, toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
-import { approveSuggestion, editSuggestion, rejectSuggestion } from '../../actions/agents';
-import { loadConciergeDraft } from '../../actions/concierge';
-import { FailureMessage } from '../../components/screens/failure';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { rejectSuggestion } from '../../actions/agents';
+import { loadConciergeDraft, recheckConciergeDraft } from '../../actions/concierge';
+import { momentValues } from '../../components/date-time';
+import { PartFailure } from '../../components/calling/signal';
 import { useCommand, useQuery } from '../../components/screens/use-command';
-import { formatDateTime } from '../format';
-import { draftKeyAction } from './keys';
 
-/** The longest reply the assistant drafts, which an edit keeps to. */
-const REPLY_MAX = 600;
+export type Draft = NonNullable<ConciergeDraftDto['draft']>;
 
-/** Typing in a field is never a shortcut. */
-function typing(target: EventTarget): boolean {
+/**
+ * The reply the WhatsApp Concierge drafted to the customer's newest message
+ * (docs/03-roadmap-appendix/phase2.md §7.2, A3), for the person whose Agent Inbox holds it; null
+ * without one (in Shadow there never is). The assistant files it some seconds after the customer
+ * wrote, so it is read with the chat and each time the chat is read again (`reads`), quietly where
+ * nobody asked for that. Nothing reaches the customer before the person decides, and each decision runs as that
+ * person through the inbox's own.
+ */
+export function useDraft({
+  entityId,
+  threadId,
+  reads: { count, quiet },
+  off,
+}: {
+  entityId: number;
+  threadId: string;
+  /** How often the chat was read, and whether the last time was by itself. */
+  reads: { count: number; quiet: boolean };
+  /** The person cannot answer the chat, so no draft is asked for. */
+  off: boolean;
+}) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const { load, failure } = useQuery<ConciergeDraftDto>();
+  const read = useCallback(() => {
+    if (off) return;
+    load(
+      () => (quiet ? recheckConciergeDraft : loadConciergeDraft)({ entityId, threadId }),
+      (data) => {
+        setDraft(data.draft);
+      },
+    );
+  }, [load, entityId, threadId, off, quiet]);
+  useEffect(read, [read, count]);
+  const drop = useCallback(() => {
+    setDraft(null);
+  }, []);
+  return { draft, drop, failure, read };
+}
+
+/** A draft that stands by itself: its words, when they were written, and what can be done. */
+function DraftCard({ draft, children }: { draft: Draft; children: ReactNode }) {
+  const t = useTranslations('messaging.draft');
+  const id = useId();
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+    <section
+      aria-labelledby={`${id}-heading`}
+      className="border-border-strong flex min-w-0 flex-col items-start gap-1.5 rounded-xl border p-3.5"
+      data-testid="concierge-draft"
+    >
+      <h3 id={`${id}-heading`} className="font-medium">
+        {t('heading')}
+      </h3>
+      <p className="break-words whitespace-pre-wrap">{draft.body}</p>
+      <p className="text-text-muted text-caption">
+        {t.rich('drafted', momentValues(draft.createdAt))}
+      </p>
+      {children}
+    </section>
   );
 }
 
 /**
- * The assistant's draft in a chat (docs/03-roadmap-appendix/phase2.md §7.2, A3): under Needs
- * approval, the reply the WhatsApp Concierge drafted to the customer's newest message, shown to
- * the person whose Agent Inbox holds it, who sends it (S), edits it and sends their words (E), or
- * discards it (D). Each runs as that person through the inbox's own decision; nothing reaches the
- * customer before it. Under Suggest the draft is only shown, with the way to the Agent Inbox, where
- * a suggestion is decided. Shows nothing when there is no draft for the viewer (in Shadow there
- * never is). Read once each time the chat is read: the chat mounts it afresh (`draftLineKey`).
+ * A draft that can no longer go out, its visit being over or the customer's 24 hours past: why, and
+ * the way to set it aside.
  */
-export function ConciergeDraftLine({
+export function EndedDraft({
   entityId,
-  threadId,
-  onDecided,
+  draft,
+  onDiscarded,
 }: {
   entityId: number;
-  threadId: string;
-  onDecided: () => void;
+  draft: Draft;
+  onDiscarded: () => void;
 }) {
   const t = useTranslations('messaging.draft');
-  const id = useId();
-  const [draft, setDraft] = useState<ConciergeDraftDto['draft']>(null);
-  const [editing, setEditing] = useState(false);
-  const [words, setWords] = useState('');
-  const read = useQuery<ConciergeDraftDto>();
-  const send = useCommand(approveSuggestion, `draft-send:${threadId}`);
-  const edit = useCommand(editSuggestion, `draft-edit:${threadId}`);
-  const discard = useCommand(rejectSuggestion, `draft-discard:${threadId}`);
-  const pending = send.pending || edit.pending || discard.pending;
-
-  useEffect(() => {
-    read.load(
-      () => loadConciergeDraft({ entityId, threadId }),
-      (data) => {
-        setDraft(data.draft);
-        setWords(data.draft?.body ?? '');
-      },
-    );
-    // Read once for the chat it is given; a new message mounts it afresh (its key).
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the same read for this chat
-  }, []);
-
-  if (draft === null) return <FailureMessage failure={read.failure} />;
-  if (!draft.decidable) return <SuggestedDraft draft={draft} />;
-  const ended = draft.visitEnded;
-  const ref = { entityId, itemId: draft.itemId };
-
-  function decided(message: string): () => void {
-    return () => {
-      setDraft(null);
-      toast.success(message);
-      onDecided();
-    };
-  }
-  function act(action: 'send' | 'edit' | 'discard') {
-    if (pending || (ended && action !== 'discard')) return;
-    if (action === 'send') send.run(ref, decided(t('sent')));
-    else if (action === 'discard') discard.run(ref, decided(t('discarded')));
-    else setEditing(true);
-  }
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (editing || typing(event.target)) return;
-    const action = draftKeyAction(event);
-    if (action === undefined) return;
-    event.preventDefault();
-    act(action);
-  }
-
+  const { run, pending, failure } = useCommand(rejectSuggestion, `draft-discard:${draft.itemId}`);
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      onKeyDown={onKeyDown}
-      className="border-border bg-surface-2 flex flex-col gap-2 rounded-lg border p-3"
-      data-testid="concierge-draft"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`${id}-heading`} className="text-sm font-medium">
-          {t('heading')}
-        </h3>
-        <p className="text-text-muted text-xs">
-          {t('drafted', { when: formatDateTime(draft.createdAt) })}
-        </p>
-      </div>
-      {editing ? (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            edit.run({ ...ref, changes: { body: words } }, decided(t('sent')));
-          }}
-        >
-          <Field
-            id={`${id}-words`}
-            label={t('editLabel')}
-            helper={t('editHelper')}
-            actions={
-              <>
-                <Button type="submit" disabled={pending || words.trim() === ''}>
-                  {t('send')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    setEditing(false);
-                    setWords(draft.body);
-                  }}
-                >
-                  {t('cancel')}
-                </Button>
-              </>
-            }
-          >
-            <Textarea
-              rows={3}
-              maxLength={REPLY_MAX}
-              value={words}
-              onChange={(e) => {
-                setWords(e.target.value);
-              }}
-            />
-          </Field>
-        </form>
-      ) : (
-        <>
-          <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
-          {ended ? (
-            <p role="note" className="text-sm">
-              {t('visitEnded')}
-            </p>
-          ) : (
-            <p className="text-text-muted text-xs">{t('helper')}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {ended ? null : (
-              <>
-                <Button
-                  size="sm"
-                  disabled={pending}
-                  aria-keyshortcuts="S"
-                  onClick={() => {
-                    act('send');
-                  }}
-                >
-                  {t('send')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={pending}
-                  aria-keyshortcuts="E"
-                  onClick={() => {
-                    act('edit');
-                  }}
-                >
-                  {t('edit')}
-                </Button>
-              </>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={pending}
-              aria-keyshortcuts="D"
-              onClick={() => {
-                act('discard');
-              }}
-            >
-              {t('discard')}
-            </Button>
-            {ended ? null : <p className="text-text-muted text-xs">{t('keys')}</p>}
-          </div>
-        </>
-      )}
-      <FailureMessage failure={send.failure ?? edit.failure ?? discard.failure} />
-    </section>
+    <DraftCard draft={draft}>
+      <p>{t(draft.visitEnded ? 'visitEnded' : 'windowClosed')}</p>
+      <Button
+        variant="secondary"
+        pending={pending}
+        onClick={() => {
+          run({ entityId, itemId: draft.itemId }, () => {
+            toast.success(t('discarded'));
+            onDiscarded();
+          });
+        }}
+      >
+        {t('discard')}
+      </Button>
+      <PartFailure failure={failure} />
+    </DraftCard>
   );
 }
 
@@ -205,33 +113,18 @@ export function ConciergeDraftLine({
  * A draft under Suggest: the words and when they were drafted, and the way to the Agent Inbox,
  * where a suggestion is dismissed; no send, edit or discard here, which a suggestion does not take.
  */
-export function SuggestedDraft({ draft }: { draft: NonNullable<ConciergeDraftDto['draft']> }) {
+export function SuggestedDraft({ draft }: { draft: Draft }) {
   const t = useTranslations('messaging.draft');
-  const id = useId();
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      className="border-border bg-surface-2 flex flex-col gap-2 rounded-lg border p-3"
-      data-testid="concierge-draft"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`${id}-heading`} className="text-sm font-medium">
-          {t('heading')}
-        </h3>
-        <p className="text-text-muted text-xs">
-          {t('drafted', { when: formatDateTime(draft.createdAt) })}
-        </p>
-      </div>
-      <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
-      {draft.visitEnded ? (
-        <p role="note" className="text-sm">
-          {t('visitEnded')}
-        </p>
-      ) : null}
-      <p className="text-text-muted text-xs">{t('suggestHelper')}</p>
-      <Link href="/inbox" className="text-accent-text text-sm underline-offset-4 hover:underline">
+    <DraftCard draft={draft}>
+      {draft.visitEnded ? <p>{t('visitEnded')}</p> : null}
+      <p className="text-text-muted">{t('suggestHelper')}</p>
+      <Link
+        href="/inbox"
+        className="text-accent-text max-md:min-h-control-phone inline-flex items-center underline-offset-4 hover:underline"
+      >
         {t('openInbox')}
       </Link>
-    </section>
+    </DraftCard>
   );
 }

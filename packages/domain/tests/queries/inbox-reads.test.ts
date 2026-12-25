@@ -134,14 +134,14 @@ async function lead(owner: Principal, over: { entityId?: number; customer?: stri
   return { id, accountId };
 }
 
-async function project(ownerId: string): Promise<{ id: string; no: string }> {
+async function project(ownerId: string, accountId = newId()): Promise<{ id: string; no: string }> {
   const id = newId();
   const no = `VA/${id.slice(-8)}`;
   await write(
     (
       tx,
     ) => tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme, flow, owner_id, created_by)
-      values (${id}, ${HERE}, ${no}, '2098-99', ${newId()}, ${newId()}, 'farmer_pumps', 'none', 'standard', ${ownerId}, ${author.id})`,
+      values (${id}, ${HERE}, ${no}, '2098-99', ${newId()}, ${accountId}, 'farmer_pumps', 'none', 'standard', ${ownerId}, ${author.id})`,
   );
   return { id, no };
 }
@@ -766,6 +766,28 @@ describe('what a suggestion would do', () => {
     const [narrowed] = await open(gm);
     expect(narrowed?.details).toMatchObject({ leads: [{ opportunityId: first.id }] });
     expect(JSON.stringify(narrowed)).not.toContain(second.id);
+  });
+
+  it('names the customer of a project to who reads the project, waiting and decided', async () => {
+    const caller = await person('tele_caller_cc', team);
+    const { accountId } = await lead(caller, { customer: 'Project Farm' });
+    const works = await project(caller.id, accountId);
+    const waits = await suggestion(LATE, { subjectId: works.id });
+    const done = await suggestion(LATE, { subjectId: works.id, decided: { by: gm } });
+    // The Project Manager reads the project, and no lead or customer.
+    for (const who of [gm, await person('project_manager')]) {
+      const [item] = await open(who, { itemId: waits });
+      expect(item?.project, who.roleKey).toMatchObject({
+        projectNo: works.no,
+        customerName: 'Project Farm',
+      });
+      expect(await decided(who)).toMatchObject([
+        { id: done, projectNo: works.no, subjectName: 'Project Farm' },
+      ]);
+    }
+    const blind = without(gm, 'projects.read');
+    expect((await open(blind, { itemId: waits }))[0]?.project).toBeNull();
+    expect(JSON.stringify(await decided(blind))).not.toContain('Project Farm');
   });
 
   it('says nothing more of a kind whose card says it all, nor of details it cannot read', async () => {

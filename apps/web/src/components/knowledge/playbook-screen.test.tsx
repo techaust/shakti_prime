@@ -72,6 +72,8 @@ const pair = (n: number, check: Partial<Pair['check']> = {}): Pair => ({
   other: {
     id: ID(n),
     entityId: null,
+    type: 'policy',
+    audience: 'staff',
     title: `In force ${String(n)}`,
     text: 'Within 30 minutes.',
     state: 'approved',
@@ -92,16 +94,19 @@ const screen = (
     gone = false,
     people = { writtenByName: 'A Manager', approvedByName: null },
     ruleFailure,
+    named = review?.directive.id,
   }: {
     canApprove?: boolean;
     rules?: PlaybookDirectiveDto[];
     gone?: boolean;
     people?: PlaybookPeopleDto | null;
     ruleFailure?: CommandFailure;
+    /** The rule the address names; empty for none. */
+    named?: string | undefined;
   } = {},
 ) => (
   <PlaybookScreen
-    look={{ ...LOOK, rule: review?.directive.id }}
+    look={{ ...LOOK, rule: named === '' ? undefined : named }}
     page={{ directives: rules, nextCursor: null }}
     review={review}
     people={people ?? undefined}
@@ -143,6 +148,45 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   await unmount();
+});
+
+describe('with no rule chosen', () => {
+  const none = reviewOf(there(list[0]));
+
+  it('the first stands beside the list, not as the page’s open one, and is approved from there', async () => {
+    actions.approveDirective.mockResolvedValue({ ok: true, data: directive(1) });
+    // The address names none: the server read the list's first.
+    await mount(screen(none, { named: '' }));
+    const first = there(document.querySelector('[data-first]'));
+    expect(first.textContent).toContain('Rule 1');
+    expect(first.getAttribute('aria-current')).toBeNull();
+    expect(document.querySelector('[data-beside-open]')).toBeNull();
+    expect(document.querySelector('[data-first-open]')?.textContent ?? '').toContain(
+      'Words of rule 1.',
+    );
+    await click(button(words.approve.approveButton));
+    await asked(words.approve.notYet);
+    await click(lastButton(words.approve.approveButton));
+    await settled();
+    expect(actions.approveDirective.mock.calls[0]?.[0]).toMatchObject({ directiveId: ID(1) });
+  });
+
+  it('a key acts on it only where it is in sight, as on a phone it is not', async () => {
+    const inSight = vi.spyOn(Element.prototype, 'getClientRects');
+    inSight.mockReturnValue([] as unknown as DOMRectList);
+    await mount(screen(none, { named: '' }));
+    await press('a');
+    await settled();
+    expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).toBeNull();
+    await press('j');
+    expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining(ID(1)), { scroll: false });
+    inSight.mockReturnValue([{}] as unknown as DOMRectList);
+    await press('j');
+    expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining(ID(2)), { scroll: false });
+    await press('a');
+    await asked(words.approve.notYet);
+    inSight.mockRestore();
+  });
 });
 
 describe('approving a rule', () => {
@@ -260,6 +304,17 @@ describe('a clash', () => {
         checkId: ID(57),
         resolution: 'not_a_conflict',
         note: 'One is for the busy season.',
+        seen: {
+          type: 'policy',
+          audience: 'staff',
+          title: 'Rule 1',
+          text: 'Words of rule 1.',
+          otherType: 'policy',
+          otherAudience: 'staff',
+          otherTitle: 'In force 7',
+          otherText: 'Within 30 minutes.',
+          otherState: 'approved',
+        },
       },
       expect.anything(),
     );

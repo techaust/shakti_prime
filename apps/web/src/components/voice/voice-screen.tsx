@@ -387,7 +387,12 @@ export function VoiceScreen({
         notStarted();
         const problem = microphoneProblem(error);
         if (problem === undefined) fail('voice_microphone');
-        else setMicrophone(problem);
+        else {
+          setMicrophone(problem);
+          // The reason and what to do stand at the top, which a phone has scrolled past. A refusal
+          // that comes at once never drew the talk, so the change of phase above does not see it.
+          document.documentElement.scrollTop = 0;
+        }
         void refreshToday();
       }
     } catch {

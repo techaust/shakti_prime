@@ -1,8 +1,10 @@
 import type {
   FunnelGroup,
   JobCostVarianceView,
+  ProjectCycleKind,
   QuoteOrderGroup,
   ReportKey,
+  ReportPeriodChoice,
 } from '@shakti/contracts';
 
 // The report library: the contract values browser code reads (see `contract-values.ts`).
@@ -28,6 +30,7 @@ export const FUNNEL_GROUPS = [
   'source',
   'campaign',
   'caller',
+  'segment',
 ] as const satisfies readonly FunnelGroup[];
 
 /** How quote to order groups its quotes (`QUOTE_ORDER_GROUPS`). */
@@ -35,6 +38,22 @@ export const QUOTE_ORDER_GROUPS = [
   'segment',
   'caller',
 ] as const satisfies readonly QuoteOrderGroup[];
+
+/** The choices of period on a report's page (`REPORT_PERIODS`). */
+export const REPORT_PERIODS = [
+  'this_month',
+  'last_month',
+  'last_3_months',
+  'dates',
+] as const satisfies readonly ReportPeriodChoice[];
+
+/** The kinds of project the days for each step are read for, one at a time (`PROJECT_CYCLE_KINDS`). */
+export const PROJECT_CYCLE_KINDS = [
+  'farmer_pumps',
+  'residential_rooftop',
+  'commercial_epc',
+  'surya_ghar',
+] as const satisfies readonly ProjectCycleKind[];
 
 /** How the job-cost variance shows its jobs (`JOB_COST_VARIANCE_VIEWS`, RP1b). */
 export const JOB_COST_VARIANCE_VIEWS = [

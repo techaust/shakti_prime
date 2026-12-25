@@ -70,12 +70,11 @@ async function howLeadsStand(
 ): Promise<Map<string, HandedLeadStands>> {
   if (ids.length === 0) return new Map();
   const o = schema.opportunities;
-  const c = schema.calls;
   const rows = await ctx.tx
     .select({
       id: o.id,
       qualified: sql<boolean>`${o.qualifiedAt} is not null`,
-      called: sql<boolean>`exists (select 1 from ${c} where ${c.opportunityId} = ${o.id})`,
+      called: sql<boolean>`exists (select 1 from calls hc where hc.opportunity_id = opportunities.id)`,
     })
     .from(o)
     .where(inArray(o.id, [...ids]));

@@ -3,7 +3,7 @@
 import type { QuoteSizingSummaryDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /**
  * A lead's newest sizing in words, with whether it is within the limits, as the quote builder

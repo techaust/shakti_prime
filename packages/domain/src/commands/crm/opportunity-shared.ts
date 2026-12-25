@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { ActivityValue } from '../../activities/activity';
 import type { ChangedBy } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
+import type { Requirement } from '../../command/define-command';
 import { holdPersonsTeam } from '../../crm/hold-team';
 import { leadSoldSql } from '../../queries/crm/lead-sold';
 import { transition, type TransitionResult } from '../../state-machines/define-machine';
@@ -282,6 +283,8 @@ export async function lastLeadChange(
 export async function closeRoutedWork(
   ctx: CommandContext,
   lead: { id: string; entityId: number },
+  /** What the command that gives the lead asks of its caller. */
+  requirement: Requirement,
 ): Promise<void> {
   const closed = (await ctx.tx.execute(
     sql`select id from app.close_routed_work(${lead.entityId}::smallint, ${lead.id}::uuid) as id`,
@@ -291,6 +294,7 @@ export async function closeRoutedWork(
       actor: { kind: 'principal', principal: ctx.principal },
       now: ctx.now,
       params: {},
+      requirement,
     });
     ctx.audit({
       aggregateType: 'inbox_item',

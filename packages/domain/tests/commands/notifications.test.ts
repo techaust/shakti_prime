@@ -785,7 +785,9 @@ describe('a person’s own notices', () => {
     expect(
       await run<{ read: number }>(callerB, markNoticesRead, { ids: [notice?.id ?? newId()] }),
     ).toEqual({ read: 1 });
-    await run(callerB, markAllNoticesRead, {});
+    await run(callerB, markAllNoticesRead, {
+      seenNotices: { ids: page.items.map((n) => n.id), more: true },
+    });
     expect(await asPrincipal(callerB, (context) => countNotices(context))).toEqual({ unread: 0 });
     // A page further on starts after the last one.
     if (page.nextCursor !== null) {
@@ -814,7 +816,10 @@ describe('a person’s own notices', () => {
       });
       return lead.id;
     };
-    await run(callerB, markAllNoticesRead, {});
+    const already = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
+    await run(callerB, markAllNoticesRead, {
+      seenNotices: { ids: already.items.map((n) => n.id), more: true },
+    });
     const [older, newer] = [await tell(), await tell()];
     const panel = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
     expect(panel.items.slice(0, 2).map((n) => n.subjectId)).toEqual([newer, older]);
@@ -857,7 +862,7 @@ describe('a person’s own notices', () => {
     const agent = principalFor('agent:copilot', [1], { id: callerA.id });
     for (const [command, input] of [
       [markNoticesRead, { ids: [newId()] }],
-      [markAllNoticesRead, {}],
+      [markAllNoticesRead, { seenNotices: { ids: [newId()], more: false } }],
       [setNotificationSettings, { types: [], quietFrom: null, quietTo: null }],
       [
         subscribePush,

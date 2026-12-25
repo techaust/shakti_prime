@@ -44,6 +44,13 @@ export const agentConfigs = pgTable(
     // Executive changes the autonomy afterwards, so the agents screen shows the last demotion.
     demotedAt: timestamp('demoted_at', { withTimezone: true }),
     demotionCause: text('demotion_cause'),
+    // Who switched it off, and when, while it is off: written by the table's own trigger, so a
+    // later change of the same row (a daily limit) never passes for the stop.
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stoppedBy: uuid('stopped_by').references(() => principals.id),
+    // When its daily limit was last raised, or first given: a run refused for the limit before that
+    // says nothing of the limit there is now. Written by the same trigger.
+    limitRaisedAt: timestamp('limit_raised_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -103,6 +110,13 @@ export const agentRuns = pgTable(
      */
     filterReason: text('filter_reason'),
     requestId: text('request_id').notNull(),
+    /**
+     * The WhatsApp chat the run was bound to and the recorded call it read, by their ids alone: a
+     * suggestion names the lead, which can be another person's, so what was made of one person's
+     * chat or call is found by these when that person's records are removed.
+     */
+    threadId: uuid('thread_id'),
+    providerCallId: uuid('provider_call_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -129,6 +143,12 @@ export const agentRuns = pgTable(
     check('agent_runs_request_id_check', sql`char_length(${t.requestId}) between 1 and 128`),
     index('agent_runs_agent_day_idx').on(t.agent, t.entityId, t.createdAt),
     index('agent_runs_entity_created_idx').on(t.entityId, t.createdAt),
+    index('agent_runs_thread_idx')
+      .on(t.threadId)
+      .where(sql`${t.threadId} is not null`),
+    index('agent_runs_provider_call_idx')
+      .on(t.providerCallId)
+      .where(sql`${t.providerCallId} is not null`),
   ],
 );
 

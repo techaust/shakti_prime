@@ -70,7 +70,7 @@ function notOwnAlert(ctx: Ctx): SQL {
  * the press of a colleague of the stock or the accounts. The read policy of `inbox_items` says the
  * same.
  */
-function handedToCaller(ctx: Ctx): SQL | undefined {
+export function handedToCaller(ctx: Ctx): SQL | undefined {
   const i = schema.inboxItems;
   const may = (scope: 'team' | 'entity') =>
     (['crm.lead.assign', 'crm.lead.write'] as const).every((key) =>

@@ -5,9 +5,9 @@ Your work is to call new leads, find out what each customer needs, and pass the 
 ## Your day
 
 1. Open [Home](/home) to see your calls due today and your targets.
-2. Open [Calling](/calling). Your queue shows the most urgent lead first.
-3. Press **N** for the next lead and **D** for the number, then make the call.
-4. Press **1** to **9** for how the call went, add a short note and save.
+2. Open [Calling](/calling). The most urgent lead is open.
+3. Press **Call**, or **D**, and make the call. **N** goes to the next lead.
+4. Press **1** to **9** for what happened. The next lead opens by itself, and **Undo** works for ten seconds.
 5. Set a callback when the customer asks you to call again.
 
 ## On each call

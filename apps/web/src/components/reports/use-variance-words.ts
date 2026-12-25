@@ -8,13 +8,14 @@ import { REPORT_SEGMENTS } from '../../screens/reports';
 /** The words the job-cost variance's table and file use (`reports.jobCostVariance`). */
 export function useVarianceWords(): VarianceWords {
   const t = useTranslations('reports');
+  const jobs = useTranslations('reports.jobCostVariance');
   return {
-    heading: (column) => t(`jobCostVariance.columns.${column as 'order'}`),
+    heading: (column) => jobs(`columns.${column as 'order'}`),
     segment: (segment) =>
-      isOneOf(REPORT_SEGMENTS, segment) ? t(`segments.${segment}`) : t('jobCostVariance.noSegment'),
-    noEngineer: t('jobCostVariance.noEngineer'),
-    hidden: t('jobCostVariance.hidden'),
-    flag: (flag) => t(`jobCostVariance.flags.${flag}`),
-    totals: t('jobCostVariance.totalsTitle'),
+      isOneOf(REPORT_SEGMENTS, segment) ? t(`segments.${segment}`) : jobs('noSegment'),
+    noEngineer: jobs('noEngineer'),
+    hidden: jobs('hidden'),
+    flag: (flag) => jobs(`flags.${flag}`),
+    totals: jobs('totalsTitle'),
   };
 }

@@ -29,7 +29,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 - A line keeps `value`, or `kit_value` where a part of its kit had no price; never add `kit_value` up over the lines of a kit.
 
 **Built**
-- **5:** `0511` (`dispatch_lines.kit_value`), `0512` (`app.dispatch_consignment()`, new; `app.dispatch_ready()` takes the shares; `app.challan_for_print()`). Prices are the order's list by the change log at the time the order was made. The rounding goes to the part with the greatest share; the last piece takes the paisa.
+- **5:** `0526` (`dispatch_lines.kit_value`), `0527` (`app.dispatch_consignment()`, new; `app.dispatch_ready()` takes the shares; `app.challan_for_print()`). Prices are the order's list by the change log at the time the order was made. The rounding goes to the part with the greatest share; the last piece takes the paisa.
 - **7:** *Mark ready* names items and quantities (`without`, refused when it is not what is left); a scanned code chooses its own line, over a counted item or no box too; leaving with scans asks.
 - **6:** `inventory.receipt.put_away`, `listReceiptsToPutAway()`, the figure *Items to put away* and its list; *Move* starts at the bin that holds the goods.
 - **8:** `CompaniesWaiting` on Payments due, Tally work and Expense claims; `jobsOf()` leaves out an order cancelled without cost and revenue.
@@ -46,6 +46,9 @@ Not yours: points 1 to 4, the payment gate, returns.
 **Pictures, new or changed (none made):** by this branch `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home`, the money pages with a choice of company, the purchase order after a receipt. Seen to differ from their baselines on the host, so partly by the machine's own drawing: `inventory-home`, `inventory-home-section`, `inventory-reports`, `inventory-report-stock-on-hand`, `purchase-order-email-dialog`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-orders-list`; the last five show nothing this branch changed.
 
 #### Where it stands
+
+**`join/two` (`b80598ef2`) is taken in.** The migrations moved unchanged to `0526` and `0527`. None of its 15 new migrations redefines a function, trigger or check of theirs: `app.dispatch_ready()` was last written in `0316`, `app.challan_for_print()` in `0475`; only `app.stock_return_set_lines()` (`0521`) reads `dispatch_lines`, and no value of it. On the merged tree: `db:generate` "No schema changes", typecheck of all eleven workspaces, copy-lint: passed. `docs/data` is `join/two`'s until `db:docs` runs on a database.
+**Everything below was run before the merge.** To be run again on it, on a fresh database: the one on 54333 holds the migrations under their old numbers (this lane's own run took it before the word to merge came).
 
 **Green, and on which commit**
 
@@ -85,7 +88,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 **Next:** `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`, all through `heavy.sh`.
 
-**A fresh database**, please, for that last run: 54333 answers nobody since the restart, and the order sent by email wants one. No correction to a migration is left. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
+**A fresh database**, please, for that last run: 54333 answers nobody since the restart, and the order sent by email wants one. No correction to a migration is left.
 
 **Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
 

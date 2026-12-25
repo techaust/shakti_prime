@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { getImportReadyFile, startImport } from '../../actions/imports';
 import { sizeParts } from '../../screens/files';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import {
   IMPORT_CONTENT_TYPES,
   importContentType,
@@ -134,6 +134,7 @@ export function UploadForm({
       description={description}
       back={back}
       changes={0}
+      failure={<FailureMessage failure={start.failure} />}
       save={
         <Button type="submit" form={FORM} pending={start.pending || opening}>
           {t('submit')}
@@ -225,7 +226,6 @@ export function UploadForm({
             {t('fileMissing')}
           </p>
         ) : null}
-        <FailureMessage failure={start.failure} />
       </form>
       {guard.question}
     </FormPage>

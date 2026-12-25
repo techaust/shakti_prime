@@ -154,17 +154,15 @@ export const updateKit = defineCommand({
       .innerJoin(i, eq(i.id, kc.itemId))
       .where(eq(kc.kitId, input.kitId));
     // Before the items are looked at, one of which may have left the catalogue with the change.
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { sku: before.sku, name: before.name, components: previous },
-        dto: KitAsRead,
-        // The names of its items are changed on the items, by whoever does.
-        by: ownFactsMoved(input.seen, { ...before, components: previous })
-          ? { id: before.updatedBy, at: before.updatedAt }
-          : {},
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { sku: before.sku, name: before.name, components: previous },
+      dto: KitAsRead,
+      // The names of its items are changed on the items, by whoever does.
+      by: ownFactsMoved(input.seen, { ...before, components: previous })
+        ? { id: before.updatedBy, at: before.updatedAt }
+        : {},
+    });
     await assertLiveItems(ctx, input.components);
     const [row] = await ctx.tx
       .update(schema.kits)

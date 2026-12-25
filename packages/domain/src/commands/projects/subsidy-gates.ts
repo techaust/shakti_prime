@@ -304,15 +304,13 @@ export const approveSubsidyGate = defineCommand({
   auditFields: [...GATE_AUDIT_FIELDS, ...ANSWER_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, { seen, ...input }) {
-    if (seen !== undefined) {
-      const { gate: read } = await lockGate(ctx, input.entityId, input.gateId);
-      await assertAsRead(ctx, {
-        seen,
-        now: { submittedAt: read.submittedAt?.toISOString() ?? null },
-        dto: SubsidyGateAsRead,
-        by: { id: read.submittedBy, at: read.submittedAt },
-      });
-    }
+    const { gate: read } = await lockGate(ctx, input.entityId, input.gateId);
+    await assertAsRead(ctx, {
+      seen,
+      now: { submittedAt: read.submittedAt?.toISOString() ?? null },
+      dto: SubsidyGateAsRead,
+      by: { id: read.submittedBy, at: read.submittedAt },
+    });
     const moved = await moveGate(ctx, input, 'approve');
     const gate = moved.gate.gate as SubsidyGateKey;
     await recordAnswer(ctx, moved.gate, gate, input);

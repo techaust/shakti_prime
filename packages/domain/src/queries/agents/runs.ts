@@ -9,9 +9,10 @@ import {
   ListAgentRunsInput,
   ReadAgentRunTraceInput,
   type AgentRunRowDto,
+  type AgentRunSubjectDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -52,9 +53,60 @@ interface RunRow {
   model: string | null;
   created_at: Date | string;
   traced: boolean;
+  subject_type: AgentRunSubjectDto['type'] | null;
+  subject_id: string | null;
 }
 
-function runRow(r: RunRow): AgentRunRowDto {
+/**
+ * What each run of a page was about, by the id its trace keeps: one read by id for each kind of
+ * record the page names, under the viewer's own policies, so a record the viewer does not read has
+ * no name here.
+ */
+async function subjectsOf(
+  ctx: Pick<Ctx, 'tx'>,
+  entityId: number,
+  runs: readonly RunRow[],
+): Promise<Map<string, AgentRunSubjectDto>> {
+  const read = async (type: AgentRunSubjectDto['type'], query: (ids: string) => SQL) => {
+    const ids = new Set(
+      runs.flatMap((r) => (r.subject_type === type && r.subject_id !== null ? [r.subject_id] : [])),
+    );
+    if (ids.size === 0) return [];
+    const rows = (await ctx.tx.execute(query(`{${[...ids].join(',')}}`))) as unknown as {
+      id: string;
+      account_id: string;
+      name: string;
+      project_no?: string;
+    }[];
+    return rows.map((r) => ({
+      type,
+      id: r.id,
+      accountId: r.account_id,
+      name: r.name,
+      projectNo: r.project_no ?? null,
+    }));
+  };
+  const leads = await read(
+    'opportunity',
+    (ids) => sql`
+      select o.id, o.account_id, a.name from opportunities o join accounts a on a.id = o.account_id
+       where o.id = any(${ids}::uuid[]) and o.entity_id = ${entityId}`,
+  );
+  const customers = await read(
+    'account',
+    (ids) => sql`
+      select a.id, a.id as account_id, a.name from accounts a where a.id = any(${ids}::uuid[])`,
+  );
+  const projects = await read(
+    'project',
+    (ids) => sql`
+      select p.id, p.project_no, p.account_id, a.name from projects p join accounts a on a.id = p.account_id
+       where p.id = any(${ids}::uuid[]) and p.entity_id = ${entityId}`,
+  );
+  return new Map([...leads, ...customers, ...projects].map((s) => [`${s.type}:${s.id}`, s]));
+}
+
+function runRow(r: RunRow, subjects: ReadonlyMap<string, AgentRunSubjectDto>): AgentRunRowDto {
   const reason = AgentFilterReasonSchema.safeParse(r.filter_reason);
   return {
     runId: r.id,
@@ -66,19 +118,23 @@ function runRow(r: RunRow): AgentRunRowDto {
     model: r.model,
     createdAt: new Date(r.created_at).toISOString(),
     traced: r.traced,
+    subject: subjects.get(`${String(r.subject_type)}:${String(r.subject_id)}`) ?? null,
   };
 }
 
 const RUN_COLUMNS = sql`r.created_at::text as t, r.id, r.agent, r.purpose, r.action_type,
        r.outcome, r.filter_reason, r.model, r.created_at,
-       exists (select 1 from agent_run_traces tr
-                where tr.run_id = r.id and tr.entity_id = r.entity_id) as traced`;
+       tr.run_id is not null as traced, tr.subject_type, tr.subject_id`;
+/** A run's trace, by the trace's unique key. */
+const TRACE_OF_RUN = sql`left join agent_run_traces tr
+        on tr.run_id = r.id and tr.entity_id = r.entity_id`;
 
 /**
  * `agents.runs.list`: one company's agent runs of the last `AGENT_RUNS_DAYS` days, newest first,
  * of one agent or every one, of one outcome or every one, a page at a time. Keyset on
  * `(created_at, id)` over `agent_runs_entity_created_idx` (or `agent_runs_agent_day_idx` for one
- * agent); whether a trace is kept is one lookup by the trace's unique key.
+ * agent); whether a trace is kept, and what the run was about, is one lookup by the trace's unique
+ * key, and the names one read by id for each kind of record the page names (`subjectsOf()`).
  */
 export async function listAgentRuns(ctx: Ctx, rawInput: unknown): Promise<AgentRunPageDto> {
   const input = parseQueryInput(ListAgentRunsInput, rawInput, 'agents.runs.list');
@@ -90,6 +146,7 @@ export async function listAgentRuns(ctx: Ctx, rawInput: unknown): Promise<AgentR
   const rows = (await ctx.tx.execute(sql`
     select ${RUN_COLUMNS}
       from agent_runs r
+      ${TRACE_OF_RUN}
      where r.entity_id = ${input.entityId}
        and r.created_at >= now() - make_interval(days => ${AGENT_RUNS_DAYS}::integer)
        ${input.agent === undefined ? sql`` : sql`and r.agent = ${input.agent}`}
@@ -100,9 +157,10 @@ export async function listAgentRuns(ctx: Ctx, rawInput: unknown): Promise<AgentR
   const more = rows.length > input.limit;
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  const subjects = await subjectsOf(ctx, input.entityId, page);
   return AgentRunPageDto.parse({
     entityId: input.entityId,
-    items: page.map(runRow),
+    items: page.map((r) => runRow(r, subjects)),
     nextCursor: more && last !== undefined ? encodeCursor({ t: last.t, id: last.id }) : null,
   });
 }
@@ -117,6 +175,7 @@ export async function readAgentRunTrace(ctx: Ctx, rawInput: unknown): Promise<Ag
   checkTraceReader(ctx, input.entityId);
   const [run] = (await ctx.tx.execute(sql`
     select ${RUN_COLUMNS} from agent_runs r
+      ${TRACE_OF_RUN}
      where r.id = ${input.runId} and r.entity_id = ${input.entityId}`)) as unknown as RunRow[];
   if (run === undefined) {
     throw new DomainError('not_found', `agent run ${input.runId} is not visible`, {
@@ -131,7 +190,7 @@ export async function readAgentRunTrace(ctx: Ctx, rawInput: unknown): Promise<Ag
   const calls = Array.isArray(trace?.calls) ? (trace.calls as unknown[]) : [];
   return AgentRunTraceDto.parse({
     entityId: input.entityId,
-    run: runRow(run),
+    run: runRow(run, await subjectsOf(ctx, input.entityId, [run])),
     calls: calls.flatMap((c) => {
       const call = AgentTraceCallSchema.safeParse(c);
       return call.success

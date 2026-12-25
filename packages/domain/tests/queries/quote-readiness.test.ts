@@ -5,6 +5,7 @@ import {
   QUOTE_LEADS_SHOWN,
   type Principal,
   type QuoteDto,
+  type QuoteGap,
   type Segment,
 } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
@@ -33,8 +34,9 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadQuoteBuilder } from '../../src/queries/sales/quote-builder';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { quoteReadinessFactsOf, quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
-import type { QuoteGap, QuoteReadiness } from '../../src/sales/ready-to-quote';
+import type { QuoteReadiness } from '../../src/sales/ready-to-quote';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asShown } from '../sales-shown';
 
 // Which leads a quote can be made for, read under each role's policies and held against
 // `sales.quote.create` itself. The leads are company 2's, with tiers, lists, items and people of
@@ -67,9 +69,10 @@ let storeManager: Principal;
 let gm: Principal;
 let exec: Principal;
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -708,7 +711,7 @@ describe('ready, held against sales.quote.create', () => {
       ],
       [
         'pump_not_chosen',
-        'pump_curve_out_of_bounds',
+        'pump_not_chosen',
         async () => {
           const lead = await newLead();
           await sizePump(lead, null);
@@ -729,7 +732,7 @@ describe('ready, held against sales.quote.create', () => {
     }
   });
 
-  it('tells no price, phone number or name', async () => {
+  it('tells no price, phone number or customer’s name, and of the list its name alone', async () => {
     const lead = await newLead('commercial_epc');
     const facts = await asPrincipal(converter, (ctx) =>
       quoteReadinessFactsOf(ctx, { leadIds: [lead] }, NOW),
@@ -742,9 +745,11 @@ describe('ready, held against sales.quote.create', () => {
       'quotes',
       'segment',
       'size',
+      'sized',
       'stagePosition',
       'state',
       'tierId',
+      'tierName',
     ]);
   });
 });
@@ -808,7 +813,14 @@ describe('who a new quote is for (listQuoteLeads)', () => {
       village: 'Readiness village',
       segment: 'commercial_epc',
       gaps: [],
+      size: null,
     });
+    expect(page.ready[0]?.tierName).not.toBeNull();
+    // What it is sized as, the day of that size, and no list where none is chosen.
+    const sized = page.ready.find((r) => r.opportunityId === pump)?.size;
+    expect(sized?.hp).toBeGreaterThan(0);
+    expect(Math.abs(Date.parse(sized?.at ?? '') - NOW.getTime())).toBeLessThan(DAY);
+    expect(page.missing.find((r) => r.opportunityId === untiered)?.tierName).toBeNull();
     // A draft of today stands to its last moment, and then the lead is due a quote again.
     expect(idsOf((await list(owner, {}, new Date(NOW.getTime() + 1))).ready)).toContain(quoted);
   });

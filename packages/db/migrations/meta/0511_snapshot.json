@@ -1,5 +1,5 @@
 {
-  "id": "7bccb9ad-99dd-492e-9984-6feb9a4a6887",
+  "id": "e5d576d5-fc71-4886-8fbe-c081adcdddc2",
   "prevId": "6394e51a-00c3-4eb4-806b-f676f2136b1d",
   "version": "7",
   "dialect": "postgresql",
@@ -8702,12 +8702,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kit_value": {
-          "name": "kit_value",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -8871,10 +8865,6 @@
         "dispatch_lines_value_check": {
           "name": "dispatch_lines_value_check",
           "value": "\"dispatch_lines\".\"value\" is null or \"dispatch_lines\".\"value\" >= 0"
-        },
-        "dispatch_lines_kit_value_check": {
-          "name": "dispatch_lines_kit_value_check",
-          "value": "\"dispatch_lines\".\"kit_value\" is null or (\"dispatch_lines\".\"kit_value\" >= 0 and \"dispatch_lines\".\"value\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -48638,6 +48628,33 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_threads_entity_latest_idx": {
+          "name": "whatsapp_threads_entity_latest_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

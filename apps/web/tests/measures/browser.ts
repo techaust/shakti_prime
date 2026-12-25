@@ -92,7 +92,7 @@ async function addLead(page: Page, phone: string): Promise<string> {
   return name;
 }
 
-/** The lead open in the Cold Caller workspace, which then has the keyboard. */
+/** The lead open in Calling, which then has the keyboard. */
 async function openInWorkspace(page: Page, name: string): Promise<void> {
   await page.goto('/calling');
   const search = page.getByRole('searchbox', { name: /Find a lead/ });
@@ -111,7 +111,7 @@ async function openInWorkspace(page: Page, name: string): Promise<void> {
   }
   await hits.first().focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('heading', { name, level: 2 }).waitFor();
+  await page.getByRole('heading', { name, level: 1 }).waitFor();
 }
 
 export interface DialMiss {
@@ -206,13 +206,13 @@ export async function measureDial(options: {
     const oneLead = leadPerRound ? undefined : await addLead(page, firstPhone);
 
     for (let round = 0; round < options.rounds; round += 1) {
-      const bar = page.getByRole('region', { name: 'Call from the screen' });
+      const bar = page.getByRole('region', { name: 'The call' });
       try {
         const lead =
           oneLead ??
           (await step('the lead added', addLead(page, round === 0 ? firstPhone : phoneFor())));
         await step('the lead opened in the workspace', openInWorkspace(page, lead));
-        const callButton = bar.getByRole('button', { name: /^Call/ });
+        const callButton = page.getByRole('button', { name: /^Call( D)?$/ });
         await step('the Dial key offered', callButton.waitFor());
         if (!(await callButton.isEnabled())) throw new StepMissed('the Dial key offered');
         // Every server action's answer from the key on, stamped as it arrives; the dial action's is
@@ -226,7 +226,7 @@ export async function measureDial(options: {
         page.on('response', onAnswer);
         const t0 = Date.now();
         try {
-          await page.keyboard.press('c');
+          await page.keyboard.press('d');
           await step(
             'the call bar showing the call accepted',
             bar
@@ -261,6 +261,8 @@ export async function measureDial(options: {
           .filter({ hasText: 'Call ended' })
           .waitFor({ timeout: callMs });
         await page.locator('body').press('3');
+        // The outcome waits its ten seconds for Undo; leaving the page sends it at once.
+        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
         await page
           .getByText(/^Call saved\. /)
           .first()

@@ -1,12 +1,12 @@
-import type { ConvertingBoardDto, ConvertingLeadDto, NextActionDto } from '@shakti/contracts';
+import type { ConverterDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { afterReturn, afterSave } from '../calling/use-call-logging';
 import { KeysHelp } from './keys-help';
-import { NextActions, StageBoard } from './lead-board';
-import { afterSave } from '../calling/use-call-logging';
+import { ConvertersTable } from './team-table';
 
 vi.mock('../../actions/calling', () => ({ dialNumber: vi.fn(), logCall: vi.fn() }));
 
@@ -21,140 +21,63 @@ function render(node: ReactNode): string {
 const ID = '01990000-0000-7000-8000-00000000c001';
 const NOW = '2030-03-05T10:00:00.000Z';
 
-function lead(over: Partial<ConvertingLeadDto> = {}): ConvertingLeadDto {
-  return {
-    opportunityId: ID,
+// The times come beside the page's own code, which a rendered string does not wait for.
+vi.mock('../calling/time-beside', () => import('../calling/near-time'));
+
+describe('ConvertersTable, the team as its lead opens Converting', () => {
+  const person = (over: Partial<ConverterDto> = {}): ConverterDto => ({
+    userId: ID,
+    name: 'Neha Gupta',
     entityId: 1,
-    accountId: '01990000-0000-7000-8000-00000000c002',
-    customerName: 'Dhanna Ram Bairwa',
-    village: 'Sanganer',
-    segment: 'residential_rooftop',
-    pipelineName: 'Residential Rooftop',
-    stageId: '01990000-0000-7000-8000-00000000c003',
-    stageKey: 'qualified',
-    stageName: 'Qualified',
-    stagePosition: 3,
-    needsQuote: true,
-    state: 'open',
-    score: 40,
-    stageSince: NOW,
-    nextCall: null,
-    sizing: 'none',
-    size: null,
-    quote: null,
-    heldOrder: null,
+    presence: 'present',
+    late: 0,
+    lateSince: null,
+    held: 0,
+    unsized: 0,
+    quotesEnding: 0,
+    openLeads: 12,
+    maxOpen: null,
     ...over,
-  };
-}
-
-const board = (leads: ConvertingLeadDto[], actions: NextActionDto[] = []): ConvertingBoardDto => ({
-  asOf: NOW,
-  leads,
-  actions,
-  truncated: false,
-});
-
-describe('NextActions', () => {
-  it('says there is nothing to do when no rule is met', () => {
-    expect(render(<NextActions actions={[]} onOpen={() => undefined} />)).toContain(
-      en.converting.next.empty,
-    );
   });
-
-  it('words every rule from the catalogue, with the time of the ones that have one', () => {
-    const action = (rule: NextActionDto['rule'], at: string | null): NextActionDto => ({
-      opportunityId: ID,
-      entityId: 1,
-      customerName: 'Dhanna Ram Bairwa',
-      rule,
-      panel: 'calls',
-      at,
-    });
-    const html = render(
-      <NextActions
-        actions={[
-          action('callback_due', NOW),
-          action('quote_expiring', NOW),
-          action('order_held', NOW),
-          action('sizing_missing', null),
-        ]}
-        onOpen={() => undefined}
-      />,
-    );
-    for (const sentence of Object.values(en.converting.next.rule)) {
-      expect(html).toContain(sentence);
-    }
-    // The three with a time show it as a time; the missing sizing shows none.
-    expect(html.match(/<time /g)).toHaveLength(3);
-  });
-});
-
-describe('StageBoard', () => {
-  const buttons = { current: new Map<string, HTMLButtonElement>() };
-  const view = (b: ConvertingBoardDto, current?: string) =>
+  const table = (people: ConverterDto[], showCompany = false, inTeam = true) =>
     render(
-      <StageBoard
-        board={b}
-        current={current}
-        buttons={buttons}
-        pending={false}
-        onOpen={() => undefined}
-        onRefresh={() => undefined}
+      <ConvertersTable
+        people={people}
+        companies={{ 1: 'Shakti Supreme' }}
+        showCompany={showCompany}
+        inTeam={inTeam}
       />,
     );
+  const { team } = en.converting;
 
-  it('shows each lead in the column of its stage, the open one marked', () => {
-    const html = view(
-      board([
-        lead(),
-        lead({
-          opportunityId: '01990000-0000-7000-8000-00000000c004',
-          customerName: 'Hari Singh Shekhawat',
-          stageKey: 'quoted',
-          stageName: 'Quoted',
-          stagePosition: 4,
-          quote: {
-            id: ID,
-            quoteNo: 'SS/Q/2030/0001',
-            state: 'sent',
-            validUntil: NOW,
-            grandTotal: '1.00',
-          },
-        }),
-      ]),
-      ID,
-    );
-    expect(html).toContain('Qualified · 1');
-    expect(html).toContain('Quoted · 1');
-    expect(html.indexOf('Qualified · 1')).toBeLessThan(html.indexOf('Quoted · 1'));
-    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
-    expect(html).toContain(en.quotes.state.sent);
+  it('opens a converter by the name, in their company', () => {
+    expect(table([person()])).toContain(`href="/converting?owner=${ID}&amp;company=1"`);
+    expect(table([person()])).not.toContain('Shakti Supreme');
+    expect(table([person()], true)).toContain('Shakti Supreme');
   });
 
-  it('says what a lead needs: not sized, a call due, an order held, or its size', () => {
-    const html = view(
-      board([
-        lead({ nextCall: { kind: 'callback', dueAt: NOW } }),
-        lead({
-          opportunityId: '01990000-0000-7000-8000-00000000c005',
-          customerName: 'Bhanwari Devi Choudhary',
-          sizing: 'current',
-          size: { kind: 'rooftop', hp: null, kwp: 3 },
-          heldOrder: { id: ID, soNo: 'SO/1', heldAt: NOW, grandTotal: '5.00' },
-        }),
-      ]),
-    );
-    expect(html).toContain(en.converting.board.notSized);
-    expect(html).toContain(en.converting.board.callDue);
-    expect(html).toContain(en.converting.board.orderHeld);
-    expect(html).toContain('3 kWp');
+  it('says when nobody is listed because the reader is in no team', () => {
+    expect(table([])).toContain(team.emptyTitle);
+    expect(table([], false, false)).toContain(en.common.notInTeam);
   });
 
-  it('does not ask a dealer lead for a sizing, and tells an empty board how leads arrive', () => {
-    expect(view(board([lead({ segment: 'dealer_wholesale' })]))).not.toContain(
-      en.converting.board.notSized,
-    );
-    expect(view(board([]))).toContain(en.converting.board.empty);
+  it('says who is on time and who is behind, with since when', () => {
+    expect(table([person()])).toContain(team.onTime);
+    const behind = table([person({ late: 2, lateSince: NOW, held: 1, unsized: 3 })]);
+    expect(behind).not.toContain(team.onTime);
+    expect(behind).toContain(team.dueSince);
+    expect(behind).toContain('<time ');
+  });
+
+  it('says Away without a day, and never that a person who is away is on time', () => {
+    const away = table([person({ presence: 'away' })]);
+    expect(away).toContain(`>${team.away}<`);
+    expect(away).not.toContain(team.onTime);
+  });
+
+  it('shows the limit of the leads held only where one is set', () => {
+    expect(table([person()])).not.toContain('role="meter"');
+    expect(table([person({ maxOpen: 40 })])).toContain('12 of 40');
   });
 });
 
@@ -197,5 +120,14 @@ describe('afterSave (a call placed from the screen, once its outcome is saved)',
       dialled: other,
       saved: [call.providerCallId],
     });
+  });
+
+  it('waits for its outcome again once the log is taken back or refused', () => {
+    expect(
+      afterReturn(
+        { dialled: undefined, saved: ['earlier', call.providerCallId] },
+        call.providerCallId,
+      ),
+    ).toEqual({ dialled: undefined, saved: ['earlier'] });
   });
 });

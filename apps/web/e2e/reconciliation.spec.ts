@@ -38,7 +38,7 @@ function state(row: Locator, name: string) {
   return row.getByText(name, { exact: true }).and(row.locator('span'));
 }
 
-/** The order's advance on its Payments tab: a row of the table, or a card on a phone. */
+/** The order's advance in its Payments view: a row of the table, or a card on a phone. */
 function advanceRow(page: Page) {
   return dataGrid(page, 'Payments of this order')
     .locator('tbody tr, li')
@@ -166,7 +166,7 @@ test.describe('as Accounts, Tally work', () => {
     await expect(page.getByRole('group', { name: TO_MATCH })).toBeFocused();
 
     await page.goto(order);
-    await expect(page.getByRole('heading', { level: 1, name: receipt.soNo })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: receipt.dealer })).toBeVisible();
     await expect(state(advanceRow(page), 'Paid')).toBeVisible();
 
     await page.goto(matched);

@@ -165,14 +165,7 @@ export const unholdSurplus = defineCommand({
     );
     const qty = qty3(row?.qty ?? 0);
     // Only the definer may lock the dispatch; what it freed is what was held under that lock.
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { qty },
-        dto: HeldLeftoversAsRead,
-        by: {},
-      });
-    }
+    await assertAsRead(ctx, { seen: input.seen, now: { qty }, dto: HeldLeftoversAsRead, by: {} });
     ctx.audit({
       aggregateType: input.lineId === undefined ? 'dispatch' : 'dispatch_line',
       aggregateId: input.lineId ?? d.id,

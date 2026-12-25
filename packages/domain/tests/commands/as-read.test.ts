@@ -29,6 +29,7 @@ import { createPurchaseOrder, updatePurchaseOrder } from '../../src/commands/pro
 import { lockOrder, orderLines, orderRates } from '../../src/commands/procurement/po-shared';
 import { getPurchaseOrder } from '../../src/queries/procurement/order-queries';
 import { allowTestCommand } from '../../src/testing';
+import { asShown } from '../as-shown';
 import { toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
@@ -380,13 +381,10 @@ describe('a line changed alone, as a price of a list is', () => {
     });
   });
 
-  const price = (by: Principal, amount: string, itemId = f.cable) =>
-    executeCommand(by, {}, setPrice, {
-      priceListId: list,
-      itemId,
-      price: amount,
-      reason: 'As read test',
-    });
+  const price = async (by: Principal, amount: string, itemId = f.cable) => {
+    const input = { priceListId: list, itemId, price: amount, reason: 'As read test' };
+    return executeCommand(by, {}, setPrice, await asShown(by, setPrice, input));
+  };
   const approve = (seen: unknown) =>
     executeCommand(maker, {}, approvePrices, {
       priceListId: list,

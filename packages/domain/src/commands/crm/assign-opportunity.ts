@@ -116,7 +116,7 @@ export const assignOpportunity = defineCommand({
       teamId: assignee.teamId,
       lockedUntil,
     });
-    await closeRoutedWork(ctx, row);
+    await closeRoutedWork(ctx, row, { permission: 'crm.lead.assign', minScope: 'own' });
     const handover = await handOverCustomer(ctx.tx, row.id, row.ownerId);
     if (handover.status === 'moved' && handover.relationshipId !== null) {
       ctx.audit({

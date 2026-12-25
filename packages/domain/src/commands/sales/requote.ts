@@ -1,4 +1,4 @@
-import { CreateQuoteInput, newId, QuoteDto, RequoteInput } from '@shakti/contracts';
+import { newId, QuoteDraftInput, QuoteDto, RequoteInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { asc, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
@@ -45,7 +45,7 @@ export const requoteQuote = defineCommand({
       .orderBy(asc(l.position));
     const built = await buildQuote(
       ctx,
-      CreateQuoteInput.parse({
+      QuoteDraftInput.parse({
         entityId: old.entityId,
         opportunityId: old.opportunityId,
         scheme: old.scheme,

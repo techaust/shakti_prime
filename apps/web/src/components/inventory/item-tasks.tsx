@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { HoldChange } from './hold-change-dialog';
+import { HoldsTable } from './holds-table';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import type { BinStock } from './stock-dialogs';
 
@@ -231,61 +232,18 @@ export function ItemMore({
   return <TaskMenu label={label} lines={[...lines, ...links]} />;
 }
 
-/**
- * What a person may do with one hold: Extend stands on the row once the hold is about to end, and
- * is otherwise in the row's menu, with moving it to another hub and letting it go.
- */
-export function HoldActions({
-  hold,
-  who,
-  rights,
-}: {
-  hold: ItemHoldDto;
-  /** Whom it is held for, for the buttons' names. */
-  who: string;
-  rights: ItemRights;
-}) {
-  const t = useTranslations('inventory.itemPage');
+/** The stock held for orders, whose changes open the page's own forms. */
+export function ItemHoldsTable(
+  props: Omit<ComponentProps<typeof HoldsTable<ItemHoldDto>>, 'onAsk' | 'place'>,
+) {
   const open = use(OpenTask);
-  const button = useRef<HTMLButtonElement>(null);
-  const extends_ = rights.extend !== null && !hold.extended;
-  const now = extends_ && hold.endsSoon;
-  const lines: Line[] = [];
-  if (extends_ && !now) {
-    lines.push({
-      id: 'extend',
-      label: t('extendHold'),
-      task: { kind: 'hold', change: 'extend', hold },
-    });
-  }
-  if (rights.adjust) {
-    lines.push(
-      { id: 'move', label: t('moveHold'), task: { kind: 'hold', change: 'move', hold } },
-      {
-        id: 'release',
-        label: t('releaseHold'),
-        serious: true,
-        task: { kind: 'hold', change: 'release', hold },
-      },
-    );
-  }
   return (
-    <span className="inline-flex items-center gap-2">
-      {now ? (
-        <Button
-          ref={button}
-          size="sm"
-          variant="secondary"
-          aria-label={t('extendFor', { who })}
-          onClick={() => {
-            open({ kind: 'hold', change: 'extend', hold }, () => [button.current]);
-          }}
-        >
-          {t('extend')}
-        </Button>
-      ) : null}
-      <TaskMenu label={t('holdMore', { who })} lines={lines} />
-    </span>
+    <HoldsTable
+      {...props}
+      onAsk={(change, hold, button) => {
+        open({ kind: 'hold', change, hold }, () => [button()]);
+      }}
+    />
   );
 }
 

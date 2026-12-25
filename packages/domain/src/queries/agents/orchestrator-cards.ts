@@ -12,11 +12,13 @@ import { z } from 'zod';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { assessVisit, visitPeople } from '../../commands/projects/schedule-shared';
 import { stepClock } from '../../projects/sla';
+import { customersOf } from '../projects/list-projects';
 
 // What the Agent Inbox shows of an Orchestrator suggestion about a project (AG2, the run file's
-// point 13), read under the viewer's own grants and policies: the project's number, the step, the
-// days an alert's step is late, the owner, the missing documents of a request and the trip to a
-// visit. A viewer who does not read the project sees none of it. No customer field, no amount.
+// point 13), read under the viewer's own grants and policies: the project's number and its
+// customer (as the projects list names them), the step, the days an alert's step is late, the owner, the missing documents of a request and the trip to a
+// visit. A viewer who does not read the project sees none of it. No number or address
+// of the customer, no amount.
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -83,6 +85,10 @@ export async function projectCardFacts(
             .where(inArray(who.id, owners))
         ).map((r) => [r.id, r.name] as const),
   );
+  const customers = await customersOf(
+    ctx,
+    projects.map((r) => r.id),
+  );
   const scheduler = hasGrant(ctx.principal.permissions, 'projects.schedule.write', 'entity');
 
   for (const source of sources) {
@@ -122,6 +128,7 @@ export async function projectCardFacts(
     facts.set(source.itemId, {
       projectId: project.id,
       projectNo: project.projectNo,
+      customerName: customers.get(project.id)?.accountName ?? null,
       stepKey: step?.key ?? stepKey,
       stepTitle: step?.title ?? null,
       daysLate,

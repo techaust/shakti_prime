@@ -105,30 +105,24 @@ export const CreditSubsidyInput = z
   .strict();
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 
-/**
- * What the portal and bill details said when their form was opened: the save is refused when any of
- * them is another by now (`subsidy_details_changed`).
- */
-export const SubsidyDetailsShown = z
-  .object({
-    portalApplicationNo: ReferenceSchema(40).nullable(),
-    consumerNo: ReferenceSchema(30).nullable(),
-    discom: z.string().nullable(),
-    sanctionedLoadKw: z.string().nullable(),
-    loadEnhancementRequired: z.boolean(),
-    registeredOn: z.iso.date().nullable(),
-    feasibilityApprovedOn: z.iso.date().nullable(),
-    netMeterInstalledOn: z.iso.date().nullable(),
-    inspectedOn: z.iso.date().nullable(),
-  })
-  .strict();
-export type SubsidyDetailsShown = z.infer<typeof SubsidyDetailsShown>;
+/** What the form of the portal and bill details opened with: every field it saves. */
+export const SubsidyDetailsAsRead = z.object({
+  portalApplicationNo: ReferenceSchema(40).nullable(),
+  consumerNo: ReferenceSchema(30).nullable(),
+  discom: z.string().nullable(),
+  sanctionedLoadKw: z.string().nullable(),
+  loadEnhancementRequired: z.boolean(),
+  registeredOn: z.iso.date().nullable(),
+  feasibilityApprovedOn: z.iso.date().nullable(),
+  netMeterInstalledOn: z.iso.date().nullable(),
+  inspectedOn: z.iso.date().nullable(),
+});
+export type SubsidyDetailsAsRead = z.infer<typeof SubsidyDetailsAsRead>;
 
 /**
  * `projects.subsidy.application.update`: what the portal, the bill and the DISCOM say, as typed
  * by hand; every field is written as given (null clears it). The load increase is decided at the
- * survey; the sanctioned load cannot change once feasibility is approved. `shown` is what the form
- * was opened on, so what another person saved meanwhile is never put back.
+ * survey; the sanctioned load cannot change once feasibility is approved.
  */
 export const UpdateSubsidyApplicationInput = z
   .object({
@@ -143,7 +137,7 @@ export const UpdateSubsidyApplicationInput = z
     feasibilityApprovedOn: z.iso.date().nullable(),
     netMeterInstalledOn: z.iso.date().nullable(),
     inspectedOn: z.iso.date().nullable(),
-    shown: SubsidyDetailsShown,
+    seen: SubsidyDetailsAsRead.strict(),
   })
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
@@ -173,7 +167,7 @@ export const ApproveSubsidyGateInput = z
     gateId: IdSchema,
     answeredOn: z.iso.date().optional(),
     sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
-    seen: SubsidyGateAsRead.strict().optional(),
+    seen: SubsidyGateAsRead.strict(),
   })
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;

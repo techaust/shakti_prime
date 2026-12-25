@@ -7,6 +7,8 @@ import { ConfirmDialog } from './confirm-dialog';
 export interface LeaveWords {
   title: string;
   body: string;
+  /** The button that keeps the person here, where "Keep editing" is not what it does. */
+  stay?: string;
 }
 
 /**
@@ -35,7 +37,7 @@ export function LeaveQuestion({
     <ConfirmDialog
       title={words?.title ?? t('title')}
       submitLabel={t('leave')}
-      cancelLabel={t('keep')}
+      cancelLabel={words?.stay ?? t('keep')}
       closeLabel={common('close')}
       danger
       returnFocusTo={() => [

@@ -2,7 +2,7 @@ import type { ProjectBoardCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { projectsHref, visibleViews, type ProjectView } from '../../screens/project-list';
 
 /** The views whose count is of things to do, for whoever does them. */

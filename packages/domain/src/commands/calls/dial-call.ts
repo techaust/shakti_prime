@@ -150,7 +150,7 @@ export const dialCall = defineCommand({
     requireEntity(ctx, input.entityId);
     const { seen, ...called } = input;
     const facts = await dialFacts(ctx, called);
-    if (seen !== undefined) await assertNumberAsRead(ctx, seen, facts);
+    await assertNumberAsRead(ctx, seen, facts);
     const plan = planDial(facts, ctx.now, recordedDndState(facts, ctx.now));
     if (!plan.decision.allowed) {
       throw new DomainError('conflict', 'the dial breaks a calling rule', {
