@@ -5,9 +5,9 @@
 | Branch | `feat/vs-customers` on GitHub, which the lead makes; from `feat/vs-leads` or, once part 1 has merged, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high; the fix round on seat 13 (lane 1120), Opus 5.6 at high |
-| State | reviewed by seats 14 and 5 and mended on 25-12-2026; it stands on `feat/vs-leads` at `33582219d`, which holds `main` to #491; two migrations, 0479 and 0480, and no package |
-| Next step | the join: `origin/join/two` in, its last migration before these two, `erasureWaits` on the customer's page with its test, the checks again; it needs 54332 and 54335 empty |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high; the fix round on seat 13 (lane 1120), Opus 5.6 at high; the join and what came after it on seat 8 (lanes 1193 and 1206), Opus 5.6 at high |
+| State | in `join/two` since `70b6ff19d`; what came after it is on this branch to `2affa0f6c`, with `join/two` at `cf86c7920` in it; the journeys wait for an empty 54331 |
+| Next step | the end of the report, "Where it stands" |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -543,6 +543,79 @@ Seats 11 to 15 stand still at their account's limit, and nothing of lane 1188 ha
 ### 25-12-2026, 20:54, the lead: joined
 
 The branch as it stood at 20:33 is in `join/two` (`70b6ff19d`), so that the last area is not held up by a limit. Returns had come in meanwhile: a claim starts from `raise-claim-dialog` now. The suites and journeys run on GitHub there. What your own runs still show goes onto this branch, after one merge of `origin/join/two`: `report: vs-customers after the join`. Points 1 to 3 of `fix/fu-chat-readers` wait for its reviews. Then the commas' mends.
+
+### 25-12-2026, seat 8 (lanes 1193 and 1206): the join, and after it
+
+Opus 5.6 at high, in the cloud. No skill was loaded for the join. `join/two` came in four times: `15870660c` (`bed1f27f3`), `db1e845a3` (`241cf5805`), `bf8718e35` (`c86718c39`) and `7fd6364d9` (`cf86c7920`, taken because four files both had mended clashed and the frame of every page had changed). The lead joined the branch as it stood at `f9a695730`; what came after it is under "After the join".
+
+**The four failures of `vs-leads`** were all mended in `join/two` already, so nothing was pushed for them:
+1. `home-day.test.ts` (chats waiting): the test was wrong, the list begins with the longest wait; `bed1f27f3`.
+2. `order-views.test.ts`: its search words stood in other customers' rows too; `b8442f5e3`.
+3. `reader-parity.test.ts`: `loadCustomerHolder` was not named; `bed1f27f3`.
+4. `several-company-reads`: the same query was not named there; `bed1f27f3`.
+
+**The lead's points**
+| Point | What was done |
+|---|---|
+| 1, one merge | done, and three more as above |
+| 2, migrations | behind the last one, journal times too; in `join/two` they are 0524 and 0525. `db:generate` finds nothing. None of their four functions (`app.phone_on_dnd`, `app.pair_needs_other_company`, `app.dial_facts`, `app.hold_customer`) is redefined by what came between, and none asks who is on the staff |
+| 3, `erasureWaits` | in the header of a customer's page, as a notice above its views, with its tests (`shared-erasure.test.ts`, `account-page.test.tsx`) |
+| 3, the chats | the part *WhatsApp* is drawn for everybody and decides by itself. That much of `fu-chat-readers`' points 1 to 3 stands; the rest waits for its reviews and nothing more is built |
+| 4 | `form-error.tsx`, `papers.ts` and `failure.tsx` in one copy; the as-read lines moved to ASKS; no limit raised |
+
+**What the forms send now** (as-read): the customer, a person, a place and the price tier send what their form showed (`seen`), and a colleague's change is said before it is written over. For a new place, and for the field app, `seen` of a place stays optional. A person added is a thing of its own (SAFE).
+
+**The place boxes (the commas' review, finding 9):** a place with one of latitude and longitude filled is not sent; the empty box says "Fill in both, or leave both empty." and takes the focus. The test was seen red with the check taken out (`customer-dialogs.test.tsx`, "asks for a place with a point, and for both of its numbers").
+
+**The unit test of Calling that failed once** ("opens a lead on its first answer"): a race of the test, not a fault. The page reads again what it missed half a second after it opens; on a slow machine that moment fell inside the test. Made to happen by a wait of 0.7 s, then mended with the clock held (`1764206aa`).
+
+**After the join** (each commit can be taken singly)
+| Commit | What |
+|---|---|
+| `51dab6943` | every page with a button is about 0.4 kB lighter: the way to sign-in no longer brings the list of our screens; the sign-in screen judges the address again, as before. The screen-pop's number comes beside New lead |
+| `e816a8840` | `/targets` under its limit; `leaveIfSignedOut()` has a file of its own; a customer's page sends only the words of a claim that it shows (`warranty.begin`) |
+| `a3eba65c8` | a privacy case: why a press was not saved comes when it is needed |
+| `6eb98b190` | **a fault of the join of the frame:** `[data-action-bar]` has its look in `globals.css` now, and New lead's own bar of buttons no longer reached the right edge of a phone |
+| `15c69dbde` | `/leads/board` 193.7 to 192.6 (limit 193) |
+| `2affa0f6c` | `/leads/new` and `/leads/walk-in` 188.3 to 187.4 (limit 188) |
+
+**The lead's hand-made part of `70b6ff19d`** holds what this slice meant: the messages are the right side for every key, the claim's dialog and address are right, the lists of `page-actions.test.ts` are empty as they should be, the migrations are untouched. The one thing left over was the whole `warranty` group of words on a customer's page.
+
+**For the lead**
+- The voice screen's own bar (`components/voice/live-talk.tsx`) carries the mark `data-action-bar` too and so gets the frame's look on a phone (16 px at its sides). Not touched.
+- `pnpm lint` runs out of memory at its first part, `apps/web/src`, on this tree (6 GB). I ran it in eight parts, `apps/web/src/components` by itself. The script needs that split.
+- After `fu-chat-readers` some roles lose the day of the last message in the customers' list (`lastContactsOf()`); it would come from `app.whatsapp_customer_facts()`. Named, not built.
+- `fu-lead-asker`'s lines have their places kept.
+- For `checks-ok`: `apps/web/js-budget.json` (a line of its own for a pair's page, 198; no limit raised).
+
+#### Where it stands
+**Done and pushed:** everything above, to `2affa0f6c`.
+
+**Pages over their limit** on the build of `2affa0f6c` (limits as `cf86c7920` set them); none is this slice's:
+| Page | kB | Limit |
+|---|---|---|
+| `/calling` | 198.1 | 196 |
+| `/admin/agents/runs` | 183.4 | 183 |
+| `/inbox` | 193.2 | 193 |
+| `/admin/privacy/[id]` | 189.1 | 189 |
+| `/inventory/returns` | 184.1 | 184 |
+| `/converting` | 200.0, a hair over | 200 |
+
+**Checks**
+| Check | On | Result |
+|---|---|---|
+| typecheck, every workspace | `7fd6364d9`; `web` again on `2affa0f6c` | exit 0 |
+| lint | `f9a695730`, the whole repository in parts (four errors in domain tests, mended); after it `packages/domain/tests` and the folders of `web` that changed, on `7fd6364d9` | exit 0. Not yet linted: the three files of the last two commits |
+| unit tests | `7fd6364d9` | domain 4,945, contracts 408, db 259, ui 313, tokens 218, voice-agent 72, voice 51, tally-connector 151 (1 skipped), copy-lint 20 passed; web 6,672 passed, 1 skipped, **1 failed**: `palette.test.ts`, "integration health", mended in `join/two` by `857ad6aef`. After it, the folders the last commits touch: 269 passed |
+| build | `2affa0f6c` | exit 0 |
+| `js-budget` | `2affa0f6c` | the six pages above |
+| `db:generate`, `db:docs` | `bf8718e35` | nothing to make |
+| `format:check`, `copy-lint` | `f9a695730` | exit 0 |
+| `check-doc-links.py` | `f9a695730` | four links of other run files |
+
+**Not run:** the journeys (they need 54331 empty), the security suite (GitHub runs it on `join/two`), the Linux pictures, the secret scan.
+
+**Next step:** the other pages' weight, then `e2e:seed` and the journeys of customers, leads, walk-in, duplicates, lead-forms, documents, document-collection, no-signal and team-lead-across in the three projects, the phone's bar of New lead looked at in a picture; `report: vs-customers after the join`.
 
 ## Review
 
