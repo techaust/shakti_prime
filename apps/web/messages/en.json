@@ -18023,9 +18023,9 @@
             "period": "Your details are removed 24 months after we last heard from you"
           },
           "stop": {
-            "what": "Your request to stop our WhatsApp messages",
+            "what": "Your wish to get no WhatsApp messages",
             "period": "Until you ask for messages again",
-            "note": "If your details are erased, we remember the request by a mark made from your phone number. Nobody can read the number from it."
+            "note": "If your details are erased, we remember your wish by a mark made from your phone number. Nobody can read the number from it."
           },
           "audit": {
             "what": "The record of who changed what, and when",
