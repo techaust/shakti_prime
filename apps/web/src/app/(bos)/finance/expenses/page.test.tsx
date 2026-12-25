@@ -73,7 +73,6 @@ const ROW: ExpenseApprovalRowDto = {
   categories: ['food', 'fuel'],
   overLimitLines: 0,
   withinLimits: false,
-  goesTo: ['Meena Joshi'],
   mine: false,
 };
 const claims = async (query: Record<string, string> = {}) =>
@@ -192,6 +191,7 @@ const CLAIM: ExpenseApprovalClaimDto = {
   id,
   entityId: 1,
   person: 'Vikram Yadav',
+  goesTo: ['Meena Joshi'],
   state: 'submitted',
   total: '310.00',
   submittedAt: '2026-12-22T05:00:00.000Z',

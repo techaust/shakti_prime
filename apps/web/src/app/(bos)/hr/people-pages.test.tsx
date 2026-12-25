@@ -6,6 +6,7 @@ import {
   type LeaveScreenDto,
   type LeaveToDecideDto,
   type PermissionGrant,
+  VisitsInTheWayDto,
 } from '@shakti/contracts';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageMarkup } from '../../../screens/render-page';

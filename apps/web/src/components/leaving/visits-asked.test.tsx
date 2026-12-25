@@ -110,7 +110,7 @@ describe('approving leave with visits in its days', () => {
     await ask();
     // Nothing is read for a question nobody asked.
     expect(hr.readLeaveVisits).not.toHaveBeenCalled();
-    await click(button('Approve the leave of Ravi'));
+    await click(button('Approve'));
     await says('3 visits are booked on these days.');
     expect(text()).toContain('Kamla Devi, Sikar: Mon 21-12-2026 at 10:00');
     expect(text()).toContain('Gita Bai: Tue 22-12-2026 at 10:00 (not confirmed yet)');
@@ -132,7 +132,7 @@ describe('approving leave with visits in its days', () => {
       .mockResolvedValueOnce(others('visits_in_the_leave', ONE))
       .mockResolvedValueOnce(ok({}));
     await ask(true);
-    await click(button('Approve the leave of Ravi'));
+    await click(button('Approve'));
     await says('Approve 2 days of leave for Ravi?');
     expect(text()).not.toContain('booked on these days');
     await click(button('Approve the leave', question()));
@@ -153,7 +153,7 @@ describe('approving leave with visits in its days', () => {
   it('says that the visits could not be read, and never that there are none', async () => {
     hr.readLeaveVisits.mockResolvedValue({ ok: false, error: 'internal' });
     await ask();
-    await click(button('Approve the leave of Ravi'));
+    await click(button('Approve'));
     await says('The visits in their name could not be read.');
   });
 });

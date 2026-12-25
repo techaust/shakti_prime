@@ -693,6 +693,7 @@ describe('My work, Claims', () => {
             : null,
         reimbursedAt: null,
         mine: true,
+        goesTo: ['Meena Joshi'],
         can: { managerApprove: false, accountsApprove: false, reject: false },
         lines,
       }),

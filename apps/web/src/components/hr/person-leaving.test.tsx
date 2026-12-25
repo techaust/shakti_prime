@@ -160,7 +160,11 @@ describe('the acts on a last day', () => {
     await typeDay('20-01-2027');
     await click(button('Change last day', question()));
     await settled();
-    expect(actions.deactivateEmployee.mock.calls[0]?.[0]).toEqual({ id: ID, leftOn: '2027-01-20' });
+    expect(actions.deactivateEmployee.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      leftOn: '2027-01-20',
+      seen: { visits: [], others: 0 },
+    });
   });
 
   it('takes a last day back with one press, and the keyboard is on the name', async () => {
