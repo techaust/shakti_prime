@@ -118,3 +118,9 @@ On e07396226 and, for what changed after it, on 3c5eae298, in the cloud VM of se
 It stands joined there since 12:16 India time, with the projects' and the settings' newer words (`submittedAt` beside the day and the load of an approval; the papers' `requirementKeys` before the customer's are picked out; `lastDay` in the commission). Take in `origin/join/two` in place of its own branch: it holds `feat/vs-areas` as it goes to `main`, purchasing, and both parts. One line more is this slice's: `crm.commission_rule.set`, whose form does not send `seen` yet (WAITS, `fix/fu-seen-areas`). What the settings already send under `opened` or `shown` counts as `seen` in the list and needs no second name.
 
 ## Review
+
+Draft, seat 17 (lane 1108), from the reading alone; the trials, the broken rules and the browser follow and may change every line.
+
+- To try in the browser: Set a price sends the page's live facts as read, where every other form of the slice keeps those it was opened with (`apps/web/src/components/pricing/set-price.tsx`).
+- To try in the browser: on the typed list a second Enter that lands just after the refusal saves over the colleague's price (`apps/web/src/components/pricing/price-box.tsx`).
+- Read and found sound so far: the twelve commands, their locks and their order, who is named, the lists of `as-read-list.test.ts`, the callers that are no page.
