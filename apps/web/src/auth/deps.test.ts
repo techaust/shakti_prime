@@ -34,7 +34,7 @@ const GOOD: NodeJS.ProcessEnv = {
   BOS_HOSTING: 'amplify',
   BOS_ENVIRONMENT: 'production',
   BETTER_AUTH_SECRET: 'a private value of forty characters okay',
-  BETTER_AUTH_URL: 'https://bos.example.in',
+  BETTER_AUTH_URL: 'https://shaktiprime.com',
   TURNSTILE_SITE_KEY: '0x4AAAAAAAsitekeyvalue',
   TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecretkeyvalue',
   UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
@@ -44,6 +44,11 @@ const GOOD: NodeJS.ProcessEnv = {
   SENTRY_DSN: DSN,
   ...BACKUP,
   ...MOBILE_KEYS,
+  DATABASE_URL: 'postgres://app_user:value@db.example.in:6543/postgres',
+  DATABASE_URL_AUTH: 'postgres://auth_service:value@db.example.in:6543/postgres',
+  DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----',
+  FILES_BUCKET: 'shakti-prime-production-files',
+  FILES_KMS_KEY_ID: 'alias/shakti-prime-production-files',
   DATABASE_URL_OUTBOX: 'postgres://outbox_publisher:value@db.example.in:6543/postgres',
   QSTASH_TOKEN: 'qstash-value',
   QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-value',
@@ -107,7 +112,6 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     ['the example-file secret', { BETTER_AUTH_SECRET: 'local-only-secret-change-me-0123456789' }],
     ['the CI secret', { BETTER_AUTH_SECRET: 'ci-only-secret-0123456789abcdef' }],
     ['a short secret', { BETTER_AUTH_SECRET: 'short' }],
-    ['a plain http address', { BETTER_AUTH_URL: 'http://bos.example.in' }],
     ['the always-pass Turnstile site key', { TURNSTILE_SITE_KEY: '1x00000000000000000000AA' }],
     [
       'the always-fail Turnstile secret',
@@ -202,9 +206,55 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     expect(productionConfigProblems({ ...GOOD, FIELD_MIN_APP_VERSION: '' })).toEqual([]);
   });
 
-  it('starts without any file storage or key settings', () => {
-    const none = { FILES_BUCKET: '', FILES_KMS_KEY_ID: '', AWS_ACCESS_KEY_ID: '' };
+  it('starts with no login for reports or webhooks and no live calls: each has a way without it', () => {
+    const none = { DATABASE_URL_READER: '', DATABASE_URL_WEBHOOKS: '', SUPABASE_URL: '' };
     expect(productionConfigProblems({ ...GOOD, ...none })).toEqual([]);
+  });
+
+  it('refuses every address but the one site, however it is written', () => {
+    for (const BETTER_AUTH_URL of [
+      'https://localhost',
+      'https://localhost:3000',
+      `https://${['preview', 'shaktiprime.com'].join('.')}`,
+      'https://www.shaktiprime.com',
+      'https://shaktiprime.com.example.in',
+      'https://shaktiprime.com:8443',
+      'https://shaktiprime.com/home',
+      'http://shaktiprime.com',
+      ' https://shaktiprime.com',
+      'shaktiprime.com',
+    ]) {
+      expect(productionConfigProblems({ ...GOOD, BETTER_AUTH_URL })).toEqual([
+        'BETTER_AUTH_URL must be https://shaktiprime.com: there is no other hosted site',
+      ]);
+    }
+  });
+
+  it('refuses every test key Cloudflare publishes, with blanks around it too', () => {
+    const zeros = (n: number) => '0'.repeat(n);
+    for (const TURNSTILE_SITE_KEY of ['1x~AA', '2x~AB', '1x~BB', '2x~BB', '3x~FF', ' 3x~FF ']) {
+      expect(
+        productionConfigProblems({
+          ...GOOD,
+          TURNSTILE_SITE_KEY: TURNSTILE_SITE_KEY.replace('~', zeros(20)),
+        }),
+      ).toEqual(['TURNSTILE_SITE_KEY is a Cloudflare test key, which turns the bot check off']);
+    }
+    for (const first of ['1', '2', '3']) {
+      const TURNSTILE_SECRET_KEY = `${first}x${zeros(31)}AA`;
+      expect(productionConfigProblems({ ...GOOD, TURNSTILE_SECRET_KEY })).toHaveLength(1);
+    }
+  });
+
+  it('refuses a published secret with a blank after it, and blanks in place of a secret', () => {
+    for (const secret of ['local-only-secret-change-me-0123456789 ', ` ${'a'.repeat(31)} `]) {
+      expect(productionConfigProblems({ ...GOOD, BETTER_AUTH_SECRET: secret })).toEqual([
+        'BETTER_AUTH_SECRET must be a private value of at least 32 characters',
+      ]);
+    }
+    expect(productionConfigProblems({ ...GOOD, BETTER_AUTH_SECRET: ' '.repeat(40) })).toEqual([
+      'missing BETTER_AUTH_SECRET',
+    ]);
   });
 });
 
@@ -234,15 +284,20 @@ describe('productionConfigProblems for production (G1)', () => {
     'UPSTASH_REDIS_REST_URL',
     'UPSTASH_REDIS_REST_TOKEN',
     'MAILER',
+    'DATABASE_URL',
+    'DATABASE_URL_AUTH',
     'DATABASE_URL_OUTBOX',
+    'DATABASE_CA_CERT',
+    'FILES_BUCKET',
+    'FILES_KMS_KEY_ID',
     'QSTASH_TOKEN',
     'QSTASH_CURRENT_SIGNING_KEY',
     'QSTASH_NEXT_SIGNING_KEY',
     'SES_FROM',
     'SENTRY_DSN',
     'BACKUP_BUCKET',
-  ])('refuses to start without %s, and names it', (name) => {
-    for (const value of [undefined, '']) {
+  ])('refuses to start without %s, with blanks and with one letter, and names it', (name) => {
+    for (const value of [undefined, '', '   ', 'x']) {
       const problems = productionConfigProblems({ ...PRODUCTION, [name]: value });
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain(name);
@@ -368,7 +423,7 @@ describe('hostedRuntime', () => {
     expect(hostedRuntime(env)).toBe(true);
     expect(productionConfigProblems(env)).toEqual([
       'BOS_ENVIRONMENT must be production: there is no other hosted one',
-      'BETTER_AUTH_URL must use https',
+      'BETTER_AUTH_URL must be https://shaktiprime.com: there is no other hosted site',
     ]);
     expect(productionConfigProblems({ ...env, BETTER_AUTH_URL: GOOD.BETTER_AUTH_URL })).toEqual([
       'BOS_ENVIRONMENT must be production: there is no other hosted one',

@@ -88,6 +88,9 @@ describe('register', () => {
     TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecretkeyvalue',
     UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
     UPSTASH_REDIS_REST_TOKEN: 'upstash-private-value',
+    DATABASE_URL: 'postgres://app_user:private@db.example.in:6543/postgres',
+    DATABASE_URL_AUTH: 'postgres://auth_service:private@db.example.in:6543/postgres',
+    DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----',
     DATABASE_URL_OUTBOX: 'postgres://outbox_publisher:private@db.example.in:6543/postgres',
     QSTASH_TOKEN: 'qstash-private-value',
     QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-private-value',
@@ -107,8 +110,10 @@ describe('register', () => {
     vi.stubEnv('BOS_HOSTING', 'amplify');
     vi.stubEnv('BOS_ENVIRONMENT', 'production');
     vi.stubEnv('BOS_SECRETS_ARN', ARN);
-    vi.stubEnv('BETTER_AUTH_URL', 'https://bos.example.in');
+    vi.stubEnv('BETTER_AUTH_URL', 'https://shaktiprime.com');
     vi.stubEnv('TURNSTILE_SITE_KEY', '0x4AAAAAAAsitekeyvalue');
+    vi.stubEnv('FILES_BUCKET', 'shakti-prime-production-files');
+    vi.stubEnv('FILES_KMS_KEY_ID', 'alias/shakti-prime-production-files');
     vi.stubEnv('MAILER', 'ses');
     vi.stubEnv('SES_FROM', 'no-reply@shakti.example.in');
     vi.stubEnv('SENTRY_DSN', 'https://publickey@o4501.ingest.us.sentry.io/4502');
@@ -127,7 +132,7 @@ describe('register', () => {
     await expect(register()).resolves.toBeUndefined();
     expect(readSecretsManager).toHaveBeenCalledWith(ARN, expect.any(AbortSignal));
     expect(process.env.QSTASH_TOKEN).toBe(SECRET.QSTASH_TOKEN);
-    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 11 }]]);
+    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 14 }]]);
     const written = JSON.stringify(log.mock.calls);
     for (const value of Object.values(SECRET)) expect(written).not.toContain(value);
   });
