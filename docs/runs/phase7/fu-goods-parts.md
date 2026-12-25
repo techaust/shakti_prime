@@ -19,7 +19,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 ### 25-12-2026, on the lead's VM
 
-**Where it stands: not done, a fresh database is needed.** `join/two` (`b80598ef2`) is taken in as `0de14c430`, and all that needs no database is green on it. The database on 54333 holds this lane's migrations under their old numbers, which `join/two`'s own now have. Then, in this order, all through `bash tools/integration/heavy.sh`:
+**Where it stands:** `join/two` (`b80598ef2`) is taken in as `0de14c430`; step 1 is done on a new database, step 2 runs. In this order, all through `bash tools/integration/heavy.sh`:
 1. `pnpm db:migrate`, `pnpm db:docs`, `pnpm --filter @shakti/domain machines:docs` (commit what they change; `docs/data` is `join/two`'s until then), `pnpm --filter @shakti/db exec vitest run`.
 2. `pnpm --filter @shakti/db test:security`, the same for `@shakti/domain` and `web`: one by one, since turbo stops at the first red.
 3. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed` once, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`.
@@ -60,6 +60,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 | typecheck of all eleven workspaces; copy-lint; format:check | passed |
 | units: contracts, domain | 408; 4,958 passed |
 | units of web | 6,704 passed, 2 failed, neither this branch's: `ask-start.test.ts` wants `leadsByStage` among the four questions Ask offers (test and code are `join/two`'s own); `doors.test.ts` ran over its 5 s once and passes alone |
+| migrated from empty; units of db; `db:docs`, `machines:docs` (at `f1d37258a`) | passed; 259 passed; `docs/data` committed, `docs/state-machines` unchanged |
 | lint, 27 folders and files, one at a time | clean |
 | build; js-budget | passed; 201 pages, all within |
 
