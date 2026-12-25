@@ -186,6 +186,7 @@ async function planOrder(
       loanGate: m.loanGate,
       state: m.state,
       dueOn: m.dueOn,
+      invoicedOn: null,
       waivedAt: null,
       waivedByName: null,
       waiveReason: null,

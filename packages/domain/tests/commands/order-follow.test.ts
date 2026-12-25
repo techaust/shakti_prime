@@ -113,7 +113,7 @@ describe('a payment before dispatch', () => {
         select payload_json as payload from outbox_events
          where type = 'inventory.dispatch.readied' and aggregate_id = ${d}`,
     );
-    expect(told.map((e) => e.payload)).toEqual([{ dispatchId: d, salesOrderId: o.id }]);
+    expect(told.map((e) => e.payload)).toEqual([{ v: 1, dispatchId: d, salesOrderId: o.id }]);
     await follow(o);
     expect(await asked(farmer, o)).toEqual({ owed: '20000.00', reminders: ['20000.00'] });
     await press(w.manager, cancelDispatch, {
@@ -243,7 +243,12 @@ describe('the platform alone follows an order', () => {
     const waiting = await draft(w, '20000.00');
     expect(await follow(waiting)).toEqual({ fellDue: 0, state: null });
     const gone = await confirmed(w, '20000.00', { steps: HALVES });
-    await press(w.gm, cancelSalesOrder, { entityId: E, orderId: gone.id, reason: 'Not needed' });
+    await press(w.gm, cancelSalesOrder, {
+      entityId: E,
+      orderId: gone.id,
+      reason: 'Not needed',
+      seen: { state: 'confirmed' },
+    });
     expect(await follow(gone)).toEqual({ fellDue: 0, state: null });
   });
 

@@ -74,7 +74,12 @@ async function line(order: LifeOrder): Promise<MoneyToGiveBackRowDto | undefined
 }
 
 async function cancel(order: LifeOrder): Promise<void> {
-  await press(w.gm, cancelSalesOrder, { entityId: E, orderId: order.id, reason: 'Not needed' });
+  await press(w.gm, cancelSalesOrder, {
+    entityId: E,
+    orderId: order.id,
+    reason: 'Not needed',
+    seen: { state: 'confirmed' },
+  });
   await press(workers(), settleCancelledOrder, { entityId: E, orderId: order.id });
 }
 
@@ -517,7 +522,7 @@ describe('two at once', () => {
       const cancelling = [
         w.gm,
         cancelSalesOrder,
-        { entityId: E, orderId: o.id, reason: 'At once' },
+        { entityId: E, orderId: o.id, reason: 'At once', seen: { state: 'confirmed' } },
       ] as const;
       const paying = [workers(), reconcileVouchers, { entityId: E }] as const;
       const [one, two] = cancelFirst ? [cancelling, paying] : [paying, cancelling];
