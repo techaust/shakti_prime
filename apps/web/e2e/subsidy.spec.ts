@@ -158,7 +158,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await page.getByLabel('What did they say?').fill(J.returnReason);
     await expect(missing).toBeHidden();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-answer-returned');
+    await snap(page, 'project-answer-returned', { mask: [page.getByText(/handed in on/)] });
     await save.click();
     await expect(page.getByText('It is recorded that the papers came back.')).toBeVisible();
     await opened(page);
@@ -211,7 +211,9 @@ test.describe('as the General Manager again, the approval', () => {
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
     await noticeGone(page);
-    await snap(page, 'project-answer', { mask: [page.getByLabel('Approved on')] });
+    await snap(page, 'project-answer', {
+      mask: [page.getByLabel('Approved on'), page.getByText(/handed in on/)],
+    });
 
     // Leaving with something typed asks first.
     await page.getByLabel('Approved on').fill(dayInIndia(-1));
