@@ -50,7 +50,7 @@ export async function readItemDetail(tx: Tx, itemId: string): Promise<ItemDetail
 }
 
 /** `12.50` → `12.5`, `600.00` → `600`: the curve reads as it was typed. */
-export function trimZeros(value: string): string {
+function trimZeros(value: string): string {
   return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
 }
 

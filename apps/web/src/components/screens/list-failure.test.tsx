@@ -1,16 +1,17 @@
+import type { PriceListDto } from '@shakti/contracts';
 import type { ReactElement } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { KeptItems } from '../catalogue/kept-items';
-import { KeptKits } from '../catalogue/kept-kits';
+import { ItemsScreen } from '../catalogue/items-screen';
+import { KitsScreen } from '../catalogue/kits-screen';
 import { CustomersScreen } from '../customers/customers-screen';
 import { DuplicatesScreen } from '../duplicates/duplicates-screen';
 import { LeadsScreen } from '../leads/leads-screen';
+import { DealerCreditScreen } from '../orders/dealer-credit-screen';
 import { OrdersScreen } from '../orders/orders-screen';
-import { PricedItems } from '../pricing/priced-items';
-import { PricedKits } from '../pricing/priced-kits';
+import { PriceMasterScreen } from '../pricing/price-master-screen';
 import { QuotesScreen } from '../quotes/quotes-screen';
 import type { CommandFailure } from './use-command';
 
@@ -39,11 +40,17 @@ vi.mock('../../actions/profile', () => ({
 const nothing = { items: [], nextCursor: null };
 const many = { companies: { 1: 'Shakti Supreme' }, showCompany: false };
 
-const unpriced = {
-  ...nothing,
-  tiers: [],
-  ownListEntityIds: [],
-  stockShown: 'none' as const,
+const list: PriceListDto = {
+  id: '01990000-0000-7000-8000-00000000f001',
+  tierCode: 'retail',
+  tierName: 'Retail',
+  entityId: 1,
+  version: 1,
+  effectiveFrom: '2026-12-01',
+  effectiveTo: null,
+  open: true,
+  state: 'live',
+  approvedAt: '2026-11-28T05:00:00.000Z',
 };
 
 const screens: [name: string, empty: string, screen: ReactElement][] = [
@@ -56,6 +63,16 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
       initial={{ ...nothing, searchCapped: false }}
       initialShow={undefined}
       {...many}
+    />,
+  ],
+  [
+    'Dealer credit',
+    en.dealerCredit.empty,
+    <DealerCreditScreen
+      key="d"
+      initial={{ ...nothing, fromTally: false }}
+      entityId={1}
+      companies={many.companies}
     />,
   ],
   [
@@ -79,17 +96,24 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
     <DuplicatesScreen key="u" initial={nothing} companies={many.companies} />,
   ],
   [
-    'Items with their prices',
-    en.catalogue.itemsEmpty,
-    <PricedItems key="i" first={unpriced} input={{}} />,
+    'Price lists',
+    en.priceMaster.empty,
+    <PriceMasterScreen
+      key="p"
+      lists={[list]}
+      companies={many.companies}
+      initialListId={list.id}
+      initialPage={nothing}
+      canSetPrices={false}
+      coversAllCompanies={false}
+    />,
   ],
   [
-    'Kits with their prices',
-    en.catalogue.kitsEmpty,
-    <PricedKits key="k" first={unpriced} input={{}} />,
+    'Items',
+    en.catalogue.itemsEmpty,
+    <ItemsScreen key="i" initialPage={nothing} canWrite={false} canImport={false} />,
   ],
-  ['Items', en.catalogue.itemsEmpty, <KeptItems key="ki" first={nothing} input={{}} />],
-  ['Kits', en.catalogue.kitsEmpty, <KeptKits key="kk" first={nothing} input={{}} />],
+  ['Kits', en.catalogue.kitsEmpty, <KitsScreen key="k" initialPage={nothing} canWrite={false} />],
 ];
 
 /** The words a person reads, with the markup's own spellings undone. */

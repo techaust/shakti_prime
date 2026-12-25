@@ -122,14 +122,9 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'messaging.message.record_send': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.media.attach': { sha256: HEX },
   'catalogue.item.create': { sku: AADHAAR, barcode: AADHAAR },
-  'catalogue.item.update': {
-    sku: AADHAAR,
-    barcode: AADHAAR,
-    'seen.sku': AADHAAR,
-    'seen.barcode': AADHAAR,
-  },
+  'catalogue.item.update': { sku: AADHAAR, barcode: AADHAAR },
   'catalogue.kit.create': { sku: AADHAAR },
-  'catalogue.kit.update': { sku: AADHAAR, 'seen.sku': AADHAAR, 'seen.components.sku': AADHAAR },
+  'catalogue.kit.update': { sku: AADHAAR },
   'files.upload.begin': { sha256: HEX },
   'files.upload.complete': { 'stored.sha256': HEX },
   'files.file.mark_ready': { 'stored.sha256': HEX },
@@ -178,7 +173,13 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.loan.sanction': { reference: AADHAAR },
   'crm.loan.disburse': { reference: AADHAAR },
   // J4: the portal's application number and the electricity consumer number are long numbers.
-  'projects.subsidy.application.update': { portalApplicationNo: AADHAAR, consumerNo: AADHAAR },
+  // Both as they are typed and as the form was opened on them, which are held to be the same.
+  'projects.subsidy.application.update': {
+    portalApplicationNo: AADHAAR,
+    consumerNo: AADHAAR,
+    'shown.portalApplicationNo': AADHAAR,
+    'shown.consumerNo': AADHAAR,
+  },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },

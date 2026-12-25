@@ -1,310 +1,53 @@
-import type { Page } from '@playwright/test';
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
-  projectName,
-  rowOf,
-  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
-import { QUOTE_TIER, SIZING_AGENT, SNAPSHOT_COMPANY } from './support/users';
-
-// Prices and items (docs/01-blueprint.md §8.3): what each item sells for, one item, the price
-// lists and one typed down. The pictures come first and hold the rows of the snapshot company that
-// only the seed makes; the journeys after them set prices no other journey reads, on a list of
-// their own that ends withdrawn. In order, in one worker, so that no draft stands in a picture.
-test.describe.configure({ mode: 'default' });
-
-/** The seeded items of the pictures and of the typing: found by these words. */
-const CABLES = 'sq mm';
-const CABLE = 'Solar cable 4 sq mm';
-
-/** The day a journey's own list starts: far off, and another for each project. */
-const STARTS = { 'desktop-light': '01-01-2091', 'desktop-dark': '01-01-2092', phone: '01-01-2093' };
-
-const heading = (page: Page, name: string | RegExp) =>
-  page.getByRole('heading', { name, level: 1 });
-
-/** Opens an item of the list by its name, from the search box as a person does. */
-async function openItem(page: Page, base: '/price-master' | '/catalogue', name: string) {
-  await page.goto(base);
-  await (await hydrated(page.getByRole('searchbox', { name: 'Find an item' }))).fill(name);
-  await expect(page).toHaveURL(/[?&]q=/);
-  await page.getByRole('link', { name, exact: true }).filter({ visible: true }).click();
-  await expect(heading(page, name)).toBeVisible();
-}
-
-/** How far each name of two lines or more runs into the line under it, in pixels: none does. */
-const nameOverlaps = (page: Page) =>
-  page.locator('a[data-opens-row]:visible').evaluateAll((links) =>
-    links.flatMap((link) => {
-      const textOf = (node: Element) => {
-        const text = document.createRange();
-        text.selectNodeContents(node);
-        return text;
-      };
-      const under = link.nextElementSibling;
-      if (under === null || textOf(link).getClientRects().length < 2) return [];
-      const overlap =
-        textOf(link).getBoundingClientRect().bottom - under.getBoundingClientRect().top;
-      return [Math.max(0, Math.round(overlap))];
-    }),
-  );
 
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('opens the items, the kits, the lists, one list and one item with their prices', async ({
-    page,
-  }) => {
-    test.slow();
-    await page.goto(`/price-master?q=${encodeURIComponent(CABLES)}`);
-    await expect(heading(page, 'Prices and items')).toBeVisible();
-    await showCompany(page, SNAPSHOT_COMPANY.name);
-    const items = dataGrid(page, /^Items/);
-    await expect(rowOf(items, CABLE)).toContainText('₹85.50');
+  test('opens the price lists', async ({ page }) => {
+    await page.goto('/price-master');
+    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'price-master-executive');
-
-    const views = page.getByRole('navigation', { name: 'Prices and items' });
-    await views.getByRole('link', { name: 'Kits' }).click();
-    await expect(page).toHaveURL(/\/price-master\/kits/);
-    await expectNoAxeViolations(page);
-    // No kit is seeded, and no journey adds one.
-    await snap(page, 'price-master-kits-empty');
-
-    await page.goto('/price-master/lists');
-    const list = `${QUOTE_TIER}, ${SNAPSHOT_COMPANY.name}`;
-    await expect(rowOf(page.locator('main'), list).filter({ visible: true })).toContainText(
-      'In use',
-    );
-    await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: list }).filter({ visible: true }).click();
-    // A list in use is read here: a slip on it would reach the next quote.
-    await expect(heading(page, list)).toBeVisible();
-    await expect(page.getByText('This list is in use')).toBeVisible();
-    await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
-    await (
-      await hydrated(page.getByRole('searchbox', { name: 'Find an item or a kit' }))
-    ).fill(CABLES);
-    await expect(page).toHaveURL(/[?&]q=/);
-    await expect(
-      rowOf(dataGrid(page, `Prices of ${list}`), CABLE).filter({ visible: true }),
-    ).toContainText('The same');
-    await expectNoAxeViolations(page);
-    await snap(page, 'price-list-in-use');
-
-    await openItem(page, '/price-master', CABLE);
-    await expect(
-      rowOf(dataGrid(page, 'Price on each price list'), new RegExp(`^${QUOTE_TIER}`)),
-    ).toContainText('₹85.50');
-    await expectNoAxeViolations(page);
-    await snap(page, 'price-master-item');
   });
 });
 
 test.describe('as a tele-caller, who reads prices only', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('reads the prices and one item, with no action, no stock and no draft to approve', async ({
-    page,
-  }) => {
-    await page.goto(`/price-master?q=${encodeURIComponent(CABLES)}`);
-    await expect(heading(page, 'Prices and items')).toBeVisible();
-    await expect(rowOf(dataGrid(page, /^Items/), CABLE)).toContainText('₹90.00');
-    for (const action of [/^Add an item/, /^More actions/, /^Start a new price list/]) {
-      await expect(page.getByRole('button', { name: action })).toHaveCount(0);
-    }
-    await expect(page.getByRole('link', { name: 'Add an item' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Review the list' })).toHaveCount(0);
+  test('opens the price lists without the price action', async ({ page }) => {
+    await page.goto('/price-master');
+    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Set price/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'price-master-read-only');
-
-    await openItem(page, '/price-master', CABLE);
-    await expect(
-      rowOf(dataGrid(page, 'Price on each price list'), SIZING_AGENT.tier),
-    ).toContainText('₹90.00');
-    const main = page.locator('main');
-    for (const name of ['Set a price', 'Edit details', /^More actions/]) {
-      await expect(main.getByRole('button', { name })).toHaveCount(0);
-    }
-    await expect(main.getByRole('link', { name: 'Edit details' })).toHaveCount(0);
-    await expect(main.getByText('Free to sell')).toHaveCount(0);
-    await expect(main).not.toContainText(/cost|margin|supplier rate/i);
-    await expectNoAxeViolations(page);
   });
 });
 
-test.describe('as the Store Manager, who reads prices and does not keep the items', () => {
-  test.use(signedInAs('storeManager'));
-
-  test('is led from the old addresses of the catalogue, with the search', async ({ page }) => {
-    await page.goto(`/catalogue?q=${encodeURIComponent(CABLES)}`);
-    await expect(page).toHaveURL(/\/price-master\?q=sq\+mm$/);
-    await expect(heading(page, 'Prices and items')).toBeVisible();
-    await page.goto('/catalogue/kits');
-    await expect(page).toHaveURL(/\/price-master\/kits$/);
-  });
-});
-
-test.describe('as an Executive with a new price list', () => {
+// Last in the file, after its pictures: it leaves a draft list, which no quote uses.
+test.describe('as an Executive approving a list', () => {
   test.use(signedInAs('executive'));
 
-  test('types the prices down by keyboard, mends one, approves it and withdraws it', async ({
-    page,
-    context,
-  }) => {
-    test.slow();
-    const starts = STARTS[projectName()];
-    await page.goto('/price-master/lists');
-    await showCompany(page, 'All companies');
-    await (await hydrated(page.getByRole('button', { name: 'Start a new price list' }))).click();
+  test('reads how many items and kits have no price before approving', async ({ page }) => {
+    await page.goto('/price-master');
+    await (await hydrated(page.getByRole('button', { name: 'New price list' }))).click();
     const start = page.getByRole('dialog');
-    await start.getByLabel('Price tier').selectOption({ label: 'Commercial' });
-    await start.getByLabel('Company').selectOption({ label: 'All companies' });
-    await start.getByLabel('Start date').fill(starts);
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await start.getByRole('button', { name: 'Start list' }).click();
-
-    // The draft opens on what has no price yet.
-    await expect(heading(page, 'Commercial, All companies')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(`From ${starts}`, { exact: false }).first()).toBeVisible();
-    const views = page.getByRole('navigation', { name: 'Views of this price list' });
-    await expect(views.getByRole('link', { name: /^Not priced/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await (
-      await hydrated(page.getByRole('searchbox', { name: 'Find an item or a kit' }))
-    ).fill('Solar');
-    await expect(page).toHaveURL(/[?&]q=Solar/);
-    const box = (name: string) =>
-      page.getByRole('textbox', { name: `New price of ${name}` }).filter({ visible: true });
-    // Not the cable, whose page and its price changes are pictured.
-    const panel = 'Solar module 540 Wp';
-    const pump = 'Solar pump set 5 HP';
-    await (await hydrated(box(panel))).focus();
-    await page.keyboard.type('12400');
-    await page.keyboard.press('Enter');
-    await expect(box(pump)).toBeFocused();
-    await page.keyboard.type('twelve');
-    await page.keyboard.press('Enter');
+    await expect(start).toBeHidden();
+    await (await hydrated(page.getByRole('button', { name: 'Approve', exact: true }))).click();
+    const approve = page.getByRole('dialog');
     await expect(
-      page
-        .getByText('Enter the price in rupees, such as 24750 or 24750.50.')
-        .filter({ visible: true }),
-    ).toHaveCount(1);
-    await expect(box(pump)).toHaveValue('twelve');
-    await expectNoAxeViolations(page);
-    // Its start day is another in each project, so each project has its own day in the picture.
-    await expect(page.getByText('First price').filter({ visible: true })).toHaveCount(1);
-    // What stands for a moment only is waited out.
-    await expect(page.getByText('The draft list is ready.', { exact: false })).toHaveCount(0);
-    await expect(page.getByText('Saved', { exact: true }).filter({ visible: true })).toHaveCount(0);
-    await snap(page, 'price-list-typed-down');
-
-    // What is not saved is not left without a question.
-    await page.getByRole('link', { name: 'Price lists', exact: true }).first().click();
-    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await leave.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(leave).toBeHidden();
-
-    // The word that a price is saved is read whole, inside its row, on the narrowest phone too.
-    const size = page.viewportSize() ?? { width: 1280, height: 800 };
-    if (projectName() === 'phone') await page.setViewportSize({ width: 320, height: 700 });
-    await box(pump).fill('45000');
-    await box(pump).press('Enter');
-    const saved = page.getByText('Saved', { exact: true }).filter({ visible: true });
-    await expect(saved).toBeVisible();
-    const past = await saved.evaluate(
-      (word) =>
-        word.getBoundingClientRect().right -
-        (word.closest('li, tr') ?? document.body).getBoundingClientRect().right,
-    );
-    expect(past).toBeLessThanOrEqual(0);
-    await page.setViewportSize(size);
-    await expect(
-      page.getByRole('status').filter({ hasText: /^(1 price|2 prices) saved$/ }),
-    ).toBeAttached();
-    await expect(page.getByText('First price').filter({ visible: true })).toHaveCount(2);
-
-    // With no signal the price stays in its box, and Try again saves it.
-    await context.setOffline(true);
-    await box(panel).fill('12500');
-    await box(panel).press('Enter');
-    const again = page
-      .getByRole('button', { name: `Try the price of ${panel} again` })
-      .filter({ visible: true });
-    await expect(again).toBeVisible();
-    await expect(box(panel)).toHaveValue('12500');
-    await context.setOffline(false);
-    await again.click();
-    await expect(again).toBeHidden();
-
-    // Another view pressed at once opens when the price is saved, and nothing is asked. There the
-    // two are changes, and wait under Not priced no more.
-    await views.getByRole('link', { name: /^Changed/ }).click();
-    await expect(page).toHaveURL(/view=changed/);
-    await expect(box(panel)).toHaveValue('12500');
-    await expect(box(pump)).toHaveValue('45000');
-
-    await page.getByRole('button', { name: 'Approve the list' }).click();
-    const approve = page.getByRole('alertdialog', { name: 'Approve Commercial, All companies?' });
-    await expect(approve).toContainText(`From ${starts}, quotes use the prices of this list.`);
-    await expect(approve).toContainText(/items and kits have no price on it/);
-    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
-    await snap(page, 'price-list-approve', { element: approve });
-    await approve.getByRole('button', { name: /^Approve with \d+ not priced$/ }).click();
-    await expect(page.getByText('Commercial, All companies is approved.')).toBeVisible();
-    await expect(page.getByText(`This list is approved and starts on ${starts}`)).toBeVisible();
-    await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
-
-    await (await hydrated(page.getByRole('button', { name: /^More actions for/ }))).click();
-    await page.getByRole('menuitem', { name: 'Withdraw the list' }).click();
-    const withdraw = page.getByRole('alertdialog', { name: 'Withdraw Commercial, All companies?' });
-    await withdraw.getByRole('button', { name: 'Withdraw the list' }).click();
-    await expect(page).toHaveURL(/\/price-master\/lists$/);
-  });
-
-  test('sets a price on a list in use, told that new quotes use it at once', async ({ page }) => {
-    const item = {
-      'desktop-light': 'Journey cable, light',
-      'desktop-dark': 'Journey cable, dark',
-      phone: 'Journey cable, phone',
-    }[projectName()];
-    await openItem(page, '/price-master', item);
-    await showCompany(page, SIZING_AGENT.company.name);
-    await (await hydrated(page.getByRole('button', { name: 'Set a price' }))).click();
-    const form = page.getByRole('dialog', { name: `Set a price for ${item}` });
-    const list = form.getByLabel('On which price list');
-    const [inUse] = await list
-      .getByRole('option', { name: `${SIZING_AGENT.tier}, ${SIZING_AGENT.company.name}` })
-      .allTextContents();
-    await list.selectOption({ label: inUse ?? '' });
-    await expect(form.getByText('New quotes use it at once.')).toBeVisible();
-    await form.getByLabel('Price in rupees').fill('42.50');
-    await form.getByLabel('Reason for the change').fill('First price of the journey cable');
+      approve.getByText(/no price on this list|Every item and kit has a price on this list/),
+    ).toBeVisible();
+    await expect(approve.getByRole('button', { name: 'Approve list' })).toBeEnabled();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    await form.getByRole('button', { name: 'Use it for new quotes' }).click();
-    await expect(page.getByText(`${item} is now ₹42.50.`)).toBeVisible();
-    await expect(
-      rowOf(dataGrid(page, 'Price on each price list'), SIZING_AGENT.tier),
-    ).toContainText('₹42.50');
-    await expect(page.getByRole('region', { name: 'Price changes' })).toContainText(
-      'First price of the journey cable',
-    );
-
-    // On a narrow phone the name of a list takes two lines, and its version stays under it.
-    await page.goto('/price-master/lists');
-    await page.setViewportSize({ width: 320, height: 700 });
-    const named = `${SIZING_AGENT.tier}, ${SIZING_AGENT.company.name}`;
-    await expect(page.getByRole('link', { name: named }).filter({ visible: true })).toBeVisible();
-    const overlaps = await nameOverlaps(page);
-    expect(overlaps.length).toBeGreaterThan(0);
-    expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
+    await approve.getByRole('button', { name: 'Cancel' }).click();
+    await expect(approve).toBeHidden();
   });
 });

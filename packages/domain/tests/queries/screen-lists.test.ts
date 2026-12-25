@@ -1,9 +1,8 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
-  createTestPrincipal,
   PIPELINE_SEED,
   principalFor,
   testTag,
@@ -28,11 +27,8 @@ const tag = testTag(10);
 const tier = newId();
 const tierCode = `screen_lists_${tag}`;
 const version = 1;
-/** Who reads the prices is a person the database knows. */
-let accounts: Principal;
 
 beforeAll(async () => {
-  accounts = await createTestPrincipal('accounts', [1]);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into items (id, sku, name, category, hsn, unit, archived_at) values
@@ -106,7 +102,7 @@ async function allPrices(priceListId: string, limit = 200) {
   const rows = [];
   let cursor: string | undefined;
   for (;;) {
-    const page = await asPrincipal(accounts, (ctx) =>
+    const page = await asPrincipal(principalFor('accounts', [1]), (ctx) =>
       listPrices(
         ctx,
         cursor === undefined ? { priceListId, limit } : { priceListId, limit, cursor },
@@ -146,16 +142,18 @@ describe('listPrices', () => {
   });
 
   it('answers at most the page size asked for, and refuses a page size over 200 or a forged cursor', async () => {
-    const first = await asPrincipal(accounts, (ctx) =>
+    const first = await asPrincipal(principalFor('accounts', [1]), (ctx) =>
       listPrices(ctx, { priceListId: openList, limit: 1 }),
     );
     expect(first.items).toHaveLength(1);
     expect(first.nextCursor).not.toBeNull();
     await expect(
-      asPrincipal(accounts, (ctx) => listPrices(ctx, { priceListId: openList, limit: 201 })),
+      asPrincipal(principalFor('accounts', [1]), (ctx) =>
+        listPrices(ctx, { priceListId: openList, limit: 201 }),
+      ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     await expect(
-      asPrincipal(accounts, (ctx) =>
+      asPrincipal(principalFor('accounts', [1]), (ctx) =>
         listPrices(ctx, { priceListId: openList, cursor: 'bm90IGEgY3Vyc29y' }),
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
@@ -163,7 +161,7 @@ describe('listPrices', () => {
 
   it('answers not found for a list of another company', async () => {
     await expect(
-      asPrincipal({ ...accounts, entityIds: [2] }, (ctx) =>
+      asPrincipal(principalFor('accounts', [2]), (ctx) =>
         listPrices(ctx, { priceListId: openList }),
       ),
     ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });

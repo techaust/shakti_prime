@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject, tabsOf } from './support/projects';
 import { JOB_COST_JOURNEY as J } from './support/users';
 
 // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, PRD FIN-05). The seed gives company 1
@@ -175,15 +176,22 @@ test.describe('the project’s Costs tab as the Executive', () => {
 
   test('shows the job’s figures above the charges, with a link to its sheet', async ({ page }) => {
     await page.goto(`/projects/${String(J.entityId)}/${J.projectId}?tab=costs`);
-    await expect(page.getByRole('heading', { name: J.projectNo, level: 1 })).toBeVisible();
-    const summary = page.getByRole('region', { name: "This job's figures" });
-    await expect(summary.getByText(J.figures.cost, { exact: true })).toBeVisible();
-    await expect(summary.getByText(J.figures.revenue, { exact: true })).toBeVisible();
-    await expect(summary.getByText(J.figures.margin, { exact: true })).toBeVisible();
+    await onProject(page, J.customer, J.projectNo);
+    // Three figures, each beside what it is measured against, then the cost by kind.
+    const main = page.getByRole('main');
+    await expect(main.getByText(J.figures.cost, { exact: true })).toBeVisible();
+    await expect(main.getByText('The material is exactly on its budget')).toBeVisible();
+    await expect(main.getByText(J.figures.revenue, { exact: true })).toBeVisible();
+    await expect(main.getByText(J.figures.margin, { exact: true })).toBeVisible();
+    await expect(main.getByText(`${J.figures.share} of the revenue`)).toBeVisible();
+    const byKind = page.getByRole('region', { name: 'Cost by kind' });
+    const kinds = byKind.getByRole('table');
+    await expect(kinds).toContainText(J.figures.material);
+    await expect(kinds).toContainText(J.figures.warranty);
     await expectNoAxeViolations(page);
-    // The summary alone: J6's charges below it are other journeys' to picture.
-    await snap(page, 'job-costs-tab', { element: summary });
-    await summary.getByRole('link', { name: 'Open the job sheet' }).click();
+    // The chart alone: J6's charges below it are other journeys' to picture.
+    await snap(page, 'job-costs-tab', { element: byKind });
+    await byKind.getByRole('link', { name: 'Open the job sheet' }).click();
     await expect(page.getByRole('heading', { name: J.soNo, level: 1 })).toBeVisible();
   });
 });
@@ -212,10 +220,9 @@ test.describe('the project as its Project Manager', () => {
 
   test('has no Costs tab', async ({ page }) => {
     await page.goto(`/projects/${String(J.entityId)}/${J.projectId}`);
-    await expect(page.getByRole('heading', { name: J.projectNo, level: 1 })).toBeVisible();
-    const tabs = page.getByRole('navigation', { name: 'Project sections' });
-    await expect(tabs.getByRole('link', { name: 'Costs' })).toHaveCount(0);
+    await onProject(page, J.customer, J.projectNo);
+    await expect(tabsOf(page).getByRole('link', { name: 'Costs' })).toHaveCount(0);
     await page.goto(`/projects/${String(J.entityId)}/${J.projectId}?tab=costs`);
-    await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This project is not here' })).toBeVisible();
   });
 });

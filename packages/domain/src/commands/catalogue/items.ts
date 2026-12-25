@@ -2,7 +2,6 @@ import {
   ArchiveItemInput,
   CreateItemInput,
   DomainError,
-  ItemAsRead,
   ItemDetailDto,
   ItemDto,
   newId,
@@ -11,12 +10,11 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
 import { toItemDto } from '../../queries/catalogue/item-dto';
-import { readItemDetail, readPumpCurve, trimZeros } from '../../queries/catalogue/item-detail';
+import { readItemDetail, readPumpCurve } from '../../queries/catalogue/item-detail';
 
 /** Every field an item's audit rows may carry. */
 const ITEM_AUDIT_FIELDS = [
@@ -180,9 +178,7 @@ export const createItem = defineCommand({
  * `catalogue.item.update`: every editable field of an item still in the catalogue, its stock and
  * warranty terms included. Quotes already made keep what they recorded. A pump that becomes
  * another category keeps no curve. A serial pattern the item's own serials do not fit is refused
- * once serials exist (`serialsOutsidePattern`, called with H1's ledger). A person's form sends the
- * item it opened with (`seen`), since it saves every field of it; an import names what it changes
- * from its file and sends none.
+ * once serials exist (`serialsOutsidePattern`, called with H1's ledger).
  */
 export const updateItem = defineCommand({
   name: 'catalogue.item.update',
@@ -196,27 +192,11 @@ export const updateItem = defineCommand({
     'sku',
     // A supplier's barcode is a number of twelve or thirteen digits by design (UPC, EAN).
     'barcode',
-    'seen.sku',
-    'seen.barcode',
   ],
   constraintReasons: ITEM_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     await assertCatalogueGroupScope(ctx);
     const before = await lockLiveItem(ctx, input.itemId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: {
-          ...before,
-          specs: before.specsJson,
-          // As its page writes it, so that the notice and the form's box do too.
-          purchaseUnitFactor:
-            before.purchaseUnitFactor === null ? null : trimZeros(before.purchaseUnitFactor),
-        },
-        dto: ItemAsRead,
-        by: { id: before.updatedBy, at: before.updatedAt },
-      });
-    }
     const [row] = await ctx.tx
       .update(schema.items)
       .set({

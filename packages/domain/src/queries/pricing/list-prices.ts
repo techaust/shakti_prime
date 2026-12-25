@@ -1,4 +1,5 @@
 import {
+  CountUnpricedInput,
   DomainError,
   ItemUnitSchema,
   ListPricesInput,
@@ -6,9 +7,10 @@ import {
   PricePageDto,
   PriceRowDto,
   type PriceSort,
+  UnpricedCountDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import {
@@ -21,7 +23,6 @@ import {
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { toPriceListDto } from './list-state';
-import { checkPriceReader, readsPrices } from './price-readers';
 
 type PricingContext = Pick<RequestContext, 'tx' | 'principal'>;
 
@@ -83,6 +84,33 @@ async function requireVisibleList(ctx: PricingContext, priceListId: string): Pro
 }
 
 /**
+ * How many items and kits still sold have no price on one list, for the question that approves it:
+ * the same rows `listPrices` and `listKitPrices` show as not priced.
+ */
+export async function countUnpriced(
+  ctx: PricingContext,
+  rawInput: unknown,
+): Promise<UnpricedCountDto> {
+  const input = parseQueryInput(CountUnpricedInput, rawInput, 'pricing.prices.unpriced');
+  checkPermission(ctx.principal, 'pricing.read', 'entity');
+  await requireVisibleList(ctx, input.priceListId);
+  const i = schema.items;
+  const k = schema.kits;
+  const pli = schema.priceListItems;
+  const [items] = await ctx.tx
+    .select({ n: count() })
+    .from(i)
+    .leftJoin(pli, and(eq(pli.itemId, i.id), eq(pli.priceListId, input.priceListId)))
+    .where(and(isNull(i.archivedAt), eq(i.isActive, true), isNull(pli.id)));
+  const [kits] = await ctx.tx
+    .select({ n: count() })
+    .from(k)
+    .leftJoin(pli, and(eq(pli.kitId, k.id), eq(pli.priceListId, input.priceListId)))
+    .where(and(isNull(k.archivedAt), eq(k.isActive, true), isNull(pli.id)));
+  return UnpricedCountDto.parse({ items: items?.n ?? 0, kits: kits?.n ?? 0 });
+}
+
+/**
  * The active items with their price on one list, by name unless `sort` asks for another column,
  * a page at a time (keyset on the sort value and id, docs/06-api.md §1). Items not yet priced on the
  * list come back with a null price, so Price Master can set their first price. Never joins
@@ -90,9 +118,8 @@ async function requireVisibleList(ctx: PricingContext, priceListId: string): Pro
  * the caller.
  */
 export async function listPrices(ctx: PricingContext, rawInput: unknown): Promise<PricePageDto> {
-  const query = 'pricing.prices.list';
-  const input = parseQueryInput(ListPricesInput, rawInput, query);
-  checkPriceReader(ctx.principal, query);
+  const input = parseQueryInput(ListPricesInput, rawInput, 'pricing.prices.list');
+  checkPermission(ctx.principal, 'pricing.read', 'entity');
   await requireVisibleList(ctx, input.priceListId);
   const i = schema.items;
   const pli = schema.priceListItems;
@@ -113,14 +140,7 @@ export async function listPrices(ctx: PricingContext, rawInput: unknown): Promis
     })
     .from(i)
     .leftJoin(pli, and(eq(pli.itemId, i.id), eq(pli.priceListId, input.priceListId)))
-    .where(
-      and(
-        readsPrices,
-        isNull(i.archivedAt),
-        eq(i.isActive, true),
-        afterCursor(order, input.cursor),
-      ),
-    )
+    .where(and(isNull(i.archivedAt), eq(i.isActive, true), afterCursor(order, input.cursor)))
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);

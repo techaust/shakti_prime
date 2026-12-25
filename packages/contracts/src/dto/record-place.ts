@@ -12,7 +12,6 @@ export const RECORD_KINDS = [
   'knowledgeFile',
   'lead',
   'order',
-  'priceList',
   'privacyCase',
   'privacyIncident',
   'project',

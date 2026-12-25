@@ -4,7 +4,7 @@
 // under `DQX/`), an ask each, and ten documents taken in for each project, one in ten waiting for
 // a person; one Field Engineer is on 12 projects of company 1. Prints `EXPLAIN (ANALYZE, BUFFERS)`
 // of the queue's first and second pages under the policies as a Project Manager and as that
-// engineer, of how many wait in each company as an Executive, and of a project's asks for its tab, then removes what it made. Local database only
+// engineer, of how many wait in each company as an Executive, and of a project's papers for its tab, then removes what it made. Local database only
 // (prepareDatabase refuses any other host). Not part of CI. Rows are written with the foreign keys
 // set aside (`session_replication_role = replica`): the queue reads no file or chat.
 import { type Principal } from '@shakti/contracts';
@@ -19,9 +19,9 @@ import { sql } from 'drizzle-orm';
 import {
   documentQueueQuery,
   listDocumentQueue,
-  readProjectDocumentAsks,
   waitingDocumentCountsQuery,
 } from '../../src/queries/documents/queue';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
 
 const PREFIX = 'DQX/';
 const PROJECTS = { 1: 2_000, 2: 500 } as const;
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
         sql`select id from projects where project_no = ${`${PREFIX}1/1`}`,
       )) as unknown as { id: string }[];
       const started = performance.now();
-      await readProjectDocumentAsks(ctx, { entityId: 1, projectId: project?.id ?? '' });
+      await readProjectPapers(ctx, { entityId: 1, projectId: project?.id ?? '' });
       process.stdout.write(
         `\n=== Project Manager, a project's asks for its tab: ${(performance.now() - started).toFixed(1)} ms ===\n`,
       );
