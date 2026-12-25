@@ -31,8 +31,8 @@ const ASKS = `
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
-    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit
-    field.device.empty`;
+    knowledge.playbook.resolve_conflict knowledge.transcript.correct
+    finance.expense.claim.update finance.expense.claim.submit field.device.empty`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
