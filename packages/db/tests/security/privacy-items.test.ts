@@ -164,7 +164,9 @@ describe('the definers', () => {
                              'privacy_words_apart', 'privacy_name_pattern', 'privacy_whose_then',
                              'privacy_ids', 'privacy_item_said', 'privacy_case_reach',
                              'privacy_changed_since', 'privacy_can_finish', 'notice_erasures_ready',
-                             'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
+                             'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several',
+                             'lead_asked', 'lead_facts_held', 'privacy_facts_since', 'privacy_lead_of_other',
+                             'privacy_answered_since', 'privacy_asked_elsewhere', 'privacy_asked_then')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
          order by 1, 2`,
@@ -174,9 +176,16 @@ describe('the definers', () => {
       'customer_erasure_waits app_reader',
       'customer_erasure_waits app_user',
       'erase_privacy_subject app_user',
+      // No definers: they read as whoever runs them reads.
+      'lead_asked app_reader',
+      'lead_asked app_user',
+      'lead_facts_held app_reader',
+      'lead_facts_held app_user',
       'notice_erasures_ready app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
+      'privacy_facts_since app_reader',
+      'privacy_facts_since app_user',
       'privacy_lead_has_several app_reader',
       'privacy_lead_has_several app_user',
     ]);

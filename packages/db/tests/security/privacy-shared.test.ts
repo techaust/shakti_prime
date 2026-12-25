@@ -8,6 +8,8 @@ import {
   type PrivacySharedEntry,
 } from '@shakti/contracts';
 import type postgres from 'postgres';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { asMigrator, closeDb } from '../../src/testing';
 
@@ -153,6 +155,30 @@ describe('whose a row is on a shared customer', () => {
          group by p.proname having count(*) > 1`,
     );
     expect(twice).toEqual([]);
+  });
+
+  it('goes by one function for who asked on an enquiry, wherever that is read', async () => {
+    // The keys an enquiry's entry says it by. Whoever reads them keeps a rule of its own.
+    const reads = await asMigrator(
+      (m) => m<{ name: string }[]>`
+        select p.proname::text as name from pg_proc p
+         where p.pronamespace = 'app'::regnamespace
+           and p.prosrc ~ '(->>?|[?])\\s*''(asker|askedOn|personBefore|answers)''' order by 1`,
+    );
+    expect(reads.map((f) => f.name)).toEqual([
+      'lead_asked',
+      // Whether another person was named since a quote was sent: a message, and nobody's words.
+      'whatsapp_queue_milestone',
+    ]);
+    const root = join(import.meta.dirname, '../../../..');
+    const source = (dir: string): string[] =>
+      readdirSync(join(root, dir), { withFileTypes: true, recursive: true })
+        .filter((f) => f.isFile() && /\.tsx?$/.test(f.name) && !/\.test\.tsx?$/.test(f.name))
+        .map((f) => join(f.parentPath, f.name));
+    const own = [...source('packages/domain/src'), ...source('apps/web/src')].filter((file) =>
+      /(?:->>?|\?)\s*'(?:asker|askedOn|personBefore|answers)'/.test(readFileSync(file, 'utf8')),
+    );
+    expect(own).toEqual([]);
   });
 
   it('fails on a new table and on a new column until each takes its place', async () => {

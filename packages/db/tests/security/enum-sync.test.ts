@@ -94,6 +94,7 @@ import {
   OpportunityStateSchema,
   PrincipalKindSchema,
   QuoteAcceptedViaSchema,
+  QuoteMessageStopSchema,
   QuoteStateSchema,
   SalesOrderStateSchema,
   ROLE_KEYS,
@@ -323,6 +324,7 @@ const PAIRS: Record<string, readonly string[]> = {
   quotes_withdrawn_reason_check: QuoteStateSchema.extract(['withdrawn']).options,
   quote_lines_unit_check: ItemUnitSchema.options,
   quotes_accepted_via_check: QuoteAcceptedViaSchema.options,
+  quotes_message_stopped_check: QuoteMessageStopSchema.options,
   // An accepted quote says how, and keeps it when its draft order is cancelled and it is withdrawn;
   // the signed copy is named exactly for a signed upload.
   // ('accepted' is named twice: an accepted quote says how, and only it or a withdrawn one may.)
