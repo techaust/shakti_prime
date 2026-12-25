@@ -7499,6 +7499,7 @@
       "counted": "{files, plural, =0 {Every stored file has its record now.} one {# stored file has no record.} other {# stored files have no record.}} {recorded, plural, one {# file has one.} other {# files have one.}}",
       "before": "Until you answer, none of them is deleted. Before you do, ask the person who looks after the system whether papers, photos or recordings are missing, and have their records put back. Once you let it go on, the files that still have no record are deleted for good.",
       "reason": "What you checked, and with whom",
+      "reasonMissing": "Write what you checked and who you asked, then press again.",
       "submit": "Let deleting go on",
       "done": "Deleting goes on with the next daily check."
     },

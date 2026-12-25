@@ -195,7 +195,7 @@ export async function recheckFiles(
   });
 }
 
-/** Integration health: why files with no record are not deleted any more; null while they are. */
+/** Settings › Is everything working?: why files with no record are not deleted any more; null while they are. */
 export async function storedFilesStop(): Promise<
   ActionResult<{ stop: StoredRoundStoppedDto | null }>
 > {
@@ -211,7 +211,7 @@ export async function storedFilesStop(): Promise<
   });
 }
 
-/** Integration health, "Let deleting go on": an Executive's word for the files they were shown. */
+/** Settings › Is everything working?, "Let deleting go on": an Executive's word for the files they were shown. */
 export async function releaseStoredFiles(
   rawInput: unknown,
   idempotencyKey?: unknown,
