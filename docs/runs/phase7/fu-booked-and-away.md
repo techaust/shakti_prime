@@ -118,4 +118,13 @@ The states, the places and the one read stand, and so does what is never said. "
 
 `fix/fu-next-person` (seat 20) takes `app.who_cannot_come()` and `app.visits_without_their_person()` by these names and shapes: change them only with a word to the lead. `main` holds #496 since 15:15, and `join/two` holds `main`: take it in once more at the end.
 
+### 25-12-2026, 15:50, the lead: the owner has answered W38 (point 6)
+
+Leave and expense claims are decided by the person's **named manager, where their role may decide and they are at work**; otherwise by the **General Manager** of the company. HR sees all of it, and an **Executive decides HR's own**. Build it here:
+
+1. One function answers "who decides this person's request now", from the named manager, their role, `app.on_staff()`, their own absence (your one read) and the General Manager; never the person themselves. The notice, *Leave to decide*, the right to decide and the words "Goes to …" on the asker's page all use it.
+2. When HR chooses a manager whose role may not decide, the page says beside the choice who will decide then. No role gets a new right to decide.
+3. Who may decide today by role alone (a General Manager, an Executive, a Team Lead for their own team) keeps it: nobody waits because a manager is away. If the manager leaves or goes away with requests waiting, those move with the answer.
+4. It joins your table: manager at work, away, left, without the right, none named, the asker is the General Manager, the asker is HR, two companies.
+
 ## Review
