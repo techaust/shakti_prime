@@ -135,4 +135,9 @@ The 20 on 1 January, each with its reason:
 | `home-reports` 1 | Row 20, and row 18 | **Fails on a used database**, passes on a fresh one; mended |
 | `home` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
 
+### 25-12-2026, the lead: two more that fell by chance tonight
+
+- **`packages/db/tests/security/discom-packs.test.ts:471`** ("carries no identity digit and no price, rate or cost"): the last four digits `7391` stood inside a random id (`…6c85d73911ef`), GitHub run 51696724145. The rule stays as strict: search the answer without its ids (`withoutIds()` of `feat/vs-returns`, `packages/domain/tests/fixtures/without-ids.ts`, does this for the domain; take it over with its test, into a place both packages reach). Then look for every other test that searches an answer for a short run of digits, and mend each the same way.
+- **`apps/web/e2e/visits.spec.ts`**, both chats: messages counted before the chat had come. Mended on `feat/vs-leads` (`126e2db7e`). Any other `expect.poll` that calls `goto()` and then `count()` at once has the same fault.
+
 ## Review
