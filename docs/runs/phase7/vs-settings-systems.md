@@ -504,6 +504,20 @@ After the domain suite ran nothing under `packages/` changed; the db suite is on
 - `TodoItem` puts a thing to do's button under its words at full width on **every** phone page that has the list, Home's among them.
 - The page is still called *Agent Inbox* while its own words now say assistants. Nothing was renamed: it is not this area's.
 
+### 25-12-2026, the lead: the check of the fixes, ruled
+
+**All eleven, A to K, before the merge,** each of A to H with a test that fails without it. The rule behind them: the page says Yes only over what it knows to be well, and names what was lost although it works again.
+
+- **A, B, C** as proposed. B's line goes to whoever reads the page, the developer named; the messages dropped stay to be seen in the details. C: with three or more refused in the day and one let in since, the connection says it works and the line says what is to be fetched and where.
+- **D:** 24 hours, in one place with the other times of this page.
+- **E:** a post without a signature is counted and alarms nobody; a wrong signature does.
+- **G:** the database answers whether the group's limit is spent, yes or no, and nobody is told another company's amount.
+- **H:** disconnected means nobody's again: the messages wait under no company, and no company sees another's.
+- **J:** no green beside records set aside.
+- **I, the join:** take in `origin/join/two` by one merge commit: `main`, prices, projects, a person who leaves, the settings of work and people, purchasing and both parts of what a page showed. This slice's migrations move behind its last one. `agents.config.set`, `tally.connector.rotate` and `privacy.contact.set` have their `seen` there: the pages send it, it becomes required, and the three lines move from WAITS to ASKS in `as-read-list.test.ts`.
+
+Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-settings-systems ready`. Seat 16 looks once more at A to H, by the ways it found them.
+
 ## Review
 
 ### 24-12-2026, seat 16, lane 983: the first review
