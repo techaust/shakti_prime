@@ -229,10 +229,10 @@ export async function visitProjectsWaiting(
 }
 
 /**
- * A confirmed visit still to come that its customer may expect otherwise, through
- * `app.visit_booking_untold()` (`messaging.process`): WhatsApp told them another start of it
- * before, or that nobody comes at this one, and no message goes to them that says otherwise. Null
- * when no earlier word is untrue.
+ * A confirmed visit still to come that its customer was not told of, or may expect otherwise, through
+ * `app.visit_booking_untold()` (`messaging.process`): no message of it arrived or may still arrive,
+ * or WhatsApp told one of them another start of it before, or that nobody comes at this one, and no
+ * message goes to them that says otherwise. Null otherwise.
  */
 export async function readVisitUntold(
   ctx: Ctx,

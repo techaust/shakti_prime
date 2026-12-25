@@ -61,6 +61,7 @@ import {
   tellAgain,
   timeNotTold,
   notDelivered,
+  stops,
   cancelledWords,
   prepareVisitMessages,
 } from './support/visit-messages';
@@ -1326,6 +1327,35 @@ describe('a visit booked or moved that the customer is not told of', () => {
     await toldVisit(told, 4 * DAY_MS);
     expect(await timeNotTold(told)).toEqual([]);
   });
+
+  // The visits' last check (docs/runs/phase7/vs-visits.md, N3).
+  it('asks again when it is moved and moved back, however often each event comes', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    await deliver(await bookings(visit), 2);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await deliver(await bookings(visit), 2);
+    await moveVisit(visit, visit.startsAt);
+    await deliver(await bookings(visit), 3);
+    expect(await timeNotTold(project)).toEqual([manager.id, manager.id, manager.id]);
+  });
+
+  it.each(['refused', 'failed'] as const)(
+    'asks once when the first message is %s after the page said that they are told',
+    async (how) => {
+      const c = await customer();
+      const project = await projectOf(c);
+      const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+      await confirmVisit(visit);
+      const message = await tellAgain(project, visit);
+      expect(await timeNotTold(project)).toEqual([]);
+      if (how === 'refused') await stops(c.threadId);
+      await sender(undefined, { refuses: how === 'failed' }).send(message);
+      await deliver(await bookings(visit), 2);
+      expect(await timeNotTold(project)).toEqual([manager.id]);
+    },
+  );
 
   it('asks nobody about a visit cancelled before its booking was handled: the cancellation does', async () => {
     const project = await projectOf(await customer({ chat: false }));

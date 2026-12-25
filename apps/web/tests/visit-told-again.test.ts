@@ -46,6 +46,7 @@ import {
   type Project,
   type Visit,
 } from './support/visit-messages';
+import { visitShown } from './support/visit-shown';
 
 // Nobody is left waiting for a cancelled visit (docs/runs/phase7/fu-told-whatsapp.md, the review's
 // round), on real Postgres: a silence is taken up again when the visit it was kept for leaves the
@@ -360,16 +361,18 @@ describe('a move', () => {
     expect(await timeNotTold(other)).toEqual([manager.id]);
   });
 
-  it('to another engineer at the same time asks for no call, nor does a first booking', async () => {
+  it('to another engineer at the same time asks for no call, a first booking does', async () => {
     const project = await projectOf(await customer());
     const visit = await toldVisit(project, 3 * DAY_MS);
     const engineer = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }]);
     await moveVisit({ ...visit, engineerId: engineer.id }, visit.startsAt);
     await sender(undefined, { refuses: true }).send(await tellAgain(project, visit));
+    expect(await timeNotTold(project)).toEqual([]);
+    // Nobody knows of a visit whose only message did not arrive.
     const first = await visitOf(project, 5 * DAY_MS, 'proposed');
     await confirmVisit(first);
     await sender(undefined, { refuses: true }).send(await tellAgain(project, first));
-    expect(await timeNotTold(project)).toEqual([]);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
   });
 
   it('away and back while the worker looks leaves the booking’s message to go', async () => {
@@ -434,6 +437,7 @@ describe('a move', () => {
       startsAt: visit.startsAt.toISOString(),
       endsAt: new Date(visit.startsAt.getTime() + 3_600_000).toISOString(),
       overrideReason: 'The customer asked for it',
+      seen: await visitShown(visit.id),
     });
     expect(await sender().send(waiting)).toMatchObject({ refusal: 'visit_changed' });
   });

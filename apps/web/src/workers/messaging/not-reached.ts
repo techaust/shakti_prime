@@ -32,10 +32,11 @@ export type NotReachedWhy = MessagingRefusal | 'failed' | null;
  * somebody else comes at after all, so there is nothing to call off. A booking or a reminder
  * WhatsApp reports as not delivered once the cancellation of its visit went: the customer was then
  * last told another day than the cancellation named, so the same people are told to call. A booking
- * or a move that is still so and did not reach a customer who was told otherwise before: whoever
- * changed the visit, or the project's people, is told to call (`visit_time_not_told`, once each time
- * it comes to such a start). Else a visit's message tells nobody, nor does one that comes too late, since there is
- * nothing left to call about.
+ * or a move that is still so, of a visit no message of which arrived or may still arrive, or that did
+ * not reach a customer who was told otherwise before: whoever booked or moved the visit, or the
+ * project's people, is told to call (`visit_time_not_told`, once each time it comes to such a start).
+ * Else a visit's message tells nobody, nor does one that comes too late, since there is nothing left
+ * to call about.
  * Undefined for any other message and for a quote no person sent.
  */
 export function notReachedNotice(

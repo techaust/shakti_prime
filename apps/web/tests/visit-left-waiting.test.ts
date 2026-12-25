@@ -48,6 +48,7 @@ import {
   type Project,
   type Visit,
 } from './support/visit-messages';
+import { visitShown } from './support/visit-shown';
 
 // The last ways a customer was left waiting for a team that does not come with nobody asked to call
 // (docs/runs/phase7/fu-told-whatsapp.md, the review's round), on real Postgres and the same way
@@ -299,6 +300,7 @@ describe('a notice goes once for one visit and one reason', () => {
       startsAt: moved.toISOString(),
       endsAt: new Date(moved.getTime() + 3_600_000).toISOString(),
       overrideReason: 'The customer asked for it',
+      seen: await visitShown(visit.id),
     });
     await refused.send(await tellAgain(project, visit));
     expect(await timeNotTold(project)).toEqual([manager.id]);
@@ -314,6 +316,7 @@ describe('a notice goes once for one visit and one reason', () => {
       entityId: E,
       slotId: visit.id,
       reason: 'The engineer is unwell',
+      seen: await visitShown(visit.id),
     });
     const events = await eventsOf([visit]);
     await Promise.all([deliver(events), deliver(events), deliver(events)]);

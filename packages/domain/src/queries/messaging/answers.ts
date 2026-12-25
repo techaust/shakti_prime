@@ -67,8 +67,8 @@ export interface SendExtras {
   /** Of a visit's message: how many people of the customer were told of its visits. */
   peopleTold: number;
   /**
-   * Of a booking that is still so: the start its customer does not expect, having been told
-   * otherwise before, and who changed the visit last. Null for any other message.
+   * Of a booking that is still so: the start its customer does not know of, or does not expect,
+   * having been told otherwise before, and who changed the visit last. Null for any other message.
    */
   untold: { startsAt: Date; changedBy: string | null } | null;
   /** The purpose of its template (`acceptance_code` gets its code); null for none. */
