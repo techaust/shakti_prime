@@ -530,7 +530,16 @@ test.describe('a link with no signal', () => {
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await link.click();
-    await expect(page.getByText('You have no signal.')).toBeVisible();
+    // The page's own band says that there is none; the link says only what becomes of it.
+    const kept = page.getByText('This page stays as it is.', { exact: false });
+    await expect(kept).toBeVisible();
+    await expect(page.getByText('There is no signal', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('You have no signal.').filter({ visible: true })).toHaveCount(0);
+    // So do the filters, which hold what is chosen meanwhile.
+    await page.getByLabel('Name, village or last digits').fill('Ramesh');
+    await expect(page.getByText('The list stays as it is', { exact: false })).toBeVisible();
+    await expect(page.getByText('You have no signal.').filter({ visible: true })).toHaveCount(0);
+    await page.getByLabel('Name, village or last digits').fill('');
     await expect(page).toHaveURL(/\/leads(\?.*)?$/);
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     // The search box goes by itself, with no link to hold.
@@ -543,7 +552,7 @@ test.describe('a link with no signal', () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await context.setOffline(true);
     await page.getByRole('option', { name: 'Customers', exact: true }).click();
-    await expect(page.getByText('You have no signal.')).toBeVisible();
+    await expect(kept).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     await context.setOffline(false);
     await link.click();
