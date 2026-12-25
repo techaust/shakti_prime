@@ -8,7 +8,6 @@ import {
   ListPrivacyIncidentsInput,
   ListPrivacyRequestsInput,
   PrivacyContactDto,
-  PrivacyErasureSchema,
   PrivacyIncidentDto,
   PrivacyIncidentPageDto,
   PrivacyRequestDto,
@@ -41,15 +40,6 @@ function readGuard(ctx: Ctx, entityId: number): void {
 /** Today in India, which a case's due day is compared with. */
 const IST_TODAY = sql`(pg_catalog.now() at time zone 'Asia/Kolkata')::date`;
 
-/**
- * What an erasure in hand stands at, over the alias `r`. The notice scan writes `ready_at` within
- * minutes of the order's closing, and with it the day the case is due by from then on.
- */
-const WAITS = sql`
-  case when r.state = 'in_progress'
-        and pg_catalog.jsonb_array_length(coalesce(r.erasure_json -> 'waiting', '[]'::jsonb)) > 0
-       then case when r.ready_at is null then 'order' else 'ready' end end`;
-
 /** A case's columns with its person as the viewer's row security shows them, over the alias `r`. */
 const ROW_SELECT = sql`
   r.id, r.entity_id as "entityId", r.kind, r.subject_kind as "subjectKind",
@@ -57,9 +47,7 @@ const ROW_SELECT = sql`
   case r.subject_kind
     when 'lead' then (select a.name from opportunities o join accounts a on a.id = o.account_id
                        where o.id = r.opportunity_id)
-    -- An erasure takes the person off a customer others stay on, and nobody then sees their empty row.
-    when 'contact' then coalesce((select c.name from contacts c where c.id = r.contact_id),
-                                 case when r.erased_at is not null then '' end)
+    when 'contact' then (select c.name from contacts c where c.id = r.contact_id)
     else (select e.name from employees e where e.id = r.employee_id)
   end as "subjectName",
   case r.subject_kind
@@ -71,9 +59,7 @@ const ROW_SELECT = sql`
                           order by ac.account_id limit 1)
   end as "accountId",
   r.received_on::text as "receivedOn", r.due_on::text as "dueOn", r.state,
-  ${WAITS} as waits,
-  (r.state in ('received', 'in_progress') and r.due_on < ${IST_TODAY}
-    and ${WAITS} is distinct from 'order') as overdue`;
+  (r.state in ('received', 'in_progress') and r.due_on < ${IST_TODAY}) as overdue`;
 
 interface RowRecord {
   id: string;
@@ -87,7 +73,6 @@ interface RowRecord {
   dueOn: string;
   state: string;
   overdue: boolean;
-  waits: string | null;
 }
 
 function row(r: RowRecord) {
@@ -100,7 +85,6 @@ function row(r: RowRecord) {
     dueOn: r.dueOn,
     state: r.state,
     overdue: r.overdue,
-    waits: r.waits,
   };
 }
 
@@ -158,30 +142,6 @@ export async function listPrivacyRequests(
   });
 }
 
-/** Whether an erasure about this lead must name the person: its customer has several people. */
-export async function leadHasSeveralPeople(
-  tx: Ctx['tx'],
-  entityId: number,
-  leadId: string,
-): Promise<boolean> {
-  const rows = (await tx.execute(
-    sql`select app.privacy_lead_has_several(${entityId}::smallint, ${leadId}::uuid) as several`,
-  )) as unknown as { several: boolean }[];
-  return rows[0]?.several === true;
-}
-
-/**
- * Whether an erasure of one of this customer's people waits for an open order, for the customer's
- * page. Refused (42501) to a caller who reads neither customers nor leads, and for a customer of
- * no company of the request.
- */
-export async function customerErasureWaits(tx: Ctx['tx'], accountId: string): Promise<boolean> {
-  const rows = (await tx.execute(
-    sql`select app.customer_erasure_waits(${accountId}::uuid) as waits`,
-  )) as unknown as { waits: boolean }[];
-  return rows[0]?.waits === true;
-}
-
 interface RequestRecord extends RowRecord {
   details: string;
   stateChangedAt: string | Date;
@@ -197,29 +157,7 @@ interface RequestRecord extends RowRecord {
   exportCounts: Record<string, number> | null;
   erasedAt: string | Date | null;
   erasureJson: unknown;
-  subjectCustomer: string | null;
-  subjectPhoneLast4: string | null;
 }
-
-/** What tells a case's person from another of the same name, over the alias `r`. */
-const SUBJECT_TOLD = sql`
-  case r.subject_kind
-    when 'contact' then (select a.name from accounts a join account_contacts x on x.account_id = a.id
-                          where x.contact_id = r.contact_id and a.name <> ''
-                          order by a.created_at limit 1)
-    when 'employee' then (select e.office from employees e where e.id = r.employee_id)
-  end as "subjectCustomer",
-  case r.subject_kind
-    when 'contact' then (select right(p.e164, 4) from contact_phones p where p.contact_id = r.contact_id
-                          order by p.is_primary desc, p.created_at limit 1)
-    when 'lead' then (select right(p.e164, 4)
-                        from opportunities o
-                        join account_contacts x on x.account_id = o.account_id
-                        join contact_phones p on p.contact_id = x.contact_id
-                       where o.id = r.opportunity_id
-                       order by x.created_at, p.is_primary desc, p.created_at limit 1)
-    else (select right(e.phone, 4) from employees e where e.id = r.employee_id)
-  end as "subjectPhoneLast4"`;
 
 const iso = (value: string | Date | null): string | null =>
   value === null ? null : new Date(value).toISOString();
@@ -237,8 +175,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
            r.export_expires_at as "exportExpiresAt",
            coalesce(r.export_expires_at <= pg_catalog.now(), false) as "exportExpired",
            r.export_counts as "exportCounts", r.erased_at as "erasedAt",
-           -- Without the ids it keeps for looking again.
-           r.erasure_json - 'reach' as "erasureJson", ${SUBJECT_TOLD}
+           r.erasure_json as "erasureJson"
       from privacy_requests r
      where r.id = ${input.requestId} and r.entity_id = ${input.entityId}`)) as unknown as
     RequestRecord[] | [];
@@ -259,20 +196,6 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
         select app.privacy_erasure_joined(${input.entityId}::smallint, ${input.requestId}::uuid)
           as "joinedCustomers"`)) as unknown as { joinedCustomers: unknown }[])
     : [];
-  const leadOfSeveral =
-    erasable &&
-    r.subjectKind === 'lead' &&
-    (await leadHasSeveralPeople(ctx.tx, input.entityId, r.subjectId));
-  const waiting = PrivacyErasureSchema.nullable().parse(r.erasureJson)?.waiting ?? [];
-  const waitingOrders =
-    waiting.length === 0
-      ? []
-      : ((await ctx.tx.execute(sql`
-          select so.id from sales_orders so
-           where so.entity_id = ${input.entityId}
-             and so.id = any (${sql.param(waiting.map((w) => w.orderId))}::uuid[])`)) as unknown as {
-          id: string;
-        }[]);
   return PrivacyRequestDto.parse({
     ...row(r),
     details: r.details,
@@ -295,10 +218,6 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     erasedAt: iso(r.erasedAt),
     erasure: r.erasureJson ?? null,
     joinedCustomers: joined?.joinedCustomers ?? null,
-    leadOfSeveral,
-    waitingOrders: waitingOrders.map((o) => o.id),
-    subjectCustomer: r.subjectCustomer,
-    subjectPhoneLast4: r.subjectPhoneLast4,
   });
 }
 

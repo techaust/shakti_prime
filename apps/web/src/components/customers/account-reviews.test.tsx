@@ -82,7 +82,6 @@ function page(
     contacts: [],
     callConsentWithdrawn: false,
     callOptOut: false,
-    erasureWaits: false,
     sites: [],
     leads: [{ ...LEAD_ROW, ...lead }],
     tasks,

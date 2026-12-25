@@ -82,18 +82,6 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
     }
   });
 
-  it('takes an erasure that can be finished to its case', () => {
-    expect(
-      noticeHref({
-        type: 'erasure_ready',
-        entityId: 2,
-        accountId: null,
-        quoteId: null,
-        subjectId: subject,
-      }),
-    ).toBe(`/admin/privacy/${subject}?company=2`);
-  });
-
   it('falls back to a screen everyone has when the record is not named', () => {
     expect(
       noticeHref({

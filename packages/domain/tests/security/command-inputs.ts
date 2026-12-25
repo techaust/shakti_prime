@@ -105,6 +105,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
 };
 
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
+};
+
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
   // RP1a: the stock valuation's download names `finance.cost.read`.
   'reports.report.export': {
@@ -170,8 +182,10 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -179,8 +193,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     phone: '9800000000',
     code: 'AGENT124',
   },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.referral_partner.set': {
+    accountId: newId(),
+    opened: null,
+    code: 'AGENT123',
+    isActive: true,
+  },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
@@ -395,19 +414,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
-  'privacy.request.erase': {
-    entityId: 1,
-    requestId: newId(),
-    confirm: true,
-    seen: { version: 'a'.repeat(32), choices: [] },
-  },
-  'privacy.request.item.choose': {
-    entityId: 1,
-    requestId: newId(),
-    kind: 'note',
-    recordIds: [newId()],
-    choice: 'keep',
-  },
+  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -441,6 +448,7 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  ...PIPELINE_SAVE_INPUTS,
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -841,9 +849,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -980,6 +988,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -995,6 +1004,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {
@@ -1141,7 +1151,6 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.refuse',
       'privacy.request.export',
       'privacy.request.erase',
-      'privacy.request.item.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',

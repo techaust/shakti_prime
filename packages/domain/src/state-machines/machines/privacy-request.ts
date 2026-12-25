@@ -17,8 +17,6 @@ export interface PrivacyRequestRecord {
   exportRecorded: boolean;
   /** An erasure request's erasure is recorded on the request. */
   erased: boolean;
-  /** Something of an erasure waits for an order under way. */
-  waiting: boolean;
 }
 
 export interface PrivacyRequestParams {
@@ -52,18 +50,6 @@ const erasureDone: G = {
       : { code: 'conflict', reason: 'privacy_erasure_missing' },
 };
 
-const nothingWaits: G = {
-  description: 'nothing of the erasure waits for an order under way',
-  check: (record) =>
-    record.waiting ? { code: 'conflict', reason: 'privacy_erasure_waiting' } : undefined,
-};
-
-const nothingErased: G = {
-  description: 'nothing was erased for it',
-  check: (record) =>
-    record.erased ? { code: 'conflict', reason: 'privacy_erased_not_refused' } : undefined,
-};
-
 /**
  * A person's rights request under the DPDP Act (DP1, docs/runs/phase7/dp1-privacy-rights.md): logged
  * as received, taken in hand, then answered or refused with the reason the person is told. While
@@ -94,10 +80,9 @@ export const privacyRequestMachine = defineMachine<
   stateNotes: {
     received: 'Logged as it reached the company, with the day it is due by.',
     in_progress:
-      "In hand: an access request's export is built here, an erasure request's records erased, and a correction made through each record's own commands. What an order under way still stands on waits here until the order is cancelled or one the law keeps.",
+      "In hand: an access request's export is built here, an erasure request's records erased, and a correction made through each record's own commands.",
     answered: 'The person was told what was done.',
-    refused:
-      'The person was told why the request is refused. One whose records were erased is answered instead.',
+    refused: 'The person was told why the request is refused.',
   },
   transitions: [
     {
@@ -122,7 +107,7 @@ export const privacyRequestMachine = defineMachine<
       to: 'answered',
       permission: 'privacy.write',
       scope: 'entity',
-      guard: allOf(answerGiven, exportReady, erasureDone, nothingWaits),
+      guard: allOf(answerGiven, exportReady, erasureDone),
       effects: [{ key: 'set_answer', description: 'record what the person was told' }],
     },
     {
@@ -131,7 +116,7 @@ export const privacyRequestMachine = defineMachine<
       to: 'refused',
       permission: 'privacy.write',
       scope: 'entity',
-      guard: allOf(reasonGiven(), nothingWaits, nothingErased),
+      guard: reasonGiven(),
       effects: [{ key: 'set_reason', description: 'record why, as the person is told' }],
     },
   ],

@@ -16,7 +16,6 @@ import { listPrivacyRequests } from '../../actions/privacy';
 import { formatCount, formatDate, formatPhone } from '../../screens/format';
 import {
   PRIVACY_STATE_TONE,
-  PRIVACY_WAITS_TONE,
   privacyCaseHref,
   privacyIncidentsHref,
   privacyListHref,
@@ -100,9 +99,6 @@ export function PrivacyRegisterScreen({
         <span className="flex flex-wrap items-center gap-2">
           {formatDate(r.dueOn)}
           {r.overdue ? <StatusBadge tone="danger">{t('overdue')}</StatusBadge> : null}
-          {r.waits === null ? null : (
-            <StatusBadge tone={PRIVACY_WAITS_TONE[r.waits]}>{t(`waits.${r.waits}`)}</StatusBadge>
-          )}
         </span>
       ),
     },

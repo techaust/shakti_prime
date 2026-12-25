@@ -282,6 +282,7 @@ const ACTIONS = {
   'notifications.push.subscribe': 'pushSubscribe',
   'notifications.push.unsubscribe': 'pushUnsubscribe',
   'crm.pipeline.update': 'pipelineUpdate',
+  'crm.pipeline.save': 'pipelineSave',
   'crm.stage.create': 'stageCreate',
   'crm.stage.update': 'stageUpdate',
   'crm.stage.reorder': 'stageReorder',
@@ -529,7 +530,6 @@ const ACTIONS = {
   'privacy.request.refuse': 'privacyRequestRefuse',
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
-  'privacy.request.item.choose': 'privacyItemChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',
@@ -988,8 +988,6 @@ const CODE_GROUPS = [
   'privacyRequestKind',
   'privacySubjectKind',
   'privacyRequestState',
-  'privacyItemKind',
-  'privacyItemChoice',
   // F3 site surveys
   'surveyState',
   // J7 document collection on WhatsApp
@@ -1137,6 +1135,7 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1681,10 +1680,6 @@ const FIELD_KINDS = [
   ['contactName', 'text'],
   ['erasedRows', 'number'],
   ['keptRecords', 'number'],
-  ['waitingRecords', 'number'],
-  ['itemKind', 'privacyItemKind'],
-  ['itemChoice', 'privacyItemChoice'],
-  ['itemCount', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],

@@ -175,8 +175,6 @@ export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
 export { helpFeedback } from './help';
 // DP1 privacy rights requests, incidents and the grievance contact (docs/runs/phase7/dp1-privacy-rights.md).
 export { privacyRequests, privacyIncidents, privacyContacts } from './privacy';
-// What an erasure request asked about, or waits for (docs/runs/phase7/fu-erase-own.md).
-export { privacyRequestItems } from './privacy';
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
 export { documentRequests, documentIntakes, documentSettings } from './document-collection';
 // AG2: a project step past its days.

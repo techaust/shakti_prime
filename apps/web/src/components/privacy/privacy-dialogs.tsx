@@ -2,11 +2,8 @@
 
 import type {
   PrivacyContactDto,
-  PrivacyErasure,
   PrivacyIncidentParty,
-  PrivacyItemsDto,
   PrivacyJoinedCustomers,
-  PrivacyRequestDto,
   PrivacyRequestKind,
   PrivacySubjectKind,
   PrivacySubjectMatchDto,
@@ -27,7 +24,7 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
   answerPrivacyRequest,
@@ -47,11 +44,7 @@ import { istToday } from '../../screens/ist';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import type { Chosen } from './erasure-choices';
-import type { EraseQuestion } from './erasure-section';
-import { useAnswerDraft } from './use-answer-draft';
 import { usePrivacyText } from './use-privacy-text';
-import { useSubjectText } from './use-subject-text';
 
 /** A dialog of Admin › Privacy, opened from a button and closed back to it. */
 function Frame({
@@ -295,8 +288,6 @@ export function LogCaseDialog({
   );
 }
 
-const ANSWER_MAX = 2000;
-
 /** A text the person is told: the answer to a case, or why it is refused. */
 function TextDialog({
   mode,
@@ -305,22 +296,13 @@ function TextDialog({
   returnFocusTo,
   onClose,
   onSaved,
-  start,
-  note,
-}: DialogProps & {
-  mode: 'answer' | 'refuse';
-  entityId: number;
-  requestId: string;
-  /** What the box holds at first. */
-  start?: string | undefined;
-  note?: string | undefined;
-}) {
+}: DialogProps & { mode: 'answer' | 'refuse'; entityId: number; requestId: string }) {
   const t = useTranslations('privacy.dialogs');
   const answer = useCommand(answerPrivacyRequest);
   const refuse = useCommand(refusePrivacyRequest);
   const command = mode === 'answer' ? answer : refuse;
   const field = mode === 'answer' ? 'answer' : 'refusedReason';
-  const max = mode === 'answer' ? ANSWER_MAX : 500;
+  const max = mode === 'answer' ? 2000 : 500;
   const words =
     mode === 'answer'
       ? {
@@ -367,15 +349,9 @@ function TextDialog({
         <Field
           id={`case-${mode}`}
           label={words.label}
-          helper={note}
           error={problem ? words.invalid : fieldError(field)}
         >
-          <Textarea
-            name={field}
-            rows={start === undefined ? 5 : 12}
-            maxLength={max}
-            defaultValue={start}
-          />
+          <Textarea name={field} rows={5} maxLength={max} />
         </Field>
         <FailureMessage failure={formFailure} />
         <Footer pending={command.pending} submit={words.submit} onClose={onClose} />
@@ -384,24 +360,8 @@ function TextDialog({
   );
 }
 
-/**
- * What the person is told. After an erasure the box starts with what was erased and what is kept
- * by kind, with why, as said to them; the person who answers changes it as they need.
- */
-export function AnswerDialog({
-  erasure,
-  ...props
-}: DialogProps & { entityId: number; requestId: string; erasure: PrivacyErasure | null }) {
-  const t = useTranslations('privacy.dialogs');
-  const draft = useAnswerDraft();
-  return (
-    <TextDialog
-      mode="answer"
-      {...props}
-      start={erasure === null ? undefined : draft(erasure, ANSWER_MAX)}
-      note={erasure === null ? undefined : t('answerKept')}
-    />
-  );
+export function AnswerDialog(props: DialogProps & { entityId: number; requestId: string }) {
+  return <TextDialog mode="answer" {...props} />;
 }
 
 export function RefuseDialog(props: DialogProps & { entityId: number; requestId: string }) {
@@ -412,107 +372,40 @@ export function RefuseDialog(props: DialogProps & { entityId: number; requestId:
  * What an erasure does, before it is confirmed. `joined`: the customers merged into the person's,
  * how many of them are erased too and how many merges it reaches.
  */
-export function ErasePoints({
-  joined,
-  chosen,
-  page,
-  staff = false,
-  left = false,
-}: {
-  joined: PrivacyJoinedCustomers | null;
-  chosen?: Chosen | undefined;
-  /** What the case told: what goes unasked, how often they were typed in, their open orders. */
-  page: Pick<PrivacyItemsDto, 'own' | 'people' | 'orders'>;
-  /** Someone on the staff, whose records are all kept. */
-  staff?: boolean;
-  /** What waited for an order and came since: the person is erased already. */
-  left?: boolean;
-}) {
+export function ErasePoints({ joined }: { joined: PrivacyJoinedCustomers | null }) {
   const t = useTranslations('privacy.dialogs');
-  const items = useTranslations('privacy.items');
-  const format = useFormatter();
-  const list = (counts: Chosen['erase']) =>
-    format.list(counts.map((c) => items(c.kind, { count: c.count })));
-  const { own, people, orders } = page;
-  if (staff) return <p className="text-sm">{t('eraseStaff')}</p>;
-  if (left) {
-    return (
-      <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
-        {own.length === 0 ? null : <li>{t('eraseOwnSince', { list: list(own) })}</li>}
-        <Choices chosen={chosen} list={list} />
-        <li>{t('eraseFinal')}</li>
-      </ul>
-    );
-  }
   return (
     <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
       <li>{t('eraseRemoves')}</li>
-      {people > 1 ? <li>{t('eraseTypedTwice', { count: people })}</li> : null}
-      {own.length === 0 ? null : <li>{t('eraseOwn', { list: list(own) })}</li>}
       {joined !== null && joined.erased > 0 ? (
         <li>{t('eraseJoined', { count: joined.erased })}</li>
       ) : null}
       {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
-      <Choices chosen={chosen} list={list} />
-      {orders.length === 0 ? null : (
-        <li>
-          {t('eraseOrders', { count: orders.length, orders: format.list(orders.map((o) => o.no)) })}
-        </li>
-      )}
       <li>{t('eraseKeeps')}</li>
-      <li>{t('eraseWriteFirst')}</li>
       <li>{t('eraseFinal')}</li>
     </ul>
   );
 }
 
-/** What was chosen to go and to stay, by kind. */
-function Choices({
-  chosen,
-  list,
-}: {
-  chosen: Chosen | undefined;
-  list: (counts: Chosen['erase']) => string;
-}) {
-  const t = useTranslations('privacy.dialogs');
-  if (chosen === undefined) return null;
-  return (
-    <>
-      {chosen.erase.length === 0 ? null : <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>}
-      {chosen.keep.length === 0 ? null : (
-        <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
-      )}
-    </>
-  );
-}
-
-/** The refusals of an erasure whose case has changed since its question was read. */
-const ERASE_CHANGED = ['privacy_erasure_changed', 'privacy_erasure_choices_missing'];
-
 /**
  * The erasure's confirmation: what is erased, how many customers merged into the person's go with
- * it, what was chosen to go and to stay by kind, what a law keeps, and that it cannot be undone,
- * nor a merge it reached; the Executive ticks that they understand before the button erases.
+ * it, what a law keeps, and that it cannot be undone, nor a merge it reached; the Executive ticks that they understand before the button erases.
  */
 export function EraseDialog({
-  request,
-  question: { chosen, page, seen, left },
+  entityId,
+  requestId,
+  person,
+  joined,
   returnFocusTo,
   onClose,
   onSaved,
-  onChanged,
 }: DialogProps & {
-  request: Pick<
-    PrivacyRequestDto,
-    'id' | 'entityId' | 'subject' | 'subjectCustomer' | 'subjectPhoneLast4' | 'joinedCustomers'
-  >;
-  /** What the page showed when it was asked: it stays as it was while this is open. */
-  question: EraseQuestion;
-  /** The case is no longer as the question shows it, so the page behind is read again. */
-  onChanged: () => void;
+  entityId: number;
+  requestId: string;
+  person: string;
+  joined: PrivacyJoinedCustomers | null;
 }) {
   const t = useTranslations('privacy.dialogs');
-  const { person, known } = useSubjectText(request, true);
   const { run, pending, failure } = useCommand(erasePrivacyRequest);
   const [understood, setUnderstood] = useState(false);
   const [problem, setProblem] = useState(false);
@@ -525,44 +418,20 @@ export function EraseDialog({
       return;
     }
     setProblem(false);
-    run(
-      { entityId: request.entityId, requestId: request.id, confirm: true, seen },
-      ({ erasure }) => {
-        // Nothing may go at all: somebody on the staff, or a person whose every record the law keeps.
-        const nothing = Object.values(erasure.erased).every((n) => n === 0);
-        toast.success(
-          t(erasure.waiting.length > 0 ? 'erasedWaiting' : nothing ? 'erasedNothing' : 'erased'),
-        );
-        onSaved();
-      },
-      {
-        onFailed: ({ error }) => {
-          if (ERASE_CHANGED.includes(error)) onChanged();
-        },
-      },
-    );
+    run({ entityId, requestId, confirm: true }, () => {
+      toast.success(t('erased'));
+      onSaved();
+    });
   }
 
   return (
     <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <DialogHeader>
-          <DialogTitle>{left ? t('eraseLeftTitle') : t('eraseTitle')}</DialogTitle>
-          <DialogDescription>
-            {left
-              ? t('eraseLeftIntro')
-              : known === ''
-                ? t('eraseIntro', { person })
-                : t('eraseIntroKnown', { person, known })}
-          </DialogDescription>
+          <DialogTitle>{t('eraseTitle')}</DialogTitle>
+          <DialogDescription>{t('eraseIntro', { person })}</DialogDescription>
         </DialogHeader>
-        <ErasePoints
-          joined={request.joinedCustomers}
-          chosen={chosen}
-          page={page}
-          staff={request.subject.kind === 'employee'}
-          left={left}
-        />
+        <ErasePoints joined={joined} />
         <Field
           id="erase-understood"
           label={t('eraseConfirmLabel')}

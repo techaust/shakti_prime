@@ -30,7 +30,6 @@ import {
   executeQuery,
   holdProject,
   istDay,
-  listPrivacyItems,
   logPrivacyRequest,
   memoryFileStore,
   memoryKeyValue,
@@ -1242,16 +1241,7 @@ describe('who is told to call', () => {
       details: 'Asked by letter',
     });
     await run(exec, startPrivacyRequest, { entityId: E, requestId: asked.id });
-    // The customer is theirs alone, so the erasure asks about nothing.
-    const { version } = await executeQuery(exec, { entityIds: [E], requestId: newId() }, (ctx) =>
-      listPrivacyItems(ctx, { entityId: E, requestId: asked.id }),
-    );
-    await run(exec, erasePrivacyRequest, {
-      entityId: E,
-      requestId: asked.id,
-      confirm: true,
-      seen: { version, choices: [] },
-    });
+    await run(exec, erasePrivacyRequest, { entityId: E, requestId: asked.id, confirm: true });
     const [message] = await cancellations(project);
     expect(await sender().send(message?.id)).not.toMatchObject({ status: 'sent' });
     await cancelByHand(visit);

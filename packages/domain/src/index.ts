@@ -156,6 +156,7 @@ export {
   updatePipeline,
   updateStage,
 } from './commands/crm/pipeline-settings';
+export { savePipeline } from './commands/crm/save-pipeline';
 export { setDispositions } from './commands/crm/set-dispositions';
 export { setAccountTier } from './commands/crm/set-account-tier';
 export { createQuote } from './commands/sales/create-quote';
@@ -414,12 +415,8 @@ export {
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
-export {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from './commands/documents/documents';
+export { fileDocument, unfileDocument, viewDocument } from './commands/documents/documents';
+export { setDocumentRequirement } from './commands/documents/requirements';
 export {
   CUSTOMER_DOCUMENTS_LIMIT,
   listCustomerDocuments,
@@ -1662,7 +1659,6 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
-  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -1709,7 +1705,6 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
-export { listPrivacyItems } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

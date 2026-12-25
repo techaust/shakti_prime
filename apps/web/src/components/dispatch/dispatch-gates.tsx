@@ -13,7 +13,7 @@ import { readDispatchGates } from '../../actions/dispatch-gates';
 import { screenAccess } from '../../screens/access';
 import { LOAN_GATE_TONE } from '../../screens/loans';
 import { firstFailure } from '../../screens/result';
-import { RecordCertificateButton } from '../inventory/record-certificate-button';
+import { RecordCertificateButton } from '../inventory/serial-dcr';
 import { FailureMessage } from '../screens/failure';
 
 /** The sentence of each loan gate answer. */

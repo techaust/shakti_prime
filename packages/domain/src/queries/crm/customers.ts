@@ -42,7 +42,6 @@ import {
 } from '../keyset-sort';
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { customerErasureWaits } from '../privacy/privacy';
 import { accountSalesOrders } from '../sales/list-orders';
 import {
   accountOrdersWithoutPrices,
@@ -563,7 +562,6 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     owner,
     callsWithdrawn,
     optedOut,
-    erasureWaits,
   ] = await Promise.all([
     ctx.tx
       .select({
@@ -641,7 +639,6 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
       : ctx.tx.select({ name: p.displayName }).from(p).where(eq(p.id, here.ownerId)).limit(1),
     callConsentWithdrawn(ctx.tx, accountId),
     callOptOut(ctx.tx, accountId),
-    customerErasureWaits(ctx.tx, accountId),
   ]);
 
   const coversGroup = await requestCoversAllCompanies(ctx);
@@ -707,7 +704,6 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     })),
     callConsentWithdrawn: callsWithdrawn,
     callOptOut: optedOut,
-    erasureWaits,
     sites: sites.map((s) => ({
       id: s.id,
       type: s.type,

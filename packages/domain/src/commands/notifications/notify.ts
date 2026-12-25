@@ -20,11 +20,9 @@ import {
   QUOTE_EXPIRY_NOTICE_MS,
   type NoticeSettingRow,
 } from '../../notifications/push-plan';
-import { istCalendarDate } from '../../numbering/financial-year';
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
-import { privacyRequestDueOn } from '../privacy/requests';
 import { pushTargetsOf, writeNotices, type NoticeDraft } from './write-notices';
 
 /*
@@ -619,14 +617,6 @@ interface WaitingRow {
   dedupe_key: string;
 }
 
-/** An erasure that can be finished since this scan, and whom to tell (`app.notice_erasures_ready()`). */
-interface ReadyRow {
-  request_id: string;
-  due_on: string;
-  user_ids: string[];
-  dedupe_key: string;
-}
-
 interface PendingRow {
   id: string;
   user_id: string;
@@ -731,9 +721,7 @@ async function pendingPushes(
  * that lapse within a day (for their lead's owner), and new leads past the first-contact limit and
  * never called (for the company's General Managers, once per lead), and, in calling hours, WhatsApp
  * chats handed to people whose customer has waited `WORKSHOP_DEFAULTS.whatsapp.replyWaitMinutes`
- * for a reply (for the person who looks after the customer, once per customer message), and erasures
- * whose waited order has closed (for whoever may finish them, `privacy.write`, once each time there is something to finish).
- * Of those the case itself says so from here on, with the day it is due by counted anew. Each find comes with the
+ * for a reply (for the person who looks after the customer, once per customer message). Each find comes with the
  * reason it is told for, and nothing already told for that reason comes back, so a repeated scan
  * writes nothing twice (and the pushes a cut-off run left pending come back in `resend`); `more` asks for another batch when a kind filled its batch.
  */
@@ -743,7 +731,7 @@ export const scanNotices = defineCommand({
   minScope: 'entity',
   input: ScanNoticesInput,
   output: NoticeBatchDto,
-  auditFields: ['notices', 'recorded', 'dueOn'],
+  auditFields: ['notices', 'recorded'],
   // Run on a timer: a call that changed nothing leaves no audit row (DATA-6).
   auditWhen: 'changed',
   async handler(ctx, input) {
@@ -768,18 +756,6 @@ export const scanNotices = defineCommand({
           sql`select * from app.notice_whatsapp_waiting(${entity}::smallint, ${waitedBefore}::timestamptz, ${NOTICE_SCAN_LIMIT})`,
         )) as unknown as WaitingRow[])
       : [];
-    const ready = (await ctx.tx.execute(
-      sql`select request_id, due_on::text as due_on, user_ids, dedupe_key
-            from app.notice_erasures_ready(${entity}::smallint, ${privacyRequestDueOn(istCalendarDate(ctx.now))}::date)`,
-    )) as unknown as ReadyRow[];
-    for (const r of ready) {
-      ctx.audit({
-        aggregateType: 'privacy_request',
-        aggregateId: r.request_id,
-        entityId: entity,
-        after: { dueOn: r.due_on },
-      });
-    }
     const drafts: NoticeDraft[] = [
       ...calls.map((r) => ({
         userId: r.user_id,
@@ -816,16 +792,6 @@ export const scanNotices = defineCommand({
         },
         dedupeKey: r.dedupe_key,
       })),
-      ...ready.flatMap((r) =>
-        r.user_ids.map((userId) => ({
-          userId,
-          type: 'erasure_ready' as const,
-          subjectType: 'privacy_request' as const,
-          subjectId: r.request_id,
-          payload: {},
-          dedupeKey: r.dedupe_key,
-        })),
-      ),
     ];
     const notices = await writeNotices(ctx, entity, drafts);
     const resend = await pendingPushes(ctx, entity, new Set(notices.map((n) => n.id)));

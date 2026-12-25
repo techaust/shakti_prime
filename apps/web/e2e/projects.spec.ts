@@ -220,13 +220,42 @@ test.describe('as the Executive, Settings › Project steps', () => {
     await expect(pumps).toContainText('Site survey');
     await expectNoAxeViolations(page);
     await snap(page, 'project-steps');
-    await (await hydrated(pumps.getByRole('button', { name: 'Change steps' }))).click();
-    const editor = page.getByRole('form', { name: 'Steps for Farmer pumps' });
-    await expect(editor.getByLabel('Step 1', { exact: true })).toHaveValue('Site survey');
-    await editor.getByRole('button', { name: 'Add a step' }).click();
-    await expect(editor.getByLabel('Step 6', { exact: true })).toBeVisible();
+    // Nobody has set this line's steps in the seed, so the link asks to set them.
+    await (
+      await hydrated(pumps.getByRole('link', { name: 'Set the steps of Farmer pumps' }))
+    ).click();
+    await expect(
+      page.getByRole('heading', { name: 'Steps for farmer pumps', level: 1 }),
+    ).toBeVisible();
+    const step = (n: number) => page.getByLabel(`Name of step ${String(n)}`, { exact: true });
+    await expect(step(1)).toHaveValue('Site survey');
+    await (await hydrated(page.getByRole('button', { name: 'Add a step' }))).click();
+    await expect(step(6)).toBeFocused();
+    // A step with no name is said under its box, and nothing is asked or saved.
+    await page.getByRole('button', { name: 'Use these steps' }).click();
+    await expect(page.getByText('Give every step a name.')).toBeVisible();
+    await expect(step(6)).toBeFocused();
+    await step(6).fill('Motor, panel and earthing checked by a second engineer before handover');
     await expectNoAxeViolations(page);
-    await editor.getByRole('button', { name: 'Cancel' }).click();
-    await expect(pumps.getByRole('button', { name: 'Change steps' })).toBeVisible();
+    await snap(page, 'project-steps-edit');
+    await page.getByRole('button', { name: 'Use these steps' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Use these steps for new projects?' });
+    await expect(question).toContainText('Projects already running keep the steps they have.');
+    await expect(question).not.toContainText('sign for the handover');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    // Without the step Handover the customer has nowhere to sign, whatever the new one is called.
+    await page.getByRole('button', { name: 'Remove Handover', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these steps' }).click();
+    await expect(question).toContainText(
+      'Handover is not among them, so the customer cannot sign for the handover in these projects.',
+    );
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave' })
+      .click();
+    await expect(pumps.getByRole('link', { name: 'Set the steps of Farmer pumps' })).toBeVisible();
   });
 });

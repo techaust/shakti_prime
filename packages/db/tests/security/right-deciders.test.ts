@@ -41,7 +41,6 @@ const REFUSED = '42501';
 const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.attach_privacy_export(smallint,uuid,uuid,timestamp with time zone,jsonb)': '23514',
   'app.call_opt_out(uuid)': REFUSED,
-  'app.customer_erasure_waits(uuid)': REFUSED,
   'app.dial_phone_taken(text)': REFUSED,
   'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': '40001',
   'app.hold_visit_reply_project(uuid)': REFUSED,

@@ -204,9 +204,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'listDispositions listDispositions',
-        'listScoreRules listScoreRules',
-        'pipelineSettings listPipelineSettings, listLeadSources',
+        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions, requestCoversAllCompanies',
+        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -337,8 +337,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
         'listReferralPartners listReferralPartners',
+        'pipelineSettings readPipelines',
+        'pipelinesToChange readPipelines',
       ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',
@@ -355,12 +357,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'packages/domain/src/ai/ask/tools.ts': ['dealerCredit.run.rows listDealerCredit'],
     },
-  },
-  {
-    word: 'no team rule',
-    reason:
-      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
-    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
   },
   {
     word: 'no team rule',
