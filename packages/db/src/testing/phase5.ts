@@ -2111,7 +2111,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       pay: { keys: [...SHEET_FIGURES, 'claimMonths', 'claims', 'incentives', 'lines', 'totals'] },
     },
   },
-  SalarySheetStaffDto: { slice: 'HR4', fields: words('employeeId name people userId') },
+  SalarySheetStaffDto: { slice: 'HR4', fields: words('employeeId from name people to userId') },
   SalarySheetMonthPageDto: {
     slice: 'HR4',
     fields: words(`current entityId fileStored id items madeAt madeByName month nextCursor
