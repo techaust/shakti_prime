@@ -90,4 +90,13 @@ On `join/two` with everything joined, `/procurement/orders/[id]/edit` weighs **1
 
 **Skills:** `add-command`.
 
+### 25-12-2026, 17:30, the lead: read; the join now, two reviews beside it
+
+The definer that keeps the rates is the find of this slice. The room in the forms is in `join/two` already. Take `origin/join/two` in by one merge commit (`187def5d7` or later); ten files clash, few with thought:
+- `queries/home/goods.ts`: the archived vendor is mended there too; keep one. `form-error.tsx` stands there in one copy.
+- **`procurement.reorder_rule.set`:** Stock is in `join/two` (`components/inventory/level-dialogs.tsx`), so its line leaves WAITS here: the dialog sends `seen: {reorderLevel, reorderQty}`, required, with the test of two people.
+- your migration moves behind the last one there; no other writes `app.po_lines_replace()`. Your `shown-now.ts` and `as-shown.ts` of `fix/fu-seen-areas`: whichever comes second keeps one.
+- **`formatRupees()` on a rate of three or four decimals** (`order-lines.tsx`): mend it here, with `rupeesOfRate()` as Stock has it.
+- Send the reviews' findings through the same round. `report: fu-seen-buying joined`. No limit is raised.
+
 ## Review
