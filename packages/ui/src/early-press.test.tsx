@@ -5,6 +5,7 @@ import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button';
+import { DateInput } from './date-input';
 import { earlyPressScript } from './early-press';
 import { FormReady } from './form-ready';
 import { Input, Select, Textarea } from './input';
@@ -86,6 +87,9 @@ function draw(screen: ReactNode) {
 
 const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
+/** Nobody types for as long as a press waits for the end of a word, and a little more. */
+const typingOver = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 1_800)));
+
 /** The page's code arrives. */
 async function ready(screen: ReactNode) {
   await act(async () => {
@@ -136,7 +140,8 @@ function beside(html: string) {
 /** Types as a person does: the box changes, and then the page is told. */
 function type(name: string, value: string) {
   const at = box(name);
-  at.value = value;
+  // Past React's own ear on the box, which would take this for its own doing.
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(at), 'value')?.set?.call(at, value);
   at.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
@@ -250,6 +255,7 @@ describe('a form pressed before the page is ready', () => {
     type('village', 'Chomu');
 
     await ready(<Lead onSave={saved} />);
+    await typingOver();
     expect(saved.mock.calls).toEqual([[TYPED]]);
     expect(save().hasAttribute(PRESSED)).toBe(false);
     expect(shown()).toEqual(TYPED);
@@ -321,6 +327,81 @@ describe('a form pressed before the page is ready', () => {
       await Promise.resolve();
     });
     expect(saved.mock.calls[0]?.[0]).toMatchObject({ kind: 'home' });
+  });
+
+  it('waits for the end of a word that is typed as the page becomes ready', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    save().click();
+    type('name', 'Kamla D');
+    await ready(<Lead onSave={saved} />);
+    // The page hears the rest itself now, and the press is still in time for all of it.
+    for (const name of ['Kamla Dev', 'Kamla Devi M']) {
+      await act(async () => {
+        type('name', name);
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+      expect(saved).not.toHaveBeenCalled();
+      expect(save().hasAttribute(PRESSED)).toBe(true);
+    }
+    await act(async () => {
+      type('name', TYPED.name);
+      await Promise.resolve();
+    });
+    await typingOver();
+    expect(saved.mock.calls).toEqual([[TYPED]]);
+  });
+
+  it('waits while somebody types in a box of another form, too', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    const search = beside('<form><input name="q"><button>Find</button></form>');
+    save().click();
+    const letter = () => {
+      search.querySelector('input')?.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    letter();
+    await ready(<Lead onSave={saved} />);
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 1_000)));
+    letter();
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 1_000)));
+    expect(saved).not.toHaveBeenCalled();
+    await typingOver();
+    expect(saved.mock.calls).toEqual([[TYPED]]);
+  });
+
+  it('is over, and says so truly, when somebody types on until its time is up', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    save().click();
+    type('name', 'Kamla D');
+    await ready(<Lead onSave={saved} />);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 20_000);
+    try {
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 400)));
+    } finally {
+      clock.mockRestore();
+    }
+    expect(saved).not.toHaveBeenCalled();
+    expect(save().hasAttribute(PRESSED)).toBe(false);
+    // The page did load: nothing is said of a signal.
+    expect(said()).toBe(WORDS.stopped);
+  });
+
+  it('is made once for a form that is ready and does not take it', async () => {
+    const presses = vi.fn();
+    page.innerHTML = '<form><input name="name"><button>Save</button></form>';
+    page.querySelector('form')?.addEventListener('submit', presses);
+    save().click();
+    window.formReady?.(save());
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)));
+    expect(presses).toHaveBeenCalledTimes(2);
+    expect(save().hasAttribute(PRESSED)).toBe(true);
+    expect(sentByBrowser).not.toHaveBeenCalled();
   });
 
   it('is pressed for a button that stands outside its form', async () => {
@@ -469,6 +550,67 @@ describe('a form pressed before the page is ready', () => {
     expect(saved.mock.calls).toEqual([['303702A']]);
   });
 
+  it.each([
+    ['11012027', '11-01-2027'],
+    ['11/01/2027', '11-01-2027'],
+  ])('goes when the page puts the dashes in a date typed as %s', async (typed, dashed) => {
+    const saved = vi.fn();
+    const screen = (
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          saved(new FormData(event.currentTarget).get('from'));
+        }}
+      >
+        <DateInput id="from" name="from" />
+        <Button type="submit">Save</Button>
+      </form>
+    );
+    draw(screen);
+    const from = page.querySelector<HTMLInputElement>('#from');
+    if (from === null) throw new Error('no date');
+    from.value = typed;
+    from.dispatchEvent(new Event('input', { bubbles: true }));
+    save().click();
+    await ready(screen);
+    expect(from.value).toBe(dashed);
+    expect(saved.mock.calls).toEqual([['2027-01-11']]);
+    expect(said()).toBe('');
+  });
+
+  it('is not pressed when the page takes the minus of a number away', async () => {
+    const saved = vi.fn();
+    /** Counts only what comes in. */
+    function Count() {
+      const [count, setCount] = useState('');
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(count);
+          }}
+        >
+          <Input
+            name="count"
+            value={count}
+            onChange={(e) => {
+              setCount(e.currentTarget.value.replace('-', ''));
+            }}
+          />
+          <Button type="submit">Save</Button>
+        </form>
+      );
+    }
+    draw(<Count />);
+    type('count', '-5');
+    save().click();
+    await ready(<Count />);
+    expect(box('count').value).toBe('5');
+    expect(saved).not.toHaveBeenCalled();
+    expect(said()).toBe(WORDS.changed);
+  });
+
   it('leaves a button dimmed that the page itself had dimmed', () => {
     page.innerHTML = '<form><input name="name"><button aria-disabled="true">Save</button></form>';
     save().click();
@@ -573,6 +715,66 @@ describe('a form pressed before the page is ready', () => {
     });
     await ready(<Lead onSave={saved} />);
     expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('is not over at Enter on "Do not send" before that button is pressed by it', async () => {
+    const saved = vi.fn();
+    await withClock(() => {
+      draw(<Lead onSave={saved} />);
+      typeAll();
+      save().click();
+      vi.advanceTimersByTime(1_000);
+      const stop = stopButton();
+      stop?.focus();
+      // The browser presses the button that has the focus after the key: it must still be this one.
+      stop?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(stop?.hidden).toBe(false);
+      expect(document.activeElement).toBe(stop);
+      stop?.click();
+      expect(said()).toBe(WORDS.stopped);
+      expect(document.activeElement).toBe(save());
+    });
+    await ready(<Lead onSave={saved} />);
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => void]>([
+    ['Escape', () => key('Escape')],
+    ['the end of its time', () => vi.advanceTimersByTime(20_000)],
+  ])('gives the focus back from "Do not send" at %s', async (_what, over) => {
+    await withClock(() => {
+      draw(<Lead onSave={vi.fn()} />);
+      save().click();
+      vi.advanceTimersByTime(1_000);
+      stopButton()?.focus();
+      over();
+      expect(stopButton()?.hidden).toBe(true);
+      expect(document.activeElement).toBe(save());
+    });
+  });
+
+  it('never takes the page away from a box that is typed in', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    await withClock(() => {
+      draw(<Lead onSave={vi.fn()} />);
+      for (const [at, times] of [
+        [() => box('name'), 0],
+        [() => save(), 1],
+      ] as const) {
+        scrolled.mockClear();
+        save().click();
+        at().focus();
+        vi.advanceTimersByTime(1_000);
+        expect(said()).toBe(WORDS.waits);
+        expect(scrolled).toHaveBeenCalledTimes(times);
+        type('village', 'Chomu');
+        key('Escape');
+        vi.advanceTimersByTime(1);
+        type('village', 'Chomu');
+        expect(said()).toBe('');
+      }
+    });
+    scrolled.mockRestore();
   });
 
   it('leaves Escape, a link and the rest as they are when nothing waits', () => {
