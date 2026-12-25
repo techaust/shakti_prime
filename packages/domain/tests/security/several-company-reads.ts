@@ -518,10 +518,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Who reads a vault file, a playbook rule, an item or a dealer’s credit is decided by grants over whole companies.',
     calls: {
-      'apps/web/src/actions/dealer-credit.ts': [
-        'listDealerStandings listDealerStandings',
-        'readDealerStanding readDealerStanding',
-      ],
       'apps/web/src/actions/knowledge.ts': [
         'listFiles listKnowledgeFiles',
         'openKnowledgeFile.file openVaultFile',

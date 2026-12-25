@@ -122,8 +122,8 @@ export async function ToPick({ reach }: { reach: HomeReach }) {
 }
 
 /**
- * The items with no movement for the workshop's days, a figure a company, since the report each
- * opens is of one company; nothing where every item moves. What a live count hides from who counts
+ * The items with no movement for the workshop's days, a figure a company, each the way to them in
+ * Stock; nothing where every item moves. What a live count hides from who counts
  * is said to be left out.
  */
 export async function NotMoving({
@@ -151,7 +151,7 @@ export async function NotMoving({
               key={entityId}
               label={store.data.length > 1 ? companies[entityId] : t('label')}
               value={formatCount(count)}
-              {...(reach.opens(entityId, 'inventory-home')
+              {...(reach.opens(entityId, 'inventory-stock')
                 ? {
                     action: (
                       <Link href={figureHref('noMovement', entityId)} className={LINK}>

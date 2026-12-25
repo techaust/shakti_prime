@@ -1881,8 +1881,7 @@
           "detail": "Packed {when}.",
           "details": "The first was packed {when}.",
           "held": "{count, plural, one {# of them cannot leave yet.} other {# of them cannot leave yet.}}",
-          "heldBy": "They cannot leave yet: {hold}.",
-          "askAccounts": "They cannot leave yet. Ask Accounts."
+          "heldBy": "They cannot leave yet: {hold}."
         },
         "purchase_orders_to_approve": {
           "one": "A purchase order to {who} needs approval",
@@ -2203,7 +2202,6 @@
       "orderItems": "{number}{count, plural, =0 {} one {, # item} other {, # items}}",
       "transfer": "To another store{count, plural, =0 {} one {, # item} other {, # items}}",
       "holdsMore": "Held: {hold} and {count} more",
-      "askAccounts": "Waits, ask Accounts",
       "held": "Held: {hold}"
     },
     "goodsIn": {
@@ -2226,8 +2224,7 @@
       "linkMany": "{count} or more run low",
       "at": "{item}, {hub}",
       "of": "{free} of {level}",
-      "note": "What is free now, of the level to buy more at.",
-      "counted": "{hubs} {count, plural, one {is} other {are}} being counted. What runs low there shows again when the count ends."
+      "note": "What is free now, of the level to buy more at."
     },
     "counts": {
       "title": "Stock count",

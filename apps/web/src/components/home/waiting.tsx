@@ -57,8 +57,12 @@ async function heldBy(kind: WaitingLine['kind'], row: WaitingRow): Promise<strin
   if (kind !== 'dispatches_to_collect' || row.reason === null) return undefined;
   const t = await getTranslations('home.waiting.kind.dispatches_to_collect');
   const holds = await getTranslations('dispatch.work.holds');
+  const moves = await getTranslations('dispatch.work.movedOnBy');
   const hold = row.reason as DispatchHold;
-  return hold === 'accounts_to_clear' ? t('askAccounts') : t('heldBy', { hold: holds(hold) });
+  // The Dispatch list's own words, so that both say the same of the same goods.
+  return hold === 'accounts_to_clear'
+    ? `${holds(hold)}. ${moves(hold)}.`
+    : t('heldBy', { hold: holds(hold) });
 }
 
 /** The sentences of one record of a kind: its title and the facts under it. */

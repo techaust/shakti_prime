@@ -66,6 +66,7 @@ export async function GoodsOut({ reach }: { reach: HomeReach }) {
   if (out.data.length === 0) return null;
   const t = await getTranslations('home.goodsOut');
   const holds = await getTranslations('dispatch.work.holds');
+  const moves = await getTranslations('dispatch.work.movedOnBy');
   const count = out.data.reduce((n, c) => n + c.count, 0);
   const rows = out.data
     .flatMap((c) => c.rows)
@@ -125,7 +126,7 @@ export async function GoodsOut({ reach }: { reach: HomeReach }) {
                 return (
                   <StatusBadge tone="danger">
                     {first === 'accounts_to_clear'
-                      ? t('askAccounts')
+                      ? `${holds(first)}. ${moves(first)}`
                       : others.length === 0
                         ? t('held', { hold: holds(first) })
                         : t('holdsMore', { hold: holds(first), count: others.length })}
@@ -242,6 +243,7 @@ export async function RunningLow({ reach }: { reach: HomeReach }) {
   if (rows.length === 0 && counted.length === 0) return null;
   const t = await getTranslations('home.low');
   const needs = await getTranslations('inventory.lowList');
+  const stock = await getTranslations('inventory.stockList');
   const qty = quantityWords(await getTranslations('procurement.qty'));
   const count = low.data.reduce((n, c) => n + (c.count ?? c.items.length), 0);
   // Stock counts so far and no further.
@@ -306,7 +308,7 @@ export async function RunningLow({ reach }: { reach: HomeReach }) {
       ) : null}
       {counted.length === 0 ? null : (
         <p className="text-text-muted text-body-dense">
-          {t('counted', { hubs: counted.join(', '), count: counted.length })}
+          {`${stock('counted', { hubs: counted.join(', '), count: counted.length })}. ${stock('countedNote')}`}
         </p>
       )}
     </Section>

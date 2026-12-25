@@ -58,8 +58,8 @@ import { getLeaveScreen } from '../../src/queries/hr/hr';
 import { listCountWork } from '../../src/queries/inventory/count-work';
 import { listDispatchWork } from '../../src/queries/inventory/dispatch-work';
 import { readInventoryHome } from '../../src/queries/inventory/home';
-import { readPurchaseOrderReport, readStockAgeing } from '../../src/queries/inventory/reports';
-import { listRunningLow } from '../../src/queries/inventory/stock-lists';
+import { readPurchaseOrderReport } from '../../src/queries/inventory/reports';
+import { listRunningLow, listStockItems } from '../../src/queries/inventory/stock-lists';
 import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
 import { listPurchaseWork, readPurchaseTabs } from '../../src/queries/procurement/purchase-work';
 import { readApprovalsQueue } from '../../src/queries/projects/approvals-queue';
@@ -533,10 +533,10 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
       readInventoryHome(c, { entityId: E, figures: ['noMovement', 'supplierClaims'] }, NOW),
     );
     expect(figures.supplierClaims).toBe(mine.count);
-    const ageing = await read(me, (c) =>
-      readStockAgeing(c, { entityId: E, noMovement: true, limit: 100 }, NOW),
+    const still = await all(me, async (c, at) =>
+      paged(await listStockItems(c, { entityId: E, only: 'no_movement', limit: 50, ...at }, NOW)),
     );
-    expect(figures.noMovement).toBe(ageing.rows.length);
+    expect(figures.noMovement).toBe(still.items.length);
   });
 
   it('running low: one read, whose count is its rows; a counter is not told of a hub being counted', async () => {

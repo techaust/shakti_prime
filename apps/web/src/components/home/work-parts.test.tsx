@@ -207,7 +207,7 @@ describe('the store', () => {
     const held = { ...dispatch, holds: ['accounts_to_clear'] };
     answers.by.homeGoodsOut = [{ entityId: 1, rows: [held], count: 1 }];
     const shown = await html(<GoodsOut reach={reach} />);
-    expect(shown).toContain('Waits, ask Accounts');
+    expect(shown).toContain('Cannot leave yet. Accounts sees to it');
     expect(shown).not.toMatch(/ready to leave|payment|loan|₹/i);
     // At the counter, for the customer who comes for them.
     const row = (id: string, reason: string | null) => ({
@@ -226,7 +226,7 @@ describe('the store', () => {
     };
     const one = await line([row('a', 'accounts_to_clear')]);
     expect(one).toContain('Goods for Dinesh Pareek wait to be collected');
-    expect(one).toContain('They cannot leave yet. Ask Accounts.');
+    expect(one).toContain('Cannot leave yet. Accounts sees to it.');
     expect(one).not.toMatch(/payment|loan|₹/i);
     expect(await line([row('a', 'eway_bill_required')])).toContain(
       'They cannot leave yet: E-way bill.',
@@ -244,7 +244,7 @@ describe('the store', () => {
         now={NOW}
       />,
     );
-    expect(listed).toContain('They cannot leave yet. Ask Accounts.');
+    expect(listed).toContain('Cannot leave yet. Accounts sees to it.');
   });
 
   it('says how many more of two companies there are where no page holds them both', async () => {
@@ -392,7 +392,7 @@ describe('the store', () => {
     answers.by.homeRunningLow = [lowOf(1, [], hidden)];
     const shown = await html(<RunningLow reach={reach} />);
     expect(shown).toContain(
-      'Jaipur store is being counted. What runs low there shows again when the count ends.',
+      'Jaipur store is being counted. The stock being counted is not in this list.',
     );
     answers.by.homeStore = [
       {
@@ -483,7 +483,7 @@ describe('the Inventory Manager', () => {
     const shown = await html(<NotMoving reach={reach} companies={companies} />);
     expect(shown).toContain('No movement in 180 days');
     expect(shown).toContain('Shakti Motor Pumps');
-    expect(shown).toContain('/inventory/reports/ageing?company=2&amp;noMovement=1');
+    expect(shown).toContain('/inventory/stock?company=2&amp;view=items&amp;only=no_movement');
     expect(shown).toContain('See the 11 items');
     expect(shown).toContain('See the item');
   });
