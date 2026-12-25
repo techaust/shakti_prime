@@ -3431,6 +3431,41 @@
       "when": 1798156706088,
       "tag": "0489_fu_joined_retention_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1798156707088,
+      "tag": "0490_vs_buying_import_discard",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1798156708088,
+      "tag": "0491_vs_buying_import_discard_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1798156709088,
+      "tag": "0492_vs_buying_ended_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1798164102172,
+      "tag": "0493_vs_buying_receipt_reversal",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1798164103172,
+      "tag": "0494_vs_buying_import_undo_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -34,12 +34,24 @@ export const DOCUMENT_REQUEST_CLOSE_REASONS = ['replaced', 'fulfilled'] as const
 export const DocumentRequestCloseReasonSchema = z.enum(DOCUMENT_REQUEST_CLOSE_REASONS);
 export type DocumentRequestCloseReason = z.infer<typeof DocumentRequestCloseReasonSchema>;
 
+/** The documents the page showed as missing of a step, in no order. */
+export const MissingDocumentsAsRead = z.object({
+  requirementKeys: z.array(DocumentRequirementKeySchema).transform((keys) => [...keys].sort()),
+});
+export type MissingDocumentsAsRead = z.input<typeof MissingDocumentsAsRead>;
+
 /**
  * `documents.request.create`: ask the project's customer on WhatsApp for the mandatory documents
- * of a step that are not filed yet. At most once a step a day.
+ * of a step that are not filed yet. At most once a step a day. An assistant's draft leaves `seen`
+ * out: it names no documents.
  */
 export const RequestDocumentsInput = z
-  .object({ entityId: EntityIdSchema, projectId: IdSchema, stepKey: DocumentStepKeySchema })
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    stepKey: DocumentStepKeySchema,
+    seen: MissingDocumentsAsRead.strict().optional(),
+  })
   .strict();
 export type RequestDocumentsInput = z.infer<typeof RequestDocumentsInput>;
 

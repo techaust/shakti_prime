@@ -27,6 +27,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { assignProject } from '../../src/commands/projects/assign-project';
 import { createProject, draftProject } from '../../src/commands/projects/create-project';
@@ -1148,6 +1149,53 @@ describe('the last mends of the details and the answers (the check of the fix ro
     );
     expect(met).toMatchObject({ waited: true, refused: undefined });
     expect(met.other).toMatchObject({ sanctionedLoadKw: '7.00' });
+  });
+});
+
+describe('papers sent again since they were read (AGENTS.md §5)', () => {
+  it('are not approved unread: the approval is of the sending the page showed', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    await run(manager, assignProject, {
+      entityId: E,
+      projectId,
+      ownerId: manager.id,
+      assigneeIds: [engineer.id],
+      shown: { ownerId: null, assigneeIds: [] },
+    });
+    await fileSurvey(order);
+    await run(engineer, updateSubsidyApplication, {
+      entityId: E,
+      projectId,
+      ...APPLICATION,
+      shown: await openedOn(projectId),
+    });
+    await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
+    const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
+    const gate = { entityId: E, gateId };
+    const returned = () =>
+      run(gm, rejectSubsidyGate, { ...gate, reason: 'The bill is of another meter' });
+    const again = { by: manager, command: resubmitSubsidyGate, input: gate };
+    await run(manager, submitSubsidyGate, gate);
+    await returned();
+
+    const { told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => {
+        const flow = await readSubsidyFlow(ctx.tx, E, projectId);
+        const shown = flow.gates.find((g) => g.id === gateId);
+        return { submittedAt: shown?.submittedAt ?? null };
+      },
+      first: again,
+      second: async () => {
+        await returned();
+        return again;
+      },
+      press: (seen) => executeCommand(gm, {}, approveSubsidyGate, { ...gate, seen }),
+      record: () => asMigrator((m) => m`select * from subsidy_gates where id = ${gateId}`),
+    });
+    expect(told).toMatchObject({ changed: ['submittedAt'], by: { kind: 'person' } });
+    expect(answer.stage).toBe('feasibility');
   });
 });
 

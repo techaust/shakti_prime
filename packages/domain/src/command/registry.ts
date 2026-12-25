@@ -124,6 +124,7 @@ import { draftPlaybookFromFile } from '../commands/knowledge/playbook-from-file'
 import { deleteAskConversation, recordAsk } from '../commands/knowledge/ask';
 import { commitImportBatch, commitImportJob } from '../commands/imports/commit-job';
 import { createImportJob } from '../commands/imports/create-job';
+import { discardImportJob } from '../commands/imports/discard';
 import { failImportJob } from '../commands/imports/fail-job';
 import { mapImportJob } from '../commands/imports/map-job';
 import { previewImportJob } from '../commands/imports/preview-job';
@@ -738,6 +739,7 @@ export const commands = Object.freeze({
   [commitImportJob.name]: commitImportJob,
   [commitImportBatch.name]: commitImportBatch,
   [rollbackImportJob.name]: rollbackImportJob,
+  [discardImportJob.name]: discardImportJob,
   [failImportJob.name]: failImportJob,
   [maskImportIdentity.name]: maskImportIdentity,
   [recordImportPurgeFailure.name]: recordImportPurgeFailure,

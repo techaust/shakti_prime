@@ -72,8 +72,8 @@ export const CLIENT_SCOPES = {
     'sizing',
   ],
   '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
-  // U1 vendors and supplier quotes; the question before an order is left unsaved.
-  '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
+  // U1 vendors and supplier quotes.
+  '/procurement': ['common', 'files', 'formPage', 'listWait', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
@@ -176,7 +176,7 @@ export const CLIENT_SCOPES = {
   '/duplicates': ['common', 'duplicates', 'leads'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
   '/home': ['common', 'leaving'],
-  '/imports': ['common', 'files', 'imports', 'leads'],
+  '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
   '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],

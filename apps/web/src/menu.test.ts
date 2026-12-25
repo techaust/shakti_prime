@@ -182,7 +182,7 @@ describe('where every screen belongs (menu.ts)', () => {
 
   it("opens an entry's own address, and those under it, on the grants of its screen", () => {
     const addressed = ENTRIES.filter((entry: MenuEntry) => entry.href !== undefined);
-    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders']);
+    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders', 'vendors']);
     for (const entry of addressed) {
       expect(entry.screens).toHaveLength(1);
       for (const href of [entry.href ?? '', ...(entry.under ?? [])]) {
@@ -397,6 +397,7 @@ describe('the line of the open page (markedEntry)', () => {
     ['/orders/1/0199', 'orders'],
     ['/inventory/reports/stock-age', 'stock'],
     ['/inventory/dispatch/0199/pick', 'dispatch'],
+    ['/procurement', 'purchaseOrders'],
     ['/procurement/orders/new', 'purchaseOrders'],
     ['/procurement/receipts', 'purchaseOrders'],
     ['/procurement/compare', 'vendors'],

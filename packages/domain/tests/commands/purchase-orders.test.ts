@@ -1,7 +1,12 @@
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2): the order,
 // receipt and reorder commands on real Postgres. Hubs, bins, items, vendors and GST rates are this
 // file's own (tagged), since the suites never clean the shared tables. Values are test data.
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import {
+  AsReadChange,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -17,6 +22,7 @@ import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sin
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
+import { reverseStock } from '../../src/commands/inventory/stock';
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
@@ -36,6 +42,7 @@ import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox
 import {
   getPurchaseOrder,
   getPurchaseOrderPdf,
+  getReceiveGoods,
   purchaseOrderForPrint,
   purchaseOrderMailTo,
   listGoodsReceipts,
@@ -44,10 +51,10 @@ import {
 } from '../../src/queries/procurement/order-queries';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { purchaseOrderPdfFileId } from '../../src/procurement/po-pdf';
-import { stockMove } from '../../src/stock/move';
+import { stockMove, type StockMovementLine } from '../../src/stock/move';
 import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
-import { orderSeen } from '../fixtures/seen';
+import { orderSeen, receivedSeen } from '../fixtures/seen';
 import {
   averageOf,
   costOf,
@@ -69,6 +76,7 @@ let otherVendor: string;
 let contact: string;
 let meter: string; // an item bought in coils of 100 metres
 let patterned: string; // a tracked item whose serials match PMP-0000
+const made: string[] = []; // items a test makes for itself
 
 const QUOTE_DAY = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -112,7 +120,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await asMigrator(
     (m) => m`update items set archived_at = coalesce(archived_at, now()), is_active = false
-               where id in (${f.cable}, ${f.pump}, ${meter}, ${patterned})`,
+               where id = any(${[f.cable, f.pump, meter, patterned, ...made]}::uuid[])`,
   );
   await closeDb();
 });
@@ -213,29 +221,90 @@ describe('procurement.po.create / update', () => {
     expect(told).not.toMatch(/1000|"rate"|amount/);
   });
 
-  it('fills a rate from the vendor’s live quote, the company’s own before the group’s', async () => {
-    const po = await run<Ref>(
-      manager,
-      createPurchaseOrder,
-      draft({ lines: [{ itemId: f.cable, qty: '4', rateFromQuote: true }] }),
+  /** A quote of the vendor for this file's cable, as the vendor's page records one. */
+  async function quoteOf(rate: string, entityId: number | null, of = vendor): Promise<string> {
+    const id = newId();
+    await asMigrator(
+      (m) => m`
+        insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${id}, ${of}, ${f.cable}, ${entityId}, ${rate}, '2020-01-01', '2099-12-31', ${manager.id})`,
     );
-    const [rate] = await rateRows(po.id);
-    expect(rate).toMatchObject({ unit_rate: '48.2500', amount: '193.00' });
-    expect(rate?.quote_id).not.toBeNull();
-    // Company 2's quote is for company 2 only, so company 2 takes it.
-    const two = await run<Ref>(
-      manager,
-      createPurchaseOrder,
-      draft({ entityId: 2, lines: [{ itemId: f.cable, qty: '1', rateFromQuote: true }] }),
+    return id;
+  }
+  const withdraw = (id: string) =>
+    asMigrator(
+      (m) => m`
+      update vendor_quotes set withdrawn_at = now(), withdrawn_by = ${manager.id} where id = ${id}`,
     );
-    expect((await rateRows(two.id))[0]?.unit_rate).toBe('40.0000');
+  const quoted = (quoteId: string, more: Record<string, unknown> = {}) =>
+    draft({ lines: [{ itemId: f.cable, qty: '4', quoteId, ...more }] });
+
+  it('takes the rate of the quote it is given and keeps which one it was', async () => {
+    const [own, group] = [await quoteOf('51.75', 1), await quoteOf('50.1', null)];
+    for (const [id, rate, amount] of [
+      [own, '51.7500', '207.00'],
+      [group, '50.1000', '200.40'],
+    ] as const) {
+      const po = await run<Ref>(manager, createPurchaseOrder, quoted(id));
+      expect(await rateRows(po.id)).toEqual([{ unit_rate: rate, amount, quote_id: id }]);
+    }
+  });
+
+  it('refuses a quote that is withdrawn, over, of another company, vendor or item, and saves nothing', async () => {
+    const gone = await quoteOf('99', 1);
+    await withdraw(gone);
+    const over = await quoteOf('99', 1);
+    await asMigrator(
+      (m) => m`update vendor_quotes set valid_until = '2020-02-01' where id = ${over}`,
+    );
+    const drafts = async () =>
+      asMigrator(
+        async (m) =>
+          (
+            await m<{ n: number }[]>`
+              select count(*)::int as n from purchase_orders where drafted_by = ${manager.id}`
+          )[0]?.n,
+      );
+    const before = await drafts();
+    const wrong = [
+      gone,
+      over,
+      await quoteOf('99', 2),
+      await quoteOf('99', 1, otherVendor),
+      newId(),
+    ];
+    for (const id of wrong) {
+      await expect(run(manager, createPurchaseOrder, quoted(id))).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'po_quote_missing', itemId: f.cable },
+      });
+    }
     await expect(
       run(
         manager,
         createPurchaseOrder,
-        draft({ lines: [{ itemId: meter, qty: '1', rateFromQuote: true }] }),
+        draft({ lines: [{ itemId: meter, qty: '1', quoteId: await quoteOf('99', 1) }] }),
       ),
     ).rejects.toMatchObject({ details: { reason: 'po_quote_missing' } });
+    expect(await drafts()).toBe(before);
+  });
+
+  it('saves the rate a person typed, also when it was the quote’s and the quote has changed since', async () => {
+    const read = await quoteOf('100', 1);
+    await withdraw(read);
+    await quoteOf('130', 1);
+    // Whoever took the quote is told that it is gone, and is not given the new one.
+    await expect(run(manager, createPurchaseOrder, quoted(read))).rejects.toMatchObject({
+      details: { reason: 'po_quote_missing' },
+    });
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    expect(await rateRows(po.id)).toEqual([
+      { unit_rate: '100.0000', amount: '1000.00', quote_id: null },
+    ]);
+    // One line says one of the two.
+    await expect(
+      run(manager, createPurchaseOrder, quoted(await quoteOf('60', 1), { rate: '60' })),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
   });
 
   it('is refused without procurement.po.write, and in another company', async () => {
@@ -259,10 +328,12 @@ describe('procurement.po.create / update', () => {
     const writerOnly = principalFor('inventory_manager', [1], {
       permissions: [{ key: 'procurement.po.write', scope: 'entity' }],
     });
-    await expect(run(writerOnly, createPurchaseOrder, draft())).rejects.toMatchObject({
-      code: 'forbidden',
-      details: { reason: 'procurement_rate_required' },
-    });
+    for (const asked of [draft(), quoted(newId())]) {
+      await expect(run(writerOnly, createPurchaseOrder, asked)).rejects.toMatchObject({
+        code: 'forbidden',
+        details: { reason: 'procurement_rate_required' },
+      });
+    }
     await expect(
       run(manager, createPurchaseOrder, draft({ lines: [{ itemId: f.inactive, qty: '1' }] })),
     ).rejects.toMatchObject({ details: { reason: 'purchase_order_item_unusable' } });
@@ -570,6 +641,60 @@ describe('procurement.po.approve (question 5 (a))', () => {
     });
   });
 
+  it('refuses an order to a vendor who was archived, for an Executive too, until the vendor is back', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const reads = (who: Principal) =>
+      asPrincipal(who, (ctx) => getPurchaseOrder(ctx, { purchaseOrderId: po.id }));
+    expect(await reads(checker)).toMatchObject({ vendorArchived: false, approvalHolds: [] });
+    const archived = (yes: boolean) =>
+      asMigrator((m) => m`update vendors set is_active = ${!yes} where id = ${vendor}`);
+    const seen = await orderSeen(checker, po.id);
+    await archived(true);
+    try {
+      for (const who of [checker, executive]) {
+        await expect(run(who, approvePurchaseOrder, seen)).rejects.toMatchObject({
+          code: 'conflict',
+          details: { reason: 'purchase_order_vendor_inactive' },
+        });
+        expect(await reads(who)).toMatchObject({
+          vendorArchived: true,
+          approvalHolds: ['purchase_order_vendor_inactive'],
+        });
+      }
+      // Whoever reads no rate is told of the vendor and of no hold.
+      const plain = await reads(principalFor('general_manager', [1]));
+      expect(plain).toMatchObject({ state: 'draft', vendorArchived: true });
+      expect(plain).not.toHaveProperty('approvalHolds');
+      expect(await approvalOf(po.id)).toMatchObject({ state: 'draft', announced: 0 });
+    } finally {
+      await archived(false);
+    }
+    await expect(run(checker, approvePurchaseOrder, seen)).resolves.toMatchObject({
+      state: 'approved',
+    });
+  });
+
+  it('lets an order to an archived vendor be cancelled, and a sent one be received', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const sent = await sentOrder([{ itemId: f.cable, qty: '1', rate: '10' }]);
+    const lines = await lineIds(sent.id);
+    await asMigrator((m) => m`update vendors set is_active = false where id = ${vendor}`);
+    try {
+      await expect(
+        run(manager, cancelPurchaseOrder, { purchaseOrderId: po.id, reason: 'Vendor gone' }),
+      ).resolves.toMatchObject({ state: 'cancelled' });
+      await expect(
+        run(manager, postGoodsReceipt, {
+          purchaseOrderId: sent.id,
+          seen: await receivedSeen(sent.id),
+          lines: [{ poLineId: lines[f.cable], qty: '1' }],
+        }),
+      ).resolves.toMatchObject({ purchaseOrderState: 'received' });
+    } finally {
+      await asMigrator((m) => m`update vendors set is_active = true where id = ${vendor}`);
+    }
+  });
+
   it('is refused without procurement.po.approve, and in another company', async () => {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
     for (const role of ['general_manager', 'store_manager', 'accounts', 'agent:chief'] as const) {
@@ -784,6 +909,7 @@ describe('procurement.grn.post', () => {
     await expect(
       run(manager, postGoodsReceipt, {
         purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
         lines: [{ poLineId: lines[f.pump], qty: '3', serialNos: [`A-${f.tag}-1`, `A-${f.tag}-2`] }],
       }),
     ).rejects.toMatchObject({
@@ -803,8 +929,12 @@ describe('procurement.grn.post', () => {
       { itemId: f.cable, qty: '5', rate: '10' },
     ]);
     const lines = await lineIds(po.id);
-    const post = (line: Record<string, unknown>) =>
-      run(manager, postGoodsReceipt, { purchaseOrderId: po.id, lines: [line] });
+    const post = async (line: Record<string, unknown>) =>
+      run(manager, postGoodsReceipt, {
+        purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
+        lines: [line],
+      });
     await expect(
       post({ poLineId: lines[patterned], qty: '2', serialNos: ['PMP-0001', 'pmp-0001'] }),
     ).rejects.toMatchObject({ details: { reason: 'goods_receipt_serial_repeated' } });
@@ -826,7 +956,11 @@ describe('procurement.grn.post', () => {
   it('is refused without procurement.grn.write, and in another company', async () => {
     const po = await sentOrder([{ itemId: f.cable, qty: '5', rate: '10' }], 2);
     const lines = await lineIds(po.id);
-    const input = { purchaseOrderId: po.id, lines: [{ poLineId: lines[f.cable], qty: '1' }] };
+    const input = {
+      purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
+      lines: [{ poLineId: lines[f.cable], qty: '1' }],
+    };
     for (const role of ['general_manager', 'store_manager', 'accounts', 'agent:sizing'] as const) {
       await expect(run(principalFor(role, [2]), postGoodsReceipt, input)).rejects.toMatchObject({
         code: 'forbidden',
@@ -858,12 +992,14 @@ describe('procurement.grn.post', () => {
     const lines = await lineIds(po.id);
     const emitted = memoryOutboxSink();
     const recorded = memoryAuditSink();
+    const seen = await receivedSeen(po.id);
     const receipt = (await asPrincipal(manager, (context) =>
       runCommand(
         postGoodsReceipt,
         { context, audit: recorded, outbox: emitted },
         {
           purchaseOrderId: po.id,
+          seen,
           vendorInvoiceNo: 'INV-77',
           lines: [{ poLineId: lines[meter], qty: '0.3' }],
         },
@@ -900,6 +1036,7 @@ describe('procurement.grn.post', () => {
     const serials = [1, 2, 3].map((n) => `R-${f.tag}-${String(n)}`);
     const first = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.pump], qty: '2', serialNos: serials.slice(0, 2) }],
     });
     expect(first).toMatchObject({ purchaseOrderState: 'partially_received', movementCount: 2 });
@@ -915,14 +1052,146 @@ describe('procurement.grn.post', () => {
     await expect(
       run(manager, postGoodsReceipt, {
         purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
         lines: [{ poLineId: lines[f.pump], qty: '1', serialNos: [serials[0]] }],
       }),
     ).rejects.toMatchObject({ details: { reason: 'goods_receipt_serial_taken' } });
     const rest = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.pump], qty: '1', serialNos: [serials[2]] }],
     });
     expect(rest.purchaseOrderState).toBe('received');
+  });
+});
+
+describe('procurement.grn.post: what was in when the person began to count', () => {
+  /** What a refused receipt tells: what changed, and by whom. */
+  async function told(pressed: Promise<unknown>): Promise<AsReadChange> {
+    const error: unknown = await pressed.then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: 'conflict', details: { reason: 'changed_since_read' } });
+    return AsReadChange.parse((error as { details: { asRead: unknown } }).details.asRead);
+  }
+  const count = (poLineId: string | undefined, qty: string) => ({ lines: [{ poLineId, qty }] });
+  const inAll = async (poId: string) =>
+    asMigrator(
+      async (m) =>
+        (
+          await m<{ n: string }[]>`
+            select coalesce(sum(l.stock_qty), 0)::text as n
+              from goods_receipt_lines l join goods_receipts r on r.id = l.receipt_id
+             where r.po_id = ${poId} and r.state = 'posted'`
+        )[0]?.n,
+    );
+  async function ordered(qty = '10') {
+    const po = await sentOrder([{ itemId: f.cable, qty, rate: '10' }]);
+    const line = (await lineIds(po.id))[f.cable] ?? '';
+    return { po, line, seen: await receivedSeen(po.id) };
+  }
+
+  it('counts one delivery once when two people counted it, and says who saved it', async () => {
+    const { po, line, seen } = await ordered();
+    expect(seen.received).toEqual([{ poLineId: line, qty: '0.000' }]);
+    const press = (who: Principal, from: unknown, qty: string) =>
+      run(who, postGoodsReceipt, { purchaseOrderId: po.id, seen: from, ...count(line, qty) });
+    await press(checker, seen, '4');
+    const change = await told(press(manager, seen, '4'));
+    expect(change).toMatchObject({
+      changed: ['received'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { received: [{ poLineId: line, qty: '4.000' }] },
+    });
+    expect(await inAll(po.id)).toBe('4.000');
+
+    // Asked again with what is in now, the count is of other goods, and it is saved.
+    await press(manager, change.now, '4');
+    expect(await inAll(po.id)).toBe('8.000');
+  });
+
+  it('holds the second of two who save at once to what the first brought in', async () => {
+    const { po, line, seen } = await ordered();
+    const input = { purchaseOrderId: po.id, seen, ...count(line, '4') };
+    const first = await heldCommand(checker, postGoodsReceipt, input);
+    const met = await meets(first, () => run(manager, postGoodsReceipt, input));
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+    expect(await inAll(po.id)).toBe('4.000');
+  });
+
+  it('says who received the rest, not that the order cannot do it', async () => {
+    const { po, line, seen } = await ordered('5');
+    const input = { purchaseOrderId: po.id, seen, ...count(line, '5') };
+    await run(checker, postGoodsReceipt, input);
+    const change = await told(run(manager, postGoodsReceipt, input));
+    expect(change.by).toMatchObject({ kind: 'person' });
+    // Known to be in, the order waits for nothing more.
+    await expect(
+      run(manager, postGoodsReceipt, { ...input, seen: change.now }),
+    ).rejects.toMatchObject({ details: { reason: 'goods_receipt_over_order' } });
+  });
+
+  it('names who received last, not who received first', async () => {
+    const { po, line, seen } = await ordered();
+    await run(executive, postGoodsReceipt, { purchaseOrderId: po.id, seen, ...count(line, '2') });
+    await run(checker, postGoodsReceipt, {
+      purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
+      ...count(line, '3'),
+    });
+    const change = await told(
+      run(manager, postGoodsReceipt, { purchaseOrderId: po.id, seen, ...count(line, '1') }),
+    );
+    expect(change.by).toEqual({ kind: 'person', name: 'test inventory_manager' });
+    expect(change.now).toEqual({ received: [{ poLineId: line, qty: '5.000' }] });
+  });
+
+  it('tells of a receipt taken back meanwhile, and by whom', async () => {
+    const { po, line, seen } = await ordered();
+    const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
+      purchaseOrderId: po.id,
+      seen,
+      ...count(line, '3'),
+    });
+    const counted = await receivedSeen(po.id);
+    await run(executive, reverseGoodsReceipt, { receiptId: receipt.id, reason: 'Counted wrong' });
+    const change = await told(
+      run(manager, postGoodsReceipt, {
+        purchaseOrderId: po.id,
+        seen: counted,
+        ...count(line, '7'),
+      }),
+    );
+    expect(change.by).toEqual({ kind: 'person', name: 'test executive' });
+    expect(change.now).toEqual({ received: [{ poLineId: line, qty: '0.000' }] });
+  });
+
+  it('asks for what was read, and gives the page each receipt with who saved it and when', async () => {
+    const { po, line, seen } = await ordered();
+    await expect(
+      run(manager, postGoodsReceipt, { purchaseOrderId: po.id, ...count(line, '1') }),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'conflict' } });
+    const receipt = await run<ReceiptRef>(checker, postGoodsReceipt, {
+      purchaseOrderId: po.id,
+      seen,
+      ...count(line, '2.5'),
+    });
+    const page = () =>
+      asPrincipal(manager, (ctx) => getReceiveGoods(ctx, { purchaseOrderId: po.id }));
+    expect((await page()).receipts).toMatchObject([
+      {
+        id: receipt.id,
+        grnNo: receipt.grnNo,
+        state: 'posted',
+        byName: 'test inventory_manager',
+        lines: [{ poLineId: line, qty: '2.500' }],
+      },
+    ]);
+    await run(executive, reverseGoodsReceipt, { receiptId: receipt.id, reason: 'Counted wrong' });
+    expect((await page()).receipts).toMatchObject([
+      { id: receipt.id, state: 'reversed', byName: 'test executive' },
+    ]);
   });
 });
 
@@ -945,6 +1214,7 @@ describe('procurement.grn.reverse', () => {
     const lines = await lineIds(po.id);
     const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.cable], qty: '8', binId: f.binB }],
     });
     expect((await averageOf(4, f.cable)).avg).toBe('61.2000');
@@ -966,6 +1236,7 @@ describe('procurement.grn.reverse', () => {
     const numbers = [`V-${f.tag}-1`, `V-${f.tag}-2`];
     const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.pump], qty: '2', serialNos: numbers }],
     });
     await run(manager, reverseGoodsReceipt, { receiptId: receipt.id, reason: 'Wrong order' });
@@ -975,10 +1246,262 @@ describe('procurement.grn.reverse', () => {
     });
     const again = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.pump], qty: '2', serialNos: numbers }],
     });
     expect(again).toMatchObject({ purchaseOrderState: 'received', movementCount: 2 });
     expect(await serialOf(f.pump, numbers[1] ?? '')).toMatchObject({ state: 'in_stock' });
+  });
+
+  /** Orders of an item of its own, received into one bin, so the average starts from nothing. */
+  async function receivedInto(
+    bin: string,
+    parts: { rate: string; qty: string[]; pack?: string }[],
+  ) {
+    const item = newId();
+    made.push(item);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`
+          insert into items (id, sku, name, category, hsn, unit, purchase_unit, purchase_unit_factor,
+                             is_serial_tracked, is_active)
+          values (${item}, ${`PR-${item.slice(-12)}`}, ${`PO bolt ${item.slice(-12)}`}, 'other', '8544',
+                  'nos', ${parts[0]?.pack === undefined ? null : 'set'}, ${parts[0]?.pack ?? null},
+                  false, true)`;
+        await tx`insert into tax_rates (id, item_id, rate_pct, effective_from)
+                 values (${newId()}, ${item}, 18, '2020-01-01')`;
+      }),
+    );
+    const receipts: string[] = [];
+    const orders: string[] = [];
+    for (const part of parts) {
+      const all = part.qty.reduce((sum, qty) => sum + Number(qty), 0);
+      const po = await sentOrder([{ itemId: item, qty: String(all), rate: part.rate }]);
+      orders.push(po.id);
+      const lines = await lineIds(po.id);
+      for (const qty of part.qty) {
+        const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
+          purchaseOrderId: po.id,
+          seen: await receivedSeen(po.id),
+          lines: [{ poLineId: lines[item], qty, binId: bin }],
+        });
+        receipts.push(receipt.id);
+      }
+    }
+    const takeBack = (n: number) =>
+      run<ReceiptRef>(manager, reverseGoodsReceipt, {
+        receiptId: receipts[n],
+        reason: 'Counted wrong',
+      });
+    return { item, orders, takeBack };
+  }
+
+  it.each([
+    ['the first and then the second', [0, 1]],
+    ['the second and then the first', [1, 0]],
+  ])('takes back two receipts of one order in one bin, %s', async (_, sequence) => {
+    const { item, orders, takeBack } = await receivedInto(f.binA, [
+      { rate: '40', qty: ['3', '3'] },
+    ]);
+    expect(await onHand(1, f.binA, item)).toBe('6.000');
+    expect(await takeBack(sequence[0] ?? 0)).toMatchObject({
+      purchaseOrderState: 'partially_received',
+    });
+    expect(await takeBack(sequence[1] ?? 0)).toMatchObject({ purchaseOrderState: 'sent' });
+    expect(await onHand(1, f.binA, item)).toBe('0.000');
+    const [line] = await asMigrator(
+      (m) => m<{ qty: string }[]>`
+        select qty_received::text as qty from po_lines where po_id = ${orders[0] ?? ''}`,
+    );
+    expect(line?.qty).toBe('0.000');
+  });
+
+  it('takes back receipts of other orders and rates in one bin, the average following each', async () => {
+    // Packs of 6 at ₹60, ₹90 and ₹120 a pack: ₹10, ₹15 and ₹20 each.
+    const { item, takeBack } = await receivedInto(f.binA, [
+      { rate: '60', qty: ['1'], pack: '6' },
+      { rate: '90', qty: ['2'], pack: '6' },
+      { rate: '120', qty: ['1'], pack: '6' },
+    ]);
+    // (6 × 10 + 12 × 15 + 6 × 20) / 24 = 15.
+    expect(await onHand(1, f.binA, item)).toBe('24.000');
+    expect((await averageOf(1, item)).avg).toBe('15.0000');
+    await takeBack(1); // (60 + 120) / 12 = 15
+    expect((await averageOf(1, item)).avg).toBe('15.0000');
+    await takeBack(0); // 120 / 6 = 20
+    expect(await onHand(1, f.binA, item)).toBe('6.000');
+    expect((await averageOf(1, item)).avg).toBe('20.0000');
+    await takeBack(2);
+    expect(await onHand(1, f.binA, item)).toBe('0.000');
+  });
+
+  it('still refuses both when goods of the bin went on, also after a receipt was taken back', async () => {
+    const { item, takeBack } = await receivedInto(f.binA, [{ rate: '40', qty: ['3', '3', '3'] }]);
+    await takeBack(0);
+    await asPrincipal(manager, (context) =>
+      stockMove(context.tx, [
+        {
+          reason: 'transfer',
+          entityId: 1,
+          itemId: item,
+          fromBinId: f.binA,
+          toBinId: f.binB,
+          qty: '1',
+        },
+      ]),
+    );
+    for (const n of [1, 2]) {
+      await expect(takeBack(n)).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on' },
+      });
+    }
+    expect(await onHand(1, f.binA, item)).toBe('5.000');
+  });
+
+  describe('a movement of its goods that was itself reversed', () => {
+    /** Three bolts in bin A, one of them moved as `line` says, and the undoing of a movement. */
+    async function movedOnce(line: Omit<StockMovementLine, 'entityId' | 'itemId'>) {
+      const received = await receivedInto(f.binA, [{ rate: '40', qty: ['3'] }]);
+      const { item } = received;
+      const move = async (of: Omit<StockMovementLine, 'entityId' | 'itemId'>) => {
+        const [id] = await asPrincipal(manager, (context) =>
+          stockMove(context.tx, [{ ...of, entityId: 1, itemId: item }]),
+        );
+        return id ?? '';
+      };
+      const first = await move(line);
+      const reverse = (movementId: string) =>
+        run(manager, reverseStock, { entityId: 1, movementId, note: 'Moved by mistake' });
+      return { ...received, move, first, reverse };
+    }
+    const out = { reason: 'transfer', qty: '1' } as const;
+
+    it.each([
+      ['a transfer', () => ({ ...out, fromBinId: f.binA, toBinId: f.binB })],
+      [
+        'a loss',
+        () => ({ reason: 'adjust_loss' as const, fromBinId: f.binA, qty: '1', note: 'Not found' }),
+      ],
+    ])('no longer stops the receipt: %s', async (_, line) => {
+      const { item, takeBack, first, reverse } = await movedOnce(line());
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on' },
+      });
+      await reverse(first);
+      expect(await takeBack(0)).toMatchObject({ state: 'reversed', purchaseOrderState: 'sent' });
+      expect(await onHand(1, f.binA, item)).toBe('0.000');
+      expect(await onHand(1, f.binB, item)).toBe('0.000');
+    });
+
+    it('leaves goods carried out and back by hand in the way, and names the movement to reverse', async () => {
+      const { item, takeBack, move, first, reverse } = await movedOnce({
+        ...out,
+        fromBinId: f.binA,
+        toBinId: f.binB,
+      });
+      const back = await move({ ...out, fromBinId: f.binB, toBinId: f.binA });
+      expect(await onHand(1, f.binA, item)).toBe('3.000');
+      const codes = await asMigrator(
+        (m) => m<{ id: string; code: string }[]>`
+          select id, code from bins where id in (${f.binA}, ${f.binB})`,
+      );
+      const code = (id: string) => codes.find((bin) => bin.id === id)?.code;
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: {
+          reason: 'goods_receipt_moved_on',
+          movedOn: {
+            item: `PO bolt ${item.slice(-12)}`,
+            unit: 'nos',
+            qty: '1.000',
+            serialNo: null,
+            reason: 'transfer',
+            from: code(f.binA),
+            to: code(f.binB),
+            byHand: true,
+          },
+        },
+      });
+      // What the sentence says to do: the newest movement first, then the one it names.
+      await reverse(back);
+      await reverse(first);
+      expect(await takeBack(0)).toMatchObject({ purchaseOrderState: 'sent' });
+      expect(await onHand(1, f.binA, item)).toBe('0.000');
+    });
+
+    it('stops it by another movement still, the newest of those that stand', async () => {
+      const { takeBack, move, first, reverse } = await movedOnce({
+        ...out,
+        fromBinId: f.binA,
+        toBinId: f.binB,
+      });
+      await move({ reason: 'adjust_loss', fromBinId: f.binA, qty: '2', note: 'Not found' });
+      await reverse(first);
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: { movedOn: { qty: '2.000', reason: 'adjust_loss', to: null, byHand: true } },
+      });
+    });
+
+    it('holds for a serial number too', async () => {
+      const po = await sentOrder([{ itemId: f.pump, qty: '1', rate: '1500' }]);
+      const lines = await lineIds(po.id);
+      const serialNo = `V-${f.tag}-moved`;
+      const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
+        purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
+        lines: [{ poLineId: lines[f.pump], qty: '1', binId: f.binA, serialNos: [serialNo] }],
+      });
+      const serial = async (toBinId: string, fromBinId: string) =>
+        (
+          await asPrincipal(manager, (context) =>
+            stockMove(context.tx, [
+              {
+                reason: 'transfer',
+                entityId: 1,
+                itemId: f.pump,
+                serialNo,
+                fromBinId,
+                toBinId,
+                qty: '1',
+              },
+            ]),
+          )
+        )[0] ?? '';
+      const takeBack = () =>
+        run<ReceiptRef>(manager, reverseGoodsReceipt, { receiptId: receipt.id, reason: 'Wrong' });
+      const reverse = (movementId: string) =>
+        run(manager, reverseStock, { entityId: 1, movementId, note: 'Moved by mistake' });
+      const away = await serial(f.binB, f.binA);
+      const back = await serial(f.binA, f.binB);
+      await expect(takeBack()).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on', movedOn: { serialNo, reason: 'transfer' } },
+      });
+      await reverse(back);
+      await expect(takeBack()).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on', movedOn: { serialNo } },
+      });
+      await reverse(away);
+      expect(await takeBack()).toMatchObject({ purchaseOrderState: 'sent' });
+      expect(await serialOf(f.pump, serialNo)).toMatchObject({ state: 'scrapped', binId: null });
+    });
+
+    it('names no movement to somebody who may not read the stock', async () => {
+      const { item, orders } = await movedOnce({ ...out, fromBinId: f.binA, toBinId: f.binB });
+      const [receipt] = await asMigrator(
+        (m) => m<{ id: string }[]>`
+          select id from goods_receipts where po_id = ${orders[0] ?? ''}`,
+      );
+      const blind: Principal = {
+        ...manager,
+        permissions: manager.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+      };
+      const refused: unknown = await run(blind, reverseGoodsReceipt, {
+        receiptId: receipt?.id,
+        reason: 'Counted wrong',
+      }).catch((e: unknown) => e);
+      expect(refused).toMatchObject({ details: { reason: 'goods_receipt_moved_on' } });
+      expect((refused as { details: object }).details).not.toHaveProperty('movedOn');
+      expect(await onHand(1, f.binA, item)).toBe('2.000');
+    });
   });
 
   it('refuses a reversal once the receipt’s stock has moved on', async () => {
@@ -986,6 +1509,7 @@ describe('procurement.grn.reverse', () => {
     const lines = await lineIds(po.id);
     const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.cable], qty: '4' }],
     });
     await asPrincipal(manager, (context) =>
@@ -1011,6 +1535,7 @@ describe('procurement.grn.reverse', () => {
     const lines = await lineIds(po.id);
     const { id: receiptId } = await run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.cable], qty: '2' }],
     });
     for (const role of ['general_manager', 'store_manager', 'agent:chief'] as const) {
@@ -1034,6 +1559,7 @@ describe('procurement.grn.reverse', () => {
     const lines = await lineIds(po.id);
     return run<ReceiptRef>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: lines[f.cable], qty: '4', binId: f.binB }],
     });
   }

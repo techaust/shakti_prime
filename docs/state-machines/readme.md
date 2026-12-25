@@ -43,6 +43,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
 | Stock return | **yes** | 5 | 7 | 7 | [stock-return.md](stock-return.md) |
 | CMC term | **yes** | 4 | 4 | 7 | [cmc.md](cmc.md) |
+| Import | **yes** | 8 | 10 | 0 | [import-job.md](import-job.md) |
 
 ## Workshop defaults
 

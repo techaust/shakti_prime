@@ -190,7 +190,7 @@ test.describe('stock and warranty, as an Executive acting for every company', ()
     await (await hydrated(page.getByRole('button', { name: 'More actions' }))).click();
     await page.getByRole('menuitem', { name: 'Import items' }).click();
     await expect(page).toHaveURL(/\/imports\/new\?kind=items$/);
-    await expect(page.getByLabel('What the file holds')).toHaveValue('items');
+    await expect(page.getByRole('heading', { name: 'Items from a file' })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'imports-new-items');
   });

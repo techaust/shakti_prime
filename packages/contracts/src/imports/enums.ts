@@ -61,6 +61,8 @@ export const ImportJobStateSchema = z.enum([
   'committed',
   'rolled_back',
   'failed',
+  // vs-buying: thrown away before anything was added; its rows are cleared at once.
+  'discarded',
 ]);
 export type ImportJobState = z.infer<typeof ImportJobStateSchema>;
 

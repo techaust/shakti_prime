@@ -69,6 +69,7 @@ import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
 import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
 import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -821,6 +822,161 @@ describe('what the board showed of a visit (AGENTS.md §5)', () => {
       engineerId: second.id,
     });
     expect(await stands()).toEqual({ state: 'confirmed', confirmed_by: manager.id, told: 1 });
+  });
+});
+
+describe('a visit and a crew that a colleague changed meanwhile (AGENTS.md §5)', () => {
+  /** A visit booked for 10 March, and what the board of that day shows of it. */
+  async function booked() {
+    const [engineer, second] = [await person('field_engineer'), await person('field_engineer')];
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(await makeProject(), { engineerId: engineer.id }, '10:00', '12:00'),
+    );
+    const ref = { entityId: E, slotId: slot.id };
+    const plan = (engineerId: string, from: string, to: string) => ({
+      ...ref,
+      engineerId,
+      startsAt: at(from),
+      endsAt: at(to),
+    });
+    return {
+      engineer,
+      second,
+      ref,
+      plan,
+      page: async (ctx: Parameters<typeof scheduleBoard>[0]) => {
+        const board = await scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-10', days: 1 });
+        const shown = board.slots.find((v) => v.id === slot.id);
+        if (!shown) throw new Error('the visit is not on the board');
+        const { startsAt, endsAt, engineerId, crewId, state } = shown;
+        return { startsAt, endsAt, engineerId, crewId, state };
+      },
+      record: () =>
+        asMigrator(
+          (m) => m`select s.*, (select count(*)::int from outbox_events o
+                                 where o.aggregate_id = s.id::text) as told
+                     from schedule_slots s where s.id = ${slot.id}`,
+        ),
+    };
+  }
+
+  it('an older plan does not undo where a colleague moved the visit', async () => {
+    const other = await person('project_manager');
+    const { engineer, second, plan, page, record } = await booked();
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page,
+      first: { by: other, command: moveSlot, input: plan(second.id, '14:00', '16:00') },
+      second: { by: other, command: moveSlot, input: plan(second.id, '15:00', '17:00') },
+      press: (seen) =>
+        executeCommand(manager, {}, moveSlot, { ...plan(engineer.id, '11:00', '13:00'), seen }),
+      record,
+    });
+    expect(told).toMatchObject({
+      changed: ['startsAt', 'endsAt', 'engineerId'],
+      by: { kind: 'person', name: 'schedule suite project_manager' },
+      now: { startsAt: at('14:00'), engineerId: second.id, state: 'proposed' },
+    });
+    expect(answer).toMatchObject({ startsAt: at('11:00'), engineerId: engineer.id });
+  });
+
+  it('a visit read as proposed is not cancelled unread once a colleague booked it', async () => {
+    const other = await person('project_manager');
+    const { engineer, ref, plan, page, record } = await booked();
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page,
+      first: { by: other, command: confirmSlot, input: ref },
+      second: { by: other, command: moveSlot, input: plan(engineer.id, '15:00', '17:00') },
+      press: (seen) =>
+        executeCommand(manager, {}, cancelSlot, { ...ref, reason: 'schedule suite', seen }),
+      record,
+    });
+    expect(told).toMatchObject({ changed: ['state'], now: { state: 'confirmed' } });
+    expect(answer).toMatchObject({ state: 'cancelled', startsAt: at('15:00') });
+  });
+
+  it('a crew form saves over nobody a colleague put in the crew', async () => {
+    const other = await person('project_manager');
+    const [lead, helper, third] = [
+      await person('field_engineer'),
+      await person('field_engineer'),
+      await person('field_engineer'),
+    ];
+    const crew = { entityId: E, name: 'schedule suite read crew', leadId: lead.id };
+    const { id: crewId } = await run<CrewDto>(manager, saveCrew, {
+      ...crew,
+      memberIds: [lead.id, helper.id],
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const shown = (await listCrews(ctx, { entityId: E })).crews.find((c) => c.id === crewId);
+        if (!shown) throw new Error('the crew is not listed');
+        const { name, leadId, memberIds } = shown;
+        return { name, leadId, memberIds, archived: false };
+      },
+      first: {
+        by: other,
+        command: saveCrew,
+        input: { ...crew, crewId, memberIds: [lead.id, helper.id, third.id] },
+      },
+      second: {
+        by: other,
+        command: saveCrew,
+        input: { ...crew, crewId, leadId: third.id, memberIds: [lead.id, helper.id, third.id] },
+      },
+      press: (seen) =>
+        executeCommand(manager, {}, saveCrew, {
+          ...crew,
+          crewId,
+          name: 'schedule suite renamed crew',
+          memberIds: [lead.id, helper.id],
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) => m`select c.*, (select array_agg(x.person_id order by x.person_id)
+                                  from crew_members x where x.crew_id = c.id) as members
+                     from crews c where c.id = ${crewId}`,
+        ),
+    });
+    expect(told).toMatchObject({
+      changed: ['memberIds'],
+      by: { kind: 'person', name: 'schedule suite project_manager' },
+      now: { memberIds: [lead.id, helper.id, third.id].sort() },
+    });
+    expect(answer).toMatchObject({ name: 'schedule suite renamed crew' });
+    // One that a colleague archived does not come back by a form that shows it on the board.
+    const of = { ...crew, crewId, name: answer.name, memberIds: answer.memberIds };
+    const board = {
+      name: answer.name,
+      leadId: lead.id,
+      memberIds: answer.memberIds,
+      archived: false,
+    };
+    await run(other, saveCrew, { ...of, archived: true });
+    expect(
+      await toldOf(executeCommand(manager, {}, saveCrew, { ...of, seen: board })),
+    ).toMatchObject({ changed: ['archived'], now: { archived: true } });
+    await run(other, saveCrew, of);
+    // The order of the people says nothing, and a crew that is new was never read.
+    const now = { name: answer.name, leadId: lead.id, archived: false };
+    await executeCommand(manager, {}, saveCrew, {
+      ...crew,
+      crewId,
+      memberIds: [lead.id],
+      seen: { ...now, memberIds: [...answer.memberIds].reverse() },
+    });
+    await expect(
+      executeCommand(manager, {}, saveCrew, {
+        ...crew,
+        memberIds: [lead.id],
+        seen: { ...now, memberIds: [lead.id] },
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 });
 

@@ -100,6 +100,9 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
+  'fix/fu-seen-areas': {
+    'crm.commission_rule.set': 'Settings, work: Commission',
+  },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
@@ -173,7 +176,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.unavailability.record help.feedback.submit help.guide.request privacy.request.log
     privacy.incident.record privacy.incident.note projects.subsidy.open
     projects.subsidy.pack.prepare reports.report.export projects.handover.kit.prepare
-    projects.cmc.renew imports.job.preview crm.commission_rule.set`,
+    projects.cmc.renew imports.job.preview`,
   'its input names the whole of what it does': `
     org.channel.archive org.channel.restore crm.lead.qualification.set crm.source.archive
     crm.ingest_key.revoke crm.caller_profile.set_presence crm.caller_profile.set_dial_phone
@@ -226,6 +229,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.subsidy.qc.signoff projects.subsidy.gate.submit projects.subsidy.gate.resubmit
     projects.subsidy.gate.reject projects.survey.submit projects.handover.sign
     inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback
+    imports.job.discard
     hr.employee.reinstate hr.employee.leaving.cancel`,
 };
 

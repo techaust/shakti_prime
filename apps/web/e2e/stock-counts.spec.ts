@@ -67,6 +67,7 @@ test.describe('a stock count', () => {
       const cancel = row.getByRole('button', { name: `Cancel count: ${hub.name}` });
       await (await hydrated(cancel)).click();
       const dialog = page.getByRole('dialog', { name: 'Cancel this count' });
+      await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page);
       // Thinking again keeps the count, and the keyboard goes back to its button.
       await dialog.getByRole('button', { name: 'Not now' }).click();

@@ -73,7 +73,7 @@ const employee = (entityId: number, name: string, shiftId: string | null) =>
   run<EmployeeDto>(createEmployee, {
     entityId,
     name: `${name} ${TAG}`,
-    joinedOn: '2031-01-01',
+    joinedOn: '2025-01-01',
     shiftId,
   });
 
@@ -111,7 +111,7 @@ describe('countShiftPeople', () => {
     await employee(E, 'Archived one', archived.id);
     await run(setShift, { ...asRead(archived), archived: true });
     const left = await employee(E, 'Own who left', own.id);
-    await run(deactivateEmployee, { id: left.id, leftOn: '2031-06-30' });
+    await run(deactivateEmployee, { id: left.id, leftOn: '2025-06-30' });
   });
 
   it('counts the people of every company of the request on each shift', async () => {
@@ -144,7 +144,7 @@ describe('countShiftPeople', () => {
   it('leaves out who left, whatever shift they had', async () => {
     const person = await employee(E, 'Leaves', own.id);
     expect(ours(await count(hr, [E])).own).toBe(2);
-    await run(deactivateEmployee, { id: person.id, leftOn: '2031-02-01' });
+    await run(deactivateEmployee, { id: person.id, leftOn: '2025-02-01' });
     expect(ours(await count(hr, [E])).own).toBe(1);
   });
 
@@ -154,7 +154,7 @@ describe('countShiftPeople', () => {
     const after = [await count(hr), await count(hr, [E]), await count(hr, [OTHER])];
     expect(after.map((c, i) => c.withoutShift - (before[i]?.withoutShift ?? 0))).toEqual([1, 1, 0]);
     expect(after.map((c) => c.shifts)).toEqual(before.map((c) => c.shifts));
-    await run(deactivateEmployee, { id: person.id, leftOn: '2031-02-01' });
+    await run(deactivateEmployee, { id: person.id, leftOn: '2025-02-01' });
     expect((await count(hr, [E])).withoutShift).toBe(before[1]?.withoutShift);
   });
 

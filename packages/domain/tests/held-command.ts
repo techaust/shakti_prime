@@ -6,6 +6,7 @@ import { databaseAuditSink as audit } from '../src/audit/sink';
 import type { AnyCommand } from '../src/command/define-command';
 import { runCommand } from '../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../src/outbox/sink';
+import type { FieldCipher } from '../src/privacy/field-cipher';
 
 // Two real transactions at once, for the tests of what each finds when they meet: one command's
 // work is done and its transaction kept open until the test commits it, and the test reads from
@@ -24,13 +25,15 @@ export async function heldCommand<T>(
   command: AnyCommand,
   input: unknown,
   scope: RequestScope = {},
+  /** What the command needs of its runtime, such as the cipher that seals a key. */
+  runtime: { fieldCipher?: FieldCipher } = {},
 ): Promise<HeldCommand<T>> {
   let held!: (pid: number) => void;
   let release!: () => void;
   const isHeld = new Promise<number>((resolve) => (held = resolve));
   const released = new Promise<void>((resolve) => (release = resolve));
   const done = withRequestContext(principal, scope, async (context) => {
-    const answer = (await runCommand(command, { context, audit, outbox }, input)) as T;
+    const answer = (await runCommand(command, { context, audit, outbox, ...runtime }, input)) as T;
     const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
       pid: number;
     }[];

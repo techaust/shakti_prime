@@ -1,12 +1,15 @@
 import {
+  AccountAsRead,
   AccountTypeSchema,
   AddNoteInput,
+  ContactAsRead,
   CustomerChangeDto,
   DomainError,
   hasGrant,
   newId,
   NoteDto,
   SITE_EDIT_FIELDS,
+  SiteAsRead,
   type SiteEditField,
   UpdateAccountInput,
   UpdateContactInput,
@@ -14,6 +17,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { accountTypeChangeNeeds } from '../../crm/account-type-change';
@@ -74,6 +78,9 @@ function pick<T extends object>(row: T, keys: readonly (keyof T)[]): Partial<T> 
   return Object.fromEntries(keys.map((k) => [k, row[k]])) as Partial<T>;
 }
 
+/** What the page showed stays out of the trail: it names people, and `before` says what changed. */
+const withoutSeen = <I extends { seen?: unknown }>(input: I) => ({ ...input, seen: undefined });
+
 /** The customer's timeline row for an edit, in the page's company. */
 function recordEdit(
   ctx: CommandContext,
@@ -122,7 +129,8 @@ function checkTypeChange(
  * a dealer, or a dealer something else, is the Executive's (`sales.credit.write`, which with today's
  * roles only the Executive holds together with the customer write scope),
  * and a type that would move the customer to another price tier is for the Executive
- * (`pricing.write`), as the tier itself is (DOM-1).
+ * (`pricing.write`), as the tier itself is (DOM-1). A form sends every field, so one opened before a
+ * colleague's change (`seen`) is refused rather than putting the old values back.
  */
 export const updateAccount = defineCommand({
   name: 'crm.account.update',
@@ -131,9 +139,26 @@ export const updateAccount = defineCommand({
   input: UpdateAccountInput,
   output: CustomerChangeDto,
   auditFields: ['name', 'accountType', 'gstin', 'billingStateCode'],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
-    const account = await readableAccount(ctx, input.accountId, input.entityId);
-    checkTypeChange(ctx, account, input.type);
+    checkTypeChange(ctx, await readableAccount(ctx, input.accountId, input.entityId), input.type);
+    const a = schema.accounts;
+    // As its update locks it: writes about the customer, which hold its key, do not wait.
+    const [account] = await ctx.tx
+      .select()
+      .from(a)
+      .where(eq(a.id, input.accountId))
+      .limit(1)
+      .for('no key update');
+    if (!account) throw denied(`account ${input.accountId}`);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: account,
+        dto: AccountAsRead,
+        by: lastChangeOf([account]),
+      });
+    }
     const current = {
       name: account.name,
       accountType: account.type,
@@ -147,7 +172,6 @@ export const updateAccount = defineCommand({
       billingStateCode: input.billingStateCode,
     };
     const changed = changedFields(current, wanted);
-    const a = schema.accounts;
     const [row] = await ctx.tx
       .update(a)
       .set({
@@ -185,7 +209,8 @@ export const updateAccount = defineCommand({
  * `crm.contact.update`: a contact of the customer, with its numbers. Numbers are added (E.164
  * through the phone normaliser of the input), one becomes the main number, and numbers are taken
  * off while at least one stays; when the main number is taken off and no other is named, the
- * oldest number left becomes the main one.
+ * oldest number left becomes the main one. A form opened before a colleague's change of the person
+ * or their numbers (`seen`) is refused.
  */
 export const updateContact = defineCommand({
   name: 'crm.contact.update',
@@ -197,7 +222,9 @@ export const updateContact = defineCommand({
   unmaskedFields: [
     // An email address, whose name may be a number (91 and a mobile number) the mail needs whole.
     'email',
+    'seen.email',
   ],
+  auditInput: withoutSeen,
   constraintReasons: { contact_phones_contact_e164_unique: 'phone_already_on_contact' },
   async handler(ctx, input) {
     await readableAccount(ctx, input.accountId, input.entityId);
@@ -209,6 +236,9 @@ export const updateContact = defineCommand({
         name: c.name,
         email: c.email,
         preferredLanguage: c.preferredLanguage,
+        createdBy: c.createdBy,
+        createdAt: c.createdAt,
+        updatedBy: c.updatedBy,
         updatedAt: c.updatedAt,
       })
       .from(c)
@@ -228,6 +258,15 @@ export const updateContact = defineCommand({
       .from(cp)
       .where(eq(cp.contactId, contact.id))
       .orderBy(cp.createdAt, cp.id);
+    if (input.seen !== undefined) {
+      // Every change of a number writes the contact too, so its row says who made the last.
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...contact, phones },
+        dto: ContactAsRead,
+        by: lastChangeOf([contact]),
+      });
+    }
     const removeIds = [...new Set(input.removePhoneIds ?? [])];
     const known = new Set(phones.map((p) => p.id));
     if (removeIds.some((id) => !known.has(id))) {
@@ -444,7 +483,8 @@ function withoutSiteFields(
 
 /**
  * `crm.site.upsert`: a borewell, rooftop or factory of the customer, new or changed: its type,
- * address, village, tehsil, district, PIN, GST state code and map point.
+ * address, village, tehsil, district, PIN, GST state code and map point. A change from the website
+ * says what its form showed (`seen`), one made offline when each field was changed (`editedAt`).
  */
 export const upsertSite = defineCommand({
   name: 'crm.site.upsert',
@@ -463,6 +503,7 @@ export const upsertSite = defineCommand({
     'lat',
     'lng',
   ],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
     await readableAccount(ctx, input.accountId, input.entityId);
     const cs = schema.customerSites;
@@ -529,6 +570,10 @@ export const upsertSite = defineCommand({
         lat: cs.lat,
         lng: cs.lng,
         stamps: cs.fieldChangedAt,
+        createdBy: cs.createdBy,
+        createdAt: cs.createdAt,
+        updatedBy: cs.updatedBy,
+        updatedAt: cs.updatedAt,
       })
       .from(cs)
       .where(and(eq(cs.id, input.siteId), eq(cs.accountId, input.accountId), isNull(cs.archivedAt)))
@@ -537,6 +582,19 @@ export const upsertSite = defineCommand({
     if (!site) {
       throw new DomainError('not_found', `site ${input.siteId} is not visible`, {
         reason: 'site_missing',
+      });
+    }
+    if (input.seen !== undefined) {
+      const { lat, lng } = site;
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          ...site,
+          type: site.siteType,
+          location: lat === null || lng === null ? null : { lat: Number(lat), lng: Number(lng) },
+        },
+        dto: SiteAsRead,
+        by: lastChangeOf([site]),
       });
     }
     // An edit made offline names the fields the person changed (`editedAt`). One naming none of
