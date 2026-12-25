@@ -66,6 +66,14 @@ const ASKED = {
     sql: () => sql`select app.person_has_left(${gone.id}::uuid, '2026-01-01'::date)`,
     holder: () => principalFor('executive', [E]),
   },
+  people_on_staff: {
+    sql: () => sql`select app.people_on_staff(array[${gone.id}]::uuid[], '2026-01-01'::date)`,
+    holder: () => principalFor('executive', [E]),
+  },
+  caller_has_left: {
+    sql: () => sql`select app.caller_has_left()`,
+    holder: () => principalFor('hr_admin', [E]),
+  },
   left_sign_ins: {
     sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date, null)`,
     holder: () => principalFor('executive', [E]),
@@ -115,7 +123,7 @@ describe('who may ask', () => {
           p.roleKey !== holder.roleKey &&
           // What HR reads is the Executive's too, who may mark a person as left and put them back.
           !(
-            ['employee_leaving', 'night_closed_sign_ins'].includes(name) &&
+            ['employee_leaving', 'night_closed_sign_ins', 'caller_has_left'].includes(name) &&
             p.roleKey === 'executive'
           ),
       );
@@ -137,6 +145,7 @@ describe('who may ask', () => {
          order by p.proname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
+      caller_has_left: ['app_user'],
       close_left_sign_ins: ['app_user'],
       employee_leaving: ['app_user', 'app_reader'],
       entities_archive_guard: [],
@@ -146,6 +155,7 @@ describe('who may ask', () => {
       left_staff: [],
       night_closed_sign_ins: ['app_user', 'app_reader'],
       notice_left_sign_ins: ['app_user'],
+      people_on_staff: ['app_user', 'app_reader'],
       person_has_left: ['app_user'],
       settle_left_statuses: ['app_user'],
       still_manages_people: ['app_user'],
@@ -178,6 +188,71 @@ describe('for which companies', () => {
     ]) {
       await expect(ask(workers([OTHER]), statement())).rejects.toMatchObject(refused);
     }
+  });
+
+  it('tells whoever keeps the staff list whether they have left themselves, whatever the company, and nothing else', async () => {
+    const answer = async (id: string, entityIds: number[]) =>
+      ask(principalFor('hr_admin', entityIds, { id }), sql`select app.caller_has_left() as "left"`);
+    const person = async (entityId: number, over: { leftOn?: string; takenOff?: string } = {}) => {
+      const user = await createTestUser([{ entityId, roleKey: 'hr_admin' }]);
+      await asMigrator(
+        (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                        former_user_id, former_user_on, created_by)
+                 values (${newId()}, ${entityId}, ${over.takenOff === undefined ? user.id : null},
+                         'HR', '2020-04-01', ${over.leftOn === undefined}, ${over.leftOn ?? null},
+                         ${over.takenOff === undefined ? null : user.id}, ${over.takenOff ?? null},
+                         ${user.id})`,
+      );
+      return user.id;
+    };
+    const works = await person(OTHER);
+    const left = await person(OTHER, { leftOn: '2025-03-31' });
+    const ahead = await person(OTHER, { leftOn: '2999-03-31' });
+    const takenOff = await person(OTHER, { leftOn: '2025-03-31', takenOff: '2021-01-01' });
+    const runsOn = await person(OTHER, { takenOff: '2021-01-01' });
+    // One row with one yes or no, the same for each choice of companies.
+    for (const companies of [[E], [OTHER], [E, OTHER]]) {
+      expect(await answer(works, companies)).toEqual([{ left: false }]);
+      expect(await answer(left, companies)).toEqual([{ left: true }]);
+      expect(await answer(ahead, companies)).toEqual([{ left: true }]);
+      expect(await answer(takenOff, companies)).toEqual([{ left: true }]);
+      expect(await answer(runsOn, companies)).toEqual([{ left: false }]);
+    }
+  });
+
+  it('says of the people of the request alone whether a company in use has them on its staff list', async () => {
+    const back = await createTestUser([{ entityId: E, roleKey: 'store_manager' }]);
+    const record = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+               values (${record}, ${OTHER}, ${back.id}, 'Back', '2024-04-01', ${back.id})`,
+    );
+    const listed = sql`select app.people_on_staff(
+      array[${back.id}, ${gone.id}, ${newId()}, null]::uuid[], '2026-01-01'::date) as id`;
+    // The company that has them may be one the request leaves out: it is not named.
+    expect(await ask(principalFor('executive', [E]), listed)).toEqual([{ id: back.id }]);
+    expect(await ask(principalFor('executive', [OTHER]), listed)).toEqual([]);
+    // From the last day on they are on it no more, and a company in the archive has nobody.
+    const has = async (tx: MigratorTx, day: string) => {
+      await tx`select set_config('app.user_id', ${back.id}, true),
+                      set_config('app.entity_ids', ${`{${String(E)}}`}, true),
+                      set_config('app.permissions', 'admin.users.write:all', true)`;
+      return (await tx`select app.people_on_staff(array[${back.id}]::uuid[], ${day}::date)`).length;
+    };
+    const undone = new Error('rolled back');
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          expect(await has(tx, '2026-01-01')).toBe(1);
+          await tx`update employees set active = false, left_on = '2026-01-01' where id = ${record}`;
+          expect(await has(tx, '2025-12-31')).toBe(1);
+          expect(await has(tx, '2026-01-01')).toBe(0);
+          await tx`update entities set archived_at = now() where id = ${OTHER}`;
+          expect(await has(tx, '2025-12-31')).toBe(0);
+          throw undone;
+        }),
+      ),
+    ).rejects.toBe(undone);
   });
 
   it('still manages people only while the sign-in is open and the role stands in each company asked for', async () => {

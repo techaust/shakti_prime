@@ -1,5 +1,6 @@
 import {
   DomainError,
+  LeftSignInFacts,
   ReactivateUserInput,
   SuspendUserInput,
   UserDto,
@@ -7,10 +8,11 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
-import { loadUserDto } from '../../queries/admin/user-dto';
+import { loadUserDto, peopleOnStaff } from '../../queries/admin/user-dto';
 import {
   assertAnExecutiveRemains,
   assertUserInScope,
@@ -44,11 +46,31 @@ async function hasLeft(ctx: CommandContext, userId: string): Promise<boolean> {
 }
 
 /**
+ * Refuses a press from the list of who left once a staff list has the person back: whoever puts one
+ * back holds the same lock (`hr.employee.reinstate`), so nobody comes back between this and the
+ * suspension. Who did it is not said: the company may be one the request leaves out.
+ */
+async function assertStillGone(
+  ctx: CommandContext,
+  userId: string,
+  seen: LeftSignInFacts,
+): Promise<void> {
+  const onStaff = await peopleOnStaff(ctx.tx, [userId], ctx.now);
+  await assertAsRead(ctx, {
+    seen,
+    now: { onStaffElsewhere: onStaff.has(userId) },
+    dto: LeftSignInFacts,
+    by: {},
+  });
+}
+
+/**
  * `admin.user.suspend`: sign-in stops and every session is revoked. Reversible. The status says
  * why: `offboarded` (Left) for a person whom no company has on its staff list any more, their last
  * day reached, and `suspended` for anybody else. The audit row, which an Executive of any one
  * company reads, says that they left and never the day, which HR's own row holds. Suspending a user whose sign-in is closed already
- * answers their current record, so a repeated click is harmless. A person's own act: the platform
+ * answers their current record, so a repeated click is harmless. Pressed beside somebody who left
+ * (`seen`), it is refused once they are back on a staff list. A person's own act: the platform
  * closes only the sign-in of somebody who left (`hr.sign_in.close_left`).
  */
 export const suspendUser = defineCommand({
@@ -67,6 +89,7 @@ export const suspendUser = defineCommand({
     }
     const reachBefore = await lockExecutiveChanges(ctx);
     const status = await targetStatus(ctx, input.userId);
+    if (input.seen !== undefined) await assertStillGone(ctx, input.userId, input.seen);
     if (isClosed(status)) {
       ctx.audit({ aggregateType: 'user', aggregateId: input.userId, entityId: null });
       return loadUserDto(ctx.tx, input.userId);

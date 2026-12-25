@@ -62,6 +62,13 @@ export const LeftSignInDto = z
   .strict();
 export type LeftSignInDto = z.infer<typeof LeftSignInDto>;
 
+/**
+ * What the list says of the person that *Suspend* beside them rests on: no company has them on its
+ * staff list any more. The press sends it as it was read (`seen`), since HR may have put them back.
+ */
+export const LeftSignInFacts = z.object({ onStaffElsewhere: z.boolean() });
+export type LeftSignInFacts = z.infer<typeof LeftSignInFacts>;
+
 /** At most this many people are listed; `more` says there are others. */
 export const LEFT_SIGN_INS_LIMIT = 100;
 export const LeftSignInsDto = z
@@ -69,7 +76,7 @@ export const LeftSignInsDto = z
   .strict();
 export type LeftSignInsDto = z.infer<typeof LeftSignInsDto>;
 
-/** Somebody whose sign-in the last night closed because they left, in one company of the request. */
+/** Somebody whose sign-in the night closed because they left, in one company of the request. */
 export const NightClosedDto = z
   .object({
     entityId: EntityIdSchema,

@@ -13,7 +13,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { checkPermission } from '../../command/run-command';
-import { lastNight, leftSignInsDay, leftSignInsRecordedBefore } from '../../hr/leaving';
+import { leftSignInsDay, leftSignInsRecordedBefore, nightClosedSince } from '../../hr/leaving';
 import { parseQueryInput } from '../parse-input';
 import { canChangeAccess } from '../admin/user-dto';
 
@@ -113,9 +113,9 @@ function checkLeavingReader(ctx: QueryContext): void {
 }
 
 /**
- * Whose sign-in the last night closed because they left, for the Executives and HR each morning, so
- * a slip on the staff list is seen before the person rings (`app.night_closed_sign_ins()`). Empty
- * while the Executives are only told. A person back on the list who can sign in again goes from it.
+ * Whose sign-in the night closed because they left, for the Executives and HR, so a slip on the
+ * staff list is seen before the person rings (`app.night_closed_sign_ins()`): for seven days, or
+ * until the person is back on a list and can sign in again. Empty while the Executives are only told.
  */
 export async function listNightClosed(
   ctx: QueryContext,
@@ -125,7 +125,7 @@ export async function listNightClosed(
   const rows = (await ctx.tx.execute(
     sql`select entity_id as "entityId", user_id as "userId", name, employee_id as "employeeId",
                back_on_staff as "backOnStaff", still_closed as "stillClosed"
-          from app.night_closed_sign_ins(${lastNight(now)}::timestamptz)`,
+          from app.night_closed_sign_ins(${nightClosedSince(now)}::timestamptz)`,
   )) as unknown as Record<string, unknown>[];
   return rows.map((r) => NightClosedDto.parse({ ...r }));
 }

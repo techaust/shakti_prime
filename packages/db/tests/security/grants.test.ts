@@ -812,6 +812,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      // Whom a staff list has back, for Team members and the question about who left.
+      'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',

@@ -95,17 +95,20 @@ function isOwn(ctx: CommandContext, row: EmployeeRow): boolean {
   return row.userId === ctx.principal.id || row.formerUserId === ctx.principal.id;
 }
 
+/**
+ * Whether a staff record of the caller's own has a last day on it, one their sign-in was taken off
+ * included: through a definer, since the request shows its own companies' records alone.
+ */
+async function callerHasLeft(ctx: CommandContext): Promise<boolean> {
+  const [row] = (await ctx.tx.execute(sql`select app.caller_has_left() as "left"`)) as unknown as {
+    left: boolean;
+  }[];
+  return row?.left !== false;
+}
+
 /** A sign-in may be linked only to a person holding a role in the company. */
 async function checkSignIn(ctx: CommandContext, userId: string, entityId: number): Promise<void> {
-  if (userId === ctx.principal.id) {
-    const e = schema.employees;
-    const [ended] = await ctx.tx
-      .select({ id: e.id })
-      .from(e)
-      .where(and(eq(e.userId, userId), eq(e.active, false)))
-      .limit(1);
-    if (ended) throw ownReturn();
-  }
+  if (userId === ctx.principal.id && (await callerHasLeft(ctx))) throw ownReturn();
   const uer = schema.userEntityRoles;
   const [role] = await ctx.tx
     .select({ id: uer.id })

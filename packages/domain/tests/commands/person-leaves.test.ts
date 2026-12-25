@@ -1,5 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  AsReadChange,
+  type DomainError,
   newId,
   serializeGrants,
   SYSTEM_WORKERS_PRINCIPAL_ID,
@@ -632,6 +634,78 @@ describe('suspend and reactivate give the true status', () => {
     expect((await run<UserDto>(exec, reactivateUser, { userId: left.id })).status).toBe('active');
   });
 
+  it('says Left only while no staff list has them back', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    const suspended = await run<UserDto>(exec, suspendUser, { userId: p.id });
+    expect(suspended).toMatchObject({ status: 'offboarded', left: true });
+    const listed = async (who: Principal) =>
+      (await asPrincipal(who, (ctx) => listUsers(ctx, { userId: p.id }))).items[0];
+    expect(await listed(exec)).toMatchObject({ status: 'offboarded', left: true });
+    await takenBack(p.employeeId);
+    expect(await listed(exec)).toMatchObject({ status: 'offboarded', left: false });
+    expect(await listed(single)).toMatchObject({ status: 'offboarded', left: false });
+    expect(await run<UserDto>(exec, reactivateUser, { userId: p.id })).toMatchObject({
+      status: 'active',
+      left: false,
+    });
+  });
+
+  describe('suspended from the list of who left', () => {
+    /** What the Executive's list shows of the person, as its *Suspend* sends it. */
+    const shown = async (p: Person) => {
+      const row = await waiting(exec, p.id);
+      return { onStaffElsewhere: row?.onStaffElsewhere };
+    };
+
+    it('is refused once the person is back on a staff list, and says so; a second press is of that', async () => {
+      const p = await staff();
+      await leaves(p.employeeId, day(-1));
+      const seen = await shown(p);
+      expect(seen).toEqual({ onStaffElsewhere: false });
+      await takenBack(p.employeeId);
+      const refused = await run(exec, suspendUser, { userId: p.id, seen }).then(
+        () => undefined,
+        (e: unknown) => e as DomainError,
+      );
+      expect(refused).toMatchObject({
+        code: 'conflict',
+        details: {
+          reason: 'changed_since_read',
+          asRead: {
+            changed: ['onStaffElsewhere'],
+            by: null,
+            at: null,
+            now: { onStaffElsewhere: true },
+          },
+        },
+      });
+      expect(await statusOf(p.id)).toBe('active');
+      const asRead = AsReadChange.parse(refused?.details.asRead);
+      expect(
+        await run<UserDto>(exec, suspendUser, { userId: p.id, seen: asRead.now }),
+      ).toMatchObject({ status: 'suspended' });
+    });
+
+    it('is refused when they are being put back as it is pressed, and passes while nobody has them', async () => {
+      const p = await staff();
+      const other = await staff();
+      for (const x of [p, other]) await leaves(x.employeeId, day(-1));
+      const seen = await shown(p);
+      const held = await heldCommand(hr, reinstateEmployee, {
+        id: p.employeeId,
+        backFrom: day(0),
+        reason: 'marked by mistake',
+      });
+      const met = await meets(held, () => run(exec, suspendUser, { userId: p.id, seen }));
+      expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+      expect(await statusOf(p.id)).toBe('active');
+      expect(
+        await run<UserDto>(exec, suspendUser, { userId: other.id, seen: await shown(other) }),
+      ).toMatchObject({ status: 'offboarded' });
+    });
+  });
+
   it('says in the trail that the person left, never the day, which HR reads in its own row', async () => {
     const p = await staff();
     await leaves(p.employeeId, day(-1));
@@ -996,9 +1070,11 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     for (const who of [gm, workers()]) {
       await expect(read(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
-    // The next night is another morning's.
-    const tomorrow = await asPrincipal(hr, (ctx) => listNightClosed(ctx, morning(1)));
-    expect(tomorrow.filter((x) => x.userId === p.id)).toEqual([]);
+    // For seven days, the day of the night the first, and no longer.
+    const on = async (when: Date) =>
+      (await asPrincipal(hr, (ctx) => listNightClosed(ctx, when))).filter((x) => x.userId === p.id);
+    expect(await on(morning(6))).toEqual([inE]);
+    expect(await on(morning(7))).toEqual([]);
     await takenBack(p.employeeId);
     expect(await read(hr)).toEqual([{ ...inE, backOnStaff: true }]);
     expect(await statusOf(p.id)).toBe('offboarded');
@@ -1006,6 +1082,88 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(await read(hr)).toEqual([]);
     expect(await read(exec)).toEqual([]);
     expect((await close()).closedUserIds).not.toContain(p.id);
+  });
+
+  /** The night's closing of a person, as its row of the trail has it at that moment. */
+  const closedAt = async (userId: string, at: string) => {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update users set status = 'offboarded' where id = ${userId}`;
+        await tx`insert into audit_logs (id, actor_principal_id, actor_kind, command,
+                                         aggregate_type, aggregate_id, outcome, before_json,
+                                         after_json, created_at)
+                 values (${newId()}, ${SYSTEM_WORKERS_PRINCIPAL_ID}, 'system',
+                         'hr.sign_in.close_left', 'user', ${userId}, 'ok',
+                         ${tx.json({ status: 'active' })},
+                         ${tx.json({ status: 'offboarded', personLeft: true })}, ${at})`;
+      }),
+    );
+  };
+
+  it('names whoever was closed in the night to a Sunday or a holiday on the next working day', async () => {
+    const readOn = async (when: string, userId: string) =>
+      (await asPrincipal(hr, (ctx) => listNightClosed(ctx, new Date(when)))).filter(
+        (x) => x.userId === userId,
+      ).length;
+    // Half past midnight in India on Sunday 25-01-2026, with Republic Day on the Monday.
+    const sunday = await staff();
+    await leaves(sunday.employeeId, '2026-01-24');
+    await closedAt(sunday.id, '2026-01-24T19:00:00Z');
+    expect(await readOn('2026-01-27T04:00:00Z', sunday.id)).toBe(1);
+    // To the last minute of the Saturday after, and not from midnight in India on.
+    expect(await readOn('2026-01-31T18:29:59Z', sunday.id)).toBe(1);
+    expect(await readOn('2026-01-31T18:30:00Z', sunday.id)).toBe(0);
+    // In the night to the holiday itself.
+    const holiday = await staff();
+    await leaves(holiday.employeeId, '2026-01-25');
+    await closedAt(holiday.id, '2026-01-25T19:00:00Z');
+    expect(await readOn('2026-01-27T04:00:00Z', holiday.id)).toBe(1);
+  });
+
+  it('names them until they are back and open at once, and never again after that', async () => {
+    settings.signInAfterLeaving = 'close';
+    const read = async (p: Person, when?: Date) =>
+      (await asPrincipal(hr, (ctx) => listNightClosed(ctx, when)))
+        .filter((x) => x.userId === p.id)
+        .map(({ entityId, backOnStaff, stillClosed }) => ({ entityId, backOnStaff, stillClosed }));
+    const people = [await staff(), await staff(), await staff(inCompany(E, OTHER))] as const;
+    const [slip, opened, two] = people;
+    const second = await onStaff(two.id, two.name, OTHER);
+    await leaves(second, day(-1));
+    for (const p of people) await leaves(p.employeeId, day(-1));
+    await close();
+
+    // Put back, and opened by an Executive days later: named until then.
+    await takenBack(slip.employeeId);
+    expect(await read(slip, morning(5))).toEqual([
+      { entityId: E, backOnStaff: true, stillClosed: true },
+    ]);
+    await run(exec, reactivateUser, { userId: slip.id });
+    expect(await read(slip)).toEqual([]);
+    // What an Executive closes afterwards is not the night's, nor is a new leaving.
+    await run(exec, suspendUser, { userId: slip.id });
+    expect(await read(slip)).toEqual([]);
+    await leaves(slip.employeeId, day(-1));
+    expect(await read(slip)).toEqual([]);
+
+    // Opened while the staff list still says they left: named until HR puts them back.
+    await run(exec, reactivateUser, { userId: opened.id });
+    expect(await read(opened)).toEqual([{ entityId: E, backOnStaff: false, stillClosed: false }]);
+    // Closed again by hand before that: back on the list, they still cannot sign in.
+    await run(exec, suspendUser, { userId: opened.id });
+    await takenBack(opened.employeeId);
+    expect(await read(opened)).toEqual([{ entityId: E, backOnStaff: true, stillClosed: true }]);
+    await run(exec, reactivateUser, { userId: opened.id });
+    expect(await read(opened)).toEqual([]);
+
+    // Back in one of the two companies they left, and open: the other says nothing more of them.
+    await takenBack(two.employeeId);
+    expect(await read(two)).toEqual([
+      { entityId: E, backOnStaff: true, stillClosed: true },
+      { entityId: OTHER, backOnStaff: false, stillClosed: true },
+    ]);
+    await run(exec, reactivateUser, { userId: two.id });
+    expect(await read(two)).toEqual([]);
   });
 
   it('is refused to every person and agent, and for a company outside the run', async () => {
@@ -1105,6 +1263,49 @@ describe('hr.employee.reinstate: back on the staff list', () => {
     // Somebody else in HR may.
     await back(hr, record, day(0));
     expect(await waiting(exec, person.id)).toBeUndefined();
+  });
+
+  it('is no way back for oneself from a request that leaves the record out, nor once their sign-in was taken off it', async () => {
+    const refused = { code: 'forbidden', details: { reason: 'employee_own_return' } };
+    const person = () =>
+      createTestUser([
+        { entityId: E, roleKey: 'hr_admin' },
+        { entityId: OTHER, roleKey: 'hr_admin' },
+      ]);
+    const as = (id: string, entityIds: number[]) => principalFor('hr_admin', entityIds, { id });
+    const again = (who: Principal, id: string) =>
+      run<EmployeeDto>(who, createEmployee, {
+        entityId: OTHER,
+        name: 'HR again',
+        joinedOn: '2024-04-01',
+        userId: id,
+      });
+    const empty = await run<EmployeeDto>(hr, createEmployee, {
+      entityId: OTHER,
+      name: 'Nobody yet',
+      joinedOn: '2024-04-01',
+    });
+    // Their record ended in company 3, and they act for company 4 alone.
+    const left = await person();
+    await leaves(await onStaff(left.id, 'HR who left', E), day(-1));
+    // Their sign-in was taken off the record before it ended, longer ago than anybody is told of.
+    const takenOff = await person();
+    const record = await onStaff(takenOff.id, 'HR taken off', E);
+    await linked(record, null);
+    await unlinkedDaysAgo(record, 90);
+    await leaves(record, day(-1));
+    for (const { id } of [left, takenOff]) {
+      for (const companies of [[OTHER], [E, OTHER]]) {
+        const self = as(id, companies);
+        await expect(again(self, id)).rejects.toMatchObject(refused);
+        await expect(linked(empty.id, id, self)).rejects.toMatchObject(refused);
+      }
+    }
+    expect(await waiting(exec, left.id)).toMatchObject({ onStaffElsewhere: false });
+    // Whoever has no such record links their own, and another person in HR does it for them.
+    const joins = await person();
+    expect(await again(as(joins.id, [OTHER]), joins.id)).toMatchObject({ userId: joins.id });
+    expect(await again(hr, left.id)).toMatchObject({ userId: left.id });
   });
 
   it('is refused to whoever does not keep the staff list, and for another company', async () => {

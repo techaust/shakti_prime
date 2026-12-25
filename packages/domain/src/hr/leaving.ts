@@ -29,7 +29,15 @@ export function leftSignInsRecordedBefore(
   return after === 'close' ? istMidnight(istCalendarDate(now)).toISOString() : null;
 }
 
-/** Since when a sign-in counts as closed last night: midnight in India, before the night's run. */
-export function lastNight(now: Date): string {
-  return istMidnight(istCalendarDate(now)).toISOString();
+/** So many days, the day of the night the first, whoever the night closed is named. */
+const NIGHT_CLOSED_DAYS = 7;
+
+/**
+ * Since when whoever the night closed is named: midnight in India, before the night's run, six days
+ * before today. A slip closed in the night to a Sunday or a holiday is still read on the next
+ * working day; after seven days nobody is named, back or not.
+ */
+export function nightClosedSince(now: Date): string {
+  const first = new Date(now.getTime() - (NIGHT_CLOSED_DAYS - 1) * DAY_MS);
+  return istMidnight(istCalendarDate(first)).toISOString();
 }
