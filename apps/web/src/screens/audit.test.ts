@@ -119,6 +119,10 @@ describe('every recorded action and event has a name', () => {
     for (const command of recorded) expect(actions[actionKey(command)], command).toBeTruthy();
   });
 
+  it('says of the night’s turn at who left what is true of a sign-in it only marks as left too', () => {
+    expect(actions[actionKey('hr.sign_in.close_left')]).toBe('Sign-in marked as left');
+  });
+
   it('has a label for every name it gives, and no label it does not use', () => {
     const keys = new Set([...ACTION_FILTERS.map((a) => a.key), 'other']);
     expect(Object.keys(actions).sort()).toEqual([...keys].sort());
