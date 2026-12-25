@@ -68,6 +68,12 @@ To see the test over every command fail I took the rule out, and 113 commands th
 - **`/api/v1/files/*`, the capture routes and the integrations' two routes** take the browser's sign-in too, but no page calls them.
 - `sessions.last_seen_at`: a press on the first person's page counts as use of the second's session, as any press on that browser does.
 
+### 25-12-2026, the lead: the early check, approved with seat 13's findings
+
+The four decisions stand. **All eight findings now, before the frame's part is called done.** 1 as proposed, with the redraw of a renewed session as its test, in real tabs. 2: the three actions, and `searchKnowledge` too: what counts or pays for a person refuses first; one case compares the key-value store beside the tables. 4: `drawnFor` is a required field of the options, and every file that names `callerOptions` stands in a list with why. 8: **yes, setting up the second step says whose page it is,** as the change of password does: the second person must never confirm the first one's authenticator, nor the other way round.
+
+One more, from the renewal: a page that is drawn anew for somebody else is never shown under the first one's typing. The frame notices it before the paint, not after.
+
 ## Review
 
 ### 25-12-2026, seat 13 (cloud worktree, lane 1119): the early check
