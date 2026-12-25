@@ -299,6 +299,7 @@ import {
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
+import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
   getPrivacyContact,
   getPrivacyIncident,
@@ -1055,6 +1056,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // that do not exist.
   listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
   getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyItems: (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId: newId() }),
   listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
