@@ -266,10 +266,10 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phon
 | js-budget | **fails**, on 11 pages this slice does not touch, by 2.4 kB at most (`/calling`). I built `082b53011` alone: the same 11 pages, the same weights. It is `join/two`'s |
 | `db:generate`; `db:docs`; `machines:docs` | nothing to generate; the documents are the merged tree's |
 | `feature_flags_read`; the functions, checks and indexes | the policy's latest text before mine is 0248's, and mine adds one line to it; every other name is this slice's alone |
-| Links of the documents | 1 bad, `main`'s own (in `fu-label-files.md`) |
+| Links of the documents | 3 bad, none in a file of this slice (`fu-label-files.md`, `vs-customers.md`, `vs-sales.md`) |
 | Journeys | none run: no page of `apps/web` changed |
 
-After the catalogue's order and the new case were mended, only the four files of web that read them, `field-refusals.test.ts`, the build and the format check of those files were run again.
+After the catalogue's order and the new case were mended, the four test files of web that read the catalogue and `field-refusals.test.ts` were run again, and the format check and the build ran on that tree; web's whole suites did not.
 
 #### Where it stands (25-12-2026)
 - **Done:** all of the ruling, with `join/two` at `082b53011`, and every check above. Pushed.
