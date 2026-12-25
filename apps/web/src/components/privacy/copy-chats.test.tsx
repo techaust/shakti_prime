@@ -103,7 +103,13 @@ describe('the chats a copy leaves out', () => {
     answers[0]?.({ ok: false, error: 'internal' });
     await settled();
     expect(radio('not_theirs')?.checked).toBe(true);
-    expect(document.querySelector('li [role="alert"]')?.textContent).toContain(en.errors.internal);
+    // Why it was not saved is said in words that come when they are first needed.
+    await vi.waitFor(async () => {
+      await settled();
+      expect(document.querySelector('li [role="alert"]')?.textContent ?? '').toContain(
+        en.errors.internal,
+      );
+    });
     expect(read.times).toBe(0);
     await acted(() => radio('theirs')?.click());
     answers[1]?.({ ok: false, error: 'privacy_item_missing' });

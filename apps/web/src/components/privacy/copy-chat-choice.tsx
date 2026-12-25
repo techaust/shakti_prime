@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { choosePrivacyCopyChat } from '../../actions/privacy';
 import { onDemand } from '../companies/on-demand';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 import { useCommand } from '../screens/use-command';
 
 const CopyChatChanged = onDemand(
@@ -69,7 +69,7 @@ export function CopyChatChoice({
       {failure === undefined ? null : (
         <div className="basis-full">
           {failure.asRead === undefined ? (
-            <FailureMessage failure={failure} />
+            <FailureLater failure={failure} />
           ) : (
             <CopyChatChanged
               page={{ at }}
