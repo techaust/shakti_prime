@@ -3,7 +3,8 @@
 // (docs/runs/phase7/vs-settings.md, New in the domain):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/people-explain.ts`. Fills the local database
 // with 600 made-up people in the four companies (named `EXPPL person …`; one in eight invited, one
-// in eight suspended), 40,000 leads over them, and 600,000 rows of the audit trail over 90 days: a
+// in eight suspended; all on the staff list of their first company, which 60 of them left, half of
+// those with a closed sign-in), 40,000 leads over them, and 600,000 rows of the audit trail over 90 days: a
 // third of them sign-ins and 20,000 about a person, 3,000 refused tries within the hour on one account under attack, and one
 // or two on 40 others, half of whom were let in again. Then prints `EXPLAIN (ANALYZE, BUFFERS)` of
 // each statement as `app_reader`, under the policies, as an Executive of the four companies and of
@@ -113,7 +114,8 @@ async function fill(exec: Principal): Promise<void> {
                select p.id, 'user', 'EXPPL person ' || p.n from ${people}`;
       await tx`insert into users (id, name, email, status, last_login_at)
                select p.id, 'EXPPL person ' || p.n, 'exppl-' || p.n || '@shakti.test',
-                      case p.n % 8 when 1 then 'invited' when 2 then 'suspended' else 'active' end,
+                      case when p.n % 20 = 7 then 'offboarded' when p.n % 8 = 1 then 'invited'
+                           when p.n % 8 = 2 then 'suspended' else 'active' end,
                       case when p.n % 8 <> 1 then now() - (p.n || ' hours')::interval end
                  from ${people}`;
       // Everybody in one company, one in five in a second one too.
@@ -121,6 +123,12 @@ async function fill(exec: Principal): Promise<void> {
                select app.uuid_v7(), p.id, 1 + p.n % 4, ${role}::uuid from ${people}
                 union all
                select app.uuid_v7(), p.id, 1 + (p.n + 1) % 4, ${role}::uuid from ${people} where p.n % 5 = 0`;
+      await tx`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                      created_by, updated_by)
+               select app.uuid_v7(), 1 + p.n % 4, p.id, 'EXPPL person ' || p.n, '2024-04-01',
+                      p.n % 20 not in (7, 8), case when p.n % 20 in (7, 8) then current_date - 5 end,
+                      ${exec.id}::uuid, ${exec.id}::uuid
+                 from ${people}`;
       // One in ten of the places without a team, as on a day when some are still to be given one.
       await tx`insert into teams (id, entity_id, name)
                select app.uuid_v7(), e, 'EXPPL team ' || e from generate_series(1, 4) e`;
@@ -173,7 +181,13 @@ async function fill(exec: Principal): Promise<void> {
     }),
   );
   await asMigrator(async (m) => {
-    for (const table of ['users', 'user_entity_roles', 'opportunities', 'audit_logs']) {
+    for (const table of [
+      'users',
+      'user_entity_roles',
+      'employees',
+      'opportunities',
+      'audit_logs',
+    ]) {
       await m`vacuum analyze ${m(table)}`;
     }
   });
@@ -230,7 +244,10 @@ async function main(): Promise<void> {
       ),
     );
     await time(`the counts, ${who}`, principal, async (ctx) =>
-      JSON.stringify(await countUsers(ctx, {})),
+      JSON.stringify(await countUsers(ctx, {}), (key, value: unknown) =>
+        // Their names say nothing in a printed answer.
+        key === 'people' || key === 'nightClosed' ? (value as unknown[]).length : value,
+      ),
     );
     for (const view of ['needs_you', 'working', 'left', 'all'] as const) {
       await time(`the list, ${view}, ${who}`, principal, async (ctx) => {

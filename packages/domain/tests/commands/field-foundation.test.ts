@@ -18,7 +18,7 @@ import { listMobileDevices } from '../../src/queries/field/devices';
 import { readFeatureFlags } from '../../src/queries/field/feature-flags';
 
 // F1 (docs/03-roadmap-appendix/phase4.md §6.4): the feature flags an Executive switches, and a
-// phone signed out of the field app from Admin › Team members.
+// phone signed out of the field app from Admin › People.
 
 afterAll(closeDb);
 
