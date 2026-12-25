@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
+  daySections,
+  dayView,
   hasInventoryTab,
   homeSections,
-  meterPercent,
   metricNumber,
   parseSubject,
   parseTargetValue,
   periodParam,
   sectionEntities,
   subjectValue,
-  targetMet,
+  targetPeriods,
   teamStay,
 } from './home';
 
 describe('homeSections', () => {
   it('gives each role its own section', () => {
     expect(homeSections(['tele_caller_cc'])).toEqual(['caller']);
-    expect(homeSections(['tele_caller_lc'])).toEqual(['caller']);
+    // A Lead Converter's home follows Converting, not the caller's queue.
+    expect(homeSections(['tele_caller_lc'])).toEqual(['converter']);
     expect(homeSections(['sales_team_lead'])).toEqual(['lead']);
     expect(homeSections(['general_manager'])).toEqual(['manager']);
     expect(homeSections(['accounts'])).toEqual(['accounts']);
@@ -47,6 +49,7 @@ describe('homeSections', () => {
   it('shows a person with several roles the sections of each, once, in the page order', () => {
     expect(homeSections(['accounts', 'tele_caller_cc', 'tele_caller_lc'])).toEqual([
       'caller',
+      'converter',
       'accounts',
     ]);
     expect(homeSections(['executive', 'general_manager', 'sales_team_lead'])).toEqual([
@@ -54,6 +57,26 @@ describe('homeSections', () => {
       'manager',
       'executive',
     ]);
+  });
+});
+
+describe('daySections and dayView', () => {
+  it('opens on the day for the five roles of Part A alone', () => {
+    expect(daySections(homeSections(['accounts', 'tele_caller_cc', 'executive']))).toEqual([
+      'caller',
+      'executive',
+    ]);
+    expect(daySections(homeSections(['accounts', 'inventory_manager', 'hr_admin']))).toEqual([]);
+  });
+
+  it('gives a view only to who has it, and the day to everybody else', () => {
+    const all = { figures: true, inventory: true };
+    expect(dayView('figures', all)).toBe('figures');
+    expect(dayView(['inventory'], all)).toBe('inventory');
+    expect(dayView('figures', { figures: false, inventory: true })).toBe('day');
+    expect(dayView('inventory', { figures: true, inventory: false })).toBe('day');
+    expect(dayView('else', all)).toBe('day');
+    expect(dayView(undefined, all)).toBe('day');
   });
 });
 
@@ -66,25 +89,25 @@ describe('periodParam', () => {
   });
 });
 
-describe('meterPercent and targetMet', () => {
-  it('fills a meter to the share of the target, to a full one at most', () => {
-    expect(meterPercent(0.5)).toBe(50);
-    expect(meterPercent(0.005)).toBe(1);
-    expect(meterPercent(1)).toBe(100);
-    expect(meterPercent(2.5)).toBe(100);
-  });
+describe('targetPeriods', () => {
+  const day = { period: 'day' as const, entityId: 2 };
+  const month = { period: 'month' as const, entityId: 2 };
+  const other = { period: 'month' as const, entityId: 3 };
 
-  it('leaves a meter empty with no target or no progress', () => {
-    expect(meterPercent(null)).toBe(0);
-    expect(meterPercent(0)).toBe(0);
-    expect(meterPercent(Number.NaN)).toBe(0);
-  });
-
-  it('calls a target met at its figure and above', () => {
-    expect(targetMet(1)).toBe(true);
-    expect(targetMet(1.2)).toBe(true);
-    expect(targetMet(0.99)).toBe(false);
-    expect(targetMet(null)).toBe(false);
+  it('shows every period that has a target, the role’s own first', () => {
+    const of = (set: (typeof day | typeof month)[], own: 'day' | 'month') =>
+      targetPeriods(set, own).map((p) => [p.period, p.targets.length]);
+    expect(of([day, month, other], 'day')).toEqual([
+      ['day', 1],
+      ['month', 2],
+    ]);
+    expect(of([day, month], 'month')).toEqual([
+      ['month', 1],
+      ['day', 1],
+    ]);
+    // A caller with a target of the month alone has one.
+    expect(of([month], 'day')).toEqual([['month', 1]]);
+    expect(of([], 'day')).toEqual([]);
   });
 });
 
