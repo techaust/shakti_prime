@@ -197,4 +197,5 @@ First results, to be ranked at the end:
 - **A claim can be written over at the office with no question,** when the phone is full for the one write that sets the two versions side by side and has room again before the next sync.
 - **A photo the office dropped after 60 days:** the check-in and a claim's first sending are told "This is no longer on your list, so your change was not made", not to take the photo again (the same cause as above). The signature, the checklist and the survey say it.
 - **What is typed while a refused claim opens again can go:** `openAgain()` puts back what it read a moment before (2 of 24 tries lost a digit).
+- **The random play, seeds 1 to 60** (840 steps, 58 closings, 87 full writes, 402 pieces of work, two people on one phone): nothing twice, nothing lost once the phone said that it was kept, nothing under another person.
 
