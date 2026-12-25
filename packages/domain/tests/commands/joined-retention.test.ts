@@ -356,6 +356,7 @@ describe('a customer and the ones joined into it go together', () => {
         joined: [],
         kept: 0,
         failed: 1,
+        unsigned: 0,
         error: 'failed with code P0001',
       });
     } finally {
@@ -595,6 +596,7 @@ describe('what the record says of the ones joined', () => {
       failedCustomers: 0,
       chats: 0,
       failedChats: 0,
+      unsigned: 0,
       next: null,
     });
     const rows = await asMigrator(

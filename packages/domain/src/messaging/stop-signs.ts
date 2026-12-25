@@ -137,6 +137,17 @@ export async function lookUpStops(
   return new Set(answer.stopped);
 }
 
+/**
+ * Keeps the STOP of numbers a person is about to take off, in the same transaction, before they are
+ * deleted (`app.whatsapp_stops_leave()`). A number that did not stop leaves nothing behind.
+ */
+export async function keepStops(tx: RequestTx, phones: readonly NumberRow[]): Promise<void> {
+  if (phones.length === 0) return;
+  await tx.execute(
+    sql`select app.whatsapp_stops_leave(${uuids(phones)}::uuid[], ${stopSignsJson(phones)}::jsonb)`,
+  );
+}
+
 /** The numbers one of the `*_stops()` definers names, as signs for the call that takes them away. */
 export function signedStops(rows: unknown): string {
   return stopSignsJson(

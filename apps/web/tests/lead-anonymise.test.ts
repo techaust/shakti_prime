@@ -201,6 +201,7 @@ describe('the anonymisation run', () => {
       failedCustomers: 0,
       chats: 0,
       failedChats: 0,
+      unsigned: 0,
       done: false,
     });
     expect(queue.published).toEqual([

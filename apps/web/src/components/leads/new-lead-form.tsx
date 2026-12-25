@@ -259,7 +259,11 @@ export function NewLeadForm({
         toast.success(t(counter ? 'routedNext' : 'routed', { colleague: lead.colleagueName }));
       } else if (lead.outcome === 'attached') {
         toast.success(t('attached', { name: lead.account.name }));
-      } else toast.success(t(counter ? 'doneNext' : 'done', { name }));
+      } else {
+        const done = t(counter ? 'doneNext' : 'done', { name });
+        // The number typed stopped WhatsApp messages: said once, and never whose it was before.
+        toast.success(lead.whatsappStopped === true ? `${done} ${t('numberStopped')}` : done);
+      }
       if (!counter) {
         guard.saved();
         router.push(routed ? '/leads' : leadPageHref(lead.entityId, lead.id));

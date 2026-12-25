@@ -753,6 +753,28 @@ revoke execute on function app.stale_chat_stops(smallint, integer, integer) from
 grant execute on function app.stale_chat_stops(smallint, integer, integer) to app_user;
 --> statement-breakpoint
 
+-- A number a person takes off a customer's person (crm.contact.update): the STOP of each is kept
+-- before the command deletes it, by whoever may delete it. It answers nothing of any number.
+create or replace function app.whatsapp_stops_leave(p_phones uuid[], p_signs jsonb) returns void
+  language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('crm.account.write:own')
+     or exists (select 1 from public.contact_phones p
+                 where p.id = any (p_phones) and not app.contact_in_scope(p.contact_id, 'crm.account.write')) then
+    raise exception 'crm.account.write over the customer is required' using errcode = '42501';
+  end if;
+  if not app.keep_whatsapp_stops(p_phones, '{}', p_signs, true) then
+    raise exception 'a number came without its sign'
+      using errcode = 'internal_error', constraint = 'whatsapp_stop_unsigned';
+  end if;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_stops_leave(uuid[], jsonb) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.whatsapp_stops_leave(uuid[], jsonb) to app_user;
+--> statement-breakpoint
+
 -- 11. The three that take a number away, each as 0523 wrote it but for the signs: they keep the STOP
 --     of every number before anything goes. Without the signs a number that did not stop goes as before.
 drop function app.erase_privacy_subject(smallint, uuid);

@@ -22,6 +22,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { accountTypeChangeNeeds } from '../../crm/account-type-change';
 import { holdCustomer } from '../../crm/hold-customer';
+import { keepStops, lookUpStops } from '../../messaging/stop-signs';
 import { heldByColleague, lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
 import { fieldStamps, fieldsNewerOnServer } from '../../sync/conflicts';
@@ -342,6 +343,10 @@ export const updateContact = defineCommand({
     if (!updatedContact) throw denied(`contact ${contact.id}`);
 
     if (removeIds.length > 0) {
+      await keepStops(
+        ctx.tx,
+        phones.filter((p) => removeIds.includes(p.id)),
+      );
       const gone = await ctx.tx
         .delete(cp)
         .where(and(eq(cp.contactId, contact.id), inArray(cp.id, removeIds)))
@@ -357,6 +362,7 @@ export const updateContact = defineCommand({
       createdBy: ctx.principal.id,
     }));
     if (newRows.length > 0) await ctx.tx.insert(cp).values(newRows);
+    const stopped = await lookUpStops(ctx.tx, { phones: newRows });
 
     const before = phones.find((p) => p.isPrimary);
     const primary =
@@ -414,6 +420,7 @@ export const updateContact = defineCommand({
       contactId: contact.id,
       siteId: null,
       updatedAt: updatedContact.updatedAt.toISOString(),
+      ...(stopped.size > 0 ? { whatsappStopped: true as const } : {}),
     };
   },
 });

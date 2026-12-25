@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LOCAL_STOP_KEYS,
@@ -100,5 +102,48 @@ describe('WHATSAPP_STOP_KEYS', () => {
         AWS_LAMBDA_FUNCTION_NAME: 'x',
       }),
     ).toThrow(missing);
+  });
+});
+
+describe('every statement of this package that writes a number', () => {
+  const SRC = join(import.meta.dirname, '..');
+  /** The files that insert, delete or change rows of `contact_phones`, by its own name or an alias. */
+  const writing = (verb: 'insert' | 'delete' | 'update') =>
+    readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .map((file) => ({ file, text: readFileSync(join(SRC, file), 'utf8') }))
+      .filter(({ text }) => {
+        const names = [...text.matchAll(/(\w+)\s*=\s*schema\.contactPhones\b/g)].map((m) => m[1]);
+        const table = ['schema\\.contactPhones', ...names].join('|');
+        return (
+          new RegExp(`\\.${verb}\\(\\s*(?:${table})\\s*\\)`).test(text) ||
+          new RegExp(`(insert into|delete from|update)\\s+(public\\.)?contact_phones`, 'i').test(
+            text,
+          )
+        );
+      });
+
+  it('looks a new number up, and keeps the STOP of one it deletes', () => {
+    const [inserts, deletes] = [writing('insert'), writing('delete')];
+    expect(inserts.map(({ file }) => file.replaceAll('\\', '/')).sort()).toEqual([
+      'commands/crm/add-contact.ts',
+      'commands/crm/create-lead.ts',
+      'commands/crm/customer.ts',
+      'imports/commit-accounts.ts',
+      'imports/commit-leads.ts',
+    ]);
+    for (const { file, text } of inserts) expect(text, file).toContain('await lookUpStops(');
+    expect(deletes.map(({ file }) => file.replaceAll('\\', '/'))).toEqual([
+      'commands/crm/customer.ts',
+    ]);
+    for (const { file, text } of deletes) expect(text, file).toContain('await keepStops(');
+  });
+
+  it('never writes another number over one', () => {
+    for (const { file, text } of writing('update')) {
+      for (const [set] of text.matchAll(/\.update\(cp\)\s*\.set\(\{[^}]*\}\)/g)) {
+        expect(set, file).not.toContain('e164');
+      }
+    }
   });
 });

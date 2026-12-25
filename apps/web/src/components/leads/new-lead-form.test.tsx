@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PipelineDto } from '@shakti/contracts';
+import { toast } from '@shakti/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { act } from 'react';
@@ -151,6 +152,27 @@ describe('a press on Save', () => {
     const line = host.querySelector('#lead-phone-error [role="alert"]');
     expect(line?.textContent).toBe(en.errors.phone_invalid);
     expect(document.activeElement).toBe(box('phone'));
+  });
+
+  it.each([
+    [true, 'at the counter'],
+    [false, 'after a call'],
+  ])('says once that the number asked for no WhatsApp messages (counter: %s)', async (counter) => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    const lead = { id: 'lead', entityId: 1, outcome: 'created', account: { name: 'Farm' } };
+    const words = en.leadNew.numberStopped;
+    for (const whatsappStopped of [true, undefined]) {
+      said.mockClear();
+      server.takeEnquiry.mockResolvedValue({ ok: true, data: { ...lead, whatsappStopped } });
+      await show({ counter });
+      await wait();
+      fill();
+      await save();
+      await wait();
+      expect(said).toHaveBeenCalledTimes(1);
+      expect(String(said.mock.calls[0]?.[0]).includes(words)).toBe(whatsappStopped === true);
+    }
+    said.mockRestore();
   });
 
   it('says a refusal that is about no box once, under the form', async () => {

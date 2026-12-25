@@ -120,6 +120,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
     waId: MOBILE_91,
     providerMessageId: `wamid.${AADHAAR}`,
   },
+  'messaging.opt_in.record': { waId: MOBILE_91 },
+  'messaging.opt_out.record': { waId: MOBILE_91 },
   'messaging.status.record': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.message.record_send': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.media.attach': { sha256: HEX },

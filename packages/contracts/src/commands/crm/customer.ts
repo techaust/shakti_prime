@@ -178,7 +178,7 @@ export const CustomerChangeDto = z
     updatedAt: z.iso.datetime(),
     /** A site edit with `editedAt`: the fields left as the server has them, changed there later. */
     newerOnServer: z.array(SiteEditFieldSchema).optional(),
-    /** Set when the number of the person added stopped WhatsApp messages. */
+    /** Set when a number just added stopped WhatsApp messages. */
     whatsappStopped: z.literal(true).optional(),
   })
   .strict();

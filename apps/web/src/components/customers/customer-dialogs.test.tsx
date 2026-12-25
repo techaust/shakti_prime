@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Account360Dto } from '@shakti/contracts';
+import { toast } from '@shakti/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
@@ -19,13 +20,14 @@ import { CustomerDialog, type CustomerDialogKind } from './customer-dialogs';
 // when it was changed (docs/runs/phase7/vs-settings.md, N4). Each form sends what it was opened with,
 // and says what a colleague changed meanwhile (AGENTS.md §5).
 
-const { updateAccount, updateContact, upsertSite } = vi.hoisted(() => ({
+const { addContact, updateAccount, updateContact, upsertSite } = vi.hoisted(() => ({
+  addContact: vi.fn(),
   updateAccount: vi.fn(),
   updateContact: vi.fn(),
   upsertSite: vi.fn(),
 }));
 vi.mock('../../actions/crm', () => ({ updateAccount, updateContact, upsertSite }));
-vi.mock('../../actions/customers', () => ({}));
+vi.mock('../../actions/customers', () => ({ addContact }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 const setCustomerTier = vi.hoisted(() => vi.fn());
 const TIERS = [
@@ -104,6 +106,21 @@ afterEach(async () => {
   await settled();
   await unmount();
   vi.resetAllMocks();
+});
+
+describe('a person added to a customer', () => {
+  it('is said with a word on the number that asked for no WhatsApp messages', async () => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    addContact.mockResolvedValue({ ok: true, data: { whatsappStopped: true } });
+    await open({ kind: 'newContact' });
+    await type(field('new-contact-name'), 'Ravi Kumar');
+    await type(field('new-contact-phone'), '98765 43210');
+    await click(button(en.customers.dialogs.submitAdd));
+    await settled();
+    expect(said).toHaveBeenCalledExactlyOnceWith(
+      `Ravi Kumar is added. ${en.customers.dialogs.numberStopped}`,
+    );
+  });
 });
 
 describe('a customer’s form', () => {

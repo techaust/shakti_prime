@@ -71,17 +71,19 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **No number beside its sign in any statement:** signs are handed by the id of the phone or chat they belong to.
 
+**Corrected at 16:50 UTC: the two tables above missed one command.** `crm.contact.update` (`commands/crm/customer.ts:346` and `359` on `df0cac485`) takes a person's numbers off and adds new ones. It names the table by a short name of its own, and my search looked for the full one, so "no statement changes a number" and "nobody today" were wrong. The trigger would have refused such an edit of a stopped number, so no STOP was lost, but the edit would have failed. It is now a way out (`keepStops()`, `app.whatsapp_stops_leave()`) and a way in (`lookUpStops()`), and `stop-signs.test.ts` finds every such statement by any name it gives the table.
+
 ### Where it stands
 
-**Written, not one test yet, typecheck running:**
-- The schema (0526) and the whole of `0527_fu_stop_kept_rls.sql`.
-- The sign and its key: `packages/domain/src/messaging/stop-signs.ts`; `.env.example`, `turbo.json`, `hosted-secrets.ts`, `productionConfigProblems()`, the readiness check `stop_keys`, the owner's two PowerShell scripts. `infra/aws/app.yaml` names no single secret, so it needs no change.
-- The ways out: `crm.lead.anonymise` and `privacy.request.erase` hand the signs. The count `unsigned` says how many the night passed by.
-- The ways in: the six statements above call `lookUpStops()`, after any consent that came with the number.
-- START: the keyword, `messaging.opt_in.record`, and a STOP or START whose chat was erased before it was handled (`wordOfErasedChat()`), in the webhook's handler too.
-- `whatsappStopped` in the answers of `crm.lead.create` and `crm.contact.add`.
+**Built, and green when last run by file on this slot's database:**
+- The schema (0526) and `0527_fu_stop_kept_rls.sql`; the lists and the register; `whatsapp-stops.test.ts` (db).
+- The sign and its key (`packages/domain/src/messaging/stop-signs.ts` with its test), and the key's places: `.env.example`, `turbo.json`, `hosted-secrets.ts`, `productionConfigProblems()`, the readiness check `stop_keys`, the owner's two PowerShell scripts. `infra/aws/app.yaml` names no single secret, so it needs no change.
+- The ways out and in, START, and a STOP or START whose chat was erased before it was handled: `packages/domain/tests/commands/stop-kept.test.ts`.
+- The sentence, in the lead form and the two forms of a customer's person, with unit tests.
 
-**Not begun:** the sentence on the two screens; the testing lists and the register (the suites fail without them); the notice, SECURITY, DATABASE, API, DEPLOY; all tests.
+**Begun:** `crm.contact.update` (above): written, its two tests not run yet, its definer not in the slot's database yet. The whole db suite is running for the first time.
+
+**Not begun:** the webhook's handler with START and an erased chat (`apps/web/tests`); each rule taken out once to see its test fail; the notice, SECURITY, DATABASE, API, DEPLOY; the domain and web suites; the journey; the last checks.
 
 **Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
 
@@ -92,8 +94,8 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 - A list of the stopped numbers in an import's result would let anybody ask about 20,000 numbers at once: only a typed number is to be told.
 - The size of the list can be guessed from the catalogue (`pg_class`) by whoever has the app's own database login. No person of the app can reach it.
 
-**The slot's database** holds 0000 to 0525 by the migrator and 0526 and 0527 by hand, outside the journal, with the seed: it must be made new before `pnpm db:migrate` or a suite.
+**The slot's database** holds 0526 and 0527 as I applied them by hand, noted in its journal. Whoever takes over needs a new one.
 
-**Next step:** the lists and the register, then the tests of each way out and in, then the screens and the documents.
+**Next step:** the tests of `crm.contact.update`, the webhook's handler, then the documents.
 
 ## Review

@@ -4167,6 +4167,7 @@
     "cancel": "Cancel",
     "done": "Lead saved for {name}.",
     "doneNext": "Lead saved for {name}. The form is ready for the next customer.",
+    "numberStopped": "This number asked for no WhatsApp messages, so none can be sent to it.",
     "referral": "Referral code",
     "referralHelper": "If a referral partner sent the customer, enter the code from their card.",
     "attached": "{name} already has an open lead for this. The enquiry was added to it.",
@@ -7401,6 +7402,7 @@
       "contactRole": "Who they are",
       "contactPhone": "Mobile number",
       "newContactDone": "{name} is added.",
+      "numberStopped": "This number asked for no WhatsApp messages, so none can be sent to it.",
       "taskNoLead": "A task stands on a lead, and this customer has none here yet. Add a new lead first.",
       "needName": "Write the person's name."
     }

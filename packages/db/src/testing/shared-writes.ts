@@ -196,6 +196,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // Customers.
   erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
+  whatsapp_stops_leave: { rule: 'customer', reason: CUSTOMER },
   record_routed_consent: { rule: 'customer', reason: CUSTOMER },
   unmerge_customers: { rule: 'customer', reason: CUSTOMER },
   // Suppliers.

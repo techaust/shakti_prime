@@ -459,8 +459,10 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
         phone,
         preferredLanguage: formText(data, 'preferredLanguage'),
       },
-      () => {
-        toast.success(t('newContactDone', { name }));
+      (added) => {
+        const done = t('newContactDone', { name });
+        // The number typed stopped WhatsApp messages: said once, and never whose it was before.
+        toast.success(added.whatsappStopped === true ? `${done} ${t('numberStopped')}` : done);
         onDone();
       },
     );
@@ -859,8 +861,9 @@ function ConsentForm({
         givenAt: dueFromLocal(formText(data, 'givenAt')) ?? '',
         ...(proof === undefined ? {} : { evidenceFileId: proof }),
       },
-      () => {
-        toast.success(t('saved'));
+      (saved) => {
+        const done = t('saved');
+        toast.success(saved.whatsappStopped === true ? `${done} ${t('numberStopped')}` : done);
         onDone();
       },
     );

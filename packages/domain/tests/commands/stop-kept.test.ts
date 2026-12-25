@@ -32,6 +32,7 @@ import { anonymiseStaleLeads } from '../../src/commands/crm/anonymise-stale-lead
 import { recordConsent } from '../../src/commands/crm/consent';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { ingestLead } from '../../src/commands/crm/ingest-lead';
+import { updateContact } from '../../src/commands/crm/customer';
 import { createReferralPartner } from '../../src/commands/crm/referrals';
 import {
   recordInboundWhatsApp,
@@ -281,6 +282,43 @@ describe('a number that leaves', () => {
     expect(await listed(c.phone)).toBe(1);
   });
 
+  it('leaves its sign when a person takes it off a customer’s person, and only when it stopped', async () => {
+    const c = await whatsappCustomer(1);
+    const [stopping, quiet] = [freshNumber(), freshNumber()];
+    const edit = (input: object) =>
+      run<CustomerChangeDto>(c.owner, updateContact, {
+        entityId: 1,
+        accountId: c.accountId,
+        contactId: c.contactId,
+        ...input,
+      });
+    const added = await edit({
+      addPhones: [stopping, quiet].map((phone) => ({ phone, isWhatsapp: true })),
+    });
+    expect(added).not.toHaveProperty('whatsappStopped');
+    const ids = await asMigrator(
+      (m) => m<{ id: string; e164: string }[]>`
+        select id, e164 from contact_phones where e164 = any (${[stopping, quiet]}::text[])`,
+    );
+    // Its chat is cleaned away, so the phone alone has it, and the STOP with it.
+    const chat = await receive(stopping);
+    await stop(chat.threadId, stopping);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select app.keep_whatsapp_stops('{}', array[${chat.threadId}]::uuid[], '{}', true)`;
+        await tx`update whatsapp_threads set wa_id = null where id = ${chat.threadId}`;
+      }),
+    );
+    expect(await stopped(stopping)).toBe(true);
+    await edit({ removePhoneIds: ids.map((p) => p.id) });
+    expect(await listed(stopping)).toBe(1);
+    expect(await listed(quiet)).toBe(0);
+    // Typed in again, on a person who is there.
+    const again = await edit({ addPhones: [{ phone: stopping, isWhatsapp: true }] });
+    expect(again.whatsappStopped).toBe(true);
+    expect(await stopped(stopping)).toBe(true);
+  });
+
   it('cannot be deleted or changed past the function that keeps its sign, whoever tries', async () => {
     const c = await whoStopped();
     const tries = [
@@ -375,6 +413,18 @@ const WAYS_IN: [string, (e164: string) => Promise<unknown>][] = [
     'a new referral partner',
     (e164) =>
       run(exec, createReferralPartner, { entityId: 1, name: 'Partner Person', phone: e164 }),
+  ],
+  [
+    'a number added to a person who is there',
+    async (e164) => {
+      const c = await whatsappCustomer(1);
+      return run(c.owner, updateContact, {
+        entityId: 1,
+        accountId: c.accountId,
+        contactId: c.contactId,
+        addPhones: [{ phone: e164, isWhatsapp: true }],
+      });
+    },
   ],
   ['an enquiry form, or a call from an unknown number', (e164) => ingest(e164)],
   ['a message on WhatsApp', (e164) => receive(e164, 2)],
@@ -644,7 +694,9 @@ describe('START', () => {
       at: new Date(Date.now() + 2_000).toISOString(),
       waId: e164.slice(1),
     };
-    expect(await reasonOf(run(caller, recordWhatsAppOptIn, input))).toContain('messaging.process');
+    await expect(run(caller, recordWhatsAppOptIn, input)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
     expect(await reasonOf(run(workers([2]), recordWhatsAppOptIn, { ...input, entityId: 2 }))).toBe(
       'whatsapp_thread_missing',
     );
