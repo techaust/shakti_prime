@@ -43,6 +43,14 @@ export const ATTENDANCE_DAY_STATUSES = [
 export const AttendanceDayStatusSchema = z.enum(ATTENDANCE_DAY_STATUSES);
 export type AttendanceDayStatus = z.infer<typeof AttendanceDayStatusSchema>;
 
+/**
+ * What keeps a person from having to come on a day, the first that applies: approved leave, a
+ * holiday, a weekly day off. The statuses of those names once the day is over.
+ */
+export const ATTENDANCE_DAYS_OFF = ['on_leave', 'holiday', 'weekly_off'] as const;
+export const AttendanceDayOffSchema = z.enum(ATTENDANCE_DAYS_OFF);
+export type AttendanceDayOff = z.infer<typeof AttendanceDayOffSchema>;
+
 /** What is marked beside a day's status. */
 export const ATTENDANCE_DAY_MARKS = [
   'late',
@@ -56,6 +64,26 @@ export const ATTENDANCE_DAY_MARKS = [
 ] as const;
 export const AttendanceDayMarkSchema = z.enum(ATTENDANCE_DAY_MARKS);
 export type AttendanceDayMark = z.infer<typeof AttendanceDayMarkSchema>;
+
+/**
+ * Where a person is on a day, for the team's day, the staff list and Home
+ * (`attendancePresence()`): came in on time or late; a check-in still waiting for a decision; on
+ * leave; a day off or a holiday; their shift starts later; no shift, so nobody knows when they
+ * should come; their shift has begun and nothing is recorded, which today is "not yet". Someone who
+ * came in on a day off is in.
+ */
+export const ATTENDANCE_PRESENCES = [
+  'in',
+  'late',
+  'waiting',
+  'away',
+  'day_off',
+  'later',
+  'no_shift',
+  'not_in',
+] as const;
+export const AttendancePresenceSchema = z.enum(ATTENDANCE_PRESENCES);
+export type AttendancePresence = z.infer<typeof AttendancePresenceSchema>;
 
 /** The shortest and longest reason or note on a request or a review. */
 export const ATTENDANCE_NOTE_MIN = 3;
@@ -110,6 +138,16 @@ export const RegularisationDto = z
   })
   .strict();
 export type RegularisationDto = z.infer<typeof RegularisationDto>;
+
+/**
+ * When a day would start and end with a correction accepted, as the refusal of one that turns the
+ * day round says it (`details.dayTimes`).
+ */
+export const CorrectedDayTimes = z.object({
+  checkInAt: z.iso.datetime(),
+  checkOutAt: z.iso.datetime(),
+});
+export type CorrectedDayTimes = z.infer<typeof CorrectedDayTimes>;
 
 /**
  * `hr.attendance.review`: one decision on up to `CHECK_IN_REVIEW_MAX` check-ins waiting for
@@ -179,11 +217,20 @@ export const AttendanceDayDto = z
   .object({
     date: CalendarDateSchema,
     status: AttendanceDayStatusSchema,
+    /** Leave, a holiday or a day off, known on the day itself and before it. */
+    dayOff: AttendanceDayOffSchema.nullable(),
+    /** Where the person is, as their team's day and the staff list say it; null off the staff. */
+    presence: AttendancePresenceSchema.nullable(),
     marks: z.array(AttendanceDayMarkSchema),
     firstInAt: z.iso.datetime().nullable(),
     lastOutAt: z.iso.datetime().nullable(),
     minutesWorked: z.number().int().min(0).nullable(),
     checkIns: z.array(AttendanceCheckInDto),
+    /**
+     * Absent in this company, while in another of theirs the person came in, was on leave or had
+     * the day off: no absence to them.
+     */
+    elsewhere: z.boolean(),
     /** A request to correct the day still waiting, which the person may take back. */
     waitingRegularisationId: IdSchema.nullable(),
   })
@@ -220,6 +267,13 @@ export const MyAttendanceMonthDto = z
     employeeId: IdSchema.nullable(),
     days: z.array(AttendanceDayDto),
     totals: AttendanceTotalsDto.nullable(),
+    /** The working days so far by the person's own shift, present or not (`workingDaysIn()`). */
+    workingDays: z.number().int().min(0).nullable(),
+    /**
+     * Those of them on leave, counted as leave is asked for: `totals.onLeave` holds the days off
+     * inside a leave too, as the CA's sheet does.
+     */
+    leaveDays: z.number().int().min(0).nullable(),
     /** Today in India, the last day that may be corrected. */
     today: CalendarDateSchema,
   })
@@ -237,9 +291,14 @@ export const TeamAttendanceDayRowDto = z
     employeeId: IdSchema,
     name: z.string(),
     isSelf: z.boolean(),
+    /** Null for someone who joins later: `readAttendanceDayCounts` leaves them out too. */
+    presence: AttendancePresenceSchema.nullable(),
     status: AttendanceDayStatusSchema,
     marks: z.array(AttendanceDayMarkSchema),
     firstInAt: z.iso.datetime().nullable(),
+    /** Where they came in: the office or hub's name, or a visit's site; neither when not known. */
+    placeName: z.string().nullable(),
+    atSite: z.boolean(),
     lastOutAt: z.iso.datetime().nullable(),
     minutesWorked: z.number().int().min(0).nullable(),
   })
