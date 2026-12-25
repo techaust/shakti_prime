@@ -1,4 +1,5 @@
 import {
+  DomainError,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
@@ -235,7 +236,7 @@ describe('inventory.warranty.raise by whoever sold the goods', () => {
       answers.push(
         await raise(who, input).then(
           () => 'raised',
-          (e: { code: string; details: unknown }) => [e.code, e.details],
+          (e: unknown) => (e instanceof DomainError ? [e.code, e.details] : [e]),
         ),
       );
     }
