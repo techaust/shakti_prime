@@ -538,7 +538,25 @@ The volumes of the early check, 100 runs on both pools under the viewer's polici
 The lock of a draft's 15 numbers takes 0.7 ms, by `serials_entity_item_idx` and then the key. No plan asked for an index.
 
 #### Checks
-@@CHECKS@@
+The code is that of **d9e24e1e0**; **538a8e98c** before it differs by comments in three files and by two test files. Each heavy one ran through the lock.
+
+| Check | Commit | Result |
+|---|---|---|
+| Typecheck, whole, nothing from the cache | 538a8e98c | clean, 12 packages; contracts and domain again on d9e24e1e0, clean |
+| Lint, one package per command, `web` in four parts | 538a8e98c | clean; the folders changed after it again on d9e24e1e0, clean |
+| Format, copy lint | 538a8e98c; format again on the last tree | clean |
+| `pnpm db:generate`, `pnpm db:docs`, `machines:docs` | d9e24e1e0; 538a8e98c | nothing to generate, nothing left to write |
+| Documents' links | 538a8e98c, and the last tree | one broken, `fu-label-files.md`, not this slice's |
+| Unit tests | 538a8e98c | contracts 382, ui 256, db 249, domain 4,466, web 3,635 passed and 1 skipped |
+| Security, `db`: the 13 files that touch returns, claims, stock, grants or the readers | 538a8e98c | 1,297 passed |
+| Security, `domain`: the 49 files that use the stock area's commands, reads or fixtures | d9e24e1e0, a new database | 771 passed |
+| Security, `web`: the four files of the area | 538a8e98c | 25 passed |
+| Build and page weights | d9e24e1e0 | clean; 140 of 140 pages, `/inventory/warranty/new` 190.7 of 200 kB, `/inventory/returns/new` 191.4 of 205 kB |
+| Journeys `returns.spec` and `warranty.spec`, retries off, axe on each page and question | d9e24e1e0 | 34 of 34 on a computer in light, in dark and on a phone, each on its own copy of a newly seeded database |
+
+**Red on the way, and mended:** the `domain` files ran first on 538a8e98c with 4 of 771 red. Two were the Inventory home's readers with no row among the people. One was a search by a claim's number that met the digits in the names of my new customers; those hold letters alone now. One was the report of orders waiting for stock, which lists 100 and had more than that in a database the files had filled several times; on a new one it is green.
+
+**Looked at,** on the production build: the return's form with "1,5" on a computer and a phone, and a Store Manager's finished claims, each with its customer. **Not run, as the lead said:** the whole security suite (no function that others stand on changed), the older journeys, Lighthouse, and the pictures against the baselines.
 
 #### Open
 - **For the merge of `main`:** C, the whole product's rule of the comma, with a case for the credit note's amount and one for the return's form: its sentence says *with a point for a part*, which stays right only if the rule refuses "1,5" as well. And `fix/fu-read-then-done`: nothing here sends what a person last read (`seen`), as said on 24-12-2026.
