@@ -168,7 +168,9 @@ What passes on the old rule too, and why it is there:
 
 ### 25-12-2026, seat 5 (lane 1135): the matrix and the cost
 
-*Back at 16:17 UTC. The cost at volume is being measured now (nothing of it was measured before the stop); it and the verdict follow.* **Run** marks what I ran, **read** what I only read.
+**Verdict: the rule is right and closed for every role, company, agent and connection I asked, and nothing I found blocks the join; two medium findings should be mended with it: chats lost under All companies by a person of two roles (1), and a team lead's Messages page over 300 ms, with a fix I measured at 45 ms (2).**
+
+**Run** marks what I ran, **read** what I only read.
 
 **1. Medium. With All companies chosen, a person of two roles loses chats that one of the companies alone still gives them** (`packages/db/migrations/0501_fu_chat_readers_rls.sql:44-52` with `intersectGrants()`, `packages/domain/src/auth/resolve-principal.ts:99`; the chat's actions, `apps/web/src/actions/messaging.ts:121-150`).
 - **Who.** All companies gives a person only the rights that both roles hold, each at the narrower reach. The old policy asked for `crm.account.read`, which ten of the eleven roles hold, so the chats stayed. The new one asks besides for `crm.lead.read` or `messaging.send`, which an Inventory Manager and a Field Engineer do not hold: with either of them as the second role both rights are gone. With a Project Manager or Accounts as the second role only `messaging.send` is gone, so the chats of customers with no lead are.
@@ -191,7 +193,21 @@ What passes on the old rule too, and why it is there:
 - **Was it so before?** No: before this slice each of them read these chats under All companies. The narrower rights are older than the slice: under All they could not answer the chat, nor see the lead, before either. The early check's "Executive, General Manager: the same, loses nothing" holds for one company, or for the same role in several; it does not hold here.
 - **The smallest fix.** `readAcrossCompanies()` is the right kind of thing and not enough by itself: it, and `companyScope()` under `chatScope()`, narrow the companies and keep the rights both roles share, and they do so only for a reader of a team. What is needed is the role the person has in the chat's company, which `currentPrincipalIn(entityId)` already answers (`apps/web/src/auth/current-principal.ts:88`) and the actions reach as `signedInIn(entityId)` (`apps/web/src/actions/support.ts:38`). `listAccountThreads`, `customerChatFacts` and `loadThread` name their company, so they can read as that principal, and so should the files and voice notes opened from the chat; one case with a General Manager who is an Inventory Manager elsewhere holds it. If that is not wanted now, the sentence must at least be true: for a person of several roles it should say to choose the company.
 
-**2. Low. Parts of the rule that can be taken out with no test failing (run).** I took 22 parts out of the database one at a time, ran `chat-readers`, `agent-thread-binding` and `whatsapp` (117 tests) on each, and put the migration's text back; its fingerprint is the same as at the start. Fifteen make a test fail: a lead put away, a lead of another company, the customer who must open, an agent with no chat bound, the right to write, a chat with no customer, an agent's own branch, the company, the privacy case (its branch, its right, its being open), and of the times the person, the customer, the company and the newest message. Seven do not:
+**2. Medium. The policy asks who may write of every row, and once more for every message of a chat** (`packages/db/migrations/0501_fu_chat_readers_rls.sql:51-52`; `MAY_ANSWER`, `packages/domain/src/queries/messaging/whatsapp.ts:106-108`). `app.whatsapp_send_scope_ok()` is a call the planner cannot open up, 0.15 to 0.2 ms each, where the customer beside it costs 0.004 ms (run, in the plan).
+- **What passes 300 ms (run).** The Messages page of a team lead of 40 people: median 273 ms, slowest twentieth 301; with two companies 290 and 440, and Home's count of them 291 and 413. Before the slice 236 and 248, 244 and 346, 231 and 341: it was slow already, and the slice adds about a sixth. The page walks the company's 2,518 waiting chats to give 26.
+- **What grew (run).** The newest messages of a chat, for a team lead: 9 ms before, 25 now, the median over the 40 longest chats of the company; in the plan of one of 127 messages the page of 31 looks at all 127, and where no lead of theirs settles it the policy asks the call for each. The time grows with the chat's length: some 0.15 ms a message, so about 300 ms at 2,000 messages (reasoned from the plan, not run).
+- **The smallest fix, tried and taken back.** The same question written into the policy and into `MAY_ANSWER`: the customer's row, or the chat's lead, whose `team_id` is `(select app.team_id())` with `(select app.has_perm('messaging.send:team'))`, or whose `owner_id` is `(select app.user_id())` with `messaging.send:own`. Median and slowest twentieth, in ms:
+
+| | As it is | Asked of the row |
+|---|---|---|
+| Team lead, Messages | 265 / 282 | 45 / 50 |
+| Team lead, the newest messages of that chat | 25 / 43 | 12 / 14 |
+| Converter, Messages | 49 / 57 | 40 / 44 |
+| Converter, the newest messages | 10 / 11 | 13 / 15 |
+
+  The team lead reads the same 10,777 chats and the converter the same 271 both ways, compared id by id. It needs a migration of its own text and the matrix again.
+
+**3. Low. Parts of the rule that can be taken out with no test failing (run).** I took 22 parts out of the database one at a time, ran `chat-readers`, `agent-thread-binding` and `whatsapp` (117 tests) on each, and put the migration's text back; its fingerprint is the same as at the start. Fifteen make a test fail: a lead put away, a lead of another company, the customer who must open, an agent with no chat bound, the right to write, a chat with no customer, an agent's own branch, the company, the privacy case (its branch, its right, its being open), and of the times the person, the customer, the company and the newest message. Seven do not:
 
 | Taken out | What it would do | Worth a test |
 |---|---|---|
@@ -203,6 +219,24 @@ What passes on the old rule too, and why it is there:
 | `messaging.send` for the company, asked once | nothing but speed | no |
 | in the times, the way through a lead | nothing: whoever opens the customer by a lead reads the chat itself | no |
 
+**4. Low. Four comments still say the old rule (read):** `packages/domain/src/sales/quote-whatsapp.ts:24`, `commands/messaging/shared.ts:58`, `commands/messaging/voice-notes.ts:22` (that `crm.account.read` is the grant a chat is read with) and `ai/copilot/read-facts.ts:184`, all in `packages/domain/src`, and `packages/db/src/testing/index.ts:563`.
+
+**The cost (run).** 52,893 customers, 67,928 of them by company, 77,434 leads, 53,360 chats, 5,450 waiting (2,619 in company 1), 714,660 messages, the longest chat 304, 7,500 drafts of the Concierge. The app's own reads on the readers' connection, 25 to 120 times each, with nothing else running; "before" is the policy of 0213 with the base's statement. Median / slowest twentieth, in ms, before → now:
+
+| | Messages, one page | Chats waiting (Home) | One customer's chats | Agent Inbox, one page |
+|---|---|---|---|---|
+| Executive, four companies | 690 / 759 → 56 / 63 | 421 / 473 → 38 / 46 | 10 / 14 → 10 / 13 | 58 / 66 → 60 / 66 |
+| General Manager | 297 / 331 → 27 / 34 | 291 / 306 → 27 / 32 | 9 / 14 → 9 / 12 | 33 / 44 → 34 / 43 |
+| Team lead of 40 | 236 / 248 → 273 / **301** | 231 / 240 → 266 / 286 | 10 / 15 → 10 / 13 | 43 / 57 → 61 / 69 |
+| Team lead of 40 in each of two companies | 244 / 346 → 291 / **440** | 231 / 341 → 291 / **413** | 9 / 13 → 11 / 15 | 46 / 61 → 62 / 74 |
+| Lead Converter | 44 / 47 → 50 / 57 | 42 / 47 → 48 / 61 | 9 / 12 → 10 / 12 | 37 / 40 → 51 / 60 |
+| Tele-caller in 1, General Manager in 2, All | 58 / 64 → 64 / 73 | 47 / 55 → 57 / 69 | 9 / 11 → 11 / 15 | 37 / 43 → 51 / 66 |
+| Project Manager in 1, General Manager in 2, All | – | – | 9 / 11 → 9 / 12 | 25 / 29 → 21 / 24 |
+| Accounts | – | – | 9 / 12 → 10 / 13 | 14 / 19 → 14 / 16 |
+| Inventory Manager | – | – | 8 / 11 → 9 / 13 | 13 / 19 → 14 / 18 |
+
+The times of a chat take 3 to 4 ms, 8 at most. The inbox's count stays under 45. The callers' queue reads no chat (read: no reader of the four tables in `queries/calls`). The builder's table holds: the General Manager's page is many times faster, the team lead's is not. All my messages lie in this month's partition, since a new database has none for earlier months; with a year of partitions a chat's messages take more index probes, before and now alike.
+
 **What I ran and found sound**
 - **The matrix.** The expected answer worked out by a script from the rows and the rule's words. 607 chats; eleven roles in one company, with a team and without; all 121 pairs of roles in two companies, with the one chosen, the other, and both; threads, messages, files (photo, paper, voice note) and the times offered; both connections, and the old policy put back in a transaction rolled back. 2,964,588 answers, none wrong. In one company nobody gains a chat. It holds chats of a number out of use, chats with no customer, customers of two companies with their lead in one and the chat in the other, and cases in hand, closed, by the person, by the lead and of the other company.
 - **A customer with no lead at all** is read by the Executive, the General Manager, and the seller or team lead who looks after them; by Accounts and the Project Manager no longer. That is what the early check says and the lead approved.
@@ -212,9 +246,7 @@ What passes on the old rule too, and why it is there:
 - **Settings missing or half there:** no context, no companies, `{}`, `{NULL}`, no rights, a made-up company: nothing. A company the person does not hold is refused by `withRequestContext()` (read). A General Manager's rights with no person set read as they did before the slice.
 - **The times:** for each role exactly the customers they may open, 6,622 answers; refused with no context, with no person and outside the request; the reporter's, sign-in, outbox and webhook logins can call neither function.
 - **The migration (read):** no later text of the policy on `origin/main` or `join/two`; the bound chat of 0213 is kept; both functions set `search_path`, are taken from `public` and `readonly_reporter` and given to both connections.
+- **The early check's table** is true in both columns for one company, and for the agents; under All companies see finding 1. Beside it I searched every function, policy and query for the four tables: 64 functions name them, the chats' files or the new ones; I read the rights of those app_user may call that the table leaves out, most of them the workers' alone. The one a person can ask that the table does not name is `app.whatsapp_thread_opted_out()`: yes or no by the chat's id, to whoever opens customers, as before.
+- **Writes that rested on reading (read).** Hand over, give back, send, reply and play a voice note first read the chat and answer "not found" in plain words, never silence. Whoever holds `messaging.send` over a customer they may open still reads the chat, and the roles that lost chats hold no `messaging.send`, so no seeded role keeps a button without its chat. Whether a quote can go by WhatsApp is asked by roles that all send.
 
-**Where it stands** (the text above is complete for what it names)
-- **Run and proved:** the matrix, the customer's life, the changed roles, the agents, the settings, the times, both connections, and the 22 parts taken out. The database on 54333 has the migration's own text again.
-- **Only read:** the words the page shows a person of two roles (finding 1); the writes that rest on reading: hand over, give back, send, reply and play a voice note all ask first for the chat and answer "not found" in plain words, and whoever holds `messaging.send` over a customer still reads the chat, so no button is left without its chat for a seeded role.
-- **Missing: the cost at volume.** Nothing is measured yet. What the script does: with the triggers off (`session_replication_role = replica`) it writes 50,000 customers, half of them with company 1, three in ten with a second company; 70 callers a company in four teams, the first of 40; one lead for most, none for one in twelve, one in eight put away, one in seven another's; a chat for four in five, 8 % of them waiting; about 500,000 messages with a long tail; 40 privacy cases a company; 1,500 open drafts of the Concierge. Then it calls the app's own `listWaitingThreadsAcross()`, `homeChatsWaiting()`, `listAccountThreads()`, `threadMessagesSql()`, `readCustomerChatFacts()`, `listInboxAcross()` and `countInboxAcross()` through `withRequestContext()` on the readers' connection, 25 to 120 times each, median and slowest twentieth, once with the policy of 0213 put back and `MAY_ANSWER` as the plain call of `app.whatsapp_send_scope_ok()`, and once as it is. For: an Executive of four companies, a General Manager, a team lead of 40, the same in two companies, a converter, a caller who is a General Manager elsewhere, a Project Manager, Accounts, an Inventory Manager.
-- **First thing for the next one:** those timings, then the verdict.
+**Not checked:** the pages in a browser and their pictures; the whole suites and the build (the builder's runs stand); the review pack and the privacy case's page at volume; the page with some 17,000 chats waiting, which the builder measured; what each person has in place of a chat, and the words by another way, which are the other review's. My rows are left in the database on 54333, whose policy is the migration's own text again.
