@@ -1270,8 +1270,10 @@ await ensureScheduleJourneys({
 });
 // Somebody booked who is away: a planner, and two Field Engineers per project, in company 2.
 progress('the journeys of booking somebody who is away');
-const awayPerson = ({ key, name }: { key: string; name: string }, role = 'field_engineer') =>
-  ensureUser(emailFor(key), name, role, [AWAY_JOURNEY.entityId]);
+const awayPerson = (
+  { key, name }: { key: string; name: string },
+  role: RoleKey = 'field_engineer',
+) => ensureUser(emailFor(key), name, role, [AWAY_JOURNEY.entityId]);
 const awayPeople = async (of: Record<ProjectName, { key: string; name: string }>) => ({
   'desktop-light': await awayPerson(of['desktop-light']),
   'desktop-dark': await awayPerson(of['desktop-dark']),

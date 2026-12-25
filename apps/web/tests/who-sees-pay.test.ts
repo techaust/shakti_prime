@@ -318,6 +318,8 @@ async function everyAnswer(who: Principal): Promise<unknown[]> {
       await hr.getEmployee({ id: employeeId }),
       await hr.readPersonFigures({ employeeId, month: MONTH }),
       await hr.readLeaveRequest({ id: p.leaveId }),
+      await hr.readLeaveVisits({ id: p.leaveId }),
+      await hr.readLastDayVisits({ id: employeeId, leftOn: DAY }),
       await hr.getLeaveWithdrawal({ id: p.leaveId }),
       await decision('check_in', p.checkIn),
       await decision('correction', p.correctionId),

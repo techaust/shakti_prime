@@ -8,7 +8,10 @@
 // Manager, of the board's visits for the week of 02-03-2099 and for one day, of the steps waiting
 // for a visit, of the visits of the project with the most, of those its end cancels, of whether a
 // step has a visit, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
-// its owner runs it), and times the whole board read. Removes what it made at the end. Local
+// its owner runs it), and times the whole board read. Then, with each engineer on the staff
+// and two of three having asked for leave or been given it (docs/runs/phase7/fu-booked-and-away.md),
+// the visits whose person cannot come, those in a leave, after a last day and of a role: the bodies
+// of their functions as their owner runs them, and each read timed. Removes what it made at the end. Local
 // database only (prepareDatabase refuses any other host). Not part of CI.
 import {
   asMigrator,
@@ -19,14 +22,18 @@ import {
   prepareDatabase,
   tierId,
 } from '@shakti/db/testing';
-import { schema } from '@shakti/db';
+import type { Principal } from '@shakti/contracts';
+import { schema, type RequestContext } from '@shakti/db';
 import { count, desc, eq, sql, type SQL } from 'drizzle-orm';
 import {
   boardSlotsQuery,
+  listVisitsWithoutPerson,
   scheduleBoard,
   scheduleQueueQuery,
 } from '../../src/queries/projects/schedule-board';
 import { projectVisitsQuery, visitsToComeQuery } from '../../src/queries/projects/project-visits';
+import { readRoleChange } from '../../src/queries/admin/role-change';
+import { readLastDayVisits, readLeaveVisits } from '../../src/queries/projects/visits-in-the-way';
 import { istMidnight } from '../../src/projects/schedule';
 
 const PREFIX = 'SCX/';
@@ -180,6 +187,11 @@ async function remove(): Promise<void> {
       await tx`delete from schedule_slots where project_id in (${projects})`;
       await tx`delete from subsidy_applications where project_id in (${projects})`;
       await tx`delete from unavailability where note = ${PREFIX}`;
+      const staff = tx`select id from employees where name like 'Schedule plan engineer %'`;
+      await tx`delete from leave_requests where employee_id in (${staff})`;
+      await tx`delete from employees where id in (${staff})`;
+      await tx`delete from leave_types where name = ${`${PREFIX}leave`}`;
+      await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where project_no like ${`${PREFIX}%`}`;
       await tx`delete from sales_orders where so_no like ${`${PREFIX}%`}`;
@@ -331,8 +343,103 @@ async function main(): Promise<void> {
       );
     });
   }
+  await whoCannotCome(manager, engineers);
   await remove();
   await closeDb();
+}
+
+/** The body of a function of `app`, with its parameters written in, as its owner runs it. */
+async function planOf(name: string, values: Record<string, string>): Promise<void> {
+  const rows = await asMigrator(async (m) => {
+    const [found] = await m<{ body: string }[]>`
+      select prosrc as body from pg_proc where oid = ${`app.${name}`}::regproc`;
+    let body = found?.body ?? '';
+    for (const [parameter, value] of Object.entries(values)) {
+      body = body.replaceAll(new RegExp(`\\b${parameter}\\b`, 'g'), value);
+    }
+    return m.unsafe(`explain (analyze, buffers, costs off) ${body}`);
+  });
+  print(`app.${name}()`, rows as never);
+}
+
+/** The reads of docs/runs/phase7/fu-booked-and-away.md on the same visits. */
+async function whoCannotCome(manager: Principal, engineers: readonly string[]): Promise<void> {
+  const [leaveId, employeeId] = await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      // Each engineer is on the projects of their visits, so that only leave takes one away.
+      await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+               select app.uuid_v7(), 1, x.project_id, x.engineer_id, ${manager.id}
+                 from (select distinct s.project_id, s.engineer_id from schedule_slots s
+                         join projects p on p.id = s.project_id
+                        where p.project_no like ${`${PREFIX}PRJ/%`} and s.entity_id = 1) x`;
+      const [type] = await tx<{ id: string }[]>`
+        insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+        values (app.uuid_v7(), 1, ${`${PREFIX}leave`}, 12, false, true, ${manager.id}) returning id`;
+      await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+               select app.uuid_v7(), 1, u.id, u.name, '2024-04-01', ${manager.id}
+                 from users u where u.id = any (${[...engineers]})`;
+      // Twenty spells of leave each over the year: a third asked for, a third approved, a third none.
+      await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                 days, state, note, requested_by, decided_by, decided_at)
+               select app.uuid_v7(), 1, e.id, ${type?.id ?? ''}, d, d + 1, 2,
+                      (array['requested', 'approved', 'rejected'])[1 + g % 3], ${PREFIX}, e.user_id,
+                      case when g % 3 = 0 then null else ${manager.id}::uuid end,
+                      case when g % 3 = 0 then null else now() end
+                 from employees e
+                 cross join generate_series(0, 19) g
+                 cross join lateral (select ${FIRST_MONDAY}::date + g * 17 as d) x
+                where e.name like 'Schedule plan engineer %'`;
+      const [one] = await tx<{ id: string; employee_id: string }[]>`
+        select id::text, employee_id::text from leave_requests
+         where note = ${PREFIX} and state = 'requested' order by from_date limit 1`;
+      return [one?.id ?? '', one?.employee_id ?? ''] as const;
+    }),
+  );
+  await asMigrator(async (m) => {
+    for (const table of ['employees', 'leave_requests', 'project_assignments']) {
+      await m.unsafe(`analyze ${table}`);
+    }
+  });
+  const everybody = `'{${engineers.join(',')}}'::uuid[]`;
+  const week = [`'${WEEK}'::timestamptz`, `'${WEEK}'::timestamptz + interval '7 days'`] as const;
+  await planOf('who_cannot_come', {
+    p_entity: '1::smallint',
+    p_people: everybody,
+    p_from: week[0],
+    p_to: week[1],
+  });
+  await planOf('visits_without_their_person', { p_entity: '1::smallint', p_person: 'null::uuid' });
+  await planOf('visits_to_come_of', {
+    p_person: `'${engineers[0] ?? ''}'::uuid`,
+    p_from: week[0],
+    p_to: week[1],
+    p_entities: 'null::smallint[]',
+  });
+  const executive = await createTestPrincipal('executive', [1]);
+  const timed = async (label: string, run: (ctx: RequestContext) => Promise<unknown>) => {
+    for (const round of [1, 2, 3]) {
+      await asPrincipal(executive, async (ctx) => {
+        const started = performance.now();
+        const answer = JSON.stringify(await run(ctx));
+        const ms = Math.round(performance.now() - started);
+        process.stdout.write(
+          `\n${label} run ${String(round)}: ${String(ms)} ms, ${answer.slice(-60)}\n`,
+        );
+      });
+    }
+  };
+  await timed('listVisitsWithoutPerson()', (ctx) => listVisitsWithoutPerson(ctx, { entityId: 1 }));
+  await timed('readLeaveVisits()', (ctx) => readLeaveVisits(ctx, { id: leaveId }));
+  await timed('readLastDayVisits()', (ctx) =>
+    readLastDayVisits(ctx, { id: employeeId, leftOn: FIRST_MONDAY }),
+  );
+  await timed('readRoleChange()', (ctx) =>
+    readRoleChange(ctx, {
+      userId: engineers[0],
+      entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
+    }),
+  );
 }
 
 await main();
