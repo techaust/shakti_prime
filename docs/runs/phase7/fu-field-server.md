@@ -353,3 +353,18 @@ Compared on the migrated database with `origin/main`'s files by script:
 - both checks of notices hold the 34 kinds of `0477`, `visit_cancel_not_told` among them, and `project_site_missing`: none lost, one added;
 - `app.privacy_export_records()` is the text of `0478` but for the `withinSite` line; `approvedToDate`, `cancelledAt` and `cancelReason` are there;
 - `0479` follows `0478` in number and journal time, and the 480 migrations of the folder are the 480 applied. What else it writes anew (`attendance_events_place_check`, `attendance_events_insert`) no other migration of `main` has touched.
+
+#### The faults that nothing caught, put in again
+One per turn of the lock, each taken out after; the function is back as migrated.
+
+| Fault | Now |
+|---|---|
+| An earlier check-out ends a later check-in | caught: "is not ended beforehand by a check-out recorded before the person came" |
+| `seen` keeps the phone's own id of a photo | caught: "names a receipt as the office knows it, also when it was just sent from this phone", and others |
+| A claim made anew and chosen stays `create` | caught: "that was made anew over another is sent as a change once the person chose it" |
+| The review does not say that no place is set (on the new page) | caught: "says that a job has no place, and neither that the phone was there nor how far off" |
+
+The other two of the six had nothing to catch: the event without a path of its own goes by the event worker, and a draft has one changer. Seven faults more in the mends, all caught: M1 without its review, M2's next visit not looked for, *Send* no choice on the push, the phone sending no `seen` with it, the sending lost behind the choice, the form sending no `seen`, M5's call taken out.
+
+#### Not checked
+The suites whole, the build, lint and typecheck (GitHub's, and the seat's own); the browser, so how the notice of a changed claim looks, and any picture; the app on Android; the three pictures of the notification settings, which still have to be made. L4, L7 and L8 are open as the ruling left them, L7 with its question to the owner. `feat/vs-stock` and `feat/vs-buying` hold a migration `0479` too, by the seat's report: whichever comes second needs this same comparison.
