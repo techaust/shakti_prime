@@ -346,7 +346,7 @@ What the caller needs to know first is whom they are calling, so all of P1 to P1
 
 Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`. **This is still the draft:** the erasure's last text is in; one run of the whole suite and one of the journeys, each on a fresh database, come after it, and the heading then changes to the finished round.
 
-**What stands under this branch.** `fix/fu-erase-own` as it is ready (`327f5eba4`) and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
+**What stands under this branch.** `fix/fu-erase-own` at `2fd54e9e1`, its last commit that moves SQL (a kept note keeps its row of the trail), and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
 
 #### The first review's rulings
 | # | What was done | Held by |
@@ -690,13 +690,13 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 +   order by o.id for update;
 @@ -305,0 +321 @@
 +                      and not (s.id = any (v_kept_by_choice))
-@@ -463 +479 @@
+@@ -464 +480 @@
 -  if pg_catalog.cardinality(v_person_only) > 0 then
 +  if pg_catalog.cardinality(v_by_words) > 0 then
-@@ -465 +481 @@
+@@ -466 +482 @@
 -      select x.id from app.privacy_customer_audit(v_person_only, null) x
 +      select x.id from app.privacy_customer_audit(v_by_words, null) x
-@@ -476,0 +493,8 @@
+@@ -480,0 +497,8 @@
 +  -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
 +  -- is told by the row of crm.lead.create, written with it in one step of one request.
 +  v_audit_rows := v_audit_rows || array(
@@ -705,34 +705,34 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 +       and x.command = 'crm.enquiry.take'
 +     where y.aggregate_type = 'opportunity' and y.command = 'crm.lead.create'
 +       and y.aggregate_id = any (array(select l::text from pg_catalog.unnest(v_leads) l)));
-@@ -498 +522,2 @@
+@@ -502 +526,2 @@
 -   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes));
 +   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes))
 +     and not (x.id = any (v_kept_by_choice));
-@@ -517,0 +543 @@
+@@ -521,0 +547 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -525,0 +552 @@
+@@ -529,0 +556 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -625,0 +653,2 @@
+@@ -629,0 +657,2 @@
 +  -- An erased enquiry of theirs keeps the link to them, so a later request reads it as somebody
 +  -- else's; one of a person who stays, chosen to be erased, names nobody.
-@@ -628 +657,2 @@
+@@ -632 +661,2 @@
 -         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
 +         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor,
 +         contact_id = case when x.contact_id = any (v_contacts) then x.contact_id end
-@@ -631,0 +662,5 @@
+@@ -635,0 +666,5 @@
 +  -- And one of theirs that stays, chosen to be kept, no longer says it was theirs.
 +  update public.opportunities x
 +     set contact_id = null, updated_by = v_actor
 +   where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
 +     and not (x.id = any (v_leads)) and x.anonymised_at is null;
-@@ -641 +676 @@
+@@ -645 +680 @@
 -        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_person_only))
 +        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_by_words))
-@@ -644 +679 @@
+@@ -648 +683 @@
 -                                         where o.account_id = any (v_person_only))))
 +                                         where o.account_id = any (v_by_words))))
-@@ -831 +866,2 @@
+@@ -835 +870,2 @@
 -                           where s.account_id = any (v_person_only)
 +                           where (s.account_id = any (v_person_only)
 +                                  or (s.account_id = any (v_full) and s.id = any (v_kept_by_choice)))
@@ -776,6 +776,8 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 `feat/vs-leads` is ready (`33582219d`) and goes to `main` first; this branch then takes `main` in. Seat 9 tried it: 19 files clash, among them `call-queue.ts`, `dial-plan.ts`, `customers.ts`, `next-best-action.ts`, `calling-screen.tsx`, `calling-parts.tsx`, `lead-workspace.tsx` and `leads-screen.tsx`, and both have a migration 0477 (this one moves). One thing no conflict shows: `leadCustomer()` in `queries/crm/lead-parts.ts` has to take `PERSON_TO_ASK_FOR`; write a test that fails without it. Finish the fixes first and report them; the merge is a step of its own.
 
 ### 25-12-2026, seat 8, for the lead: `fix/fu-erase-own` needs two test mends before its CI run
+
+**The first of the two is in there since (`e4cc46759`). The second is not, at `1a3af2ccd`;** it comes with this branch.
 
 Found here on its text (`327f5eba4`); that branch is seat 20's now, so nothing was pushed to it. No product code is concerned. Both mends stand on this branch and are two lines:
 
