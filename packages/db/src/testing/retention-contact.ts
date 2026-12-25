@@ -178,6 +178,11 @@ const ENTRIES = {
     ignores: ['send_attempted_at', 'status_at'],
     why: 'A message received or sent, in a chat of theirs or in any chat on a number of theirs.',
   },
+  whatsapp_stopped_phones: {
+    counts: [],
+    ignores: ['stopped_at'],
+    why: 'That a number stopped messages: the platform writes it, and nobody was in contact.',
+  },
   whatsapp_threads: {
     counts: ['last_inbound_at', 'updated_at'],
     ignores: ['created_at', 'handed_off_at', 'opted_out_at', 'welcomed_at', 'window_open_until'],

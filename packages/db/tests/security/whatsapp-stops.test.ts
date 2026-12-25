@@ -91,7 +91,6 @@ describe('the list of stopped numbers', () => {
     expect(rows).toEqual(
       [
         ['keep_whatsapp_stops', [], false],
-        ['whatsapp_erased_chat', [], false],
         ['whatsapp_erased_sign', callable, true],
         ['whatsapp_erased_word', callable, true],
         ['whatsapp_lift_stop', [], false],

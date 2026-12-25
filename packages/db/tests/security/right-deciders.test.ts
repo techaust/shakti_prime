@@ -65,6 +65,8 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.take_back_composite_rule(uuid)': REFUSED,
   'app.take_back_tax_rate(uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',
+  // A word of a chat that was erased, for the platform alone; the probe names no such chat.
+  'app.whatsapp_erased_word(uuid,text,boolean,timestamp with time zone)': REFUSED,
   'app.whatsapp_thread_opted_out(uuid)': REFUSED,
 };
 
