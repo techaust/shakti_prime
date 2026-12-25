@@ -48,7 +48,7 @@ export function FormPage({
   failure,
   width = 'form',
   ...page
-}: Omit<PageProps, 'primary' | 'secondary' | 'actions'> & {
+}: Omit<PageProps, 'primary' | 'secondary'> & {
   /** How many changes are not saved; none shows no count. */
   changes: number;
   /** The form's Save button. */
@@ -59,7 +59,8 @@ export function FormPage({
   note?: ReactNode;
   /**
    * Why the last save did not go through, but for what a field of the form or a question over it says
-   * itself: `FailureMessage`, or the area's own words. Null where nothing is left to say here.
+   * itself: `FailureMessage`, or the area's own words. Null where nothing is left to say here, or
+   * where the form brings its own words into sight at each press (`SalesBuilder`).
    */
   failure: ReactNode;
 }) {

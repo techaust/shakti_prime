@@ -16,7 +16,7 @@ import { Section } from '@shakti/ui/section';
 import { SuggestBox } from '@shakti/ui/suggest-box';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { previewLineAvailability } from '../../actions/reservations';
 import { PRICED_SEARCH_LIMIT } from '../../screens/contract-values';
@@ -218,9 +218,15 @@ export function SalesBuilder<P extends Preview>({
   const [goTo, setGoTo] = useState<{ key: number | undefined } | undefined>();
   // The last search found more than it shows.
   const [more, setMore] = useState(false);
-  // What the last press was of, and one that came before there was a total to read.
+  // What the last press that was sent was of.
   const [pressed, setPressed] = useState<{ of: string } & ShownTotal>();
-  const [early, setEarly] = useState(false);
+  // The last press of lines that had no total to read yet: of which lines, until one is sent, and
+  // after which refusal, which it takes the place of. `times` tells one such press from the next.
+  const [early, setEarly] = useState<{
+    of: string | undefined;
+    after: number | undefined;
+    times: number;
+  }>({ of: undefined, after: undefined, times: 0 });
   const total = useRunningTotal(lines, alsoOf, preview);
   const stock = useStock(entityId, total.answer);
   // What else the form began with: a scheme alone is a change that would be lost too.
@@ -290,8 +296,11 @@ export function SalesBuilder<P extends Preview>({
       return;
     }
     if (make.pending || total.working) return;
-    setEarly(current === undefined);
-    if (current === undefined) return;
+    if (current === undefined) {
+      setEarly({ of, after: failure?.attempt, times: early.times + 1 });
+      return;
+    }
+    setEarly({ ...early, of: undefined });
     setPressed({ of, ...seen });
     make.run(lines.map(inputOf), seen, lines);
   }
@@ -470,17 +479,21 @@ export function SalesBuilder<P extends Preview>({
   );
 
   const failed =
-    changed !== undefined ? (
+    early.of === of && current === undefined ? (
+      <InSight key="early" press={early.times}>
+        {total.failure !== undefined && !mayBeSaved(total.failure) ? (
+          // These lines will never have a total: the document is refused for the same reason.
+          <MakeFailed kind={kind} failure={{ ...total.failure, attempt: 1 }} />
+        ) : (
+          <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
+        )}
+      </InSight>
+    ) : changed !== undefined ? (
       <ChangedFacts {...changed} />
-    ) : otherFailure !== undefined ? (
-      <MakeFailed kind={kind} failure={otherFailure} />
-    ) : early && current === undefined ? (
-      total.failure !== undefined && !mayBeSaved(total.failure) ? (
-        // These lines will never have a total: the document is refused for the same reason.
-        <MakeFailed kind={kind} failure={{ ...total.failure, attempt: 1 }} />
-      ) : (
-        <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
-      )
+    ) : otherFailure !== undefined && otherFailure.attempt !== early.after ? (
+      <InSight key="refused" press={otherFailure.attempt}>
+        <MakeFailed kind={kind} failure={otherFailure} />
+      </InSight>
     ) : null;
   if (page === undefined) {
     return (
@@ -512,7 +525,7 @@ export function SalesBuilder<P extends Preview>({
           </Button>
         </div>
       }
-      // It stands over the lines, with the way on beside it.
+      // It stands over the lines, with the way on beside it, and each press brings it into sight.
       failure={null}
       save={button}
     >
@@ -520,6 +533,20 @@ export function SalesBuilder<P extends Preview>({
       {body}
     </FormPage>
   );
+}
+
+/**
+ * What a press could not do, brought into sight by each press: the button stands at the top or the
+ * foot of the screen, however far from the start of the lines the person is.
+ */
+function InSight({ press, children }: { press: number; children: ReactNode }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    place.current?.scrollIntoView({ block: 'nearest' });
+    // The browser shows a band taller than a phone's screen from its end: it begins at its title.
+    place.current?.querySelector('p')?.scrollIntoView({ block: 'nearest' });
+  }, [press]);
+  return <div ref={place}>{children}</div>;
 }
 
 /**

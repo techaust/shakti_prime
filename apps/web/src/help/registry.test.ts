@@ -214,6 +214,11 @@ describe('the help registry (HP1)', () => {
     ['tele_caller_cc', 'my-leave', ['Approve']],
     ['store_manager', 'price-master', ['Set a price', 'Add or change', 'Approve the list']],
     ['general_manager', 'procurement', ['Receive opens']],
+    ['tele_caller_cc', 'customers', ['Papers', 'warranty']],
+    ['sales_team_lead', 'customers', ['Papers']],
+    ['inventory_manager', 'orders', ['payments', 'loan']],
+    ['tele_caller_lc', 'orders', ['dispatches']],
+    ['general_manager', 'inventory-warranty', ['can also be started', 'goods receipt']],
   ] as const)('tells a %s nothing on %s of %j (P9)', (role, id, words) => {
     const text = readBy(role, `${id}.md`)
       .blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]))
