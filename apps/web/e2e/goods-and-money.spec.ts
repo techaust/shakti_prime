@@ -91,7 +91,7 @@ test.describe('a dealer sends a pump back', () => {
 
       await (await hydrated(page.getByRole('button', { name: 'Take it in' }).first())).click();
       const dialog = asked(page);
-      const question = dialog.getByRole('radiogroup', {
+      const question = dialog.getByRole('group', {
         name: `${g.pump.name}, 1: what does the customer get?`,
       });
       await expect(question).toBeVisible();

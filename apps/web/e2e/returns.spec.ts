@@ -46,6 +46,21 @@ async function dialogDo(page: Page, opener: string, confirm: string): Promise<vo
   await expect(dialog).toBeHidden();
 }
 
+/**
+ * Takes a customer's goods in: of each item it is said that it is sent again, which the page asks and
+ * never guesses.
+ */
+async function takeIn(page: Page): Promise<void> {
+  const dialog = asked(page);
+  await expect(dialog).toBeVisible();
+  for (const item of await dialog.getByRole('radio', { name: /^It is sent again/ }).all()) {
+    await item.check();
+  }
+  await expectNoAxeViolations(page, DIALOG_ONLY);
+  await dialog.getByRole('button', { name: 'Take them in' }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /** Notices fade on their own; a picture waits for them. */
 const noNotices = (page: Page) =>
   expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
@@ -92,7 +107,8 @@ test.describe('returns and leftover stock', () => {
       await expect(page.getByRole('heading', { level: 1, name: farm })).toBeVisible();
       await expect(page.getByText(`${farm} has not brought these back yet`)).toBeVisible();
 
-      await dialogDo(page, 'Take it in', 'Take them in');
+      await (await hydrated(page.getByRole('button', { name: 'Take it in' }).first())).click();
+      await takeIn(page);
       const item = page.getByRole('region', { name: pump });
       await expect(item.getByText('Where does it go?')).toBeVisible();
       await expect(item.getByText('Item 1 of 2')).toBeVisible();
@@ -276,7 +292,7 @@ test.describe('returns and leftover stock', () => {
       const mine = new URL(page.url()).pathname;
       await page.goto('/inventory/returns?company=1');
       await seen(page.locator(`a[href="${mine}?act=receive"]`)).click();
-      await asked(page).getByRole('button', { name: 'Take them in' }).click();
+      await takeIn(page);
       // The fixture's delivery left no stock at a cost, so it comes back as leftovers at once and
       // nothing is left to decide.
       await expect(page.getByText('Finished', { exact: true })).toBeVisible();
