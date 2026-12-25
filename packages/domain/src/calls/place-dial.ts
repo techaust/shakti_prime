@@ -93,7 +93,7 @@ export async function placeDial(
     scope,
     dialCall,
     { ...input, contactPhoneId: facts.contactPhoneId },
-    { ...deps.options, hosted: deps.hosted, now },
+    { drawnFor: undefined, ...deps.options, hosted: deps.hosted, now },
   );
   const call = dialled.call;
   const record = (status: 'ringing' | 'failed', callSid?: string) =>

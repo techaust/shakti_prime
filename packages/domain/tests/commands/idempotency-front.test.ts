@@ -46,7 +46,7 @@ describe('the Redis front of idempotency_keys', () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const input = newLead();
     const key = newId();
-    const options = { idempotencyKey: key, idempotencyFront: front };
+    const options = { drawnFor: undefined, idempotencyKey: key, idempotencyFront: front };
     const first = await executeCommand(caller, { entityIds: [1] }, createLead, input, options);
     const kept = JSON.parse((await front.get(`idem:${caller.id}:${key}`)) ?? '{}') as {
       command?: string;
@@ -67,7 +67,12 @@ describe('the Redis front of idempotency_keys', () => {
     const front = memoryKeyValue();
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const key = newId();
-    const options = { idempotencyKey: key, idempotencyFront: front, logger: memoryLogger() };
+    const options = {
+      drawnFor: undefined,
+      idempotencyKey: key,
+      idempotencyFront: front,
+      logger: memoryLogger(),
+    };
     await executeCommand(caller, { entityIds: [1] }, createLead, newLead(), options);
     const other = newLead();
     await expect(
@@ -134,7 +139,12 @@ describe('the Redis front of idempotency_keys', () => {
     };
     const logger = memoryLogger();
     const input = newLead();
-    const options = { idempotencyKey: newId(), idempotencyFront: broken, logger };
+    const options = {
+      drawnFor: undefined,
+      idempotencyKey: newId(),
+      idempotencyFront: broken,
+      logger,
+    };
     const first = await executeCommand(caller, { entityIds: [1] }, createLead, input, options);
     expect(await executeCommand(caller, { entityIds: [1] }, createLead, input, options)).toEqual(
       first,

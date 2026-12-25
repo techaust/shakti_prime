@@ -190,7 +190,7 @@ const press = (person: Principal, id: string, seen: unknown, idempotencyKey?: st
     {},
     noteOrder,
     { purchaseOrderId: id, note: 'By road', seen: seen as z.infer<typeof Facts> },
-    idempotencyKey === undefined ? {} : { idempotencyKey },
+    { drawnFor: undefined, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
   );
 
 async function refused(pressed: Promise<unknown>) {

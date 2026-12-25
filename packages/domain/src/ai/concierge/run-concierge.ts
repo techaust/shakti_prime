@@ -256,7 +256,7 @@ async function useVisitTool(
   if (ask === null) return verdicts;
   const principal = agentPrincipal('agent:concierge', input.entityId);
   const scope = { entityIds: [input.entityId], agentThreadId: input.threadId };
-  const options = { idempotencyKey: conciergeVisitKey(input.eventId) };
+  const options = { drawnFor: undefined, idempotencyKey: conciergeVisitKey(input.eventId) };
   try {
     if (ask.kind === 'pick') {
       const visit = await executeCommand(

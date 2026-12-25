@@ -546,7 +546,11 @@ describe('a page drawn for one person, sent while another one is signed in', () 
   it('is not answered from what the second person did under the same key', async () => {
     const command = createTag;
     const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
-    const front = { idempotencyFront: memoryKeyValue(), idempotencyKey: newId() };
+    const front = {
+      drawnFor: undefined,
+      idempotencyFront: memoryKeyValue(),
+      idempotencyKey: newId(),
+    };
     const own = viewing(1, command).id;
     // What no page sends says nothing, and is not asked.
     expect(await send(command, input, front)).toBe('saved');

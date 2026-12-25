@@ -388,9 +388,9 @@ test.describe('an Executive’s tab, once the General Manager has signed in', ()
       }),
     );
     const start = await openVoice(page);
-    await page.getByRole('radio', { name: /^Yes/ }).check();
+    await page.getByLabel('Yes, keep a recording').check();
     await start.click();
-    await expect(page.getByRole('button', { name: 'End the talk' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'End talk' })).toBeVisible();
     await inAnotherTab(context, 'gm');
     await expect(covered(page, 'gm')).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { left: number }).left)).toBe(1);

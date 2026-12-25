@@ -381,7 +381,9 @@ export async function askTheBusiness(
       recordAsk,
       record,
       {
-        ...(options.command ?? {}),
+        // The route has asked whose page the question came from (`asOpenedFor()`).
+        drawnFor: undefined,
+        ...options.command,
         ...(key === undefined ? {} : { idempotencyKey: key }),
       },
     );

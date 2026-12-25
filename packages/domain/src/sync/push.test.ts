@@ -63,7 +63,7 @@ describe('the order of a push', () => {
     const laterStill = step(P1);
     const results = await syncPush(principal, [first, sameProject, other, laterStill], {
       requestId: 'push-order',
-      execute: {},
+      execute: { drawnFor: undefined },
     });
     expect(results.map((r) => r.status)).toEqual(['rejected', 'held', 'applied', 'held']);
     expect(results[0]).toMatchObject({ error: { code: 'conflict', reason: 'concurrent_change' } });
@@ -75,7 +75,7 @@ describe('the order of a push', () => {
     const first = step(P1, crashed);
     const results = await syncPush(principal, [first, step(P1)], {
       requestId: 'push-crash',
-      execute: {},
+      execute: { drawnFor: undefined },
     });
     expect(results.map((r) => r.status)).toEqual(['rejected', 'held']);
     expect(results[0]).toMatchObject({ error: { code: 'internal' } });
@@ -86,7 +86,7 @@ describe('the order of a push', () => {
     const again = { ...step(P1), id: first.id };
     const results = await syncPush(principal, [first, again, step(P1)], {
       requestId: 'push-conflict',
-      execute: {},
+      execute: { drawnFor: undefined },
     });
     expect(results.map((r) => r.status)).toEqual(['conflict', 'held', 'applied']);
   });

@@ -29,13 +29,11 @@ const settings: SavedViewSettings = {
 };
 
 function save(caller: Principal, input: unknown, requestId = newId(), idempotencyKey?: string) {
-  return executeCommand(
-    caller,
-    { entityIds: caller.entityIds, requestId },
-    saveView,
-    input,
-    idempotencyKey === undefined ? { logger } : { logger, idempotencyKey },
-  );
+  return executeCommand(caller, { entityIds: caller.entityIds, requestId }, saveView, input, {
+    drawnFor: undefined,
+    logger,
+    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+  });
 }
 
 function list(caller: Principal, screen: string) {

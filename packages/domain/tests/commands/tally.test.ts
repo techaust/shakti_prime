@@ -44,7 +44,7 @@ import { newConnectorKey, openConnectorKeys } from '../../src/tally/connector-ke
 
 /** The local field cipher a developer's machine and CI seal with (a test phrase's bytes). */
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
-const sealing = { fieldCipher: cipher };
+const sealing = { drawnFor: undefined, fieldCipher: cipher };
 
 // TC2 Tally ingest on real Postgres (docs/03-roadmap-appendix/phase5.md §6.3, §13): an Executive
 // registers and maps a connector; the connector's batches move the cursor forward once each, a
