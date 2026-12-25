@@ -132,7 +132,7 @@ test.describe('as an Executive', () => {
     await other.goto(address);
     await expect(other.getByRole('heading', { name: title, level: 1 })).toBeVisible();
     const saved = other.waitForEvent('download');
-    await other.getByRole('button', { name: 'Download file' }).click();
+    await (await hydrated(other.getByRole('button', { name: 'Download file' }))).click();
     expect(await (await saved).failure()).toBeNull();
     await elsewhere.close();
 
