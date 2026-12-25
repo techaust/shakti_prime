@@ -306,7 +306,7 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **To the owner, 10:01:** 495 is ready for the label; `continue` for seats 1 to 5, 11, 12, 13, 15 and 18 (told at 09:03).
 
 ## 25-12-2026, 14:10: #496 green, the second collecting branch, and the walk
-- **#496** (`feat/vs-areas` = local `join/all`): every check green since 13:28; waits for the owner's **label** alone. It holds #495, which closes itself.
+- **#496** merged 15:15 on 25-12-2026, #495 with it; `join/two` holds `main`.
 - **`join/two`** (pushed, on top of it): purchasing, part two of what a page showed, the chance tests, the company settings with People, the domain suite in two halves, more minutes for lint, types and builds. Slices bring themselves onto it: their seat takes in `origin/join/two`, runs its checks and reports `ready`; the lead reads the difference and merges the branch into `join/two`, then one pull request for all of it (**label**: `ci.yml`, `js-budget.json`).
 - **At their last mends or joins:** visits, assistants (seat 10), stock then returns (19, returns is ready and stands on stock), insight, buying's shown records (17), sales (18), customers, then fu-lead-asker, then erase-assistants (13, 8), systems' settings (3), HR people (6), shell's panels (16), Home for work in review (2), leads (19).
 - **What the walk through the joined product found** (`docs/runs/phase7/joined-walk.md`, W1 to W54), by topic. Under way: `fix/fu-first-morning` (W6, W39, W48 to W50), `fix/fu-next-person` (W7, W9, W13, W14, W24, W32, W35, W37, W43, W45; the lead reads the table first). Given to their areas: W2, W3, W18 assistants; W5, W30, W33, W34 sales; W17, W19, W51 shell. **To be briefed once their areas are joined:**
