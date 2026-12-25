@@ -775,7 +775,7 @@ The other company's rows were refused or absent every time, and the counts equal
 #### S1 to S9 and the low ones
 | # | Verdict | Ran and saw |
 |---|---|---|
-| S1 | partly | Order: lost after it was made, it opens; never reached, "not made", 2 changed to 3, one order of 3; looks lost too, *Look again* alone, also after a reload, then it opens; pressed twice, one. With the server held for 9 s: "We don't know yet". Quote: lost after it was made, and never reached: the same. Its reload and double press ran, but I have not read their output yet. Not mended: a closed tab (N1), a late press (N3) |
+| S1 | partly | Order: lost after it was made, it opens; never reached, "not made", 2 changed to 3, one order of 3; looks lost too, *Look again* alone, also after a reload, then it opens; pressed twice, one. With the server held for 9 s: "We don't know yet". Quote: the same six ways, one stored each time. Not mended: a closed tab (N1), a late press (N3) |
 | S2 | mostly | Someone else cancels the order or withdraws the quote: "This order is now cancelled. Last changed … by …", and no step is offered. What is left is N2 |
 | S3 | mended | On a slow line "Confirmed. Looking at what it waits for", no button; with the gate made to fail "We could not read what this order waits for" and Try again, which brings it |
 | S4, S7 | mended | 2.5, "2,5", "12,34", "123,456", 0, -3 and 1.0005 are refused in words and stay in the box; 1,000 makes an order of 1000 |
@@ -791,18 +791,23 @@ The other company's rows were refused or absent every time, and the counts equal
 | Act | Lost | Never, then pressed again | Both, then Look again | Second one made |
 |---|---|---|---|---|
 | Make an order | opens it | made once | opens it | **yes, tab closed (N1)** |
-| Make a quote | opens it | made once | output not read yet | tab closed: yes, after the notice |
+| Make a quote | opens it | made once | opens it, also after a reload | tab closed: yes, after the notice |
 | Confirm | right | right | right, with a stale red line (N2) | no |
 | Release, Cancel, Withdraw | right | right | right; after "not saved" one press is wasted (N2 b) | no |
 | Quote again | opens it | right | opens it (N7) | no, also when pressed again while the server was at it |
 | Send, recorded | right | right | right | no |
-| Record acceptance | not run yet | not run yet | right, one order | no |
+| Send on WhatsApp | not run | right; pressed twice, one | after a reload "Sent", and Send is not offered | no: one event and one message queued for the customer |
+| Record acceptance | right, one order | right, the upload is kept, one order | right, one order | no |
 | Issue a proforma | right | right | found, then **a false "issued" (N2)** | no; pressed again while the server was at it: refused |
+| Cancel a proforma | right | right, the reason is kept | right | no |
+| Plan payments | right | right | right, with the stale red line (N2 c) | no, one plan |
 | Waive a payment | right | right | right | no |
 | Record a loan | right | right | right | no, also while the server was at it |
-| Start project | "try again", which opens it | not run yet | not run yet | no |
+| Loan: sanction, pay out, turn down, stop waiting | right | right | right | no |
+| Start project | "The answer did not arrive. Check your connection and try again" over a project that is stored; pressed again it opens that one | started once | the old hook has no look | no |
 | Make a dispatch | stored; the page still says "No dispatch is made for this order yet" until loaded again (`vs-stock`'s part, the old hook) | not run yet | not run yet | not seen |
-| Send on WhatsApp, approve a suggestion, plan payments, cancel a proforma, sanction, pay out, turn down or waive a loan, a stock hold, the steps of a dispatch | not run yet | not run yet | not run yet | not run yet |
+| Approve a suggestion in the builder | running | running | running | running |
+| A stock hold, the later steps of a dispatch | not run | not run | not run | not run |
 
 A question closed by a lost answer loses the reason typed in it; the lines of a form are kept, but not through a reload.
 
@@ -815,4 +820,8 @@ A question closed by a lost answer loses the reason typed in it; the lines of a 
 Ran: 110 pairs of eleven roles in companies 1 and 2, the five lists and nine reads of ten orders, All companies against each company alone, 15,648 comparisons: no row, amount or field too many.
 
 #### Still to come
-The journeys of the area (running), unit tests, `js-budget`, keyboard, the rest of the acts, my scores. axe found nothing of this slice on nine pages at 1280, 400 and 320 px, light and dark.
+Unit tests, the keyboard, a suggestion approved in the builder, my scores. axe found nothing of this slice on nine pages at 1280, 400 and 320 px, light and dark.
+
+**The journeys, ran** (`desktop-light`, on this used database: quotes, orders, orders-without-prices, sales-start, loans, finance, and by their names whatsapp-quotes and purchase-orders): 28 passed, 11 failed, 6 did not run. Each first attempt of the 11 failed only on a picture that differs from its committed baseline; the retries of `finance.spec.ts:34` and `loans.spec.ts:27` timed out on records the first attempt had used. 26 pictures have no baseline yet. The baselines are the prep lane's to make.
+
+**Page weights, ran:** every page is within its budget (139 pages), and `js-budget.json` is unchanged: `/orders/new` and `/quotes/new` 183.1 of 190 and 191 kB, a quote 196.5 of 208, an order 209.1 of 212.
