@@ -279,6 +279,8 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  PaymentsDueSortSchema,
+  PaymentsDueViewSchema,
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
@@ -535,6 +537,8 @@ import {
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   AGEING_KINDS as AGEING_KINDS_WEB,
+  PAYMENTS_DUE_SORTS as PAYMENTS_DUE_SORTS_WEB,
+  PAYMENTS_DUE_VIEWS as PAYMENTS_DUE_VIEWS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
   // FN4 stock valuation reconciliation
@@ -809,6 +813,8 @@ describe('the contract values copied for the browser', () => {
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);
+    expect(PAYMENTS_DUE_VIEWS_WEB).toEqual(PaymentsDueViewSchema.options);
+    expect(PAYMENTS_DUE_SORTS_WEB).toEqual(PaymentsDueSortSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
     // J5 scheduling board

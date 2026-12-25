@@ -91,9 +91,30 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives'],
+  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  '/hr': [
+    'common',
+    'hr',
+    'incentives',
+    'leaveToDecide',
+    'moneyChanged',
+    'pictureViewer',
+    'teamAttendance',
+  ],
+  // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
+  // (`finance.expenses`, the one part of the group its layout keeps).
+  '/my-work': [
+    'common',
+    'expenses',
+    'files',
+    'finance',
+    'formPage',
+    'moneyChanged',
+    'myWork',
+    'pictureViewer',
+    'unsaved',
+  ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -130,7 +151,20 @@ export const CLIENT_SCOPES = {
   '/dealer-credit': ['common', 'dealerCredit'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
-  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
+  // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
+  // open larger.
+  // One page, which leads on to My work.
+  '/expenses': [],
+  '/finance': [
+    'collections',
+    'common',
+    'finance',
+    'formPage',
+    'moneyChanged',
+    'pictureViewer',
+    'stockValuation',
+    'unsaved',
+  ],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
@@ -201,7 +235,7 @@ export const CLIENT_SCOPES = {
   ],
   '/targets': ['common', 'targets'],
   // TC2 Tally checks.
-  '/tally-checks': ['common', 'tallyChecks'],
+  '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

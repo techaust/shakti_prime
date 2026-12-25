@@ -36,6 +36,7 @@ afterAll(closeDb);
 // journeys' seed puts in company 2 (a few months back from the day it runs) or another suite makes.
 
 const E = 2;
+const OTHER = 1;
 const SHA = 'b'.repeat(64);
 const NOW = new Date('2020-12-02T06:30:00Z');
 
@@ -196,6 +197,85 @@ describe('readMyAttendanceMonth', () => {
     expect(day('2020-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
     expect(month.totals?.present).toBeGreaterThanOrEqual(2);
+    expect(month.workingDays).toBe(
+      month.days.filter((d) => !['holiday', 'weekly_off', 'not_due'].includes(d.status)).length,
+    );
+  });
+
+  it('counts a day as absent only when none of the person’s companies accounts for it', async () => {
+    // On the staff of two companies: a check-in, leave, a check-in that waits and a day off in the
+    // one are no absence in the other; Tuesday is one in both.
+    const both = await person('tele_caller_cc', 'both');
+    const [there, offSaturday, type] = [newId(), newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id)
+                 select app.uuid_v7(), user_id, ${OTHER}, role_id from user_entity_roles
+                  where user_id = ${both.principal.id} and entity_id = ${E}`;
+        await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min,
+                                     grace_min, weekly_off_days, created_by)
+                 values (${offSaturday}, ${OTHER}, ${`hr2q five ${tag}`}, '09:30', '18:00', 30, 10,
+                         '{6,7}', ${hr.principal.id})`;
+        await tx`insert into employees (id, entity_id, user_id, name, phone, joined_on, shift_id,
+                                        created_by)
+                 values (${there}, ${OTHER}, ${both.principal.id}, ${both.name}, '+919800000002',
+                         '2020-10-05', ${offSaturday}, ${hr.principal.id})`;
+        // By another name, so that this file's counts of its own people stay as they are.
+        await tx`update employees set joined_on = '2020-10-05', name = ${`In two ${tag}`}
+                  where id = ${both.employeeId}`;
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward,
+                   is_paid, created_by)
+                 values (${type}, ${E}, ${`hr2q both ${tag}`}, 12, false, true,
+                         ${hr.principal.id})`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                   to_date, days, state, requested_by, decided_by, decided_at)
+                 values (${newId()}, ${E}, ${both.employeeId}, ${type}, '2020-10-07',
+                         '2020-10-07', 1, 'approved', ${both.principal.id}, ${hr.principal.id},
+                         now())`;
+      }),
+    );
+    await checkIn(both, '2020-10-05 09:30:00');
+    await checkIn(both, '2020-10-05 18:00:00', 'office_out');
+    await checkIn(both, '2020-10-08 09:30:00', 'office_in', true);
+    await checkIn(both, '2020-10-09 09:30:00');
+    await checkIn(both, '2020-10-09 18:00:00', 'office_out');
+    const now = new Date('2020-10-12T00:30:00Z');
+    const mine = async (employeeId: string, entityIds = [OTHER, E]) => {
+      const month = await read({ ...both.principal, entityIds }, (ctx) =>
+        readMyAttendanceMonth(ctx, { month: '2020-10', employeeId }, now),
+      );
+      const which = (elsewhere: boolean) =>
+        month.days
+          .filter((d) => d.status === 'absent' && d.elsewhere === elsewhere)
+          .map((d) => d.date);
+      return { absent: which(false), elsewhere: which(true), month };
+    };
+    const second = await mine(there);
+    expect(second.absent).toEqual(['2020-10-06']);
+    expect(second.elsewhere).toEqual(['2020-10-05', '2020-10-07', '2020-10-08', '2020-10-09']);
+    expect(second.month).toMatchObject({ totals: { absent: 1 }, workingDays: 1, leaveDays: 0 });
+    const first = await mine(both.employeeId);
+    expect(first.absent).toEqual(['2020-10-06']);
+    expect(first.elsewhere).toEqual(['2020-10-10']);
+    expect(first.month).toMatchObject({ totals: { absent: 1, present: 2 }, workingDays: 5 });
+    // The company's own month, which the sheet reads too, knows this company alone.
+    const totals = await read(hr.principal, (ctx) =>
+      attendanceMonthTotals(
+        ctx.tx,
+        [
+          {
+            id: both.employeeId,
+            entityId: E,
+            shiftId: shift,
+            joinedOn: '2020-10-05',
+            leftOn: null,
+          },
+        ],
+        '2020-10',
+        now,
+      ),
+    );
+    expect(totals.get(both.employeeId)).toMatchObject({ absent: 2, present: 2, onLeave: 1 });
   });
 
   it('answers no record for someone not on the staff, and refuses another’s record', async () => {
@@ -203,7 +283,7 @@ describe('readMyAttendanceMonth', () => {
     const none = await read(outsider, (ctx) =>
       readMyAttendanceMonth(ctx, { month: '2020-10' }, NOW),
     );
-    expect(none).toMatchObject({ employeeId: null, days: [], totals: null });
+    expect(none).toMatchObject({ employeeId: null, days: [], totals: null, workingDays: null });
     await expect(
       read(lead.principal, (ctx) =>
         readMyAttendanceMonth(ctx, { month: '2020-10', employeeId: asker.employeeId }, NOW),
@@ -232,6 +312,43 @@ describe('Team attendance', () => {
       late: 1,
       waitingReview: 1,
     });
+  });
+
+  it('says where the first check-in of the day was: the office, a visit’s site or nowhere', async () => {
+    const office = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m,
+                                               created_by)
+                 values (${office}, ${E}, ${`hr2q office ${tag}`}, 'office', 28.0229, 73.3119, 100,
+                         ${hr.principal.id})`;
+        // The project, its site and the photos are not what is read here, so none exists.
+        await tx`set local session_replication_role = replica`;
+        const event = (
+          who: Person,
+          type: string,
+          at: string,
+          site: string | null,
+          visit: boolean,
+        ) =>
+          tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng,
+                 accuracy_m, attendance_site_id, project_id, customer_site_id, distance_m,
+                 within_geofence, needs_review, selfie_file_id, created_by)
+             values (${newId()}, ${E}, ${who.employeeId}, ${type}, ${`2020-10-09 ${at}+05:30`},
+                     28.0229, 73.3119, 10, ${site}, ${visit ? newId() : null},
+                     ${visit ? newId() : null}, 5, true, false, ${newId()}, ${who.principal.id})`;
+        await event(asker, 'office_in', '09:30:00', office, false);
+        await event(asker, 'site_in', '12:00:00', null, true);
+        await event(report, 'site_in', '09:30:00', null, true);
+      }),
+    );
+    const rows = await pages(gm.principal, (ctx, cursor) =>
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2020-10-09', cursor }, NOW),
+    );
+    const where = (who: Person) => rows.find((r) => r.employeeId === who.employeeId);
+    expect(where(asker)).toMatchObject({ placeName: `hr2q office ${tag}`, atSite: false });
+    expect(where(report)).toMatchObject({ placeName: null, atSite: true });
+    expect(where(stranger)).toMatchObject({ placeName: null, atSite: false });
   });
 
   it('the GM and the Project Manager read the whole company, a page of 50 at a time', async () => {
@@ -334,6 +451,14 @@ describe('listRegularisations', () => {
     );
     expect(rows.map((r) => r.id)).toEqual([askerFix]);
     expect(rows[0]).toMatchObject({ askedByMe: true, canDecide: false });
+    // My attendance shows one company's corrections at a time.
+    const both = await createTestPrincipal('hr_admin', [E, OTHER], { id: asker.principal.id });
+    const of = async (entityId: number) =>
+      (await read(both, (ctx) => listRegularisations(ctx, { entityId, view: 'mine' }))).rows.map(
+        (r) => r.id,
+      );
+    expect(await of(E)).toEqual([askerFix]);
+    expect(await of(OTHER)).toEqual([]);
   });
 });
 

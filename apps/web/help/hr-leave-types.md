@@ -10,4 +10,4 @@ The kinds of leave people can ask for.
 
 ## Good to know
 
-- People see each kind of leave and their balance on [Leave](/hr/leave).
+- People see each kind of leave and their balance on [My leave](/my-work/leave).
