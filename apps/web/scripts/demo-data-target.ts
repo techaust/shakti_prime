@@ -3,14 +3,20 @@
 // says so itself. Production is the only hosted environment and has one database (DECISIONS,
 // 24-12-2026), so no name can tell the time before go-live from the time after: the owner's mark on
 // the database does (`packages/db/src/database-marks.ts`). `demoTarget()` decides from the addresses
-// alone, before anything connects; `madeUpDataTarget()` then asks a hosted database for its mark.
-import { assertMadeUpDataOnly, NotForMadeUpData } from '@shakti/db/made-up-data';
+// alone, before anything connects; `madeUpDataTarget()` then asks the database itself: a hosted one
+// for its mark, and one on this machine whether the group works in it.
+import {
+  assertGroupNotStarted,
+  assertMadeUpDataOnly,
+  NotForMadeUpData,
+} from '@shakti/db/made-up-data';
 import {
   plainAddress,
   PROJECT_REF,
   supabaseProjectRef,
   THIS_MACHINE,
 } from '@shakti/db/project-address';
+import { SITE_ORIGIN } from '../src/hosting';
 
 /** Every database address the loader's connections read. */
 export const DATABASE_URL_NAMES = [
@@ -20,9 +26,6 @@ export const DATABASE_URL_NAMES = [
   'DATABASE_URL_OUTBOX',
   'DATABASE_URL_MIGRATOR',
 ] as const;
-
-/** The one hosted site, which the set-password links of a hosted run point at. */
-const SITE = 'https://shaktiprime.com';
 
 export type DemoTarget = { kind: 'local' } | { kind: 'hosted'; projectRef: string };
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -112,33 +115,56 @@ export function demoTarget(env: Environment, preLaunchRef: string | undefined): 
       throw new DemoTargetRefused(`${name} is not an address of the project ${preLaunchRef}.`);
     }
   }
-  if (site?.origin !== SITE) {
-    throw new DemoTargetRefused(`BETTER_AUTH_URL must be ${SITE}, or the links would not open.`);
+  // The set-password links of a hosted run point at the one site.
+  if (site?.origin !== SITE_ORIGIN) {
+    throw new DemoTargetRefused(`BETTER_AUTH_URL must be ${SITE_ORIGIN}, or the links would not open.`);
   }
   return { kind: 'hosted', projectRef: preLaunchRef };
 }
 
+/** The two questions a database answers itself; each throws `NotForMadeUpData` to refuse. */
+export interface AskTheDatabase {
+  madeUpOnly: typeof assertMadeUpDataOnly;
+  notLive: typeof assertGroupNotStarted;
+}
+
+/** The addresses given, one for each server and database: the logins do not matter here. */
+function databasesOf(env: Environment): string[] {
+  const urls = new Map<string, string>();
+  for (const name of DATABASE_URL_NAMES) {
+    const raw = env[name] ?? '';
+    const url = plainAddress(raw);
+    if (url === undefined) continue;
+    const place = `${url.host}${url.pathname}`;
+    if (!urls.has(place)) urls.set(place, raw);
+  }
+  return [...urls.values()];
+}
+
 /**
- * `demoTarget()`, and then the database's own word: a hosted one is asked for its mark, and refused
- * without it. What it answers is said before anything is written.
+ * `demoTarget()`, and then the database's own word. A hosted one is refused without the mark for
+ * made-up data. One at an address of this machine needs no mark, but each is refused when it says
+ * that the group works in it: the address may be a tunnel to production, or its copy may be here.
+ * What was answered is said before anything is written.
  */
 export async function madeUpDataTarget(
   env: Environment,
   preLaunchRef: string | undefined,
   say: (line: string) => void,
-  ask: typeof assertMadeUpDataOnly = assertMadeUpDataOnly,
+  ask: AskTheDatabase = { madeUpOnly: assertMadeUpDataOnly, notLive: assertGroupNotStarted },
 ): Promise<DemoTarget> {
   const target = demoTarget(env, preLaunchRef);
-  if (target.kind === 'local') {
-    say('target: the database on this machine');
-    return target;
-  }
   try {
-    await ask(env.DATABASE_URL ?? '', env);
+    if (target.kind === 'hosted') await ask.madeUpOnly(env.DATABASE_URL ?? '', env);
+    else for (const url of databasesOf(env)) await ask.notLive(url, env);
   } catch (error) {
     if (error instanceof NotForMadeUpData) throw new DemoTargetRefused(error.message);
     throw error;
   }
-  say(`target: the project ${target.projectRef}, whose database says: made-up data only`);
+  say(
+    target.kind === 'local'
+      ? 'target: the database on this machine'
+      : `target: the project ${target.projectRef}, whose database says: made-up data only`,
+  );
   return target;
 }

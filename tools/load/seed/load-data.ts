@@ -20,7 +20,7 @@
 //
 // The environment comes from the repository's .env, as for every script: the database package
 // loads it when imported and opens no connection before the first query, so the target is decided
-// below, and a hosted database asked for its mark, before anything is written.
+// below, and the database asked what it holds (its mark), before anything is written.
 import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
 import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
 import {
@@ -67,8 +67,9 @@ if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
   process.exit(1);
 }
 
-// Where the data may go: the demo data loader's rule for the database (one on this machine, or the
-// project named with --pre-launch-ref, whose database is asked for the owner's mark each time), and
+// Where the data may go: the demo data loader's rule for the database (one on this machine that the
+// group does not work in, or the project named with --pre-launch-ref, whose database is asked for
+// the owner's mark each time), and
 // the k6 scripts' rule for the site the sessions are for (BETTER_AUTH_URL).
 let target: DemoTarget;
 let origin: string;

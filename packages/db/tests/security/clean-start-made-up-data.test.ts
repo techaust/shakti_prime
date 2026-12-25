@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanStart } from '../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../src/database-marks';
-import { assertMadeUpDataOnly, NotForMadeUpData } from '../../src/made-up-data';
+import {
+  assertGroupNotStarted,
+  assertMadeUpDataOnly,
+  NotForMadeUpData,
+} from '../../src/made-up-data';
 import { openBench, type Bench } from './support/clean-start-bench';
 
 // The demo data, the stock audit's rehearsal and the load seed ask the database itself.
@@ -59,5 +63,36 @@ describe('a database asked whether it takes made-up data', () => {
     const message = await refused(wrong.href);
     expect(message).toContain('could not be asked');
     expect(message).not.toMatch(/made-up-password|127\.0\.0\.1/);
+  });
+});
+
+// A database at an address of this machine carries no pre-launch mark; a tunnel to production, or a
+// copy of it, carries the mark of go-live.
+describe('a database asked whether the group works in it', () => {
+  const asked = () => assertGroupNotStarted(bench.spec.url);
+
+  it('says no with the pre-launch mark, with none and with other words', async () => {
+    for (const text of [PRE_LAUNCH_MARK, null, 'the slot of a slice']) {
+      await mark(text);
+      await asked();
+    }
+  });
+
+  it('says yes from the mark of go-live on, whatever else is marked', async () => {
+    await bench.admin.unsafe(`comment on schema public is 'shakti live: the group works here'`);
+    await expect(asked()).rejects.toThrow(NotForMadeUpData);
+    await mark(null);
+    await expect(asked()).rejects.toThrow(/the group works in it/);
+  });
+
+  it('says yes from the clean start on', async () => {
+    await cleanStart(bench.tools);
+    await expect(asked()).rejects.toThrow(NotForMadeUpData);
+  });
+
+  it('is refused when it cannot be asked', async () => {
+    const wrong = new URL(bench.spec.url);
+    wrong.password = 'a-wrong-made-up-password';
+    await expect(assertGroupNotStarted(wrong.href)).rejects.toThrow(/could not be asked/);
   });
 });
