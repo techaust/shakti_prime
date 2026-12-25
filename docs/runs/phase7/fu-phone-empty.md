@@ -486,16 +486,43 @@ Seat 14 stands still at its account's limit; its journeys and suites were runnin
 | `as-read-list.test.ts`, the copy lint's names, `mobile-auth.test.ts` | both sides |
 | Migrations | 0514 to 0520, journal times after 0513; `db:generate` finds nothing. The kinds of notice in both checks and the subjects are 0504's and 0479's with this slice's one each. `app.privacy_incidents_guard()` was last written in 0367; nothing else is defined on both sides |
 
-- **Clashes git does not show:** a script lists every line of either side the joined files lack, and every line one side took out that is still there; each is in the table above.
+- **The second merge** (every screen area and the menu panels):
+
+| Clash | How it is settled |
+|---|---|
+| The notice centre was drawn anew (`notice-row.tsx`, `notice-kinds.ts`, `NOTICE_REACH`) | the notice of a lost phone has its line, its drawing, its group in the settings ("company") and its reach, whoever holds `privacy.write`; the suite that holds the table against the definers asks `app.notice_emptied_phone_people()` too |
+| `palette-words.ts`, `grants.test.ts`, `as-read-list.test.ts`, the copy lint's names, `05-database.md` | both sides |
+| `en.json` | by key; `home.hint` is gone on `join/two`, and this slice's `hrPhones` in it goes too |
+| Migrations | 0526 to 0532, behind 0525; compared again: the three checks hold every value of the latest before them, and nothing else but `app.privacy_incidents_guard()` (0367) is defined on both sides |
+
+**The rules of the first review, against the code after both merges**
+
+| # | What must hold | Where it stands now | What holds it |
+|---|---|---|---|
+| 1 | the refusal names the person, or says another company and an Executive | `assertLastPerson()`, `app.phone_last_person()` | `empty-device`, `mobile-devices`; the journey "is told whose phones to open" |
+| 2 | the earlier person's line says that the phone went with a colleague's, and names nobody | `app.phones_emptied_with_another()`, `person-phones.tsx` | `mobile-devices`, `phone-register`; the same journey |
+| 3 | the entry says that the office took the order back | `LostPhoneState` in `privacy-incident-screen.tsx` | `phone-register`, `lost-phone.test.tsx`; the journey "is offered the register at once" |
+| 4 | who may record has the link at once, others read that the Executives are told | `mayRecord`, `person-phones.tsx` | `empty-device`; the same journey |
+| 5 | after a refusal the page says what is so | `refused()` in `person-phones.tsx` | the journey of two people at once |
+| 6 | a wrong PIN counts on a full phone | `session.ts`, unchanged by the merges | `session.test.ts`; the random days |
+| 7 | the code screen asks the office | `app/_layout.tsx`, unchanged | `empty-phone-app.test.tsx` |
+| 8 | an ended sign-in the phone refused is written again | `session.ts`, unchanged | `empty-phone.test.ts` |
+| 9 | the buttons wrap at twice the text | `WRAPS` in `person-phones.tsx` | the journey with twice the text |
+| 10, 11 | the pilot's steps; the line of a phone lost twice | lane 965's report; INCIDENTS §19 | |
+| Held | nothing empties a phone without a standing order for its own installation; one emptied leaves nothing; no sign-in while an order stands | `mobile-routes.ts`, `empty-phone.ts`, `store-emptied.ts`: no line changed by the merges | `mobile-auth.test.ts` (the check, a sign-in, two things at once), `empty-phone.test.ts`, `claim-emptying.test.ts`, the random days |
+| Held | an entry is made once a phone and company, by who keeps the register alone, and misses no word of the phone | `app.privacy_incidents_phone()`, `app.mobile_devices_emptied_incidents()` | `phone-register.test.ts` |
+| Held | a reader without the right sees no phone, no order and no way to them | the page reads the phone for `privacy.write` alone; `personId` is null | `page.test.tsx`, `lost-phone.test.tsx`, each seen red with its line taken out |
+
+- **Clashes git does not show:** a script lists every line of either side the joined files lack, and every line one side took out that is still there; each is in the tables above.
 - **A sign-in the night closes:** `mobile-auth.test.ts` has a case on real Postgres: ordered before the night, ordered after it, and never ordered. Not run yet.
 - **Tests added:** `lost-phone.test.tsx` (9), `incidents/page.test.tsx` (7); `field-phones.spec.ts` follows the band and both ways back.
 - **Checks on `47f3da638`:** unit tests: field 855, contracts 406, ui 309, copy-lint 20, tokens 218, db 259, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,931, web 5,745 (1 skipped), none failed. The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass. Typecheck of contracts, db, domain, field and web, the lint of the folders touched and copy-lint pass.
 
 **Where it stands**
-- **Done:** the merge, the register, the words, the migrations' comparison, the field app's runs.
-- **Not done:** `origin/join/two` once more (`082b53011` or later) with the renumbering; the rules ticked off; the suites on real Postgres; the journeys; the whole lint, `format:check`, build and `js-budget`; the pictures.
+- **Done:** both merges, the register, the notice centre, the words, the migrations' comparison, the rules, the field app's runs (after the first merge).
+- **Not done:** the suites on real Postgres; the journeys; the whole lint, `format:check`, build and `js-budget`; the pictures.
 - **Failed last:** nothing.
-- **Next step:** `git merge origin/join/two`, then `node tools/integration/renumber-migrations.mjs origin/join/two HEAD`.
+- **Next step:** the unit tests, the whole lint and the build on the last commit, then a fresh database for `pnpm test:security` and one for the journeys.
 - **Not on GitHub:** nothing. The database 54331 is empty.
 
 ## Review
