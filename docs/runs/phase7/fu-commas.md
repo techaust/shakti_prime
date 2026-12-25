@@ -76,7 +76,7 @@
 4. Plant `typed.replace(/[,\s]/g, '')` in any source file: `comma-rule.test.ts` fails and names it.
 
 ### Every number a person can type or bring (written first, 25-12-2026, cloud seat)
-What each does today was run, not guessed: the functions themselves over the seven spellings and the edges, and an `<input type="number">` in the journeys' own Chromium, typed and pasted, in four languages. Each place does one of these; the edge column holds what differs most.
+What the ways **T**, **B**, **P** and **R** do today was run, not guessed: the functions themselves over the seven spellings and the edges, and an `<input type="number">` in the journeys' own Chromium, typed and pasted, in four languages. Of the way **N**, returns, a kit, a tax rate, an incentive's percentage, a pipeline's whole numbers and the days of a file were run; the other boxes named with it were read, not run. Each place does one of these; the edge column holds what differs most.
 
 | Way | `7,5` | `1,2` | `1,200` | `12,34` | `1,25,000` | `1,250,000` | `0,75` | Edges |
 |---|---|---|---|---|---|---|---|---|
