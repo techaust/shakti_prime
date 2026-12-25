@@ -1,4 +1,10 @@
-import { DomainError, IdempotencyKeySchema, newId, type Principal } from '@shakti/contracts';
+import {
+  DomainError,
+  IdempotencyKeySchema,
+  newId,
+  onlySeenIsOff,
+  type Principal,
+} from '@shakti/contracts';
 import {
   executeQuery,
   type ClientMeta,
@@ -114,11 +120,17 @@ export interface Schema<T> {
 
 /**
  * Parses an action's input once, answering `validation_failed` with the issues instead of a raw
- * `ZodError`, which the screens would show as an unexpected failure (AUDIT L13).
+ * `ZodError`, which the screens would show as an unexpected failure (AUDIT L13). A page from before
+ * the action asked for what it showed (`seen`) is told to refresh, as the command's runner tells it.
  */
 export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
+    if (onlySeenIsOff(parsed.error.issues)) {
+      throw new DomainError('conflict', 'the page sent facts of another form', {
+        reason: 'conflict',
+      });
+    }
     throw new DomainError('validation_failed', 'invalid input', {
       issues: parsed.error.issues.map((i) => ({
         path: i.path.map(String).join('.'),

@@ -141,11 +141,11 @@ const confirm = (orderId: string) =>
   act<ConfirmSalesOrderDto>(lc, confirmSalesOrder, { entityId: E, orderId });
 
 /** What the question before a release says, as the press sends it. */
-async function releaseQuestion(accountId: string, orderId: string) {
-  const box = await asPrincipal(exec, (ctx) =>
+async function releaseQuestion(accountId: string, orderId: string, who: Principal = exec) {
+  const box = await asPrincipal(who, (ctx) =>
     readDealerOrderCredit(ctx, { entityId: E, accountId, orderId }),
   );
-  if (box === null) throw new Error('the Executive reads no credit of this dealer');
+  if (box === null) throw new Error('whoever releases reads no credit of this dealer');
   const { owesWithOrder, limit, creditDays, oldestInvoiceNo } = box;
   return {
     entityId: E,
@@ -399,6 +399,36 @@ describe('a release is of the debt that was read', () => {
     await owed('20000.00', 'RCREF/SI/TEST/0102');
     await act(exec, releaseCredit, third);
     expect(await releaseOf(mine)).toEqual([{ held: false, released: true }]);
+  });
+
+  it('is released by a role an Executive gave the release to, which makes and confirms no orders', async () => {
+    for (const role of ['accounts', 'project_manager'] as const) {
+      const { customer, mine } = await twoHeld();
+      const as = await createTestPrincipal(role, [E]);
+      const given: Principal = {
+        ...as,
+        permissions: [...as.permissions, { key: 'sales.credit.release', scope: 'all' }],
+      };
+      // Without the release, the question's figures are no answer to them.
+      await expect(releaseQuestion(customer, mine, as), role).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      const question = await releaseQuestion(customer, mine, given);
+      expect(question.seen, role).toMatchObject({ owesWithOrder: '13440.00', limit: '20000.00' });
+      // Of the dealer alone, or once the order waits no more, they are told no more than before.
+      const box = (orderId?: string) =>
+        asPrincipal(given, (ctx) =>
+          readDealerOrderCredit(ctx, {
+            entityId: E,
+            accountId: customer,
+            ...(orderId === undefined ? {} : { orderId }),
+          }),
+        );
+      await expect(box(), role).rejects.toMatchObject({ code: 'forbidden' });
+      await act(given, releaseCredit, question);
+      expect(await releaseOf(mine), role).toEqual([{ held: false, released: true }]);
+      await expect(box(mine), role).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 
   it('is not stopped by an invoice number as long as an Aadhaar number', async () => {

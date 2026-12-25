@@ -3354,6 +3354,13 @@
       "when": 1798112187813,
       "tag": "0478_order_views_without_prices_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1798186400565,
+      "tag": "0479_credit_release_position",
+      "breakpoints": true
     }
   ]
 }

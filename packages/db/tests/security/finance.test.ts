@@ -596,6 +596,9 @@ describe('finance.read and the gates', () => {
     // No milestones yet, under the standard terms (a balance before dispatch): the dispatch waits
     // until they are planned (review finding 3).
     expect((await gate(inventory))?.gate).toBe('open');
+    // Whoever sends another company's goods is told nothing of it.
+    const elsewhere = await createTestPrincipal('inventory_manager', [1]);
+    expect((await gate(elsewhere))?.gate).toBeNull();
     await record(accounts, orderId, rows(orderId, ['590.00', '590.00']));
     expect((await gate(inventory))?.gate).toBe('open');
     expect((await gate(lc))?.gate).toBe('open');

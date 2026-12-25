@@ -109,8 +109,9 @@ export async function readsHoldFigures(
  * A dealer's credit for the order form before a line is typed, and for the page of an order still a
  * draft, whose value is then counted; the form's own total comes with its credit from
  * `previewSalesOrder()`. For whoever decides a release, the figures of a held order are the ones the
- * release is held to (`heldOrderCredit()`). Null for a dealer the caller may not order for, and for an order that is no
- * longer a draft, whose figures the confirmation has settled. People only.
+ * release is held to (`heldOrderCredit()`), whether or not they make orders themselves. Null for a
+ * dealer the caller may not order for, and for an order that is no longer a draft, whose figures the
+ * confirmation has settled. People only.
  */
 export async function readDealerOrderCredit(
   ctx: Ctx,
@@ -120,8 +121,12 @@ export async function readDealerOrderCredit(
   const query = 'sales.order.credit';
   const input = parseQueryInput(DealerOrderCreditInput, rawInput, query);
   checkPerson(ctx.principal, query);
-  checkPermission(ctx.principal, 'sales.order.create', 'own');
-  checkPermission(ctx.principal, 'crm.account.read', 'own');
+  const mayOrder = () => {
+    checkPermission(ctx.principal, 'sales.order.create', 'own');
+    checkPermission(ctx.principal, 'crm.account.read', 'own');
+  };
+  const decides = input.orderId !== undefined && decidesRelease(ctx.principal);
+  if (!decides) mayOrder();
   if (!ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
       entityId: input.entityId,
@@ -147,10 +152,11 @@ export async function readDealerOrderCredit(
       });
     }
     if (order.state !== 'draft') return null;
-    if (order.heldAt !== null && decidesRelease(ctx.principal)) {
+    if (order.heldAt !== null && decides) {
       const { orderId: id, entityId, accountId } = input;
       return heldOrderCredit({ ...ctx, now }, { ...order, id, entityId, accountId });
     }
+    if (decides) mayOrder();
     value = order.grandTotal;
   }
   return dealerCreditWith({ ...ctx, now }, input, value);
