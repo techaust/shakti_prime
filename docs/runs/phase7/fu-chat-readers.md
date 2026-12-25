@@ -6,8 +6,8 @@
 |---|---|
 | Runs on | a seat of the push from 23-12-2026, in a worktree of its own; Postgres on 54331, the app on 3031 |
 | Usage | built by seat 8 (lane 1134), Opus 5.6 at high, 25-12-2026 |
-| State | built; the journeys and the whole suite wait for clean databases |
-| Next step | the journeys on 54331, the whole suite on 54333, then done |
+| State | done: ready for its two reviews |
+| Next step | the reviews; then its turn into `join/two`, after `feat/vs-leads` |
 
 ## Why
 Seat 14's review of `feat/vs-customers` (finding D5): the redrawn customer page shows the chats only to a reader of leads, while the policy `whatsapp_threads_read` (0183) lets everybody who may open the customer read every word: an Inventory Manager or a Field Engineer who asks for a chat gets its text. The lead's ruling: **the screen is right, and the server follows.** A chat holds what a customer tells the company in confidence; it is read by who works with that customer's leads or answers them, and by nobody whose work only passes by.
@@ -93,7 +93,7 @@ The table stands, row by row; "as today" in front is right, and so is saying tha
 
 The second review looks at the cost and the matrix; the first at the page of each role that loses something.
 
-### 25-12-2026, seat 8: built, before the runs on clean databases
+### 25-12-2026, seat 8: built
 
 **The policy** (`packages/db/migrations/0501_fu_chat_readers_rls.sql`). A customer's chat is read by a person who may open the customer in that company **and** reads one of their leads there that is not put away, or may write to them; and by whoever handles an open privacy case of theirs. A chat with no customer stays with `messaging.send` for the company. An agent reads a chat only in a run bound to it (your answer 1). The messages, the files and the visit times offered follow. With no context, nothing.
 
@@ -117,7 +117,7 @@ The second review looks at the cost and the matrix; the first at the page of eac
 | Messages not delivered in a day, counted | 72 \| 40 | 40 \| 41 | 48 \| 55 | 43 \| 39 | 39 \| 39 |
 | The times of a chat (new) | 2.3 | 1.7 | 1.6 | 1.6 | 1.7 |
 
-In the plan each right is one InitPlan, run once. The customer and the lead are each one index probe a chat (`SubPlan 101`: 0.002 ms, 16,812 times); for the General Manager neither the lead, nor `app.whatsapp_send_scope_ok()`, nor the privacy case is ever asked ("never executed"). A customer's chats are found by `whatsapp_threads_account_idx`, 11 pages. What is left for a tele-caller and a team lead is the question of who may answer, asked for each waiting chat by the page itself, as before this slice. The callers' queue reads no chat: there is nothing to measure.
+In the plan each right is one InitPlan, run once. The customer and the lead are each one index probe a chat (`SubPlan 101`: 0.002 ms, 16,812 times); for the General Manager neither the lead, nor `app.whatsapp_send_scope_ok()`, nor the privacy case is ever asked ("never executed"). A customer's chats are found by `whatsapp_threads_account_idx`, 11 pages. What is left for a tele-caller and a team lead is the question of who may answer, asked for each waiting chat by the page itself, as before this slice. **Why the team lead's page is not faster (326 \| 354 ms):** no one right of theirs settles it, so the page still walks all 16,818 waiting chats and calls `app.whatsapp_send_scope_ok()` for each of the 3,333 of their team, and the policy adds one probe of the lead to each; it would be fast if the page began at the team's own customers and leads, as the leads' lists do, in place of the company's waiting chats. The callers' queue reads no chat: there is nothing to measure.
 
 **The definers, the workers and the assistants.** The policy touches no definer: they belong to a role that passes over row security. The workers' principal held no right to read a chat by the policy and holds none. Of the assistants only the Concierge reads one by the policy, the chat of its run, as before; no file of an assistant changed.
 
@@ -134,6 +134,34 @@ In the plan each right is one InitPlan, run once. The customer and the lead are 
 - `app.visit_offer_busy()`, `app.visit_booked_by()`, `app.notice_visit_change_people()`, `app.people_not_going()` and `app.visits_of_leave()` read visits, crews and leave, no chat.
 - What its pages read as the caller are visits, papers and requests; the times offered in a chat (`visit_offers`) stay open to whoever schedules or reads the company's projects, and otherwise follow the chat.
 
-**Unfinished:** the journeys and the whole security suite, on clean databases.
+### 25-12-2026, seat 8: the runs on clean databases
+
+**The new tests, seen to fail on the old rule.** My first try proved nothing: with the journal one entry short the set-up stopped ("migrations do not match") and no test ran. So, after the whole suite had finished on the second database, the old rule was put back there by hand, the tests run, and the migration's own text put back; the policy's fingerprint is the same as before, and `chat-readers.test.ts` passes 70 of 70 on it again. The worktree was not touched.
+
+| | The old policy, the two functions still there | Nothing of 0501 |
+|---|---|---|
+| `chat-readers.test.ts` | 21 of 70 fail | 24 fail |
+| `role-entity-matrix.test.ts` | 16 fail | 16 fail |
+| `agent-thread-binding.test.ts` | 1 fails | 1 fails |
+| `grants.test.ts` | passes | 1 fails |
+| `actions.test.ts` | 1 fails | 1 fails |
+| `voice-notes.test.ts`, `reader-parity.test.ts`, `no-order-amounts.test.ts` | pass | pass |
+
+What fails on the old policy: the table's cells of the Inventory Manager, the Project Manager, Accounts and the Field Engineer in each of the four companies (16); Sizing and the Chief of Staff with no run bound (2); a lead in one company and a chat in two (1); the privacy case by the person and by the lead (2). In the matrix, the Inventory Manager, the Field Engineer, Sizing and the Chief of Staff in each company (16). Without the functions also the two of the times and the one with no context.
+
+What passes on the old rule too, and why it is there:
+- **The seven roles whose reading does not change** (Executive, General Manager, Sales Team Lead, both callers, Store Manager, HR), a company outside the request, the four other agents, the workers and the connector: they hold that the new rule took nothing from them and gave nothing.
+- **The matrix for the Project Manager and Accounts:** its customers all have a lead, and there both keep the chat. Their loss is a customer with no lead, which `chat-readers.test.ts` holds.
+- **`voice-notes.test.ts` and `no-order-amounts.test.ts`:** changed only so that their reader still reads a chat under the new rule. What they prove is not of this slice.
+- **`reader-parity.test.ts`:** holds that a read answers alike on both connections, not what it answers.
+- **`whatsapp-chats.test.tsx`** on the part of the page as it was: 3 of its 5 fail there, and the 2 that pass hold what did not change (a reader sees the chat as before; no part of the page for a customer with no chat).
+
+**The whole suite** (`pnpm test:security`, database 54333, new and empty, on `674f05669`): db 4,125 in 131 files, domain 4,783 in 242 files, web 1,075 passed and 3 skipped in 88 files. `document-collection.test.ts` and `joined-retention.test.ts` pass in it: what they said earlier came of a database that many runs had aged.
+
+**The journeys** (database 54331, new and empty, on `674f05669`): messages, customers, converting, concierge, documents and help. Desktop light 73 passed, 2 skipped; desktop dark 72 and 3; phone 73 and 2. The skips are written in those specs: the upload that needs the text reader, a phone case at computer width, and the print of the guides outside desktop light. After a look at the pictures one thing was mended: the words of the new part were a size smaller than their neighbours on a phone. On `f1526393f` with that mend: web typecheck, lint of the folder, 28 unit tests of `screens/messaging`, build, page budgets (`/customers/[accountId]` 191.8 of 193 kB, `/messages` 191.7 of 195) and messages with customers again, 52 passed in each project. A second look showed the seeded chat of that customer with a time of its own two hours before its one message, and no end of the time to reply, which the app never writes; the seed now has them write three days ago and be answered within the hour. The seed was then run where it had never been (the second database, after the suite) and messages passed again, 41 in each project; web typecheck and lint of `apps/web/e2e` are clean.
+
+**The pictures** the first review looks at are made by `apps/web/e2e/messages.spec.ts` in each of the three projects: `customer-chat-times-inventoryManager.png`, `customer-chat-times-projectManager.png`, `customer-chat-times-accounts.png` and `customer-chat-times-fieldEngineer.png`, each the whole page of a customer with a chat and no lead. The Linux baselines are the prep's to make; none is committed. Opened by me: the four pages in light and phone whole, in dark down to the documents, and the WhatsApp part alone with its times unmasked for each of the four, beside the General Manager's, who still reads the chat.
+
+**Seen, and not of this slice:** on that page Accounts read "You can see this customer through your leads", though the customer has none. The sentence was there before (`feat/vs-customers` draws the page anew).
 
 ## Review

@@ -118,7 +118,8 @@ async function unkeptVideo(waId: string): Promise<void> {
 
 /**
  * The customer with no lead and their chat, written once with fixed ids: straight to the tables,
- * since a delivery recorded as Meta's would have the lead intake make them a lead.
+ * since a delivery recorded as Meta's would have the lead intake make them a lead. They wrote
+ * three days ago and had their answer within the hour, so the time to reply freely is over.
  */
 async function customerWithoutLead(engineerId: string, executiveId: string): Promise<void> {
   const { accountId, name, message, answer } = WHATSAPP.withoutLead;
@@ -133,16 +134,20 @@ async function customerWithoutLead(engineerId: string, executiveId: string): Pro
         on conflict (account_id, entity_id) do update set owner_id = excluded.owner_id`;
       const [made] = await tx<{ id: string }[]>`
         insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, handled_by,
-                                      handoff_reason, handed_off_at, last_inbound_at, created_by)
-        select ${threadId}, 1, c.id, '919800000154', ${accountId}, 'people', 'request', now(),
-               now() - interval '2 hours', ${executiveId}
+                                      handoff_reason, handed_off_at, last_inbound_at,
+                                      window_open_until, created_by)
+        select ${threadId}, 1, c.id, '919800000154', ${accountId}, 'people', 'request',
+               now() - interval '3 days', now() - interval '3 days', now() - interval '2 days',
+               ${executiveId}
           from entity_channels c where c.entity_id = 1 and c.channel = 'whatsapp' and c.is_active
         on conflict (id) do nothing returning id`;
       if (made === undefined) return;
-      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, body_masked)
-        values (${inboundId}, 1, ${threadId}, 'inbound', 'text', ${`wamid.e2e.${inboundId}`}, ${message})`;
-      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
-        values (${answerId}, 1, ${threadId}, 'outbound', 'text', ${answer}, 'queued', ${executiveId})`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id, body_masked, created_at)
+        values (${inboundId}, 1, ${threadId}, 'inbound', 'text', ${`wamid.e2e.${inboundId}`}, ${message},
+                now() - interval '3 days')`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by, created_at)
+        values (${answerId}, 1, ${threadId}, 'outbound', 'text', ${answer}, 'queued', ${executiveId},
+                now() - interval '3 days' + interval '1 hour')`;
       for (const status of ['sent', 'delivered']) {
         await tx`update whatsapp_messages set status = ${status} where id = ${answerId}`;
       }
