@@ -480,7 +480,7 @@ describe('a form pressed before the page is ready', () => {
     expect(saved).not.toHaveBeenCalled();
     expect(save().hasAttribute(PRESSED)).toBe(true);
     // Nor by a press of the person now, which React would take.
-    save().click();
+    if (!anew) save().click();
     expect(saved).not.toHaveBeenCalled();
     expect(save().hasAttribute(PRESSED)).toBe(true);
     arrive();

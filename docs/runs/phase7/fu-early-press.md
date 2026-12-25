@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6 (lanes 1008, 1084, 1124), Opus 5.6 at high, from 24-12-2026 |
-| State | the fix round is checked (seat 3, lane 1152): it may merge after two named fixes, N1 and N2; `main` at f89d5d880 (Home #493, the people area #492) taken in |
-| Next step | N1 and N2 of the last review, N3 to N5 with them (a line each), then the lead's whole check on GitHub; the change of password's missing word in a slice of its own |
+| State | in the join (seat 3, lane 1177): N1 to N5 built, `join/two` at 187def5d7 taken in; the checks on the joined tree are not finished, see *Where it stands* |
+| Next step | *Where it stands*, under "25-12-2026, seat 3 (lane 1177)": build and weights, typecheck, lint, unit tests, journeys, web's suites |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -269,6 +269,44 @@ Then take `origin/join/two` in by one merge commit (`187def5d7` or later). Nine 
 - No limit is raised: say what the kit's part weighs on the ten fullest pages.
 
 The whole checks, web's suites, the journeys of this slice and one with the scripts held back on a new page of each area. `report: fu-early-press joined`. The word that is missing at the change of password stays for a slice of its own.
+
+### 25-12-2026, seat 3 (lane 1177): N1 to N5 and the join
+
+#### Where it stands
+
+For somebody who has not seen this lane. The code is in `packages/ui/src/early-press.ts` (the page's first script), `packages/ui/src/form-ready.tsx`, `apps/web/src/form-rules.test.ts` (the test over the source); the journeys in `apps/web/e2e/early-press.spec.ts`, `early-press-areas.spec.ts` and one in `stock-counts.spec.ts`.
+
+**Done**
+- **N1 to N4** (38b0473bc), each with unit tests that failed with the mend taken out; N5 and the journeys for all five (393bf8231).
+- **The join:** one merge commit, 5a710eea8, of `origin/join/two` at 187def5d7. No conflict is left.
+- **The test over the source** on the joined tree named 13 files with forms and 20 with dialogs. All follow the rule now but one, `RolesForm`, which is a whole page and no dialog (936aedaa0).
+- **What was typed early counts as a change that is not saved** (6f1b1b5ae); a form waits for a part of its own that is fetched later (8058caa09).
+
+**Checks so far**
+- Typecheck of `web`: clean at 12c5bbfa2; changed since.
+- Weights at f73d91869: no limit raised, and **two pages over**: `/inbox` 193.5 of 193 kB, `/knowledge/files/[knowledgeFileId]` 189.5 of 189. c568ae21f is the next try and was not built.
+- Unit tests of `@shakti/ui`: `early-press.test.tsx`, 48 passed; the whole package 356 before the last two commits. `web`: single folders only.
+- Journeys, desktop light, at 12c5bbfa2, `early-press`, the areas and `stock-counts`: 74 passed, 5 failed (below). At f73d91869, the first two files: 63 passed, 5 failed, 2 not run.
+
+**The five that failed in the first run**
+
+| Journey | Cause | What was done |
+|---|---|---|
+| A purchase order is changed once | A fault of the script: the order's lines are fetched after the form, and what was typed in them was put back to the old value. Nothing was sent, and the page said so | The script waits for such a part, and finds the new box when React draws it anew (8058caa09, ce1f3e0ad); a unit test for each. Failed again at f73d91869, before the second mend. **Not seen green yet** |
+| A question with no signal | The journey stood on Knowledge, whose question is fetched before it is asked since the join, so it opened | It stands on the price lists now; passed at f73d91869 |
+| The sentence stands clear, Customers | A fault of N3's first mend: after Enter in a box the sentence was not brought into view | Only a box somebody went to after the press, or typed in since, keeps the page still; passed |
+| The focus goes back, Lenders | The button is called *Add a lender* since the join | The journey's name for it; passed |
+| Two questions, one at a time | The vault's list has no *Archive* since the join | It stands on the playbook now; passed |
+
+**In the second run** four others failed or did not run: three because the journey could not read the script from the page once it held a `<` (mended in ce1f3e0ad, not run), and the profile's three because the file had changed that person's password before: run the seed first.
+
+**Not run on the joined tree:** the whole lint, all unit tests, `format:check`, `copy-lint`, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, the mends taken out in the browser, web's suites, `check-doc-links.py`.
+
+**Next,** from the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
+1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, then `pnpm --filter web js-budget`. If the two pages are still over, make them lighter; no limit is raised.
+2. `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm test`.
+3. `pnpm --filter web e2e:seed`, then in `apps/web` `pnpm exec playwright test --project=desktop-light --ignore-snapshots --retries=0 e2e/early-press.spec e2e/early-press-areas.spec e2e/stock-counts.spec`, then dark and phone, the seed before each. Write the names with `e2e/` and `.spec`: `early-press` alone also fits the folder's name, and the whole suite runs.
+4. On a second database, `pnpm exec turbo run test:security --concurrency=1 --filter=web`.
 
 ## Review
 
