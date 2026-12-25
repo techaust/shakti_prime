@@ -23,8 +23,8 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 // Whether a record is of the request's companies, for the page that says a record belongs to
 // another company: row security answers, so nothing is said of a record the caller cannot read.
 
-/** The table of each kind, and the column that holds the record's id. */
-const TABLES: Record<RecordKind, [table: string, id?: string]> = {
+/** The table of each kind, and the columns of the record's id and of when it was made. */
+const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = {
   agentRun: ['agent_runs'],
   customer: ['account_entities', 'account_id'],
   dispatch: ['dispatches'],
@@ -57,12 +57,21 @@ afterAll(async () => {
 const here = (who: Principal, kind: RecordKind, id: string) =>
   asPrincipal(who, (ctx) => recordIsHere(ctx, { kind, id }));
 
-/** The fixture's record of a kind in a company. */
+/**
+ * The fixture's record of a kind in a company. A customer is one of that company alone: the fixture
+ * also makes one that companies 1 and 2 share, in the same moment as the others.
+ */
 async function recordIn(kind: RecordKind, entityId: number): Promise<string> {
-  const [table, column = 'id'] = TABLES[kind];
+  const [table, column = 'id', made = 'created_at'] = TABLES[kind];
   const rows = await asMigrator(
     (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)}
-      where entity_id = ${entityId} order by created_at desc limit 1`,
+      where entity_id = ${entityId}
+        ${
+          kind === 'customer'
+            ? m`and account_id not in (select account_id from account_entities where entity_id <> ${entityId})`
+            : m``
+        }
+      order by ${m(made)} desc limit 1`,
   );
   const [row] = rows;
   if (row === undefined) throw new Error(`no ${kind} in company ${String(entityId)}`);
@@ -93,6 +102,16 @@ describe('recordIsHere', () => {
       }
     },
   );
+
+  it('a customer of two companies is found in both, and in no third', async () => {
+    const shared = matrix.rows.accounts.find(
+      (row) => row.entities?.includes(1) === true && row.entities.includes(2),
+    );
+    if (shared === undefined) throw new Error('no customer of two companies');
+    const found = (entityId: number) =>
+      here(principalFor('executive', [entityId], { id: matrix.ownerId }), 'customer', shared.key);
+    expect([await found(1), await found(2), await found(3)]).toEqual([true, true, false]);
+  });
 
   it('an order: the Inventory Manager finds one of a lead in its company, which no row shows', async () => {
     const id = await recordIn('order', 2);
