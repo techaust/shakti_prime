@@ -122,7 +122,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await page.goto(scheduleOf(COMPANY, day));
     await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
     await expect(visitsOf(page).getByRole('link')).toHaveCount(2);
-    await expect(page.getByText('2 visits clash with another booking')).toBeVisible();
+    await expect(page.getByText('2 visits need a look')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-day-clash', { element: visitsOf(page) });
     await page.goto(kept);

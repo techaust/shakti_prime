@@ -187,6 +187,10 @@ describe('a clash in words', () => {
     const conflicts = [clash({ customerName: 'Gita Bai' }), IN_TRAINING, TRAVEL, gone];
     const words = read(<ConflictList conflicts={conflicts} names={names} />);
     expect(words).toContain('This clashes with 4 other bookings');
+    // Nobody is booked twice when it is only that somebody cannot go.
+    const alone = read(<ConflictList conflicts={[gone]} names={names} />);
+    expect(alone).toContain('Not everybody on this visit can go');
+    expect(alone).not.toContain('another booking');
     expect(words).toContain('Ravi already has a visit for Gita Bai at this time.');
     expect(words).toContain('Ravi no longer works here. Choose somebody else.');
     // A customer whose details were removed has a number only.
@@ -215,7 +219,7 @@ describe('a clash in words', () => {
       { ...slot, id: OTHER, customerName: 'Suresh Jat', village: null, conflicts: [TRAVEL] },
     ];
     const html = render(<ClashBand entityId={1} visits={visits} names={names} day={DAY} />);
-    expect(html).toContain('2 visits clash with another booking');
+    expect(html).toContain('2 visits need a look');
     expect(html).toContain('Kamla Devi, Sikar, at 10:30.');
     expect(html).not.toContain('Suresh Jat');
     expect(html).toContain('Show the next');
@@ -531,8 +535,8 @@ describe('the crews', () => {
       leadId: RAVI,
       memberIds: [ASHA, RAVI],
       members: [
-        { id: ASHA, name: 'Asha', goes: true },
-        { id: RAVI, name: 'Ravi', goes: true },
+        { id: ASHA, name: 'Asha', standing: 'goes' as const },
+        { id: RAVI, name: 'Ravi', standing: 'goes' as const },
       ],
       visitsToCome: 1,
       archivedAt: null,
@@ -620,6 +624,13 @@ describe('one visit', () => {
     const gone = read(band(visit({}, { state: 'confirmed', conflicts: left }), true));
     expect(gone).toContain('Somebody else has to go on this visit');
     expect(gone).toContain('Choose who goes');
+    // One who has not signed in yet has not left.
+    const notYet = clash({ kind: 'no_sign_in', slotId: null, projectNo: null });
+    const waits = read(band(visit({}, { state: 'confirmed', conflicts: [notYet] }), true));
+    expect(waits).toContain('Whoever goes on this visit cannot sign in yet');
+    expect(waits).toContain('Ravi cannot sign in yet. Choose somebody else.');
+    expect(waits).toContain('Choose who goes');
+    expect(waits).not.toContain('no longer works here');
     const both = read(band(visit({}, { state: 'confirmed', conflicts: [...left, clash()] }), true));
     expect(both).toContain('This visit clashes with another booking');
     expect(read(band(visit({ projectState: 'on_hold' })))).toContain('is on hold');

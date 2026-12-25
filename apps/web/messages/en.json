@@ -16460,7 +16460,7 @@
     },
     "find": {
       "label": "Narrow the list",
-      "typed": "Customer, village or project number",
+      "typed": "Customer, village or number",
       "kind": "Kind",
       "anyKind": "Everything",
       "kinds": {

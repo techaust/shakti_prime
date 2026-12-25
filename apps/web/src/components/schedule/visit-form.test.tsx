@@ -40,11 +40,13 @@ const MANAGER = '01990000-0000-7000-8000-00000000f502';
 const CREW = '01990000-0000-7000-8000-00000000f503';
 const PROJECT = '01990000-0000-7000-8000-00000000f504';
 const LEFT = '01990000-0000-7000-8000-00000000f507';
+const WAITS = '01990000-0000-7000-8000-00000000f508';
 const ARCHIVED = '01990000-0000-7000-8000-00000000f506';
-const people = [
-  { id: ENGINEER, name: 'Ravi Meena', roleKey: 'field_engineer', goes: true },
-  { id: MANAGER, name: 'Sanjay Rathi', roleKey: null, goes: true },
-  { id: LEFT, name: 'Mohan Lal', roleKey: 'field_engineer', goes: false },
+const people: Parameters<typeof visitAssignees>[0]['people'] = [
+  { id: ENGINEER, name: 'Ravi Meena', roleKey: 'field_engineer', standing: 'goes' },
+  { id: MANAGER, name: 'Sanjay Rathi', roleKey: null, standing: 'goes' },
+  { id: LEFT, name: 'Mohan Lal', roleKey: 'field_engineer', standing: 'left' },
+  { id: WAITS, name: 'Devi Singh', roleKey: 'field_engineer', standing: 'no_sign_in' },
 ];
 const crews = [{ id: CREW, name: 'Crew one' }];
 const words = en.schedule.form;
@@ -123,9 +125,11 @@ describe('who goes, in the visit form', () => {
   it.each([
     { who: `c:${ARCHIVED}`, name: 'Crew two', shown: '> Crew two, archived' },
     { who: `e:${LEFT}`, name: 'Mohan Lal', shown: '> Mohan Lal, no longer works here' },
+    // Invited and not in yet, or stopped for a day: they have not left.
+    { who: `e:${WAITS}`, name: 'Devi Singh', shown: '> Devi Singh, cannot sign in yet' },
   ])('marks its own that can go on no visit, and asks for another: $name', async (c) => {
     expect(await offered({ who: c.who, name: c.name })).toContain(c.shown);
-    // Whole under the box as well, which is too narrow for it; nobody is said to be told by name.
+    // Whole under the box as well, too narrow for it on a phone; nobody is said to be told by name.
     expect(document.body.textContent.split(c.shown.slice(2))).toHaveLength(3);
     expect(document.body.textContent).not.toContain(`${c.name} is told`);
     await click(button(words.submitMove));

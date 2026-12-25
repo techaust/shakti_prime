@@ -450,11 +450,12 @@ export function VisitForm({
             <ActFailure failure={looking.failure} />
           </div>
           {other ? (
-            <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               <Field
                 id="visit-who"
+                className="sm:col-span-2"
                 label={t('who')}
-                // Said whole: the box is too narrow for a name and what became of them.
+                // Said whole: a phone's box is too narrow for a name and what became of them.
                 helper={gone === undefined ? undefined : whoWords(gone)}
                 error={
                   wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined

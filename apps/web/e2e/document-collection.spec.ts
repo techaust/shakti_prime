@@ -61,7 +61,7 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('1');
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
-    const search = page.getByRole('searchbox', { name: 'Customer, village or project number' });
+    const search = page.getByRole('searchbox', { name: 'Customer, village or number' });
     await (await hydrated(search)).fill(projectNo);
     await expect(page).toHaveURL(/[?&]q=/);
     const rows = linesOf(page, TO_DO).filter({ hasText: customer });

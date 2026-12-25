@@ -20,7 +20,7 @@ import {
 } from '../../testing/mount';
 import { CrewForm } from './crew-form';
 import { MoveQuestion } from './move-question';
-import { ConfirmVisit, MoveTo } from './visit-acts';
+import { ConfirmVisit, MoveTo, VisitMore } from './visit-acts';
 import { VisitForm, type VisitTarget } from './visit-form';
 
 // A save may be refused for approved leave that the check before it did not name, because the
@@ -30,6 +30,7 @@ import { VisitForm, type VisitTarget } from './visit-form';
 // page was read is told in the same place, and saved only once that was read.
 
 const actions = vi.hoisted(() => ({
+  cancelSlot: vi.fn(),
   checkScheduleVisit: vi.fn(),
   confirmSlot: vi.fn(),
   moveSlot: vi.fn(),
@@ -38,9 +39,10 @@ const actions = vi.hoisted(() => ({
   scheduleBoard: vi.fn(),
   suggestScheduleSlots: vi.fn(),
   visitBookedCheck: vi.fn(),
+  visitCancelCheck: vi.fn(() => Promise.resolve({ ok: true, data: { answer: 'queued' } })),
 }));
 const bookVisit = vi.hoisted(() => vi.fn());
-vi.mock('../../actions/schedule', () => ({ ...actions, cancelSlot: vi.fn(), doneSlot: vi.fn() }));
+vi.mock('../../actions/schedule', () => ({ ...actions, doneSlot: vi.fn() }));
 vi.mock('../../actions/visits', () => ({ bookVisit }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
@@ -457,9 +459,22 @@ describe('the free times of a booking', () => {
   });
 });
 
+/** More, then one of its lines, by the keyboard: jsdom has no pointer to press with. */
+async function choose(line: string): Promise<void> {
+  document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
+  await pressKey('Enter');
+  await settled();
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (found) => found.textContent === line,
+  );
+  if (item === undefined) throw new Error(`no ${line}`);
+  await click(item);
+  await settled();
+}
+
 /** A crew as its page reads it. */
 const crewOf = (
-  members: readonly { id: string; name: string; goes: boolean }[],
+  members: CrewListItemDto['members'],
   over: Partial<CrewListItemDto> = {},
 ): CrewListItemDto => ({
   id: CREW,
@@ -474,8 +489,8 @@ const crewOf = (
   ...over,
 });
 const [THE_RAVI, THE_MEERA] = [
-  { id: RAVI, name: 'Ravi', goes: true },
-  { id: MEERA, name: 'Meera', goes: true },
+  { id: RAVI, name: 'Ravi', standing: 'goes' as const },
+  { id: MEERA, name: 'Meera', standing: 'goes' as const },
 ];
 const pumps = crewOf([THE_RAVI, THE_MEERA]);
 const showCrew = (crew: CrewListItemDto, people: readonly { id: string; name: string }[]) =>
@@ -522,6 +537,41 @@ describe('a visit a colleague changed since the page was read', () => {
       expect.objectContaining({ seen }),
       expect.objectContaining({ seen: { ...seen, ...later } }),
     ]);
+  });
+
+  it('its questions name nobody once a colleague gave it to somebody else', async () => {
+    const given = { startsAt: visit.startsAt, endsAt: visit.endsAt, crewId: null };
+    const now = changedSince({ ...given, engineerId: MEERA }, 'engineerId');
+    actions.confirmSlot.mockResolvedValue(now);
+    actions.cancelSlot.mockResolvedValue(now);
+    await mount(
+      <ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />,
+    );
+    await click(button(words.visit.confirmVisit));
+    await settled();
+    expect(asked().textContent).toContain('Ravi goes on');
+    await click(button(words.visit.confirm.submit, asked()));
+    await settled();
+    expect(asked().textContent).toContain(HEADING);
+    expect(asked().textContent).not.toContain('Ravi');
+    await unmount();
+
+    await mount(
+      <VisitMore
+        entityId={1}
+        visit={{ ...visit, state: 'confirmed' }}
+        who="Ravi"
+        move={false}
+        cancel
+      />,
+    );
+    await choose(words.visit.cancelVisit);
+    expect(asked().textContent).toContain('Ravi is told in the app.');
+    await type(reasonBox(asked()), WHY);
+    await click(button(words.visit.cancel.submit, asked()));
+    await settled();
+    expect(asked().textContent).toContain(HEADING);
+    expect(asked().textContent).not.toContain('Ravi');
   });
 
   it('is not moved over another hour a colleague gave it, and what was typed stays', async () => {
@@ -611,19 +661,9 @@ describe('a visit a colleague changed since the page was read', () => {
 
 describe('a crew somebody of has left the company', () => {
   const words = en.schedule.crews;
-  const LEFT = { id: RAVI, name: 'Ravi', goes: false };
-  /** More, then *Archive the crew*, by the keyboard: jsdom has no pointer to press with. */
-  const archive = async () => {
-    document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
-    await pressKey('Enter');
-    await settled();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (found) => found.textContent === words.archive,
-    );
-    if (item === undefined) throw new Error('no way to archive the crew');
-    await click(item);
-    await settled();
-  };
+  const LEFT = { id: RAVI, name: 'Ravi', standing: 'left' as const };
+  const WAITS = { id: RAVI, name: 'Ravi', standing: 'no_sign_in' as const };
+  const archive = () => choose(words.archive);
 
   it('is saved without them, and says so before', async () => {
     actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
@@ -637,6 +677,38 @@ describe('a crew somebody of has left the company', () => {
         memberIds: [MEERA],
         seen: { name: 'Pumps', leadId: MEERA, memberIds: [RAVI, MEERA], archived: false },
       }),
+    ]);
+  });
+
+  it('a member who cannot sign in yet stays in it, marked, until taken off', async () => {
+    actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
+    await showCrew(crewOf([THE_MEERA, WAITS]), [{ id: MEERA, name: 'Meera' }]);
+    expect(page()).toContain('RaviCannot sign in yet');
+    expect(page()).not.toContain('no longer works here');
+    // Nobody makes them the lead meanwhile.
+    expect(document.querySelector('#crew-lead')?.textContent).not.toContain('Ravi');
+    await click(button(words.save));
+    await settled();
+    const box = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+    if (box === undefined) throw new Error('no box to take them off');
+    await click(box);
+    await click(button(words.save));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({ leadId: MEERA, memberIds: [MEERA, RAVI] }),
+      expect.objectContaining({ leadId: MEERA, memberIds: [MEERA] }),
+    ]);
+  });
+
+  it('nor is another lead asked for while the one it has cannot sign in yet', async () => {
+    actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
+    await showCrew(crewOf([WAITS, THE_MEERA]), [{ id: MEERA, name: 'Meera' }]);
+    expect(document.querySelector('#crew-lead')?.textContent).toContain('Ravi, cannot sign in yet');
+    expect(page()).toContain(words.leadAlwaysNoSignIn);
+    await click(button(words.save));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({ leadId: RAVI, memberIds: [RAVI, MEERA] }),
     ]);
   });
 
