@@ -162,6 +162,43 @@ describe('a form that is saved and still stands until the next page is here', ()
     expect(actions.setUserRoles).toHaveBeenCalledOnce();
   });
 
+  it('sends what it was opened with, and says what another save changed before sending again', async () => {
+    countOpenLeads.mockResolvedValue({ ok: true, data: [] });
+    const now = [{ entityId: 1, roleKey: 'accounts' as const, teamId: null }];
+    actions.setUserRoles.mockReset();
+    actions.setUserRoles
+      .mockResolvedValueOnce({ ok: false, error: 'user_roles_changed_meanwhile' })
+      .mockResolvedValueOnce({ ok: true, data: user });
+    actions.listUsers.mockResolvedValue({
+      ok: true,
+      data: { items: [{ ...user, entityRoles: now }], nextCursor: null },
+    });
+    await mount(
+      <RolesForm
+        user={user}
+        companies={[...companies, { id: 2, name: 'Shakti Motor Pumps' }]}
+        roleKeys={['accounts', 'store_manager']}
+        teamOptions={teamOptions}
+      />,
+    );
+    await choose(select('change-role-1'), 'store_manager');
+    await click(button('Save roles'));
+    await settled();
+    expect(actions.setUserRoles.mock.calls[0]?.[0]).toMatchObject({ rolesRead: user.entityRoles });
+    expect(text()).toContain('Changed while this was open');
+    expect(text()).toContain('Shakti Motor Pumps: before, Accounts, no team. Now, no access.');
+    // What was chosen here stays, and what was left alone follows the change.
+    expect(select('change-role-1').value).toBe('store_manager');
+    expect(select('change-role-2').value).toBe('');
+
+    await click(button('Save roles'));
+    await settled();
+    expect(actions.setUserRoles.mock.calls[1]?.[0]).toMatchObject({
+      rolesRead: now,
+      entityRoles: [{ entityId: 1, roleKey: 'store_manager' }],
+    });
+  });
+
   it('does so after an invitation too, and sends no second one', async () => {
     actions.inviteUser.mockReset();
     actions.inviteUser.mockResolvedValue({ ok: true, data: user });
