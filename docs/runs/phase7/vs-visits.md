@@ -756,6 +756,16 @@ Every suite, each on an empty database of its own, the build, the page weights a
 
 The page of an order (188.1 kB) is `join/two`’s own and is mended by seat 17; not yours. The suites and the journeys follow.
 
+### 25-12-2026, 14:12, the lead: the whole of GitHub's run on visits
+
+Every journey of this slice passed in all three projects (what failed is `join/two`'s number box, which Stock brings, and pictures: the lead makes them). db and web: all passed. **Domain, 4,713 passed, and these are yours:**
+- `project-end-visits.test.ts`, "moved, the project cancelled …: the end first, and the visit is refused", three cases: the refusal is `changed_since_read` now where the test expects `schedule_slot_transition_not_allowed`. Which of the two is true for the person? If the visit ended with its project, "this visit was cancelled with its project" says more than "this changed"; keep the one that says it, and bring the test along.
+- `projects.test.ts`, "names the people of a company to whoever runs its projects or books its visits", on both pools: each person has one field more than expected.
+- `reader-parity.test.ts`, "covers every query the domain exports": one new read is on no list.
+- `document-collection.test.ts` is `join/two`'s and mended there.
+
+With these six and the nine lines of lint above, this slice is ready: take in `origin/join/two` once more at the end (the company settings and the domain suite in two halves came since).
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
