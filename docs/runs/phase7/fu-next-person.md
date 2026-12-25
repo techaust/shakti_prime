@@ -346,4 +346,147 @@ This is the best page written in this push. **The tables, the turn as one rule, 
 
 Tier A: two reviews at the end of cut 1.
 
+### 25-12-2026, seat 20 (lane 1149): cut 1, the mechanism and the corrections
+
+**Built, on the base `a0fca11eb` of `join/two`.** A bell ends by the act that settles it. Opus 5.6 at high, seat 20 (lane 1149). No new kind, no new event, no right changed. **Neither type check is rewritten here.**
+
+#### What a person sees differently
+- A lead called, a hold released, a chat answered, a visit moved: the bell counts it no more, for everybody who was told, whoever did it. The panel keeps it and says **Done**; an alert that had not left is not sent.
+- A colleague's leads given on at once are **one** bell, "38 leads were given to you". Leads of a next step within 30 minutes join it, and it counts again.
+- The General Manager has **one** bell for each company, "12 leads are past their first call", with Home's number. It opens Home's list and ends with the last lead.
+- The morning briefing, a drafted reorder and an assistant's own act ring no bell.
+- Alerts come at first only for what cannot wait an hour.
+- "A quote was accepted. Confirm its order", and for a new enquiry how it stands.
+
+#### What is built
+| No. | What | Where | Test |
+|---|---|---|---|
+| 1 | A bell ends by the act, in the act's own transaction. The runner hands every record a command changed (what it audits, inner commands' too) to `app.end_notices()` as its last statement. Whether a notice is over is worked out from the records in one function, `app.notice_over()`. So a command of a later branch ends bells without a line of its own | `notifications/notice-ends.ts`, `command/run-command.ts`, `command/execute.ts`, migration 0500 | `notice-kinds.test.ts`, `notice-ends.test.ts` |
+| 1 | Nothing is written that is over already: an event that comes late, or while the act is going on, tells nobody | `app.write_notices()` | `notice-ends.test.ts`, "two at the same moment" |
+| 1 | The scan ends what no act ends: a day gone by, a role taken away, a job's change | `app.end_notices_over()`, `scanNotices` | `notice-kinds.test.ts`, "told by a role" |
+| 1 | A push is asked for once more right before it leaves | `app.notice_push_due()`, `deliver-notices.ts` | `apps/web/tests/notifications.test.ts`, `notice-ends.test.ts` |
+| 1 | *Done* in the panel; no button on such a row | `notification-panel.tsx` | `notification-panel.test.tsx`, `orchestrator.spec.ts` |
+| 2, H5 | One bell for many leads. Each lead keeps a row that shows nowhere (`part_of`), so the bell ends with the last. The first event of an act tells all its leads, and the others find them told | `app.notice_leads_given_on()`, `app.notice_leads_joined()`, `notify.ts` | `notice-ends.test.ts`, "many leads given on at once" |
+| 3, H3 | `first_call_late` as one that counts, changed where it is; it counts again only above the most it ever said, and is never pushed twice | `app.notice_first_calls()` | `notice-ends.test.ts`, `notifications.test.ts` |
+| 3, H23, H81, H82 | Three kinds told no more; their events have no listener | `RETIRED_NOTICE_TYPES`, `catalogue.ts`, `registry.ts` | `contracts/src/notifications.test.ts` |
+| 4 | `ALERTED_AT_FIRST`; a switch left as it was is not stored as a choice | `push-plan.ts`, `settings.ts`, `own.ts` | `push-plan.test.ts`, `notifications.test.ts` |
+| 5, H2, H15 | The words, by what is true now and by the reader's right | `screens/notice-words.ts`, `queries/notifications/notices.ts` | `notice-words.test.ts`, `whatsapp-quotes.test.ts`, `lead-ingest.test.ts` |
+
+Other words that were or became untrue are mended: the settings' "Everything is on until you change it", and in the Executive's question before an assistant works alone, "The person it is for is told each time".
+
+#### Every kind and how it ends
+`NOTICE_ENDS` is the one list, with the commands of each kind; `notice-kinds.test.ts` fails on a kind it does not name, and on one the database takes otherwise.
+
+| Kind | Ends when |
+|---|---|
+| `lead_assigned` | the person called the lead, or it is closed or somebody else's; one for many: the last of them |
+| `missed_call`, `enquiry_attached` | anybody called; closed; somebody else's |
+| `enquiry_routed` | a colleague's enquiry: marked done. A new lead nobody could take: called, given on or closed, whoever pressed Done |
+| `duplicate_found` | merged or told apart, or neither lead is theirs |
+| `call_due` | done, put off, cancelled, somebody else's |
+| `whatsapp_reply_waiting` | answered, or somebody else's chat |
+| `quote_expiring` | accepted, withdrawn, made again, run out, lead somebody else's |
+| `quote_accepted` | its order confirmed or cancelled |
+| `whatsapp_quote_expired` | a later quote; lead closed or somebody else's |
+| `whatsapp_quote_not_sent` | accepted, withdrawn, made again, run out; shared another way is a click |
+| `order_credit_held` | released, confirmed, cancelled |
+| `payments_not_planned` | planned, or the order cancelled |
+| `reservation_expiring` | held longer, picked, let go |
+| `loan_rejected` | another loan, a waiver, the order cancelled |
+| `po_mail_not_sent` | goods came, closed, cancelled; sent by hand is a click |
+| `eway_bill_lapsing`, `_lapsed` | arrived, or a later bill; the first also when it has lapsed |
+| `material_dispatched` | arrived |
+| `visit_assigned` | over, moved, cancelled, somebody else's |
+| `qc_rejected` | filled in again, project over, person off it |
+| `project_order_cancelled` | the project closed |
+| `project_step_late` | the step done, or answered |
+| `cmc_year_due`, `cmc_ending` | renewed or ended; the first also when a visit is booked |
+| `erasure_ready` | finished, or it waits again |
+| `left_can_sign_in` | sign-in closed, role gone, back on the list, another last day |
+| `first_call_late` | by the scan, with the last late lead |
+| `feedback_received`, `agent_demoted`, `visit_cancelled`, `visit_cancel_not_told` | a click: nothing records that it is done |
+| `reorder_drafted`, `chief_briefing`, `agent_acted` | told no more |
+| any other | a click |
+
+A bell told by a role ends for who lost the role. A thing undone and done again is a new bell: the old one stays Done.
+
+#### The three kinds that left
+| Kind | What is in people's bells | What is in their settings | Where they read it |
+|---|---|---|---|
+| `reorder_drafted` | ended by the migration, stays as Done | their row stays, shown nowhere | *Buying*, *Needs attention*, and the figure on Stock; the line on Home comes with cut 2 |
+| `chief_briefing` | the same | the same | its card on Home |
+| `agent_acted` | the same | the same | the record it changed, and the agents' page of the Executive. **The line a day on Home is cut 2's; until then nothing says it unasked** |
+
+**Old bells:** one statement of the migration ends the unfinished bells of these three and the per-lead `first_call_late` (20,003 of 200,000 rows in 0.4 s). Every other bell stands, and the first scans end what is over, 1,000 a run and company. An old `visit_assigned` names no visit and ends by a click.
+
+#### The locks, one order for all
+1. the act's own record, as today; 2. the notice locks of the records concerned, 256 numbers, the lowest first, held to the commit, which the worker takes **before** it looks whether the thing is open; 3. rows of `notifications` by id, also for *Mark as read* and the record of a push. The worker holds no business row, so nobody who waits is waited for. Two more, taken first and by the worker alone: a person's, for leads given on, and a company's, for the late first calls.
+
+#### Security
+- `app.end_notices()` asks no permission, by design, and is listed as such in DATABASE: it takes nobody's word, reaches only the companies of the request, refuses a caller without a person, and answers nothing. Its six helpers are open to no role (`packages/db/tests/security/notifications.test.ts`).
+- The other new definers ask `notifications.send`; the workers' principal gets no new grant. A person still writes `read_at` alone.
+- Nothing new is shown about a customer, a price or an absence. The new columns hold two times and an id, the payload a number and a visit's id and time; the erasure deletes the rows as before and the export needs no column.
+
+#### At volume
+200,000 notices, 42,000 leads, 40,000 bells waiting in one company (`spike:notifications`): the bell's count 0.3 ms, the panel 17, 7 and 5 ms, an act 1.5 ms once its plan is made (about 20 ms on a new connection), 500 leads at once 34 ms, the scan's look at every waiting bell 0.5 s, the late first calls 24 ms. The first draft of the panel's read took 367 ms; the measure found it.
+
+#### For the join with `ca380416e`, read and not merged
+- A trial merge names ten conflicts: `en.json`, `phase1.md`, `05-database.md`, the three generated documents, the snapshots 0499 and 0500, the journal and `notify.ts`.
+- My two migrations move behind `0503`. None of `0499` to `0503` redefines a function that mine redefine.
+- `0499_vs_visits_notices.sql` adds `visit_time_not_told` and `visit_person_away` to both type checks and keeps all 35. Mine touch neither check, so nothing is lost.
+- Until they are taught, both **end by a click**, and nothing breaks. `notice-kinds.test.ts`, "is named in NOTICE_ENDS", will ask for both. Their lines:
+  - `visit_time_not_told: { by: 'click', why: 'Nothing records the call that tells the customer.' }`
+  - `visit_person_away: { by: 'act', over: 'Somebody else is on the visit, it is another day, or it is cancelled.', acts: ['projects.slot.move', 'projects.slot.cancel', …] }`, with a branch in `app.notice_over()` by the visit and the absence in its reason, and a case.
+- **One clash no conflict shows:** `projects.visit.people_changed` writes `visit_assigned` with an empty payload. It needs `{ slotId, startsAt }`, or that bell ends by a click.
+- `NOTICE_TYPES` is held by an alert list too: a kind that is not in `ALERTED_AT_FIRST` rings no alert. `visit_time_not_told` belongs there, by the table's "visits".
+- `feat/vs-shell-panels` draws the panel anew: `noticeTitle()` gives its row the sentence, `endedAt` the word Done. Its suite still asks three definers that nobody calls any more (`app.notice_reorder_people()`, `app.notice_briefing_people()`, `app.notice_late_first_calls()`); I left them, to be dropped with those lines.
+
+#### What the lane of the new kinds finds ready
+One line in `NOTICE_ENDS`, one branch in `app.notice_over()`, one case. `happenedAt` is taken from the event's id, so a late event is judged by when it happened. `count` for a bell that counts. The rule of the turn is untouched: a kind told by a role asks `app.notice_role()`, where W38's answer can go.
+
+#### Differences from the table
+- H2 says `crm.opportunity.hand_over` sends `crm.enquiry.routed`. It does not: a qualified lead nobody could take reaches the team lead as `lead_assigned`. The words for a qualified lead stand ready on `enquiry_routed`; the event is left alone.
+- `material_dispatched` to one engineer and `reservation_expiring` without the Inventory Managers (H28, H31) change who is told; the order of this lane did not name them, so they are not built.
+
+#### Decisions I took
+1. **`lead_assigned` rings no alert at first.** The approved list names calls, chats and visits, and H1 says "bell stays", not alert. A caller away from the screen then hears of a new lead on Home and the bell alone. See question 1.
+2. `qc_rejected` keeps its alert: H53 says "as today", and the engineer may still be on the site.
+3. Leads given on "close together" means within 30 minutes of the last ones (`NOTICE_GIVEN_ON_WINDOW_MINUTES`). A lead given on by itself keeps its own bell with the customer's name.
+4. A growing bell is never pushed a second time, also when its first alert was held in quiet hours.
+5. Whoever once saved the settings has a row for every kind, since the page sent them all. All of these count as chosen and stay. From now on only a switch that was moved is stored.
+6. `quote_accepted` says nothing of *Confirm* while the order is held for credit: the hold has its own bell.
+7. The scan looks at unread bells alone. One that was read and is then settled by a job, not by a person's command, does not say Done.
+
+#### Checks
+Each on the branch's own base, with `b74a84a49` of `join/two` taken alone (`git cherry-pick -x`, three test files), so the later merge meets it twice.
+
+| Check | Result |
+|---|---|
+| Typecheck: contracts, db, domain, web | passed |
+| Whole lint | nothing in this lane's files; two warnings in `settings-safety.spec.ts`, mended by `b74a84a49`; to run once more |
+| `format:check`, `copy-lint` | passed |
+| `db:generate`, `db:docs`, `machines:docs` | nothing to migrate, no change |
+| Unit tests, all packages | passed but one: `src/tax/periods.test.ts`, the base's, too slow under load; alone it passes, and `9a8b1eb61` on `join/two` mends it |
+| Build | passed |
+| `js-budget` | 189 pages inside their limits, none raised |
+| Security, db, on a used database | 4,054 passed; `right-deciders.test.ts` asked for a notice as a row and has it now, for every kind |
+| Security, domain, on a used database | 4,816 passed, 6 failed. The base's: `customer-edits.test.ts`, mended by `a5d84ba9d` on `join/two`, not taken here. This lane's, mended and passed alone: `customer-merge-coverage`, `dispatch`, `reservations`, `phase3-isolation`. `home.test.ts`: a pipeline left by a run I had stopped; passes |
+| Security, web, on a used database | 1,072 passed |
+| Whole `pnpm test:security` on an empty database | to run |
+| Journeys | to run |
+
+**Each rule seen to fail:** 25 changes to the SQL and 10 to the TypeScript, each a rule taken out, each failed at least one test. Four survived at first; a test was added for three, and one was a condition that said nothing and went.
+
+#### Pictures to make
+`notification-settings` (words, the alerts' switches, three rows fewer), `notification-centre` (its sentence under the title), `chief-briefing-card` if the page's bell shows beside it. None was made.
+
+#### Not done, not checked
+- The new kinds, the events, Home, W38: by order.
+- Neither FCM nor web push was sent for real.
+- `app.notice_over()` is asked row by row: 40,000 waiting bells of one company cost the scan half a second every five minutes.
+
+#### Questions
+1. **Should a new lead ring an alert at first?** *I recommend yes:* its first call has a limit in minutes, which is the rule's own measure, and one line in `ALERTED_AT_FIRST` does it. The list as approved does not name it, so I left it out.
+2. **What says to a lead's owner that an assistant acted, until cut 2?** *I recommend* nothing in between: no kind of action works alone before an Executive signs it off, and the question now says that nobody is told each time.
+
 ## Review
