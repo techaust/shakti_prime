@@ -71,7 +71,7 @@ it('no screen calls a write with nothing beside its input', () => {
         const bound = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : undefined;
         if (!ts.isImportDeclaration(node) || bound === undefined || !ts.isNamedImports(bound))
           continue;
-        if (!/\/actions\//.test(node.moduleSpecifier.getText())) continue;
+        if (!node.moduleSpecifier.getText().includes('/actions/')) continue;
         for (const e of bound.elements) actions.set(e.name.text, (e.propertyName ?? e.name).text);
       }
       const visit = (node: ts.Node) => {

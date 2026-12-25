@@ -262,7 +262,7 @@ export function useTypedPrices({
         toast.error(t('unsure', { name: row.name }));
       }
     },
-    [announce, change, meanwhile, priceListId, readRow, sayError, t],
+    [announce, change, meanwhile, priceListId, readRow, sayError, sentWith, t],
   );
 
   /** Runs one thing after another on a row, and keeps it in `onTheWay` until it is done. */

@@ -124,13 +124,12 @@ const saysIt = (path: string, seen = new Set<string>()): boolean => {
 };
 /** A page that shows nothing of its own, since it leads on to another address: no element in it. */
 function leadsOn(path: string): boolean {
-  let draws = false;
-  const visit = (node: ts.Node) => {
-    draws ||= tagOf(node) !== '' || ts.isJsxFragment(node);
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceOf(path).tree);
-  return !draws && /\bredirect\(/.test(sourceOf(path).tree.text);
+  const draws = (node: ts.Node): boolean =>
+    tagOf(node) !== '' ||
+    ts.isJsxFragment(node) ||
+    (ts.forEachChild(node, (child) => draws(child) || undefined) ?? false);
+  const { tree } = sourceOf(path);
+  return !draws(tree) && /\bredirect\(/.test(tree.text);
 }
 
 describe('every page of the BOS says which companies it was drawn for', () => {
