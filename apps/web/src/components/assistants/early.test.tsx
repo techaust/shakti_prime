@@ -52,7 +52,7 @@ const pages: [string, ReactElement, string[]][] = [
     <AddFileButton
       key="files"
       writer={{
-        sensitivities: ['all_staff'],
+        sensitivities: ['staff_ai_ok'],
         limit: { contentTypes: [], maxBytes: 1, recordingMaxBytes: 1 },
         companies: writer.companies,
         allCompanies: false,

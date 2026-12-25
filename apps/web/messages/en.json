@@ -16205,7 +16205,8 @@
       "done": "It leaves your inbox."
     },
     "held": {
-      "hint": "Press U to undo. The clock stands still while you are here.",
+      "hint": "The clock stands still while you are here.",
+      "key": "Press U to undo.",
       "undo": "Undo"
     },
     "refused": {

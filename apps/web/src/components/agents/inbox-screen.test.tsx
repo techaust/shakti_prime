@@ -263,7 +263,7 @@ describe('a person on the way out', () => {
     await settled();
     return went;
   };
-  const asked = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+  const asked = () => document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]');
 
   it('has the last answer sent and answered first, once, then goes', async () => {
     const approve = heldAction();

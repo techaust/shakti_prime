@@ -48,7 +48,6 @@ import {
   whenOf,
   type CallsOfOne,
   type InboxDecision,
-  type InboxDraft,
   type InboxPress,
 } from '../../screens/inbox';
 import { useRowInSight } from '../assistants/row-in-sight';
@@ -668,6 +667,7 @@ export function InboxScreen({
             pauseProps={hold.pauseProps}
             text={heldText}
             hint={t('held.hint')}
+            keyHint={t('held.key')}
             undoLabel={t('held.undo')}
             onUndo={undo}
           />

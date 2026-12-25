@@ -621,6 +621,7 @@ describe('an answer that never came', () => {
         send: () => new Promise(() => undefined),
         onSent: () => undefined,
         onRefused: () => undefined,
+      onLeaving: () => undefined,
       },
       testClock().clock,
       page,
