@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -20,6 +21,9 @@ import { SNAPSHOT_TEAM, TEAM_DAY_JOURNEY } from './support/users';
 // snapshot company's own team, at the end of this file.
 
 const DAILY_TARGET = '40';
+
+/** What a company still lacks: it counts the items with no GST rate, and other journeys add items. */
+const stillMissing = (page: Page) => page.getByRole('list', { name: 'What is still missing' });
 
 test.describe('a team lead sets a caller’s target and the caller sees the progress', () => {
   test.describe.configure({ mode: 'serial' });
@@ -85,6 +89,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       // masked whole the same way.
       await snap(page, 'home-team-lead', {
         mask: [
+          stillMissing(page),
           page.getByRole('heading', { level: 1 }),
           page.getByRole('table'),
           board,
@@ -201,6 +206,7 @@ test.describe('the lead of a team people joined and left this month', () => {
     // The dates are this month's, and the queues wait on the hour of the day.
     await snap(page, 'home-team-changed', {
       mask: [
+        stillMissing(page),
         page.getByText(new RegExp(date)),
         page.getByRole('list', { name: 'What waits for you' }),
         page.getByRole('group', { name: 'Today, hour by hour' }),
@@ -277,7 +283,9 @@ test.describe('Accounts’ home', () => {
     }
     await expect(page.getByRole('link', { name: 'Open dealer credit' })).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'home-accounts', { mask: [page.locator('main dl'), page.locator('time')] });
+    await snap(page, 'home-accounts', {
+      mask: [stillMissing(page), page.locator('main dl'), page.locator('time')],
+    });
   });
 });
 

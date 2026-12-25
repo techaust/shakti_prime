@@ -105,11 +105,12 @@ The order, the words and the rule "a line stands while its command would refuse"
 
 #### Where it stands
 
-- **Done:** the code, the words, the documents and the tests above. Green: the unit tests (web 4,667 with one skipped, domain 4,858, contracts 401, db 259) before the last wording change, and home, screens and shell again after it (1,123); typecheck of contracts, db, domain and web; lint of the folders changed; copy lint; the format check; `demo-data.test.ts` 12 of 12.
-- **Not done:** the whole security suite on a fresh database (the coordinator runs it on 0aff0516d). Since the split got its own name on Home, the build, the page weights and the two journeys have not run again; before that change every page was within its limit and both journeys passed in desktop-light. The older journeys over the changed pages have not run at all, nor have the Linux screenshots; both are listed below.
-- **What failed last:** one expectation in `own-presences.test.ts`, mended in a9cddeb2f; the 29 suite files that use the changed domain code then passed on the old database (750 tests).
-- **Next step:** the whole security suite on a fresh database, then build, page weights and the journeys on another.
-- **Not on GitHub:** nothing of the code. The Postgres on 54332 holds my own databases, which may be dropped: `first_steps`, `first_steps_volume`, `walk_empty`, `walk_demo`, `first_morning`, `first_demo`.
+- **Done:** the code, the words, the documents and the tests above. The whole security suite on 0aff0516d and a fresh database: db 4,055 of 4,055 (130 files), domain 4,715 of 4,716, web 1,071 of 1,075 with 3 skipped. Both failures are mended and their files pass again on a fresh database, `order-views` run after `demo-data`: 14 of 14 and 8 of 8.
+  - `apps/web/tests/own-presences.test.ts` did not know `notSet`; false is right there, since a store manager converts no leads.
+  - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. It is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a name with a random tag such as "gopx12k" is 0.5 alike, so now and then a tag of another suite is found; that this was the case in that run is the likely reading, not proved, since its database is gone. The two customers and the search now have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag), and the exact counts stay.
+- **Not done:** the build and the page weights since the split got its own name, the journeys listed below, and the Linux screenshots, which the lead makes when the slice is integrated.
+- **Next step:** build, page weights, the seed and the listed journeys in the three projects.
+- **Not on GitHub:** nothing.
 
 **Linux screenshots that show a page changed here** (found by reading, not by running; each in the three projects)
 - Surely changed, since the seed gives no split and most callers have "Taking new leads" off, so Home gains the new part:
@@ -118,7 +119,7 @@ The order, the words and the rule "a line stands while its command would refuse"
   - `settings-people.spec.ts`: `person` (Geeta Kumari, a caller) and `person-fine` (a team lead), which gain "Taking leads"
   - `price-master.spec.ts`: `price-master-kits-empty`, a new sentence
 - To look at, and expected the same: `price-master-item` and `catalogue-item` (a cable, which has no curve), `tax-rates`, `tax-rates-one-company`, `tax-split`, `person-menu` (an Executive, who converts no leads), `my-work-overview`, `purchase-orders-list`, `procurement-vendors`, `projects-attention`, `projects-engineer`, `projects-nothing-found`, `tally-to-match`, `hr-people`, `home-general-manager`, `home-executive` and `inventory-home-gm-view` (the Figures and Stock views, which do not hold the part), and the pictures of one element on Home: `inventory-home-section`, `chief-briefing-card`, `home-left-sign-in`, `orchestrator-late-notice`, `notification-centre`.
-- **A picture that would not hold still:** for whoever makes quotes or sets taxes the GST line counts items ("3 of 12 items have no rate"), and other journeys add items. In `home-converter`, `home-lead`, `home-quiet`, `home-team-lead`, `home-team-changed` and `home-accounts` the list "What is still missing" has to be masked before the pictures are made. That edit to `home.spec.ts` and `targets.spec.ts` is not made yet.
+- **A picture that would not hold still:** for whoever makes quotes or sets taxes the GST line counts items ("3 of 12 items have no rate"), and other journeys add items. In `home-converter`, `home-lead`, `home-quiet`, `home-team-lead`, `home-team-changed` and `home-accounts` the list "What is still missing" is masked.
 
 **Older journeys that read what changed**
 - No older journey asserts a sentence whose words changed; I searched the specs for each old and new one.

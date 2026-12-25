@@ -24,20 +24,21 @@ beforeEach(() => {
 });
 
 describe('ownPresences', () => {
+  // A store manager converts no leads, so nobody has to set them to take qualified ones.
   it('answers each company in view with what the person last chose there', async () => {
     request.principal = person;
     expect(await savePresence({ entityId: 4, presence: 'present' })).toMatchObject({ ok: true });
     expect(await ownPresences()).toEqual({
       ok: true,
       data: [
-        { entityId: 2, presence: 'away' },
-        { entityId: 4, presence: 'present' },
+        { entityId: 2, presence: 'away', notSet: false },
+        { entityId: 4, presence: 'present', notSet: false },
       ],
     });
     request.principal = { ...person, entityIds: [4] };
     expect(await ownPresences()).toEqual({
       ok: true,
-      data: [{ entityId: 4, presence: 'present' }],
+      data: [{ entityId: 4, presence: 'present', notSet: false }],
     });
   });
 

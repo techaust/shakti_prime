@@ -22,6 +22,12 @@ import { HOME_JOURNEY, seededUsers } from './support/users';
 // record in between, so their figures are held against the lists they open.
 
 const lines = (page: Page): Locator => page.getByRole('list', { name: 'What waits for you' });
+/**
+ * What a company still lacks, on the Home of whoever makes quotes: it counts the items with no GST
+ * rate, and other journeys add items.
+ */
+const stillMissing = (page: Page): Locator =>
+  page.getByRole('list', { name: 'What is still missing' });
 const line = (page: Page, words: string | RegExp): Locator =>
   page.getByRole('main').getByRole('listitem').filter({ hasText: words }).first();
 const title = (page: Page, name: string | RegExp): Locator =>
@@ -215,7 +221,11 @@ test.describe('a lead converter', () => {
     await expectNoAxeViolations(page);
     await fits(page);
     await snap(page, 'home-converter', {
-      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/after today|last day/)],
+      mask: [
+        stillMissing(page),
+        page.getByText(/\b20\d\d\b/),
+        page.getByText(/after today|last day/),
+      ],
     });
     await opensAsMany(page, /leads were handed to you/, records);
   });
@@ -256,7 +266,7 @@ test.describe('a sales team lead', () => {
     await expect(target.getByText('20 of 120')).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
-    await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await snap(page, 'home-lead', { mask: [stillMissing(page), page.getByText(/\b20\d\d\b/)] });
 
     // The keyboard goes the way the eye does, on both.
     const { parts, backUp } = await byKeyboard(page);
@@ -522,7 +532,7 @@ test.describe('a converter for whom little waits', () => {
     await expectNoAxeViolations(page);
     await fits(page);
     await fitsWithLargeText(page);
-    await snap(page, 'home-quiet', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await snap(page, 'home-quiet', { mask: [stillMissing(page), page.getByText(/\b20\d\d\b/)] });
     await page.getByRole('link', { name: 'See the 1 quote with no answer' }).click();
     await expect(title(page, '1 quote has no answer yet')).toBeVisible();
     await expect(records(page)).toHaveCount(1);
