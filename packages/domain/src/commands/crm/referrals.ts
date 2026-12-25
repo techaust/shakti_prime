@@ -11,7 +11,7 @@ import {
   type ChangedThing,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { changedMeanwhile, lastChangers, lockSetting } from '../../command/changed-meanwhile';
 import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
