@@ -258,6 +258,12 @@ Stands on `feat/vs-people` at `344b9ccf1` (it brings no migration; `pnpm db:gene
 
 **For others:** `fix/fu-person-leaves` must send `seen` in the two places of `person-leaves.test.ts` where it calls `hr.employee.update`, whichever of the two merges second. The dark jobs' *Build* limit is the lead's to look at.
 
+### 25-12-2026, the lead: the last mends, after seat 16's check
+
+**1, 2 and 3** as the check proposes, each with a test that fails without it. **4** stays with `fix/fu-person-leaves`, which is ready and merges first: it follows with the merge of `main`. That merge is a step of its own and the lead calls it: the leaving question, *Put back on the list*, *Change last day* and the standing of who left then go from `people-screen.tsx` and `person-screen.tsx`, which this branch deletes, onto its own pages, with their journey; and `recordOf()` in `salary-sheets.ts` finds a record with a last day still to come.
+
+Then lint, types, the unit tests and the suites touched, and `report: vs-people-hr ready`. The pictures are the lead's.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
