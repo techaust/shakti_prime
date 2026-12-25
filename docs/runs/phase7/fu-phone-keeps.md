@@ -195,4 +195,6 @@ First results, to be ranked at the end:
 - A photo's file stays in the app's folder for good when its row could not be kept, or when the app is closed between the office's yes and the file's removal.
 - **The real office does not answer a claim's first refusal as the tests' office does.** Off the job, or a receipt it cannot use: `conflict` / `record_removed`, so My claims says only "This change was not accepted." and To check says "This is no longer on your list". A receipt on another claim: `conflict` / `state_changed`, and the claim is not in My claims at all; the only way out loses its spends.
 - **A claim can be written over at the office with no question,** when the phone is full for the one write that sets the two versions side by side and has room again before the next sync.
+- **A photo the office dropped after 60 days:** the check-in and a claim's first sending are told "This is no longer on your list, so your change was not made", not to take the photo again (the same cause as above). The signature, the checklist and the survey say it.
+- **What is typed while a refused claim opens again can go:** `openAgain()` puts back what it read a moment before (2 of 24 tries lost a digit).
 
