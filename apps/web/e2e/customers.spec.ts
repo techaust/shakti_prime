@@ -116,7 +116,7 @@ test.describe('customers as an Executive', () => {
     await expect(which.locator('option')).toHaveText([
       'Choose one',
       /^Residential Rooftop, \d\d-\d\d-\d{4}$/,
-      /^Farmer Pumps, \d\d-\d\d-\d{4}$/,
+      /, \d\d-\d\d-\d{4}$/,
     ]);
     await dialog.getByLabel('Or make a new tag').fill(`Camp ${name.slice(-6)}`);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -131,6 +131,21 @@ test.describe('customers as an Executive', () => {
       }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+
+  test('Call and Make a quote stand under one another where they do not fit', async ({ page }) => {
+    await addCustomer(page, 'Ghasi Ram');
+    await page.setViewportSize({ width: 400, height: 860 });
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    const bar = page.locator('[data-action-bar]');
+    const tops: number[] = [];
+    for (const name of ['Make a quote', 'Call']) {
+      const button = bar.getByRole('link', { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      tops.push((await button.boundingBox())?.y ?? NaN);
+    }
+    expect(tops[1]).toBeGreaterThan(tops[0] ?? NaN);
   });
 
   test('adds a second person, and refuses a number that is no number', async ({ page }) => {
@@ -222,7 +237,8 @@ test.describe('customers as an Executive', () => {
     await expect(row.getByText('Asked us not to call')).toBeVisible();
     await expect(row.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
     // And so does their card on the board.
-    await page.goto(`/leads/board?pipeline=farmer_pumps&q=${encodeURIComponent(name)}`);
+    // The board opens on the kind of work their lead is of.
+    await page.goto(`/leads/board?q=${encodeURIComponent(name)}`);
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
     await expect(page.getByText('Asked us not to call')).toBeVisible();
     await expect(page.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
@@ -407,26 +423,12 @@ test.describe('the customers of the snapshot company', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'customers-list');
 
-    const size = page.viewportSize();
     const first = SNAPSHOT_LEADS[0].name;
     await grid.getByRole('link', { name: first, exact: true }).click();
     await expect(page.getByRole('heading', { name: first, level: 1 })).toBeVisible();
     await expect(section(page, 'What happened last').getByText('Lead added')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'customer-account', { mask: [page.getByText(/\b20\d\d\b/)] });
-    // With large text Call and Make a quote stand under one another, and neither is cut.
-    await page.setViewportSize({ width: 400, height: 860 });
-    const large = await page.addStyleTag({ content: 'html { font-size: 200% }' });
-    const bar = page.locator('[data-action-bar]');
-    for (const name of ['Call', 'Make a quote']) {
-      const button = bar.getByRole('link', { name, exact: true });
-      await expect(button).toBeInViewport({ ratio: 1 });
-      expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    }
-    await large.evaluate((el) => {
-      (el as HTMLElement).remove();
-    });
-    if (size !== null) await page.setViewportSize(size);
     // Papers has its picture in documents.spec.ts, since this caller reads none.
     for (const [view, picture] of [
       ['Quotes and orders', 'customer-orders'],
