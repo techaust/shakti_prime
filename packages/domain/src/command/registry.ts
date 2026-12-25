@@ -539,7 +539,7 @@ import {
   issueSalarySheet,
   recordSalarySheetFile,
 } from '../commands/hr/salary-sheets';
-import type { AnyCommand } from './define-command';
+import type { AnyCommand, RegisteredCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
 /** Frozen: no command can be added, replaced or removed at run time (audit ARCH-1). */
@@ -1061,7 +1061,7 @@ export const commands = Object.freeze({
   [issueSalarySheet.name]: issueSalarySheet,
   [recordSalarySheetFile.name]: recordSalarySheetFile,
   [downloadSalarySheet.name]: downloadSalarySheet,
-} as const satisfies Record<string, AnyCommand>);
+} as const satisfies Record<string, RegisteredCommand>);
 
 /**
  * Commands a test defines to exercise the runner itself (an event that fails after it is stored,
