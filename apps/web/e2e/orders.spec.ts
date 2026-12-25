@@ -234,6 +234,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
       dialog.getByText(new RegExp(`^Today ${dealer.name} would owe .+ with this order\\.`)),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await snap(page, 'order-release-question', { mask: [recordNumbers(page)], element: dialog });
     await dialog.getByLabel('Why it is released').fill('Paid by cheque at the counter today');
     await dialog.getByRole('button', { name: 'Release the hold' }).click();
     await expect(page.getByText('Credit hold released. Confirm the order now.')).toBeVisible();
@@ -277,6 +278,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await pickMore(page, 'Cancel this order');
     await expect(dialog.getByRole('heading', { name: `Cancel order ${orderNo}?` })).toBeVisible();
     await expectNoAxeViolations(page);
+    await snap(page, 'order-cancel-question', { mask: [recordNumbers(page)], element: dialog });
     await dialog.getByRole('button', { name: 'Keep the order' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
