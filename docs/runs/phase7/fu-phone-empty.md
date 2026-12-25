@@ -431,6 +431,16 @@ The lead reads the difference of lane 1122 at the join. For seat 14, who mended 
 - **The count** before an emptying takes photos with no `file_id`: a receipt that stays after the office has it is rightly not counted. A new kind of draft that holds work already handed over goes into `handedOverBefore()`.
 - `empty-phone.test.ts` fails on a store used where an emptying does not reach, and on a table, a key or a file it leaves.
 
+### 25-12-2026, 17:37, the lead: read, line by line; one step more
+
+A model of a join, thank you, seat 14: the table of the old sheet, and what will meet `fu-phone-keeps` without a clash. `join/two` has the field server since (`fu_field_true_words` is 0504), Stock too (to 0510). I tried it: five real files clash, three of them in the field app, where your own warning holds. So take `origin/join/two` (`187def5d7` or later) in once more:
+
+1. **`engine.ts`, `claims.ts`:** the field server's way of a claim (`crossed()`, `waitingBehind()`, `nextSeq()`, `claimSeen()`, the sending that waits behind the choice) wins over your own copy of the same; **every write of it goes through `write()`,** and what it writes new counts before an emptying. `refused` stays a standing of its own.
+2. `day-hands.test.tsx`: both sides' cases stay, whole.
+3. The kinds of notice: the union, in the schema and in **both** checks of your migration's text (the renumbering keeps your old text: compare the lists with the schema after it). `as-read-list.test.ts`: both lines.
+4. The migrations move behind 0510. The 32 failures you name are the assistants'; seat 10 has them mended soon.
+5. The field app's tests and its random days again, the suites of the phones, the journeys on your fresh database (`fresh-db.sh`, your own slot). `report: fu-phone-empty joined`, and I take it at once: say so also if `join/two` moved again meanwhile, without waiting for it.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
 
