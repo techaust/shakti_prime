@@ -579,30 +579,95 @@ Not built: no default in `workshop-defaults.ts`, nothing on the claim, in the li
 - The baselines, Lighthouse, real phones, a screen reader, the whole security suite.
 - Findings 7 and 11 are read, not seen: I had no fair way to make a read fail on the server.
 
-### 24-12-2026, seat 9 (lane 1071), in the cloud: the check of the fixes (wip)
+### 25-12-2026, seat 9 (lane 1071), in the cloud: the check of the fixes
 
-On `a4071d455`, a new database, the real commands and queries, the production build. The first review was another seat's.
+**Verdict: ready to merge. No critical or high finding is open.** All fifteen findings are closed. One medium (a rule no test holds) and four low ones are new. Checked on `a4071d455` with new databases on the slot's Postgres, the real commands and queries, and the production build. The first review was another seat's.
 
-**Finding 1, a product that is ours and free** (one transaction held open while the other starts, three times in each order, on two connections):
+#### Open, by rank
+| No. | Severity | Where | What, and when | Fix |
+|---|---|---|---|---|
+| A | Medium, confirmed | `packages/domain/tests/commands/warranty-product-came.test.ts:451`; migration 0481 | **The lock of finding 1 is held by no test.** With `for share` taken out of `app.warranty_product_came()`, all 31 cases stay green, and a product written off in the same moment ends the claim, 3 of 3 on two connections. The code is right; a later migration that redefines the function can lose the lock unseen. The case *in the same moment* accepts a claim that ended, so it cannot tell a wait from a miss. | Hold the write-off's transaction open, start the claim's end, let go, and ask for *not free* |
+| B | Low, confirmed | `packages/domain/src/commands/inventory/returns.ts`, `app.stock_return_create()` | **A return drafted in the same moment is not seen.** The draft takes no lock on its serial numbers, so the claim does not wait and ends with a product that stands on a draft return, 3 of 3. No money or stock is wrong: a claim ended first and a return drafted after it leave the same, which is allowed. | Lock the serial numbers when they go on a draft |
+| C | Low, confirmed | `apps/web/src/screens/format.ts` `moneyFromTyped()` (`main`'s), `claim-dialogs.tsx:436` | **The credit note's amount reads "1,5" as ₹15.00** and closes the claim for good. The Inventory Manager who typed it cannot see the amount afterwards; Accounts can. | Refuse a comma that parts no group of an Indian number |
+| D | Low, confirmed | `packages/domain/src/queries/inventory/claim-work.ts:106` | **Under *All companies* the claims name no customer** to a person who is Inventory Manager in one company and Store Manager in the next, and a search by a name finds none. The claim's own page and the returns' list name them. Nothing leaks; they read less than with the company chosen. The rule is the shell's (rights held in every company), named by the builder under *Decided here*. | With the shell's rule, or name them as `app.dispatch_order_facts()` does |
+| E | Low, confirmed | the same test, migration 0481 | **The trigger's company condition is held by no test** when the table is written directly. I tried it by hand: another company's product is refused. | One line in the case of the direct write |
 
-| Against the end of the claim | It goes first | The claim goes first |
+#### The fifteen findings
+| No. | State | How I saw it |
 |---|---|---|
-| the write-off, the return's sending, a pick, the receipt taken back | the claim waits, then is refused | the other waits, then goes on; the receipt is refused |
-| a move to another bin | the claim waits, then ends | the other waits, then goes on |
-| a draft return given up | refused: on a draft return as long as it is not given up | the same |
-| **a draft return started in the same moment** | **the claim does not wait and ends, 3 of 3** | both go on |
+| 1 | closed; A, B and E beside it | below |
+| 2 | closed | 5 and 5 delivered on two lines: the leftovers' form says *At most 10*; 8 logged; the return's form then says *At most 2* on the first line and *All of it is back already* on the second, and takes 2 |
+| 3 | closed | network off, first press on *Find the product*, *Give a replacement*, *Send it*, *Record the answer*, the vendor's *Send it*, *Write it off*, *Use leftover stock*, and *Start a warranty claim* on a customer's page: the page stays and it says so, or the question opens and says it inside; the next press or *Try again* goes on |
+| 4 | closed | customer chosen with the network off: *The answer did not arrive*, *Try again*, then the products |
+| 5 | closed | a Store Manager reads *Sent: 10-12-2026, 05:36* on a claim with no movement shown |
+| 6 | closed for every save; D for the claims' list | an Inventory Manager of company 1 who is Store Manager of company 2, really signed in: saves in company 1 from *All companies*. Eight saves sent with company 2's records in their place (decide, take in, settle, start a claim, log leftovers over all companies; the first three with company 1 chosen) were refused and changed nothing there |
+| 7 | closed | hubs and vendors that did not come say so in their own place, each with its *Try again* |
+| 8 | closed | hub, bin, quarantine bin and vendor all stand empty |
+| 9 | closed | axe with `label-content-name-mismatch` on, on ten pages and four questions: none; the name in both journeys |
+| 10 | closed | every link on the leftovers' list opened as both roles: none is lost |
+| 11 | closed | 231 products: the first 200, a sentence, *big0225* found, kept in sight while another is looked for, and the claim started on it |
+| 12 | closed | both journeys end a claim with the product that came |
+| 13 | closed | by eye after the last step |
+| 14 | closed | the page logs no read of a hub or bin |
+| 15 | closed | ten pages at 400 and 320 px: no hint is cut off, nothing runs over the edge |
 
-- **Low, confirmed: a return drafted in the same moment is not seen.** `createReturn` takes no lock on the serial, so the claim ends with a product that is on its way back to its vendor. The product is then in the state the ruling refuses; a claim ended first and a return drafted after it leave the same, which is allowed. The draft should lock its serials as every movement does.
-- Straight at the table as eleven roles: another company's product, one written off, the number without the step, a claim written whole: refused, or no row reached, each time. The trigger's function runs for nobody, and `app_reader` writes nothing.
-- An order's hold names an item and a bin and never a product, so nothing can be asked of it: with one held of 28, the claim ends. Sound.
+#### Finding 1 under the lock
+One transaction held open while the other starts, on two connections, three times in each order:
 
-**The search.** Every customer's and vendor's name of the database and signs `LIKE` reads as its own, over the six lists, as thirteen roles and agents, in one company, in the other and in both, on both pools: some 6,000 searches found exactly the rows that show the text to the same person, none more and none less. Six roles read the lists, the others are refused, by the definer too. `%`, `_`, `\` and one letter find nothing by themselves; a text over 80 signs is refused by the read.
+| Against the claim's end | It goes first | The claim goes first |
+|---|---|---|
+| the write-off, a return sent, a pick, the receipt taken back | the claim waits and is refused | the other waits and goes on; the receipt is refused |
+| a move to another bin | the claim waits and ends | the other waits and goes on |
+| a return already drafted | refused | |
+| a return drafted in the same moment | the claim ends (B) | both go on |
 
-**Two roles in two companies, over leftovers and what came back:** every pair of seven roles, in three views, before and during a count of the same hub in both companies, on both pools (147 readers): what is counted is hidden from whoever counts in that company and from nobody else, but for one who counts in one company and corrects stock in the next, who is blind in both under *All companies* (vs-stock's rule). Nobody reads less than before.
+- **Straight at the table as eleven roles:** another company's product, one written off, the number without the step, a claim inserted finished: refused, or no row reached. Nobody may run the definer, and the reader writes nothing.
+- An order's hold names an item, a bin and a quantity, never a product, so it stops no claim. A product in a quarantine bin counts as ours and free.
 
-**The 15 days:** at 14 days the claim is *With* its vendor, at 15 *Ask … for an answer*, in the row, the band and the steps, for each of four roles; the oldest stands first; the tab is coloured for the Inventory Manager and not for a Store Manager, General Manager or Accounts, who record no answer.
+#### The search
+- Every customer's and vendor's name of the database, and `%`, `_`, `\` and quotes, over the six lists, as thirteen roles and agents, in company 1, 2 and both, on both pools: over 6,000 searches found exactly the rows that show the text to the same person. A Store Manager finds a return by the name its row shows them, and no claim by a name.
+- An empty text and one over 80 signs are refused by the read (the page cuts it first); one letter finds nothing; 80 signs, Hindi and an emoji find nothing, with no error. A NUL sign in the address shows *did not load* with its number, as on the finder of `main`.
+- **At 20,000 returns, customers and claims, 25 runs each, both pools, p95:** finished returns 75 ms at most, finished claims 133 ms, leftovers 128 ms (few lots), the definer alone 60 ms with every row found. No live count ran on that database.
 
-**In the browser, so far** (the built app on a copy, Inventory Manager, Store Manager, General Manager, Accounts, network cut by hand): 2, 3, 4, 7, 8, 9, 10, 11 and 15 hold, each by the way it was found. A person with two roles in two companies saves in the company they may, from *All companies* too; the same presses with the ids of the other company's records are refused (six saves, over all companies and with one chosen) and change nothing there.
+#### Two roles in two companies
+Every pair of seven roles in three views, before and during a count of a hub in both companies, on both pools (147 readers): counted leftovers are hidden from whoever counts in that company and from nobody else, but for one who counts in one and corrects stock in the next, who is blind in both under *All companies* (vs-stock's rule, stricter than needed). Nobody reads less than before 0484.
 
-- **Medium, confirmed: the lock of finding 1 is held by no test.** Without `for share` in `app.warranty_product_came()` all 31 cases of the two files stay green, and a product written off in the same moment ends the claim (3 of 3 on two connections). The case *in the same moment* accepts either order, so it never sees one wait for the other. A case that holds the write-off open and asks that the claim is refused would.
-- **Low, confirmed: the amount of a credit note reads "1,5" as ₹15,** closes the claim and nobody who typed it can see the amount afterwards. The other five boxes of the slice refuse "1,5" and "1,2" with a sentence. `moneyFromTyped()` is `main`'s and serves eight forms; a comma with fewer than two digits after it could be asked about.
+#### The 15 days
+14 days say nothing and 15 do, in the row, the band and the page's label, for all four roles; the longest wait stands first; the tab is coloured for the Inventory Manager alone, who records the answer. A claim sent at 23:59 turns at the midnight of its 15th day in India, one sent a minute later a day after. The row and the tab's number agree at 17,440 moments around midnight.
+
+#### The number boxes
+Record a return, log leftovers, decide an item, write a leftover off, use a leftover: "1,5" and "1,2" are refused with a sentence and nothing is written. The credit note's amount is the one box left (C).
+
+#### Rules taken out, one at a time
+35 breaks (two of them of a pair), each undone, on a copy of the database: **23 seen by a test, 12 not.** Of the 12, A and E matter. The other ten are second guards of one rule, or no guard at all: *in stock*, the bin's kind and the open pick cover each other (a picked product is not in stock), the three company conditions of 0483 stand twice each, a trigger's function cannot be called, and `readAsHeld()` narrows a principal that is narrow already. Seen: the unique index, the draft return, the held lot, the receipt's trigger, both rules of who may search, both forms of the old policy (nine cases each), `signedInIn()` in the changes and in the reads, the 15 days in three ways, the two lines, the wildcard.
+
+#### The five migrations
+- **0480** makes the product that ended a claim unique, so one product ends one claim.
+- **0481** asks, under the product's lock and at the write itself, that it came from the claim's vendor after it was sent and is ours and free, and keeps its receipt from being taken back afterwards.
+- **0482** takes away two indexes no read uses.
+- **0483** tells a person who may read the rows which returns and leftovers came from a customer of that name, ids only.
+- **0484** hides counted leftovers company by company from whoever counts there.
+
+#### My scores
+| | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
+|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 9 | 10 | 9 | 9 |
+| 2 The one layout | 10 | 10 | 9 | 10 | 10 | 10 |
+| 3 Actions | 9 | 10 | 9 | 9 | 10 | 9 |
+| 4 Way in, way back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 9 | 9 | 9 | 9 | 9 | 9 |
+| 6 Accessibility | 9 | 10 | 9 | 9 | 10 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journey, pictures | 9 | 9 | 9 | 9 | 9 | 8 |
+| 9 Beside the drawing | 10 | 9 | 9 | 10 | 9 | 9 |
+| 10 Critique | 9 | 9 | 9 | 8 | 9 | 8 |
+
+They are seat 10's but in five places:
+- **One return, 3:** *Back on the shelf*, the whole quantity and the usual bin stand chosen, as drawn, so one hurried press puts a broken pump up for sale.
+- **One claim, 3 and 10:** C, on the step that cannot be taken back. **8:** A.
+- **Warranty claims, 10:** D.
+- **Start a claim, 5, stays at 9:** the list inside itself ends flush after six products, so it does not look as if it slides.
+
+#### Ran, and not run
+- **Ran:** the build; the slice's tests on real Postgres (eight domain files 132, the two db files 455, two web files 9), before the breaks and, for domain, after them. Two cases were red before any break, both from my copies: one reads "cost" in the name of a journey's own item, one asks for a right that a copied database does not carry over. `returns.spec` and `warranty.spec`, retries off, axe in them, on a new copy each: 34 of 34 on a phone, 34 of 34 on a computer in light. 18 pages as an Inventory Manager and seven as a Store Manager at 1280, 400 and 320 px, in light and dark, and at doubled text: axe clean, nothing over the edge. Every answer of ten pages as four roles: no amount for the Store Manager or the General Manager, no name of the other company.
+- **Not run:** the journeys in dark, the older specs, the full security suite (the builder's run stands), typecheck and lint, Lighthouse, pictures against the baselines, a real phone, the lists' speed during a live count.
