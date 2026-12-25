@@ -20,10 +20,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, type ExecuteOptions } from '../../src/command/execute';
 import { commands } from '../../src/command/registry';
 import { runCommand } from '../../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { memoryKeyValue } from '../../src/ports/key-value';
 import {
   J2_LOAN_INPUTS,
   PEOPLE_ONLY_INPUTS,
@@ -39,6 +40,9 @@ import { scanCommandWrites } from './command-writes';
  * Every command of the registry is sent, on real Postgres, from a form opened for company 1 while
  * company 2 is in view; and every place where a command takes its company from the request, and not
  * from its form or its record, is found in the source and stands here with what keeps it right.
+ *
+ * And whose name a write goes under when another person signed in after its page was drawn: the
+ * sign-in is a cookie of the browser too.
  */
 
 const registry: Readonly<Record<string, AnyCommand>> = commands;
@@ -459,6 +463,113 @@ describe('a form opened for company 1, whose page was drawn again with a record 
       if (itself === 'Error: undone') expect(answer).toBe('forbidden:company_changed');
       expect(await filedAs(requestId)).toEqual([expect.stringMatching(/^(denied|failed)$/)]);
     }
+  });
+});
+
+/** A mark for every table that holds a row, so that a write anywhere is seen. */
+const everyTable = () =>
+  asMigrator(async (m) => {
+    const tables = await m<{ name: string }[]>`
+      select format('%I.%I', n.nspname, c.relname) as name
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'r' and n.nspname !~ '^(pg_|information_schema)'
+        and has_table_privilege(c.oid, 'select') and has_schema_privilege(n.oid, 'usage')`;
+    const marks = await Promise.all(
+      tables.map(async ({ name }) => {
+        const [row] = await m.unsafe<{ mark: string | null }[]>(
+          `select md5(string_agg(h, '' order by h)) as mark
+           from (select md5(t::text) as h from ${name} t) rows`,
+        );
+        return [name, row?.mark ?? 'empty'] as const;
+      }),
+    );
+    return Object.fromEntries(marks);
+  });
+
+/** Every command a page of the BOS sends: the reads the trail keeps, and what is of no company too. */
+const FROM_A_PAGE = Object.entries(registry).filter(
+  ([name, command]) =>
+    !permissionsOf(command).some(isPlatformOnlyPermission) && !NO_PAGE.includes(name),
+);
+
+describe('a page drawn for one person, sent while another one is signed in', () => {
+  // The second person signed in in another tab of the same browser and may do all of it. The page
+  // still stands under the name of the first.
+  const drawnFor = newId();
+  const send = (command: AnyCommand, input: unknown, options: ExecuteOptions) =>
+    executeCommand(viewing(1, command), {}, command, input, { openedFor: [1], ...options }).then(
+      () => 'saved',
+      (error: unknown) => answerOf(error),
+    );
+
+  it('writes nothing in any table, whatever it sends', { timeout: 120_000 }, async () => {
+    const before = await everyTable();
+    const read = Object.keys(before).join(' ');
+    for (const table of ['audit_logs', 'idempotency_keys', 'outbox_events', 'tags', 'sessions']) {
+      expect(read).toContain(table);
+    }
+    const events: unknown[] = [];
+    const answers = new Map<string, string[]>();
+    for (const [name, command] of FROM_A_PAGE) {
+      const answer = await send(command, formOf(name, command), {
+        drawnFor,
+        idempotencyKey: newId(),
+        onCommitted: (stored) => {
+          events.push(...stored);
+        },
+      });
+      answers.set(answer, [...(answers.get(answer) ?? []), name]);
+    }
+    expect(Object.fromEntries(answers)).toEqual({
+      'forbidden:person_changed': FROM_A_PAGE.map(([name]) => name),
+    });
+    expect(events).toEqual([]);
+    // Neither the record, nor the key, nor a line of the trail that says the second one tried.
+    expect(await everyTable()).toEqual(before);
+  });
+
+  it('is refused when it does not say whose it is, or names somebody made up', async () => {
+    const before = await everyTable();
+    const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
+    for (const said of [null, '', 'nobody', '00000000-0000-0000-0000-000000000000', newId()]) {
+      expect(await send(commands['crm.tag.create'], input, { drawnFor: said })).toBe(
+        'forbidden:person_changed',
+      );
+    }
+    expect(await everyTable()).toEqual(before);
+  });
+
+  it('leaves the key to the first person, whose press then acts once', async () => {
+    const command = commands['crm.tag.create'];
+    const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
+    const idempotencyKey = newId();
+    const first = viewing(1, command);
+    const second: Principal = { ...first, id: (await createTestUser([])).id };
+    const form = { openedFor: [1], drawnFor: first.id, idempotencyKey };
+    const press = (signedIn: Principal) => executeCommand(signedIn, {}, command, input, form);
+    const holders = () =>
+      asMigrator(async (m) =>
+        (
+          await m<{ principal_id: string }[]>`select principal_id from idempotency_keys
+              where key = ${idempotencyKey}`
+        ).map((row) => row.principal_id),
+      );
+    await expect(press(second)).rejects.toMatchObject({ details: { reason: 'person_changed' } });
+    expect(await holders()).toEqual([]);
+    const saved = await press(first);
+    expect(await press(first)).toEqual(saved);
+    expect(await holders()).toEqual([first.id]);
+  });
+
+  it('is not answered from what the second person did under the same key', async () => {
+    const command = commands['crm.tag.create'];
+    const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
+    const front = { idempotencyFront: memoryKeyValue(), idempotencyKey: newId() };
+    const own = viewing(1, command).id;
+    // What no page sends says nothing, and is not asked.
+    expect(await send(command, input, front)).toBe('saved');
+    expect(await send(command, input, { ...front, drawnFor: own })).toBe('saved');
+    expect(await send(command, input, { ...front, drawnFor })).toBe('forbidden:person_changed');
   });
 });
 

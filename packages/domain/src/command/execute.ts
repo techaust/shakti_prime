@@ -48,6 +48,12 @@ export interface ExecuteOptions extends Omit<RunOptions, 'context' | 'audit' | '
    * (`companyChanged()`), never a right.
    */
   openedFor?: readonly number[];
+  /**
+   * The person the page was drawn for, as the browser sent it; null when a page did not say. Only
+   * compared with the caller (`assertDrawnFor()`), never taken as them. Left out by what is no page
+   * of the BOS: a worker, a webhook, the field app, the voice worker, the Tally connector.
+   */
+  drawnFor?: string | null;
 }
 
 export interface QueryOptions {
@@ -112,6 +118,22 @@ export async function executeCommand<I extends z.ZodType, O extends z.ZodType>(
 }
 
 /**
+ * The sign-in is a cookie every tab of the browser shares, so a page drawn for one person can send
+ * when another has signed in since (docs/07-security.md §3.1). It is refused before anything of the
+ * caller's is read or written: no key is claimed in their name, and the trail is not told that they
+ * tried something, since they never did. The call's own log line keeps the refusal.
+ */
+export function assertDrawnFor(
+  principal: Pick<Principal, 'id'>,
+  drawnFor: string | null | undefined,
+): void {
+  if (drawnFor === undefined || drawnFor === principal.id) return;
+  throw new DomainError('forbidden', 'the page was drawn for another person', {
+    reason: 'person_changed',
+  });
+}
+
+/**
  * The company in view is a cookie every tab of the browser shares, so a form opened for one company
  * can be sent when another is in view (docs/07-security.md §3.1). Answers the refusal that says so:
  * for a write that names a company the form was not opened for, before it runs, and in place of the
@@ -173,8 +195,11 @@ async function runInContext<I extends z.ZodType, O extends z.ZodType>(
     onCommitted,
     idempotencyFront,
     openedFor,
+    drawnFor,
     ...runOptions
   } = options;
+  // Outside what records a refusal below: this one is nobody's act.
+  assertDrawnFor(principal, drawnFor);
   const key = runOptions.idempotencyKey;
   const front =
     idempotencyFront !== undefined && key !== undefined

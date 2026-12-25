@@ -33,9 +33,19 @@ export type IdempotencyKey = z.infer<typeof IdempotencyKeySchema>;
 export const OpenedForSchema = z.array(EntityIdSchema).min(1).max(100);
 export type OpenedFor = z.infer<typeof OpenedForSchema>;
 
-/** What a form sends beside its input: its key, and the companies it was opened for. */
+/**
+ * What a page of the BOS sends beside an input: the form's key where a repeat may act once, the
+ * companies the page was opened for, and the person it was drawn for. The person is only compared
+ * with the one the session names, as the companies are with those in view, and is never taken as
+ * who is acting: a page that leaves it out or names somebody else is refused before anything runs
+ * (docs/07-security.md §3.1). It is any text here, so that every wrong one meets that refusal.
+ */
 export const SentWithSchema = z
-  .object({ key: IdempotencyKeySchema, openedFor: OpenedForSchema })
+  .object({
+    key: IdempotencyKeySchema.optional(),
+    openedFor: OpenedForSchema,
+    person: z.string().max(100).optional(),
+  })
   .strict();
 export type SentWith = z.infer<typeof SentWithSchema>;
 
