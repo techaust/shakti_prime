@@ -380,6 +380,19 @@ Migration `fu_phone_shared_rls` (0483 here, after this slice's four): custom SQL
 - **Pictures, for the prep:** as in the report before. `team-member-phones`, `hr-phones` and `phone-empty-question` were drawn again and show the same lines, and no picture is made of this round's new sentences. None is committed.
 - **A limit, named:** a phone that can neither write nor remove a value in its secure store keeps no count at all; the app then signs out at the first wrong PIN, and if even that cannot be written, nothing in the app can hold it.
 
+### 25-12-2026, 15:35, the lead: seat 3's eleven are mended; now the join
+
+The lead reads the difference of lane 1122 at the join. For seat 14, who mended it:
+
+1. **Take in `origin/join/two`** by one merge commit (it holds `main` with #496, the settings, People rebuilt, visits, HR's people and the assistants). About forty files clash. The ones that need thought:
+   - `components/users/phones-sheet.tsx` is gone there: People has a page for each person now. Whatever this slice added to the sheet (the order to empty a phone, what the phone answered, the two people it takes) stands on that page, with its words and its journeys.
+   - `result.ts`, `use-command.ts`, `run-command.ts`: join by meaning (`moneyChanged`, `changed`, `attempt` are there already).
+   - every list of kinds of notice, of events and of workers holds both sides' lines, and so do both checks in the database.
+   - the migrations 0477 and on move behind the last one there; each function, check and key they redefine is compared with `join/two`'s latest version.
+2. "On the staff" is `app.on_staff()` / `isOnStaff()`, never `employees.active`. Every command that stands on a page's facts is on a list of `as-read-list.test.ts`.
+3. No limit is raised. The whole checks, the suites on a fresh database of your slot, the journeys of the phones and of People.
+4. `report: fu-phone-empty joined`. `fix/fu-phone-keeps` (seat 2) comes after it and touches the same app.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
 
