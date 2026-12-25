@@ -308,6 +308,9 @@ const addDefinerRecords = () =>
       select ${ADDED.leave}, 1, ${PHASE5_RECORDS.unmanagedEmployee}, r.leave_type_id, '2098-02-04', '2098-02-04', 1,
              'approved', ${PHASE5_RECORDS.owner}, ${PHASE5_RECORDS.owner}, now()
         from leave_requests r where r.employee_id = ${PHASE5_RECORDS.unmanagedEmployee} limit 1`;
+    // The fixture's owner, who is on its staff, as a General Manager: somebody who may decide.
+    await m`update user_entity_roles set role_id = (select id from roles where key = 'general_manager')
+             where user_id = ${PHASE5_RECORDS.owner} and entity_id = 1`;
     // A new key waiting beside the connector's current one, so retiring the current is a change.
     await m`update tally_connectors set next_key_sealed = '{"v": 2}'::jsonb, next_key_hint = 'mx02'
              where id = ${connector}`;
@@ -1347,8 +1350,6 @@ const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
 const NO_ANSWER: Readonly<Record<string, string>> = {
   'app.leave_sole_approver(uuid)':
     'answers false while anybody else in the company may approve, as the fixture’s people may; its yes is proved in packages/domain (leave-withdrawal.test.ts)',
-  'app.managers_who_decide(smallint)':
-    'answers nobody where nobody on the staff may decide, as on the fixture’s; its yes is proved in booked-and-away.test.ts',
   'app.tally_require_admin()':
     'returns void: the check the connector’s and releases’ definers make before their own work',
   'app.tally_require_connector(smallint,text)':
