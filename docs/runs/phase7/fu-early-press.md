@@ -5,9 +5,9 @@
 | Branch | `fix/fu-early-press` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, Opus 5.6 at high, from 24-12-2026 |
-| State | built; `main` at 63a819c69 taken in |
-| Next step | the lead's review, then the merge before the areas |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6, Opus 5.6 at high, from 24-12-2026 |
+| State | built, and the fix round done; `main` at 63a819c69 taken in |
+| Next step | seat 20 looks again, then the prep takes `main` in |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -177,6 +177,60 @@ A press held for somebody must never do what they no longer want, nor save what 
 - "On `main` too": a dialog of Knowledge, the playbook and Lenders gives the focus back to the button that opened it: here, three lines. The password changed twice early: the second is answered as done and nobody is sent away with an error.
 
 `report: fu-early-press fixes`; seat 20 looks again.
+
+### 25-12-2026, the fix round: seat 4 (lane 1008), then seat 6 (lane 1084), Opus 5.6 at high
+
+Seat 4 built the round in eight commits and stopped at its limit without a report. Seat 6 read its diff against the ruling, ran it, mended what did not hold and proved each test by taking its mend out again. No finding was missing. Partly there: L5 (its journey could not fail), L7 (one of its two cases), the phone number of H1 (its journey failed on two of three projects, since two people cannot have one number).
+
+| Finding | How it stands | Its test, and what it said with the mend taken out |
+|---|---|---|
+| **H1** | Typing is heard on the way down. At the press every box is noted as the person sees it; when the press is made they are read again, and a difference ends it: "The form changed while the page was loading, so nothing was sent. Look it over, then press the button again." | Journeys, the scripts in two parts (`holdScriptsInParts`: shell, then page): *saves the phone number typed as the page takes over*; *counts as it then stands: a village emptied, a choice set back*; *by the page itself stops the press*. @@H1@@ |
+| **H2** | A link, Cancel, any button but a form's own, Back, another address, a page that goes, Escape and *Do not send* all end it, with "Nothing was sent. Press the button again when you are ready." The waiting sentence says "Press Escape to stop."; where there is only a finger it leaves that out and has the button *Do not send* | Journeys: Cancel, the menu, another address, Back, Escape, *Do not send*, the next page slow and this one getting ready meanwhile; no customer. With nothing ending it: seven of seven fail |
+| **M1** | Each held press has its own time; one clock looks at all of them | Journey on a page with the staff page's own script and two forms. Fails with the clock stopped by any submit |
+| **M2** | "Check your signal and try again. If that does not help, refresh the page." | The journey with no signal reads it whole, and fails without it |
+| **M3** | `form-rules.test.ts` reads `.ts` too and names each way the reviewer put in: `next/form`, `createElement` in either kind of file, a spread, a tag in a variable, `submit()`, HTML in a string, `<input type="submit">`, `asChild`, an `id` that no button names; among dialogs `dynamic` or `lazy` under another name, inside an object, or closed by a word of its own | 35 forms and 7 dialogs, each a case. `next/form` was also put in a file of its own, and named |
+| **L1** | A form is read past its boxes' names (`Element.prototype`) | Journey in Chromium, a form with twelve such boxes. Fails when the form is asked by its own names |
+| **L2** | The time is noted at the press and compared by the clock on the wall | Journey: no timer runs, an hour goes by, the scripts come; nothing sent. Fails without the look |
+| **L3** | For `feat/vs-leads`, below | |
+| **L4** | The sentence stands under the form, in room the page makes for it, and the last one goes at the next typing | Journeys on four pages at three widths and with letters twice the size: it covers no box, button or link, and axe finds nothing. Fails without the room, and with a sentence that stays |
+| **L5** | One question at a time | A unit test, and the journey on a vault's page, whose two questions know nothing of each other. Seat 4's stood on the playbook, which has only one question at a time, and passed with the mend out. @@L5@@ |
+| **L6** | Both sentences corrected | read |
+| **L7** | Cases for each of a set of choices, with and without a press, and for the words while another press waits | Both fail with their line out. Without a press the first had no case |
+| **Focus** | `asked()` gives it back to what opened the dialog, for every dialog, so Knowledge, the playbook and Lenders have it without a line of their own; Lenders is `asked()` now and off the list | Journeys on the three, closed by Escape and by Cancel, fetched and already here. Fail without it |
+| **Password** | The form is held like any other and goes once, by the page's own code: the message, and the person stays signed in | Journey, two presses, one post, then *Home*. Fails when a post is let go |
+
+**Mended by seat 6 in the script,** each with a unit test that fails without it:
+- **A box the browser filled in by itself** (a password manager, a page brought back) told nobody, so the page saved it as empty while it showed it. What the boxes hold at the press now counts as typed. Also a journey on Walk-in.
+- **A value the page only tidies** (spaces, capitals) no longer stops the press. No form does so today; `main`'s PIN code box cuts its spaces.
+- **A button the page itself had dimmed** stays dimmed after a press that was dropped.
+- **When React draws the whole page anew** the sentence comes back; it stood on the thrown-away page before.
+
+**What was looked at besides**
+- **Colours changed while a press waits:** pressing the menu ends the press, and says so; the sentence stands in the new colours. A journey. There is one language, so no change of it. The person's menu does not open before the page's part has come, with or without a held press: the shell's own way, not touched.
+- **Escape in a search box** empties the box, ends the press and keeps its sentence. **Escape with nothing waiting** goes to the menu or dialog as before.
+- **The policy:** the script is one text with the request's nonce, however the script files come. No style is written into the HTML.
+- **The page's weight:** no limit raised, 139 pages within; the nearest is Calling, 198.6 of 199 kB. Lighthouse was not run.
+
+**For `feat/vs-leads`, to stand at the end of `docs/runs/phase7/vs-leads.md`** (the branch is not this lane's to push to; it is not there yet):
+
+> **From `fix/fu-early-press` (its finding L3), at the merge.** On Calling and Converting, Enter in the search before the page is ready was held and never sent on, since the old search has no button. `lead-search.tsx` has a submit `Button` of the kit, which mends it: take the line `components/calling/calling-parts.tsx` out of `NO_BUTTON` in `apps/web/src/form-rules.test.ts`. That test will also name:
+> - four forms with `{...guard.boxes}` spread on them (`leads/new-lead-form`, `leads/qualification-card`, `leads/walk-in-form`, `sizing/sizing-panel`): write `onFocus={guard.boxes.onFocus} onInput={guard.boxes.onInput}` instead;
+> - `method="post"` on New lead and Walk-in: take it out, with `useTypedEarly`, which the page's script now does;
+> - three dialogs, `calling/exit-checks`, `calling/outcomes` and `leads/lead-actions`: `asked()` in place of `dynamic()`; and take `calling/calling-screen` and `converting/lead-workspace` off `STILL_DYNAMIC` once theirs are.
+
+**For the prep: `main` was not taken in** (not ordered). `git merge-tree` with it as of 25-12-2026, 00:45 UTC names five files; both sides stay in each:
+
+| File | How |
+|---|---|
+| `en.json` | in `common`: keep `questionComing` and this branch's longer `questionNotOpened`, and `main`'s `changed` after them |
+| `form-page.tsx` | this branch's fragment with `FormReady`, and `main`'s `note` in `form={{ … }}` |
+| `docs/08-design-system.md` | two rows of one table: keep both |
+| `question.tsx` | the imports: `useEffect`, `ReactElement`, `ReactNode`, `AskedComing`, `useAskedPart` and `main`'s type `ChangedFactsProps`; without `LoaderCircle`, `useState` and `ComponentType`, which `asked.tsx` took over |
+| `styles.css` | two blocks at one place: keep both, each closed by its own brace |
+
+The source test, run over that merge: 46 of 46, so `main`'s newer forms and dialogs break no rule. The one new `dynamic()` is `design/asking-preview.tsx`, a gallery and no dialog.
+
+**Pictures to make:** none of this round's own. The two sentences change no page at rest; only a dialog that did not open shows the longer message, in no picture.
 
 ## Review
 
