@@ -740,6 +740,16 @@ Each through the lock. The code is that of `775be0597`; only this file changed a
 
 ### Review of fu-as-read-a (seat 17, lane 1081)
 
-25-12-2026, Opus 5.6 at high. **Draft: the trials run.**
+25-12-2026, Opus 5.6 at high. The code read is that of `775be0597`. **Draft: the faults put in and the last trials still run.**
 
-The full `pnpm test:security`, run here first and alone on a new empty database (GitHub has no run of this branch), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84 with 3 skipped.
+#### Findings so far
+No critical and no high one.
+
+| # | Severity | Where | What, and when it goes wrong | Mend |
+|---|---|---|---|---|
+| 1 | Medium, confirmed | `procurement/vendor-links.ts`, `setItemVendor` | Making a vendor an item's preferred one takes the mark from another vendor, and `seen` holds the pair alone. A colleague makes vendor B preferred while this person's form of vendor A is open: the press passes and B's mark is gone without a word, which is the case the command's own comment names | one more fact in `ItemVendorAsRead`, the vendor that has the mark now, and the same on Buying's form |
+| 2 | Low, confirmed | `tax/set-tax-rate.ts`, `set-composite-rule.ts` | A colleague's rate that starts later than the day typed leaves `now` empty: the answer says that no rate applies, by nobody, while one does; the agreed press then ends in `tax_rate_overlap`. No wrong rate is written | `now` from `cut` of `planPeriod()`, at the join with `feat/vs-settings` |
+| 3 | Low, confirmed | `procurement/vendors.ts`, `updateVendor` | The vendor's old note and address in `seen` stay in the trail of a press that passes; AGENTS §5 step 6 keeps people's own words out, as the return's reason is | `auditInput` without `seen`, one line |
+
+#### Run
+The full `pnpm test:security`, here first and alone on a new empty database (GitHub has no run of this branch), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84 with 3 skipped.
