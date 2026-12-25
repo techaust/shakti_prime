@@ -6571,10 +6571,17 @@
         "vendorPart": "The rest may be vendors who came onto your list in the meantime. Look at them before you add them."
       }
     },
+    "changed": {
+      "column": "From “{column}”",
+      "every": "“{name}” where the file does not say",
+      "chosen": "One choice for every row",
+      "nothing": "Not in the file"
+    },
     "addQuestion": {
       "title": "{kind, select, leads {{count, plural, one {Add {shown} lead?} other {Add {shown} leads?}}} accounts {{count, plural, one {Add {shown} customer?} other {Add {shown} customers?}}} vendors {{count, plural, one {Add {shown} vendor?} other {Add {shown} vendors?}}} items {{count, plural, one {Add {shown} item?} other {Add {shown} items?}}} opening_stock {{count, plural, one {Add {shown} stock row?} other {Add {shown} stock rows?}}} installed_base {{count, plural, one {Add {shown} product?} other {Add {shown} products?}}} pin_codes {{count, plural, one {Add {shown} post office?} other {Add {shown} post offices?}}} other {{count, plural, one {Add {shown} row?} other {Add {shown} rows?}}}}",
       "detail": "{left, plural, =0 {Every row of the file is added.} one {{leftShown} other row stays out, because it needs correcting or is repeated.} other {{leftShown} other rows stay out, because they need correcting or are repeated.}}",
       "suggested": "{count, plural, one {{shown} of the {all} may already be on your list, and is added all the same.} other {{shown} of the {all} may already be on your list, and are added all the same.}}",
+      "ready": "Rows ready to add",
       "opening": "Opening stock is added once for a company, so the rows that stay out can’t be added from a file later.",
       "keep": "Not yet"
     },
@@ -10945,6 +10952,7 @@
         "supplier": "Supplier of goods",
         "contractor": "Contractor for labour or installation"
       },
+      "stateCode": "GST state code",
       "kindHelper": "The charges go in a project’s costs.",
       "namesakes": "{count, plural, one {A vendor of this name is already on the list. Check that it is not the same one before adding.} other {Vendors of this name are already on the list. Check that none is the same one before adding.}}",
       "addAnyway": "Add anyway",
@@ -10966,6 +10974,7 @@
     },
     "peopleForm": {
       "title": "People at {name}",
+      "people": "People",
       "intro": "The first person is the one the lists offer to call.",
       "none": "Nobody is written down yet.",
       "person": "Person {number}",
@@ -10988,6 +10997,10 @@
       "code": "Vendor's item code",
       "codeHelper": "As it stands on the vendor’s own price list.",
       "preferred": "Buy this item here first",
+      "supplies": "On this vendor’s list",
+      "first": "First choice of vendor",
+      "firstIs": "{vendor} is the first choice for it now. Tick this to buy it here first instead.",
+      "firstNobody": "No vendor is the first choice for it yet.",
       "submit": "Save item",
       "saved": "{item} was added to {name}."
     },
@@ -11271,7 +11284,8 @@
     },
     "vendorPage": {
       "added": "{item} was added to the list.",
-      "takenOff": "{item} was taken off the list."
+      "takenOff": "{item} was taken off the list.",
+      "changed": "{item} changed while it was open on your screen"
     },
     "itemSearch": {
       "item": "Item",

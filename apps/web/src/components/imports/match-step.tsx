@@ -1,7 +1,14 @@
 'use client';
 
-import type { ImportField, ImportTemplateDto, LeadSourceDto } from '@shakti/contracts';
+import type {
+  ImportField,
+  ImportMapping,
+  ImportMappingAsRead,
+  ImportTemplateDto,
+  LeadSourceDto,
+} from '@shakti/contracts';
 import { Button, Field, Input, Select } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { CheckField } from '@shakti/ui/checkbox';
 import { NotYoursIcon } from '@shakti/ui/icons';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
@@ -19,6 +26,7 @@ import {
   draftForFile,
   fieldOfColumn,
   fittingTemplate,
+  followedDraft,
   IMPORT_FIELDS_BY_KIND,
   initialDraft,
   isDefaultable,
@@ -29,8 +37,8 @@ import {
   type DefaultableField,
   type MappingDraft,
 } from '../../screens/import-wizard';
-import { ACCOUNT_TYPES, CUSTOMER_LANGUAGES, SITE_TYPES } from '../../screens/lead-form';
 import { FailureMessage } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -38,11 +46,7 @@ import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { useSentBack } from './sent-back';
 import { JobMore } from './job-more';
-
-export interface PipelineChoice {
-  key: string;
-  name: string;
-}
+import { useMappingFacts, useRowChoices, type PipelineChoice } from './mapping-facts';
 
 const FORM = 'import-match-form';
 /** The shortest name a way of matching is saved under, as `imports.job.map` takes it. */
@@ -60,7 +64,8 @@ interface FileColumn {
  * goes nowhere is seen, and one with identity numbers says why it stays out. The columns are
  * matched before anyone looks: as an earlier file of the same shape was, or by their headings.
  * Matching and checking the rows are two commands, run one after the other, each with its own
- * idempotency key for this rendered form.
+ * idempotency key for this rendered form. The first sends the matching this form was shown: one a
+ * colleague saved meanwhile is told, and the columns not touched here follow it.
  */
 export function MatchStep({
   job,
@@ -80,20 +85,27 @@ export function MatchStep({
   const t = useTranslations('imports.map');
   const imports = useTranslations('imports');
   const fields = useTranslations('imports.fields');
-  const leads = useTranslations('leads');
   const line = useJobLine();
   const router = useRouter();
   const map = useCommand(mapImportJob);
   const preview = useCommand(previewImportJob);
   const { refresh, pending: reading } = useReadAgain();
   const { note } = useSentBack();
-  const [start] = useState(() => {
+  const [start, setStart] = useState(() => {
     const fitting = job.mapping === null ? fittingTemplate(templates, job.columns) : undefined;
     return {
       template: job.mapping === null ? fitting?.id : (job.templateId ?? undefined),
       draft: fitting === undefined ? initialDraft(job) : draftForFile(fitting.mapping, job.columns),
     };
   });
+  // The matching the import had as it was shown here, or as this form saved it.
+  const [read, setRead] = useState<ImportMappingAsRead>({ mapping: job.mapping });
+  const { seen, changed, otherFailure } = useAsRead(read, map.failure, {
+    mapping: { label: t('caption'), show: () => null },
+  });
+  const [moved, setMoved] = useState<{ was: ImportMapping | null; now: ImportMapping | null }>();
+  const mappingFacts = useMappingFacts({ pipelines, sources });
+  const choicesOf = useRowChoices({ pipelines, sources });
   const [draft, setDraft] = useState<MappingDraft>(start.draft);
   const [templateId, setTemplateId] = useState(start.template ?? '');
   const [again, setAgain] = useState(false);
@@ -158,30 +170,31 @@ export function MatchStep({
       saveAs: again && !asBefore ? name : '',
       kind,
     });
-    map.run(input, () => {
-      preview.run({ entityId: job.entityId, jobId: job.id }, () => {
-        setSent(true);
-        note(false);
-        // The address without `?step=columns` shows the step the import now waits at.
-        router.replace(jobHref(job));
-        refresh();
-      });
-    });
-  }
-
-  function choicesOf(field: DefaultableField): { value: string; label: string }[] {
-    switch (field) {
-      case 'pipelineKey':
-        return pipelines.map((p) => ({ value: p.key, label: p.name }));
-      case 'accountType':
-        return ACCOUNT_TYPES.map((v) => ({ value: v, label: leads(`accountType.${v}`) }));
-      case 'preferredLanguage':
-        return CUSTOMER_LANGUAGES.map((v) => ({ value: v, label: leads(`language.${v}`) }));
-      case 'siteType':
-        return SITE_TYPES.map((v) => ({ value: v, label: leads(`siteType.${v}`) }));
-      case 'sourceCode':
-        return sources.map((s) => ({ value: s.code, label: s.name }));
-    }
+    map.run(
+      { ...input, seen },
+      ({ mapping }) => {
+        // Should checking the rows fail, the next press is of the matching saved just now.
+        setRead({ mapping });
+        setStart((now) => ({ ...now, draft }));
+        preview.run({ entityId: job.entityId, jobId: job.id }, () => {
+          setSent(true);
+          note(false);
+          // The address without `?step=columns` shows the step the import now waits at.
+          router.replace(jobHref(job));
+          refresh();
+        });
+      },
+      {
+        onFailed: ({ asRead }) => {
+          if (asRead === undefined) return;
+          const { mapping } = asRead.now as ImportMappingAsRead;
+          setMoved({ was: seen.mapping, now: mapping });
+          if (mapping === null) return;
+          setDraft((mine) => followedDraft(mine, start.draft, mapping, job.columns));
+          setStart((now) => ({ ...now, draft: draftForFile(mapping, job.columns) }));
+        },
+      },
+    );
   }
 
   const columns: PlainTableColumn<FileColumn>[] = [
@@ -378,7 +391,12 @@ export function MatchStep({
             ) : null}
           </div>
         )}
-        <FailureMessage failure={map.failure ?? preview.failure} />
+        {changed === undefined || moved === undefined ? null : (
+          <ChangedFacts {...changed} facts={mappingFacts(moved.was, moved.now)} />
+        )}
+        <FailureMessage
+          failure={otherFailure ?? (changed === undefined ? preview.failure : undefined)}
+        />
       </form>
       <PrivacyNotes job={job} columnsShown />
       {guard.question}

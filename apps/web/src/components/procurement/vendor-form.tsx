@@ -1,7 +1,13 @@
 'use client';
 
-import type { VendorDto, VendorNamesakeDto, VendorsNamedDto } from '@shakti/contracts';
-import { Field, Input } from '@shakti/ui';
+import type {
+  VendorAsRead,
+  VendorDto,
+  VendorNamesakeDto,
+  VendorsNamedDto,
+} from '@shakti/contracts';
+import { Field } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -10,8 +16,10 @@ import { createVendor, findVendorsNamed, updateVendor } from '../../actions/proc
 import { VENDOR_KINDS } from '../../screens/contract-values';
 import { vendorHref } from '../../screens/buying-links';
 import { lookUpFirst, namesakeWords } from '../../screens/vendor-namesakes';
+import { FollowingInput } from '../catalogue/following';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useCommand, useQuery } from '../screens/use-command';
 import { FormDialog, type OpenedForm } from './form-dialog';
 
@@ -33,17 +41,55 @@ function daysOf(typed: string): number | undefined {
   return /^\d{1,3}$/.test(value) ? Number(value) : Number.NaN;
 }
 
+/** The fields of a vendor that its form saves; those of a new one, before anything is written. */
+function vendorAsRead(vendor: VendorDto | undefined): VendorAsRead {
+  return {
+    name: vendor?.name ?? '',
+    gstin: vendor?.gstin ?? null,
+    stateCode: vendor?.stateCode ?? null,
+    pan: vendor?.pan ?? null,
+    address: vendor?.address ?? {},
+    paymentTermsDays: vendor?.paymentTermsDays ?? null,
+    leadTimeDays: vendor?.leadTimeDays ?? null,
+    kind: vendor?.kind ?? 'supplier',
+    notes: vendor?.notes ?? null,
+  };
+}
+
+/** How the form names each field of a vendor, and says its value. */
+function useVendorFacts(): AsReadWords<VendorAsRead> {
+  const t = useTranslations('procurement.vendorForm');
+  const notSet = useTranslations('common')('notSet');
+  const asIs = (value: string | number | null) => value;
+  return {
+    name: { label: t('name'), show: asIs },
+    gstin: { label: t('gstin'), show: asIs },
+    stateCode: { label: t('stateCode'), show: asIs },
+    pan: { label: t('pan'), show: asIs },
+    address: {
+      label: t('addressHeading'),
+      show: ({ line1, line2, city, pin }) =>
+        [line1, line2, city, pin].filter(Boolean).join(', ') || notSet,
+    },
+    paymentTermsDays: { label: t('paymentTerms'), show: asIs },
+    leadTimeDays: { label: t('leadTime'), show: asIs },
+    kind: { label: t('kind'), show: (kind) => t(`kinds.${kind}`) },
+    notes: { label: t('notes'), show: asIs },
+  };
+}
+
 /**
  * Adds a vendor of the group, or edits one: its name, GSTIN (which gives the state and the PAN),
  * the PAN of a supplier without GST registration, its address, payment terms and delivery time. A
  * new vendor with no GSTIN is first looked up by name: vendors of that name already on the list are
- * shown, and the person adds it anyway or goes back.
+ * shown, and the person adds it anyway or goes back. An edit sends the vendor as the form showed it:
+ * what a colleague changed meanwhile is told first, and the boxes nobody wrote in follow it.
  */
 export function VendorFormDialog({
   vendor,
   kind: startsAs = 'supplier',
   onDone,
-  ...opened
+  ...dialog
 }: Omit<OpenedForm, 'onDone'> & {
   vendor?: VendorDto;
   /** What a new vendor starts as. */
@@ -59,8 +105,11 @@ export function VendorFormDialog({
   // The vendors found under a name, until the name or the GSTIN changes. The name is kept with them,
   // so a name typed while the answer was on its way is looked up again before it is added.
   const [namesakes, setNamesakes] = useState<{ name: string; vendors: VendorNamesakeDto[] }>();
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
-  const [kind, setKind] = useState(vendor?.kind ?? startsAs);
+  const [opened] = useState(() => vendorAsRead(vendor));
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, useVendorFacts());
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, FIELDS);
+  const [chosenKind, setKind] = useState<VendorDto['kind']>();
+  const kind = chosenKind ?? (vendor === undefined ? startsAs : seen.kind);
   const [daysWrong, setDaysWrong] = useState<'paymentTermsDays' | 'leadTimeDays' | undefined>();
 
   function lookAgain() {
@@ -109,7 +158,7 @@ export function VendorFormDialog({
       onDone(t(vendor === undefined ? 'created' : 'saved', { name: saved.name }), saved);
     };
     if (vendor !== undefined) {
-      update.run({ vendorId: vendor.id, ...input }, done);
+      update.run({ vendorId: vendor.id, ...input, seen }, done);
       return;
     }
     const name = input.name.trim();
@@ -128,7 +177,7 @@ export function VendorFormDialog({
 
   return (
     <FormDialog
-      {...opened}
+      {...dialog}
       title={vendor === undefined ? t('createTitle') : t('editTitle', { name: vendor.name })}
       intro={t('intro')}
       submitLabel={namesakes === undefined ? t('submit') : t('addAnyway')}
@@ -136,12 +185,12 @@ export function VendorFormDialog({
       onSubmit={submit}
     >
       <Field id="vendor-name" label={t('name')} error={fieldError('name')}>
-        <Input
+        <FollowingInput
           name="name"
           required
           maxLength={160}
           autoComplete="organization"
-          defaultValue={vendor?.name ?? ''}
+          stands={seen.name}
           onChange={lookAgain}
         />
       </Field>
@@ -152,59 +201,59 @@ export function VendorFormDialog({
           helper={t('gstinHelper')}
           error={fieldError('gstin') ?? fieldError('stateCode')}
         >
-          <Input
+          <FollowingInput
             name="gstin"
             maxLength={15}
             autoComplete="off"
             autoCapitalize="characters"
-            defaultValue={vendor?.gstin ?? ''}
+            stands={seen.gstin ?? ''}
             onChange={lookAgain}
           />
         </Field>
         <Field id="vendor-pan" label={t('pan')} helper={t('panHelper')} error={fieldError('pan')}>
-          <Input
+          <FollowingInput
             name="pan"
             maxLength={10}
             autoComplete="off"
             autoCapitalize="characters"
-            defaultValue={vendor?.gstin === null ? (vendor.pan ?? '') : ''}
+            stands={seen.gstin === null ? (seen.pan ?? '') : ''}
           />
         </Field>
       </div>
       <fieldset className="flex flex-col gap-4">
         <legend className="text-h3 mb-2">{t('addressHeading')}</legend>
         <Field id="vendor-line1" label={t('line1')} error={fieldError('address')}>
-          <Input
+          <FollowingInput
             name="line1"
             maxLength={120}
             autoComplete="address-line1"
-            defaultValue={vendor?.address.line1 ?? ''}
+            stands={seen.address.line1 ?? ''}
           />
         </Field>
         <Field id="vendor-line2" label={t('line2')}>
-          <Input
+          <FollowingInput
             name="line2"
             maxLength={120}
             autoComplete="address-line2"
-            defaultValue={vendor?.address.line2 ?? ''}
+            stands={seen.address.line2 ?? ''}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="vendor-city" label={t('city')}>
-            <Input
+            <FollowingInput
               name="city"
               maxLength={80}
               autoComplete="address-level2"
-              defaultValue={vendor?.address.city ?? ''}
+              stands={seen.address.city ?? ''}
             />
           </Field>
           <Field id="vendor-pin" label={t('pin')}>
-            <Input
+            <FollowingInput
               name="pin"
               inputMode="numeric"
               maxLength={6}
               autoComplete="postal-code"
-              defaultValue={vendor?.address.pin ?? ''}
+              stands={seen.address.pin ?? ''}
               className="tabular-nums"
             />
           </Field>
@@ -217,12 +266,12 @@ export function VendorFormDialog({
           helper={t('daysHelper')}
           error={daysWrong === 'paymentTermsDays' ? t('daysWrong') : fieldError('paymentTermsDays')}
         >
-          <Input
+          <FollowingInput
             name="paymentTermsDays"
             inputMode="numeric"
             maxLength={3}
             autoComplete="off"
-            defaultValue={vendor?.paymentTermsDays?.toString() ?? ''}
+            stands={seen.paymentTermsDays?.toString() ?? ''}
             className="tabular-nums"
           />
         </Field>
@@ -232,12 +281,12 @@ export function VendorFormDialog({
           helper={t('daysHelper')}
           error={daysWrong === 'leadTimeDays' ? t('daysWrong') : fieldError('leadTimeDays')}
         >
-          <Input
+          <FollowingInput
             name="leadTimeDays"
             inputMode="numeric"
             maxLength={3}
             autoComplete="off"
-            defaultValue={vendor?.leadTimeDays?.toString() ?? ''}
+            stands={seen.leadTimeDays?.toString() ?? ''}
             className="tabular-nums"
           />
         </Field>
@@ -254,13 +303,14 @@ export function VendorFormDialog({
         }))}
       />
       <Field id="vendor-notes" label={t('notes')} error={fieldError('notes')}>
-        <Input
+        <FollowingInput
           name="notes"
           maxLength={2000}
           autoComplete="off"
-          defaultValue={vendor?.notes ?? ''}
+          stands={seen.notes ?? ''}
         />
       </Field>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <FailureMessage failure={look.failure} />
       {namesakes === undefined ? null : (

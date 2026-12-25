@@ -68,6 +68,8 @@ const draft = (hubId: string) => ({
     id: 'order',
     vendor: { id: 'v', name: 'Rajputana Cables' },
     hubId,
+    hubName: 'South godown',
+    seen: { deliverToWarehouseId: hubId, expectedAt: null, notes: null, lines: [] },
     expectedAt: null,
     notes: null,
     lines: [],

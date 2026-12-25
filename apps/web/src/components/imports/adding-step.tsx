@@ -118,11 +118,27 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
               <Button
                 pending={resume.pending || reading}
                 onClick={() => {
-                  resume.run({ entityId: job.entityId, jobId: job.id }, (next) => {
-                    lastChange.current = { rows: next.committedRows, at: Date.now() };
-                    setStalled(false);
-                    added(next);
-                  });
+                  resume.run(
+                    {
+                      entityId: job.entityId,
+                      jobId: job.id,
+                      seen: {
+                        readyRows: current.validRows - current.committedRows,
+                        mapping: current.mapping,
+                      },
+                    },
+                    (next) => {
+                      lastChange.current = { rows: next.committedRows, at: Date.now() };
+                      setStalled(false);
+                      added(next);
+                    },
+                    {
+                      // It has gone on, or ended, meanwhile: the page says how.
+                      onFailed: ({ asRead }) => {
+                        if (asRead !== undefined) refresh();
+                      },
+                    },
+                  );
                 }}
               >
                 {t('resume')}

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ImportReconciliationDto, ImportRowPage } from '@shakti/contracts';
+import type { ImportCheckAsRead, ImportReconciliationDto, ImportRowPage } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { DownloadIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
@@ -8,18 +8,26 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { commitImportJob, previewImportJob } from '../../actions/imports';
+import { leadFormOptions } from '../../actions/crm';
+import {
+  commitImportJob,
+  getImportJob,
+  getImportReconciliation,
+  previewImportJob,
+} from '../../actions/imports';
 import { formatCount } from '../../screens/format';
 import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded, rowParts, type RowView } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommand, useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { hasCorrections, useCorrectionsDownload } from './download-corrections';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { LookOnly, PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { JobMore } from './job-more';
+import { useMappingFacts, type RowNames } from './mapping-facts';
 import { RowList, RowTabs } from './row-parts';
 import { SentBackBand, useAdded } from './sent-back';
 
@@ -197,6 +205,19 @@ function PartNote({ view, opening }: { view: RowView; opening: boolean }) {
   );
 }
 
+/** What the question says of the rows, read again once a colleague changed them. */
+interface RowsNow {
+  suggested: number;
+  left: number;
+  names: RowNames;
+}
+
+const NO_NAMES: RowNames = { pipelines: [], sources: [] };
+
+/**
+ * Asks before the rows go in, and says which check it is asked about: one a colleague changed after
+ * the question was opened is told, and the next press is of the rows as they are now.
+ */
 function AddQuestion({
   job,
   kind,
@@ -215,41 +236,113 @@ function AddQuestion({
   const { run, pending, failure } = useCommand(commitImportJob);
   const { refresh, pending: reading } = useReadAgain();
   const added = useAdded(job, refresh);
-  const ready = job.validRows - job.committedRows;
+  const [opened] = useState<ImportCheckAsRead>(() => ({
+    readyRows: job.validRows - job.committedRows,
+    mapping: job.mapping,
+  }));
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    readyRows: { label: t('ready'), show: formatCount },
+    mapping: { label: t('ready'), show: () => null },
+  });
+  const [moved, setMoved] = useState<{
+    was: ImportCheckAsRead['mapping'];
+    now: ImportCheckAsRead['mapping'];
+  }>();
+  const again = useQuery<RowsNow>();
+  const [rows, setRows] = useState<Omit<RowsNow, 'names'> | undefined>({
+    suggested,
+    left: job.invalidRows + job.skippedRows,
+  });
+  const [names, setNames] = useState(NO_NAMES);
+  const mappingFacts = useMappingFacts(names);
+  const ref = { entityId: job.entityId, jobId: job.id };
+  const readRows = () => {
+    setRows(undefined);
+    again.load(
+      async () => {
+        const [now, reconciliation, options] = await Promise.all([
+          getImportJob(ref),
+          getImportReconciliation(ref),
+          leadFormOptions(),
+        ]);
+        if (!now.ok) return now;
+        if (!reconciliation.ok) return reconciliation;
+        return {
+          ok: true,
+          data: {
+            suggested: reconciliation.data.suggested,
+            left: now.data.invalidRows + now.data.skippedRows,
+            names: options.ok ? options.data : NO_NAMES,
+          },
+        };
+      },
+      ({ names: found, ...now }) => {
+        setNames(found);
+        setRows(now);
+      },
+    );
+  };
+  const ready = seen.readyRows;
   const count = { kind, count: ready, shown: formatCount(ready) };
-  const left = job.invalidRows + job.skippedRows;
   return (
     <Question
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (open) return;
+        onClose();
+        // The rows behind the question are those of before the change it told.
+        if (changed !== undefined) refresh();
       }}
       title={t('title', count)}
       detail={
         <>
-          {suggested > 0 ? (
+          {rows !== undefined && rows.suggested > 0 ? (
             <span className="mb-2 block">
               {t('suggested', {
-                count: suggested,
-                shown: formatCount(suggested),
+                count: rows.suggested,
+                shown: formatCount(rows.suggested),
                 all: formatCount(ready),
               })}
             </span>
           ) : null}
-          <span className="block">{t('detail', { left, leftShown: formatCount(left) })}</span>
-          {kind === 'opening_stock' && left > 0 ? (
+          {rows === undefined ? null : (
+            <span className="block">
+              {t('detail', { left: rows.left, leftShown: formatCount(rows.left) })}
+            </span>
+          )}
+          {kind === 'opening_stock' && rows?.left !== 0 ? (
             <span className="mt-2 block">{t('opening')}</span>
           ) : null}
         </>
       }
       confirmLabel={check('add', count)}
       keepLabel={t('keep')}
-      pending={pending || reading}
-      error={words(failure)}
+      pending={pending || reading || again.pending}
+      changed={
+        changed === undefined || moved === undefined
+          ? undefined
+          : {
+              ...changed,
+              facts: [
+                ...changed.facts.filter(({ id }) => id !== 'mapping'),
+                ...mappingFacts(moved.was, moved.now),
+              ],
+            }
+      }
+      error={words(otherFailure)}
       failed={common('openFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
-        run({ entityId: job.entityId, jobId: job.id }, added);
+        run({ ...ref, seen }, added, {
+          onFailed: ({ asRead }) => {
+            if (asRead === undefined) return;
+            setMoved({
+              was: seen.mapping,
+              now: (asRead.now as ImportCheckAsRead).mapping,
+            });
+            readRows();
+          },
+        });
       }}
     />
   );

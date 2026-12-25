@@ -420,6 +420,28 @@ function draftOf(mapping: ImportMapping): MappingDraft {
   return { columns: { ...mapping.columns }, defaults };
 }
 
+/**
+ * The draft with a colleague's matching in it, saved while this form was open: what was not changed
+ * here follows it, and what was stays. `before` is the draft as this person was shown it.
+ */
+export function followedDraft(
+  draft: MappingDraft,
+  before: MappingDraft,
+  mapping: ImportMapping,
+  columns: readonly string[],
+): MappingDraft {
+  let next = draftForFile(mapping, columns);
+  for (const column of columns) {
+    const field = fieldOfColumn(draft, column);
+    if (field !== fieldOfColumn(before, column)) next = withField(next, column, field ?? '');
+  }
+  for (const field of DEFAULTABLE_FIELDS) {
+    const value = draft.defaults[field];
+    if (value !== before.defaults[field]) next = withDefault(next, field, value ?? '');
+  }
+  return next;
+}
+
 /** The field a column of the file fills in this draft, if any. */
 export function fieldOfColumn(draft: MappingDraft, column: string): ImportField | undefined {
   return (Object.keys(draft.columns) as ImportField[]).find((f) => draft.columns[f] === column);

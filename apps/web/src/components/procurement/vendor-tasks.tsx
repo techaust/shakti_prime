@@ -60,7 +60,9 @@ const TasksContext = createContext<Tasks>({
  * its people, an item it supplies, a quote and its document, and the questions before a quote is
  * withdrawn or the vendor archived. Each command checks again, and the page is then read anew. An
  * item is taken off without a question, since it can be added again, and one that only a quote names
- * is added so; the page and the keyboard keep their place.
+ * is added so; the page and the keyboard keep their place. Both send the row as the page shows it:
+ * where a colleague changed it meanwhile nothing is done, the place says what is new, and the page
+ * is read again.
  */
 export function VendorTasks({
   vendor,
@@ -85,6 +87,8 @@ export function VendorTasks({
   const [task, setTask] = useState<VendorTask | undefined>();
   const [returnFocusTo, setReturnFocusTo] = useState<{ to: ReturnFocusTo }>({ to: () => [] });
   const link = useCommand(setItemVendor);
+  /** What a colleague changed of a row before it was pressed; null while its words are fetched. */
+  const [moved, setMoved] = useState<ReactNode>();
   const doc = useOpenFile();
   const { bar: place, acted } = useKeptPlace(items);
 
@@ -108,19 +112,54 @@ export function VendorTasks({
           }
           if (next.do === 'addToList' || next.do === 'takeOff') {
             if (link.pending) return;
+            const { itemId, itemName } = next;
             const supplies = next.do === 'addToList';
-            link.run({ vendorId: vendor.id, itemId: next.itemId, supplies }, () => {
-              acted();
-              toast.success(t(supplies ? 'added' : 'takenOff', { item: next.itemName }));
-              router.refresh();
-            });
+            const row = supplies ? undefined : items.find((item) => item.itemId === itemId);
+            const seen = {
+              supplies: row !== undefined,
+              vendorItemCode: row?.vendorItemCode ?? null,
+              isPreferred: row?.isPreferred ?? false,
+            };
+            link.run(
+              { vendorId: vendor.id, itemId, supplies, seen },
+              () => {
+                acted();
+                toast.success(t(supplies ? 'added' : 'takenOff', { item: itemName }));
+                router.refresh();
+              },
+              {
+                subject: `${next.do}:${itemId}`,
+                onFailed: (failed) => {
+                  if (failed.asRead === undefined) return;
+                  setMoved(null);
+                  router.refresh();
+                  void import('./link-moved').then(
+                    ({ LinkMoved }) => {
+                      setMoved(<LinkMoved itemName={itemName} seen={seen} failure={failed} />);
+                    },
+                    () => {
+                      setMoved(undefined);
+                    },
+                  );
+                },
+              },
+            );
             return;
           }
           setReturnFocusTo({ to });
           setTask(next);
         },
         place,
-        ...(failure === undefined ? {} : { trouble: <FailureMessage failure={failure} /> }),
+        ...(failure === undefined
+          ? {}
+          : {
+              trouble:
+                failure.asRead !== undefined && moved !== undefined ? (
+                  moved
+                ) : (
+                  <FailureMessage failure={failure} />
+                ),
+            }),
       }}
     >
       {children}

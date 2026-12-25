@@ -25,6 +25,7 @@ export function FollowingInput({
       value={typed ?? stands}
       onChange={(e) => {
         setTyped(e.currentTarget.value);
+        props.onChange?.(e);
       }}
     />
   );

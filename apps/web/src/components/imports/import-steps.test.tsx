@@ -15,7 +15,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/imports/1/x',
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('../../actions/crm', () => ({ leadFormOptions: vi.fn() }));
 vi.mock('../../actions/imports', () => ({
+  getImportReconciliation: vi.fn(),
   commitImportJob: vi.fn(),
   getImportJob: vi.fn(),
   listImportRows: vi.fn(),
