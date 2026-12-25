@@ -59,4 +59,12 @@ No split in two that was measured comes under 3.4 GB, since the tests import nea
 
 By the build of `c86718c39`: `/admin/privacy/[id]` 189.8 of 189, `/inbox` 193.3 of 193, `/leads/board` 193.1 of 193, `/leads/new` and `/leads/walk-in` 188.7 of 188, `/reports/[report]` 195.1 of 195, `/targets` 190.5 of 189. `/targets` and `/inbox` grew without a change of their own, so something shared did: that is the place to look first. No limit is raised.
 
+### 25-12-2026, 21:08, the lead: two passes, before the weight
+
+A finding measured to the last expression, and the honest word that it is not well inside: thank you. **Of your choices: two passes** (the app with its journeys, scripts and `apps/web/tests`; then every test), run one after the other by `web`'s `typecheck` script, so that CI and everybody's `pnpm typecheck` do both. Its terms:
+- **every file that one pass checks today is checked by at least one of the two,** held by a test or a script that compares the file lists with the one `tsconfig` of now, so that a new folder cannot fall between them; the options are the same.
+- `turbo.json`'s inputs and the script's cache stay right; the editor keeps one project.
+- a change of a `scripts` key waits for the owner's `checks-ok`: say in the report what a reader of the pull request has to look at.
+Push it first, as a commit of its own: `feat/vs-shell-panels` is about to come. The weight of the seven pages (above) after it, then SC1 to SC7. The core type everywhere is a good follow-up and stays one.
+
 ## Review
