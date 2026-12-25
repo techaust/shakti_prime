@@ -351,9 +351,12 @@ async function customer(
             ${marker}, ${media})`;
   const [pressed, told] = [newId(), newId()];
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
-                                          body_masked, button_payload, media_summary)
+                                          body_masked, button_payload)
     values (${pressed}, 1, ${ids.thread}, 'inbound', 'button', ${`wamid.privacy.${pressed}`},
-            ${marker}, ${marker}, ${tx.json({ name: marker, contentType: 'image/jpeg' })})`;
+            ${marker}, ${marker})`;
+  // A message gets its summary only once its file is gone, never as it is written.
+  await tx`update whatsapp_messages set media_summary = ${tx.json({ name: marker, contentType: 'image/jpeg' })}
+            where id = ${pressed}`;
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
                                           template_params, status, sent_by)
     values (${told}, 1, ${ids.thread}, 'outbound', 'template', 'privacy_fixture',

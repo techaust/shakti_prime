@@ -19,10 +19,10 @@ import { systemWorkersPrincipal } from './events/system-principal';
 import { LEAD_ANONYMISE_PATH, publishWorkerRun, qstashConfig } from './qstash';
 
 /**
- * How long one run keeps starting batches. A batch looks at 250 leads; when all are due and each
- * has two customers joined into its own, it takes about seven seconds, and up to sixteen in a
- * database with some 20,000 live joins (docs/runs/phase7/fu-joined-retention.md): inside the twenty
- * seconds left to the route's `maxDuration` of 60 for the batch started last and the hand-over.
+ * How long one run keeps starting batches. A batch looks at 75 leads; when all are due and each has
+ * two customers joined into its own, all with long chats and many suggestions of the assistants, it
+ * takes about ten seconds (docs/runs/phase7/fu-erase-assistants.md): inside the twenty seconds left
+ * to the route's `maxDuration` of 60 for the batch started last and the hand-over.
  */
 export const LEAD_ANONYMISE_RUN_BUDGET_MS = 40_000;
 

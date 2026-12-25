@@ -10,6 +10,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestUser,
   PIPELINE_SEED,
   stageId,
   testPhone,
@@ -26,7 +27,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { approveInboxItem } from '../../src/commands/agents/inbox';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
-import { dropVoiceNote } from '../../src/commands/messaging/voice-notes';
+import { deleteVoiceNote } from '../../src/commands/messaging/voice-notes';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
 import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -60,10 +61,13 @@ vi.setConfig({ testTimeout: 60_000 });
 
 let exec: Principal;
 let channel: string;
+/** Somebody on the team, whose inbox a reply is filed in. */
+let caller: string;
 
 beforeAll(async () => {
   exec = await erasureExecutive();
   channel = (await whatsappChannel(1)).channelId;
+  caller = (await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }])).id;
 });
 
 const REPLY = 'messaging.reply.send';
@@ -206,7 +210,8 @@ async function chat(
     m.begin(async (tx) => {
       await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, contact_phone_id,
                                              opportunity_id, last_inbound_at, created_by)
-        select ${thread}, 1, ${channel}, ${c.phone.slice(1)}, ${o.account ?? null}, p.id, ${o.lead ?? null}, now(), ${exec.id}
+        select ${thread}, 1, ${channel}, ${c.phone.slice(1)}, ${o.account ?? null},
+               case when ${o.account != null}::boolean then p.id end, ${o.lead ?? null}, now(), ${exec.id}
           from contact_phones p where p.contact_id = ${c.person}`;
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
         values (${file}, 1, 'whatsapp_media', 'memory', ${`1/whatsapp_media/${file}`}, ${`${c.personName}.jpg`},
@@ -473,10 +478,14 @@ describe.each(ways)('what the assistants wrote goes with the person, %s', (_way,
         prompt: c.personName,
       }),
     };
-    const inbox = () =>
-      asPrincipal(exec, (ctx) => listInbox(ctx, { state: 'open', limit: 50 })).then((p) =>
-        p.items.map((i) => i.id),
-      );
+    const inbox = async () =>
+      (
+        await Promise.all(
+          [c.lead, c.account].map((subjectId) =>
+            asPrincipal(exec, (ctx) => listInbox(ctx, { limit: 50, subjectId })),
+          ),
+        )
+      ).flatMap((p) => p.items.map((i) => i.id));
     expect(await inbox()).toEqual(expect.arrayContaining([open.reply.item, open.fact.item]));
     await go(c);
     for (const s of Object.values(open)) {
@@ -625,7 +634,7 @@ describe.each(ways)('what we sent on WhatsApp goes as what they sent does, %s', 
     };
     await go(c);
     await later();
-    expect(await run(workers, dropVoiceNote, { entityId: 1, fileId: note })).toBeDefined();
+    expect(await run(workers, deleteVoiceNote, { entityId: 1, fileId: note })).toBeDefined();
     await asPrincipal(workers, ({ tx }) =>
       tx.execute(sql`select app.whatsapp_expire_media(1::smallint, 3, array[${photo}]::uuid[], 0)`),
     );
@@ -708,7 +717,7 @@ describe('only what is the person’s own', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into account_contacts (account_id, contact_id, role, created_by)
-          values (${account}, ${other.person}, 'owner', ${exec.id})`;
+          values (${account}, ${other.person}, 'family', ${exec.id})`;
         await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
           values (${newId()}, 1, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`;
       }),
@@ -851,7 +860,7 @@ describe('nothing is written after the person is gone', () => {
       },
       subjectType: 'account' as const,
       subjectId: c.account,
-      assigneeId: exec.id,
+      assigneeId: caller,
     },
   });
 
@@ -893,7 +902,7 @@ describe('nothing is written after the person is gone', () => {
       (
         m,
       ) => m`insert into agent_configs (id, agent, action_type, entity_id, autonomy, daily_spend_cap_paise, created_by)
-                 values (${cap}, 'agent:concierge', ${QUALIFY}, 1, 'suggest', 1000000, ${exec.id})`,
+                 values (${cap}, 'agent:concierge', null, 1, 'suggest', 1000000, ${exec.id})`,
     );
     try {
       const answer = await runAgentStep(
@@ -918,7 +927,7 @@ describe('nothing is written after the person is gone', () => {
               input: facts(c.lead, consumer()),
               subjectType: 'opportunity',
               subjectId: c.lead,
-              assigneeId: exec.id,
+              assigneeId: caller,
             };
           },
         },

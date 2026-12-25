@@ -10,11 +10,12 @@ import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
 
 /**
- * How many leads one batch looks at. A lead takes every customer joined into its own with it, so a
- * batch of 250 due leads on groups of three customers takes about 7 seconds, where 500 took over
- * 12 (docs/runs/phase7/fu-joined-retention.md).
+ * How many leads one batch looks at. A lead takes every customer joined into its own with it, and
+ * each customer their chats and what the assistants wrote: with ten suggestions, a chat of sixty
+ * messages and thirty audit rows, a customer takes about 40 ms, so a batch of 75 due leads on
+ * groups of three stays under ten seconds (docs/runs/phase7/fu-erase-assistants.md).
  */
-export const LEAD_RETENTION_BATCH = 250;
+export const LEAD_RETENTION_BATCH = 75;
 
 interface WindowRow {
   lead_id: string;

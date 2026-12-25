@@ -1501,9 +1501,9 @@ describe('what is the asker’s goes, or is told', () => {
           values (${request}, 1, ${project}, ${first.account}, 'survey', array['identity_proof'], current_date, ${exec.id})`;
         await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
                                                message_id, source_file_id, state, sender_is_customer, scan_clean,
-                                               masked_file_id, sensitive, classified_at, created_by)
+                                               masked_file_id, sensitive, classified_at, review_reason, created_by)
           values (${newId()}, 1, ${request}, ${project}, ${first.account}, ${shared.id}, ${newId()}, ${source},
-                  'masked', true, true, ${masked}, true, now(), ${exec.id})`;
+                  'masked', true, true, ${masked}, true, now(), 'identity_paper', ${exec.id})`;
       }),
     );
     const answer = await erase(contact(first.person), 'erase');
