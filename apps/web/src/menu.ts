@@ -250,7 +250,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     key: 'sales',
     lines: [
       { key: 'pipelinesAndStages', screens: ['settings-pipelines'] },
+      { key: 'callResults', screens: ['settings-call-results'] },
       { key: 'leadSources', screens: ['settings-lead-sources'] },
+      { key: 'referralPartners', screens: ['settings-referrals'] },
     ],
   },
   {

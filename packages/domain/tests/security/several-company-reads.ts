@@ -216,9 +216,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'listDispositions listDispositions',
-        'listScoreRules listScoreRules',
-        'pipelineSettings listPipelineSettings, listLeadSources',
+        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions, requestCoversAllCompanies',
+        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -350,8 +350,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
         'listReferralPartners listReferralPartners',
+        'pipelineSettings readPipelines',
+        'pipelinesToChange readPipelines',
       ],
       'apps/web/src/actions/dealer-credit.ts': [
         'listDealerStandings listDealerStandings',

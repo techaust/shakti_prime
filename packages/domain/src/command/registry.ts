@@ -59,6 +59,7 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
+import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -325,12 +326,8 @@ import { archiveVendor, createVendor, updateVendor } from '../commands/procureme
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
+import { setDocumentRequirement } from '../commands/documents/requirements';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
@@ -593,6 +590,7 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
+  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,

@@ -98,6 +98,13 @@ function refusedAsRead(domain: DomainError): AsReadChange | undefined {
   return change.success ? change.data : undefined;
 }
 
+/** Who changed a setting and what, when its save was refused for it (`changedMeanwhile()`). */
+function refusedAsChanged(domain: DomainError): ChangedMeanwhile | undefined {
+  if (domain.code !== 'conflict') return undefined;
+  const changed = ChangedMeanwhile.safeParse(domain.details?.changed);
+  return changed.success ? changed.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -119,11 +126,12 @@ export function actionFailure(
   if (conflicts !== undefined) return { ok: false, error, conflicts };
   const asRead = refusedAsRead(domain);
   if (asRead !== undefined) return { ok: false, error, asRead };
+  const changed = refusedAsChanged(domain);
+  if (changed !== undefined) return { ok: false, error, changed };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
   const inTheWay = domain.details?.inTheWay;
-  const changed = ChangedMeanwhile.safeParse(domain.details?.changed);
   const moneyChanged = MoneyChangeDto.safeParse(domain.details?.changed);
   const dayTimes = CorrectedDayTimes.safeParse(domain.details?.dayTimes);
   return {
@@ -133,7 +141,6 @@ export function actionFailure(
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
     ...(dayTimes.success ? { dayTimes: dayTimes.data } : {}),
     ...(moneyChanged.success ? { moneyChanged: moneyChanged.data } : {}),
-    ...(changed.success ? { changed: changed.data } : {}),
   };
 }
 

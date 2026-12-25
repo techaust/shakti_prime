@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
-import type { LeaveQuestion } from './leave-question';
+import type { LeaveQuestion, LeaveWords } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
@@ -32,7 +32,14 @@ interface BrowserNavigation {
  */
 export function useLeaveGuard(
   unsaved: boolean,
-  { goOnceSaved = false }: { goOnceSaved?: boolean } = {},
+  {
+    goOnceSaved = false,
+    words,
+  }: {
+    goOnceSaved?: boolean;
+    /** The question's own words, where what is lost is no change of a form. */
+    words?: LeaveWords | undefined;
+  } = {},
 ): {
   ask: (leave: () => void) => void;
   question: ReactNode;
@@ -137,6 +144,7 @@ export function useLeaveGuard(
     question:
       leaving && Question ? (
         <Question
+          words={words}
           onStay={stay}
           onLeave={() => {
             stay();

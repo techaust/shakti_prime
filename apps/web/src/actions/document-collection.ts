@@ -157,7 +157,7 @@ export async function openWaitingDocument(
   });
 }
 
-/** Settings › Document requirements: whether the company is in its trial. */
+/** Settings › Papers to collect: whether the company is in its trial. */
 export async function loadDocumentSettings(
   rawInput: unknown,
 ): Promise<ActionResult<DocumentSettingsDto>> {
@@ -174,7 +174,7 @@ export async function loadDocumentSettings(
   });
 }
 
-/** Settings › Document requirements: switches the company's trial on or off. */
+/** Settings › Papers to collect: switches the company's trial on or off. */
 export async function setDocumentTrial(
   rawInput: unknown,
   idempotencyKey?: unknown,

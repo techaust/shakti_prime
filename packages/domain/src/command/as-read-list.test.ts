@@ -17,11 +17,16 @@ Every command stands once on a list of packages/domain/src/command/as-read-list.
 Not sure? Ask: a colleague changes the record between the page and the press. Does the person get
 what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the page showed".`;
 
-/** Its press sends what the page showed, as `seen` or under an older name (`seenUpdatedAt`). */
+/** Its press sends what the page showed, as `seen` or under another name (`shown`, `opened`). */
 const ASKS = `
     projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase`;
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
+    projects.project.assign projects.subsidy.application.update projects.template.publish
+    projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
+    crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
+    finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
+    tally.snapshot.confirm`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -74,12 +79,9 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.surplus.unhold': 'Leftovers: Free the hold',
   },
   'feat/vs-money': {
-    'finance.expense.reimburse': 'Expense claims: Pay the month',
-    'finance.recon.link': 'Reconciliation: Match',
     'finance.milestone.waive': 'A payment: Waive',
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
-    'finance.stock_valuation.record': 'Stock value: Record',
   },
   'fix/fu-field-server': {
     'finance.expense.claim.update': "One's own claim: Edit",
@@ -112,18 +114,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'feat/vs-settings-work': {
-    'crm.score_rule.set': 'Settings, work: Lead scores',
-    'crm.disposition.set': 'Settings, work: Call outcomes',
-    'crm.stage.reorder': 'Settings, work: Stages',
-    'crm.stage.update': 'Settings, work: Stages',
-    'crm.source.set': 'Settings, work: Lead sources',
-    'crm.referral_partner.set': 'Settings, work: A referral partner',
-    'crm.commission_rule.set': 'Settings, work: Commission',
-    'documents.requirement.set': 'Settings, work: Papers asked for',
-    'projects.template.publish': 'Settings, work: Project steps',
-    'projects.checklist.publish': 'Settings, work: Quality checks',
-  },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
@@ -141,8 +131,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'calls.call.dial': 'A lead: Call',
   },
   'feat/vs-projects': {
-    'projects.project.assign': 'A project: Its people',
-    'projects.subsidy.application.update': 'A subsidy: Numbers and dates',
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
   },
@@ -199,7 +187,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.unavailability.record help.feedback.submit help.guide.request privacy.request.log
     privacy.incident.record privacy.incident.note projects.subsidy.open
     projects.subsidy.pack.prepare reports.report.export projects.handover.kit.prepare
-    projects.cmc.renew imports.job.preview`,
+    projects.cmc.renew imports.job.preview crm.commission_rule.set`,
   'its input names the whole of what it does': `
     org.channel.archive org.channel.restore crm.lead.qualification.set crm.source.archive
     crm.ingest_key.revoke crm.caller_profile.set_presence crm.caller_profile.set_dial_phone
@@ -237,7 +225,7 @@ const SAFE: Readonly<Record<string, string>> = {
     webhooks.event.replay sales.order.confirm agents.inbox.approve agents.inbox.edit
     agents.inbox.reject agents.inbox.dismiss knowledge.playbook.resolve_conflict
     agents.inbox.complete procurement.quote.withdraw documents.intake.file
-    documents.intake.reject tally.snapshot.confirm procurement.po.close procurement.grn.reverse
+    documents.intake.reject procurement.po.close procurement.grn.reverse
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
@@ -257,6 +245,8 @@ const SAFE: Readonly<Record<string, string>> = {
 
 /** Started by no person: these leave `seen` out for good, for the reason given. */
 const NOBODY: Readonly<Record<string, string>> = {
+  'no screen starts it: `crm.pipeline.save` does its work, and is held to what its form showed':
+    'crm.stage.reorder crm.stage.update',
   'runs inside another command, or when a person approves what an assistant drafted; that press is held to what it showed': `
     catalogue.item.restore crm.enquiry.route projects.subsidy.registration.approve
     projects.subsidy.feasibility.approve projects.subsidy.net_meter.install agents.reversal.note
@@ -314,13 +304,26 @@ const everyName = Object.values(lists).flat();
 
 const alsoWithoutAPage = grouped(ALSO_WITHOUT_A_PAGE);
 
+interface Asked {
+  shape?: Record<string, z.ZodType>;
+  options?: readonly Asked[];
+  in?: Asked;
+}
+/** The object of an input, also before a transform, or each one it may be (a union by its `mode`). */
+const objectsOf = (input: unknown): readonly Asked[] => {
+  const asked = (input ?? {}) as Asked;
+  return asked.in === undefined ? (asked.options ?? [asked]) : objectsOf(asked.in);
+};
+
 const shapeOf = (name: string): Readonly<Record<string, z.ZodType>> =>
-  (commands[name]?.input as { shape?: Record<string, z.ZodType> } | undefined)?.shape ?? {};
+  Object.fromEntries(
+    objectsOf(commands[name]?.input).flatMap((o) => Object.entries(o.shape ?? {})),
+  );
 
 /** The facts a command asks its page for, by the names its input gives them. */
 const asksFor = (name: string): string[] =>
   Object.keys(shapeOf(name)).filter((key) =>
-    /^seen([A-Z]|$)|^expected(Version|UpdatedAt)$/.test(key),
+    /^(seen|shown|opened)([A-Z]|$)|^expected(Version|UpdatedAt)$/.test(key),
   );
 
 const mayLeaveOut = (name: string): boolean =>

@@ -477,6 +477,7 @@ describe('imports: create, map and preview', () => {
     ]);
     await run(executive, setReferralPartner, {
       accountId: partner.accountId,
+      opened: { code, isActive: true },
       code,
       isActive: false,
     });

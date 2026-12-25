@@ -282,6 +282,7 @@ const ACTIONS = {
   'notifications.push.subscribe': 'pushSubscribe',
   'notifications.push.unsubscribe': 'pushUnsubscribe',
   'crm.pipeline.update': 'pipelineUpdate',
+  'crm.pipeline.save': 'pipelineSave',
   'crm.stage.create': 'stageCreate',
   'crm.stage.update': 'stageUpdate',
   'crm.stage.reorder': 'stageReorder',
@@ -1145,6 +1146,7 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
