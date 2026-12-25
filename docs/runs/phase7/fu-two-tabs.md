@@ -259,6 +259,18 @@ What the browser found, mended since: the question took a key meant for the form
 #### Skills
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
 
+### 25-12-2026, the lead: the review's findings, ruled
+
+**1 to 8** are mended before the merge, 1, 2 and 4 each with a test that fails without it:
+
+- **1:** a page drawn for another company than the frame's is not shown under the old name: the frame compares the company the page was drawn for with its own and shows its waiting state until both agree.
+- **2:** a file on its way counts as work in hand, wherever the uploader stands, until its answer is there.
+- **3:** the joins: this slice gives the 0.2 to 0.3 kB back on `/calling`, an order's page, `/settings/notifications` and `/admin/teams` by loading the question before leaving later. No limit is raised.
+- **5:** send `openedFor` from there too; the sentence in SECURITY stays.
+- **9** is a slice of its own (`fu-other-person`): a form says whose it is, as it now says for which company. Not here.
+
+Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1012)
