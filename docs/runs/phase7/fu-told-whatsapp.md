@@ -328,7 +328,8 @@ Seat 4's own seeds could not be run again, since its script is deleted: F1 is sh
 - **Open:** everything that needs a database on the joined code: the web, domain and db suites, N3's case, a hundred lives, the grants of a database made from nothing against the ones before, the journeys; then the build with its page weights, format, copy lint, and in this report the tables of notices, kinds and functions.
 - **Our migrations are 0526 to 0529.** Whoever comes after must take the next numbers; if `join/two` takes ours, `node tools/integration/renumber-migrations.mjs origin/join/two HEAD` moves them, and the two lists of kinds in `0528` are compared again.
 - **Not on GitHub:** nothing of the code. The database of 54331 is of the old numbers and is not true any more: **a fresh one is needed.**
-- **Failed last:** nothing.
+- **Unit tests of the joined code:** contracts 408, db 259, domain 4,948 passed; web 6,695 passed, 1 skipped and 1 failed: `src/screens/ask-start.test.ts`, "are only those a lookup answers under the person's grants" (`leadsByStage` is missing), a file and code this branch does not touch, so it is `join/two`'s own. Format and copy lint clean.
+- **Failed last:** that one.
 - **Next step:** a fresh database on 54331, `pnpm db:migrate`, `pnpm db:seed`, then `apps/web/tests/visit-*.test.ts` and `whatsapp-out-of-use.test.ts`.
 
 ## Review
