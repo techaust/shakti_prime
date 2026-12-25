@@ -5,9 +5,9 @@
 | Branch | `fix/fu-erase-assistants` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by definers and a nightly job |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 1044), Opus 5.6 at high, 24 and 25-12-2026 |
-| State | built and checked: the lead's answers of 25-12-2026, the whole suite, the journeys and the pictures; ready for its two reviews |
-| Next step | two reviews (Tier A); it stands on `fix/fu-joined-retention`, which goes to `main` first; then the Linux baselines |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 1044), Opus 5.6 at high, 24 and 25-12-2026; reviewed by seats 7 and 15; findings mended by seat 7 (lane 1147), Opus 5.6 at high, 25-12-2026 |
+| State | the findings of both reviews are mended but R2-6 and R2-7; the whole db and domain suites and the journeys wait for a fresh database |
+| Next step | those checks on a fresh database; the join with `fix/fu-lead-asker` once it is reviewed, then `origin/join/two`; seat 15 looks at R2-1, R2-2 and R2-8 once more |
 
 ## Brief
 **The lead, 23-12-2026** (his answer to the fifth question of `fu-erase-own`): "A slice of its own, before production: the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages."
@@ -351,6 +351,79 @@ At the merge: of the retention's two migrations only the pair on `main` stays (t
 
 - **R2-6: yes.** A number that wrote STOP stays blocked after its customer is erased or cleared, kept only as a **keyed** digest that serves this one question. A plain hash of a ten-digit number is read back in seconds, so the key is a secret of the app, never in the database beside it; if one of the existing keyed digests of a number does it, use that one and say which. It holds the digest, the company or the group it was said to, and the day, nothing else; no person's screen and no agent reads it. Every way a number comes in or a message goes out asks it (an import, an enquiry, a call, a typed number, the send itself), and whoever types the number is told it may not be written to, without being told whose it was. A person who writes START, or gives consent again by the way that exists today, is taken off it. The register of what is kept (`coverage.ts`) and the privacy words name it. It belongs to this branch; if it makes the round longer than half a day, say so and it goes to a branch of its own.
 - **R2-7:** a hold stops every automatic clean-up and never an asked-for erasure. That is `fix/fu-hold-stops`, not this branch.
+
+### 25-12-2026, seat 7: the review findings, before the joins (lane 1147)
+
+Ran in the cloud, on 54331, Opus 5.6 at high; skill loaded: `add-command`. **It needs a fresh database next:** see "Checks".
+
+**For the lead, first.**
+1. **R2-6 is not built here, and why.** The switched-off version is taken out again, since it kept its key in a table of the database, which your answer rules out. Until R2-6 is built, a STOP goes with its number, as on `main`. What it needs is below; I ask for a branch of its own.
+2. **There is no START today.** The chat knows the words for stop, a person and a status; nobody who writes START is taken off anything. The way back that exists is a recorded WhatsApp consent. Your answer names START, so it is new work.
+3. **Three things a person's copy does not hold** though the erasure takes them: call recordings and their transcripts; what is told to a chat said to be somebody else's; and a chat *tied to a customer* on a shared number, which is only counted as left out, not named to the handler (your word spoke of chats with no customer). The register gives `no_personal_value` as the reason for recordings and for `idempotency_keys`, which is not true of either. For the owner and the lawyer.
+4. **A Co-pilot brief about a lead that stays,** which read the erased person's chat, keeps its own wording; its trace goes.
+5. **`packages/domain/src/ai` was touched** (`copilot/`), against the brief: R1-1's ruling needs it. No file of `EVAL_PATHS` is.
+6. **The page of a case has 188.8 of 189 kB,** was 187.4; `fix/fu-lead-asker` adds a list to the same page, so measure it after the join. `/customers/[accountId]` 192.5 of 193, `/inbox` 192.0 of 193. No limit was raised.
+
+**What was mended,** each with a test seen to fail without it:
+
+| | How | Held by |
+|---|---|---|
+| R1-1 | what an assistant made of the person's own call goes with the call (suggestions, trace, summary), though the lead stays; `agent_runs` names its chat and call, `provider_calls.erased_at` marks the call, and what is filed later is refused | `erased-calls.test.ts`, `assistants-erasure.test.ts` |
+| R1-3 | a delivery seen before, whose chat was emptied, is finished and makes nobody | `apps/web/tests/erased-chats.test.ts` |
+| R1-4, R1-5, R1-6 | the document's row; the seed takes numbers in use alone; an emptied chat says "This file was erased." and no longer that the customer stopped | R1-6: `whatsapp-thread.test.tsx`. The other two have no test |
+| R2-1 | the claim holds the chat, then reads it again; an erasure waits while a message is on its way (`privacy_message_on_its_way`, two minutes at most) | the real worker beside a real erasure, `erased-chats.test.ts` |
+| R2-2 | one order for all: the chat before the item | `shared-erasure.test.ts`, each asking first |
+| R2-3 | WhatsApp's ids of an emptied chat are digests in both tables; a repeat and a late receipt find their message | `erased-chats.test.ts`, `assistant-words.test.ts` |
+| R2-4, R2-8 | what is the asker's is written down once, held, and looked at once more; what changed meanwhile is told as kept | `shared-erasure.test.ts` |
+| R2-5 | the two definers of the night asked by every role, for another company, a short period and a limit outside 1 to 500 | `lead-anonymise.test.ts` |
+| R2-9 | the eight faults, below | `assistants-erasure.test.ts`, `shared-erasure.test.ts` |
+| The copy | a chat with no customer on a number that is theirs alone is in it, by the erasure's own helper; one on a number others have too is named to the handler and left out until they say so (`privacy.request.copy_chat.choose`); a new message asks again | `copy-and-erasure.test.ts`, `copy-chats.test.tsx`, `pages.test.tsx`, `privacy-items.test.ts` |
+
+**R2-9, each fault put into the database once and seen red:** `app.records_gone()` not holding the chat; not holding the lead; `app.stale_chats()` without the company; without the limit; `app.anonymise_stale_chats()` not looking again; waiting for a chat in use; not counting a failure; `app.erase_privacy_subject()` not holding the chats. The last was seen by the two cases of R2-2 that already stood; the other seven by five new cases.
+
+**The copy against the erasure.** `PRIVACY_TAKEN` (`packages/contracts/src/privacy/copy-and-erasure.ts`) says of every column the erasure changes where the copy holds it, or why not; the test compares every public table before and after a real erasure with the copy. Left out: how sure and why a paper's reader was, and its state; what kind of worker filed a paper; the file's own name; `opportunities.campaign_json`; what was said when a choice was made; the place of an offered visit in its list; a button's payload, the summary of a photo and the message id of WhatsApp. The tables the register leaves out whole: `agent_actions`, `agent_run_traces`, `audit_logs`, `copilot_notes`, `import_rows`, `inbox_items`, `notifications`, `provider_calls`, `voice_commands`.
+
+**Every other id a provider gives us** (R2-3):
+- `webhook_inbox.provider_event_id`: the row 90 days, its payload 30;
+- `provider_calls.provider_call_sid`: emptied with the call; a lead form's id: kept only as the hash of an idempotency key; campaign ids in `opportunities.campaign_json`: emptied;
+- `ingest_sources.external_id`, `entity_channels.provider_ref`: the company's own;
+- the send worker's answer to the queue (`providerMessageId`) still holds WhatsApp's id, with the number in it, as long as the queue keeps answers; the key-value store's key of a one-time code holds the chat's number (`acceptance-code.ts`), and `copilot:answer:<id>` an answer for an hour;
+- mail: we keep no id of it.
+
+**What R2-6 needs.** None of the keyed digests that exist does it: they sign webhooks, a quote's button, a one-time code and a sync cursor, each bound to its own message, and none is of a number alone. So:
+- one secret of the app (`turbo.json`, `.env.example`, `hosted-secrets.ts`, `productionConfigProblems()`, DEPLOY and the stack's secret), and what happens to the list when it is changed: it cannot be made again;
+- one table of digest, company or group, and day, that no person's screen and no agent reads; an erasure and both rounds of the night are handed the digests by the app, since the database cannot make them, and pass by a stopped number whose digest is missing;
+- every way in asks it and marks the number as stopped there, after which the send checks of today hold it: the enquiry form and ingest, the import, a typed lead or person, a call, a WhatsApp message; the sentence for whoever types it;
+- START as a word of the chat, and consent, both taking it off; the register and the privacy words.
+
+About one and a half hours of a seat with its suites, judged by this round, which took about four; the review is on top. It is not short, and it writes to every way a number comes in, so it is better after the joins. **To settle first:** a STOP holds in every company today, so I would keep the digest for the group; and whether a call to such a number is stopped too, or WhatsApp alone.
+
+**Decisions taken here:** a message refused after an erasure is settled as `refused` with `opted_out`; a copy already made keeps what it held; another company's chat belongs to that company's own case; `agent_runs` and `provider_calls.erased_at` do not count as contact with a customer. Late recordings and photos are closed by `fix/fu-files-certain`.
+
+**At the joins.** `fix/fu-lead-asker`: its three bodies first, this slice's lines onto them; `listPrivacyLeftOut`, its input and the `told` place on the page have its names already. `fix/fu-told-whatsapp`: its `app.whatsapp_claim_send()` must hold the chat first and ask `wa_id is not null`, and its `app.whatsapp_record_send()` keep the digest line.
+
+**Checks** (each through the lock):
+
+| Check | On | Result |
+|---|---|---|
+| typecheck of contracts, db, domain, web | `a7e0c0cb0` | clean |
+| lint of contracts, db, web, folder by folder | `9302729a9`; db again, and the two folders of the page, on `a7e0c0cb0` | clean |
+| lint of domain | `7b564bc8e`, the two test files changed since on `a7e0c0cb0` | clean |
+| unit tests | `7b564bc8e` | db 249, domain 4,563, web 3,817 passed (1 skipped), contracts passed; the page's folders again on `a7e0c0cb0`: 78 |
+| `copy-lint`, `format:check`, `db:generate` | `7b564bc8e` | clean; no schema change |
+| `pnpm build`, `js-budget` | `a7e0c0cb0` | passed, after the choice on the case's page was made the only part of it that runs in the browser: 190.8 kB before |
+| security suite, web, whole | `7b564bc8e` | 86 files, 1,038 passed, 3 skipped |
+| the same, db, whole | `7b564bc8e` | **failed**: 15 files. Two cases of `retention-contact` were this slice's and are mended |
+| the same, domain, whole | `7b564bc8e` | **failed**: 18 cases, 7 files that did not begin. One, `customer-merge-coverage`, was this slice's and is mended |
+| this slice's files and their neighbours | `a7e0c0cb0` | db, 8 files, 470 passed; domain, 11 files, 443 passed, 2 failed on what the database holds |
+
+**The whole db and domain suites are not verified.** I stopped the db suite part way to mend lint, which left the shared fixture's rows behind; the other failures are that fixture, which can then not be cleared, or counts and lists that expect a database not yet used (382 open inbox items of earlier runs). I read each error and they fit, but only a fresh database proves it.
+
+`EXPLAIN (ANALYZE)` with 60,000 more chats: the chats of a person's numbers 0.04 ms by `whatsapp_threads_wa_idx` and `contact_phones_contact_e164_unique`; `app.privacy_copy_chats_on()` 0.8 ms.
+
+**Not run:** the journeys, among them the new one of `privacy.spec.ts` ("leaves a chat on a phone somebody else has too out of the copy until it is marked as theirs"); the two migrations on an empty database in their present form; the Linux baselines. New pictures: `privacy-copy-chat`, besides `privacy-chat-same-number` and `privacy-answer-draft`. `check-doc-links.py` finds one bad link, in `fu-label-files.md`, not of this slice.
+
+**Next, on a fresh database:** `pnpm db:migrate` and `pnpm db:seed`, the whole `pnpm test:security`, then the journeys `privacy`, `messages` and `customers`.
 
 ## Review
 
