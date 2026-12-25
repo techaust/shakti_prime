@@ -62,7 +62,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { twoFactorResetMail } from '../auth/mail-copy';
 import { logger } from '../log';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, testNow } from './support';
 
 /**
  * Thin wrappers (docs/06-api.md §4): session → parse → request context → command → DTO. Each
@@ -349,9 +349,13 @@ export async function countUsers(rawInput: unknown): Promise<ActionResult<UserCo
   return toResult('countUsers', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => countUsersQuery(context, rawInput), {
-      name: 'countUsers',
-    });
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => countUsersQuery(context, rawInput, now),
+      { name: 'countUsers' },
+    );
   });
 }
 
@@ -360,9 +364,13 @@ export async function readUser(rawInput: unknown): Promise<ActionResult<PersonDt
   return toResult('readUser', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => readUserQuery(context, rawInput), {
-      name: 'readUser',
-    });
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readUserQuery(context, rawInput, now),
+      { name: 'readUser' },
+    );
   });
 }
 

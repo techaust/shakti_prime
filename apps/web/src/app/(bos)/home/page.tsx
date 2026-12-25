@@ -72,6 +72,7 @@ function viewerOf({ principal, access }: Access) {
   return {
     viewed,
     companies: companyNames(access),
+    selfId: principal.id,
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     // The stock figures answer only where the stock screens open.
@@ -465,6 +466,7 @@ function WhoLeft({ viewer }: { viewer: Viewer }) {
     <Suspense fallback={null}>
       <LeavingPart
         companies={viewer.companies}
+        selfId={viewer.selfId}
         managesPeople={viewer.managesPeople}
         keepsStaffList={viewer.keepsStaffList}
       />

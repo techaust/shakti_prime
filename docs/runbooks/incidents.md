@@ -537,5 +537,5 @@ Shakti Prime never lets the widest Executive's companies become fewer, but a com
 3. The person opens the link, chooses a password and sets up the authenticator app; then they do step 1 for whoever is to stay the company's Executive.
 4. When nobody but the added person was meant to keep every company, an Executive of every company takes their roles down to the ones they need.
 - **A company added after the four, or one taken back from the archive:** step 2 does not reach a company added later, and no screen archives a company or takes one back. Whoever writes that change first names who holds the Executive role there.
-- **Meanwhile:** the company's people work as usual with the roles they have; a person who left it and can still sign in is closed by an Executive of all their companies, so step 2 comes first when one waits.
+- **Meanwhile:** the company's people work as usual with the roles they have; the sign-in of a person who left it closes by itself in the night after their last day, but an Executive's waits for an Executive of all their companies, so step 2 comes first when one waits.
 - **When it is recovered:** **Admin › People**, with that company chosen, shows an active Executive.

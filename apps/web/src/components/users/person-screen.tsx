@@ -159,7 +159,7 @@ export function PersonScreen({
   const companyNames = Object.fromEntries(companies.map((c) => [c.id, c.name]));
   const companyName = (id: number) => companyNames[id] ?? '';
   const { leftSignIn } = person;
-  const leftWords = useLeftWords(companyNames);
+  const leftWords = useLeftWords(companyNames, selfId);
   // Where the leads of the band are: all of a leaver's, else those where the person has no role.
   const gone = user.status === 'suspended' || user.status === 'offboarded';
   const leadsLeft = (person.openLeads ?? []).filter(
@@ -269,7 +269,7 @@ export function PersonScreen({
             title={leftWords.title(leftSignIn)}
             detail={leftWords.detail(leftSignIn)}
             action={
-              leftStep(leftSignIn) === 'suspend' && can.suspend ? (
+              leftStep(leftSignIn, selfId) === 'suspend' && can.suspend ? (
                 <Button
                   variant="secondary"
                   onClick={() => {
@@ -278,7 +278,7 @@ export function PersonScreen({
                 >
                   {t('menu.suspend')}
                 </Button>
-              ) : leftStep(leftSignIn) === 'roles' && can.changeRoles ? (
+              ) : leftStep(leftSignIn, selfId) === 'roles' && can.changeRoles ? (
                 <Button variant="secondary" asChild>
                   <Link href={rolesHref(user.id)}>{t('menu.changeRoles')}</Link>
                 </Button>

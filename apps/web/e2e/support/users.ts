@@ -862,6 +862,21 @@ export function emailFor(key: string): string {
 /** What the seed hands the specs. */
 // HR1 people and leave
 /**
+ * Whose sign-in the night closed, per project (person-leaves.spec.ts), written by the seed
+ * (`e2e/setup/person-leaves.ts`): RCREF has each back on its staff list since, and each has a role in
+ * the other company too, which RCREF's screens never name. Names for the journeys alone.
+ */
+export const PERSON_LEAVES_JOURNEY = {
+  company: { entityId: 4, name: 'RCREF' },
+  other: { entityId: 2, name: 'Shakti Motor Pumps' },
+  closed: {
+    'desktop-light': 'Hukum Chand Sharma',
+    'desktop-dark': 'Omprakash Sain',
+    phone: 'Rameshwar Dayal',
+  },
+} as const satisfies { closed: Record<ProjectName, string> } & Record<string, unknown>;
+
+/**
  * HR1's journeys (hr.spec.ts), written by the seed (`e2e/setup/hr.ts`): the tele-caller on company
  * 1's staff, reporting to the team lead, who asks for leave that the team lead approves; per
  * project a leave type of company 1 with the tele-caller's balance topped up to `startingDays`, so
