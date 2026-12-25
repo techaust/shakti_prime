@@ -168,7 +168,7 @@ describe('what comes first', () => {
     expect(converter.words).toContain(
       '“Taking new leads” is off for you. You are not set to take qualified leads. Ask your Sales Team Lead.',
     );
-    expect(converter.html).toContain('aria-label="Turn on taking new leads"');
+    expect(converter.html).toContain('aria-label="Turn it on: taking new leads"');
 
     say([], { ownLeads: { off: true, notSet: false } }, [1, 3]);
     const caller = await show(viewer('tele_caller_cc', [1, 3]));

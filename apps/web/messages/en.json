@@ -1883,7 +1883,7 @@
         "off": "{several, select, yes {“Taking new leads” is off for you in {companies}.} other {“Taking new leads” is off for you.}}",
         "notSet": "{several, select, yes {You are not set to take qualified leads in {companies}. Ask your Sales Team Lead.} other {You are not set to take qualified leads. Ask your Sales Team Lead.}}",
         "turnOn": "Turn it on",
-        "turnOnFor": "{several, select, yes {Turn on taking new leads in {companies}} other {Turn on taking new leads}}",
+        "turnOnFor": "{several, select, yes {Turn it on: taking new leads in {companies}} other {Turn it on: taking new leads}}",
         "on": "New leads can come to you now.",
         "onNotSet": "It is on. Your Sales Team Lead has still to set you to take qualified leads.",
         "staffTitle": "You are not on the staff list",

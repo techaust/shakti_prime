@@ -40,11 +40,18 @@ const today = () =>
 async function visitor(browser: Browser, app: OwnApp): Promise<Page> {
   const context = await browser.newContext({ baseURL: app.address });
   await standInForTurnstile(context);
+  // A step that cannot be taken says so at once, not at the end of the whole morning.
+  context.setDefaultTimeout(20_000);
   return context.newPage();
 }
 
 /** The first sign-in of somebody invited: the password, and an authenticator app where it is asked. */
-async function firstSignIn(page: Page, link: string, email: string): Promise<void> {
+async function firstSignIn(
+  page: Page,
+  link: string,
+  email: string,
+  { secondCheck = false } = {},
+): Promise<void> {
   await page.goto(link);
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByLabel('Type it again').fill(PASSWORD);
@@ -54,8 +61,11 @@ async function firstSignIn(page: Page, link: string, email: string): Promise<voi
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await waitForBotCheck(page);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/\/(home|two-factor)/);
-  if (page.url().includes('/home')) return;
+  if (!secondCheck) {
+    await page.waitForURL('**/home');
+    return;
+  }
+  await page.waitForURL(/\/two-factor/);
   await page.getByLabel('Your password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Type the key by hand', { exact: true }).click();
@@ -88,7 +98,8 @@ async function done(page: Page, step: string): Promise<void> {
   await expect(page.getByRole('main').getByText(step, { exact: true })).toHaveCount(0);
 }
 
-const dialog = (page: Page) => page.getByRole('dialog');
+/** The form or the question that is open. */
+const dialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
 
 /** Sizes the pump of the lead that is open in Converting, and makes and sends its quote. */
 async function firstQuote(page: Page, customer: string, pump: RegExp): Promise<void> {
@@ -141,12 +152,9 @@ async function firstOrder(page: Page, item: RegExp, hub: string): Promise<void> 
   await page.getByLabel('Rate before GST').fill('30000');
   await page.getByRole('button', { name: 'Save the draft' }).click();
   await page.getByRole('button', { name: /^Approve ₹/ }).click();
+  await dialog(page).getByRole('button', { name: 'Approve the order' }).click();
   await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .or(page.getByRole('alertdialog'))
-    .getByRole('button', { name: 'Mark as sent' })
-    .click();
+  await dialog(page).getByRole('button', { name: 'Mark as sent' }).click();
   await expect(page.getByRole('link', { name: 'Receive the goods' })).toBeVisible();
 }
 
@@ -161,7 +169,7 @@ test.describe('an empty company', () => {
     browser,
   }) => {
     const page = await visitor(browser, app);
-    await firstSignIn(page, app.link, 'kavita@example.com');
+    await firstSignIn(page, app.link, 'kavita@example.com', { secondCheck: true });
     const first = list(page);
     await expect(first).toContainText('What comes first');
     await expect(page.getByText('Nothing waits for you right now')).toHaveCount(0);
@@ -356,6 +364,7 @@ test.describe('an empty company', () => {
       await page.getByRole('button', { name: 'Add a kind of leave' }).first().click();
       await page.getByLabel('For', { exact: true }).selectOption({ label: 'All companies' });
       await page.getByLabel('Name', { exact: true }).fill('Casual leave');
+      await page.getByRole('radio', { name: 'Paid', exact: true }).check();
       await page.getByLabel('Days a year').fill('6');
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByRole('main').getByText('Casual leave').first()).toBeVisible();
@@ -385,7 +394,7 @@ test.describe('an empty company', () => {
 
     await test.step('both switches of the first converter', async () => {
       await converter.goto('/home');
-      await converter.getByRole('button', { name: 'Turn on taking new leads' }).click();
+      await converter.getByRole('button', { name: /^Turn it on: / }).click();
       await expect(converter.getByText('“Taking new leads” is off for you.')).toHaveCount(0);
       await expect(list(converter)).toContainText('You are not set to take qualified leads.');
       await take(page, 'Choose who takes qualified leads');
@@ -467,7 +476,7 @@ test.describe('with the demo data', () => {
   test('the first quote goes out and the first goods come in', async ({ browser }) => {
     test.skip(projectName() !== 'desktop-light', 'one project walks through it');
     const page = await visitor(browser, app);
-    await firstSignIn(page, app.link, 'kavita@example.com');
+    await firstSignIn(page, app.link, 'kavita@example.com', { secondCheck: true });
     // The loader acts as the first Executive, once they have finished signing in.
     const loaded = await app.script('scripts/demo-data.ts', 'load');
     const email = 'demo.tele-caller-lc@example.com';
@@ -495,7 +504,7 @@ test.describe('with the demo data', () => {
       await converter.goto('/home');
       // The set has made them a converter; the other switch is their own.
       await expect(list(converter)).toContainText('New leads do not come to you');
-      await converter.getByRole('button', { name: 'Turn on taking new leads' }).click();
+      await converter.getByRole('button', { name: /^Turn it on: / }).click();
       await expect(list(converter)).toHaveCount(0);
       await firstQuote(converter, 'Bhanwar Lal Jat', /Submersible pump 5 HP/);
     });
@@ -507,7 +516,7 @@ test.describe('with the demo data', () => {
       await page.getByRole('link', { name: 'Receive the goods' }).click();
       await page.getByLabel('How many came').fill('5');
       await page.getByRole('button', { name: 'Save the receipt' }).click();
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Save the receipt' }).click();
+      await dialog(page).getByRole('button', { name: 'Save the receipt' }).click();
       await expect(page.getByText('All the goods came in')).toBeVisible();
     });
 
