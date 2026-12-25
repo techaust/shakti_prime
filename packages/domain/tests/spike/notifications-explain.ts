@@ -4,8 +4,9 @@
 // lapsing over a month, a pipeline with a 30-minute first-contact limit holding 2,000 never-called
 // leads made over three days, and 200,000 notices (2,000 for the person whose centre is read), then
 // prints `EXPLAIN (ANALYZE, BUFFERS)` for the centre's first and second page and the bell's count
-// under the policies as that person, and for the statements inside the scan's three definers and
-// the duplicate owners' definer, as the definers run them (as their owner, whose rows RLS does not
+// under the policies as that person, for what ends a notice (an act on one lead and on five
+// hundred, the scan over a company's waiting ones), and for the statements inside the scan's
+// definers, as the definers run them (as their owner, whose rows RLS does not
 // filter). Everything it made is removed at the end. Local database only (prepareDatabase refuses
 // any other host). Not part of CI; it lives under tests/ for the testing helpers.
 import { newId, type Principal } from '@shakti/contracts';
@@ -283,28 +284,52 @@ async function main(): Promise<void> {
       order by f.valid_until, f.id limit 200`,
   );
   await explainOwner(
-    'scan: late first calls (app.notice_late_first_calls body), company 2',
-    `select f.id, g.user_id, f.account_id, f.k
-       from (select o.id, o.account_id, o.created_at, 'first_call_late:' || o.id::text as k
-               from public.opportunities o
-               join public.pipelines pl on pl.id = o.pipeline_id
-               join public.pipeline_stages ps on ps.id = o.stage_id
-               left join public.pipeline_stages q
-                 on q.pipeline_id = o.pipeline_id and q.key = 'qualified' and q.archived_at is null
-              where o.entity_id = ${ENTITY} and o.state = 'open' and o.archived_at is null
-                and o.created_at > (${since}) - interval '7 days'
-                and ps.kind = 'open' and ps.position < coalesce(q.position, 2147483647)
-                and pl.first_contact_sla_minutes is not null
-                and o.created_at + make_interval(mins => pl.first_contact_sla_minutes) <= now()
-                and o.created_at + make_interval(mins => pl.first_contact_sla_minutes) > ${since}
-                and not exists (select 1 from public.calls c where c.opportunity_id = o.id)) f
-       join (select uer.user_id from public.user_entity_roles uer
-               join public.roles r on r.id = uer.role_id
-              where uer.entity_id = ${ENTITY} and r.key = 'general_manager'
-                and app.notice_recipient_ok(uer.user_id, ${ENTITY}::smallint)) g on true
-      where not exists (select 1 from public.notifications n
-                         where n.user_id = g.user_id and n.dedupe_key = f.k)
-      order by f.created_at, f.id, g.user_id limit 200`,
+    'scan: the leads past their first call (app.notice_first_calls count), company 2',
+    `select count(*)
+       from public.opportunities o
+       join public.pipelines pl on pl.id = o.pipeline_id
+      where o.entity_id = ${ENTITY} and o.state = 'open' and o.archived_at is null
+        and o.created_at + make_interval(mins => pl.first_contact_sla_minutes) <= now()
+        and not exists (select 1 from public.calls c where c.opportunity_id = o.id)`,
+  );
+  // How a notice ends, with a fifth of all notices waiting on a bell, each about a lead still to call.
+  await asMigrator(async (m) => {
+    await m`with o as (select id, owner_id, row_number() over (order by id) as rn from opportunities
+                        where account_id in (select id from accounts where name like 'EXPLN customer %')),
+                 n as (select id, row_number() over (order by id) as rn from notifications
+                        where dedupe_key like 'expln:%' and read_at is null and type = 'lead_assigned')
+            update notifications x set subject_id = o.id, user_id = o.owner_id
+              from n join o on o.rn = n.rn where x.id = n.id`;
+    await m`analyze notifications`;
+  });
+  await explainOwner(
+    'scan: the waiting notices of the company that are over (app.end_notices_over body)',
+    `select count(*) from public.notifications n
+      where n.entity_id = ${ENTITY} and n.read_at is null and n.ended_at is null
+        and app.notice_over(n)`,
+  );
+  await explainOwner(
+    'act: the notices about one lead (app.end_notices body)',
+    `select n.id from public.notifications n
+      where n.subject_id = any (app.notice_subjects(jsonb_build_object('opportunity', jsonb_build_array(
+              (select id from public.opportunities where account_id in
+                (select id from public.accounts where name = 'EXPLN customer 77'))))))
+        and n.ended_at is null and n.entity_id = any ('{${ENTITY}}'::int[]) and app.notice_over(n)`,
+  );
+  await explainOwner(
+    'act: the notices about five hundred leads at once (app.end_notices body)',
+    `select n.id from public.notifications n
+      where n.subject_id = any (app.notice_subjects((select jsonb_build_object('opportunity', jsonb_agg(o.id))
+              from (select id from public.opportunities where entity_id = ${ENTITY} limit 500) o)))
+        and n.ended_at is null and n.entity_id = any ('{${ENTITY}}'::int[]) and app.notice_over(n)`,
+  );
+  await explainOwner(
+    'migration: the four kinds taken off the bell, a tenth of all notices (rolled back by the clean-up)',
+    `update public.notifications set ended_at = now(),
+            channel_sent_json = case when channel_sent_json ->> 'push' = 'pending'
+                                     then channel_sent_json || '{"push": "over"}'::jsonb
+                                     else channel_sent_json end
+      where type in ('quote_expiring')`,
   );
   await explainOwner(
     'scan: pushes a cut-off run left pending (app.notice_pending_pushes body), company 2',

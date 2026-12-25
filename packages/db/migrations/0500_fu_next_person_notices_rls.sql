@@ -320,10 +320,12 @@ revoke execute on function app.notice_locks(uuid[]) from public, app_user, app_r
 
 -- 5. The records a notice can be about that a change of these records may have settled: the changed
 --    ones by the names the audit trail gives them (`NOTICE_TOUCHES`), and what hangs on them, since
---    a call ends the notice of its lead and a dispatch those of its order and its project.
+--    a call ends the notice of its lead and a dispatch those of its order and its project. In
+--    plpgsql, so that its plan is made once a connection and not for every act.
 create function app.notice_subjects(p_changed jsonb) returns uuid[]
-  language sql stable set search_path = '' as $$
-  with changed as materialized (
+  language plpgsql stable set search_path = '' as $$
+begin
+  return (with changed as materialized (
     select e.key as kind, x.id::uuid as id
       from pg_catalog.jsonb_each(coalesce(p_changed, '{}'::jsonb)) e
      cross join lateral pg_catalog.jsonb_array_elements_text(e.value) x(id)
@@ -374,7 +376,8 @@ create function app.notice_subjects(p_changed jsonb) returns uuid[]
                  where c.kind = 'employee'
           union select e.former_user_id from changed c join public.employees e on e.id = c.id
                  where c.kind = 'employee') s(id)
-   where s.id is not null
+   where s.id is not null);
+end
 $$;
 --> statement-breakpoint
 revoke execute on function app.notice_subjects(jsonb) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;

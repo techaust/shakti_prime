@@ -143,6 +143,8 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
             on q.pipeline_id = o.pipeline_id and q.key = 'qualified' and q.archived_at is null
          where p.type = 'enquiry_routed' and p.ended_at is null
            and o.id = (p.payload_json ->> 'opportunityId')::uuid and o.entity_id = p.entity_id
+         -- One row by its key, looked up for the notices it is about and never joined as a whole.
+         limit 1
       ) enquiry on true
       ${leftPersonSql(ctx)}
      order by p.created_at desc, p.id desc`;

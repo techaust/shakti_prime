@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-149 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+149 types, 65 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -242,9 +242,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`agents.brief.requested`](#agentsbriefrequested) | A person asked the Caller Co-pilot for a brief on a lead; the brief worker writes one unless the lead had one within the hour. | `agents.brief.request` | `POST /api/v1/workers/outbox/agents.brief.requested` (QStash URL group `evt-agents.brief.requested`) |
-| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told. | `agents.run.record` | `POST /api/v1/workers/outbox/agents.action.executed` (QStash URL group `evt-agents.action.executed`) |
+| [`agents.action.executed`](#agentsactionexecuted) | An agent ran one of its proposals on its own, as Automatic allows for its action type in that company. | `agents.run.record` | none |
 | [`agents.autonomy.demoted`](#agentsautonomydemoted) | An action type of an agent went back from Automatic to Needs approval in one company, because too few of its recent actions stood unchanged or a person undid one; every Executive is told. | `agents.autonomy.demote_check`, `agents.reversal.note` | `POST /api/v1/workers/outbox/agents.autonomy.demoted` (QStash URL group `evt-agents.autonomy.demoted`) |
-| [`agents.briefing.recorded`](#agentsbriefingrecorded) | The Chief of Staff recorded the morning briefing of one company; each of its Executives and General Managers is told it is ready. | `agents.briefing.record` | `POST /api/v1/workers/outbox/agents.briefing.recorded` (QStash URL group `evt-agents.briefing.recorded`) |
+| [`agents.briefing.recorded`](#agentsbriefingrecorded) | The Chief of Staff recorded the morning briefing of one company, which its Executives and General Managers read on Home. | `agents.briefing.record` | none |
 
 ### calls
 
@@ -281,7 +281,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`procurement.vendor.archived`](#procurementvendorarchived) | A vendor left the active vendor list; its quotes stay on record. | `procurement.vendor.archive` | none |
 | [`procurement.quote.recorded`](#procurementquoterecorded) | A supplier's quote for an item was recorded, for one company or the group; the rate stays in the quote. | `procurement.quote.record` | none |
 | [`procurement.quote.withdrawn`](#procurementquotewithdrawn) | A supplier's quote was withdrawn before it ended. | `procurement.quote.withdraw` | none |
-| [`procurement.po.drafted`](#procurementpodrafted) | A purchase order was drafted, by a person or by the reorder job (`source`), with its number of lines. | `procurement.po.create`, `procurement.reorder.draft` | `POST /api/v1/workers/outbox/procurement.po.drafted` (QStash URL group `evt-procurement.po.drafted`) |
+| [`procurement.po.drafted`](#procurementpodrafted) | A purchase order was drafted, by a person or by the reorder job (`source`), with its number of lines. | `procurement.po.create`, `procurement.reorder.draft` | none |
 | [`procurement.po.approved`](#procurementpoapproved) | A purchase order was approved and may be sent to the vendor. | `procurement.po.approve` | none |
 | [`procurement.po.sent`](#procurementposent) | A purchase order was sent to its vendor: by email (`email`, to the person named), or marked sent by hand. The render worker prints its PDF as approved, or finds it stored, and by email mails it, telling the sender when it cannot. | `procurement.po.send` | `POST /api/v1/workers/outbox/procurement.po.sent` (QStash URL group `evt-procurement.po.sent`) |
 | [`procurement.po.cancelled`](#procurementpocancelled) | A purchase order was cancelled before any goods came in. | `procurement.po.cancel` | none |
