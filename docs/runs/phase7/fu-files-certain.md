@@ -157,6 +157,8 @@ A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are at
 
 **1. High, ran it: after an erasure a quote's paper still names the erased customer, `ready` and on the quote** (`packages/domain/src/files/row-first.ts`, `storedAs()`; `apps/web/src/workers/pdf/render-job.ts`, `recordedWith`). The first try stores its bytes and the process dies (or its record fails and the store refuses the deletion). The customer is erased: the row is `pending` and no quote names it, so the erasure does not take it. The queue delivers the job again: it reads the erasure's mark as it is now, prints a paper with no name, and `put` keeps the bytes that lie there; `storedAs()` hands those to the record, with the new mark. Seen with the real worker, a real quote and a real erasure, both ways: row `ready`, `quotes.pdf_file_id` set, the bytes hold the old name. Smallest fix: keep the mark of the first reservation in the `pending` row, refuse the record when it is not the mark of now, and take the mark away with the bytes in `files.file.drop_bytes`.
 
+*Back at work after the usage limit, 25-12-2026. Killed at every step so far (before and after each call of the store or the database, then delivered again, swept, erased and delivered, or listed by the round): a quote (90 deaths), a recording (70), a WhatsApp photo (90), an export (70), a checked photo (54). No row was left `ready` with no bytes and no bytes with no row; what is wrong is finding 1, at the six deaths between the bytes and the record.*
+
 ### 25-12-2026, seat 1 (lane 1154)
 *Under way; the verdict comes first here when it is done. What is proved so far:*
 
