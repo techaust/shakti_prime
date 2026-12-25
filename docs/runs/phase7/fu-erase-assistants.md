@@ -238,4 +238,14 @@ New: `app.assistant_word_keys()`, `app.erase_assistant_words()`, `app.records_go
 2. The brief's words "files, theirs and ours" are not used: a quote's PDF sent on WhatsApp is kept, so the dialog says the messages go, theirs and ours, and the files they sent.
 3. The answer written to the person does not carry the paragraph on what was not searched; only the case page does, and not for staff.
 
+### 25-12-2026, the lead: the early check is answered, go on
+
+Approved as it stands: the one function, the guards that only empty, the smaller batch, `two-ways.test.ts`. The three mends that were not run again come first.
+
+1. **The chat with no customer is this slice's.** It is found by the person's numbers as they stand before they go. Where nobody else on record has that number, the chat goes with its messages, both ways, its files, suggestions and traces. Where somebody else has it too (a family's phone), it is asked about, as the case's other records that may be somebody else's are, and a chat kept says so in the answer. The brief's test 8, and one for the shared number; the clean-up at 24 months treats such a chat by its own last message, and only while no customer has the number. If `privacy_request_items` has no kind for a chat, add it, with the erasure's own words on the page.
+2. **Your words are right:** the messages go, theirs and ours, and the files they sent; a paper of an order or a quote that is kept is named as kept.
+3. **The answer to the person carries the paragraph** on what was not searched, for a customer's person and for staff alike, since a note or a suggestion may name either; the case page shows the same text, from one place.
+
+At the merge with `fix/fu-told-whatsapp` the line you name is in the lead's list. `fix/fu-erase-own` is as good as on `main` (#494); its last mend changes `app.erase_privacy_subject()` once more (a kept note keeps its row of the trail): take it in before `done`. Then `report: fu-erase-assistants done`; two reviews follow.
+
 ## Review
