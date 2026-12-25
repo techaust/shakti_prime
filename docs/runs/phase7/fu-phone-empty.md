@@ -5,7 +5,7 @@
 | Branch | `fix/fu-phone-empty` on GitHub, from `main` `7760a9115` (last migration 0414) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
-| Usage | the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
+| Usage | the join by seat 14 (lane 1166), Opus 5.6 at high, 25-12-2026; the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
 | State | ready: reviewed by seat 3 (lane 906), 25-12-2026, and its eleven findings mended (lane 1122); every check passed but one line of a test's list, mended and run alone |
 | Next step | the lead's join with `main`, with the three notice lists written again, then the prep; no further review (the lead's ruling) |
 
@@ -392,6 +392,40 @@ The lead reads the difference of lane 1122 at the join. For seat 14, who mended 
 2. "On the staff" is `app.on_staff()` / `isOnStaff()`, never `employees.active`. Every command that stands on a page's facts is on a list of `as-read-list.test.ts`.
 3. No limit is raised. The whole checks, the suites on a fresh database of your slot, the journeys of the phones and of People.
 4. `report: fu-phone-empty joined`. `fix/fu-phone-keeps` (seat 2) comes after it and touches the same app.
+
+### 25-12-2026, seat 14 (lane 1166): the join with `join/two`
+
+- **Taken in:** `origin/join/two` at `ca380416e` by one merge commit, `db2965293`. 81 files were changed on both sides; 40 stood in conflict. `join/two` has moved to `403475ef1` since (fu-field-server) and is not taken in again: it has a migration 0504 of its own, `fu_field_true_words`, so this slice's seven move one further, and it changes `screens/notices.ts` and the field app's `claims.ts`.
+- **What both sides changed, read line by line:** the 69 of the 81 that are no migration and not made from one (with a script that lists every line of either side the joined file lacks, and every line one side took out that is still there). Each line it named is accounted for: rewritten by both, moved to the person's page, or in the table below.
+
+**Each thing of the old sheet, and where it is now** (`components/users/person-phones.tsx`, on the person's page in Admin › People for an Executive, and on `/hr/phones/<id>` for whoever holds `field.device.revoke`, a General Manager and a Project Manager among them; the same component)
+
+| On the sheet | Now |
+|---|---|
+| A person's phones, newest first; model, signed in, last used, synced, waiting, version | the table *Phones with the field app*; those signed out are folded under *Phones signed out*, but one being emptied stays above |
+| The badge Signed in | the table it stands in; *To be emptied* and *Emptied* are badges beside the model |
+| Sign out, at once | its question, as `join/two` has it |
+| Sign out and empty; Empty this phone | buttons of the row; the question of point 4 with its words (`empty-phone-question.tsx`, fetched when first opened) |
+| Keep what is on it, while the phone was not told | a button of the row; its refusal stands above the table, since the button goes |
+| Asked to empty on; not reached yet; Reached on; Emptied on with its counts, or that it could not count | lines of the row (`EmptyLines`) |
+| Finding 1: whom to open, by name, or that it was somebody of another company | the question's refusal; the name comes as `heldBy`, which `result.ts` has for this already |
+| Finding 2: emptied under a colleague's sign-in, with what the phone last said | a line of the row, with no buttons |
+| Finding 3: the office took it back | the register's entry, unchanged |
+| Finding 4: the register's link at once for whoever may write it; the Executives are told, for others | a line of the row, from the order's own answer, also when the page read after it is lost |
+| Finding 5: after a refusal the page says what is so | `router.refresh()` after every refusal |
+| Finding 9: buttons wrap at twice the text | the same classes |
+
+- **People › Phones** is a list drawn on the server now, as the staff list is: its search and *Load more* are in the address, so the way back finds them, and a name opens a page in place of a sheet. The staff list has views of its own in the place of its menu entry's tabs, so *Phones* stands beside them for whoever may open it (`staff-tabs.tsx`), and Phones shows the same tabs to whoever reads the staff list.
+- **A press does what the page showed.** `field.device.empty` is on the list ASKS: it sends the sign-in its question was opened on. A phone found meanwhile, whose person signed in on it again, is not emptied unseen: the question says that it changed and asks again. `field.device.empty.withdraw` is on SAFE, since its state refuses it; phone-keeps' two worker commands are on NOBODY.
+- **Migrations:** the seven are 0504 to 0510, with later journal times; `db:generate` finds nothing. Of what they define, only `app.privacy_incidents_guard()` was there before, last in 0367, which `join/two` does not touch; every other function, trigger, check and index is new. The two notice type checks and the subject check are written again from 0499 and 0479 with this slice's kind and subject, so `erasure_ready`, `left_can_sign_in`, `visit_time_not_told`, `visit_person_away`, `privacy_request` and `user` stay. `enum-sync.test.ts` compares all three with the contract's lists on the database.
+- **"On the staff":** nothing of this slice asks whether somebody works here. Whose phones are read goes by the companies of their roles, as `mobile_devices_read` does, and who is told by the role and `app.notice_recipient_ok()`, as `join/two`'s own notices do; `employees` is read nowhere.
+- **Not kept:** the test of `details.person` in `result.test.ts`, since the field went; the name's way is `details.heldBy`, which `join/two` made and the journey of finding 1 reads.
+
+**What `fix/fu-phone-keeps` will meet** (tried without merging, at `959f15502`)
+- **Conflicts:** `job-actions.ts`, `engine.ts` and `test/setup.ts` in `apps/field`.
+- **No conflict shows these.** Every write of the store goes through `write()` of the engine (`sync/store-emptied.ts`), never `database.write()`, or it lands in an emptied store: the signature kept with its command, `takenOff()`, and what else the engine writes new. `tidyPhotos()` and `whileKeeping()` work on the photos' folder on their own: a file written or a folder made after an emptying must be refused (`gone()`), as `addPhoto()` and `recordSignature()` are. Its wrapped `database.batch` reads refused rows again: not after `unsafeResetDatabase()`.
+- **The count** before an emptying takes photos with no `file_id`: a receipt that stays after the office has it is rightly not counted. A new kind of draft that holds work already handed over goes into `handedOverBefore()`.
+- `empty-phone.test.ts` fails on a store used where an emptying does not reach, and on a table, a key or a file it leaves.
 
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
