@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6 (lanes 1008, 1084, 1124), Opus 5.6 at high, from 24-12-2026 |
-| State | N1 to N5 built and `join/two` at 187def5d7 taken in, the new pages under the rule (seat 3, lane 1177); all checks pass but one that waits for a fresh database: the changed pages on the phone |
-| Next step | that one (the commands are at the end of the report of lane 1177), then the lead reads the difference; the change of password's missing word in a slice of its own |
+| State | N1 to N5 built and `join/two` at 187def5d7 taken in, the new pages under the rule; all checks run (seat 3, lane 1177) |
+| Next step | the lead reads the difference; two journeys of `join/two` want a mend of their own (the end of that report); the change of password's missing word in a slice of its own |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -336,11 +336,13 @@ The code is in `packages/ui/src/early-press.ts` (the page's first script), `form
 | `pnpm test`, all packages | 08b0ea6cd | `web` 5,210 passed, 1 skipped; `domain` 4,863; `ui` 357; `contracts` 403; `db` 259; `tokens` 218; `tally-connector` 151, 1 skipped; `voice-agent` 72; `voice` 51; `copy-lint` 20; none failed |
 | `early-press`, the areas, `stock-counts`; no pictures, no retries, a new seed before each | 86f6da944's build | light 79 passed; dark 79; phone 78 and 1 failed, *a limit of an assistant*, which took the table's hidden row; mended, and the areas' file passes there |
 | 35 files of the pages whose dialogs and Save buttons changed, light | the same | 264 passed, 8 skipped (the files' own), 1 failed: see below |
-| The same on the phone | | **not run: it wants a fresh database.** After the light run the seed stops at the sizing assistant's suggestion ("ended filtered, not proposed"), since those journeys change prices, and the sign-ins with a code then fail (18 passed, 10 failed, 245 did not run). That says nothing about the pages |
+| The same on the phone | | on a new database: 257 passed, 14 skipped (the files' own), 2 failed: see below |
 | `check-doc-links.py` | | two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them |
 | `pnpm exec turbo run test:security --concurrency=1 --filter=web` | a5911193f, on a new database of its own | 90 files; 1,110 passed, 3 skipped (the suites' own), none failed |
 
-**One journey fails that is `join/two`'s own:** `handover.spec.ts:144` looks for "Open the customer to deal with it, then mark it as done here."; the inbox says "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done." The sentence and the part that draws it are as at 187def5d7. I left the journey.
+**Two journeys fail that are `join/two`'s own.** I left both; neither they nor what they look at is changed here.
+- **`handover.spec.ts:144`,** light and phone: it looks for "Open the customer to deal with it, then mark it as done here."; the inbox says "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done." The sentence and the part that draws it are as at 187def5d7.
+- **`profile.spec.ts:22`,** the colours after a reload, now and then on the phone: 1 failure in the run, then 2 of 5 when run alone; it passed in light. The trace says why: the journey reloads 24 ms after its last press, since its wait for `networkidle` was met when the page loaded. The save of *Dark* is cut off (`ERR_ABORTED` after 336 ms) and *Light* is never saved, so the page comes back dark. Likely mend, not tried: wait for the answers of the saves before the reload. It was not run on `join/two` alone. A person who reloads at once would lose the choice in the same way.
 
 **The five that failed in the first run on the joined tree** (12c5bbfa2, light, 74 passed)
 
@@ -357,9 +359,6 @@ The code is in `packages/ui/src/early-press.ts` (the page's first script), `form
 **Not run:** Lighthouse, a real phone, Safari and Firefox, the whole journeys in all projects.
 
 **For the lead**
-- **A new database is wanted** on this lane's port 54332 for the last piece. From the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
-  1. The phone: `pnpm db:migrate && pnpm db:seed && pnpm --filter web e2e:seed`, `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` if `apps/web/.next` is gone, then in `apps/web` `pnpm exec playwright test --project=phone --ignore-snapshots --retries=0` with the 35 files: `ask`, `agents`, `autonomy`, `knowledge`, `knowledge-audio`, `playbook`, `catalogue`, `dealer-credit`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `schedule`, `project-visits`, `projects`, `subsidy`, `triage`, `document-collection`, `lead-sources`, `pipelines`, `settings-pipeline-save`, `price-master`, `settings-company`, `settings-people`, `settings-safety`, `labels`, `leave-guard`, `procurement`, `purchase-orders`, `profile`, `handover`, `deferred-menus`, `loans`, `returns`, `content-policy`, each as `e2e/<name>.spec`.
-  2. Then this table's line, State and Next step, and `report: fu-early-press joined`.
 - **Early presses that still say nothing** are of buttons outside a form (the first check's note), and of a button the server draws switched off, as *Ask* is while its box is empty: what was typed counts, and the button comes on when the page is here.
 - **`onDemand()`** (`components/companies/on-demand.tsx`) does what `asked()` does, without the word that the question is opening and without one at a time. The rule holds; the two could be one.
 - **N6** is not built, as it was not in your word. No file on the joined tree has more forms than buttons, but for those that share one footer, and none has the public button under another name.
