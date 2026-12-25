@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 25-12-2026 09:46 UTC
+updated: 25-12-2026 10:06 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1042
-role: review
-branch: fix/fu-field-server
-run_file: docs/runs/phase7/fu-field-server.md
-wait_for: report: fu-field-server ready
-done_when: review: fu-field-server check
-note: M1 to M4 by the ways you found them, on the real push and pull.
 
 lane: 1148
 role: review
