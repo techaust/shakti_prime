@@ -269,7 +269,7 @@ Who: the lead session runs these commands; the owner types any secret value into
 4. Close the terminal, so the values leave the machine's memory. The Executive opens the link, sets a password, then enrols an authenticator app at first sign-in.
 5. **The teams, before the first caller signs in.** A team lead with no team sees only their own work, and no target can be set for a caller with none. The Executive, on the site:
    - Admin › **Teams** › **Add a team**, for each team of each company the client named;
-   - Admin › **Team members** › **Invite a person**, the team leads and the callers, each with their role and their team.
+   - Admin › **People** › **Invite a person**, the team leads and the callers, each with their role and their team.
 6. **Check:** with **All companies** chosen at the top, Admin › **Teams** names a team lead for each team, none of them marked *(invited)* (that person has not signed in, so nobody leads the team yet), and shows no list headed "need a team". A Store Manager may stay in the list below the teams, "works without a team": put them in one only when the shop is part of that sales team, whose team lead then sees the shop's customers and leads.
 
 ## 5. Rotating a secret

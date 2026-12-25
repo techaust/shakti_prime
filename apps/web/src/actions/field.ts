@@ -1,8 +1,8 @@
 'use server';
 
 // A person's phones signed in to the field app (F1, docs/03-roadmap-appendix/phase4.md §6.4), from
-// Admin › Team members and from People › Phones: signing one out, and having Shakti Field remove
-// everything from one that is lost (`field.device.revoke`).
+// their page in Admin › People and in People › Phones: signing one out, and having Shakti Field
+// remove everything from one that is lost (`field.device.revoke`).
 
 import {
   EmptyMobileDeviceInput,

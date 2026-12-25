@@ -10,10 +10,12 @@ import {
 import {
   asMigrator,
   asPrincipal,
+  clearOf,
   closeDb,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  INDIA_MIDNIGHT,
   inLetters,
   principalFor,
   testTag,
@@ -38,6 +40,7 @@ import {
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { SYNC_REGISTRY } from '../../src/sync/collections';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asRead } from '../fixtures/as-read';
 
 // F4 (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01 and FIN-07): HR's offices, a person's
 // check-ins measured against them or against a visit's site, and a person's expense claims made a
@@ -218,15 +221,21 @@ describe('hr.attendance.site.set', () => {
       kind: 'hub',
       radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres,
     });
+    const { archivedAt, ...values } = asRead(site);
+    expect(archivedAt).toBeNull();
+    // Another moves it meanwhile: the older form is refused, and the move stays.
+    const moved = await run<AttendanceSiteDto>(hr, setAttendanceSite, { ...values, lat: 27.5 });
+    expect(await failure(hr, setAttendanceSite, { ...values, archived: true })).toMatchObject({
+      code: 'conflict',
+      reason: 'hr_setting_changed_meanwhile',
+    });
     const archived = await run<AttendanceSiteDto>(hr, setAttendanceSite, {
-      id: site.id,
-      entityId: E,
-      name: site.name,
-      kind: site.kind,
-      lat: site.lat,
-      lng: site.lng,
+      ...values,
+      expectedUpdatedAt: moved.updatedAt,
+      lat: moved.lat,
       archived: true,
     });
+    expect(archived).toMatchObject({ lat: 27.5, lng: 76 });
     expect(archived.archivedAt).not.toBeNull();
   });
 });
@@ -259,6 +268,44 @@ describe('hr.attendance.check_in', () => {
       code: 'forbidden',
       reason: 'own_employee_missing',
     });
+  });
+
+  it('works until the last day is over in India, and not after', async () => {
+    const lastDay = (ahead: number | null) =>
+      asMigrator(
+        (m) => m`update employees
+                    set active = ${ahead === null},
+                        left_on = (now() at time zone 'Asia/Kolkata')::date + ${ahead}::int
+                  where user_id = ${other.id} and entity_id = ${E}`,
+      );
+    const joined = await asMigrator(
+      (m) => m`update employees set joined_on = '2020-01-01'
+                where user_id = ${other.id} and entity_id = ${E} returning id`,
+    );
+    expect(joined).toHaveLength(1);
+    try {
+      for (const ahead of [30, 0]) {
+        await lastDay(ahead);
+        const selfie = await upload('attendance_selfie', other.id);
+        await expect(run(other, checkIn, checkInput(selfie))).resolves.toBeDefined();
+      }
+      await lastDay(-1);
+      const selfie = await upload('attendance_selfie', other.id);
+      expect(await failure(other, checkIn, checkInput(selfie))).toMatchObject({
+        code: 'forbidden',
+        reason: 'own_employee_missing',
+      });
+      // Nor past the command: row security asks the same.
+      const [own] = joined;
+      await expect(
+        asPrincipal(other, ({ tx }) =>
+          tx.execute(sql`insert into expense_claims (id, entity_id, employee_id, month, created_by)
+                         values (${newId()}, ${E}, ${String(own?.id)}, '2020-01-01', ${other.id})`),
+        ),
+      ).rejects.toBeDefined();
+    } finally {
+      await lastDay(null);
+    }
   });
 
   it('needs the person’s own completed selfie', async () => {
@@ -530,7 +577,8 @@ describe('hr.attendance.check_in', () => {
     const rows = await auditOf(event.id);
     expect(rows).toHaveLength(1);
     const text = JSON.stringify(rows);
-    expect(text).not.toContain('26.51');
+    // Nor the latitude; the seconds of a time (10:41:26.517) are not one.
+    expect(text).not.toMatch(/(?<!\d:)26\.51/);
     expect(text).not.toContain('"lat"');
     expect(rows[0]?.after).toMatchObject({ needsReview: true, distanceMetres: 1112 });
   });
@@ -746,6 +794,7 @@ describe('finance.expense.claim', () => {
   });
 
   it('takes no spend of a day still to come, today in India being the last', async () => {
+    await clearOf(INDIA_MIDNIGHT);
     const day = (from: number) =>
       new Date(Date.now() + (5.5 + from * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
     const claim = (spentOn: string) => ({

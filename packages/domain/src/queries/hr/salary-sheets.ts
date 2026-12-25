@@ -5,12 +5,15 @@ import {
   ListSalarySheetVersionsInput,
   ReadSalarySheetContentInput,
   ReadSalarySheetInput,
+  ReadSalarySheetStaffInput,
   SALARY_SHEET_MONTHS_PAGE,
   SALARY_SHEET_PAGE_SIZE,
+  SALARY_SHEET_WARNING_NAMES,
   SalarySheetCheckDto,
   SalarySheetContentDto,
   SalarySheetMonthPageDto,
   SalarySheetPageDto,
+  SalarySheetStaffDto,
   SalarySheetVersionsDto,
   type AttendanceEventType,
   type CheckInReviewDecision,
@@ -25,6 +28,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { markOf } from '../../command/as-read';
 import { checkPermission } from '../../command/run-command';
 import {
   classifyAttendanceDay,
@@ -34,16 +38,19 @@ import {
 import { attendanceShifts } from '../../hr/attendance-load';
 import { holidaysBetween } from '../../hr/calendar';
 import { datesBetween } from '../../hr/leave-days';
+import { needSecondApprover } from '../../hr/leave-second-approver';
+import { isOnStaff } from '../../hr/on-staff';
 import {
   NOT_EMPLOYED_FIGURES,
   salarySheetChanges,
   salarySheetDayFigures,
   salarySheetMonthClosed,
+  salarySheetTotals,
 } from '../../hr/salary-sheet';
 import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { monthEndOf } from '../finance/stock-valuation';
-import { monthSpan } from './attendance';
+import { monthSpan, previousMonth } from './attendance';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -92,7 +99,7 @@ interface MonthPersonRow {
 }
 
 interface AttendanceRow {
-  kind: 'check_in' | 'regularisation' | 'waiting' | 'leave';
+  kind: 'check_in' | 'regularisation' | 'waiting' | 'leave' | 'leave_asked';
   id: string;
   employee_id: string;
   at: string | null;
@@ -116,6 +123,7 @@ interface MoneyRow {
   amount: string;
   reimbursement_id: string | null;
   claim_id: string | null;
+  run_month_end: string | null;
 }
 
 /** A company's month as it would be made now. */
@@ -124,6 +132,20 @@ export interface SalarySheetMonth {
   /** Each person once, by name then id. */
   lines: SalarySheetLineDto[];
   warnings: SalarySheetWarningsDto;
+  /** The other months a person's claims were paid with, by their record. */
+  claimMonths: ReadonlyMap<string, readonly string[]>;
+}
+
+/** The month's people, each once, by name then id. */
+async function monthPeople(
+  tx: RequestTx,
+  entityId: number,
+  monthEnd: string,
+): Promise<MonthPersonRow[]> {
+  return (await tx.execute(sql`
+    select id, name, office, shift_id, joined_on::text as joined_on, left_on::text as left_on,
+           user_id, employed
+      from app.salary_sheet_people(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as MonthPersonRow[];
 }
 
 /**
@@ -132,17 +154,14 @@ export interface SalarySheetMonth {
  * withdrawn in the month and the claims of the runs the sheet would take.
  */
 export async function salarySheetMonth(
-  tx: RequestTx,
+  { tx, principal }: Pick<SalarySheetReadContext, 'tx' | 'principal'>,
   entityId: number,
   month: string,
   now: Date,
 ): Promise<SalarySheetMonth> {
   const monthEnd = monthEndOf(month);
   const { from, to } = monthSpan(month);
-  const people = (await tx.execute(sql`
-    select id, name, office, shift_id, joined_on::text as joined_on, left_on::text as left_on,
-           user_id, employed
-      from app.salary_sheet_people(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as MonthPersonRow[];
+  const people = await monthPeople(tx, entityId, monthEnd);
   const facts = (await tx.execute(sql`
     select kind, id, employee_id, ${utc('at')} as at, event_type, needs_review, decision,
            on_date::text as on_date, ${utc('check_in_at')} as check_in_at,
@@ -150,13 +169,15 @@ export async function salarySheetMonth(
            from_date::text as from_date, to_date::text as to_date, is_paid
       from app.salary_sheet_attendance(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as AttendanceRow[];
   const moneyRows = (await tx.execute(sql`
-    select kind, employee_id, user_id, name, amount::text as amount, reimbursement_id, claim_id
+    select kind, employee_id, user_id, name, amount::text as amount, reimbursement_id, claim_id,
+           run_month_end::text as run_month_end
       from app.salary_sheet_money(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as MoneyRow[];
 
   const checkIns = new Map<string, DayCheckIn[]>();
   const regularisations = new Map<string, DayRegularisation[]>();
   const paidLeave = new Map<string, Map<string, boolean>>();
-  let waitingRegularisations = 0;
+  const corrections = new Map<string, string[]>();
+  const leaveAsked = new Map<string, string[]>();
   for (const f of facts) {
     if (f.kind === 'check_in' && f.at !== null) {
       const list = checkIns.get(f.employee_id) ?? [];
@@ -182,7 +203,9 @@ export async function salarySheetMonth(
       });
       regularisations.set(key, list);
     } else if (f.kind === 'waiting') {
-      waitingRegularisations += 1;
+      corrections.set(f.employee_id, [...(corrections.get(f.employee_id) ?? []), f.id]);
+    } else if (f.kind === 'leave_asked') {
+      leaveAsked.set(f.employee_id, [...(leaveAsked.get(f.employee_id) ?? []), f.id]);
     } else if (f.kind === 'leave' && f.from_date !== null && f.to_date !== null) {
       const days = paidLeave.get(f.employee_id) ?? new Map<string, boolean>();
       // A day two approved requests cover is paid when either of them is of a paid type.
@@ -194,8 +217,9 @@ export async function salarySheetMonth(
   }
 
   const incentives = new Map<string, bigint>();
-  const payeesNotOnStaff: SalarySheetPayeeDto[] = [];
+  const payeesNotOnStaff: Omit<SalarySheetPayeeDto, 'employeeId'>[] = [];
   const claims = new Map<string, { count: number; total: bigint }>();
+  const claimMonths = new Map<string, string[]>();
   for (const m of moneyRows) {
     if (m.kind === 'incentive') {
       if (m.employee_id === null) {
@@ -206,6 +230,11 @@ export async function salarySheetMonth(
     } else if (m.employee_id !== null) {
       const c = claims.get(m.employee_id) ?? { count: 0, total: 0n };
       claims.set(m.employee_id, { count: c.count + 1, total: c.total + toPaise(m.amount) });
+      const paidWith = m.run_month_end === null ? month : monthOf(m.run_month_end);
+      const months = claimMonths.get(m.employee_id) ?? [];
+      if (paidWith !== month && !months.includes(paidWith)) {
+        claimMonths.set(m.employee_id, [...months, paidWith].sort());
+      }
     }
   }
 
@@ -217,26 +246,38 @@ export async function salarySheetMonth(
   const dates = datesBetween(from, to);
   const inMonth = (d: string | null) => (d !== null && d >= from && d <= to ? d : null);
 
+  /** Whoever has a check-in or check-out not decided on a day of theirs, and whether it counts. */
+  const undecidedOf = new Map<string, { counted: boolean }>();
+
   const lines = people.map((p): SalarySheetLineDto => {
     const shift = p.shift_id === null ? null : (shifts.get(p.shift_id) ?? null);
     const own = checkIns.get(p.id) ?? [];
     const leave = paidLeave.get(p.id) ?? new Map<string, boolean>();
+    const days = p.employed
+      ? dates.map((date) =>
+          classifyAttendanceDay({
+            date,
+            shift,
+            joinedOn: p.joined_on,
+            leftOn: p.left_on,
+            holiday: holidays.has(date),
+            onLeave: leave.has(date),
+            checkIns: own,
+            regularisations: regularisations.get(`${p.id}/${date}`) ?? [],
+            now,
+          }),
+        )
+      : [];
+    // Whatever the day's status: one that waits on a day off, or beside a day that counts, may
+    // still change the hours, the half day or the day off worked.
+    const waits = days.filter((d) => d.expected !== null && d.waiting);
+    if (waits.length > 0) {
+      undecidedOf.set(p.id, { counted: waits.every((d) => d.status !== 'waiting_review') });
+    }
     const figures = p.employed
       ? salarySheetDayFigures({
           dates,
-          days: dates.map((date) =>
-            classifyAttendanceDay({
-              date,
-              shift,
-              joinedOn: p.joined_on,
-              leftOn: p.left_on,
-              holiday: holidays.has(date),
-              onLeave: leave.has(date),
-              checkIns: own,
-              regularisations: regularisations.get(`${p.id}/${date}`) ?? [],
-              now,
-            }),
-          ),
+          days,
           shift,
           holidays,
           joinedOn: p.joined_on,
@@ -260,18 +301,108 @@ export async function salarySheetMonth(
     };
   });
 
+  // What the viewer may not decide: their own, and a correction or leave they asked for in the
+  // person's name (the rule Leave to decide has). Only somebody who reads the request finds one; to
+  // anyone else none is theirs to decide.
+  const theirs = new Set(people.flatMap((p) => (p.user_id === principal.id ? [p.id] : [])));
+  const askedFor = await correctionsAskedBy(tx, principal.id, [...corrections.values()].flat());
+  const secondPerson = await needSecondApprover({ tx, principal }, [...leaveAsked.values()].flat());
+
+  // Each warning's people, in the lines' order (by name).
+  const undecided = lines.filter((l) => undecidedOf.has(l.employeeId));
+  const noShift = lines.filter((l) => l.employed && !l.hasShift);
+  const waiting = lines.filter((l) => corrections.has(l.employeeId));
+  const asking = lines.filter((l) => leaveAsked.has(l.employeeId));
+  const named = (of: readonly SalarySheetLineDto[]) =>
+    of.slice(0, SALARY_SHEET_WARNING_NAMES).map(({ employeeId, name }) => ({ employeeId, name }));
+
   return {
     monthEnd,
     lines,
+    claimMonths,
     warnings: {
-      undecidedPeople: lines.filter((l) => (l.undecidedDays ?? 0) > 0).length,
-      noShiftPeople: lines.filter((l) => l.employed && !l.hasShift).length,
-      waitingRegularisations,
-      payeesNotOnStaff: payeesNotOnStaff.sort(
-        (a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId),
-      ),
+      undecidedPeople: undecided.length,
+      noShiftPeople: noShift.length,
+      waitingPeople: waiting.length,
+      waitingRegularisations: [...corrections.values()].flat().length,
+      leaveAskedPeople: asking.length,
+      undecided: named(undecided).map((p) => ({
+        ...p,
+        counted: undecidedOf.get(p.employeeId)?.counted === true,
+        forOthers: theirs.has(p.employeeId),
+      })),
+      noShift: named(noShift),
+      waiting: named(waiting).map((p) => ({
+        ...p,
+        forOthers:
+          theirs.has(p.employeeId) ||
+          (corrections.get(p.employeeId) ?? []).every((id) => askedFor.has(id)),
+      })),
+      leaveAsked: named(asking).map((p) => ({
+        ...p,
+        forOthers:
+          theirs.has(p.employeeId) ||
+          (leaveAsked.get(p.employeeId) ?? []).every((id) => secondPerson.has(id)),
+      })),
+      payeesNotOnStaff: payeesNotOnStaff
+        .map((payee) => ({ ...payee, employeeId: recordOf(people, payee.name, now) }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId)),
     },
   };
+}
+
+/** Which of these waiting corrections the viewer asked for, of those they may read. */
+async function correctionsAskedBy(
+  tx: RequestTx,
+  principalId: string,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) return new Set();
+  const r = schema.regularisations;
+  const rows = await tx
+    .select({ id: r.id })
+    .from(r)
+    .where(and(inArray(r.id, [...ids]), eq(r.requestedBy, principalId)));
+  return new Set(rows.map((row) => row.id));
+}
+
+/** The one record on the staff now in this name with no sign-in linked, or null. */
+function recordOf(people: readonly MonthPersonRow[], name: string, now: Date): string | null {
+  const plain = (words: string) => words.trim().replace(/\s+/g, ' ').toLowerCase();
+  const found = people.filter(
+    (p) => p.user_id === null && isOnStaff(p.left_on, now) && plain(p.name) === plain(name),
+  );
+  return found.length === 1 ? (found[0]?.id ?? null) : null;
+}
+
+/**
+ * The people a company employs in a month who have a sign-in, with their days there. The action puts two companies' beside
+ * each other, each read as the viewer in that company, so nobody learns of a staff they may not read.
+ */
+export async function readSalarySheetStaff(
+  ctx: SalarySheetReadContext,
+  rawInput: unknown,
+): Promise<SalarySheetStaffDto> {
+  const input = parseQueryInput(ReadSalarySheetStaffInput, rawInput, 'hr.salary_sheet.staff');
+  salarySheetGuard(ctx, input.entityId);
+  const { from, to } = monthSpan(input.month);
+  const people = await monthPeople(ctx.tx, input.entityId, monthEndOf(input.month));
+  return SalarySheetStaffDto.parse({
+    people: people.flatMap(
+      ({ id, name, user_id: userId, employed, joined_on: joined, left_on: left }) =>
+        employed && userId !== null
+          ? [
+              {
+                employeeId: id,
+                name,
+                userId,
+                from: joined > from ? joined : from,
+                to: left !== null && left < to ? left : to,
+              },
+            ]
+          : [],
+    ),
+  });
 }
 
 // The versions, read under the tables' own policies (hr.export for the company).
@@ -449,7 +580,7 @@ export async function checkSalarySheetMonth(
 ): Promise<SalarySheetCheckDto> {
   const input = parseQueryInput(CheckSalarySheetMonthInput, rawInput, 'hr.salary_sheet.check');
   salarySheetGuard(ctx, input.entityId);
-  const month = await salarySheetMonth(ctx.tx, input.entityId, input.month, now);
+  const month = await salarySheetMonth(ctx, input.entityId, input.month, now);
   const [current] = await monthVersions(ctx.tx, input.entityId, month.monthEnd);
   const changed =
     current === undefined
@@ -461,6 +592,7 @@ export async function checkSalarySheetMonth(
   const found = after === undefined ? -1 : month.lines.findIndex((x) => x.employeeId === after.id);
   const start = after === undefined ? 0 : found >= 0 ? found + 1 : after.at;
   const page = month.lines.slice(start, start + SALARY_SHEET_PAGE_SIZE);
+  const totals = salarySheetTotals(month.lines);
   const last = page.at(-1);
   const more = start + SALARY_SHEET_PAGE_SIZE < month.lines.length;
   return SalarySheetCheckDto.parse({
@@ -470,19 +602,19 @@ export async function checkSalarySheetMonth(
     monthOver: salarySheetMonthClosed(month.monthEnd, now),
     peopleCount: month.lines.length,
     changedCount: changed.size,
+    totals: { incentives: totals.incentiveAmount, claims: totals.reimbursedAmount },
+    figures: markOf(month.lines),
     warnings: month.warnings,
-    lines: page.map((x) => ({ ...x, changed: current !== undefined && changed.has(x.employeeId) })),
+    lines: page.map((x) => ({
+      ...x,
+      changed: current !== undefined && changed.has(x.employeeId),
+      claimMonths: [...(month.claimMonths.get(x.employeeId) ?? [])],
+    })),
     nextCursor:
       more && last !== undefined
         ? encodeCursor({ id: last.employeeId, at: start + page.length })
         : null,
   });
-}
-
-/** The month before a `YYYY-MM` month. */
-function previousMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
 }
 
 const DAY_MS = 86_400_000;

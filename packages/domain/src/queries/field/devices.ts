@@ -7,20 +7,23 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { desc, eq, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { assertPersonInRequest } from '../admin/person-in-request';
 import { parseQueryInput } from '../parse-input';
 
 /**
- * One person's phones, newest sign-in first, for Admin › Team members, so a holder of
+ * One person's phones, newest sign-in first, for Admin › People, so a holder of
  * `field.device.revoke` can sign one out (docs/03-roadmap-appendix/phase4.md §6.4). Only the
- * columns without a secret are granted to the request roles; row security keeps the phones to the
- * people the caller may sign out. A person has a handful at most, so fifty is every one.
+ * columns without a secret are granted to the request roles. Row security shows a user
+ * administrator the phones of every company, so somebody with no role in the request's companies is
+ * refused here, as on their own page. A person has a handful at most, so fifty is every one.
  */
 export async function listMobileDevices(
-  ctx: Pick<RequestContext, 'tx' | 'principal'>,
+  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
   rawInput: unknown,
 ): Promise<MobileDeviceListDto> {
   const input = parseQueryInput(ListMobileDevicesInput, rawInput, 'field.devices.list');
   checkPermission(ctx.principal, 'field.device.revoke', 'entity');
+  await assertPersonInRequest(ctx, input.userId);
   const mayRecord = hasGrant(ctx.principal.permissions, 'privacy.write', 'entity');
   const d = schema.mobileDevices;
   const rows = await ctx.tx

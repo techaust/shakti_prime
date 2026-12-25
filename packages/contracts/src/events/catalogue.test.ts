@@ -129,6 +129,10 @@ describe('the event catalogue', () => {
         'projects.visit.booked',
         // F5: a confirmed visit cancelled, told to its engineer or crew and to the customer.
         'projects.visit.cancelled',
+        // A confirmed visit taken from its people, or joined with its crew: told to each of them.
+        'projects.visit.people_changed',
+        // Leave approved over a visit: told to whoever looks after the project.
+        'projects.visit.person_away',
         // J11: an installation and a handover kit, told to the customer (`installed`,
         // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
         // (`projects.project.milestone_completed`, above) is AG2's and J11's.
@@ -157,6 +161,8 @@ describe('the event catalogue', () => {
         // Its cancellation, a changed sign-in, and who goes on visits: the same time away.
         'hr.leave.changed',
         'hr.employee.sign_in_changed',
+        // A person marked as left who can still sign in, told to the company's Executives.
+        'hr.employee.left',
         'projects.visit_people.changed',
       ].sort(),
     );

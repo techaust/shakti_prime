@@ -23,6 +23,7 @@ import { employees } from './hr';
 import { mobileDevices } from './mobile-devices';
 import { opportunities } from './opportunities';
 import { principals } from './principals';
+import { salesOrders } from './sales-orders';
 
 // DP1: a person's rights requests under the DPDP Act, the privacy incident register and each
 // company's grievance contact (docs/runs/phase7/dp1-privacy-rights.md, BLUEPRINT §7.5, SECURITY
@@ -69,6 +70,11 @@ export const privacyRequests = pgTable(
     /** An erasure request's erasure: when, and what was kept with why. */
     erasedAt: timestamp('erased_at', { withTimezone: true }),
     erasureJson: jsonb('erasure_json'),
+    /**
+     * When an order its records waited for was seen to have closed, so that the rest can be done;
+     * `due_on` is counted anew from that day. Null while every such order is open.
+     */
+    readyAt: timestamp('ready_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -143,6 +149,7 @@ export const privacyRequests = pgTable(
       sql`(${t.kind} = 'erasure' or ${t.erasedAt} is null)
           and ((${t.erasedAt} is null) = (${t.erasureJson} is null))`,
     ),
+    check('privacy_requests_ready_check', sql`${t.readyAt} is null or ${t.erasedAt} is not null`),
     // The register, open first by the day each is due, and every request newest first.
     index('privacy_requests_list_idx').on(t.entityId, t.state, t.dueOn, t.id),
     index('privacy_requests_entity_received_idx').on(t.entityId, t.receivedOn.desc(), t.id.desc()),
@@ -257,5 +264,59 @@ export const privacyContacts = pgTable(
       sql`char_length(${t.email}) between 3 and 254 and ${t.email} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'`,
     ),
     check('privacy_contacts_phone_check', sql`${t.phone} ~ '^\\+[1-9][0-9]{6,14}$'`),
+  ],
+);
+
+/**
+ * The records of an erasure request that needed a decision or have to wait
+ * (docs/runs/phase7/fu-erase-own.md): on a customer several people share, what nothing shows to be
+ * the asker's or another's, with the choice to erase or keep it (`PRIVACY_ITEM_KINDS`); and what
+ * an order under way still stands on, erased or kept when that order closes. Ids only. Written by
+ * `app.choose_privacy_items()` and `app.erase_privacy_subject()` alone.
+ */
+export const privacyRequestItems = pgTable(
+  'privacy_request_items',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    requestId: uuid('request_id').notNull(),
+    kind: text('kind').notNull(),
+    /** The record of that kind; no key, since what is erased may be gone. */
+    recordId: uuid('record_id').notNull(),
+    choice: text('choice'),
+    /**
+     * What the record said when the choice was made, as one word (`app.privacy_item_said()`): one
+     * that says something else since is asked about again. Gone once the erasure is done.
+     */
+    said: text('said'),
+    /** The order under way the record waits for, in whichever company; done when it is settled. */
+    orderId: uuid('order_id').references(() => salesOrders.id),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    ...timestamps,
+    ...actorsRequired,
+  },
+  (t) => [
+    foreignKey({
+      name: 'privacy_request_items_request_fk',
+      columns: [t.requestId, t.entityId],
+      foreignColumns: [privacyRequests.id, privacyRequests.entityId],
+    }),
+    unique('privacy_request_items_record_unique').on(t.requestId, t.kind, t.recordId),
+    index('privacy_request_items_order_idx')
+      .on(t.orderId)
+      .where(sql`${t.orderId} is not null`),
+    check(
+      'privacy_request_items_kind_check',
+      sql`${t.kind} in ('customer', 'lead', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')`,
+    ),
+    check('privacy_request_items_choice_check', sql`${t.choice} in ('erase', 'keep')`),
+    // A row is there for a choice, for an order, or for both.
+    check(
+      'privacy_request_items_why_check',
+      sql`(${t.choice} is not null or ${t.orderId} is not null)
+          and (${t.doneAt} is null or ${t.orderId} is not null)`,
+    ),
   ],
 );

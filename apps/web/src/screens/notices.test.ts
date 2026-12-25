@@ -64,6 +64,16 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         subjectId: subject,
       }),
     ).toBe(`/admin/privacy/incidents?company=3&phone=${subject}`);
+    // A person who left and can still sign in, on their page, or the list to who may not read them.
+    const left = {
+      type: 'left_can_sign_in' as const,
+      entityId: 2,
+      accountId: null,
+      quoteId: null,
+      subjectId: subject,
+    };
+    expect(noticeHref({ ...left, left: { userId: account } })).toBe(`/admin/users/${account}`);
+    expect(noticeHref({ ...left, left: null })).toBe('/admin/users');
     // J1: a project kept for its cancelled order opens the project.
     expect(
       noticeHref({
@@ -90,6 +100,18 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         noticeHref({ type, entityId: 3, accountId: account, quoteId: null, subjectId: subject }),
       ).toBe(`/customers/${account}?company=3`);
     }
+  });
+
+  it('takes an erasure that can be finished to its case', () => {
+    expect(
+      noticeHref({
+        type: 'erasure_ready',
+        entityId: 2,
+        accountId: null,
+        quoteId: null,
+        subjectId: subject,
+      }),
+    ).toBe(`/admin/privacy/${subject}?company=2`);
   });
 
   it('falls back to a screen everyone has when the record is not named', () => {

@@ -1,5 +1,6 @@
 import {
   DomainError,
+  hasGrant,
   IdSchema,
   ListNoticesInput,
   NOTICE_COUNT_LIMIT,
@@ -44,6 +45,29 @@ interface NoticeRow extends Record<string, unknown> {
   alert_open: boolean | null;
   phone_person: string | null;
   phone_asked_by: string | null;
+  left_user: string | null;
+  left_name: string | null;
+  left_on: string | null;
+  left_can_sign_in: boolean | null;
+  left_taken_off: boolean | null;
+}
+
+/**
+ * The person a `left_can_sign_in` notice is about, read as whoever manages people reads them and only
+ * while no staff list has them back (`app.left_person()`), with whether they can still sign in;
+ * anybody else reads no name.
+ */
+function leftPersonSql(ctx: Ctx): SQL {
+  if (!hasGrant(ctx.principal.permissions, 'admin.users.write', 'all')) {
+    return sql`left join (select null::uuid as user_id, null::text as name, null::text as left_on,
+                                 null::boolean as can_sign_in, null::boolean as taken_off) gone on false`;
+  }
+  return sql`left join lateral (
+        select u.id as user_id, u.name, w.left_on::text as left_on, w.can_sign_in, w.taken_off
+          from users u
+         cross join lateral app.left_person(u.id, (now() at time zone 'Asia/Kolkata')::date) w
+         where p.subject_type = 'user' and u.id = p.subject_id
+      ) gone on true`;
 }
 
 /**
@@ -85,7 +109,9 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and pp.id = (p.payload_json ->> 'personId')::uuid) as phone_person,
            (select pa.display_name from principals pa
              where p.type = 'phone_being_emptied'
-               and pa.id = (p.payload_json ->> 'askedById')::uuid) as phone_asked_by
+               and pa.id = (p.payload_json ->> 'askedById')::uuid) as phone_asked_by,
+           gone.user_id as left_user, gone.name as left_name, gone.left_on, gone.taken_off as left_taken_off,
+           gone.can_sign_in as left_can_sign_in
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -101,6 +127,7 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
+      ${leftPersonSql(ctx)}
      order by p.created_at desc, p.id desc`;
 }
 
@@ -231,6 +258,16 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
           r.phone_person === null || r.phone_asked_by === null
             ? null
             : { person: r.phone_person, askedBy: r.phone_asked_by },
+        left:
+          r.left_user === null
+            ? null
+            : {
+                userId: r.left_user,
+                name: r.left_name,
+                leftOn: r.left_on,
+                takenOff: r.left_taken_off,
+                canSignIn: r.left_can_sign_in,
+              },
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });

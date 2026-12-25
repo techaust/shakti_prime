@@ -158,7 +158,7 @@ const SIGN_IN_GONE: Refusal = { ok: false, reason: 'sign_in_gone' };
 export interface SessionOptions {
   /** The phone's clock, in milliseconds. */
   now?: () => number;
-  /** The phone's model and Android version, sent with a sign-in so Team members can tell phones apart. */
+  /** The phone's model and Android version, sent with a sign-in so People can tell phones apart. */
   phone?: () => PhoneDetails;
   /** Waits that many milliseconds. */
   pause?: (ms: number) => Promise<void>;

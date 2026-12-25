@@ -3,11 +3,13 @@ import {
   EmptyMobileDeviceDto,
   EmptyMobileDeviceInput,
   hasGrant,
+  PhoneAsRead,
   WithdrawMobileDeviceEmptyDto,
   WithdrawMobileDeviceEmptyInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 
@@ -94,7 +96,7 @@ async function assertLastPerson(ctx: CommandContext, id: string, userId: string)
   throw new DomainError('conflict', 'someone else has signed in on the phone since', {
     ...(last.person === null
       ? { reason: 'phone_used_elsewhere' }
-      : { reason: 'phone_used_by_another', person: last.person }),
+      : { reason: 'phone_used_by_another', heldBy: last.person }),
   });
 }
 
@@ -139,6 +141,18 @@ export const emptyMobileDevice = defineCommand({
         reason: 'phone_empty_asked',
       });
     }
+    const d = schema.mobileDevices;
+    const [now] = await ctx.tx
+      .select({ signedInAt: d.signedInAt })
+      .from(d)
+      .where(eq(d.id, input.id));
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { signedInAt: now?.signedInAt.toISOString() },
+      dto: PhoneAsRead,
+      // The auth module writes a sign-in, and nobody of the office.
+      by: {},
+    });
     await assertLastPerson(ctx, input.id, phone.userId);
     const signsOut = phone.revokedAt === null;
     const mayRecord = hasGrant(ctx.principal.permissions, 'privacy.write', 'entity');

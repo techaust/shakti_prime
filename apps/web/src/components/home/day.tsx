@@ -29,7 +29,7 @@ import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { quoteHref } from '../../screens/quotes';
 import { firstFailure } from '../../screens/result';
-import { scheduleHref } from '../../screens/schedule';
+import { scheduleHref } from '../../screens/visit-links';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
@@ -66,7 +66,7 @@ function restHref(
   if (entityId === undefined || others.length > 0) return undefined;
   if (lane === 'visits') {
     return reach.opens(entityId, 'projects-schedule')
-      ? scheduleHref({ entityId, tab: 'board', day, range: 'day', view: 'crew' })
+      ? scheduleHref({ entityId, tab: 'day', day })
       : undefined;
   }
   return lane === 'to_leave' && reach.opens(entityId, 'inventory-dispatch')

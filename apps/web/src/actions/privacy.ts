@@ -2,6 +2,7 @@
 
 import {
   AnswerPrivacyRequestInput,
+  ChoosePrivacyItemInput,
   ErasePrivacyRequestInput,
   FindPrivacySubjectsInput,
   GetPrivacyContactInput,
@@ -9,6 +10,7 @@ import {
   GetPrivacyIncidentInput,
   GetPrivacyRequestInput,
   ListPrivacyIncidentsInput,
+  ListPrivacyItemsInput,
   ListPrivacyRequestsInput,
   LogPrivacyRequestInput,
   NotePrivacyIncidentInput,
@@ -24,6 +26,8 @@ import {
   type PrivacyIncidentChangedDto,
   type PrivacyIncidentDto,
   type PrivacyIncidentPageDto,
+  type PrivacyItemChosenDto,
+  type PrivacyItemsDto,
   type PrivacyRequestChangedDto,
   type PrivacyRequestDto,
   type PrivacyRequestPageDto,
@@ -31,6 +35,7 @@ import {
 } from '@shakti/contracts';
 import {
   answerPrivacyRequest as answerCommand,
+  choosePrivacyItem as chooseCommand,
   closePrivacyIncident as closeIncidentCommand,
   erasePrivacyRequest as eraseCommand,
   executeCommand,
@@ -42,6 +47,7 @@ import {
   getPrivacyIncident as getIncidentQuery,
   getPrivacyRequest as getRequestQuery,
   listPrivacyIncidents as listIncidentsQuery,
+  listPrivacyItems as listItemsQuery,
   listPrivacyRequests as listRequestsQuery,
   logPrivacyRequest as logCommand,
   notePrivacyIncident as noteIncidentCommand,
@@ -165,6 +171,29 @@ export async function erasePrivacyRequest(
   );
 }
 
+/**
+ * Erase or keep one record nothing shows to be the person's or somebody else's. The customer is
+ * shared across the companies, so the record may be another company's: the caller chooses in every
+ * company they work in, as they may open what is there.
+ */
+export async function choosePrivacyItem(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyItemChosenDto>> {
+  return toResult('choosePrivacyItem', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ChoosePrivacyItemInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: principal.entityIds, requestId: meta.requestId },
+      chooseCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
 /** Record a privacy incident as it was found. */
 export async function recordPrivacyIncident(
   rawInput: unknown,
@@ -267,6 +296,21 @@ export async function getPrivacyRequest(
       { entityIds: [input.entityId], requestId },
       (context) => getRequestQuery(context, input),
       { name: 'getPrivacyRequest' },
+    );
+  });
+}
+
+/** The records an erasure case asks about, in every company the caller works in. */
+export async function listPrivacyItems(rawInput: unknown): Promise<ActionResult<PrivacyItemsDto>> {
+  return toResult('listPrivacyItems', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListPrivacyItemsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: principal.entityIds, requestId },
+      (context) => listItemsQuery(context, input),
+      { name: 'listPrivacyItems' },
     );
   });
 }

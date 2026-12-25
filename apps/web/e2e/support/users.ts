@@ -518,22 +518,25 @@ export const SNAPSHOT_PLAYBOOK = {
  */
 export const INBOX_SUGGESTIONS: Record<
   ProjectName,
-  { approve: string; edit: string; dismiss: string }
+  { approve: string; edit: string; dismiss: string; leave: string }
 > = {
   'desktop-light': {
     approve: 'Call back about the borewell depth',
     edit: 'Ask for the latest electricity bill',
     dismiss: 'Check the pump warranty card',
+    leave: 'Ask which bank the loan is from',
   },
   'desktop-dark': {
     approve: 'Call back about the pump size',
     edit: 'Ask for a photo of the borewell',
     dismiss: 'Check the panel mounting plan',
+    leave: 'Ask who opens the gate',
   },
   phone: {
     approve: 'Call back about the solar panel count',
     edit: 'Ask about the field size',
     dismiss: 'Check the meter reading',
+    leave: 'Ask when the well was cleaned',
   },
 };
 
@@ -805,7 +808,15 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+    {
+      voucherId: string;
+      voucherNo: string;
+      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
+      partNo: string;
+      orderId: string;
+      soNo: string;
+      dealer: string;
+    }
   >;
 }
 /**
@@ -865,6 +876,13 @@ export const HR_JOURNEY = {
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
   /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
   noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
+  /** What only some may read of that person: the phone, and the words of leave that was refused. */
+  noSignInOwn: {
+    phone: '+919829000417',
+    leaveDay: '2025-05-05',
+    note: 'A treatment at the hospital in Jaipur',
+    refusal: 'Asked for after the day itself',
+  },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -947,6 +965,8 @@ export interface SeededUsers {
     leaveDays: Record<ProjectName, string>;
     /** The same for the person with no sign-in, for whom HR asks. */
     noSignInLeaveDays: Record<ProjectName, string>;
+    /** The staff record of the person with no sign-in. */
+    noSignInId: string;
   };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
@@ -1193,7 +1213,7 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
- * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
  * company 1 whose phone the Executive signs out, signed in again by every seed run.
@@ -1338,8 +1358,8 @@ export const DISPATCH_IDS = {
 /**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
- * and none has a visit (so it waits in the queue), and a second project with a visit booked for
- * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * and none has a visit (so it waits for one, longer than any other journey's), and a second project
+ * with a visit booked for the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
  * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
  * own, far ahead. Every name here is a test value for these journeys alone.
  */
@@ -1361,6 +1381,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
     phone: '01990000-0000-7000-8000-0000e2e50221',
   },
+  /** The waiting projects, by which their Book is found: all of them are the same customer's. */
+  waitingIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50210',
+    phone: '01990000-0000-7000-8000-0000e2e50220',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1372,11 +1398,11 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
   },
-  /** The journey's day as the day view says it. */
+  /** The journey's day as the schedule says it. */
   dayInWords: {
-    'desktop-light': 'Monday, 2 June 2098',
-    'desktop-dark': 'Tuesday, 3 June 2098',
-    phone: 'Wednesday, 4 June 2098',
+    'desktop-light': 'Monday 02-06-2098',
+    'desktop-dark': 'Tuesday 03-06-2098',
+    phone: 'Wednesday 04-06-2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1390,6 +1416,7 @@ export const SCHEDULE_JOURNEY = {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
   bookedIds: Record<ProjectName, string>;
+  waitingIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1400,8 +1427,9 @@ export const SCHEDULE_JOURNEY = {
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
  * logs, a second whose records the Executive erases, and a third the Executive erases with the
- * customer merged into it, both made again once a run has erased them;
- * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * customer merged into it, both made again once a run has erased them; so are one of two people of
+ * a customer, with two notes nothing shows to be hers, and one with an order under way;
+ * a case of company 1 the General Manager reads, and one of a person on a shared customer to erase. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
  * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
@@ -1415,6 +1443,10 @@ export const PRIVACY_JOURNEY = {
     email: 'grievance@rcref.example',
     phone: '+919876543210',
   },
+  /** On a customer with another person, with a case to erase in hand that no journey finishes. */
+  readFarm: 'Journey read-only farm',
+  readPerson: 'Journey read-only person',
+  readNote: 'Journey note about the well behind the house',
   noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
@@ -1423,7 +1455,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The three people of one project's privacy journey. */
+/** The people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1433,36 +1465,54 @@ export function privacyJourneyOf(project: ProjectName) {
     erasePerson: `Journey erase person ${tag}`,
     joinedFarm: `Journey joined farm ${tag}`,
     joinedPerson: `Journey joined person ${tag}`,
+    // fu-erase-own: one of two people of a customer, whose records nothing shows to be hers.
+    sharedFarm: `Journey shared farm ${tag}`,
+    sharedPerson: `Journey asking person ${tag}`,
+    sharedOther: `Journey staying person ${tag}`,
+    // One with an order under way, which her erasure waits for.
+    orderFarm: `Journey order farm ${tag}`,
+    orderPerson: `Journey order person ${tag}`,
+    // One whose order was cancelled since, so that the case can be finished.
+    readyFarm: `Journey ready farm ${tag}`,
   };
 }
+
+/** The notes of the customer two people share; the second names the one who asks. */
+export const privacySharedNotes = (person: string) =>
+  ['Journey note about the gate on the left', `Journey note: ${person} will call back`] as const;
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
- * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
- * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with three
+ * papers the customer sent back waiting for a person: two the journey files, one it rejects. The
  * company has an approved template for asking. Every name and number is a test value.
  */
 export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
     },
   },
   template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+  /** The Field Engineer on each of the three projects, as `emailFor` names them. */
+  engineer: { key: 'papersEngineer', name: 'Journey papers engineer' },
 } as const;
 
 /**
@@ -1616,6 +1666,15 @@ export const JOB_COST_JOURNEY = {
     revenue: '₹45,000.00',
     margin: '₹9,950.00',
     share: '22.11%',
+  },
+  /** A second job of the same day, whose pump cost more than its budget; it is not billed. */
+  over: {
+    orderId: '01990000-0000-7000-8000-0000e2f60110',
+    soNo: 'JRN/SO/2098-99/0911',
+    dispatchNo: 9711,
+    material: '₹34,500.00',
+    budget: '₹30,000.00',
+    by: '₹4,500.00',
   },
 } as const;
 

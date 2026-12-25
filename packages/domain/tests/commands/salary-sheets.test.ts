@@ -1,11 +1,13 @@
 import {
   newId,
+  SALARY_SHEET_WARNING_NAMES,
   type Principal,
   type RoleKey,
   type SalarySheetContentDto,
   type SalarySheetDownloadDto,
   type SalarySheetFileDto,
   type SalarySheetLineDto,
+  SALARY_SHEET_PAGE_SIZE,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -14,11 +16,14 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
+import { createEmployee } from '../../src/commands/hr/employees';
 import {
   downloadSalarySheet,
   issueSalarySheet,
@@ -27,6 +32,7 @@ import {
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
 import { isoWeekday, spanDays } from '../../src/hr/leave-days';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
 import { getLeaveWithdrawal } from '../../src/queries/hr/hr';
@@ -36,7 +42,9 @@ import {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
+import { readBefore, toldOf } from '../as-read-press';
 
 beforeEach(({ onTestFailed }) => {
   onTestFailed(() => {
@@ -305,7 +313,17 @@ async function reimbursed(
   return { run, claims: ids };
 }
 
-const issue = (
+/** What the page of a month's check showed, as the press sends it back. */
+const shown = (who: Principal, m: number, entityId = E): Promise<{ figures: string }> =>
+  asPrincipal(who, async (ctx) => {
+    const { figures } = await checkSalarySheetMonth(ctx, { entityId, month: month(m) });
+    return { figures };
+  });
+
+/** For a press refused before its month is read. */
+const UNREAD = { figures: 'x'.repeat(43) };
+
+const issue = async (
   who: Principal,
   m: number,
   seenVersion: number,
@@ -316,6 +334,7 @@ const issue = (
     entityId,
     month: month(m),
     seenVersion,
+    seen: await shown(who, m, entityId),
     ...(reason === undefined ? {} : { reason }),
   });
 
@@ -358,36 +377,57 @@ describe('hr.salary_sheet.issue: who may make a sheet', () => {
       principalFor('general_manager', [E]),
     ]) {
       expect(
-        await failure(p, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 0 }),
+        await failure(p, issueSalarySheet, {
+          entityId: E,
+          month: month(1),
+          seenVersion: 0,
+          seen: UNREAD,
+        }),
       ).toMatchObject({ code: 'forbidden', stage: 'guard' });
     }
   });
 
   it('is refused for a company outside the request', async () => {
     expect(
-      await failure(otherHr, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 0 }),
+      await failure(otherHr, issueSalarySheet, {
+        entityId: E,
+        month: month(1),
+        seenVersion: 0,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'forbidden' });
   });
 
   it('refuses a month not over in India, and a later version without its reason', async () => {
     const running = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: running, seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: running,
+        seenVersion: 0,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_month_open' });
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 1 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(1),
+        seenVersion: 1,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_reason_needed' });
   });
 
   it("waits for the last day's HR2 windows: refused on the 1st of the next month, open on the 2nd", async () => {
     const onThe1st = new Date(`${dayOf(2, 1)}T23:00:00+05:30`);
     const onThe2nd = new Date(`${dayOf(2, 2)}T00:00:00+05:30`);
+    const seen = await shown(hr, 1);
     const issueAt = (now: Date) =>
       asPrincipal(hr, (context) =>
         runCommand(
           issueSalarySheet,
           { context, audit, outbox, now },
-          { entityId: E, month: month(1), seenVersion: 0 },
+          { entityId: E, month: month(1), seenVersion: 0, seen },
         ),
       ).then(
         () => undefined,
@@ -482,10 +522,255 @@ describe('each employee once (PRD HR-04)', () => {
     expect(Object.keys(rows[0]?.after_json ?? {}).sort()).toEqual(
       ['claimCount', 'monthEnd', 'peopleCount', 'runCount', 'sheetReason', 'version'].sort(),
     );
-    const text = JSON.stringify(rows);
+    const text = withoutIds(rows);
     expect(text).not.toContain('400');
     expect(text).not.toContain('hr4 paid after leaving');
     expect(text).not.toContain('9811112222');
+  });
+});
+
+describe('who the check’s warnings are about', () => {
+  const M = 11;
+
+  it('names the people each count is of, in the pass that works the sheet out', async () => {
+    const unsure = await staff('hr4 undecided', dayOf(M, 1), { leftOn: dayOf(M, 27) });
+    const shiftless = await staff('hr4 shiftless', dayOf(M, 1), {
+      leftOn: dayOf(M, 27),
+      noShift: true,
+    });
+    const gone = await staff('hr4 gone before', dayOf(1, 1), { leftOn: dayOf(M - 1, 5) });
+    const weekday = [6, 7, 8].map((d) => dayOf(M, d)).find((d) => isoWeekday(d) !== 7) ?? '';
+    await checkIn(unsure, `${weekday}T09:30:00`, 'office_in', true);
+    await asMigrator(async (m) => {
+      for (const d of [9, 10]) {
+        await m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                             requested_by)
+                values (${newId()}, ${E}, ${shiftless.employeeId}, ${dayOf(M, d)},
+                        ${`${dayOf(M, d)}T09:30:00+05:30`}, 'hr4 forgot', ${shiftless.userId})`;
+      }
+    });
+    const { warnings, lines } = await asPrincipal(accounts, (ctx) =>
+      checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
+    );
+    const ids = (people: { employeeId: string }[]) => people.map((p) => p.employeeId);
+    expect(warnings.undecided).toContainEqual({
+      employeeId: unsure.employeeId,
+      name: 'hr4 undecided',
+      counted: false,
+      forOthers: false,
+    });
+    expect(ids(warnings.noShift)).toContain(shiftless.employeeId);
+    // Two requests of one person: counted twice, named once.
+    expect(ids(warnings.waiting).filter((id) => id === shiftless.employeeId)).toHaveLength(1);
+    expect(warnings.waitingRegularisations).toBeGreaterThanOrEqual(2);
+    for (const people of [warnings.undecided, warnings.noShift, warnings.waiting]) {
+      expect(ids(people)).not.toContain(gone.employeeId);
+      for (const p of people) {
+        expect(['counted', 'employeeId', 'forOthers', 'name']).toEqual(
+          expect.arrayContaining(Object.keys(p)),
+        );
+      }
+    }
+    // Each list is of the people its count counts, up to the most named.
+    const most = (n: number) => Math.min(n, SALARY_SHEET_WARNING_NAMES);
+    expect(warnings.undecided).toHaveLength(most(warnings.undecidedPeople));
+    expect(warnings.noShift).toHaveLength(most(warnings.noShiftPeople));
+    expect(lines.find((l) => l.employeeId === unsure.employeeId)?.undecidedDays).toBe(1);
+  });
+});
+
+describe('what may still change the sheet is all said (a check before it is made)', () => {
+  const M = 11;
+  /** The nth day of the month from the 9th that is (or is not) a Sunday, the shift's day off. */
+  let [sunday, aDay, leaveDay, holiday, asked] = ['', '', '', '', ''];
+  const holidayId = newId();
+
+  const here = (name: string) => staff(`hr4 ${name}`, dayOf(M, 1), { leftOn: dayOf(M, 27) });
+  const leaveOf = (
+    who: Staff,
+    date: string,
+    state: 'approved' | 'requested',
+    type = paidType,
+    askedBy = who.userId,
+  ) =>
+    asMigrator(
+      (m) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                 to_date, days, state, note, requested_by, decided_by, decided_at)
+               values (${newId()}, ${E}, ${who.employeeId}, ${type}, ${date}, ${date}, 1, ${state},
+                       'hr4 private words', ${askedBy}, ${state === 'approved' ? hr.id : null},
+                       ${state === 'approved' ? `${date}T06:00:00Z` : null})`,
+    );
+  const checkOf = (who: Principal) =>
+    asPrincipal(who, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+  const undecidedOf = async (who: Staff) =>
+    (await checkOf(accounts)).warnings.undecided.find((p) => p.employeeId === who.employeeId);
+
+  beforeAll(async () => {
+    // The year is chosen in the file's own set-up, so no day is known before it.
+    const days = Array.from({ length: 14 }, (_, i) => dayOf(M, 9 + i));
+    sunday = days.find((d) => isoWeekday(d) === 7) ?? '';
+    [aDay = '', leaveDay = '', holiday = '', asked = ''] = days.filter((d) => isoWeekday(d) !== 7);
+    await asMigrator(
+      (m) => m`insert into holidays (id, entity_id, on_date, name, created_by)
+               values (${holidayId}, ${E}, ${holiday}, 'hr4 holiday', ${hr.id})`,
+    );
+  });
+  afterAll(async () => {
+    await asMigrator((m) => m`delete from holidays where id = ${holidayId}`);
+  });
+
+  it('a check-out that waits after a check-in that counts', async () => {
+    const who = await here('late out');
+    await checkIn(who, `${aDay}T09:30:00`, 'office_in');
+    await checkIn(who, `${aDay}T18:00:00`, 'office_out', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a Sunday', async () => {
+    const who = await here('sunday in');
+    await checkIn(who, `${sunday}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a holiday', async () => {
+    const who = await here('holiday in');
+    await checkIn(who, `${holiday}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a day of leave', async () => {
+    const who = await here('leave in');
+    await leaveOf(who, leaveDay, 'approved');
+    await checkIn(who, `${leaveDay}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a correction, once for each person and with how many people asked', async () => {
+    const who = await here('correction asker');
+    const before = (await checkOf(accounts)).warnings.waitingPeople;
+    await asMigrator(async (m) => {
+      for (const d of [aDay, leaveDay]) {
+        await m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                             requested_by)
+                values (${newId()}, ${E}, ${who.employeeId}, ${d}, ${`${d}T09:30:00+05:30`},
+                        'hr4 forgot', ${who.userId})`;
+      }
+    });
+    const { warnings } = await checkOf(accounts);
+    expect(warnings.waitingPeople).toBe(before + 1);
+    expect(warnings.waiting.filter((p) => p.employeeId === who.employeeId)).toHaveLength(1);
+  });
+
+  it('leave asked for, without its days, its kind or its reason', async () => {
+    const who = await here('leave asker');
+    const next = await here('leave asker next month');
+    await leaveOf(who, asked, 'requested');
+    await leaveOf(next, dayOf(M + 1, 3), 'requested', unpaidType);
+    for (const reader of [accounts, hr, exec]) {
+      const check = await checkOf(reader);
+      expect(check.warnings.leaveAsked).toContainEqual({
+        employeeId: who.employeeId,
+        name: 'hr4 leave asker',
+        forOthers: false,
+      });
+      expect(check.warnings.leaveAskedPeople).toBe(check.warnings.leaveAsked.length);
+      expect(check.warnings.leaveAsked.map((p) => p.employeeId)).not.toContain(next.employeeId);
+      expect(JSON.stringify(check)).not.toContain('hr4 private words');
+      expect(JSON.stringify(check.warnings)).not.toContain(asked);
+    }
+  });
+
+  it('nothing of a day somebody was not on the staff', async () => {
+    const who = await staff('hr4 joins mid month', dayOf(M, 20), { leftOn: dayOf(M, 27) });
+    await checkIn(who, `${aDay}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toBeUndefined();
+  });
+
+  it('says which of them the reader may not decide: their own, and what they asked for in a name', async () => {
+    const mine = await staff('hr4 hr herself', dayOf(M, 1), {
+      leftOn: dayOf(M, 27),
+      userId: hr.id,
+    });
+    const other = await here('asked for by hr');
+    await checkIn(mine, `${aDay}T09:30:00`, 'office_in', true);
+    await leaveOf(mine, asked, 'requested');
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                            requested_by)
+               values (${newId()}, ${E}, ${other.employeeId}, ${aDay}, ${`${aDay}T09:30:00+05:30`},
+                       'hr4 forgot', ${hr.id})`,
+    );
+    // Leave in the person's name, and leave of somebody who asked for a day of their own too.
+    await leaveOf(other, asked, 'requested', paidType, hr.id);
+    const both = await here('asked for by both');
+    await leaveOf(both, asked, 'requested', paidType, hr.id);
+    await leaveOf(both, aDay, 'requested');
+    const by = async (reader: Principal) => {
+      const { undecided, waiting, leaveAsked } = (await checkOf(reader)).warnings;
+      const of = (list: { employeeId: string; forOthers: boolean }[], who: Staff) =>
+        list.find((p) => p.employeeId === who.employeeId)?.forOthers;
+      return [
+        of(undecided, mine),
+        of(leaveAsked, mine),
+        of(waiting, other),
+        of(leaveAsked, other),
+        of(leaveAsked, both),
+      ];
+    };
+    expect(await by(hr)).toEqual([true, true, true, true, false]);
+    expect(await by(exec)).toEqual([false, false, false, false, false]);
+    // Accounts reads no leave: nothing is theirs to decide, and nothing is said to be.
+    expect(await by(accounts)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe('the people of a month, to put beside another company’s', () => {
+  const M = 9;
+
+  it('gives the first and the last day of the month each is on the staff', async () => {
+    const [whole, joined, left, gone, later] = [
+      await staff('hr4 whole month', dayOf(1, 1)),
+      await staff('hr4 joined on', dayOf(M, 16)),
+      await staff('hr4 left on', dayOf(1, 1), { leftOn: dayOf(M, 15) }),
+      await staff('hr4 left before', dayOf(1, 1), { leftOn: dayOf(M - 1, daysIn(M - 1)) }),
+      await staff('hr4 joins after', dayOf(M + 1, 1)),
+    ];
+    const { people } = await asPrincipal(accounts, (ctx) =>
+      readSalarySheetStaff(ctx, { entityId: E, month: month(M) }),
+    );
+    const daysOf = (who: Staff) => {
+      const one = people.find((p) => p.employeeId === who.employeeId);
+      return one && [one.from, one.to];
+    };
+    const last = dayOf(M, daysIn(M));
+    expect(daysOf(whole)).toEqual([dayOf(M, 1), last]);
+    expect(daysOf(joined)).toEqual([dayOf(M, 16), last]);
+    expect(daysOf(left)).toEqual([dayOf(M, 1), dayOf(M, 15)]);
+    expect([daysOf(gone), daysOf(later)]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('what the check adds up and says beside a line', () => {
+  it('gives the whole month’s sums, and names the other month a claim was paid with', async () => {
+    const M = 11;
+    const who = await staff('hr4 paid late', dayOf(M, 1), { leftOn: dayOf(M, 27) });
+    await reimbursed(M - 1, [[who, '120.00']]);
+    await reimbursed(M, [[who, '30.00']]);
+    const read = () =>
+      asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+    const check = await read();
+    const line = check.lines.find((l) => l.employeeId === who.employeeId);
+    expect(line).toMatchObject({
+      claimCount: 2,
+      reimbursedAmount: '150.00',
+      claimMonths: [month(M - 1)],
+    });
+    await incentive(who.userId, '70.00', midMonth(M));
+    const after = await read();
+    expect(Number(after.totals.incentives) - Number(check.totals.incentives)).toBeCloseTo(70, 2);
+    expect(Number(after.totals.claims)).toBeGreaterThanOrEqual(150);
   });
 });
 
@@ -498,14 +783,48 @@ describe('a payee not on the staff list', () => {
     });
     await incentive(user.id, '90.00', midMonth(M));
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(M), seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(M),
+        seenVersion: 0,
+        seen: await shown(hr, M),
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_payee_not_on_staff' });
     const check = await asPrincipal(accounts, (ctx) =>
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
     );
     expect(check.warnings.payeesNotOnStaff).toEqual([
-      { userId: user.id, name: 'hr4 not on staff' },
+      { userId: user.id, name: 'hr4 not on staff', employeeId: null },
     ]);
+    // Somebody of that name is on the list, with no sign-in linked: theirs is the record to open.
+    const unlinked = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, joined_on, created_by)
+               values (${unlinked}, ${E}, 'HR4  not on staff', ${dayOf(1, 1)}, ${hr.id})`,
+    );
+    const again = () =>
+      asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: unlinked });
+    // A last day still to come leaves them on the staff; one gone by does not.
+    const lastDay = (day: string) =>
+      asMigrator(
+        (m) => m`update employees set left_on = ${day}, active = false where id = ${unlinked}`,
+      );
+    await lastDay(istCalendarDate(new Date(Date.now() + 30 * 86_400_000)));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: unlinked });
+    await lastDay(dayOf(M, 2));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: null });
+    await asMigrator(
+      (m) => m`update employees set left_on = null, active = true where id = ${unlinked}`,
+    );
+    // Two of that name: nobody can say whose it is.
+    const second = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, joined_on, created_by)
+               values (${second}, ${E}, 'hr4 not on staff', ${dayOf(1, 1)}, ${hr.id})`,
+    );
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: null });
+    await asMigrator((m) => m`delete from employees where id in (${unlinked}, ${second})`);
     // Joined before the month and left before it: paid in it, so on the sheet with no days.
     const added = await staff('hr4 not on staff', dayOf(1, 1), {
       userId: user.id,
@@ -638,7 +957,12 @@ describe('each claim once', () => {
 
   it('refuses a version made from a stale view of the month', async () => {
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(10), seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(10),
+        seenVersion: 0,
+        seen: await shown(hr, 10),
+      }),
     ).toMatchObject({ code: 'conflict', reason: 'salary_sheet_changed' });
   });
 });
@@ -680,10 +1004,14 @@ describe("the days equal HR2's", () => {
            ${worker.userId}, ${hr.id}, now()),
           (${newId()}, ${E}, ${worker.employeeId}, ${unpaidType}, ${unpaid}, ${unpaid}, 1, 'approved',
            ${worker.userId}, ${hr.id}, now())`;
+        // Put right in two steps, the check-in and then the check-out: the sheet takes both.
         await tx`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, check_out_at,
                    reason, state, requested_by, decided_by, decided_at) values
           (${newId()}, ${E}, ${worker.employeeId}, ${corrected}, ${`${corrected}T09:30:00+05:30`},
-           ${`${corrected}T18:00:00+05:30`}, 'Forgot to check in', 'approved', ${worker.userId},
+           null, 'Forgot to check in', 'approved', ${worker.userId}, ${hr.id},
+           now() - interval '1 minute'),
+          (${newId()}, ${E}, ${worker.employeeId}, ${corrected}, null,
+           ${`${corrected}T18:00:00+05:30`}, 'Forgot to check out', 'approved', ${worker.userId},
            ${hr.id}, now())`;
       }),
     );
@@ -794,7 +1122,7 @@ describe("the days equal HR2's", () => {
       return { checked, versions, contents };
     });
     expect(answers.contents.length).toBeGreaterThan(0);
-    const text = JSON.stringify(answers);
+    const text = withoutIds(answers);
     for (const secret of [
       '9811112222',
       '28.0229',
@@ -1048,6 +1376,72 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
         version: 1,
       });
     }
+  });
+});
+
+describe('a month changed since its check was read (AGENTS.md §5)', () => {
+  const M = 12;
+
+  it('is not made into a sheet: the check is read again first', async () => {
+    await staff('hr4 read before', dayOf(1, 1));
+    const of = { entityId: E, month: month(M) };
+    const check = async (ctx: Parameters<typeof checkSalarySheetMonth>[0]) => ({
+      figures: (await checkSalarySheetMonth(ctx, of)).figures,
+    });
+    const press = (seen: { figures: string }) =>
+      executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+        ...of,
+        seenVersion: 0,
+        seen,
+      });
+    // Read while a colleague puts somebody on the staff who joined in the month.
+    const seen = await readBefore(accounts, check, {
+      by: hr,
+      command: createEmployee,
+      input: { entityId: E, name: 'hr4 added since', joinedOn: dayOf(M, 16) },
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({ changed: ['figures'], by: null, at: null });
+    const made = () =>
+      asMigrator(
+        (m) => m`select id from salary_sheets
+                  where entity_id = ${E} and month_end = ${dayOf(M, daysIn(M))}`,
+      );
+    expect(await made()).toEqual([]);
+    const now = await asPrincipal(accounts, check);
+    expect(now).toEqual(told.now);
+    const sheet = await press(now);
+    expect(sheet.lines.map((l) => l.name)).toContain('hr4 added since');
+    expect(await made()).toHaveLength(1);
+    // The trail keeps nothing of what the page showed.
+    const trail = await asMigrator(
+      (m) => m<{ input_json: object }[]>`
+        select input_json from audit_logs
+         where command = 'hr.salary_sheet.issue' and outcome = 'ok'
+           and aggregate_id = ${sheet.sheet.id}`,
+    );
+    expect(trail.map((row) => row.input_json)).toEqual([{ ...of, seenVersion: 0 }]);
+  });
+
+  it('is made for more people than one page of the check shows', async () => {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into employees (id, entity_id, name, phone, office, joined_on, active, created_by)
+               select app.uuid_v7(), ${E}, 'hr4 many ' || n, '+919811112222', 'Bikaner',
+                      ${dayOf(M, 1)}, true, ${hr.id}
+                 from generate_series(1, ${SALARY_SHEET_PAGE_SIZE}) n`,
+    );
+    const of = { entityId: E, month: month(M) };
+    const page = await asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, of));
+    expect(page.lines).toHaveLength(SALARY_SHEET_PAGE_SIZE);
+    const sheet = await executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+      ...of,
+      seenVersion: 1,
+      reason: 'More people joined',
+      seen: { figures: page.figures },
+    });
+    expect(sheet.lines.length).toBeGreaterThan(SALARY_SHEET_PAGE_SIZE);
   });
 });
 

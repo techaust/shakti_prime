@@ -6,9 +6,10 @@ import type { Route } from 'next';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
-import { phoneIncidentHref } from './privacy';
+import { phoneIncidentHref, privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -22,6 +23,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
   feedback?: { href: Route } | null;
+  /** The person who left, when the reader may read them. */
+  left?: { userId: string } | null;
 }
 
 /**
@@ -60,6 +63,8 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'qc_rejected':
     case 'material_dispatched':
     case 'visit_cancel_not_told':
+    case 'visit_time_not_told':
+    case 'visit_person_away':
       return projectHref(notice.entityId, notice.subjectId);
     // AG2: the project whose step is late, and the project an agent acted on.
     case 'agent_acted':
@@ -86,9 +91,15 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // fu-phone-empty: the register, with the entry for the lost phone filled in.
     case 'phone_being_emptied':
       return phoneIncidentHref(notice.subjectId, notice.entityId);
+    // fu-erase-own: the case, where the rest of the erasure is done.
+    case 'erasure_ready':
+      return privacyCaseHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';
+    // The person who left, on their page in People, where their sign-in is closed.
+    case 'left_can_sign_in':
+      return notice.left == null ? '/admin/users' : personHref(notice.left.userId);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

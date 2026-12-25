@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./gstin": "./src/tax/gstin.ts",
     "./masking": "./src/masking/index.ts"
   },
   "scripts": {

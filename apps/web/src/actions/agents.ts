@@ -5,6 +5,7 @@
 import {
   EditInboxItemInput,
   InboxItemRefInput,
+  ListInboxDecidedInput,
   ListInboxInput,
   SetAgentConfigInput,
   SetKillSwitchInput,
@@ -17,10 +18,12 @@ import {
   type AgentConfigDto,
   type AgentSettingsDto,
   type InboxCountDto,
+  type InboxDecidedPageDto,
   type InboxDecisionDto,
   type InboxItemDoneDto,
   type InboxItemDto,
   type InboxPageDto,
+  type InboxWaitingDto,
   type QuoteSuggestionDto,
   type ShadowReportDto,
 } from '@shakti/contracts';
@@ -28,11 +31,13 @@ import {
   approveInboxItem as approveCommand,
   completeInboxItem as completeCommand,
   countInboxAcross,
+  countInboxWaitingAcross,
   dismissInboxItem as dismissCommand,
   editInboxItem as editCommand,
   executeCommand,
   executeQuery,
   listInboxAcross,
+  listInboxDecidedAcross,
   loadAgentSettings as loadAgentSettingsQuery,
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
@@ -57,6 +62,31 @@ import {
 /** The caller's open inbox items in the companies being viewed, newest first, a page at a time. */
 export async function listInbox(rawInput: unknown): Promise<ActionResult<InboxPageDto>> {
   return toResult('listInbox', async () => inboxPage(await signedIn(), rawInput));
+}
+
+/** How many items wait for the caller, by company and kind, for the inbox's own tabs and filters. */
+export async function inboxWaiting(): Promise<ActionResult<InboxWaitingDto>> {
+  return toResult('inboxWaiting', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return countInboxWaitingAcross(principal, companyRead(principal, requestId, 'inboxWaiting'));
+  });
+}
+
+/** What was decided in the last 30 days, as far as the caller's rights reach, the latest first. */
+export async function listInboxDecided(
+  rawInput: unknown,
+): Promise<ActionResult<InboxDecidedPageDto>> {
+  return toResult('listInboxDecided', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListInboxDecidedInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listInboxDecidedAcross(
+      principal,
+      companyRead(principal, requestId, 'listInboxDecided'),
+      input,
+    );
+  });
 }
 
 /**

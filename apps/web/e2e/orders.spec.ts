@@ -18,7 +18,7 @@ import {
   seededUsers,
 } from './support/users';
 
-// Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3). The seed gives each project a
+// Orders and acceptance (docs/03-roadmap-appendix/phase1.md §8.3). The seed gives each project a
 // fresh sized lead and two dealers priced from the journeys' own tier (`e2e/setup/orders.ts`);
 // every price, limit and outstanding figure is a test value for the journeys alone. The snapshot
 // company's dealer, its terms and its one draft order, made by the seed, give the screenshots.
@@ -26,13 +26,6 @@ import {
 /** A titled part of a page (`<section aria-labelledby>`), by its heading. */
 function section(page: Page, name: string) {
   return page.getByRole('region', { name });
-}
-
-/** A day in India, `daysAgo` days before today, as DD-MM-YYYY, as the date fields take it. */
-function dmy(daysAgo = 0): string {
-  const at = new Date(Date.now() + 330 * 60_000 - daysAgo * 86_400_000);
-  const [y, m, d] = at.toISOString().slice(0, 10).split('-');
-  return `${d ?? ''}-${m ?? ''}-${y ?? ''}`;
 }
 
 test.describe('as an Executive, a signed quote to a confirmed order', () => {
@@ -232,66 +225,6 @@ test.describe('as an Executive, a dealer order over its limit', () => {
   });
 });
 
-test.describe('as Accounts, dealer credit', () => {
-  test.use(signedInAs('accounts'));
-
-  test('enters a dealer’s credit limit and days, then its outstanding, and reads the history', async ({
-    page,
-  }) => {
-    const dealer = seededUsers().orders.creditDealers[projectName()];
-    await page.goto('/dealer-credit');
-    await expect(page.getByRole('heading', { name: 'Dealer credit', level: 1 })).toBeVisible();
-    await expectNoAxeViolations(page);
-
-    // The dealer's row menu opens only once React has taken the grid over: a click before that was
-    // lost on a loaded machine, and the journey passed only on its retry (STATUS, 10-10-2026).
-    const rowMenu = async (item: string) => {
-      await (
-        await hydrated(page.getByRole('button', { name: `Actions for ${dealer.name}` }))
-      ).click();
-      await page.getByRole('menuitem', { name: item }).click();
-    };
-    await rowMenu('Enter limit and days');
-    const dialog = page.getByRole('dialog');
-    await expect(
-      dialog.getByRole('heading', { name: `Credit limit and days of ${dealer.name}` }),
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
-    await dialog.getByLabel('Credit limit in rupees').fill('50,000');
-    await dialog.getByLabel('Credit days').fill('30');
-    await dialog.getByRole('button', { name: 'Save the terms' }).click();
-    await expect(page.getByText('Credit limit and days saved.')).toBeVisible();
-    await expect(dialog).toBeHidden();
-
-    await rowMenu('Enter outstanding');
-    await expect(
-      dialog.getByRole('heading', { name: `Outstanding of ${dealer.name}` }),
-    ).toBeVisible();
-    await dialog.getByLabel('Outstanding in rupees').fill('12,500');
-    await dialog.getByLabel('As of').fill(dmy());
-    await dialog.getByLabel('Oldest unpaid invoice').fill('RCREF/SI/JOURNEY/0001');
-    await dialog.getByLabel('Date of that invoice').fill(dmy(40));
-    await dialog.getByRole('button', { name: 'Save the outstanding' }).click();
-    await expect(page.getByText('Outstanding saved.')).toBeVisible();
-    await expect(dialog).toBeHidden();
-    const grid = dataGrid(page, 'Dealers');
-    await expect(grid.getByText('₹12,500.00').filter({ visible: true }).first()).toBeVisible();
-    // The invoice is 40 days old today, and the row says so.
-    await expect(grid.getByText('RCREF/SI/JOURNEY/0001, 40 days old').first()).toBeVisible();
-
-    await rowMenu('Earlier entries');
-    await expect(
-      dialog.getByRole('heading', { name: `Earlier entries of ${dealer.name}` }),
-    ).toBeVisible();
-    await expect(dialog.getByText(/^Limit ₹50,000\.00, 30 days$/).first()).toBeVisible();
-    await expect(dialog.getByText(/^₹12,500\.00 as of /).first()).toBeVisible();
-    await expect(
-      dialog.getByText(/^Oldest unpaid invoice RCREF\/SI\/JOURNEY\/0001, dated /).first(),
-    ).toBeVisible();
-    await expectNoAxeViolations(page);
-  });
-});
-
 test.describe('a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
 
@@ -309,8 +242,8 @@ test.describe('a tele-caller', () => {
 test.describe('the orders of the snapshot company', () => {
   test.use(signedInAs('executive'));
 
-  test('the list, the order, the dealer order form and dealer credit', async ({ page }) => {
-    // Four pages, each loaded and pictured: on a loaded machine they passed the 60 s of one
+  test('the list, the order and the dealer order form', async ({ page }) => {
+    // Three pages, each loaded and pictured: on a loaded machine they passed the 60 s of one
     // journey (STATUS, 09-10-2026), so this one has three times that, not a retry.
     test.slow();
     const { orders } = seededUsers();
@@ -338,11 +271,5 @@ test.describe('the orders of the snapshot company', () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'order-builder');
-
-    await page.goto(`/dealer-credit?company=${String(SNAPSHOT_COMPANY.entityId)}`);
-    await expect(page.getByRole('heading', { name: 'Dealer credit', level: 1 })).toBeVisible();
-    await expect(dataGrid(page, 'Dealers').getByText(SNAPSHOT_DEALER)).toBeVisible();
-    await expectNoAxeViolations(page);
-    await snap(page, 'dealer-credit');
   });
 });

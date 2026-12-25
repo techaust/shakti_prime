@@ -5,10 +5,12 @@ import {
   asPrincipal,
   closeDb,
   createTestMobileDevice,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
   SHARED_WRITE_DEFINERS,
   SHARED_WRITE_TABLES,
+  testPhoneAsRead,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -158,7 +160,7 @@ describe('a command on a person', () => {
       (m) => m`insert into sessions (id, user_id, token, expires_at)
                values (${session}, ${person.id}, ${`shared-writes-${session}`}, now() + interval '1 day')`,
     );
-    const executive = await createTestPrincipal('executive', [2]);
+    const executive = await createTestExecutive([2]);
     const inputs: Record<string, unknown> = {
       'admin.session.revoke': { sessionId: session },
       'admin.user.invite': {
@@ -173,7 +175,11 @@ describe('a command on a person', () => {
       },
       'admin.user.suspend': { userId: person.id },
       'admin.user.two_factor.reset': { userId: person.id },
-      'field.device.empty': { id: phone, confirm: true },
+      'field.device.empty': {
+        id: phone,
+        confirm: true,
+        seen: await testPhoneAsRead(phone),
+      },
       'field.device.empty.withdraw': { id: phone },
       'field.device.revoke': { id: phone },
     };

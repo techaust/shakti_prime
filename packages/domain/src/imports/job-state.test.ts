@@ -1,5 +1,6 @@
 import { ImportJobStateSchema } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { importJobMachine } from '../state-machines/machines/import-job';
 import { assertImportJobMove, canMoveImportJob, IMPORT_JOB_TRANSITIONS } from './job-state';
 import { importRowKey, rollbackChunks } from './row-key';
 
@@ -9,6 +10,26 @@ describe('import job states', () => {
       [...ImportJobStateSchema.options].sort(),
     );
     expect(IMPORT_JOB_TRANSITIONS.rolled_back).toEqual([]);
+    expect(IMPORT_JOB_TRANSITIONS.discarded).toEqual([]);
+  });
+
+  it('makes the same moves as the machine that documents them', () => {
+    const drawn = Object.fromEntries(
+      ImportJobStateSchema.options.map((from) => [
+        from,
+        [
+          ...new Set(
+            importJobMachine.transitions
+              .filter((t) => t.from !== 'new' && t.from.includes(from))
+              .map((t) => t.to),
+          ),
+        ].sort(),
+      ]),
+    );
+    const checked = Object.fromEntries(
+      Object.entries(IMPORT_JOB_TRANSITIONS).map(([from, to]) => [from, [...to].sort()]),
+    );
+    expect(drawn).toEqual(checked);
   });
 
   it.each([
@@ -23,6 +44,9 @@ describe('import job states', () => {
     ['previewed', 'rolled_back'],
     ['committed', 'rolled_back'],
     ['failed', 'rolled_back'],
+    ['uploaded', 'discarded'],
+    ['mapped', 'discarded'],
+    ['previewed', 'discarded'],
   ] as const)('allows %s → %s', (from, to) => {
     expect(canMoveImportJob(from, to)).toBe(true);
   });
@@ -36,6 +60,12 @@ describe('import job states', () => {
     ['failed', 'committing'],
     ['rolled_back', 'committing'],
     ['uploaded', 'rolled_back'],
+    ['committing', 'discarded'],
+    ['committed', 'discarded'],
+    ['failed', 'discarded'],
+    ['rolled_back', 'discarded'],
+    ['discarded', 'mapped'],
+    ['discarded', 'committing'],
   ] as const)('refuses %s → %s with a reason', (from, to) => {
     let error: unknown;
     try {

@@ -16,6 +16,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testPhoneAsRead,
   type TestUser,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,7 +72,8 @@ beforeAll(async () => {
 const run = async <T>(by: Principal, command: AnyCommand, input: unknown): Promise<T> =>
   (await asPrincipal(by, (context) => runCommand(command, { context, audit, outbox }, input))) as T;
 
-const order = (by: Principal, id: string) => run(by, emptyMobileDevice, { id, confirm: true });
+const order = async (by: Principal, id: string) =>
+  run(by, emptyMobileDevice, { id, confirm: true, seen: await testPhoneAsRead(id) });
 
 const events = (id: string) =>
   asOutboxPublisher(

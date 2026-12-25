@@ -7,6 +7,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testPhoneAsRead,
   type TestUser,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -32,10 +33,12 @@ beforeAll(async () => {
   gm = await createTestPrincipal('general_manager', [1]);
 });
 
-const empty = (principal: Principal, id: string) =>
-  asPrincipal(principal, (context) =>
-    runCommand(emptyMobileDevice, { context, audit, outbox }, { id, confirm: true }),
+const empty = async (principal: Principal, id: string, seen?: { signedInAt: string }) => {
+  const input = { id, confirm: true, seen: seen ?? (await testPhoneAsRead(id)) };
+  return asPrincipal(principal, (context) =>
+    runCommand(emptyMobileDevice, { context, audit, outbox }, input),
   );
+};
 const withdraw = (principal: Principal, id: string) =>
   asPrincipal(principal, (context) =>
     runCommand(withdrawMobileDeviceEmpty, { context, audit, outbox }, { id }),
@@ -100,7 +103,11 @@ describe('field.device.empty', () => {
     await expect(withdraw(agent, id)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(
       asPrincipal(gm, (context) =>
-        runCommand(emptyMobileDevice, { context, audit, outbox }, { id, confirm: false }),
+        runCommand(
+          emptyMobileDevice,
+          { context, audit, outbox },
+          { id, confirm: false, seen: { signedInAt: new Date().toISOString() } },
+        ),
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     expect(await row(id)).toMatchObject({ revoked_at: null, asked_at: null });
@@ -153,7 +160,7 @@ describe('field.device.empty', () => {
         command: 'field.device.empty',
         actor: gm.id,
         entity_id: null,
-        input: { id, confirm: true },
+        input: { id, confirm: true, seen: await testPhoneAsRead(id) },
         before: { userId: engineer.id, revokedAt: null, emptyAskedAt: null },
         after: {
           userId: engineer.id,
@@ -235,7 +242,7 @@ describe('field.device.empty', () => {
     // Whose phones to open is said by name, to a manager who has that person on their list.
     await expect(empty(gm, first)).rejects.toMatchObject({
       code: 'conflict',
-      details: { reason: 'phone_used_by_another', person: 'Nitin Later' },
+      details: { reason: 'phone_used_by_another', heldBy: 'Nitin Later' },
     });
     expect((await row(first))?.asked_at).toBeNull();
     // From the Phones of the person who has it now.
@@ -271,10 +278,30 @@ describe('field.device.empty', () => {
     const exec = await createTestPrincipal('executive', [1]);
     for (const caller of [both, exec]) {
       await expect(empty(caller, first)).rejects.toMatchObject({
-        details: { reason: 'phone_used_by_another', person: 'Farida Elsewhere' },
+        details: { reason: 'phone_used_by_another', heldBy: 'Farida Elsewhere' },
       });
     }
     expect(await empty(both, theirs)).toMatchObject({ userId: next.id });
+  });
+});
+
+describe('a phone found while the question to empty it was open', () => {
+  it('is not emptied unseen once its person signed in on it again, and is when that was read', async () => {
+    const id = await createTestMobileDevice(engineer.id);
+    await signedOut(id, 'signed_out');
+    const seen = await testPhoneAsRead(id);
+    await asMigrator(
+      (m) => m`update mobile_devices set revoked_at = null, revoked_reason = null,
+                      signed_in_at = now() + interval '1 minute' where id = ${id}`,
+    );
+    const refusal: unknown = await empty(gm, id, seen).catch((e: unknown) => e);
+    const now = await testPhoneAsRead(id);
+    expect(refusal).toMatchObject({
+      code: 'conflict',
+      details: { reason: 'changed_since_read', asRead: { changed: ['signedInAt'], by: null, now } },
+    });
+    expect(await row(id)).toMatchObject({ revoked_at: null, asked_at: null });
+    expect(await empty(gm, id, now)).toMatchObject({ userId: engineer.id });
   });
 });
 

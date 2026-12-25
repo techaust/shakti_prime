@@ -31,9 +31,11 @@ export function phonePeopleSql(
   limit: number,
   q?: string,
   after?: z.output<typeof PersonCursor>,
+  userId?: string,
 ): SQL {
   const where: SQL[] = [sql`true`];
   if (q !== undefined) where.push(sql`p.display_name ilike ${containsPattern(q)}`);
+  if (userId !== undefined) where.push(sql`p.id = ${userId}::uuid`);
   if (after !== undefined) {
     where.push(sql`(p.display_name, p.id) > (${after[0]}::text, ${after[1]}::uuid)`);
   }
@@ -73,7 +75,7 @@ export async function listPhonePeople(
   const after = input.cursor === undefined ? undefined : decodeCursor(PersonCursor, input.cursor);
   const q = input.q === undefined || input.q === '' ? undefined : input.q;
   const rows = (await ctx.tx.execute(
-    phonePeopleSql(ctx.entityIds, input.limit + 1, q, after),
+    phonePeopleSql(ctx.entityIds, input.limit + 1, q, after, input.userId),
   )) as unknown as PersonRow[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);

@@ -3,12 +3,25 @@ import type {
   MilestoneDueRule,
   MilestoneLoanGate,
   PaymentMilestoneState,
+  PaymentsDueSort,
+  PaymentsDueView,
 } from '@shakti/contracts';
 
 // Payment terms and outstanding: the contract values browser code reads (see `contract-values.ts`).
 
 /** FN3: whose outstanding the ageing view shows (`AGEING_KINDS`). */
 export const AGEING_KINDS = ['all', 'customer', 'dealer'] as const satisfies readonly AgeingKind[];
+
+/** The tabs and the orders of Payments due (`PAYMENTS_DUE_VIEWS`, `PAYMENTS_DUE_SORTS`). */
+export const PAYMENTS_DUE_VIEWS = [
+  'long_late',
+  'newly_late',
+  'all',
+] as const satisfies readonly PaymentsDueView[];
+export const PAYMENTS_DUE_SORTS = [
+  'oldest',
+  'largest',
+] as const satisfies readonly PaymentsDueSort[];
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 /** When a payment falls due, in the order Settings › Payment terms offers them. */
@@ -48,6 +61,7 @@ export const MILESTONE_STEPS_MAX = 10;
 
 export const MILESTONE_DUE_DAYS_MAX = 365;
 
+export const MILESTONE_LABEL_MIN = 2;
 export const MILESTONE_LABEL_MAX = 60;
 
 export const MILESTONE_REASON_MAX = 300;

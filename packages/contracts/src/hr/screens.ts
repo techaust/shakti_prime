@@ -27,7 +27,10 @@ export const EmployeeRowDto = z
     name: z.string(),
     office: z.string().nullable(),
     joinedOn: CalendarDateSchema,
+    /** On the staff list now: no last day, or one that is not over. */
     active: z.boolean(),
+    /** Their last day, still to come while they are active. */
+    leftOn: CalendarDateSchema.nullable(),
     managerName: z.string().nullable(),
     shiftName: z.string().nullable(),
     /** The person signs in to the BOS. */
@@ -79,12 +82,17 @@ export const EmployeeSheetDto = z
     employee: EmployeeDto,
     phoneShown: z.boolean(),
     managerName: z.string().nullable(),
-    shift: ShiftDto.nullable(),
+    /** As it is read here: when it was last changed is for the form that changes it. */
+    shift: ShiftDto.omit({ updatedAt: true }).nullable(),
     /** The leave types a request for them may name: in use, of their company or the group. */
     leaveTypes: z.array(NamedChoiceDto),
-    balances: z.array(LeaveBalanceDto),
+    /** Each kind with whether it is paid: days of an unpaid one are not days they have left to take. */
+    balances: z.array(LeaveBalanceDto.extend({ isPaid: z.boolean() }).strict()),
+    /** The newest of each, with how many there are in all. */
     requests: z.array(LeaveRequestRowDto),
+    requestCount: z.number().int().min(0),
     movements: z.array(LeaveMovementRowDto),
+    movementCount: z.number().int().min(0),
   })
   .strict();
 export type EmployeeSheetDto = z.infer<typeof EmployeeSheetDto>;
@@ -117,13 +125,39 @@ export const OwnEmployeeDto = z
   .strict();
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
+/** The names a waiting request's row gives of the others away. */
+export const LEAVE_AWAY_NAMES = 3;
+
 /** A waiting request an approver may decide, with the person's balance of its type. */
 export const LeaveToDecideDto = LeaveRequestRowDto.extend({
   balance: z.number(),
+  /** What is left once it is approved. */
+  leftAfter: z.number(),
+  /** The person's other requests of its type still waiting, in days, which `leftAfter` leaves out. */
+  otherWaitingDays: z.number().min(0),
+  /**
+   * The others on approved leave on some of its days, of the people the caller reads in the
+   * request's company: how many, and the first few names. Never the kind of leave or a note.
+   */
+  othersAway: z
+    .object({ count: z.number().int().min(0), names: z.array(z.string()).max(LEAVE_AWAY_NAMES) })
+    .strict(),
   /** False when the caller asked for it on the person's behalf: somebody else approves it. */
   canApprove: z.boolean(),
 }).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
+
+/** `hr.leave.one`: one request, for the page it is decided on. */
+export const ReadLeaveRequestInput = z.object({ id: IdSchema }).strict();
+export type ReadLeaveRequestInput = z.input<typeof ReadLeaveRequestInput>;
+
+export const LeaveDecisionDto = LeaveToDecideDto.extend({
+  /** The caller's own leave, which somebody else decides. */
+  mine: z.boolean(),
+  /** Whether the caller may turn it down now; `canApprove` whether they may approve it. */
+  canDecide: z.boolean(),
+}).strict();
+export type LeaveDecisionDto = z.infer<typeof LeaveDecisionDto>;
 
 /** The most requests each list of the leave screen shows. */
 export const LEAVE_SCREEN_ROWS = 100;
@@ -132,6 +166,8 @@ export const LEAVE_SCREEN_ROWS = 100;
 export const LeaveScreenDto = z
   .object({
     own: z.array(OwnEmployeeDto),
+    /** With no record of their own in use: whether one ended, so that they have left. */
+    left: z.boolean(),
     leaveTypes: z.array(LeaveTypeChoiceDto),
     balances: z.array(LeaveBalanceDto.extend({ employeeId: IdSchema }).strict()),
     requests: z.array(LeaveRequestRowDto),
