@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { AskedComing, useAskedPart } from './asked';
+import type { ChangedFactsProps } from './changed-facts';
 import type { ReturnFocusTo } from './return-focus';
 import { toast } from './toast';
 
@@ -45,6 +46,12 @@ export interface QuestionProps {
   pending?: boolean;
   /** Why the act was refused; the question stays open. */
   error?: ReactNode;
+  /**
+   * What the question is about changed since it was opened: what is different now. What was written
+   * stays, and the next press is of the facts shown here. It stands until then, so a press after it
+   * that fails for another reason says that in `error` beside it.
+   */
+  changed?: ChangedFactsProps | undefined;
   /** Runs the act, with the reason without the spaces around it (empty when none is asked). */
   onConfirm: (reason: string) => void;
   /** Stands above the reason. The question opens on it, unless the act is serious. */

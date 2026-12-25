@@ -809,6 +809,8 @@ test.describe("the bar at a phone's foot", () => {
       const end = await page.getByRole('main').evaluate((main) => {
         const last = [...main.querySelectorAll('a, button, li')]
           .filter((el) => el.closest('[data-action-bar]') === null)
+          // What a closed explanation holds, such as a score's, has a place and is not drawn.
+          .filter((el) => el.checkVisibility())
           .map((el) => el.getBoundingClientRect().bottom);
         return Math.max(...last);
       });
@@ -934,8 +936,8 @@ test.describe("the person's menu", () => {
       await page.goto('/home');
       await (await accountButton(page)).click();
       await page.getByRole('menuitem', { name: 'My work' }).click();
-      await expect(page).toHaveURL(/\/hr\/leave$/);
-      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
+      await expect(page).toHaveURL(/\/my-work$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of your own work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
       // No line of this role's menu holds them, so the person's button is marked.
       if (!isPhone()) {
@@ -944,8 +946,8 @@ test.describe("the person's menu", () => {
           'true',
         );
       }
-      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
-      await expect(page).toHaveURL(/\/expenses/);
+      await (await hydrated(tabs.getByRole('link', { name: 'Claims' }))).click();
+      await expect(page).toHaveURL(/\/my-work\/claims$/);
       await expectNoAxeViolations(page);
     });
   });

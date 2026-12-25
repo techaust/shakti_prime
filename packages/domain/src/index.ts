@@ -192,6 +192,38 @@ export {
   homeSlas,
   salesBySegmentGroupTotal,
 } from './queries/home/home';
+// Home's day: the callers' and team lead's, the Lead Converter's, the Executive's, the projects',
+// the goods', the week's and the people's reads, each of one company.
+export {
+  homeCallbacks,
+  homeChatsWaiting,
+  homeLateCallbacks,
+  homeLateFirstCalls,
+  homeLeadsWithoutOwner,
+  homeNewLeads,
+  homeTeamCallbacks,
+  homeTeamCallsLate,
+} from './queries/home/calls';
+export {
+  homeLeadsHandedOver,
+  homeOrdersPaymentLate,
+  homeQuotesToday,
+  homeQuotesUnanswered,
+} from './queries/home/converter';
+export {
+  homeDispatches,
+  homeDispatchesToCollect,
+  homeDispatchesWithoutEway,
+  homePurchaseOrdersLate,
+  homePurchaseOrdersToApprove,
+} from './queries/home/goods';
+export { homeClaimsToCheck, homeLeaveToDecide } from './queries/home/answers';
+export { HOME_WAITING_READS } from './queries/home/kinds';
+export { homeHeldOrders, homeOrdersByDay, homeUnpricedLists } from './queries/home/orders';
+export { homePastDue } from './queries/home/past-due';
+export { homePeople } from './queries/home/people';
+export { homeLateProjects, homeOwnVisits, homeVisits } from './queries/home/projects';
+export { homeWeek } from './queries/home/week';
 export {
   isPeriodStart,
   periodBounds,
@@ -795,6 +827,7 @@ export type { SizingDefaults, WorkshopDefaults } from './workshop-defaults';
 export { divideHalfUp, fromPaise, moneyFromPaise, toPaise, toScaled } from './money/paise';
 export {
   computeDocument,
+  taxByRate,
   computeLine,
   compositeSplit,
   effectiveOn,
@@ -802,7 +835,14 @@ export {
   resolveCompositeRule,
   resolveRate,
 } from './tax';
-export type { CompositeParts, CompositeQuery, LineInput, RateQuery, SupplyParties } from './tax';
+export type {
+  CompositeParts,
+  CompositeQuery,
+  LineInput,
+  RatedLine,
+  RateQuery,
+  SupplyParties,
+} from './tax';
 export {
   dcrRule,
   hazenWilliamsLossM,
@@ -1407,8 +1447,11 @@ export {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from './queries/hr/incentives';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export {
@@ -1446,10 +1489,15 @@ export {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from './queries/hr/attendance';
+// My work and people (docs/runs/phase7/vs-people.md).
+export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
+export { readDaysOff, readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,
   attendanceTotals,
@@ -1475,10 +1523,12 @@ export {
 } from './commands/finance/expense-approval';
 export {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
 export {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -1489,6 +1539,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
   getLeaveWithdrawal,
   listEmployees,
   listHolidays,
@@ -1513,12 +1564,15 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
+  searchReconOrders,
   searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
   reconQueueQuery,
 } from './queries/finance/reconciliation';
+export { readTallyLastRead, readTallyWorkCounts } from './queries/finance/tally-work';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1533,11 +1587,18 @@ export type {
 } from './finance/plan-milestones';
 export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
 export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
+export { isListedPayment, proformaAsk, type ProformaAsk } from './finance/proforma-ask';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
+export {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from './queries/finance/payments-due';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
+export { upiPayeeLink } from './finance/upi-payee';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
@@ -1585,13 +1646,20 @@ export { recordStockValuation, reviseStockValuation } from './commands/finance/s
 export {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
 // FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
-export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from './queries/finance/job-costs';
 export {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,
@@ -1652,6 +1720,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -1698,6 +1767,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
+export { listPrivacyItems } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

@@ -43,6 +43,7 @@ export function FormPage({
   changes,
   save,
   cancel,
+  note,
   width = 'form',
   ...page
 }: Omit<PageProps, 'primary' | 'secondary' | 'actions'> & {
@@ -52,6 +53,8 @@ export function FormPage({
   save: ReactNode;
   /** What puts the form back as it was, or leaves it: "Cancel", "Undo changes". */
   cancel?: ReactNode;
+  /** A short line at the buttons, such as what Save does: "Goes to an Executive for approval". */
+  note?: ReactNode;
 }) {
   const t = useTranslations('formPage');
   const room = useRoom();
@@ -65,7 +68,7 @@ export function FormPage({
         width={width}
         primary={save}
         secondary={cancel}
-        form={{ count, noCount, headerRef: room.header, barRef: room.bar }}
+        form={{ count, noCount, note, headerRef: room.header, barRef: room.bar }}
       />
       {/* What was typed before the page was ready counts as changes. */}
       <FormReady inside={room.header} />

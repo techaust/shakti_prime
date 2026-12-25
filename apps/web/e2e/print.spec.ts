@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { writtenPapers } from './support/papers';
 
 /** The template pages the seed writes (`e2e/setup/print-pages.ts`), with the spike's data. */
 const PAGES = join(import.meta.dirname, '.print');
@@ -30,6 +31,14 @@ async function show(tab: Page, html: string, size: { width: number; height: numb
   await tab.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** How many lines the element of exactly these words takes. */
+const linesOf = (tab: Page, words: string) =>
+  tab.getByText(words, { exact: true }).evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
+
 test.describe('the print templates (ADR 0009), light only', () => {
   test.beforeEach(() => {
     // Printed documents are always light, whatever the screen: one project holds the baselines.
@@ -40,8 +49,10 @@ test.describe('the print templates (ADR 0009), light only', () => {
     page: tab,
   }) => {
     await show(tab, printPage('quote'), A4);
-    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub', level: 1 })).toBeVisible();
     await expect(tab.getByText('Bank account for payment')).toBeVisible();
+    // Beside several terms and the code to scan, the label keeps to one line.
+    expect(await linesOf(tab, 'Terms')).toBe(1);
     await snap(tab, 'print-quote');
   });
 
@@ -54,7 +65,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
     // The quote's own dates change with the day the seed made it.
     await snap(tab, 'print-quote-real', {
-      mask: [tab.locator('.meta dd'), tab.locator('.terms li')],
+      mask: [tab.locator('.meta dd'), tab.locator('.band .value'), tab.locator('.terms')],
     });
   });
 
@@ -64,12 +75,12 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await show(tab, printPage('proforma'), A4);
     await expect(tab.getByRole('heading', { name: 'Proforma invoice' })).toBeVisible();
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
-    await expect(tab.getByText('UPI ID: agrosolarhub@sbi')).toBeVisible();
+    await expect(tab.getByText('agrosolarhub@sbi')).toBeVisible();
     await snap(tab, 'print-proforma');
   });
 
   // J11: the handover kit's pages, one after another as the template lays them out.
-  test('the handover kit, with its warranty cards and a certificate', async ({ page: tab }) => {
+  test('the handover kit, with its warranties and a certificate', async ({ page: tab }) => {
     await show(tab, printPage('handover-kit'), A4);
     await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
     await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
@@ -91,6 +102,47 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByRole('heading', { name: 'Earthing declaration' })).toBeVisible();
     await expect(tab.getByRole('heading', { name: 'Structural declaration' })).toBeVisible();
     await snap(tab, 'print-discom-pack');
+  });
+
+  // The papers of a purchase, a delivery and a count, from the tests' own records.
+  for (const [paper, heading] of [
+    ['purchase-order', 'Purchase order'],
+    ['challan-delivery', 'Delivery challan'],
+    ['count-sheet-no-values', 'Stock count sheet'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText('Signature').first()).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
+
+  // The same papers once they no longer hold: the box says so where the answers stood.
+  for (const [paper, heading] of [
+    ['purchase-order-cancelled', 'Purchase order'],
+    ['challan-cancelled', 'Delivery challan'],
+    ['proforma-cancelled', 'Proforma invoice'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}, cancelled`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText(/^Cancelled on \d{2}-\d{2}-\d{4}$/)).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
+
+  // The vendor, the hub and the place of supply stand side by side on a cancelled order, and a long
+  // address between them squeezes neither side: at the width the paper leaves between its margins
+  // (180 mm) each of these keeps to one line.
+  test('the sides of a cancelled purchase order keep their width', async ({ page: tab }) => {
+    const order = writtenPapers().cancelled.find(({ paper }) =>
+      paper.html.includes('behind the Ring Road crossing'),
+    );
+    await show(tab, order?.paper.html ?? '', { ...A4, width: 680 });
+    for (const words of ['Place of supply', 'Rajasthan (08)', 'GSTIN: 08ABCDE1234F1Z5']) {
+      expect.soft({ words, lines: await linesOf(tab, words) }).toEqual({ words, lines: 1 });
+    }
   });
 
   test('the company proof page', async ({ page: tab }) => {

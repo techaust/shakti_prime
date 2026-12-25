@@ -117,13 +117,39 @@ export const OwnEmployeeDto = z
   .strict();
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
+/** The names a waiting request's row gives of the others away. */
+export const LEAVE_AWAY_NAMES = 3;
+
 /** A waiting request an approver may decide, with the person's balance of its type. */
 export const LeaveToDecideDto = LeaveRequestRowDto.extend({
   balance: z.number(),
+  /** What is left once it is approved. */
+  leftAfter: z.number(),
+  /** The person's other requests of its type still waiting, in days, which `leftAfter` leaves out. */
+  otherWaitingDays: z.number().min(0),
+  /**
+   * The others on approved leave on some of its days, of the people the caller reads in the
+   * request's company: how many, and the first few names. Never the kind of leave or a note.
+   */
+  othersAway: z
+    .object({ count: z.number().int().min(0), names: z.array(z.string()).max(LEAVE_AWAY_NAMES) })
+    .strict(),
   /** False when the caller asked for it on the person's behalf: somebody else approves it. */
   canApprove: z.boolean(),
 }).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
+
+/** `hr.leave.one`: one request, for the page it is decided on. */
+export const ReadLeaveRequestInput = z.object({ id: IdSchema }).strict();
+export type ReadLeaveRequestInput = z.input<typeof ReadLeaveRequestInput>;
+
+export const LeaveDecisionDto = LeaveToDecideDto.extend({
+  /** The caller's own leave, which somebody else decides. */
+  mine: z.boolean(),
+  /** Whether the caller may turn it down now; `canApprove` whether they may approve it. */
+  canDecide: z.boolean(),
+}).strict();
+export type LeaveDecisionDto = z.infer<typeof LeaveDecisionDto>;
 
 /** The most requests each list of the leave screen shows. */
 export const LEAVE_SCREEN_ROWS = 100;

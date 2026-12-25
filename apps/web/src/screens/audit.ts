@@ -405,6 +405,7 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
@@ -529,6 +530,7 @@ const ACTIONS = {
   'privacy.request.refuse': 'privacyRequestRefuse',
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
+  'privacy.request.item.choose': 'privacyItemChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',
@@ -987,6 +989,8 @@ const CODE_GROUPS = [
   'privacyRequestKind',
   'privacySubjectKind',
   'privacyRequestState',
+  'privacyItemKind',
+  'privacyItemChoice',
   // F3 site surveys
   'surveyState',
   // J7 document collection on WhatsApp
@@ -1549,6 +1553,7 @@ const FIELD_KINDS = [
   ['toDate', 'date'],
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
+  ['decisionNoteGiven', 'yesNo'],
   ['movementKind', 'leaveMovementKind'],
   ['onlyApprover', 'yesNo'],
   ['cancelReasonGiven', 'yesNo'],
@@ -1574,6 +1579,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1677,6 +1684,10 @@ const FIELD_KINDS = [
   ['contactName', 'text'],
   ['erasedRows', 'number'],
   ['keptRecords', 'number'],
+  ['waitingRecords', 'number'],
+  ['itemKind', 'privacyItemKind'],
+  ['itemChoice', 'privacyItemChoice'],
+  ['itemCount', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],

@@ -77,7 +77,8 @@ export function VisitForm({
   target: VisitTarget;
   assignees: Assignees;
   today: string;
-  nameOf: (personId: string) => string;
+  /** The name of a person or a crew, as the board gives it. */
+  nameOf: (id: string) => string;
   onClose: () => void;
   onDone: (saved: ScheduleSlotDto) => void;
 }) {
@@ -164,6 +165,19 @@ export function VisitForm({
   }
 
   const clashing = conflicts !== undefined && conflicts.length > 0;
+  // The visit's own person or crew, and the one a drop asked for, stay in the lists by the name the
+  // board gives, though they are no engineer or the crew is archived since.
+  const kept = target.mode === 'move' ? [target.slot, target.dropped ?? target.slot] : [];
+  const withKept = (
+    offered: readonly { id: string; name: string }[],
+    of: 'engineerId' | 'crewId',
+  ) => {
+    const ids = new Set(kept.map((k) => k[of]).filter((id) => id !== null));
+    for (const { id } of offered) ids.delete(id);
+    return [...offered, ...[...ids].map((id) => ({ id, name: nameOf(id) }))];
+  };
+  const engineers = withKept(assignees.engineers, 'engineerId');
+  const crews = withKept(assignees.crews, 'crewId');
   return (
     <Dialog
       open
@@ -191,18 +205,18 @@ export function VisitForm({
               }}
             >
               <option value="">{t('whoChoose')}</option>
-              {assignees.engineers.length > 0 ? (
+              {engineers.length > 0 ? (
                 <optgroup label={t('engineers')}>
-                  {assignees.engineers.map((p) => (
+                  {engineers.map((p) => (
                     <option key={p.id} value={`e:${p.id}`}>
                       {p.name}
                     </option>
                   ))}
                 </optgroup>
               ) : null}
-              {assignees.crews.length > 0 ? (
+              {crews.length > 0 ? (
                 <optgroup label={t('crews')}>
-                  {assignees.crews.map((c) => (
+                  {crews.map((c) => (
                     <option key={c.id} value={`c:${c.id}`}>
                       {c.name}
                     </option>
