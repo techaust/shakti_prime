@@ -702,7 +702,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     await clock.pass(oneOf([2 * SECOND, 20 * MINUTE]));
   }
   const next = async () => {
-    const action = oneOf(ACTIONS);
+    const drawn = oneOf(ACTIONS);
+    // While it is full its PIN is mostly not known, as in a finder's hands.
+    const action = full && drawn === 'pin' && fills() < 0.8 ? 'wrongPin' : drawn;
     // A closed app takes what it had under way with it, once each part waits for something.
     if (action === 'restart') await clock.pass(0);
     act(action);
