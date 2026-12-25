@@ -243,7 +243,7 @@ function HoldToTalk({ onHold }: { onHold: (held: boolean) => void }) {
 
   return (
     <Button
-      className="touch-none select-none max-md:w-full md:self-start"
+      className="[touch-action:none] select-none max-md:w-full md:self-start"
       onPointerDown={(event) => {
         if (event.button === 0) hold(true);
       }}

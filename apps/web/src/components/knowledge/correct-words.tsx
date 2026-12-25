@@ -90,7 +90,7 @@ export function CorrectWords({
             value={text}
             maxLength={TRANSCRIPT_MAX}
             spellCheck={false}
-            className="field-sizing-content max-h-96"
+            className="max-h-96 [field-sizing:content]"
             onChange={(event) => {
               setTyped(event.target.value);
             }}

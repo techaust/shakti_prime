@@ -47,7 +47,6 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   'documents.request.create': "an assistant's draft that a person approves",
   'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
   'messaging.message.send': 'an approved template of the Caller Co-pilot',
-  'knowledge.playbook.retire': 'a conflict settled by retiring the other rule',
 };
 
 type Shape = Readonly<Record<string, z.ZodType | undefined>>;
