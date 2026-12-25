@@ -261,12 +261,13 @@ describe.each<[StaffRoleKey, StaffRoleKey]>([
         const input = { accountId, entityId };
         const at = <T>(fn: (ctx: RequestContext) => Promise<T>) =>
           withRequestContext(who.all, customerScope(who.all, entityId), fn);
-        for (const read of [
+        const parts: ((ctx: RequestContext, asked: unknown) => Promise<unknown>)[] = [
           loadCustomerHeader,
           loadCustomerOpen,
           loadCustomerSales,
           loadCustomerPeople,
-        ]) {
+        ];
+        for (const read of parts) {
           await expect(at((ctx) => read(ctx, input))).rejects.toMatchObject({ code: 'not_found' });
         }
         const rows = await at((ctx) => listTimeline(ctx, input)).catch(() => ({ items: [] }));
