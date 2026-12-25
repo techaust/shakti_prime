@@ -283,29 +283,29 @@ For somebody who has not seen this lane. The code is in `packages/ui/src/early-p
 - **What was typed early counts as a change that is not saved** (6f1b1b5ae); a form waits for a part of its own that is fetched later (8058caa09).
 
 **Checks so far**
-- Typecheck of `web`: clean at 12c5bbfa2; changed since.
+- `pnpm typecheck` whole, `pnpm format:check`, `pnpm copy-lint` at 08b0ea6cd (only this file changed since 86f6da944): clean.
+- `pnpm test`, all packages, same commit: `web` 5,210 passed, 1 skipped; `domain` 4,863; `ui` 357; `contracts` 403; `db` 259; `tokens` 218; `tally-connector` 151, 1 skipped; `voice-agent` 72; `voice` 51; `copy-lint` 20. None failed.
 - **Build and weights at 86f6da944: all 199 pages within their limits, none raised.** The nearest are `/inbox` (192.9 of 193 kB) and `/knowledge/files/[knowledgeFileId]` (188.9 of 189). Next's build shares its own parts out in two ways, and in the other one every page weighs 0.5 kB more, so a later merge can push these two over without touching them.
-- Unit tests of `@shakti/ui`: `early-press.test.tsx`, 48 passed; the whole package 357. `web`: single folders only.
-- Journeys, desktop light, at 12c5bbfa2, `early-press`, the areas and `stock-counts`: 74 passed, 5 failed (below). At f73d91869, the first two files: 63 passed, 5 failed, 2 not run.
+- **Journeys, desktop light, after a new seed, at 86f6da944's build: 79 passed, none failed** (`early-press`, the areas, `stock-counts`; `--ignore-snapshots --retries=0`). The first run, at 12c5bbfa2, had 74 passed and 5 failed (below).
 
 **The five that failed in the first run**
 
 | Journey | Cause | What was done |
 |---|---|---|
-| A purchase order is changed once | A fault of the script: the order's lines are fetched after the form, and what was typed in them was put back to the old value. Nothing was sent, and the page said so | The script waits for such a part, and finds the new box when React draws it anew (8058caa09, ce1f3e0ad); a unit test for each. Failed again at f73d91869, before the second mend. **Not seen green yet** |
+| A purchase order is changed once | A fault of the script: the order's lines are fetched after the form, and what was typed in them was put back to the old value. Nothing was sent, and the page said so | The script waits for such a part, and finds the new box when React draws it anew (8058caa09, ce1f3e0ad); a unit test for each. Failed again at f73d91869, before the second mend; passed |
 | A question with no signal | The journey stood on Knowledge, whose question is fetched before it is asked since the join, so it opened | It stands on the price lists now; passed at f73d91869 |
 | The sentence stands clear, Customers | A fault of N3's first mend: after Enter in a box the sentence was not brought into view | Only a box somebody went to after the press, or typed in since, keeps the page still; passed |
 | The focus goes back, Lenders | The button is called *Add a lender* since the join | The journey's name for it; passed |
 | Two questions, one at a time | The vault's list has no *Archive* since the join | It stands on the playbook now; passed |
 
-**In the second run** four others failed or did not run: three because the journey could not read the script from the page once it held a `<` (mended in ce1f3e0ad, not run), and the profile's three because the file had changed that person's password before: run the seed first.
+**In the second run** four others failed or did not run: three because the journey could not read the script from the page once it held a `<` (mended in ce1f3e0ad), and the profile's three because the file had changed that person's password before: run the seed first. All pass now.
 
-**Not run on the joined tree:** the whole lint, all unit tests, `format:check`, `copy-lint`, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, the mends taken out in the browser, web's suites, `check-doc-links.py`.
+**Not run on the joined tree:** the whole lint, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, the mends taken out in the browser, web's suites. `check-doc-links.py` names two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them.
 
 **Next,** from the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
 1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` (the journeys need it).
-2. `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm test`.
-3. `pnpm --filter web e2e:seed`, then in `apps/web` `pnpm exec playwright test --project=desktop-light --ignore-snapshots --retries=0 e2e/early-press.spec e2e/early-press-areas.spec e2e/stock-counts.spec`, then dark and phone, the seed before each. Write the names with `e2e/` and `.spec`: `early-press` alone also fits the folder's name, and the whole suite runs.
+2. `pnpm lint`.
+3. `pnpm --filter web e2e:seed`, then in `apps/web` `pnpm exec playwright test --project=desktop-light --ignore-snapshots --retries=0 e2e/early-press.spec e2e/early-press-areas.spec e2e/stock-counts.spec`, then the same in `desktop-dark` and `phone`, the seed before each. Write the names with `e2e/` and `.spec`: `early-press` alone also fits the folder's name, and the whole suite runs.
 4. On a second database, `pnpm exec turbo run test:security --concurrency=1 --filter=web`.
 
 ## Review
