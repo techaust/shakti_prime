@@ -97,7 +97,7 @@ const KINDS: Record<
     readable: (pattern) =>
       sql`select d.id from dispatches d join delivery_challans c on c.dispatch_id = d.id
            where c.challan_no ilike ${pattern}`,
-    text: (e) => (e === undefined ? '/DC/2098-99/0001' : `MX${String(e)}/DC/`),
+    text: (e) => `MX${String(e)}/DC/`,
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
