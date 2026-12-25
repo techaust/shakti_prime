@@ -805,6 +805,7 @@ export {
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
 export { readsNoOrderAmounts } from './privacy/order-amounts';
+export { providerIdDigest } from './privacy/provider-id';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,

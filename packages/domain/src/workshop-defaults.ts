@@ -391,6 +391,8 @@ export interface WhatsAppDefaults {
    * its chat says one came and that staff can ask for a photo or a call.
    */
   readonly keepVideos: boolean;
+  /** Whether a number that said STOP is known as such after its person's records went. */
+  readonly keepStoppedNumbers: boolean;
   /**
    * Words that make a promise or an offer, which no reply the WhatsApp Concierge drafts may hold
    * (docs/03-roadmap-appendix/phase2.md §7.2, its output filter), in English and Roman Hindi, each
@@ -766,6 +768,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     replyWaitMinutes: 10,
     linkHosts: [],
     keepVideos: false,
+    /**
+     * Whether a number that said STOP is still known as such after its person's records were erased
+     * or cleared, as a digest nobody can read a number from, so that a new record with it is not
+     * written to. For the owner to say; until then nothing of the number stays.
+     * `app.keeps_stopped_numbers()` says the same in the database, and a test holds the two equal.
+     */
+    keepStoppedNumbers: false,
     promiseWords: [
       'discount',
       'guarantee',

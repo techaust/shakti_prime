@@ -264,7 +264,7 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * on a repeated delivery and is safe to run twice (the intake by its idempotency key, the opt-out
  * and the hand-off by their definers, the welcome once per thread and the confirmation once after
  * each STOP by `app.whatsapp_queue_message()`), so a delivery that failed after the record
- * finishes on its next try. Statuses move a message forward, and one that says a cancelled visit's
+ * finishes on its next try; one whose person was erased meanwhile is finished as it is. Statuses move a message forward, and one that says a cancelled visit's
  * message was not delivered tells the office to call (`tellNotDelivered()`); template events record
  * a template's status in each company that registered it; a quality update is kept by its number,
  * in use or not, for the messaging worker's hold and Integration Health. Customer text is
@@ -409,6 +409,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
       holders: number;
       optedOut: boolean;
       fileId: string | null;
+      erased: boolean;
     }>(recordInboundWhatsApp, {
       phoneNumberId,
       waId: message.from,
@@ -422,6 +423,9 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
       handledBy: assistant ? 'assistant' : 'people',
       platform: platform !== null,
     });
+    // Delivered again after its person was erased: it still carries their name, number and file, and
+    // nothing of them is taken in a second time.
+    if (recorded.erased) return;
     const thread = { entityId, threadId: recorded.threadId };
 
     // A file is kept when the message has none yet: an earlier try may have stopped before it.

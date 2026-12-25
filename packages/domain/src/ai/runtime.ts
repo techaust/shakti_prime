@@ -81,6 +81,13 @@ export interface AgentStep {
    * step names none.
    */
   subject?: { type: InboxSubjectType; id: string };
+  /** The recorded call the step reads (a call's summary), kept on its run. */
+  providerCallId?: string;
+  /**
+   * The chat whose messages the step has read by the time it is recorded, without being bound to
+   * it (the Co-pilot reads a lead's newest chat), named on its trace.
+   */
+  readThreadId?: string;
   /**
    * The agent's own work: the action it proposes, null for nothing to do, or the reason its own
    * output filter refused what the model proposed (`{ filtered }`), which is recorded as such.
@@ -240,6 +247,8 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
     durationMs: Math.max(0, now().getTime() - started),
     ...(trace.length === 0 ? {} : { trace }),
     ...(step.subject === undefined ? {} : { subject: step.subject }),
+    ...(step.providerCallId === undefined ? {} : { providerCallId: step.providerCallId }),
+    ...(step.readThreadId === undefined ? {} : { readThreadId: step.readThreadId }),
   };
   const record = async (input: object, requestScope: typeof scope): Promise<AgentRunDto> => {
     try {

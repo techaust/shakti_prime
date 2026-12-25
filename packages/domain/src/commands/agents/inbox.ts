@@ -10,7 +10,7 @@ import {
   withoutAssistantWords,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { actionTypeOf, applyEdits, wasEdited } from '../../ai/action-types';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
@@ -29,7 +29,9 @@ type ActionRow = typeof schema.agentActions.$inferSelect;
  * The suggestion, locked, and its action; one the caller cannot read is not found. Every decision
  * locks the item before it reads it, so two decisions on one suggestion take turns and the second is
  * refused. The lead it is about is locked before the item: a lead that changes team takes its open
- * items along (`app.lead_takes_its_work()`), so everybody holds the lead first.
+ * items along (`app.lead_takes_its_work()`), so everybody holds the lead first. A drafted reply's
+ * chat is locked next, before the item too: sending it holds the chat, and an erasure of the chat
+ * holds it before it closes the items on it.
  */
 async function lockSuggestion(
   ctx: CommandContext,
@@ -38,13 +40,27 @@ async function lockSuggestion(
   requireEntity(ctx, input.entityId);
   const i = schema.inboxItems;
   const o = schema.opportunities;
+  const t = schema.whatsappThreads;
+  const a = schema.agentActions;
   const [subject] = await ctx.tx
-    .select({ type: i.subjectType, id: i.subjectId })
+    .select({
+      type: i.subjectType,
+      id: i.subjectId,
+      threadId: sql<string | null>`${a.inputJson} ->> 'threadId'`,
+    })
     .from(i)
+    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(and(eq(i.id, input.itemId), eq(i.entityId, input.entityId)))
     .limit(1);
   if (subject?.type === 'opportunity') {
     await ctx.tx.select({ id: o.id }).from(o).where(eq(o.id, subject.id)).for('update');
+  }
+  if (subject?.threadId != null) {
+    await ctx.tx
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.id, subject.threadId), eq(t.entityId, input.entityId)))
+      .for('update');
   }
   const [item] = await ctx.tx
     .select()
@@ -57,7 +73,6 @@ async function lockSuggestion(
       reason: 'inbox_item_missing',
     });
   }
-  const a = schema.agentActions;
   const [action] = await ctx.tx
     .select()
     .from(a)

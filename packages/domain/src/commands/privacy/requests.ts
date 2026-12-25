@@ -567,6 +567,7 @@ export const erasePrivacyRequest = defineCommand({
     privacy_erasure_choices_missing: 'privacy_erasure_choices_missing',
     privacy_orders_under_way: 'privacy_orders_under_way',
     privacy_lead_several_people: 'privacy_lead_several_people',
+    privacy_message_on_its_way: 'privacy_message_on_its_way',
   },
   auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
   // A digest: about one in a thousand holds twelve digits that pass for an Aadhaar number, and

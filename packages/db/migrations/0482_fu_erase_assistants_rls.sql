@@ -14,6 +14,90 @@ $$;
 revoke execute on function app.assistant_word_keys() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
 
+-- WhatsApp writes the customer's number into the ids it gives its messages, readable by anyone who
+-- undoes their base64. So once the number of a chat goes, each id is kept as a digest of itself: a
+-- message delivered again, or a receipt that comes late, is still known by it, and it holds nothing
+-- of anybody. Its long random part keeps the number from being found by trying them all.
+create or replace function app.provider_id_digest(p_id text) returns text
+  language sql stable set search_path = '' as $$
+  select case when pg_catalog.starts_with(p_id, 'sha256:') then p_id
+              else 'sha256:' || pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p_id, 'UTF8')), 'hex')
+         end
+$$;
+--> statement-breakpoint
+revoke execute on function app.provider_id_digest(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+
+-- A STOP and the number it was said from. Whether a number that said STOP may be kept after its
+-- person's records went, for that alone, is the owner's to say: until then it is not
+-- (WORKSHOP_DEFAULTS.whatsapp.keepStoppedNumbers, which a test holds equal to this). Kept, it stands
+-- on its emptied chat as a digest made with a key of this database, since a telephone number by
+-- itself is found by trying them all.
+create or replace function app.keeps_stopped_numbers() returns boolean
+  language sql immutable set search_path = '' as $$ select false $$;
+--> statement-breakpoint
+revoke execute on function app.keeps_stopped_numbers() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+create table app.stopped_number_key (
+  only_one boolean primary key default true check (only_one),
+  key text not null
+);
+--> statement-breakpoint
+revoke all on table app.stopped_number_key from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+insert into app.stopped_number_key (key)
+values (pg_catalog.gen_random_uuid()::text || pg_catalog.gen_random_uuid()::text);
+--> statement-breakpoint
+create or replace function app.stopped_number_digest(p_wa_id text) returns text
+  language sql stable security definer set search_path = '' as $$
+  select 'sha256:' || pg_catalog.encode(pg_catalog.sha256(
+           pg_catalog.convert_to(k.key || p_wa_id, 'UTF8')), 'hex')
+    from app.stopped_number_key k
+$$;
+--> statement-breakpoint
+revoke execute on function app.stopped_number_digest(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+-- What an emptied chat keeps of its number: nothing, or the digest of one that said STOP.
+create or replace function app.stopped_number_kept(p_wa_id text, p_stopped_at timestamptz) returns text
+  language sql stable set search_path = '' as $$
+  select case when app.keeps_stopped_numbers() and p_stopped_at is not null
+              then app.stopped_number_digest(p_wa_id) end
+$$;
+--> statement-breakpoint
+revoke execute on function app.stopped_number_kept(text, timestamptz) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+-- When this number last said STOP, in any company, by its chats and by the emptied ones.
+create or replace function app.whatsapp_stopped_at(p_wa_id text) returns timestamptz
+  language sql stable set search_path = '' as $$
+  select greatest(
+    (select pg_catalog.max(t.opted_out_at) from public.whatsapp_threads t where t.wa_id = p_wa_id),
+    (select pg_catalog.max(t.opted_out_at) from public.whatsapp_threads t
+      where t.stopped_digest = (select app.stopped_number_digest(p_wa_id))))
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_stopped_at(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+create or replace function app.whatsapp_number_opted_out(p_e164 text, p_stopped_at timestamptz)
+  returns boolean
+  language sql stable set search_path = '' as $$
+  with stop as (
+    select greatest(p_stopped_at, app.whatsapp_stopped_at(pg_catalog.ltrim(p_e164, '+'))) as at
+  )
+  select p_e164 is null
+      or ((select s.at from stop s) is not null
+          and not exists (select 1 from public.contact_phones cp
+                            join public.consents g on g.contact_id = cp.contact_id
+                           where cp.e164 = p_e164 and g.channel = 'whatsapp'
+                             and g.withdrawn_at is null and g.given_at > (select s.at from stop s)))
+      or exists (select 1 from public.contact_phones cp
+                   join public.consents w on w.contact_id = cp.contact_id
+                  where cp.e164 = p_e164 and w.channel = 'whatsapp' and w.withdrawn_at is not null
+                    and not exists (select 1 from public.consents g
+                                     where g.contact_id = w.contact_id and g.channel = 'whatsapp'
+                                       and g.withdrawn_at is null and g.given_at > w.withdrawn_at))
+$$;
+--> statement-breakpoint
+
 -- The guards ask for each row whether its subject is named in this transaction. Asked of the id as an
 -- id, the answer comes from the index; as text it read every name of the transaction for every row,
 -- which is what a chat of sixty messages and its audit rows cost most of.
@@ -65,7 +149,8 @@ $$;
 
 -- 3. A message keeps what it was written with, except that in a chat named in this transaction it
 --    loses its words, whoever wrote them: the text, a button's answer and the values put in a
---    template. What a removed file was stays, but for its name.
+--    template; and the provider's id becomes a digest of itself. What a removed file was stays, but
+--    for its name.
 create or replace function app.whatsapp_messages_guard() returns trigger
   language plpgsql security definer set search_path = '' as $$
 declare
@@ -93,8 +178,9 @@ begin
     return new;
   end if;
   if pg_catalog.num_nonnulls(new.body_masked, new.button_payload, new.template_params) = 0
-     and (pg_catalog.to_jsonb(new) - array['body_masked', 'button_payload', 'template_params', 'media_summary'])
-         = (pg_catalog.to_jsonb(old) - array['body_masked', 'button_payload', 'template_params', 'media_summary'])
+     and (pg_catalog.to_jsonb(new) - array['body_masked', 'button_payload', 'template_params', 'media_summary', 'provider_message_id'])
+         = (pg_catalog.to_jsonb(old) - array['body_masked', 'button_payload', 'template_params', 'media_summary', 'provider_message_id'])
+     and new.provider_message_id is not distinct from app.provider_id_digest(old.provider_message_id)
      and app.in_lead_anonymise_scope(old.thread_id::text) then
     return new;
   end if;
@@ -258,7 +344,9 @@ $$;
 --> statement-breakpoint
 
 -- 5. A message still waiting is not taken to be sent once its chat has no number: not one whose
---    words the worker read before they went, nor the answer to a STOP.
+--    words the worker read before they went, nor the answer to a STOP. The chat is held first, so
+--    an erasure that has begun is waited for, and is read as it was left: a claim that waited on the
+--    message alone read the chat as it stood before.
 create or replace function app.whatsapp_claim_send(p_message uuid) returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -267,6 +355,11 @@ begin
   if app.user_id() is null or not app.has_perm('messaging.process:entity') then
     raise exception 'messaging.process is required' using errcode = '42501';
   end if;
+  perform 1 from public.whatsapp_threads t
+   where t.id = (select m.thread_id from public.whatsapp_messages m
+                  where m.id = p_message
+                    and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     for share;
   update public.whatsapp_messages m
      set send_attempted_at = pg_catalog.now()
    where m.id = p_message and m.direction = 'outbound' and m.status = 'queued'
@@ -284,6 +377,295 @@ end
 $$;
 --> statement-breakpoint
 
+-- What WhatsApp answered to a message whose chat was emptied while it was on its way is kept as the
+-- digest of its id from the first.
+create or replace function app.whatsapp_record_send(p_message uuid, p_status text, p_provider_message_id text,
+                                                    p_refusal text, p_error_code int)
+  returns table (thread_id uuid, status text, changed boolean)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_created_at timestamptz;
+  v_entity smallint;
+  v_thread uuid;
+  v_status text;
+  v_attempted_at timestamptz;
+  v_provider_id text := p_provider_message_id;
+begin
+  if app.user_id() is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  if not ((p_status = 'sent' and p_provider_message_id is not null and p_refusal is null)
+          or (p_status = 'failed' and p_provider_message_id is null and p_refusal is null)
+          or (p_status = 'refused' and p_provider_message_id is null and p_refusal is not null)) then
+    raise exception 'a send is sent with Meta''s id, failed, or refused with its reason'
+      using errcode = 'check_violation';
+  end if;
+  -- The chat before its message, as an erasure takes them.
+  perform 1 from public.whatsapp_threads t
+   where t.id = (select m.thread_id from public.whatsapp_messages m
+                  where m.id = p_message
+                    and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     for share;
+  select m.created_at, m.entity_id, m.thread_id, m.status, m.send_attempted_at
+    into v_created_at, v_entity, v_thread, v_status, v_attempted_at
+    from public.whatsapp_messages m
+   where m.id = p_message and m.direction = 'outbound'
+     and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+   for update;
+  if v_thread is null then
+    return;
+  end if;
+  if v_status <> 'queued'
+     or (p_status in ('sent', 'failed') and v_attempted_at is null)
+     or (p_status = 'refused' and v_attempted_at is not null) then
+    return query select v_thread, v_status, false;
+    return;
+  end if;
+  if exists (select 1 from public.whatsapp_threads t where t.id = v_thread and t.wa_id is null) then
+    v_provider_id := app.provider_id_digest(p_provider_message_id);
+  end if;
+  update public.whatsapp_messages m
+     set status = p_status, status_at = pg_catalog.now(), refusal = p_refusal,
+         error_code = p_error_code, provider_message_id = v_provider_id
+   where m.id = p_message and m.created_at = v_created_at;
+  if p_status = 'sent' then
+    insert into public.whatsapp_message_keys (provider_message_id, entity_id, message_id,
+                                              message_created_at, thread_id)
+    values (v_provider_id, v_entity, p_message, v_created_at, v_thread);
+  end if;
+  return query select v_thread, p_status, true;
+end
+$$;
+--> statement-breakpoint
+
+-- A receipt finds its message by the id or by its digest.
+create or replace function app.whatsapp_record_status(p_provider_message_id text, p_status text, p_at timestamptz,
+                                                      p_error_code int)
+  returns table (message_id uuid, thread_id uuid, entity_id smallint, status text, changed boolean)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_key public.whatsapp_message_keys;
+  v_status text;
+  v_direction text;
+begin
+  if app.user_id() is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  if p_status is null or p_status not in ('sent', 'delivered', 'read', 'failed') then
+    raise exception 'a delivery status is sent, delivered, read or failed' using errcode = 'check_violation';
+  end if;
+  select * into v_key from public.whatsapp_message_keys k
+   where k.provider_message_id = any (array[p_provider_message_id, app.provider_id_digest(p_provider_message_id)])
+     and k.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  if v_key.provider_message_id is null then
+    return;
+  end if;
+  select m.status, m.direction into v_status, v_direction
+    from public.whatsapp_messages m
+   where m.id = v_key.message_id and m.created_at = v_key.message_created_at
+   for update;
+  if v_direction <> 'outbound' or not app.whatsapp_status_moves(v_status, p_status) then
+    return query select v_key.message_id, v_key.thread_id, v_key.entity_id, v_status, false;
+    return;
+  end if;
+  update public.whatsapp_messages m
+     set status = p_status,
+         status_at = least(coalesce(p_at, pg_catalog.now()), pg_catalog.now()),
+         error_code = case when p_status = 'failed' then p_error_code else m.error_code end
+   where m.id = v_key.message_id and m.created_at = v_key.message_created_at;
+  return query select v_key.message_id, v_key.thread_id, v_key.entity_id, p_status, true;
+end
+$$;
+--> statement-breakpoint
+
+-- A message delivered again finds its key by the id or by its digest, and says when the chat it was
+-- in has been emptied since (`erased`): that delivery is finished, or it would make the person anew
+-- from the name and number it still carries.
+drop function app.whatsapp_record_inbound(text, text, text, text, text, text, timestamptz, text, boolean);
+--> statement-breakpoint
+create function app.whatsapp_record_inbound(
+  p_phone_number_id text,
+  p_wa_id text,
+  p_provider_message_id text,
+  p_kind text,
+  p_body_masked text,
+  p_button_payload text,
+  p_sent_at timestamptz,
+  p_handled_by text,
+  p_platform boolean default false
+) returns table (
+  entity_id smallint,
+  thread_id uuid,
+  message_id uuid,
+  duplicate boolean,
+  first_message boolean,
+  account_id uuid,
+  opportunity_id uuid,
+  holders int,
+  opted_out boolean,
+  handled_by text,
+  file_id uuid,
+  erased boolean
+)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := app.user_id();
+  v_channel_id uuid;
+  v_entity smallint;
+  v_thread public.whatsapp_threads;
+  v_created boolean;
+  v_key public.whatsapp_message_keys;
+  v_message uuid;
+  v_at timestamptz := least(coalesce(p_sent_at, pg_catalog.now()), pg_catalog.now());
+  v_holders int;
+  v_account uuid;
+  v_phone uuid;
+  v_lead uuid;
+  v_lead_owner uuid;
+  v_first boolean;
+  v_file uuid;
+begin
+  if v_actor is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('text', 'media', 'button')
+     or p_wa_id is null or p_wa_id !~ '^[1-9][0-9]{6,14}$'
+     or p_handled_by is null or p_handled_by not in ('assistant', 'people') then
+    raise exception 'an inbound message needs its kind, the sender''s number and who answers'
+      using errcode = 'check_violation';
+  end if;
+  select ec.id, ec.entity_id into v_channel_id, v_entity
+    from public.entity_channels ec
+   where ec.provider_ref = p_phone_number_id and ec.channel = 'whatsapp' and ec.is_active
+     and ec.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  if v_channel_id is null then
+    return;
+  end if;
+
+  -- One delivery of a message at a time: the second waits, then finds the key.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('whatsapp:' || p_provider_message_id, 0));
+  select * into v_key from public.whatsapp_message_keys k
+   where k.provider_message_id = any (array[p_provider_message_id, app.provider_id_digest(p_provider_message_id)]);
+  if v_key.provider_message_id is not null then
+    select * into v_thread from public.whatsapp_threads t where t.id = v_key.thread_id;
+    select m.file_id into v_file from public.whatsapp_messages m
+     where m.id = v_key.message_id and m.created_at = v_key.message_created_at;
+    v_first := not exists (select 1 from public.whatsapp_messages m
+                            where m.thread_id = v_thread.id and m.direction = 'inbound'
+                              and (m.created_at, m.id) < (v_key.message_created_at, v_key.message_id));
+    select pg_catalog.count(distinct a.id)::int into v_holders
+      from public.contact_phones cp
+      join public.account_contacts ac on ac.contact_id = cp.contact_id
+      join public.accounts a on a.id = ac.account_id and a.archived_at is null
+      join public.account_entities ae on ae.account_id = a.id and ae.entity_id = v_thread.entity_id
+     where cp.e164 = '+' || v_thread.wa_id;
+    return query select v_thread.entity_id, v_thread.id, v_key.message_id, true, v_first,
+                        v_thread.account_id, v_thread.opportunity_id, coalesce(v_holders, 0),
+                        app.whatsapp_number_opted_out('+' || v_thread.wa_id, v_thread.opted_out_at),
+                        v_thread.handled_by, v_file, v_thread.wa_id is null;
+    return;
+  end if;
+
+  insert into public.whatsapp_threads (id, entity_id, channel_id, wa_id, handled_by, handoff_reason,
+                                       handed_off_at, opted_out_at, created_by)
+  values (app.uuid_v7(), v_entity, v_channel_id, p_wa_id, p_handled_by,
+          case when p_handled_by = 'people' then 'no_assistant' end,
+          case when p_handled_by = 'people' then pg_catalog.now() end,
+          app.whatsapp_stopped_at(p_wa_id),
+          v_actor)
+  on conflict on constraint whatsapp_threads_channel_wa_unique do nothing;
+  v_created := found;
+  select * into v_thread from public.whatsapp_threads t
+   where t.channel_id = v_channel_id and t.wa_id = p_wa_id for update;
+
+  -- The company's live customers holding the number.
+  select pg_catalog.count(distinct a.id)::int, (pg_catalog.array_agg(distinct a.id))[1]
+    into v_holders, v_account
+    from public.contact_phones cp
+    join public.account_contacts ac on ac.contact_id = cp.contact_id
+    join public.accounts a on a.id = ac.account_id and a.archived_at is null
+    join public.account_entities ae on ae.account_id = a.id and ae.entity_id = v_entity
+   where cp.e164 = '+' || p_wa_id;
+  if v_thread.account_id is not null then
+    v_account := v_thread.account_id;
+  elsif v_holders <> 1 then
+    v_account := null;
+  end if;
+  if v_account is not null then
+    select cp.id into v_phone
+      from public.contact_phones cp
+      join public.account_contacts ac on ac.contact_id = cp.contact_id
+     where ac.account_id = v_account and cp.e164 = '+' || p_wa_id
+     order by cp.is_primary desc, cp.id
+     limit 1;
+    select o.id, o.owner_id into v_lead, v_lead_owner
+      from public.opportunities o
+     where o.account_id = v_account and o.entity_id = v_entity
+       and o.state = 'open' and o.archived_at is null
+     order by o.created_at desc, o.id desc
+     limit 1;
+  end if;
+
+  v_message := app.uuid_v7();
+  insert into public.whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+                                        body_masked, button_payload, created_at)
+  values (v_message, v_entity, v_thread.id, 'inbound', p_kind, p_provider_message_id,
+          p_body_masked, p_button_payload, v_at);
+  insert into public.whatsapp_message_keys (provider_message_id, entity_id, message_id,
+                                            message_created_at, thread_id)
+  values (p_provider_message_id, v_entity, v_message, v_at, v_thread.id);
+
+  update public.whatsapp_threads t
+     set account_id = v_account,
+         contact_phone_id = v_phone,
+         opportunity_id = v_lead,
+         assignee_id = coalesce(v_lead_owner,
+                                (select ae.owner_id from public.account_entities ae
+                                  where ae.account_id = v_account and ae.entity_id = v_entity)),
+         window_open_until = greatest(t.window_open_until, v_at + interval '24 hours'),
+         last_inbound_at = greatest(t.last_inbound_at, v_at),
+         -- A message the platform answers itself waits for no person; a question before it
+         -- still does.
+         needs_reply = t.needs_reply or not coalesce(p_platform, false),
+         updated_by = v_actor
+   where t.id = v_thread.id
+  returning * into v_thread;
+
+  return query select v_thread.entity_id, v_thread.id, v_message, false, v_created,
+                      v_thread.account_id, v_thread.opportunity_id, v_holders,
+                      app.whatsapp_number_opted_out('+' || v_thread.wa_id, v_thread.opted_out_at),
+                      v_thread.handled_by, null::uuid, false;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_record_inbound(text, text, text, text, text, text, timestamptz, text, boolean) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.whatsapp_record_inbound(text, text, text, text, text, text, timestamptz, text, boolean) to app_user;
+--> statement-breakpoint
+-- Whether the chat a WhatsApp message came in was emptied since: the lead intake asks it of a message
+-- whose sender it has just recorded, and holds the chat to its end.
+create or replace function app.whatsapp_message_erased(p_provider_message_id text) returns boolean
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_erased boolean;
+begin
+  if app.user_id() is null or not app.has_perm('crm.ingest.run:entity') then
+    raise exception 'crm.ingest.run is required' using errcode = '42501';
+  end if;
+  select t.wa_id is null into v_erased
+    from public.whatsapp_threads t
+   where t.id = (select k.thread_id from public.whatsapp_message_keys k
+                  where k.provider_message_id = any (array[p_provider_message_id, app.provider_id_digest(p_provider_message_id)])
+                    and k.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     for share;
+  return coalesce(v_erased, false);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_message_erased(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+grant execute on function app.whatsapp_message_erased(text) to app_user;
+--> statement-breakpoint
 -- 6. The traces of runs go with the chat they read, named by its own id: on a customer others share
 --    no customer is named. By their indexes, one for each way a trace is found.
 create or replace function app.drop_anonymised_agent_traces() returns trigger
@@ -303,20 +685,22 @@ end
 $$;
 --> statement-breakpoint
 
--- 7. The one place. Of the leads and the chats it is given, and of nothing else: whose they are is
---    the caller's to decide, and on a customer others share a customer's id would reach the other
---    people's drafts, so it is never asked for one.
+-- 7. The one place. Of the leads, the chats and the calls it is given, and of nothing else: whose they
+--    are is the caller's to decide, and on a customer others share a customer's id would reach the
+--    other people's drafts, so it is never asked for one. A run names the chat it was bound to and the
+--    call it read, so what it made of them goes with them though the lead it is about stays.
 --    - What the assistants proposed about them loses its words, whatever became of it: the keys of
 --      step 1, in what was proposed and in what a person changed it to. Who proposed what, when, how
 --      it was decided and what it made stay, so no figure of the assistants' record moves.
 --    - A suggestion still open leaves the inbox with no decision: a refusal would count against the
 --      assistant, and there is nothing left to approve.
---    - The traces of those runs go.
---    - Every message of the chats loses its words, theirs and ours; that it was sent, when, how and
---      by which template stays.
+--    - The traces of those runs go, and of every run of the chats and the calls.
+--    - Every message of the chats loses its words, theirs and ours, and its provider's id becomes a
+--      digest; that it was sent, when, how and by which template stays.
+--    - The calls are marked, so nothing still being made of one is written (step 8).
 --    - The audit rows of the runs, the suggestions and the inbox items keep who, what and when.
 --    Answers how many suggestions and messages lost words.
-create or replace function app.erase_assistant_words(p_leads uuid[], p_threads uuid[])
+create or replace function app.erase_assistant_words(p_leads uuid[], p_threads uuid[], p_calls uuid[])
   returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -329,7 +713,12 @@ declare
   v_drafts integer;
   v_messages integer;
 begin
-  select coalesce(pg_catalog.array_agg(a.id), '{}'), coalesce(pg_catalog.array_agg(distinct a.run_id), '{}')
+  v_runs := array(
+    select r.id from public.agent_runs r where r.thread_id is not null and r.thread_id = any (p_threads)
+    union
+    select r.id from public.agent_runs r where r.provider_call_id is not null and r.provider_call_id = any (p_calls));
+  select coalesce(pg_catalog.array_agg(a.id), '{}'),
+         array(select r from pg_catalog.unnest(v_runs || pg_catalog.array_agg(a.run_id)) r group by r)
     into v_actions, v_runs
     from (
      select x.id, x.run_id from public.agent_actions x
@@ -339,7 +728,9 @@ begin
      select x.id, x.run_id from public.agent_actions x
       where x.input_json ->> 'threadId' is not null
         and x.input_json ->> 'threadId'
-            = any (array(select t::text from pg_catalog.unnest(p_threads) t))) a;
+            = any (array(select t::text from pg_catalog.unnest(p_threads) t))
+     union
+     select x.id, x.run_id from public.agent_actions x where x.run_id = any (v_runs)) a;
   v_items := array(select i.id from public.inbox_items i where i.agent_action_id = any (v_actions));
 
   insert into app.lead_anonymise_scope (tx, subject_id)
@@ -358,15 +749,30 @@ begin
      set state = 'done', done_by = v_actor, done_at = pg_catalog.now(), updated_by = v_actor
    where i.id = any (v_items) and i.state = 'open';
 
-  delete from public.agent_run_traces r where r.run_id = any (v_runs);
+  -- A run about another person's lead may have read one of the chats: its trace shows what was said.
+  delete from public.agent_run_traces r
+   where r.id in (select x.id from public.agent_run_traces x where x.run_id = any (v_runs)
+                  union all
+                  select x.id from public.agent_run_traces x where x.thread_id = any (p_threads));
 
+  -- Told are those that lose words; an id alone is nothing the person said or was sent.
+  v_messages := (select pg_catalog.count(*) from public.whatsapp_messages m
+                  where m.thread_id = any (p_threads)
+                    and (pg_catalog.num_nonnulls(m.body_masked, m.button_payload, m.template_params) > 0
+                         or m.media_summary ? 'name'));
   update public.whatsapp_messages m
      set body_masked = null, button_payload = null, template_params = null,
-         media_summary = m.media_summary - 'name'
+         media_summary = m.media_summary - 'name',
+         provider_message_id = app.provider_id_digest(m.provider_message_id)
    where m.thread_id = any (p_threads)
      and (pg_catalog.num_nonnulls(m.body_masked, m.button_payload, m.template_params) > 0
-          or m.media_summary ? 'name');
-  get diagnostics v_messages = row_count;
+          or m.media_summary ? 'name'
+          or not pg_catalog.starts_with(m.provider_message_id, 'sha256:'));
+  update public.whatsapp_message_keys k
+     set provider_message_id = app.provider_id_digest(k.provider_message_id)
+   where k.thread_id = any (p_threads) and not pg_catalog.starts_with(k.provider_message_id, 'sha256:');
+  update public.provider_calls c set erased_at = pg_catalog.now()
+   where c.id = any (p_calls) and c.erased_at is null;
 
   -- Row by row, by its key, as the clean-up does: joined as sets, the planner may read the whole of
   -- audit_logs for a few.
@@ -390,14 +796,15 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.erase_assistant_words(uuid[], uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+revoke execute on function app.erase_assistant_words(uuid[], uuid[], uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
 
--- 8. Nothing is written after. A run that read a lead or a chat before its records went files what it
---    made of them just after: a suggestion about them is refused, and its run is then kept as failed,
---    without the trace of what it read. Both wait for whoever holds the lead or the chat now, the lead
---    first, as an erasure takes them.
-create or replace function app.records_gone(p_type text, p_subject text, p_thread text) returns boolean
+-- 8. Nothing is written after. A run that read a lead, a chat or a recorded call before its records
+--    went files what it made of them just after: a suggestion about them is refused, and so is the
+--    summary of the call, and its run is then kept as failed, without the trace of what it read. Each
+--    waits for whoever holds the lead, the chat or the call now, in the order an erasure takes them.
+create or replace function app.records_gone(p_type text, p_subject text, p_thread text, p_call uuid)
+  returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_gone boolean := false;
@@ -419,16 +826,27 @@ begin
       from public.whatsapp_threads t where t.id = p_thread::uuid for key share;
     v_gone := v_gone or coalesce(v_found, false);
   end if;
+  if p_call is not null then
+    v_found := null;
+    select c.erased_at is not null into v_found
+      from public.provider_calls c where c.id = p_call for key share;
+    v_gone := v_gone or coalesce(v_found, false);
+  end if;
   return v_gone;
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.records_gone(text, text, text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+revoke execute on function app.records_gone(text, text, text, uuid) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
 create or replace function app.agent_actions_refuse_gone() returns trigger
   language plpgsql security definer set search_path = '' as $$
+declare
+  v_thread uuid;
+  v_call uuid;
 begin
-  if app.records_gone('opportunity', new.input_json ->> 'opportunityId', new.input_json ->> 'threadId') then
+  select r.thread_id, r.provider_call_id into v_thread, v_call from public.agent_runs r where r.id = new.run_id;
+  if app.records_gone('opportunity', new.input_json ->> 'opportunityId',
+                      coalesce(new.input_json ->> 'threadId', v_thread::text), v_call) then
     raise exception 'the records this is about were removed'
       using errcode = 'check_violation', constraint = 'agent_action_records_gone';
   end if;
@@ -444,7 +862,8 @@ create trigger agent_actions_refuse_gone before insert on public.agent_actions
 create or replace function app.agent_run_traces_skip_gone() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
-  if app.records_gone(new.subject_type, new.subject_id::text, new.thread_id::text) then
+  if app.records_gone(new.subject_type, new.subject_id::text, new.thread_id::text,
+                      (select r.provider_call_id from public.agent_runs r where r.id = new.run_id)) then
     return null;
   end if;
   return new;
@@ -455,6 +874,22 @@ revoke execute on function app.agent_run_traces_skip_gone() from public, app_use
 --> statement-breakpoint
 create trigger agent_run_traces_skip_gone before insert on public.agent_run_traces
   for each row execute function app.agent_run_traces_skip_gone();
+--> statement-breakpoint
+create or replace function app.copilot_notes_refuse_gone() returns trigger
+  language plpgsql security definer set search_path = '' as $$
+begin
+  if app.records_gone('opportunity', new.opportunity_id::text, null, new.provider_call_id) then
+    raise exception 'the records this is about were removed'
+      using errcode = 'check_violation', constraint = 'copilot_note_records_gone';
+  end if;
+  return new;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.copilot_notes_refuse_gone() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+create trigger copilot_notes_refuse_gone before insert on public.copilot_notes
+  for each row execute function app.copilot_notes_refuse_gone();
 --> statement-breakpoint
 
 -- 9. A chat matched to no customer holds a number and no more than that, so it is found by the number.
@@ -473,21 +908,6 @@ create or replace function app.privacy_unmatched_chats(p_people uuid[])
 $$;
 --> statement-breakpoint
 revoke execute on function app.privacy_unmatched_chats(uuid[]) from public, readonly_reporter, app_user, app_reader;
---> statement-breakpoint
-
--- Those of them an erasure takes: the asker's own, and those the person who handles the request
--- chose to erase (p_told, the rows of app.privacy_erasure_items()).
-create or replace function app.privacy_unmatched_to_erase(p_people uuid[], p_told jsonb) returns uuid[]
-  language sql stable set search_path = '' as $$
-  select array(
-    select u.id from app.privacy_unmatched_chats(p_people) u
-     where u.whose = 'asker'
-        or exists (select 1 from pg_catalog.jsonb_array_elements(p_told) x
-                    where x.value ->> 'kind' = 'chat' and x.value ->> 'record_id' = u.id::text
-                      and x.value ->> 'choice' = 'erase'))
-$$;
---> statement-breakpoint
-revoke execute on function app.privacy_unmatched_to_erase(uuid[], jsonb) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
 -- What the case shows before an erasure, as it stood, with those chats.
@@ -633,6 +1053,10 @@ begin
     raise exception 'the retention period must be between 12 and 120 months'
       using errcode = '22023';
   end if;
+  -- No number of them would take every chat that is due in one transaction.
+  if p_limit is null or p_limit not between 1 and 500 then
+    raise exception 'a night takes 1 to 500 chats' using errcode = '22023';
+  end if;
   v_cutoff := pg_catalog.now() - pg_catalog.make_interval(months => p_months);
   return query
     select t.id from public.whatsapp_threads t
@@ -694,9 +1118,10 @@ begin
       update public.files f
          set deleted_at = pg_catalog.now(), bytes_pending = true, updated_by = v_actor
        where f.id = any (v_files) and f.deleted_at is null;
-      perform app.erase_assistant_words('{}', array[v_chat]);
+      perform app.erase_assistant_words('{}', array[v_chat], '{}');
       update public.whatsapp_threads x
-         set wa_id = null, needs_reply = false, updated_by = v_actor
+         set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
+             needs_reply = false, updated_by = v_actor
        where x.id = v_chat;
       delete from app.lead_anonymise_scope s where s.tx = v_tx;
       v_done := v_done || v_chat;
@@ -738,6 +1163,7 @@ declare
   v_contacts uuid[];
   v_unlink uuid[] := '{}';
   v_threads uuid[];
+  v_told_chats uuid[];
   v_phone_ids uuid[];
   v_subjects uuid[];
   v_kept_sites uuid[];
@@ -885,8 +1311,8 @@ begin
                   from pg_catalog.jsonb_array_elements(v_told_all) x
                  where x.value ->> 'whose' = 'unclear'));
   with told as materialized (
-    select x.kind, x.record_id from pg_catalog.jsonb_to_recordset(v_told_all) as x(kind text, record_id uuid, choice text)
-     where x.choice = 'erase'),
+    select x.kind, x.record_id from pg_catalog.jsonb_to_recordset(v_told_all) as x(kind text, record_id uuid, choice text, whose text)
+     where x.choice = 'erase' or x.whose = 'asker'),
   found as materialized (select * from app.privacy_shared_records(v_person_only, v_contacts, v_before)),
   own as (
     select s.kind, s.record_id from found s
@@ -951,24 +1377,45 @@ begin
                            where not (a = any (v_renamed || v_law_customers || v_own || v_full)));
   v_renamed_gstins := array(select a.gstin from public.accounts a
                              where a.id = any (v_renamed || v_own) and a.gstin is not null);
-  -- The chats of the customers erased whole; on one others share, by whose the chat is; on any
-  -- other customer, by the erased person's number; and those on that number with no customer.
-  v_threads := array(select x.id from public.whatsapp_threads x
-                      where x.account_id = any (v_full) or x.id = any (v_shared.chats)
-                         or (x.contact_phone_id = any (v_phone_ids)
-                             and not (coalesce(x.account_id = any (v_person_only), false))
-                             and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts))
-                         or x.id = any (app.privacy_unmatched_to_erase(v_contacts, v_told_all)));
-  -- One there on a number somebody else has too stays, and is told as what may be theirs. Looking
-  -- again, the number is gone: those told then are told still.
+  -- The chats of the customers erased whole, and those written down above as the asker's or chosen to
+  -- be erased. By what was written down: a number entered for somebody else since would make its
+  -- chat nobody's to tell, after the question was answered. They are held in id order before
+  -- anything on them is erased, so a message or a paper the WhatsApp path adds at the same time waits
+  -- (DP1b, review 8), and looked at again until they are the ones held: one that staff tied to
+  -- somebody else meanwhile is that person's.
+  v_told_chats := array(select (x.value ->> 'record_id')::uuid
+                          from pg_catalog.jsonb_array_elements(v_told_all) x
+                         where x.value ->> 'kind' = 'chat'
+                           and (x.value ->> 'whose' = 'asker' or x.value ->> 'choice' = 'erase'));
+  v_held := null;
+  loop
+    v_threads := array(select x.id from public.whatsapp_threads x
+                        where x.account_id = any (v_full) or x.id = any (v_shared.chats)
+                           or (x.id = any (v_told_chats)
+                               and (x.account_id is null or x.contact_phone_id = any (v_phone_ids)))
+                        order by x.id);
+    exit when v_threads = v_held;
+    v_held := v_threads;
+    perform 1 from public.whatsapp_threads x where x.id = any (v_held) order by x.id for update;
+  end loop;
+  -- What WhatsApp is being handed at this moment would go out after the person was erased: a message
+  -- taken to be sent is answered for within two minutes, or never went.
+  if exists (select 1 from public.whatsapp_messages m
+              where m.thread_id = any (v_threads) and m.direction = 'outbound' and m.status = 'queued'
+                and m.send_attempted_at > pg_catalog.clock_timestamp() - interval '2 minutes') then
+    raise exception 'privacy request %: a message to the person is on its way', p_request
+      using errcode = 'check_violation', constraint = 'privacy_message_on_its_way';
+  end if;
+  -- One on a number somebody else has too stays, and is told as what may be theirs; so does one that
+  -- was written down or has come since, and is not among those that go. One kept by choice is told as
+  -- such. Looking again, the number is gone: those told then are told still.
   v_kept_chats := array(select x.id from public.whatsapp_threads x
-                         where x.contact_phone_id = any (v_phone_ids) and x.wa_id is not null
-                           and not (x.id = any (v_threads))
-                           and not (coalesce(x.account_id = any (v_person_only), false)))
+                         where x.wa_id is not null and not (x.id = any (v_threads || v_kept_by_choice))
+                           and (x.id = any (v_told_chats)
+                                or (x.contact_phone_id = any (v_phone_ids)
+                                    and not (coalesce(x.account_id = any (v_person_only), false)))
+                                or x.id in (select u.id from app.privacy_unmatched_chats(v_contacts) u)))
     || app.privacy_ids(v_before, 'keptChats');
-  -- DP1b (review 8): the chats are locked, in id order, before anything on them is erased, so a
-  -- message or a paper the WhatsApp path adds at the same time waits for the erasure.
-  perform 1 from public.whatsapp_threads x where x.id = any (v_threads) order by x.id for update;
   -- The calls of the customers erased whole and to the erased people's numbers, whatever lead they
   -- were on; on a customer others share, by whose the call is.
   v_person_calls := array(select pc.id from public.provider_calls pc
@@ -977,6 +1424,9 @@ begin
                              or (pc.contact_phone_id = any (v_phone_ids)
                                  and not (o.account_id = any (v_person_only))
                                  and app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+  -- Held before what was recorded of them is read, after the chats: a transcript being attached, or
+  -- a summary being filed, is waited for and goes too, and one that comes later finds them erased.
+  perform 1 from public.provider_calls pc where pc.id = any (v_person_calls) order by pc.id for update;
   v_kept_calls := array(select pc.id from public.provider_calls pc
                          join public.opportunities o on o.id = pc.opportunity_id
                         where pc.contact_phone_id = any (v_phone_ids) and not (pc.id = any (v_person_calls))
@@ -1238,9 +1688,9 @@ begin
    where x.provider_call_id = any (v_person_calls) or x.opportunity_id = any (v_full_leads)
       or (x.opportunity_id = any (v_leads) and x.provider_call_id is null);
 
-  -- What the assistants proposed about their leads and chats, and every word of the chats, by the one
-  -- list the clean-up goes by too.
-  v_counts := v_counts || app.erase_assistant_words(v_leads, v_threads);
+  -- What the assistants proposed about their leads, in their chats and from their calls, and every
+  -- word of the chats, by the one list the clean-up goes by too.
+  v_counts := v_counts || app.erase_assistant_words(v_leads, v_threads, v_person_calls);
 
   update public.inbox_items x
      set note = null, updated_by = v_actor
@@ -1293,7 +1743,8 @@ begin
    where x.id = any (v_person_calls) and x.provider_call_sid is not null;
 
   update public.whatsapp_threads x
-     set wa_id = null, needs_reply = false, updated_by = v_actor
+     set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
+             needs_reply = false, updated_by = v_actor
    where x.id = any (v_threads) and x.wa_id is not null;
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('chats', v_n);
@@ -1758,7 +2209,8 @@ begin
 
       -- What the assistants proposed about the leads and in the chats, and every word of the chats,
       -- by the one list an erasure goes by too.
-      perform app.erase_assistant_words(v_all_leads, v_threads);
+      perform app.erase_assistant_words(v_all_leads, v_threads,
+        array(select x.id from public.provider_calls x where x.opportunity_id = any (v_all_leads)));
 
       -- The notes of Agent Inbox items about the leads or the customers.
       update public.inbox_items x
@@ -1795,7 +2247,8 @@ begin
       -- The customers' WhatsApp chats lose the number and wait for no one. A message from the number
       -- later opens a new chat.
       update public.whatsapp_threads x
-         set wa_id = null, needs_reply = false, updated_by = v_actor
+         set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
+             needs_reply = false, updated_by = v_actor
        where x.id = any (v_threads) and (x.wa_id is not null or x.needs_reply);
 
       update public.contacts x

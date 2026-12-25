@@ -924,6 +924,7 @@
     "privacy_item_missing": "This case no longer asks about that record. The list shows what is left to choose.",
     "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",
     "privacy_orders_under_way": "The order these records are needed for is still open. Try again once it is cancelled, dispatched, invoiced or paid.",
+    "privacy_message_on_its_way": "A WhatsApp message to this person is being sent now. Wait two minutes, then erase their records.",
     "privacy_erased_not_refused": "This person's records are erased, so this case can't be refused. Mark it answered instead.",
     "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once that order is closed, then close this case.",
     "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",

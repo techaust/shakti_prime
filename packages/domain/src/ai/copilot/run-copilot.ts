@@ -384,6 +384,8 @@ export async function runCopilot(
         purpose,
         actionType: COPILOT_PART_ACTION_TYPES[part],
         subject: { type: 'opportunity', id: input.opportunityId },
+        ...(input.providerCallId === undefined ? {} : { providerCallId: input.providerCallId }),
+        ...(facts.whatsapp.threadId === undefined ? {} : { readThreadId: facts.whatsapp.threadId }),
         decide: async (model) => (await verdictsOf(model))[part],
         ceilings: copilotCeilings(input.entityId),
       },

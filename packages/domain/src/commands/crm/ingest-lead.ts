@@ -25,6 +25,7 @@ import { opportunityMachine } from '../../state-machines/machines/opportunity';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
+import { providerIdDigest } from '../../privacy/provider-id';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -304,7 +305,11 @@ export const ingestLead = defineCommand({
     channel: input.channel,
     sourceId: input.sourceId,
     pipelineKey: input.pipelineKey,
-    externalId: input.externalId,
+    // WhatsApp's id holds the person's number.
+    externalId:
+      input.channel === 'whatsapp' && input.externalId !== undefined
+        ? providerIdDigest(input.externalId)
+        : input.externalId,
     attribution: input.attribution,
     consent: input.consent,
     qualification: input.qualification,
@@ -389,6 +394,18 @@ export const ingestLead = defineCommand({
             from app.ingest_lead_write(${input.entityId}::smallint, ${JSON.stringify(args)}::jsonb)`,
     )) as unknown as WriteRow[];
     if (row === undefined) throw new DomainError('internal', 'the ingest write answered no row');
+    // A WhatsApp message whose person was erased since it came makes nobody anew. Read after the
+    // write, so the chat is held last, as an erasure holds it after the customer and the lead.
+    if (input.channel === 'whatsapp' && input.externalId !== undefined) {
+      const [chat] = (await ctx.tx.execute(
+        sql`select app.whatsapp_message_erased(${input.externalId}) as erased`,
+      )) as unknown as { erased: boolean }[];
+      if (chat?.erased === true) {
+        throw new DomainError('conflict', 'the message’s person was erased', {
+          reason: 'whatsapp_person_erased',
+        });
+      }
+    }
 
     const existingAccount = customer !== undefined;
     const score =
