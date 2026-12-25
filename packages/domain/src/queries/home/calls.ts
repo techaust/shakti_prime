@@ -13,6 +13,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { UNASSIGNED_LEAD } from '../../ai/chief/checks';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
+import { MAY_ANSWER } from '../messaging/whatsapp';
 import { lane, MARK, readLane, type LaneRow } from './lanes';
 import {
   at,
@@ -279,7 +280,7 @@ const chatsWaitingSql = (entityId: number): SQL => sql`
   select t.id, coalesce(t.last_inbound_at, t.created_at) as at
     from whatsapp_threads t
    where t.needs_reply and t.entity_id = ${entityId}
-     and app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id)`;
+     and ${MAY_ANSWER}`;
 
 export async function homeChatsWaiting(
   ctx: HomeCtx,

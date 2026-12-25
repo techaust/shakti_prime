@@ -9517,6 +9517,10 @@
     "thread": {
       "sectionTitle": "WhatsApp",
       "none": "No WhatsApp chat with this customer yet.",
+      "notRead": "This customer has a WhatsApp chat with us. Only people who work with the customer's leads can read it.",
+      "customerWrote": "The customer last wrote on <time>{when}</time>.",
+      "neverWrote": "The customer has not written yet.",
+      "weWrote": "We last wrote on <time>{when}</time>. The message is marked: {status}.",
       "chatWith": "Chat with {number}",
       "numberRemoved": "Customer details removed",
       "assistant": "The assistant drafts replies",

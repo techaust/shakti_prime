@@ -46,6 +46,17 @@ export function customerScope(
 }
 
 /**
+ * The scope of a customer's chats in one company: as the customer's, and by the right to write to
+ * them as well, which also reads a chat (`whatsapp_threads_read`).
+ */
+export function chatScope(
+  principal: Principal,
+  entityId: number | undefined,
+): { entityIds?: readonly number[] } {
+  return companyScope(principal, ['crm.account.read', 'crm.lead.read', 'messaging.send'], entityId);
+}
+
+/**
  * The scope of a call about one record of a known company, allowed under `permissions`: narrowed to
  * the company for the readers `readsTeamsApart()` picks out, the whole request for everyone else.
  */

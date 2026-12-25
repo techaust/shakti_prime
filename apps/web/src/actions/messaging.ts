@@ -8,6 +8,7 @@ import {
   ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
+  type CustomerChatFactsDto,
   type Principal,
   type ThreadViewDto,
   type WaitingThreadDto,
@@ -16,13 +17,14 @@ import {
   type WhatsAppThreadDto,
 } from '@shakti/contracts';
 import {
-  customerScope,
+  chatScope,
   executeCommand,
   executeQuery,
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
   listWaitingThreadsAcross,
   playVoiceNote,
+  readCustomerChatFacts,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
@@ -42,7 +44,7 @@ import {
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
  * runs with the companies the caller is viewing; a chat is read under its customer's read rule, so
- * a chat of one customer is read and answered in the customer's scope (`customerScope()`), as their
+ * a chat of one customer is read and answered in the customer's scope (`chatScope()`), as their
  * page is.
  */
 
@@ -92,7 +94,7 @@ export async function openVoiceNote(
     }
     const stored = await executeCommand(
       principal,
-      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      { ...chatScope(principal, input.entityId), requestId: meta.requestId },
       playVoiceNote,
       input,
       { client: meta.client },
@@ -121,9 +123,29 @@ export async function listAccountThreads(
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { ...customerScope(principal, input.entityId), requestId },
+      { ...chatScope(principal, input.entityId), requestId },
       (context) => listAccountThreadsQuery(context, input),
       { name: 'listAccountThreads' },
+    );
+  });
+}
+
+/**
+ * When a customer and the company last wrote to each other on WhatsApp, for whoever may open the
+ * customer and not their chats; null when there is no chat.
+ */
+export async function customerChatFacts(
+  rawInput: unknown,
+): Promise<ActionResult<CustomerChatFactsDto | null>> {
+  return toResult('customerChatFacts', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListAccountThreadsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { ...chatScope(principal, input.entityId), requestId },
+      (context) => readCustomerChatFacts(context, input),
+      { name: 'customerChatFacts' },
     );
   });
 }
@@ -149,7 +171,7 @@ export async function sendWhatsAppMessage(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      { ...chatScope(principal, input.entityId), requestId: meta.requestId },
       sendWhatsAppMessageCommand,
       input,
       commandOptions(meta, idempotencyKey),
@@ -168,7 +190,7 @@ export async function takeOverThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      { ...chatScope(principal, input.entityId), requestId: meta.requestId },
       handOffWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),
@@ -187,7 +209,7 @@ export async function returnThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      { ...chatScope(principal, input.entityId), requestId: meta.requestId },
       returnWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),

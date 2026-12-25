@@ -6,7 +6,7 @@ import type {
 } from '@shakti/contracts';
 import {
   activeWhatsAppNumber,
-  customerScope,
+  chatScope,
   executeQuery,
   qualityIsLow,
   readWhatsAppThread,
@@ -37,7 +37,7 @@ function sayAmounts(message: WhatsAppMessageDto): WhatsAppMessageDto {
  * sent, whether the messaging worker held it, and whether the company's offers wait because
  * WhatsApp rates its number Low (docs/03-roadmap-appendix/phase2.md §6.1). Both are in the
  * key-value store; one that does not answer leaves the reason out rather than failing the chat. The
- * chat is read in its customer's scope (`customerScope()`), as their page is.
+ * chat is read in its customer's scope (`chatScope()`), as their page is.
  */
 export async function readThreadView(
   principal: Principal,
@@ -47,7 +47,7 @@ export async function readThreadView(
 ): Promise<ThreadViewDto> {
   const { view: read, number } = await executeQuery(
     principal,
-    { ...customerScope(principal, input.entityId), requestId },
+    { ...chatScope(principal, input.entityId), requestId },
     async (context) => {
       const view = await readWhatsAppThread(context, input);
       const number = view.messages.some(waits)

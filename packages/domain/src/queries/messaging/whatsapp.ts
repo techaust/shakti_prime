@@ -1,4 +1,5 @@
 import {
+  CustomerChatFactsDto,
   DomainError,
   IdSchema,
   ListAccountThreadsInput,
@@ -30,7 +31,9 @@ import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 // The WhatsApp reads (docs/03-roadmap-appendix/phase2.md §6.1): the chats waiting for a reply on
 // `/messages`, a customer's chats on Account 360 and the Converting workspace, one chat with a page
 // of its messages, and Integration Health's counts. Every read runs as the caller under row
-// security: a chat is read under its customer's read rule, its messages and files with it.
+// security: a customer's chat is read by who works with their leads or may write to them, its
+// messages and files with it (`whatsapp_threads_read`). Whoever only opens the customer is told the
+// times of it (`readCustomerChatFacts()`).
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -97,6 +100,13 @@ function toThread(row: ThreadRow): WaitingThreadDto {
 }
 
 /**
+ * A chat the caller may answer, over the alias `t`: `app.whatsapp_send_scope_ok()`, whose first
+ * line, the grant for the whole company, is asked once here and not again for every chat.
+ */
+export const MAY_ANSWER = sql`((select app.has_perm('messaging.send:entity'))
+  or app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id))`;
+
+/**
  * The page of `/messages` as SQL, exported so the plan of the very statement can be explained:
  * chats of the request's companies (or one) waiting for a reply that the caller may answer
  * (`app.whatsapp_send_scope_ok()`), read under the chat's read rule, newest customer message
@@ -124,7 +134,7 @@ export function waitingThreadsSql(
         where t.needs_reply
           and t.entity_id = c.entity_id
           and ${keyset}
-          and app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id)
+          and ${MAY_ANSWER}
         order by t.last_inbound_at desc, t.id desc
         limit ${limit}) w
      order by w.last_inbound_at desc, w.id desc
@@ -215,6 +225,34 @@ export async function listAccountThreads(ctx: Ctx, rawInput: unknown): Promise<W
      order by t.last_inbound_at desc nulls last, t.id desc
      limit 20`)) as unknown as ThreadRow[];
   return rows.map(toThread);
+}
+
+/**
+ * When a customer last wrote on WhatsApp and when the company last wrote to them, for a person who
+ * may open the customer and not their chats (`app.whatsapp_customer_facts()`); null when they have
+ * no chat with the company. A chat is never read here, and nothing of it is told but the times.
+ */
+export async function readCustomerChatFacts(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<CustomerChatFactsDto | null> {
+  const input = parseQueryInput(ListAccountThreadsInput, rawInput, 'messaging.customer_chat_facts');
+  if (!ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope');
+  }
+  const [row] = (await ctx.tx.execute(sql`
+    select customer_wrote_at, we_wrote_at, status
+      from app.whatsapp_customer_facts(${input.entityId}::smallint, ${input.accountId}::uuid)`)) as unknown as {
+    customer_wrote_at: Date | string | null;
+    we_wrote_at: Date | string | null;
+    status: string | null;
+  }[];
+  if (row === undefined) return null;
+  const at = iso(row.we_wrote_at);
+  return CustomerChatFactsDto.parse({
+    customerWroteAt: iso(row.customer_wrote_at),
+    weWrote: at === null ? null : { at, status: row.status },
+  });
 }
 
 interface MessageRow extends Record<string, unknown> {

@@ -534,6 +534,24 @@ export const ListAccountThreadsInput = z
   .strict();
 export type ListAccountThreadsInput = z.infer<typeof ListAccountThreadsInput>;
 
+/**
+ * What whoever may open a customer and not their chats is told of them (`whatsapp_threads_read`,
+ * docs/07-security.md §3.4): when each side last wrote, and how far our last message got. Strict,
+ * so that a word, a number or a name never travels with it.
+ */
+export const CustomerChatFactsDto = z
+  .object({
+    /** When the customer last wrote; null when they never have. */
+    customerWroteAt: z.iso.datetime().nullable(),
+    /** The company's last message: null when it has sent none. */
+    weWrote: z
+      .object({ at: z.iso.datetime(), status: WhatsAppMessageStatusSchema })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type CustomerChatFactsDto = z.infer<typeof CustomerChatFactsDto>;
+
 /** One chat with a page of its messages, newest first, keyset on `(created_at, id)`. */
 export const ReadThreadInput = z
   .object({
