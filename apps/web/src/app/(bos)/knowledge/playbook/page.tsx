@@ -97,6 +97,7 @@ export default async function PlaybookPage({
       <RelatedPages pages={relatedPages(can, 'playbook')} />
       <ListFilters
         label={t('filters.label')}
+        wraps
         // A list with other rules has another one beside it, or none.
         startsOver={['rule']}
         filters={[

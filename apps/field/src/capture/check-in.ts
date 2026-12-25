@@ -41,7 +41,8 @@ async function send(
       ...(deviceAt === undefined ? {} : { deviceAt }),
       ...(position === undefined ? {} : { geo: geoOf(position) }),
       selfieFileId: photoId,
-      ...(visit === undefined ? {} : { projectId: visit.projectId, siteId: visit.siteId }),
+      ...(visit === undefined ? {} : { projectId: visit.projectId }),
+      ...(visit === undefined || visit.siteId === null ? {} : { siteId: visit.siteId }),
     },
     photos: [photoId],
   });
@@ -51,7 +52,7 @@ async function send(
 /**
  * A check-in made now, at the place the phone is finding, `at` the time on the phone's clock: it is
  * recorded at the office's time, as every edit is, with the phone's beside it. A site check-in names
- * the visit's project and site. With location off there is no place: the check-in goes without one
+ * the visit's project, and its site when the office has one. With location off there is no place: the check-in goes without one
  * and the office marks it for review. It ends with an error only when nothing of it was kept.
  */
 export async function recordCheckIn(

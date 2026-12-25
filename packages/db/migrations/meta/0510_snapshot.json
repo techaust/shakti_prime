@@ -1,6 +1,6 @@
 {
-  "id": "c013eb5f-4aeb-449b-9c82-050daed423c9",
-  "prevId": "eb953c3c-7201-457c-9b00-29e1bca2d616",
+  "id": "6394e51a-00c3-4eb4-806b-f676f2136b1d",
+  "prevId": "68843bb7-2aa5-4554-a98d-b4baa5c96beb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2913,7 +2913,7 @@
         },
         "attendance_events_place_check": {
           "name": "attendance_events_place_check",
-          "value": "case when \"attendance_events\".\"type\" in ('site_in', 'site_out')\n               then \"attendance_events\".\"project_id\" is not null and \"attendance_events\".\"customer_site_id\" is not null\n                    and \"attendance_events\".\"attendance_site_id\" is null\n               else \"attendance_events\".\"project_id\" is null and \"attendance_events\".\"customer_site_id\" is null end"
+          "value": "case when \"attendance_events\".\"type\" in ('site_in', 'site_out')\n               then \"attendance_events\".\"project_id\" is not null and \"attendance_events\".\"attendance_site_id\" is null\n                    and (\"attendance_events\".\"customer_site_id\" is not null or \"attendance_events\".\"distance_m\" is null)\n               else \"attendance_events\".\"project_id\" is null and \"attendance_events\".\"customer_site_id\" is null end"
         },
         "attendance_events_review_check": {
           "name": "attendance_events_review_check",
@@ -9748,6 +9748,34 @@
           "method": "btree",
           "with": {}
         },
+        "dispatches_delivered_idx": {
+          "name": "dispatches_delivered_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "delivered_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"dispatches\".\"state\" = 'delivered'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "dispatches_in_transit_idx": {
           "name": "dispatches_in_transit_idx",
           "columns": [
@@ -13948,56 +13976,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_field_ready_idx": {
-          "name": "files_field_ready_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and \"files\".\"status\" = 'ready' and \"files\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_unused_kept_idx": {
-          "name": "files_unused_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_unused'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -14199,10 +14177,6 @@
         "files_package_label_never_replaced_check": {
           "name": "files_package_label_never_replaced_check",
           "value": "\"files\".\"purpose\" <> 'package_label_sheet' or (\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_replaced'"
-        },
-        "files_unused_purpose_check": {
-          "name": "files_unused_purpose_check",
-          "value": "(\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_unused' or \"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt')"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",
@@ -18576,6 +18550,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "items_name_id_idx": {
+          "name": "items_name_id_idx",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -21040,42 +21035,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "empty_asked_at": {
-          "name": "empty_asked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "empty_asked_by": {
-          "name": "empty_asked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "empty_told_at": {
-          "name": "empty_told_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_at": {
-          "name": "emptied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_changes": {
-          "name": "emptied_changes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_photos": {
-          "name": "emptied_photos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -21123,37 +21082,6 @@
           "method": "btree",
           "with": {}
         },
-        "mobile_devices_empty_asked_by_idx": {
-          "name": "mobile_devices_empty_asked_by_idx",
-          "columns": [
-            {
-              "expression": "empty_asked_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"mobile_devices\".\"empty_asked_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mobile_devices_device_idx": {
-          "name": "mobile_devices_device_idx",
-          "columns": [
-            {
-              "expression": "device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "mobile_devices_push_token_idx": {
           "name": "mobile_devices_push_token_idx",
           "columns": [
@@ -21191,19 +21119,6 @@
           "tableTo": "principals",
           "columnsFrom": [
             "revoked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mobile_devices_empty_asked_by_principals_id_fk": {
-          "name": "mobile_devices_empty_asked_by_principals_id_fk",
-          "tableFrom": "mobile_devices",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "empty_asked_by"
           ],
           "columnsTo": [
             "id"
@@ -21279,18 +21194,6 @@
         "mobile_devices_revoked_pair_check": {
           "name": "mobile_devices_revoked_pair_check",
           "value": "(\"mobile_devices\".\"revoked_at\" is null) = (\"mobile_devices\".\"revoked_reason\" is null)"
-        },
-        "mobile_devices_empty_asked_check": {
-          "name": "mobile_devices_empty_asked_check",
-          "value": "(\"mobile_devices\".\"empty_asked_at\" is null) = (\"mobile_devices\".\"empty_asked_by\" is null)\n          and (\"mobile_devices\".\"empty_asked_at\" is null or \"mobile_devices\".\"revoked_at\" is not null)"
-        },
-        "mobile_devices_empty_told_check": {
-          "name": "mobile_devices_empty_told_check",
-          "value": "(\"mobile_devices\".\"empty_told_at\" is null or \"mobile_devices\".\"empty_asked_at\" is not null)\n          and (\"mobile_devices\".\"emptied_at\" is null or \"mobile_devices\".\"empty_told_at\" is not null)"
-        },
-        "mobile_devices_emptied_check": {
-          "name": "mobile_devices_emptied_check",
-          "value": "(\"mobile_devices\".\"emptied_at\" is not null or \"mobile_devices\".\"emptied_changes\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null) = (\"mobile_devices\".\"emptied_photos\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null or \"mobile_devices\".\"emptied_changes\" >= 0)\n          and (\"mobile_devices\".\"emptied_photos\" is null or \"mobile_devices\".\"emptied_photos\" >= 0)"
         }
       },
       "isRLSEnabled": false
@@ -21389,7 +21292,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'phone_being_emptied')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'project_site_missing')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -21588,11 +21491,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'phone_being_emptied')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'project_site_missing')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request', 'user', 'mobile_device')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request', 'user')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -25992,18 +25895,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "mobile_device_id": {
-          "name": "mobile_device_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "phone_emptied_at": {
-          "name": "phone_emptied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -26058,44 +25949,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "privacy_incidents_open_phone_idx": {
-          "name": "privacy_incidents_open_phone_idx",
-          "columns": [
-            {
-              "expression": "mobile_device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"privacy_incidents\".\"mobile_device_id\" is not null and \"privacy_incidents\".\"closed_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "privacy_incidents_phone_idx": {
-          "name": "privacy_incidents_phone_idx",
-          "columns": [
-            {
-              "expression": "mobile_device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"privacy_incidents\".\"mobile_device_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -26105,19 +25958,6 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "privacy_incidents_mobile_device_id_mobile_devices_id_fk": {
-          "name": "privacy_incidents_mobile_device_id_mobile_devices_id_fk",
-          "tableFrom": "privacy_incidents",
-          "tableTo": "mobile_devices",
-          "columnsFrom": [
-            "mobile_device_id"
           ],
           "columnsTo": [
             "id"
@@ -26175,10 +26015,6 @@
         "privacy_incidents_steps_check": {
           "name": "privacy_incidents_steps_check",
           "value": "jsonb_typeof(\"privacy_incidents\".\"steps_json\") = 'array' and jsonb_array_length(\"privacy_incidents\".\"steps_json\") <= 200"
-        },
-        "privacy_incidents_phone_check": {
-          "name": "privacy_incidents_phone_check",
-          "value": "\"privacy_incidents\".\"phone_emptied_at\" is null or \"privacy_incidents\".\"mobile_device_id\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -30500,21 +30336,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "qc_inspections_photos_idx": {
-          "name": "qc_inspections_photos_idx",
-          "columns": [
-            {
-              "expression": "photo_file_ids",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },
@@ -36812,6 +36633,12 @@
             },
             {
               "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "warehouse_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

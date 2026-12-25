@@ -56,7 +56,8 @@ export interface CheckInDraft {
   position?: Position;
   /** The photo's local id. */
   photoId: string;
-  visit?: { projectId: string; siteId: string };
+  /** The job it is made at, and that job's site when the office has one. */
+  visit?: { projectId: string; siteId: string | null };
 }
 
 /** Each claim being filled is kept apart, under its own id. */

@@ -115,6 +115,7 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   // F4: a check-in or a claim refused.
   own_employee_missing: 'conflicts.refused.own_employee_missing',
   attendance_visit_missing: 'conflicts.refused.attendance_visit_missing',
+  attendance_not_checked_in: 'conflicts.refused.attendance_not_checked_in',
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_project_missing',
@@ -122,6 +123,8 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_receipts_missing: 'conflicts.refused.expense_receipts_missing',
   expense_claim_missing: 'conflicts.refused.expense_claim_missing',
   expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
+  expense_claim_lines_differ: 'conflicts.refused.expense_claim_lines_differ',
+  changed_since_read: 'conflicts.refused.changed_since_read',
 };
 
 /** What a claim's refusal says of a photo: the claim opens again, with everything but that. */

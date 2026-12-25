@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dispatchActions } from './dispatch';
+import {
+  deliveredFrom,
+  dispatchActHref,
+  dispatchActions,
+  dispatchAsk,
+  formerSection,
+} from './dispatch';
 
 const BOTH = { dispatch: true, eway: true, labels: false };
 const FREE = { picked: true, held: false };
@@ -54,5 +60,42 @@ describe('what a dispatch offers', () => {
 
   it('offers them only to whoever prints the other labels', () => {
     expect(dispatchActions('ready', { ...everything, labels: false }, FREE).labels).toBe(false);
+  });
+});
+
+describe('the list’s address', () => {
+  it('names a tab and, on To do, a kind of work', () => {
+    expect(dispatchAsk(undefined, undefined)).toEqual({ view: 'to_do' });
+    expect(dispatchAsk('to_do', 'ready')).toEqual({ view: 'to_do', kind: 'ready' });
+    expect(dispatchAsk('on_the_road', 'ready')).toEqual({ view: 'on_the_road' });
+    expect(dispatchAsk('on_the_road', 'bill_ends')).toEqual({
+      view: 'on_the_road',
+      kind: 'bill_ends',
+    });
+    expect(dispatchAsk('to_do', 'bill_ends')).toEqual({ view: 'to_do' });
+    expect(dispatchAsk('delivered', undefined)).toEqual({ view: 'delivered' });
+    expect(dispatchAsk('anything', 'anything')).toEqual({ view: 'to_do' });
+    expect(dispatchAsk(['delivered', 'to_do'], undefined)).toEqual({ view: 'to_do' });
+  });
+
+  it('opens what each section of before named', () => {
+    expect(formerSection('to_pick')).toEqual({ view: 'to_do', kind: 'to_pick' });
+    expect(formerSection('ready')).toEqual({ view: 'to_do', kind: 'ready' });
+    expect(formerSection('in_transit')).toEqual({ view: 'on_the_road' });
+    expect(formerSection('delivered_today')).toEqual({ view: 'delivered', since: 'today' });
+    expect(formerSection('delivered')).toBeUndefined();
+    expect(formerSection(undefined)).toBeUndefined();
+  });
+
+  it('counts back whole days in India', () => {
+    // 02:00 of 24-12-2026 in India, still the 23rd in UTC.
+    const now = new Date('2026-12-23T20:30:00.000Z');
+    expect(deliveredFrom('today', now)).toBe('2026-12-24');
+    expect(deliveredFrom('week', now)).toBe('2026-12-18');
+    expect(deliveredFrom('month', now)).toBe('2026-11-25');
+  });
+
+  it('opens one form of a dispatch', () => {
+    expect(dispatchActHref('d1', 'eway')).toBe('/inventory/dispatch/d1?act=eway');
   });
 });

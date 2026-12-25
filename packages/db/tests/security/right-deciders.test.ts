@@ -55,6 +55,7 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.require_price_reader()': REFUSED,
   'app.reset_two_factor(uuid)': REFUSED,
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
+  'app.stock_count_by_another(uuid,uuid,uuid)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
   // A person of no company is every company's to change, and the probe asks for one company.
   'app.person_has_left(uuid,date)': REFUSED,

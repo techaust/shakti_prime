@@ -94,10 +94,14 @@ test.describe('a quality check, filled in by the Project Manager and signed off 
     await form.getByLabel(QC_JOURNEY.items.voltage).fill('300');
     await addPhoto(page);
     await send.click();
-    await expect(form.getByText('Enter a number in the range shown.')).toBeVisible();
+    await expect(
+      form.getByText('Enter a number in the range shown, with a point before any decimals.'),
+    ).toBeVisible();
     await form.getByLabel(QC_JOURNEY.items.voltage).fill('231');
     // A changed answer clears its error, so no sentence stays beside a value it no longer describes.
-    await expect(form.getByText('Enter a number in the range shown.')).toHaveCount(0);
+    await expect(
+      form.getByText('Enter a number in the range shown, with a point before any decimals.'),
+    ).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'qc-form', { element: form });
 
@@ -215,14 +219,10 @@ test.describe('as Accounts, a project’s costs', () => {
     await form.getByLabel('Quantity').fill('0');
     const add = form.getByRole('button', { name: 'Add charge' });
     await add.click();
-    await expect(
-      form.getByText('Enter a quantity above zero, with at most three decimals.'),
-    ).toBeVisible();
+    await expect(form.getByText('Enter a quantity above zero, such as 3 or 2.5.')).toBeVisible();
     await form.getByLabel('Kind of charge').selectOption({ label: 'Labour' });
     await form.getByLabel('Quantity').fill('2.5');
-    await expect(
-      form.getByText('Enter a quantity above zero, with at most three decimals.'),
-    ).toHaveCount(0);
+    await expect(form.getByText('Enter a quantity above zero, such as 3 or 2.5.')).toHaveCount(0);
     await form.getByLabel('Rate in rupees').fill('1200');
     await form.getByLabel('Note').fill('Two and a half days of fitters');
     await expectNoAxeViolations(page);
@@ -298,7 +298,9 @@ test.describe('as the Executive, Settings › Checklists', () => {
     await page.getByLabel('Lowest number for item 1').fill('90');
     await page.getByLabel('Highest number for item 1').fill('10');
     await page.getByRole('button', { name: 'Use this checklist' }).click();
-    await expect(page.getByText('Enter numbers, the lowest not above the highest.')).toBeVisible();
+    await expect(
+      page.getByText('Enter numbers such as 5 or 5.5, the lowest not above the highest.'),
+    ).toBeVisible();
     await expect(page.getByLabel('Lowest number for item 1')).toBeFocused();
     await expectNoAxeViolations(page);
     await snap(page, 'checklists-edit');

@@ -26,6 +26,8 @@ export interface CommandFailure {
   count?: number | undefined;
   /** Who holds what was asked for, when the refusal named them. */
   name?: string | undefined;
+  /** The serial number the refusal is about, one the person scanned or typed. */
+  serialNo?: string | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
@@ -197,6 +199,7 @@ export function useQuery<T>(form?: string) {
             field: result.field,
             count: result.count,
             name: result.name,
+            serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

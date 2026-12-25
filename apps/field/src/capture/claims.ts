@@ -612,7 +612,7 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<boolean>
     if (problem !== undefined) throw new Error(`the claim is not ready: ${problem}`);
     // Two commands: were the phone full between them, the draft knows that the first is kept.
     await save(engine, now);
-    await submitClaim(engine, { id, entityId: claim.entityId });
+    await submitClaim(engine, { id, entityId: claim.entityId, lines: claim.lines });
     changeDraft<ClaimWork>(engine, formOf(id), () => undefined);
     return true;
   });
