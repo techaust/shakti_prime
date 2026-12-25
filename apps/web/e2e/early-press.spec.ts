@@ -759,9 +759,10 @@ test.describe('the profile on a slow line', () => {
     await signInThroughScreens(page, emailFor(`team-leaver-${projectName()}`));
   };
 
-  /** A number is one person's in a company, so each project has its own. */
-  const own = (last: string) =>
-    `98000 ${{ 'desktop-light': '01', 'desktop-dark': '02', phone: '03' }[projectName()]}${last}`;
+  /** A number is one person's in a company, so each project has its own; new at every run. */
+  const NEW_NUMBER = String(100 + Math.floor(Math.random() * 900));
+  const newNumber = () =>
+    `98000 ${{ 'desktop-light': '01', 'desktop-dark': '02', phone: '03' }[projectName()]}${NEW_NUMBER}`;
 
   test('saves the phone number typed as the page takes over, not the one before', async ({
     page,
@@ -776,15 +777,15 @@ test.describe('the profile on a slow line', () => {
     parts.shell();
     await hydrated(page.locator('[data-shell] header'));
     expect(await isReady(save)).toBe(false);
-    await number.fill(own('193'));
+    await number.fill(newNumber());
     await save.click();
     await expect(save).toHaveAttribute('data-pressed-early', '');
     parts.form();
     await expect(page.getByText('Your phone for calls is saved.')).toBeVisible();
-    await expect(number).toHaveValue(`+91 ${own('193')}`);
+    await expect(number).toHaveValue(`+91 ${newNumber()}`);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.reload();
-    await expect(number).toHaveValue(`+91 ${own('193')}`);
+    await expect(number).toHaveValue(`+91 ${newNumber()}`);
   });
 
   // This person's own colours, which no picture shows.
