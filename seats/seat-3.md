@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 13:57 UTC
+updated: 25-12-2026 16:15 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1143
@@ -25,4 +25,4 @@ branch: fix/fu-early-press
 run_file: docs/runs/phase7/fu-early-press.md
 wait_for: none
 done_when: report: fu-early-press joined
-note: Your own five findings, then the join: the lead's word at the end of the report. After lane 1128, or beside it.
+note: Your own five findings, then the join: the lead's word at the end of the report. After lane 1128, or beside it. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.

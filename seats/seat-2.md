@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 25-12-2026 12:00 UTC
+updated: 25-12-2026 16:15 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1150
@@ -9,7 +9,7 @@ branch: fix/fu-phone-keeps
 run_file: docs/runs/phase7/fu-phone-keeps.md
 wait_for: none
 done_when: report: fu-phone-keeps ready
-note: You found them with a phone's real store on your desk: now mend them, by the lead's ruling of 25-12-2026 at the end of the report. H2 first.
+note: You found them with a phone's real store on your desk: now mend them, by the lead's ruling of 25-12-2026 at the end of the report. H2 first. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.
 
 lane: 1136
 role: review

@@ -1,6 +1,6 @@
 seat: 6
 max_agents: 2
-updated: 25-12-2026 15:08 UTC
+updated: 25-12-2026 16:15 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1157
@@ -9,7 +9,7 @@ branch: fix/fu-booked-and-away
 run_file: docs/runs/phase7/fu-booked-and-away.md
 wait_for: none
 done_when: report: fu-booked-and-away done
-note: You know both sides of it now. The table first ('report: fu-booked-and-away early check'), then go on without waiting.
+note: You know both sides of it now. The table first ('report: fu-booked-and-away early check'), then go on without waiting. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.
 
 lane: 1205
 role: review
