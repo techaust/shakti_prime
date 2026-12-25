@@ -445,13 +445,18 @@ Two merge commits, `06e353e7b` and `765b0154e`. My migrations stand behind its l
 
 Taken alone, `git cherry-pick -x`: `b74a84a49` (three tests), `f4627676f` (`home-waiting.ts`) and `2c61ee8cf` (`home-work.test.ts`). A later merge meets them twice.
 
-#### The next merge, read and not made: `join/two` at `c86718c39`
-It has migrations to `0525`. Conflicts, and what to keep:
-- `en.json`: both sides, key by key. **`lead-ingest.test.ts`:** both; mine is the part from "The Sales Team Lead is told what it is", with its four imports.
-- The two generated documents: made again by `pnpm db:docs`. The snapshots 0522 and 0523 and the journal: theirs, then `renumber-migrations.mjs`, which moves mine to 0526 and 0527.
+#### The next merge, read and not made: `join/two` at `b80598ef2`
+It holds `fix/fu-erase-assistants`, `feat/vs-customers` and `feat/vs-shell-panels` now, with migrations to `0525`. A trial merge names 16 files. What to keep:
+- **Snapshots 0522 and 0523, the journal, the two generated documents:** theirs, then `renumber-migrations.mjs`, which moves mine to 0526 and 0527, then `pnpm db:docs`.
+- **`en.json`:** both, key by key; "In {company}" and the words of `quote_accepted` and `enquiry_routed` are mine.
+- **`lead-ingest.test.ts`:** both; mine is the part from "The Sales Team Lead is told what it is", with its four imports.
+- **`notification-panel.tsx`:** theirs. Its new `notice-row.tsx` takes two things of mine: the sentence from `noticeTitle()`, and for a row with `endedAt` the word Done, no button, and no place in what is new.
+- **`notices.ts` (the query), `own.ts`, `settings.ts`:** both. Mine: only bells neither read nor ended count, rows with `part_of` never show, *Mark all as read* leaves what is over alone, the push default is `ALERTED_AT_FIRST`, and a switch left as it was is not stored. Theirs: which kinds a person's settings show.
+- **`NOTICE_REACH`, their new list of who is told of a kind:** the settings must leave out `RETIRED_NOTICE_TYPES` too, or three switches come back that do nothing.
+- **`index.ts`, the two tests, the two journeys, `phase1.md`:** both sides. Their journeys may expect a bell for the briefing, the reorder or the assistant's act: those are told no more.
+- `packages/domain/tests/security/notice-reach.test.ts` and `chief-briefing.test.ts` there ask `app.notice_reorder_people()` and `app.notice_briefing_people()`, and a suite of `db` `app.notice_late_first_calls()`. Nothing of mine calls them any more; I left all three, to be dropped with those lines.
 - **`fix/fu-erase-assistants`** brings no kind and no new act a bell hangs on. It redefines `app.erase_privacy_subject()`, `app.anonymise_stale_leads()` and `app.privacy_export_records()`, none of them mine. It removes chats by a job: a `whatsapp_reply_waiting` bell of one ends by the audit row `whatsapp_thread`, or by the next scan.
-- **`feat/vs-customers`** brings no kind. `crm.contact.add` names a `contact`, on which no bell hangs. The merge of customers names what it did before.
-- `feat/vs-shell-panels`, still to join, draws the panel anew: `noticeTitle()` gives its row the sentence, `endedAt` the word Done. Its suite asks three definers nobody calls any more (`app.notice_reorder_people()`, `app.notice_briefing_people()`, `app.notice_late_first_calls()`); I left them, to be dropped with those lines.
+- **`feat/vs-customers`** brings no kind. `crm.contact.add` names a `contact`, on which no bell hangs.
 
 #### What the lane of the new kinds finds ready
 One line in `NOTICE_ENDS`, one branch in `app.notice_over()`, one case. `happenedAt` is taken from the event's id, so a late event is judged by when it happened. `count` for a bell that counts. The rule of the turn is untouched: a kind told by a role asks `app.notice_role()`, where W38's answer can go.
@@ -488,6 +493,12 @@ Before the merges, on `17fe32b7d` and an empty database, the security suites gav
 | Domain: `notice-ends`, `notifications`, `notice-kinds`; typecheck and lint of the change | after the journeys' find below | 172 passed; pass |
 | Build and the journeys' seed | `2f581a7b6` | pass |
 | Journeys in light, dark and phone, pictures not compared: `notifications`, `shell`, `chief-briefing`, `orchestrator`, `field-notices` | `2f581a7b6` | 230 passed, 27 skipped by their own rule |
+| The same for 20 more that ring or count a bell: `project-visits`, `dispatch`, `dispatch-gates`, `handover`, `expenses`, `expense-approval`, `inventory-home`, `loans`, `orders`, `orders-without-prices`, `reservations`, `quotes`, `whatsapp-quotes`, `home`, `home-work`, `leave-guard`, `projects`, `messages`, `team-lead-across`, `settings-safety` | `2f581a7b6` | 459 passed, 8 skipped, **9 failed: three journeys, each in all three**, and 21 behind them did not run |
+
+**The three journeys that fail are the merged base's.** This branch changes none of the files they rest on. They were not run on the base alone; the causes were read in the database, the pages and the code:
+- `dispatch-gates`: its fixtures and `e2e/setup/home-work.ts` use the same prefix of ids (`…e2e8`), and the second one's clean-up takes away the three orders the first has just made. The page says that the screen was not found, and 21 journeys of the file wait behind it. One of the two needs a prefix of its own.
+- `home-work`, the project manager: `home.ts` puts visits of a third engineer into the same company today, so the lane of the engineer who is away has no room left on Home.
+- `inventory-home`: "Running low" is a tab and a line at once, and the journey takes the name for one link.
 
 **The journeys' seed found a fault of mine:** an event's id says when the thing happened, and an id that names a year far ahead made the database refuse the bell. A time ahead of now counts as now; a test holds it. Ids the platform makes were never touched by it.
 
@@ -500,6 +511,9 @@ The 13: ten of `notice-ends` failed because the suite ran after calling hours in
 
 #### Not done, not checked
 - The new kinds, the events, Home, W38: by order.
+- The whole domain suite did not run again after `765b0154e`: five files did, among them every one that failed or was changed since, on `49fe9f52b` or `2f581a7b6`. The whole db suite, the web suite, the unit tests and the whole lint were not repeated after the last change, which is one line in `notify.ts` and its test.
+- The page weights were not measured on the base alone, nor again after that line, which runs on the server only.
+- The journeys outside the 25 files above.
 - Neither FCM nor web push was sent for real.
 - `app.notice_over()` is asked row by row: 40,000 waiting bells of one company cost the scan half a second every five minutes.
 
@@ -508,9 +522,9 @@ The 13: ten of `notice-ends` failed because the suite ran after calling hours in
 2. **What says to a lead's owner that an assistant acted, until cut 2?** *I recommend* nothing in between: no kind of action works alone before an Executive signs it off, and the question now says that nobody is told each time.
 
 #### Where it stands
-Branch `fix/fu-next-person`, code at `49fe9f52b`, with `join/two` as it was at `77cb18299` and two of its commits after that.
-- **Done:** everything of the order, its tests, and the checks of the table above.
-- **Left:** the other journeys that ring or count a bell; the two page weights, for `join/two`; the whole domain suite once more.
+Branch `fix/fu-next-person`, code at `2f581a7b6`, with `join/two` as it was at `77cb18299` and two of its commits after that.
+- **Done:** everything of the order and its tests. The checks and what failed in them stand above.
+- **Left for `join/two`:** the three journeys and the two page weights, none of them this lane's; and the next merge, as described.
 - **The join must keep:** the last line of the runner, `endNotices`, and `databaseNoticeEnder` in `executeCommand()`; `ctx.audit()` naming the record that changed, since a bell ends by that name alone; the four lists together (`NOTICE_TYPES`, both checks of the database, `NOTICE_ENDS` with its branch in `app.notice_over()`); the key `notifications.companyLine`; my two migrations behind the last of `join/two`, as they are.
 
 ## Review
