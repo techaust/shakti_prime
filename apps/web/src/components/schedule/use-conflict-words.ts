@@ -14,7 +14,10 @@ export type Names = Readonly<Record<string, string>>;
 export function useConflictWords(
   names: Names,
   of: 'visit' | 'crew' = 'visit',
-): (conflicts: readonly ScheduleConflictDto[], before?: readonly ScheduleConflictDto[]) => string[] {
+): (
+  conflicts: readonly ScheduleConflictDto[],
+  before?: readonly ScheduleConflictDto[],
+) => string[] {
   const t = useTranslations('schedule');
   const words = useTranslations(of === 'crew' ? 'schedule.crews.clashes' : 'schedule.conflicts');
   const sentence = (clash: ScheduleConflictDto): string => {

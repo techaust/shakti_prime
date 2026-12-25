@@ -138,7 +138,9 @@ async function type(box: HTMLInputElement | HTMLTextAreaElement | null, words: s
 }
 /** What a command was sent, call by call. */
 const sent = (action: { mock: { calls: unknown[][] } }) =>
-  action.mock.calls.map(([input]) => input as { overrideReason: string | null; seenClashes: unknown });
+  action.mock.calls.map(
+    ([input]) => input as { overrideReason: string | null; seenClashes: unknown },
+  );
 
 beforeEach(() => {
   actions.scheduleBoard.mockResolvedValue({ ok: false, error: 'internal' });
@@ -333,7 +335,12 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await answers.answer(1, saved);
     expect(sent(c.action)).toEqual([
       expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: null, seenClashes: [] }),
-      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: WHY, seenClashes: [shown(LEAVE)] }),
+      expect.objectContaining({
+        engineerId: RAVI,
+        ...to,
+        overrideReason: WHY,
+        seenClashes: [shown(LEAVE)],
+      }),
     ]);
   });
 
@@ -398,7 +405,10 @@ describe('the free times of a booking', () => {
   const radios = () => document.querySelectorAll<HTMLInputElement>('input[name="visit-time"]');
 
   it('are three at first, then all of them, then those a week later; the choice stays', async () => {
-    actions.suggestScheduleSlots.mockResolvedValue({ ok: true, data: { suggestions: free, holidays: [] } });
+    actions.suggestScheduleSlots.mockResolvedValue({
+      ok: true,
+      data: { suggestions: free, holidays: [] },
+    });
     await mount(
       <VisitForm
         target={target}
@@ -484,7 +494,9 @@ describe('a visit a colleague changed since the page was read', () => {
         changedSince({ ...later, engineerId: RAVI, crewId: null }, 'startsAt', 'endsAt'),
       )
       .mockResolvedValueOnce(saved);
-    await mount(<ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />);
+    await mount(
+      <ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />,
+    );
     await click(button(words.visit.confirmVisit));
     await settled();
     expect(asked().textContent).toContain('10:30 to 11:30');

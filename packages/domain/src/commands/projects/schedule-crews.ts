@@ -235,9 +235,7 @@ export const saveCrew = defineCommand({
         leadId: crew.leadId,
         memberIds,
         crewArchived: crew.archivedAt !== null,
-        ...(conflicts.length === 0
-          ? {}
-          : { overrideReason, conflicts: auditClashes(conflicts) }),
+        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts: auditClashes(conflicts) }),
       },
     });
     if (joining.length > 0 || leaving.length > 0) {

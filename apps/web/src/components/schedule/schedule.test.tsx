@@ -273,9 +273,7 @@ describe('the day by the hour', () => {
     expect(render(dayOf({ busy }))).toContain('aria-label="Asha, No visit"');
     expect(read(dayOf({ busy, slots: [] })).split('Busy in another company')).toHaveLength(3);
     expect(read(weekOf({ busy }))).toContain('Busy in another company');
-    expect(read(agendaOf({ busy }))).toContain(
-      'Asha is busy in another company, 10:00 to 13:00.',
-    );
+    expect(read(agendaOf({ busy }))).toContain('Asha is busy in another company, 10:00 to 13:00.');
   });
 
   it('puts the hour before the name on a short card beside another, and says both whole', () => {
@@ -544,7 +542,17 @@ describe('the crews', () => {
     const words = read(
       <CrewList
         entityId={1}
-        crews={[crew, { ...crew, id: OTHER, name: 'Roofs', memberIds: [RAVI], nextVisit: null, visitsToCome: 0 }]}
+        crews={[
+          crew,
+          {
+            ...crew,
+            id: OTHER,
+            name: 'Roofs',
+            memberIds: [RAVI],
+            nextVisit: null,
+            visitsToCome: 0,
+          },
+        ]}
         names={names}
       />,
     );

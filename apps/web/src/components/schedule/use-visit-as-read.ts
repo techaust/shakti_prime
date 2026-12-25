@@ -35,10 +35,7 @@ export function useVisitFacts(who?: {
  * shows when a colleague changed one of them meanwhile. They are the ones it opened with: mount the
  * question when it opens.
  */
-export function useVisitAsRead(
-  visit: PlannedSlotAsRead,
-  who?: { names: Names; crews: Names },
-) {
+export function useVisitAsRead(visit: PlannedSlotAsRead, who?: { names: Names; crews: Names }) {
   const [opened] = useState(() => plannedAsRead(visit));
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const { seen, changed } = useAsRead(opened, failure, useVisitFacts(who));

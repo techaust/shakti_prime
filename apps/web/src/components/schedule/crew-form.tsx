@@ -81,7 +81,9 @@ export function CrewForm({
   const leftIds = new Set(left.map((one) => one.id));
   const names = Object.fromEntries([...left, ...people].map((person) => [person.id, person.name]));
   const [facts] = useState<CrewAsRead>(() =>
-    crew === undefined ? { name: '', leadId: '', memberIds: [], archived: false } : crewAsRead(crew),
+    crew === undefined
+      ? { name: '', leadId: '', memberIds: [], archived: false }
+      : crewAsRead(crew),
   );
   const asRead = useAsRead(facts, save.failure, useCrewFacts(names));
   const { fieldError, formFailure } = useFieldFailure(asRead.otherFailure, [

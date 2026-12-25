@@ -233,9 +233,7 @@ export const confirmSlot = defineCommand({
       before: { slotState: row.state },
       after: {
         slotState: written.state,
-        ...(conflicts.length === 0
-          ? {}
-          : { overrideReason, conflicts: auditClashes(conflicts) }),
+        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts: auditClashes(conflicts) }),
       },
     });
     return slotDto(written, conflicts);

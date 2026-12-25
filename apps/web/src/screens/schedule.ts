@@ -476,7 +476,9 @@ export const plannedAsRead = ({
 /** When a visit ends, with the day too when that is not the day it starts. */
 export function endWords({ startsAt, endsAt }: Times): string {
   const day = istDay(new Date(endsAt));
-  return day === istDay(new Date(startsAt)) ? istTime(endsAt) : `${dayOfMonth(day)} ${istTime(endsAt)}`;
+  return day === istDay(new Date(startsAt))
+    ? istTime(endsAt)
+    : `${dayOfMonth(day)} ${istTime(endsAt)}`;
 }
 
 /** A visit's own person or crew, or the one it was dropped on. */

@@ -9,6 +9,7 @@ import {
   PAPER_GIVERS,
   PaperToCheckDto,
   PaperToCheckInput,
+  SENSITIVE_DOCUMENT_KINDS,
   SUBSIDY_GATE_KEYS,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -32,7 +33,7 @@ import { BOARD_SEARCH_LIMIT } from './project-facts';
  *   for it. Papers stand whatever became of their project, so that none is lost.
  * - Whoever sent an approval or filled in a check never decides it: it stands under *Waiting for
  *   others*, with no action. So does a paper the reader may not file: an identity or bank paper
- *   they may not open, or one of another person's customer (`documents.write` at `own`).
+ *   they may not open, one the customer was asked for as such, or one of another person's customer (`documents.write` at `own`).
  * - The rows and both counts come from one statement, so a count always equals its list. Row
  *   security decides what is read; the conditions here only ever narrow it.
  */
@@ -139,9 +140,27 @@ function filesFor(reader: QueueReader): SQL {
                         and ae.owner_id = ${reader.id}::uuid)`;
 }
 
+/**
+ * Whether every paper that `i` was asked for as is an identity or bank paper, whatever kind answers
+ * it: `documents.document.file` takes one only from a holder of `documents.sensitive.read`, so the
+ * project's Papers offer nobody else to file it (`closedPapers()`), and neither does the queue.
+ */
+const askedForSensitive = sql`exists (
+    select 1 from document_requests r
+     where r.id = i.request_id and cardinality(r.requirement_keys) > 0
+       and not exists (
+         select 1 from unnest(r.requirement_keys) k(key)
+          where not coalesce((select bool_and(d.accepted_kinds
+                                              <@ ${list(SENSITIVE_DOCUMENT_KINDS)}::text[])
+                                from document_requirements d
+                               where d.entity_id = i.entity_id and d.requirement_key = k.key
+                                 and d.active), false)))`;
+
 /** Whether the reader files or rejects the paper `i`. */
 const filesPaper = (reader: QueueReader): SQL =>
-  reader.readsSensitive ? filesFor(reader) : sql`(not i.sensitive and ${filesFor(reader)})`;
+  reader.readsSensitive
+    ? filesFor(reader)
+    : sql`(not i.sensitive and ${filesFor(reader)} and not ${askedForSensitive})`;
 
 /** The papers a customer gives (`PAPER_GIVERS`); the others are never asked of them. */
 const CUSTOMERS_PAPERS = Object.entries(PAPER_GIVERS)

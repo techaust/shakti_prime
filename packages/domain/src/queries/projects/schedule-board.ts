@@ -308,7 +308,10 @@ export async function scheduleBoard(
   const engineerRows = [...engineers, ...extra].sort(
     (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
   );
-  const visited = new Set([...goes, ...slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId]))]);
+  const visited = new Set([
+    ...goes,
+    ...slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId])),
+  ]);
   const byName =
     input.view === 'engineer'
       ? engineerRows.map((e) => ({
@@ -349,11 +352,7 @@ export async function scheduleBoard(
   const [points, customers, gone, holidays] = await Promise.all([
     sitePoints(ctx.tx, projectIds),
     projectCustomers(ctx.tx, projectIds),
-    peopleNotGoing(
-      ctx.tx,
-      input.entityId,
-      slots.filter((s) => toCome(s, now)).flatMap(peopleOf),
-    ),
+    peopleNotGoing(ctx.tx, input.entityId, slots.filter((s) => toCome(s, now)).flatMap(peopleOf)),
     namedHolidaysBetween(
       ctx.tx,
       input.entityId,
@@ -644,8 +643,7 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
   requireScheduler(ctx, input.entityId);
   const crews = await crewsOf(ctx, input.entityId);
   const crewIds = crews.map((c) => c.id);
-  const visits =
-    crews.length === 0 ? [] : await crewNextVisitsQuery(ctx, input.entityId, crewIds);
+  const visits = crews.length === 0 ? [] : await crewNextVisitsQuery(ctx, input.entityId, crewIds);
   const counted =
     visits.length === 0 ? [] : await crewVisitCountsQuery(ctx, input.entityId, crewIds);
   const counts = new Map(counted.map((c) => [c.crewId, c.visits]));

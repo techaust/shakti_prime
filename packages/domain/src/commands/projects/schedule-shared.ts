@@ -346,10 +346,7 @@ export async function peopleNotGoing(
  * archiving while a visit is saved for them, so that a visit is never given to a crew archived at
  * the same moment, nor missed by somebody who joins it then. Taken before the people are held.
  */
-export async function lockCrews(
-  tx: RequestTx,
-  crewIds: readonly (string | null)[],
-): Promise<void> {
+export async function lockCrews(tx: RequestTx, crewIds: readonly (string | null)[]): Promise<void> {
   for (const id of [...new Set(crewIds)].filter((crewId) => crewId !== null).sort()) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`crew:${id}`}, 0))`);
   }

@@ -131,9 +131,7 @@ function Busy({
             {whose(one.personId)}
             {words('elsewhere')}
           </span>
-          <span className="text-text-muted text-body-dense tabular-nums">
-            {timesOf(one).times}
-          </span>
+          <span className="text-text-muted text-body-dense tabular-nums">{timesOf(one).times}</span>
         </li>
       ))}
       {visits.map((visit) => {

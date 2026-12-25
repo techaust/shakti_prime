@@ -125,14 +125,16 @@ export const recordPersonLeaveUnavailability = defineCommand({
   auditFields: AUDIT_FIELDS,
   auditWhen: 'changed',
   handler: async (ctx, input) =>
-    (await follow(
-      ctx,
-      input.entityId,
-      sql`app.record_person_leave_unavailability(
+    (
+      await follow(
+        ctx,
+        input.entityId,
+        sql`app.record_person_leave_unavailability(
             ${input.entityId}::smallint,
             ${'employeeId' in input ? input.employeeId : null}::uuid,
             ${'personId' in input ? input.personId : null}::uuid)`,
-    )).done,
+      )
+    ).done,
 });
 
 /**
@@ -149,5 +151,11 @@ export const settleLeaveUnavailability = defineCommand({
   auditFields: AUDIT_FIELDS,
   auditWhen: 'changed',
   handler: async (ctx, input) =>
-    (await follow(ctx, input.entityId, sql`app.settle_leave_unavailability(${input.entityId}::smallint)`)).done,
+    (
+      await follow(
+        ctx,
+        input.entityId,
+        sql`app.settle_leave_unavailability(${input.entityId}::smallint)`,
+      )
+    ).done,
 });
