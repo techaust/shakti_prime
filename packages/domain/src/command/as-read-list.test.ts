@@ -164,7 +164,7 @@ const SAFE: Readonly<Record<string, string>> = {
     crm.loan.gates.waive crm.lender.update projects.qc.submit hr.attendance.review
     projects.unavailability.remove projects.survey.save projects.survey.photo.add
     projects.survey.photo.remove projects.sla.dismiss hr.salary_sheet.download
-    agents.promotion.signoff`,
+    agents.promotion.signoff files.round.release`,
   'the state machine refuses the record that moved on, in words that say so': `
     messaging.thread.hand_off messaging.thread.return_to_assistant crm.opportunity.nurture
     crm.opportunity.reopen crm.opportunity.win crm.opportunity.lose crm.stage.archive
@@ -205,6 +205,7 @@ const NOBODY: Readonly<Record<string, string>> = {
     catalogue.item.restore crm.enquiry.route projects.subsidy.registration.approve
     projects.subsidy.feasibility.approve projects.subsidy.net_meter.install agents.reversal.note
     messaging.reply.send messaging.template.request hr.salary_sheet.file.record
+    hr.salary_sheet.file.reserve
     crm.phone.dnd_record crm.lead.rescore`,
   'an assistant or an AI run, which acts on what it has just read and has no page': `
     crm.duplicate.suggest projects.sla.alert agents.run.record agents.note.record
@@ -212,6 +213,7 @@ const NOBODY: Readonly<Record<string, string>> = {
     calls.transcript.record_failure calls.summary.hold knowledge.file.record_index
     knowledge.file.record_transcript knowledge.playbook.record_check knowledge.ask.record
     documents.intake.receive documents.intake.scan documents.intake.mask
+    documents.intake.reserve_copy
     documents.intake.classify projects.visit.bind projects.visit.offer projects.visit.propose
     voice.session.token voice.command.propose`,
   'a worker, a webhook, a printed document or the Tally connector: nobody has read anything': `
@@ -229,6 +231,8 @@ const NOBODY: Readonly<Record<string, string>> = {
     imports.purge.record_failure imports.file.record_deleted files.file.mark_scanned
     files.file.mark_ready files.file.reject files.file.continue_check files.upload.sweep
     files.document.record files.document.retire files.document.record_deleted
+    files.file.reserve files.file.drop_bytes files.file.record_refused files.round.check
+    files.round.record files.unheld.delete
     files.package_label.expire files.selfie.expire sales.quote.expire sales.quote.pdf.attach
     sales.quote.accept_remote webhooks.event.claim webhooks.event.mark webhooks.inbox.sweep
     notifications.event.notify notifications.due.scan notifications.push.record
