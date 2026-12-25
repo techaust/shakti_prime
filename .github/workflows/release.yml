@@ -286,6 +286,13 @@ jobs:
     # read them from the runner's memory, which is why the job restores no cache.
     permissions:
       contents: read
+    # The packages are laid flat here and nowhere else: Amplify's adapter packs a package only from
+    # the top of node_modules, and Amplify leaves every link out, so what pnpm lays by links does not
+    # start there. The versions are the lockfile's all the same. A flat install would also let code
+    # import what it does not declare; CI's ordinary install has refused that for this same commit.
+    # The setting stands on the job, since pnpm lays the packages anew when a later step names another.
+    env:
+      pnpm_config_node_linker: hoisted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,6 +309,8 @@ jobs:
         with:
           name: production-variables
           path: apps/web
+      - name: The OCR model
+        run: bash tools/release/ocr-model.sh
       # Amplify's adapter, which apps/web holds at an exact version with its own dependencies
       # in the lockfile, runs `next build`. The commit is built
       # into the server (docs/03-roadmap-appendix/new-deployment.md §3.2); the Sentry token uploads
@@ -314,6 +323,11 @@ jobs:
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: pnpm exec adapter-nextjs build
+      # What the server weighs against Amplify's limit, and whether each file is in it that no import
+      # names (Chromium and its fonts, the PDF reader, the OCR's engine and its language file).
+      - name: The packed server is whole
+        working-directory: apps/web
+        run: pnpm exec tsx scripts/packed-build.ts
       # One archive, so the deploy gets the build exactly as the adapter wrote it: its links and
       # file modes too, which an artifact's own zip does not keep.
       - name: Pack the build
