@@ -67,6 +67,7 @@ import {
   stillSending,
   type OrderPageView,
 } from '../../../../../screens/order-record';
+import { istDate } from '../../../../../screens/inventory';
 import { projectHref } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
 import { one, type AddressParams } from '../../../../../screens/sales-lists';
@@ -356,9 +357,10 @@ async function ItemsView({
       {reservations?.ok === true ? (
         <ReservationsPanel
           entityId={order.entityId}
-          scope={{ orderId: order.orderId }}
+          orderId={order.orderId}
           initial={reservations.data}
           hubs={hubs?.ok === true ? hubs.data.hubs : []}
+          today={istDate(new Date())}
           extendAuthority={reach.extendAuthority}
           canAdjust={reach.canAdjust}
         />

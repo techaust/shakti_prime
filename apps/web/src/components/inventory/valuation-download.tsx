@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, toast } from '@shakti/ui';
+import { DownloadIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
@@ -40,8 +41,9 @@ export function ValuationDownload({ entityId, asOf }: { entityId: number; asOf: 
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 max-md:[&>button]:w-full">
       <Button type="button" variant="secondary" pending={download.pending} onClick={save}>
+        <DownloadIcon aria-hidden />
         {t('download')}
       </Button>
       <FailureMessage failure={download.failure} />

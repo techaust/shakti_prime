@@ -164,12 +164,14 @@ export {
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT,
 } from './contract-values-by-area/lists';
 
 // Items, kits and price lists.
 export {
   ITEM_CATEGORIES,
   ITEM_UNITS,
+  PIECE_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
   PRICE_SHEET_VIEWS,
@@ -213,6 +215,7 @@ export {
   STOCK_COUNT_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_LINE_STATES,
+  STOCK_ITEMS_ONLY,
 } from './contract-values-by-area/stock';
 
 // Warranty claims.

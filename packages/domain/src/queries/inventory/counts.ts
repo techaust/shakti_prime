@@ -48,7 +48,7 @@ const ListCursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 /** At most this many movements during a count are listed on its review. */
 const REVIEW_MOVEMENTS = 200;
 
-const COUNT_ROW_SELECT = sql`
+export const COUNT_ROW_SELECT = sql`
   c.id, c.entity_id as "entityId", c.warehouse_id as "hubId", c.scope,
   c.scope_bin_ids as "binIds", c.scope_item_ids as "itemIds", c.state,
   c.started_at as "startedAt", c.started_by as "startedBy", c.submitted_at as "submittedAt",
@@ -60,13 +60,13 @@ const COUNT_ROW_SELECT = sql`
  * The hub's code and name come through `app.stock_count_hub()`, so a counter who holds
  * `inventory.count.record` without `inventory.stock.read` (which H1's hubs need) still sees them.
  */
-const COUNT_ROW_JOINS = sql`
+export const COUNT_ROW_JOINS = sql`
   left join lateral app.stock_count_hub(c.warehouse_id) w on true
   left join principals p on p.id = c.started_by`;
 
 type Stamp = string | Date | null;
 
-interface CountRowRaw {
+export interface CountRowRaw {
   id: string;
   entityId: number;
   hubId: string;
@@ -89,7 +89,7 @@ interface CountRowRaw {
 const iso = (value: Stamp): string | null =>
   value === null ? null : new Date(value).toISOString();
 
-function toRowDto(row: CountRowRaw): StockCountRowDto {
+export function toRowDto(row: CountRowRaw): StockCountRowDto {
   return StockCountRowDto.parse({
     ...row,
     startedAt: iso(row.startedAt),

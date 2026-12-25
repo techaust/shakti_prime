@@ -464,6 +464,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'SalarySheetPageDto',
     run: (ctx) => salarySheetsQ.readSalarySheet(ctx, { entityId: 1, sheetId: R.sheet }),
   },
+  readSalarySheetStaff: {
+    dto: 'SalarySheetStaffDto',
+    run: (ctx) => salarySheetsQ.readSalarySheetStaff(ctx, { entityId: 1, month: '2098-01' }),
+  },
   readSalarySheetContent: {
     dto: 'SalarySheetContentDto',
     run: (ctx) => salarySheetsQ.readSalarySheetContent(ctx, { entityId: 1, sheetId: R.sheet }),

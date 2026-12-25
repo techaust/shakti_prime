@@ -119,7 +119,8 @@ function decide(
  * Refuses a decision that runs nothing (reject, dismiss) from someone the suggestion is not offered
  * to: whoever may not do its work may not decide it either, unless nobody in the company could and
  * the caller is an Executive (`decidable()`, the inbox's own rule). An approval needs no such ask:
- * the command it runs has its own guard.
+ * the command it runs has its own guard. Work handed to a person is done by them or by who may give
+ * its lead to somebody.
  */
 async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void> {
   const i = schema.inboxItems;
@@ -127,7 +128,7 @@ async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void
   const [row] = await ctx.tx
     .select({ id: i.id })
     .from(i)
-    .innerJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
+    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(and(eq(i.id, item.id), decidable(ctx)))
     .limit(1);
   if (row === undefined) {
@@ -308,8 +309,8 @@ export const dismissInboxItem = defineCommand({
 
 /**
  * `agents.inbox.complete`: routed work (an enquiry passed on because the person looks after the
- * customer, docs/03-roadmap-appendix/phase1.md §8.1) leaves the inbox once its person, or whoever acts on their
- * inbox, has dealt with it. A suggestion is decided with the commands above instead.
+ * customer, docs/03-roadmap-appendix/phase1.md §8.1) leaves the inbox once its person has dealt with it, or whoever
+ * may give its lead to somebody; nobody else finds it. A suggestion is decided with the commands above instead.
  */
 export const completeInboxItem = defineCommand({
   name: 'agents.inbox.complete',
@@ -338,6 +339,7 @@ export const completeInboxItem = defineCommand({
       now: ctx.now,
       params: {},
     });
+    await assertDecidable(ctx, item);
     await ctx.tx
       .update(i)
       .set({

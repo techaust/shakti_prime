@@ -9,12 +9,6 @@ import { commands } from './registry';
  * that also runs with nothing read) and takes the line out. The list is empty when all have.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-visits': {
-    'projects.slot.confirm': 'The schedule: Confirm a visit',
-    'projects.slot.move': 'The schedule: Move a visit',
-    'projects.slot.cancel': 'The schedule: Cancel a visit',
-    'projects.crew.save': 'The schedule: A crew',
-  },
   'feat/vs-customers': {
     'crm.account.update': 'A customer: Edit',
     'crm.contact.update': "A customer's person: Edit",
@@ -37,16 +31,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'tally.connector.rotate': "Settings, systems: Tally's key",
     'privacy.contact.set': 'Settings, systems: The privacy contact',
   },
-  'feat/vs-people-hr': {
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Make',
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
@@ -54,14 +38,11 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 /** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
-  'projects.slot.confirm': 'a visit booked from its project, in the change that proposes it',
   'crm.opportunity.stage.move': 'the result of a call, which moves its lead on',
   'crm.opportunity.assign': "an assistant's draft that a person approves, and a voice command",
   'documents.request.create': "an assistant's draft that a person approves",
   'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
-  'projects.crew.save': 'a new crew, which nobody has read',
   'messaging.message.send': 'an approved template of the Caller Co-pilot',
-  'knowledge.playbook.retire': 'a conflict settled by retiring the other rule',
 };
 
 type Shape = Readonly<Record<string, z.ZodType | undefined>>;

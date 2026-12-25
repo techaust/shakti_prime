@@ -1,5 +1,5 @@
 import type { Download, Page } from '@playwright/test';
-import { gstinCheckCharacter } from '@shakti/contracts';
+import { gstinCheckCharacter } from '@shakti/contracts/gstin';
 import {
   expect,
   expectNoAxeViolations,

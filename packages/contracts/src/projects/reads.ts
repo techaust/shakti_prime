@@ -3,6 +3,7 @@ import { SubsidySchemeSchema } from '../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectFlowSchema, ProjectSegmentSchema, ProjectStateSchema } from './enums';
 import { ProjectDto, ProjectTemplateDto, StepKeySchema } from './projects';
+import { VisitStandingSchema } from './schedule';
 
 /**
  * The reads of the project screens (J1, docs/03-roadmap-appendix/phase4.md §6.1): `/projects`, the
@@ -93,6 +94,15 @@ export const ProjectPeopleInput = z.object({ entityId: EntityIdSchema }).strict(
 export type ProjectPeopleInput = z.input<typeof ProjectPeopleInput>;
 
 export const ProjectPeopleDto = z
-  .object({ people: z.array(ProjectPersonDto.extend({ roleKey: z.string() }).strict()) })
+  .object({
+    people: z.array(
+      ProjectPersonDto.extend({
+        /** Null for a reader who only books visits, except of a Field Engineer, who goes on them. */
+        roleKey: z.string().nullable(),
+        /** No new visit is given to somebody who left or cannot sign in yet. */
+        standing: VisitStandingSchema,
+      }).strict(),
+    ),
+  })
   .strict();
 export type ProjectPeopleDto = z.infer<typeof ProjectPeopleDto>;

@@ -14,7 +14,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { ewayBillHold } from '../../state-machines/machines/dispatch';
 import { parseQueryInput } from '../parse-input';
 
@@ -98,7 +98,16 @@ export async function dispatchGateFacts(
 ): Promise<DispatchGateFacts> {
   if (dispatch.kind === 'transfer') return NO_GATES;
   const loan = dispatch.salesOrderId === null ? null : await loanGateOf(ctx, dispatch.salesOrderId);
-  const dcr = await dispatchDcrOf(ctx, dispatch.id);
+  return gateFactsOf(dispatch.kind, loan, await dispatchDcrOf(ctx, dispatch.id));
+}
+
+/** The guards' facts from the two gates' answers; an answer that is missing holds the dispatch. */
+function gateFactsOf(
+  kind: string,
+  loan: OrderLoanGateDto | null,
+  dcr: DcrProblemsDto | null,
+): DispatchGateFacts {
+  if (kind === 'transfer') return NO_GATES;
   return {
     loanGateRequired: loan?.dispatch !== 'none',
     loanGateMet: loan?.dispatch === 'met',
@@ -150,6 +159,14 @@ function readsPaymentGate({ kind, permissions }: Principal): boolean {
   );
 }
 
+/** Whether `app.dispatch_dcr_problems()` answers the caller, as its own check reads the grants. */
+function readsDcr(grants: readonly PermissionGrant[]): boolean {
+  return (
+    hasGrant(grants, 'inventory.stock.read', 'entity') ||
+    hasGrant(grants, 'inventory.dispatch.write', 'entity')
+  );
+}
+
 /** Whether `app.dispatch_needs_eway()` answers the caller, as its own check reads the grants. */
 function readsEway(grants: readonly PermissionGrant[]): boolean {
   return (
@@ -178,6 +195,101 @@ async function paymentAnswer(ctx: Ctx, orderId: string): Promise<DispatchPayment
   return readsPaymentGate(ctx.principal) ? dispatchPaymentGate(ctx.tx, orderId) : null;
 }
 
+/**
+ * The gates as a reader who sends nothing off may know them. What they may not read is left out,
+ * and `accountsToClear` says whether it holds the dispatch.
+ */
+function knownFactsOf(
+  loan: OrderLoanGateDto | null,
+  dcr: DcrProblemsDto | null,
+): DispatchGateFacts {
+  return {
+    loanGateRequired: loan?.dispatch === 'pending',
+    loanGateMet: false,
+    loanRejected: loan?.reason === 'loan_rejected',
+    dcrSerialsRequired: dcr?.required ?? false,
+    dcrSerialsValidated: dcr?.problems.length === 0,
+    dcrProblems: [],
+  };
+}
+
+/** What the gates hold for one dispatch, as far as the reader may know it. */
+export interface KnownGates {
+  paymentGateOpen: boolean;
+  gates: DispatchGateFacts;
+  /**
+   * A payment or a loan holds it and the reader may be told of neither, only that Accounts sees to
+   * it (`app.dispatch_waits_on_accounts()`).
+   */
+  accountsToClear: boolean;
+}
+
+/**
+ * Whether a payment or a loan holds the dispatch `id`, asked for a reader of the company's stock
+ * who does not send its dispatches: whoever sends them is told what it is.
+ */
+const accountsHold = (grants: readonly PermissionGrant[], id: SQL): SQL =>
+  hasGrant(grants, 'inventory.stock.read', 'entity') &&
+  !hasGrant(grants, 'inventory.dispatch.write', 'entity')
+    ? sql`app.dispatch_waits_on_accounts(${id})`
+    : sql`false`;
+
+/**
+ * The payment, loan and DCR gates of these dispatches in one statement, for what each waits for
+ * (`dispatchHoldsOf()`). A holder of `inventory.dispatch.write` is answered with the facts the
+ * departure's guards read (`dispatchGateFacts()`), any other reader with what they may read, as
+ * `readDispatchGates()` answers them: the payment with `finance.read` or the order itself. A gate
+ * the reader may not have is not asked; one that holds the dispatch all the same is told as what
+ * Accounts sees to.
+ */
+export async function knownGatesOf(
+  ctx: Pick<RequestContext, 'tx' | 'principal'>,
+  dispatches: readonly { id: string; kind: string }[],
+): Promise<Map<string, KnownGates>> {
+  if (dispatches.length === 0) return new Map();
+  const grants = ctx.principal.permissions;
+  const sends = hasGrant(grants, 'inventory.dispatch.write', 'entity');
+  const asks = (allowed: boolean, gate: SQL) => (allowed ? gate : sql`null`);
+  const rows = (await ctx.tx.execute(sql`
+    select d.id, d.kind,
+           ${asks(
+             readsPaymentGate(ctx.principal),
+             sql`case when d.sales_order_id is not null
+                      then app.order_dispatch_payment_gate(d.sales_order_id) end`,
+           )} as payment,
+           ${asks(
+             readsLoanGate(grants),
+             sql`case when d.sales_order_id is not null and d.kind <> 'transfer'
+                      then app.order_loan_gate(d.sales_order_id) end`,
+           )} as loan,
+           ${asks(readsDcr(grants), sql`app.dispatch_dcr_problems(d.id)`)} as dcr,
+           ${accountsHold(grants, sql`d.id`)} as accounts
+      from dispatches d
+     where d.id = any(${`{${dispatches.map((d) => d.id).join(',')}}`}::uuid[])`)) as unknown as {
+    id: string;
+    kind: string;
+    payment: string | null;
+    loan: unknown;
+    dcr: unknown;
+    accounts: boolean;
+  }[];
+  return new Map(
+    rows.map((r) => {
+      const loan = OrderLoanGateDto.nullable().parse(r.loan);
+      const dcr = DcrProblemsDto.nullable().parse(r.dcr);
+      const paymentGateOpen = DispatchPaymentGateSchema.nullable().parse(r.payment) === 'open';
+      return [
+        r.id,
+        {
+          paymentGateOpen,
+          gates: sends ? gateFactsOf(r.kind, loan, dcr) : knownFactsOf(loan, dcr),
+          accountsToClear: r.accounts && !paymentGateOpen && loan?.dispatch !== 'pending',
+        },
+      ];
+    }),
+  );
+}
+
 interface GatedDispatch {
   id: string;
   kind: string;
@@ -190,6 +302,7 @@ interface GatedDispatch {
   ewayValidFrom: Date | string | null;
   ewayValidUntil: Date | string | null;
   ewayVehicleNo: string | null;
+  accounts: boolean;
 }
 
 /**
@@ -198,8 +311,8 @@ interface GatedDispatch {
  * the dispatch is ready (its value is known from then) and the payment due before dispatch, both
  * only until it leaves; the order's loan gate answer and the loan's state; and whether the panels
  * are checked, with each problem; and whether the caller may open the order, as row security
- * answers it. Each is null for a reader who may not have it, and the order's
- * three for a transfer. On both pools.
+ * answers it. Each is null for a reader who may not have it, and the order's three for a transfer;
+ * a payment or a loan that holds it is then told as what Accounts sees to. On both pools.
  */
 export async function readDispatchGates(
   ctx: Ctx,
@@ -208,8 +321,9 @@ export async function readDispatchGates(
 ): Promise<DispatchGatesDto> {
   const input = parseQueryInput(ReadDispatchGatesInput, rawInput, 'inventory.dispatch.read');
   requireCompany(ctx, input.entityId);
+  const grants = ctx.principal.permissions;
   const [row] = (await ctx.tx.execute(sql`
-    select d.id, d.kind, d.state, d.sales_order_id as "salesOrderId", d.vehicle_no as "vehicleNo",
+    select d.id, d.kind, d.state, ${accountsHold(grants, sql`d.id`)} as accounts, d.sales_order_id as "salesOrderId", d.vehicle_no as "vehicleNo",
            exists (select 1 from sales_orders so where so.id = d.sales_order_id) as "orderReadable",
            app.dispatch_needs_eway(d.id) as "ewayRequired",
            b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
@@ -228,20 +342,18 @@ export async function readDispatchGates(
   }
   const orderId = row.kind === 'transfer' ? null : row.salesOrderId;
   const waiting = row.state === 'draft' || row.state === 'ready';
-  const grants = ctx.principal.permissions;
-  const dcr =
-    hasGrant(grants, 'inventory.stock.read', 'entity') ||
-    hasGrant(grants, 'inventory.dispatch.write', 'entity')
-      ? await dispatchDcrOf(ctx, row.id)
-      : null;
+  const dcr = readsDcr(grants) ? await dispatchDcrOf(ctx, row.id) : null;
+  const payment = orderId === null || !waiting ? null : await paymentAnswer(ctx, orderId);
+  const loan = orderId === null ? null : await loanAnswer(ctx, orderId);
   return DispatchGatesDto.parse({
     dispatchId: row.id,
     salesOrderId: row.salesOrderId,
     orderReadable: row.orderReadable,
     eway: row.state === 'ready' && readsEway(grants) ? { hold: ewayHoldOf(row, now) } : null,
-    payment: orderId === null || !waiting ? null : await paymentAnswer(ctx, orderId),
-    loan: orderId === null ? null : await loanAnswer(ctx, orderId),
+    payment,
+    loan,
     dcr,
+    accounts: row.accounts && payment !== 'open' && loan?.dispatch !== 'pending',
   });
 }
 

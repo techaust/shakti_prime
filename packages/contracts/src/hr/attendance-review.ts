@@ -59,6 +59,8 @@ export const ATTENDANCE_DAY_MARKS = [
   'outside_geofence',
   'worked_on_day_off',
   'no_place',
+  // A check-in at a job whose site is not entered: nobody can say how far it was made from it.
+  'no_job_site',
 ] as const;
 export const AttendanceDayMarkSchema = z.enum(ATTENDANCE_DAY_MARKS);
 export type AttendanceDayMark = z.infer<typeof AttendanceDayMarkSchema>;
@@ -352,6 +354,8 @@ export const CheckInToReviewDto = z
     occurredAt: z.iso.datetime(),
     placeName: z.string().nullable(),
     atSite: z.boolean(),
+    /** At a job whose site is not entered: there is nothing to measure from, so no distance. */
+    noJobSite: z.boolean(),
     distanceM: z.number().int().min(0).nullable(),
     /** Null when no place was sent; then there is no distance either. */
     accuracyM: z.number().int().min(0).nullable(),

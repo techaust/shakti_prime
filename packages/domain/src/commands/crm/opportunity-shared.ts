@@ -13,6 +13,7 @@ import type { CommandContext } from '../../command/context';
 import { holdPersonsTeam } from '../../crm/hold-team';
 import { leadSoldSql } from '../../queries/crm/lead-sold';
 import { transition, type TransitionResult } from '../../state-machines/define-machine';
+import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
 import {
   opportunityMachine,
   type OpportunityEvent,
@@ -271,6 +272,34 @@ export async function lastLeadChange(
   const stands =
     type === 'assigned' ? payload.ownerId === row.ownerId : payload.toStageId === row.stageId;
   return last !== undefined && stands ? { id: last.id, at: last.at } : {};
+}
+
+/**
+ * The lead has just been given to somebody, so what was handed to a person about it in the Agent
+ * Inbox (a new enquiry with no caller present, a qualified lead with no converter free) is dealt
+ * with: each such item is closed by whoever gave the lead (`app.close_routed_work()`).
+ */
+export async function closeRoutedWork(
+  ctx: CommandContext,
+  lead: { id: string; entityId: number },
+): Promise<void> {
+  const closed = (await ctx.tx.execute(
+    sql`select id from app.close_routed_work(${lead.entityId}::smallint, ${lead.id}::uuid) as id`,
+  )) as unknown as { id: string }[];
+  for (const { id } of closed) {
+    transition(inboxItemMachine, { state: 'open' }, 'assign', {
+      actor: { kind: 'principal', principal: ctx.principal },
+      now: ctx.now,
+      params: {},
+    });
+    ctx.audit({
+      aggregateType: 'inbox_item',
+      aggregateId: id,
+      entityId: lead.entityId,
+      before: { state: 'open' },
+      after: { state: 'done' },
+    });
+  }
 }
 
 /** Records the change of one lead: the fields it had and the fields it has now. */

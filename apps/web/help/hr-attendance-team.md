@@ -13,6 +13,7 @@ What waits for you, who came in, and each person's month.
 
 - Nobody who need not be here now is counted among those who have not checked in.
 - When a day was corrected before, a new correction changes only the time it gives. You read the time that goes and the one that comes.
+- A check-in at a job with no place set also waits for you. There is no distance to show for it.
 - A check-in counts once it is accepted. One turned down never counts, but the person can still ask to correct the day.
 - You cannot decide on your own day, or on a correction you asked for.
 - Only HR and the Executive see the photos.

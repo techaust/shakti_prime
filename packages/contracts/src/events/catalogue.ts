@@ -21,7 +21,7 @@ import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
 import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
-import { VisitCancelledPayload } from '../projects/visits';
+import { VisitCancelledPayload, VisitPeopleChangedPayload } from '../projects/visits';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -1455,6 +1455,13 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
+  'projects.project.site_missing': {
+    meaning:
+      'Someone checked in at a project whose site is not entered, so no distance could be measured; the notify worker tells its owner, or the Project Managers of its company when it has none, once a project.',
+    emittedBy: ['hr.attendance.check_in'],
+    subscribed: true,
+    payload: z.object({ checkInId: IdSchema }).strict(),
+  },
   // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
   // progress ran past its days and its alert was raised; the notify worker tells the project's
   // owner, or the company's General Managers when it has none. The aggregate is the alert.
@@ -1490,6 +1497,25 @@ const eventCatalogue = {
     ],
     subscribed: true,
     payload: VisitCancelledPayload,
+  },
+  // The people of a confirmed visit changed: whoever it was taken from is told as if it were
+  // cancelled (`visit_cancelled`), and whoever joined its crew that it is theirs (`visit_assigned`).
+  'projects.visit.people_changed': {
+    meaning:
+      'A confirmed visit was taken from people, by moving it to somebody else or by taking them off its crew, or people joined its crew; each of them is told on their phones and in Notifications. Ids and the time only.',
+    emittedBy: ['projects.slot.move', 'projects.crew.save'],
+    subscribed: true,
+    payload: VisitPeopleChangedPayload,
+  },
+  // Leave approved over a visit that was booked already.
+  'projects.visit.person_away': {
+    meaning:
+      "Leave was approved for a person who is on a visit still to come in those days; whoever looks after the project is told in Notifications. Ids and the visit's start only.",
+    emittedBy: ['projects.unavailability.record_leave'],
+    subscribed: true,
+    payload: z
+      .object({ projectId: IdSchema, awayId: IdSchema, startsAt: z.iso.datetime() })
+      .strict(),
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.

@@ -19,7 +19,8 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 
 /** Its press sends what the page showed, as `seen` or under another name (`shown`, `opened`). */
 const ASKS = `
-    projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
+    projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
+    projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
     projects.project.assign projects.subsidy.application.update projects.template.publish
@@ -29,7 +30,10 @@ const ASKS = `
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     sales.quote.create sales.order.create sales.order.cancel sales.credit.release crm.loan.reject
-    agents.inbox.approve agents.inbox.edit`;
+    agents.inbox.approve agents.inbox.edit
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
+    knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
+    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -77,14 +81,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
   },
-  'fix/fu-field-server': {
-    'finance.expense.claim.update': "One's own claim: Edit",
-  },
-  'feat/vs-people-hr': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Issue',
-  },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',
     'org.channel.set': 'A company: Phone numbers and mail',
@@ -126,18 +122,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
   },
-  'feat/vs-visits': {
-    'projects.slot.confirm': 'The schedule: Confirm a visit',
-    'projects.slot.move': 'The schedule: Move a visit',
-    'projects.slot.cancel': 'The schedule: Cancel a visit',
-    'projects.crew.save': 'The schedule: A crew',
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
-  },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
@@ -152,6 +136,8 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
   'another command, which runs it within its own change': `
     projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
+  'a new record, which nobody has read; its input asks for `seen` of a change': `
+    projects.crew.save`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
@@ -160,6 +146,8 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     sales.quote.create`,
   'the Inbox, where only a suggested quote has a total to show: its command asks for it': `
     agents.inbox.approve agents.inbox.edit`,
+  'the field app of before this release, which sends a claim without what it showed': `
+    finance.expense.claim.submit`,
 };
 
 /** Nothing a colleague does meanwhile changes what the press does, for the reason given. */
@@ -224,8 +212,7 @@ const SAFE: Readonly<Record<string, string>> = {
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
-    projects.qc.reject projects.cost.reverse finance.expense.claim.submit
-    hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
+    projects.qc.reject projects.cost.reverse hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
     finance.expense.claim.manager_approve finance.expense.claim.accounts_approve
     finance.expense.claim.reject projects.slot.done privacy.request.start privacy.request.answer
     privacy.request.refuse privacy.request.export privacy.incident.notify privacy.incident.close

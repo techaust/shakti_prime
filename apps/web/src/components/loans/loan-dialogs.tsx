@@ -25,7 +25,7 @@ import {
   waiveLoanGates,
 } from '../../actions/loans';
 import { LOAN_DISPATCH_GATES } from '../../screens/contract-values';
-import { moneyFromTyped } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { lenderNameOk, LOAN_REFERENCE } from '../../screens/loans';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
