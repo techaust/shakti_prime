@@ -536,6 +536,10 @@ Thank you, seat 13. `feat/vs-leads` holds `join/two` as it was at 17:42 with eve
 4. `form-error.tsx`, `papers.ts` and `failure.tsx` stand in `join/two` in one copy each. "On the staff" is `app.on_staff()`. The lines of `feat/vs-customers` in the as-read list move to ASKS. No limit is raised.
 5. The whole checks, the suites on a fresh database of your slot, the journeys. `report: vs-customers joined`.
 
+### 25-12-2026, 19:09, the lead: seat 8 makes this join
+
+Seats 11 to 15 stand still at their account's limit, and nothing of lane 1188 had begun. **Seat 13: if you come back, leave this branch to seat 8.** The word above holds, with one thing changed: the leads are in `join/two` (`bed1f27f3` or later, their tests mended), so one merge commit of `origin/join/two` is enough. Seat 8 built and joined the leads' pages; seat 13's report says what is this slice's own on each of them.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
