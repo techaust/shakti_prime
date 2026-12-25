@@ -83,3 +83,14 @@ Or you handle an open privacy case of a person on that customer (`privacy.write`
 **Questions, while I go on:**
 1. Sizing and the Chief of Staff may read every chat by the policy (they hold `crm.account.read:entity`), and nothing they do needs it. "Agents keep what their own rules give them", so I leave it. Shall the policy shut them out? It is one line, and no file of an agent.
 2. An Inventory Manager who sends out a delivery no longer sees in the chat that the customer was told of it. The dispatch page has never said so. Is that fact wanted there? If so, it is a slice of its own.
+
+### 25-12-2026, the lead: the early check is approved
+
+The table stands, row by row; "as today" in front is right, and so is saying that there is a chat in place of saying there is none.
+
+1. **Yes, the policy shuts out Sizing and the Chief of Staff,** and any assistant whose own rules name no chat: a principal of an agent reads a chat only where a run is bound to it. One line and a case for each agent.
+2. **Not in this slice.** That a customer was told of a delivery belongs on the dispatch's page with who told them and when; it goes on the list of what comes after the areas.
+
+The second review looks at the cost and the matrix; the first at the page of each role that loses something.
+
+## Review
