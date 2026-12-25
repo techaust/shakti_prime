@@ -10,6 +10,7 @@ import {
 import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   createTestUser,
@@ -41,10 +42,13 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   accounts,
   customer,
+  erase,
+  eraseSeen,
   erasureExecutive,
   inHand,
   join,
   run,
+  seenNow,
   type Customer,
 } from './erasure-support';
 import {
@@ -779,20 +783,81 @@ describe('a call or a message on a number counts for everyone who has it', () =>
     },
   );
 
+  /** Whether each call still has the provider's id of it, and names a number. */
+  const idsOf = (...calls: InboundCallRecordDto[]) => {
+    const ids = calls.map((x) => x.providerCallId);
+    return asMigrator(
+      (m) => m<{ sid: boolean; phone: boolean }[]>`
+        select provider_call_sid is not null as sid, contact_phone_id is not null as phone
+          from provider_calls where id = any (${ids}::uuid[])
+         order by array_position(${ids}::uuid[], id)`,
+    );
+  };
+
   it('the call’s own id leaves with the customer whose number it names', async () => {
     const [c, other] = [await customer(), await customer()];
     const [theirs, others] = [await rang(c, 'ivr'), await rang(other, 'ivr')];
     await age(c.account);
     expect(await clean(c.lead)).toEqual([c.lead]);
-    const calls = await asMigrator(
-      (m) => m<{ sid: boolean; phone: boolean }[]>`
-        select provider_call_sid is not null as sid, contact_phone_id is not null as phone
-          from provider_calls where id = any (${[theirs.providerCallId, others.providerCallId]}::uuid[])
-         order by array_position(${[theirs.providerCallId, others.providerCallId]}::uuid[], id)`,
-    );
-    expect(calls).toEqual([
+    expect(await idsOf(theirs, others)).toEqual([
       { sid: false, phone: false },
       { sid: true, phone: true },
     ]);
+  });
+
+  it('and with the person erased by their own request, whose customer goes or stays', async () => {
+    const [c, other] = [await customer(), await customer({ gstin: false })];
+    // Somebody else of a customer that stays, who asks too.
+    const second = { ...other, person: newId(), phone: `+91${testPhone()}` };
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+                 values (${second.person}, ${`Person ${testTag(10)}`}, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+                 values (${other.account}, ${second.person}, 'family', ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+                 values (${newId()}, ${second.person}, ${second.phone}, true, ${exec.id})`;
+      }),
+    );
+    const calls = [await rang(c, 'ivr'), await rang(second, 'ivr'), await rang(other, 'ivr')];
+    expect(await idsOf(...calls)).toEqual(calls.map(() => ({ sid: true, phone: true })));
+    await erase({ kind: 'lead', id: c.lead });
+    await erase({ kind: 'contact', id: second.person }, 'keep');
+    expect(await idsOf(...calls)).toEqual([
+      { sid: false, phone: false },
+      { sid: false, phone: false },
+      { sid: true, phone: true },
+    ]);
+  });
+
+  it('but stays, naming nobody, when somebody else still has the erased person’s number', async () => {
+    const c = await customer();
+    const sister = await alsoHas(c, SISTER);
+    const [ours, theirs] = [await rang(c, 'ivr'), await rang(sister, 'ivr', SISTER)];
+    await erase({ kind: 'lead', id: c.lead });
+    expect(await idsOf(ours, theirs)).toEqual([
+      { sid: true, phone: false },
+      { sid: true, phone: true },
+    ]);
+  });
+
+  it('a call being recorded as the person is erased goes too', async () => {
+    const c = await customer();
+    const requestId = await inHand('erasure', { kind: 'lead', id: c.lead });
+    const seen = await seenNow(requestId);
+    const callSid = `contact${newId().replaceAll('-', '')}`;
+    let erased: Promise<unknown> = Promise.resolve();
+    const call = await asPrincipal(workersOf(1), async (context) => {
+      const recorded = (await runCommand(
+        recordInboundCall,
+        { context, audit, outbox },
+        { entityId: 1, series: 'ivr', callSid, from: c.phone },
+      )) as InboundCallRecordDto;
+      erased = eraseSeen(requestId, seen);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return recorded;
+    });
+    await erased;
+    expect(await idsOf(call)).toEqual([{ sid: false, phone: false }]);
   });
 });

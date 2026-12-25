@@ -8,7 +8,8 @@
 -- app.retention_kept_lapse_merge() and app.refuse_anonymised_customer() (the clean-up's first
 -- migration), app.customer_idle() (the WhatsApp fix), app.anonymise_stale_leads() (the Co-pilot's
 -- notes), app.erased_files_gone() (the erased files' sweep), app.record_inbound_call() (the inbound
--- calls) and app.record_missed_call() (the teams' lead work).
+-- calls), app.record_missed_call() (the teams' lead work) and app.erase_privacy_people() (what an
+-- erasure takes in every module).
 
 -- The four that ask of a list of customers plan once (plan_cache_mode = force_generic_plan): with a
 -- list the planner would plan the whole question again for each lead, which costs ten times the
@@ -1105,5 +1106,106 @@ begin
   end if;
   return query select 'recorded'::text, v_id, v_owner, v_task,
                       case when v_task is null then null::timestamptz else p_due end;
+end
+$$;
+--> statement-breakpoint
+
+-- 17. An erasure takes the provider's id of a call to the menu that names a number of the erased
+--     people, as it does of a call on a lead: the provider could find the number by it. A call names
+--     a number only since step 15. One on a number somebody else still has stays, as those do, and
+--     the number's own row takes the name off it. Nothing else in it changes. Such a call has no
+--     recording, no transcript and no written result: those come by a dial of ours.
+create or replace function app.erase_privacy_people(
+  p_entity smallint, p_request uuid, p_employee uuid, p_full uuid[], p_kept_accounts uuid[],
+  p_leads uuid[], p_contacts uuid[], p_threads uuid[]
+) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_user uuid;
+  v_erased_whole uuid[];
+  v_subjects text[];
+  v_n integer;
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  if p_employee is not null then
+    select e.user_id into v_user from public.employees e
+     where e.id = p_employee and e.entity_id = p_entity;
+    return pg_catalog.jsonb_build_object(
+      'erased', '{}'::jsonb,
+      'kept', array_to_json(array_remove(array[
+        pg_catalog.jsonb_build_object('record', 'staff_record', 'count', 1, 'reason', 'staff_records'),
+        (select pg_catalog.jsonb_build_object('record', 'leave', 'count', pg_catalog.count(*), 'reason', 'staff_records')
+           from public.leave_requests x where x.employee_id = p_employee and x.entity_id = p_entity
+         having pg_catalog.count(*) > 0),
+        (select pg_catalog.jsonb_build_object('record', 'attendance', 'count', pg_catalog.sum(n), 'reason', 'staff_records')
+           from (select pg_catalog.count(*) as n from public.attendance_events x
+                  where x.employee_id = p_employee and x.entity_id = p_entity
+                 union all
+                 select pg_catalog.count(*) from public.regularisations x
+                  where x.employee_id = p_employee and x.entity_id = p_entity
+                 union all
+                 select pg_catalog.count(*) from public.unavailability x
+                  where v_user is not null and x.person_id = v_user and x.entity_id = p_entity) c
+         having pg_catalog.sum(n) > 0),
+        (select pg_catalog.jsonb_build_object('record', 'expenses', 'count', pg_catalog.count(*), 'reason', 'pay_records')
+           from public.expense_claims x where x.employee_id = p_employee and x.entity_id = p_entity
+         having pg_catalog.count(*) > 0),
+        (select pg_catalog.jsonb_build_object('record', 'incentives', 'count', pg_catalog.count(*), 'reason', 'pay_records')
+           from public.incentive_accruals x
+          where v_user is not null and x.user_id = v_user and x.entity_id = p_entity
+         having pg_catalog.count(*) > 0),
+        (select pg_catalog.jsonb_build_object('record', 'privacy_requests', 'count', pg_catalog.count(*), 'reason', 'audit_trail')
+           from public.privacy_requests x
+          where x.employee_id = p_employee and x.entity_id = p_entity and x.id <> p_request
+         having pg_catalog.count(*) > 0)
+      ], null))::jsonb,
+      'files', '[]'::jsonb, 'audit', '[]'::jsonb);
+  end if;
+
+  v_erased_whole := array(select a from pg_catalog.unnest(p_full) a
+                           where not (a = any (p_kept_accounts)));
+  v_subjects := array(
+    select s::text from pg_catalog.unnest(p_leads || p_threads || v_erased_whole) s
+    union select x.id::text from public.tasks x
+     where x.opportunity_id = any (p_leads) or x.account_id = any (p_full)
+    union select x.id::text from public.inbox_items x
+     where x.subject_id = any (p_leads) or x.subject_id = any (p_full)
+    union select x.id::text from public.duplicate_candidates x
+     where x.opportunity_id = any (p_leads) or x.other_opportunity_id = any (p_leads)
+        or x.account_id = any (p_full) or x.other_account_id = any (p_full)
+    union select x.id::text from public.quotes x where x.account_id = any (v_erased_whole)
+    union select x.id::text from public.sales_orders x where x.account_id = any (v_erased_whole));
+  delete from public.notifications x
+   where x.subject_id::text = any (v_subjects)
+      or x.payload_json ->> 'opportunityId' = any (array(select l::text from pg_catalog.unnest(p_leads) l))
+      or x.payload_json ->> 'accountId'
+         = any (array(select a::text from pg_catalog.unnest(v_erased_whole) a));
+  get diagnostics v_n = row_count;
+
+  -- A call to the menu has no lead, so the erasure's own list of their calls passes it by. The
+  -- numbers are held first: a call being recorded on one now is seen here, or waits and names nobody.
+  perform 1 from public.contact_phones p where p.contact_id = any (p_contacts) order by p.id for update;
+  update public.provider_calls x
+     set provider_call_sid = null
+   where x.contact_phone_id = any (array(select p.id from public.contact_phones p
+                                          where p.contact_id = any (p_contacts)))
+     and x.opportunity_id is null and x.provider_call_sid is not null
+     and app.privacy_number_of(x.contact_phone_id, null, p_contacts);
+
+  return pg_catalog.jsonb_build_object(
+    'erased', pg_catalog.jsonb_build_object('notices', v_n),
+    'kept', array_to_json(array_remove(array[
+      (select pg_catalog.jsonb_build_object('record', 'privacy_requests', 'count', pg_catalog.count(*), 'reason', 'audit_trail')
+         from public.privacy_requests x
+        where x.entity_id = p_entity and x.id <> p_request
+          and (x.opportunity_id = any (p_leads) or x.contact_id = any (p_contacts))
+       having pg_catalog.count(*) > 0)
+    ], null))::jsonb,
+    'files', '[]'::jsonb, 'audit', '[]'::jsonb);
 end
 $$;

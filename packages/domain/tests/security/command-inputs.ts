@@ -399,7 +399,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     entityId: 1,
     requestId: newId(),
     confirm: true,
-    seen: { version: 'ab'.repeat(16), choices: [] },
+    seen: { version: 'a'.repeat(32), choices: [] },
   },
   'privacy.request.item.choose': {
     entityId: 1,

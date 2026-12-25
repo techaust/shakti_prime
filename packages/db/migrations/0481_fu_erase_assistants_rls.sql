@@ -915,8 +915,9 @@ begin
   -- For one person of a customer with others: the audit rows about that customer and its leads
   -- that hold the person's name or number, or the GSTIN erased with them (finding 3), where the
   -- name or number is theirs alone, those that hold the customer's name that goes, and those that
-  -- wrote a note erased here: by its words, and by its moment, since the trail holds a telephone
-  -- number in them hidden (the note and its row are written in one step).
+  -- wrote a note erased here: by its moment (the note and its row are written in one step) and its
+  -- words, where what the trail holds hidden, such as a telephone number, stands for anything. So a
+  -- note that is kept keeps its row, though it says the same.
   select * into v_told from app.privacy_telling(v_person_only, v_contacts);
   v_told.asker_names := v_told.asker_names || array(
     select k from public.accounts a, app.person_name_key(a.name) k
@@ -939,8 +940,11 @@ begin
                                                      x.after_json::text) ilike '%' || g || '%')
               or exists (select 1 from public.activities n
                           where n.id = any (v_shared.notes)
-                            and (n.body = x.input_json ->> 'body'
-                                 or (x.command = 'crm.note.add' and x.created_at = n.created_at)))));
+                            and case when x.command = 'crm.note.add'
+                                  then x.created_at = n.created_at
+                                   and n.body like pg_catalog.regexp_replace(pg_catalog.regexp_replace(
+                                         x.input_json ->> 'body', '([\\%_])', '\\\1', 'g'), '[*]+', '%', 'g')
+                                  else n.body = x.input_json ->> 'body' end)));
   end if;
 
   -- Name every subject for the append-only triggers' one exception, as the retention job does. A
