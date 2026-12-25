@@ -4411,6 +4411,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `webhook_inbox_provider_received_idx` (btree): `provider, received_at`
 - `webhook_inbox_purge_idx` (btree): `processed_at` where `"webhook_inbox"."processed_at" is not null and "webhook_inbox"."payload_json" is not null`
 - `webhook_inbox_received_idx` (btree): `received_at`
+- `webhook_inbox_unknown_number_idx` (btree): `received_at desc` where `"webhook_inbox"."error_code" = 'whatsapp_number_unknown'`
 - `webhook_inbox_waiting_idx` (btree): `received_at` where `"webhook_inbox"."processed_at" is null and "webhook_inbox"."failed_at" is null`
 
 **Triggers**
@@ -4502,7 +4503,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### agent_configs
 
-**Catalogue entry** (05-database.md §6.9; created in 0107, AU1): `agent` (an agent's role key, null for every agent), `action_type` (the command an action runs, null for every one), `entity_id` (null for the group), `autonomy` (`shadow`, `suggest`, `needs_approval`, `automatic`), `daily_spend_cap_paise`, `enabled` (the kill switch), `stopped_at` and `stopped_by` (who switched it off and when while it is off, written by the trigger `app.agent_configs_stopped()` whatever the writer sends), `demoted_at` and `demotion_cause` (AU1: the last time the action type left Automatic by itself, and why); one row per agent, action type and company (§4.4)
+**Catalogue entry** (05-database.md §6.9; created in 0107, AU1): `agent` (an agent's role key, null for every agent), `action_type` (the command an action runs, null for every one), `entity_id` (null for the group), `autonomy` (`shadow`, `suggest`, `needs_approval`, `automatic`), `daily_spend_cap_paise`, `enabled` (the kill switch), `stopped_at` and `stopped_by` (who switched it off and when while it is off, written by the trigger `app.agent_configs_stopped()` whatever the writer sends), `limit_raised_at` (when its daily limit was last raised, first given or taken away, by the trigger `app.agent_configs_limit_raised()`: a run refused for the limit before that says nothing of the one there is now), `demoted_at` and `demotion_cause` (AU1: the last time the action type left Automatic by itself, and why); one row per agent, action type and company (§4.4)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4517,6 +4518,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `demotion_cause` | text | yes |  |  |
 | `stopped_at` | timestamp with time zone | yes |  |  |
 | `stopped_by` | uuid | yes |  | → `principals.id` |
+| `limit_raised_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
@@ -4546,6 +4548,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Triggers**
 
 - `agent_configs_guard`: before insert or update, runs `app.agent_configs_guard()`
+- `agent_configs_limit_raised`: before insert or update, runs `app.agent_configs_limit_raised()`
 - `agent_configs_stopped`: before insert or update, runs `app.agent_configs_stopped()`
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 

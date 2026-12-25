@@ -1347,6 +1347,7 @@ erDiagram
     text demotion_cause "null"
     timestamptz stopped_at "null"
     uuid stopped_by FK "null"
+    timestamptz limit_raised_at "null"
     timestamptz created_at
     timestamptz updated_at
   }

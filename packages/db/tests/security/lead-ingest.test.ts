@@ -654,23 +654,31 @@ describe('the messages of a form that changes hands (crm.sources.write:all)', ()
 
   /** Holds a transaction of one principal open after its work, until `commit()`. */
   async function held(who: Principal, work: (run: (q: SQL) => Promise<unknown>) => Promise<void>) {
-    let commit = () => {};
-    const gate = new Promise<void>((resolve) => (commit = resolve));
-    let ready = () => {};
-    const worked = new Promise<void>((resolve) => (ready = resolve));
+    const open: { commit?: () => void; worked?: () => void } = {};
+    const gate = new Promise<void>((resolve) => {
+      open.commit = resolve;
+    });
+    const worked = new Promise<void>((resolve) => {
+      open.worked = resolve;
+    });
     const done = asPrincipal(who, async ({ tx }) => {
       await work((q) => tx.execute(q));
-      ready();
+      open.worked?.();
       await gate;
     });
     await Promise.race([worked, done]);
-    return { commit: () => (commit(), done) };
+    return {
+      commit: () => {
+        open.commit?.();
+        return done;
+      },
+    };
   }
   /** Whether a promise is still waiting a moment later: for the lock the other one holds. */
   const waits = async (p: Promise<unknown>) =>
     (await Promise.race([
       p.then(() => 'done'),
-      new Promise((resolve) => setTimeout(() => resolve('waits'), 400)),
+      new Promise((resolve) => setTimeout(resolve, 400, 'waits')),
     ])) === 'waits';
 
   it('go back to nobody when it is disconnected, and to whoever connects it next', async () => {
