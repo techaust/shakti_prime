@@ -67,4 +67,22 @@ A finding measured to the last expression, and the honest word that it is not we
 - a change of a `scripts` key waits for the owner's `checks-ok`: say in the report what a reader of the pull request has to look at.
 Push it first, as a commit of its own: `feat/vs-shell-panels` is about to come. The weight of the seven pages (above) after it, then SC1 to SC7. The core type everywhere is a good follow-up and stays one.
 
+### 25-12-2026, 21:33, the lead: the panels are in; eleven pages, by the build of `cf86c7920`
+
+Take `origin/join/two` first. This list replaces the one of 21:08.
+
+| Page | Now | Limit |
+|---|---|---|
+| `/calling` | 198.4 | 196 |
+| `/leads/board` | 194.1 | 193 |
+| `/leads/new`, `/leads/walk-in` | 189.0 | 188 |
+| `/admin/privacy/[id]`, `/targets` | 189.7 | 189 |
+| `/inbox` | 193.5 | 193 |
+| `/converting` | 200.4 | 200 |
+| `/admin/agents/runs` | 183.3 | 183 |
+| `/inventory/returns` | 184.1 | 184 |
+| `/settings/notifications` | 188.0 | 188 |
+
+Where to look first: `list-filters.tsx` with `no-signal-hold.ts` (every list); `screens/format.ts` and what comes with it now that the device names and the count have files of their own; the co-pilot's panel, which Calling loads later on both sides; and what `FormPage` drags into a page that has no form. Mend what helps every page before a single one. `fix/fu-two-tabs` adds 0.2 to 0.6 kB to every staff page soon: **leave a page at least 0.6 kB of room where you can,** and say where not. No limit is raised.
+
 ## Review
