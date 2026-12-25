@@ -62,7 +62,7 @@ Times are IST. The old system is frozen from Friday 18:00 (§1).
 | When | Who | What | Checkpoint |
 |---|---|---|---|
 | Fri 18:00 | Data owner | Old system frozen; final export of every file. | Every file received, with its row count from the old system. |
-| Fri 19:00 | Cutover lead | Production backup taken and the restore point noted; Integration health clean. | Backup recorded. |
+| Fri 19:00 | Cutover lead | Production backup taken and the restore point noted; **Settings › Is everything working?** clean. | Backup recorded. |
 | Sat 09:00 | Importer of each company | Import the **customers** files, company by company. | Each file's counts add up (§4). |
 | Sat 12:00 | Accounts | Check 20 customers per company against the old records: name, mobile, village, company. | No more than 1 difference per 20; every difference logged. |
 | Sat 12:30 | An Executive | Open Admin › **Teams** with **All companies** chosen: every caller and team lead is in a team, and has signed in. **Move all leads** writes the caller's team on each lead and offers only people who have signed in, and Sunday's targets need the team. | The page has no list headed "need a team"; no team lead is marked *(invited)*, and opened from the number of people, no team shows anyone as **Invited**. A Store Manager under "works without a team" is as it should be. |
@@ -97,4 +97,4 @@ At Saturday 18:00 the data owner decides, on the cutover lead's report:
 ## 7. After the weekend
 
 - The cutover lead files the cutover log (files, counts, CSVs, decisions, times, the deleted rehearsal files) with the [client actions](../13-client-packs/client-actions.md) record.
-- The developer on call watches error reports and Integration health for the first week, and the nightly jobs (rescoring, duplicate search, quote expiry, lead anonymisation) in their logs.
+- The developer on call watches error reports and **Settings › Is everything working?** for the first week, and the nightly jobs (rescoring, duplicate search, quote expiry, lead anonymisation) in their logs.
