@@ -300,6 +300,7 @@ export function TaxSettingsScreen({
         <TakeBackQuestion
           key={taken.id}
           {...taken}
+          focusAfter={() => [addButton.current]}
           returnFocusTo={() => [takeButtons.get(taken.id), addButton.current]}
           onDone={() => {
             setTaken(undefined);

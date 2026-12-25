@@ -135,6 +135,26 @@ describe('crm.account.update', () => {
     ).rejects.toMatchObject({ code: 'validation_failed' });
   });
 
+  it('changes the name beside an older mistyped GSTIN, and checks one that is given', async () => {
+    const k = await customerOf(caller);
+    const older = '08ABCDE1243F1Z0';
+    // As recorded before the last character of a GSTIN was checked.
+    await asMigrator((m) => m`update accounts set gstin = ${older} where id = ${k.accountId}`);
+    const change = { entityId: 1, accountId: k.accountId, name: 'Renamed farm' };
+    await run(caller, updateAccount, change);
+    const [account] = await asMigrator(
+      (m) => m<{ name: string; gstin: string }[]>`
+        select name, gstin from accounts where id = ${k.accountId}`,
+    );
+    expect(account).toEqual({ name: 'Renamed farm', gstin: older });
+    await expect(
+      run(caller, updateAccount, { ...change, gstin: '08ABCDE1324F1Z0' }),
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
+    });
+  });
+
   it('is refused without crm.account.write, and to an agent', async () => {
     const k = await customerOf(caller);
     const accounts = await createTestPrincipal('accounts', [1]);

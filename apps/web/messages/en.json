@@ -7143,9 +7143,10 @@
       "submit": "Save split",
       "done": "The composite supply split is saved."
     },
-    "farStart": {
+    "startQuestion": {
       "title": "Start on {date}?",
-      "detail": "That is more than a year away. Until then, what applies now goes on. Check the year.",
+      "past": "That day is in the past. Quotes already made do not change. Check the date.",
+      "far": "That is more than a year away. Until then, what applies now goes on. Check the year.",
       "confirm": "Save with this date",
       "keep": "Change the date"
     },

@@ -12,7 +12,7 @@ import { FormDialog } from '../companies/form-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { useFarStart } from './use-far-start';
+import { useStartQuestion } from './use-start-question';
 
 const FIELDS = ['hsn', 'itemId', 'ratePct', 'effectiveFrom', 'lastDay', 'sourceRef'] as const;
 
@@ -33,7 +33,7 @@ export function RateDialog({
 }) {
   const t = useTranslations('taxSettings.rateDialog');
   const { run, pending, failure } = useCommand(setTaxRate);
-  const { ask, question } = useFarStart(today, run);
+  const { ask, question } = useStartQuestion(today, 'rate-from', run);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [target, setTarget] = useState<'hsn' | 'item'>('hsn');
   const [item, setItem] = useState<ItemDto | undefined>();

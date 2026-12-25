@@ -74,6 +74,29 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 
+describe('a bank account with more than one box wrong (N3)', () => {
+  it('marks each of them at the first try, with its own sentence', async () => {
+    updateEntity.mockReset();
+    updateEntity.mockResolvedValueOnce({
+      ok: false,
+      error: 'account_number_invalid',
+      field: 'bankDetails.accountNumber',
+      others: [{ error: 'ifsc_invalid', field: 'bankDetails.ifsc' }],
+    });
+    await open();
+    await type(box('bank-account'), '12');
+    await type(box('bank-ifsc'), 'SBIN');
+    await click(button('Save bank account'));
+    await vi.waitFor(() => {
+      expect(box('bank-account').getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(box('bank-ifsc').getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById('bank-ifsc-error')?.textContent).toContain('IFSC');
+    expect(box('bank-branch').getAttribute('aria-invalid')).not.toBe('true');
+    expect(document.activeElement?.id).toBe('bank-account');
+  });
+});
+
 describe('a bank account that somebody changed while its form was open (H2)', () => {
   it('sends what the form showed with the change', async () => {
     await refusal();

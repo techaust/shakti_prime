@@ -10,7 +10,7 @@ import { FormDialog } from '../companies/form-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { useFarStart } from './use-far-start';
+import { useStartQuestion } from './use-start-question';
 
 const FIELDS = [
   'segment',
@@ -42,7 +42,7 @@ export function RuleDialog({
   const t = useTranslations('taxSettings.ruleDialog');
   const activity = useTranslations('activity');
   const { run, pending, failure } = useCommand(setCompositeRule);
-  const { ask, question } = useFarStart(today, run);
+  const { ask, question } = useStartQuestion(today, 'rule-from', run);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [problems, setProblems] = useState<ReadonlySet<Problem>>(new Set());
   const [toText, setToText] = useState('');

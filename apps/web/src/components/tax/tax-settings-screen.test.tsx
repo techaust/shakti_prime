@@ -5,7 +5,8 @@ import { button, click, field, mount, settled, type, unmount } from '../../testi
 import { TaxSettingsScreen } from './tax-settings-screen';
 
 // Prices and tax: a person types and reads the last day a rate applies, what applies today stands
-// first, and a rate nobody has used can be taken back (docs/runs/phase7/vs-settings.md, H1, M5, D2).
+// first, and a rate nobody has used can be taken back (docs/runs/phase7/vs-settings.md, H1, M5, D2,
+// N1, N5 to N7).
 
 const actions = vi.hoisted(() => ({
   setTaxRate: vi.fn(),
@@ -71,7 +72,15 @@ beforeEach(() => {
 afterEach(async () => {
   await settled();
   await unmount();
+  vi.restoreAllMocks();
 });
+
+/** jsdom draws nothing, and focus goes only to what is drawn: here everything on the page is. */
+const everythingDrawn = () =>
+  vi
+    .spyOn(Element.prototype, 'getClientRects')
+    .mockReturnValue([{ width: 1, height: 1 }] as unknown as DOMRectList);
+const focused = () => document.activeElement?.textContent;
 
 describe('the GST rates', () => {
   it('stand with what applies today first, then what is to come, then what has ended', async () => {
@@ -112,6 +121,35 @@ describe('the GST rates', () => {
       reason: 'Typed for the wrong code',
     });
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('give the focus to Add a rate once one is taken back, and to its own button when it is kept', async () => {
+    everythingDrawn();
+    await show();
+    await open(button('Take back'));
+    await click(button('Keep the rate'));
+    await vi.waitFor(() => {
+      expect(focused()).toBe('Take back');
+    });
+    actions.takeBackTaxRate.mockResolvedValue({ ok: true, data: { id: id(3), goesOnId: id(2) } });
+    await open(button('Take back'));
+    const reason = document.querySelector('textarea');
+    if (reason === null) throw new Error('no reason box');
+    await type(reason, 'Typed for the wrong code');
+    await click(button('Take it back'));
+    // The row goes with its button once the page is read again.
+    await vi.waitFor(() => {
+      expect(focused()).toBe('Add a rate');
+    });
+  });
+
+  it('keep a date in one piece in the question', async () => {
+    await show();
+    await open(button('Take back'));
+    const day = [...document.querySelectorAll('[role="alertdialog"] span')].find(
+      (el) => el.textContent === '01-04-2027',
+    );
+    expect(day?.className).toContain('whitespace-nowrap');
   });
 
   it('say that nothing applies from the day of the only rate of a code', async () => {
@@ -163,6 +201,37 @@ describe('adding a rate', () => {
     });
     expect(actions.setTaxRate).not.toHaveBeenCalled();
     await click(button('Save with this date'));
+    await settled();
+    expect(actions.setTaxRate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads back to the date, not to Save, when the date is to be changed', async () => {
+    everythingDrawn();
+    await fill('01-04-2926', '');
+    await open(button('Save rate'));
+    await vi.waitFor(() => {
+      expect(text()).toContain('Start on 01-04-2926?');
+    });
+    await click(button('Change the date'));
+    await vi.waitFor(() => {
+      expect(document.activeElement?.id).toBe('rate-from');
+    });
+    expect(actions.setTaxRate).not.toHaveBeenCalled();
+  });
+
+  it('asks about a first day that has passed too, and never about today', async () => {
+    actions.setTaxRate.mockResolvedValue({ ok: true, data: {} });
+    await fill('23-12-2026', '');
+    await open(button('Save rate'));
+    await vi.waitFor(() => {
+      expect(text()).toContain('Start on 23-12-2026?');
+    });
+    expect(text()).toContain('That day is in the past. Quotes already made do not change.');
+    expect(actions.setTaxRate).not.toHaveBeenCalled();
+    await click(button('Change the date'));
+    await settled();
+    await type(field('rate-from'), '24-12-2026');
+    await click(button('Save rate'));
     await settled();
     expect(actions.setTaxRate).toHaveBeenCalledTimes(1);
   });

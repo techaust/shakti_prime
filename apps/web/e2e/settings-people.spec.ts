@@ -14,7 +14,7 @@ import {
 } from './support/fixtures';
 import { setPasswordLinkFor } from './support/mail';
 import { runLetters } from './support/run-letters';
-import { chooseFromMore } from './support/settings';
+import { chooseFromMore, openCompany } from './support/settings';
 import { signInThroughScreens, submitSignIn } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
 import { E2E_PASSWORD, SNAPSHOT_COMPANY } from './support/users';
@@ -273,6 +273,56 @@ test.describe('the pages of people on a phone', () => {
           ),
         )
         .toBe(0);
+    }
+  });
+
+  test('have the buttons of their bar one under another where large text leaves no room', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'phone', 'Only a phone has the bar.');
+    await openCompany(page, SNAPSHOT_COMPANY.name);
+    const company = new URL(page.url()).pathname;
+    for (const width of [400, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [address, other, main] of [
+        [company, 'Print a proof page', 'Edit details'],
+        [`${company}?edit=details`, 'Cancel', 'Save changes'],
+        ['/admin/users?view=all', 'Roles', 'Invite a person'],
+      ] as const) {
+        await page.goto(address);
+        const bar = page.locator('[data-action-bar]');
+        await expect(bar).toBeVisible();
+        await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        const at = `${address} at ${String(width)}`;
+        for (const name of [other, main]) {
+          const button = bar.getByRole(/Print|Save/.test(name) ? 'button' : 'link', { name });
+          const cut = () =>
+            button.evaluate((el) => {
+              const words = document.createRange();
+              words.selectNodeContents(el);
+              const { left, right } = words.getBoundingClientRect();
+              const box = el.getBoundingClientRect();
+              // How far the words, and then the button, reach past what holds them.
+              return Math.ceil(
+                Math.max(right - box.right, box.left - left, box.right - window.innerWidth, 0),
+              );
+            });
+          await expect.poll(cut, `${name}, ${at}`).toBe(0);
+        }
+        // The page still ends above the bar, however many lines it has.
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        const ends = () =>
+          page.getByRole('main').evaluate((part) => {
+            const top = part.querySelector('[data-action-bar]')?.getBoundingClientRect().top ?? 0;
+            const last = [...part.querySelectorAll('a, button, input, li, dd')]
+              .filter((el) => el.closest('[data-action-bar]') === null && el.checkVisibility())
+              .map((el) => el.getBoundingClientRect().bottom);
+            return Math.ceil(Math.max(...last) - top);
+          });
+        await expect.poll(ends, at).toBeLessThanOrEqual(0);
+      }
     }
   });
 

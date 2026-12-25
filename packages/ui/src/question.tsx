@@ -62,6 +62,11 @@ export interface QuestionProps {
    * has (`return-focus.ts`): the menu's button.
    */
   returnFocusTo?: ReturnFocusTo;
+  /**
+   * Where the focus goes after, before what opened the question: when that is about to go with what
+   * was done, or when the answer is a box to put right. Nowhere from here, it goes as always.
+   */
+  focusAfter?: ReturnFocusTo;
   /** The sentence for a question that could not be fetched. */
   failed: string;
 }
