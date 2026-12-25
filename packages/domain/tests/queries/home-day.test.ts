@@ -576,7 +576,8 @@ describe('homeChatsWaiting', () => {
         listChatsAcross(c.principal, (_, part) => part(c), { view: 'waiting', limit: 50 }),
       );
       expect(list.items.map((i) => i.id).sort()).toEqual([...ids].sort());
-      expect(waiting.at).toBe(list.items.at(-1)?.lastInboundAt);
+      // The list of those that wait begins with the one that has waited longest.
+      expect(waiting.at).toBe(list.items[0]?.lastInboundAt);
     }
     const gm = await lists(
       d.people.general_manager,

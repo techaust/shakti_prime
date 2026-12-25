@@ -92,7 +92,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
-      'apps/web/src/actions/leads-page.ts': ['leadPage loadLeadPage'],
+      'apps/web/src/actions/leads-page.ts': [
+        'customerHolder loadCustomerHolder',
+        'leadPage loadLeadPage',
+      ],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
         'mergeCustomers companyRead',
