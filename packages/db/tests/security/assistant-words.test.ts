@@ -55,11 +55,11 @@ const scope = (tx: Tx, ...ids: string[]) =>
 const actionsOf = (tx: Tx, c: PrivacyCustomer) =>
   tx<{ id: string; input_json: Record<string, unknown>; decided_input_json: unknown }[]>`
     select id, input_json, decided_input_json from agent_actions
-     where id = any (${c.rows.agent_actions ?? []}::uuid[]) order by decided_at nulls first`;
+     where id = any (${c.rows.agent_actions ?? []}::uuid[]) order by decided_at nulls first, id`;
 
 const messagesOf = (tx: Tx, c: PrivacyCustomer) =>
   tx<Record<string, unknown>[]>`
-    select * from whatsapp_messages where thread_id = ${c.threadId} order by direction, kind`;
+    select * from whatsapp_messages where thread_id = ${c.threadId} order by direction, kind, id`;
 
 describe('the keys that hold words', () => {
   it('are the ones the contract names', async () => {
