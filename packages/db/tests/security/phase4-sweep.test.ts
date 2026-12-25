@@ -835,10 +835,25 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.alert) }),
   },
+  'app.notice_visit_change_people(smallint,uuid,uuid[],uuid[],timestamp with time zone)': {
+    of: 'vs-visits, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.visit),
+      2: sql`array[${uuid(SWEEP_RECORDS.person)}]`,
+      3: sql`'{}'::uuid[]`,
+      4: sql`now()`,
+    }),
+  },
   'app.notice_visit_people(smallint,uuid)': {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.visit) }),
+  },
+  'app.people_not_going(smallint,uuid[])': {
+    of: 'vs-visits, who can go on no visit any more',
+    control: { by: 'owner:project_manager' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.person)}]` }),
   },
   'app.open_subsidy_flow(uuid,uuid)': {
     of: 'J4',
@@ -1074,6 +1089,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
   },
+  'app.visit_booked_by(smallint,uuid,timestamp with time zone)': {
+    of: 'vs-visits, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.visit), 2: sql`now()` }),
+  },
+  'app.visit_booked_check(smallint,uuid)': {
+    of: 'vs-visits',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
   'app.visit_cancel_check(smallint,uuid,uuid)': {
     of: 'fu-visit-cancelled',
     people: true,
@@ -1086,6 +1111,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       1: uuid(SWEEP_RECORDS.project),
       2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
     }),
+  },
+  'app.visits_of_leave(smallint,uuid[])': {
+    of: "vs-visits, HR1's approved leave",
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
