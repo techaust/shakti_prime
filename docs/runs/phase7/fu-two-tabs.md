@@ -391,33 +391,48 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 | 1. `join/two`'s screens stand | Done. The eight screens that are gone stay gone. `DrawnFor` stands round every page whose client screen, form or later part draws the header; `PageLayout` in the client screens; the companies go with every press made by hand; the new roles form compares again (`rolesRead`), without which every save of roles would have been refused |
 | 2. `layout.tsx` | Done |
 | 3. `Page` | Done: `join/two`'s look in `page-layout.tsx`, `page.tsx` is `DrawnFor` round it |
-| 4. One voice for no signal | Done: each of the three keeps what is its own (what stands there may be old, the list changes by itself, the link stays), and whoever speaks second leaves out that there is no signal: the filters under a page's band (`globals.css`), and the guard where a band or the filters say it. In the browser: **not run yet** |
-| 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | Done, each held by a test (`press-companies.test.tsx`), with `useHeld()` as well. `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. In `two-tabs.test.ts` a lost press is never answered "nothing was saved" after the company changed: written, **not run yet** |
+| 4. One voice for no signal | Done: each of the three keeps what is its own (what stands there may be old, the list changes by itself, the link stays), and whoever speaks second leaves out that there is no signal: the filters under a page's band (`globals.css`), and the guard where a band or the filters say it. `two-tabs.spec.ts` presses a link and types in the filters with no signal on Leads, and finds it said once; it passes in the three projects |
+| 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | Done, each held by a test (`press-companies.test.tsx`), with `useHeld()` as well. `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. In `two-tabs.test.ts` a lost press is never answered "nothing was saved" after the company changed, which passes |
 | 6. The migration, no limit raised | Done. `join/two` alone, built here the same way, is over on 11 pages; with this slice the same 11 and no other. Kilobytes, `join/two` alone / with this slice / limit: `/calling` 198.4 / 198.6 / 196, `/converting` 200.4 / 200.5 / 200, `/leads/board` 194.1 / 194.2 / 193, `/inbox` 193.5 / 193.7 / 193, `/targets` 189.7 / 189.8 / 189, `/admin/privacy/[id]` 189.7 / 189.8 / 189, `/leads/new` and `/leads/walk-in` 189.0 / 189.2 / 188, `/settings/notifications` 188.0 / 188.2 / 188, `/inventory/returns` 184.1 / 184.4 / 184, `/admin/agents/runs` 183.4 / 183.7 / 183; and `/reports/[report]`, which the lead named, is inside its 195 both ways |
 
 **Seat 14's early findings:** E1 to E5 are mended. E1: `drawn-for.test.ts` follows every import now, `import()` and `.ts` too, and judges by the syntax tree; it named ten more pages than E1 did. E2: `bare-keys.test.ts` finds a write called with nothing beside its input. E3: a read says which companies were in view (`toResult()`), and a list shows an answer of others as a refusal for the company (`useReadHere()`); a dial or a recording, which also come through `useQuery()`, write and so say nothing. E4: the waiting page loads itself again after 5 seconds. E5: such an upload can be tried again. A test each for E3, E4 and E5 is written.
 
+**Seat 14's last word** (03c84661c) asked for a case that fails when `useQuery()` no longer looks after a refused read: it is in `press-companies.test.tsx`. Of its E7 the recording is noticed now too (`bare-keys.test.ts`). E6 and the other four of E7 stay for a follow-up, as it says.
+
+**The mends of the join taken out, one at a time, in a copy:** 16, all noticed by a test. One was silent at first (a typed price without its companies) and has its test now (`price-sheet.test.tsx`).
+
 **Checks since the merge**
 | Check | On | Result |
 |---|---|---|
-| Typecheck, all 12 workspaces | 95f224ba2 | passed; `web` and `@shakti/domain` again on 942854bd3 |
-| Format, copy-lint, `db:generate`, `db:docs`, `machines:docs` | 95f224ba2 | passed, nothing to make |
-| Lint, whole repository | 9ef4a2d7d | 2 errors and 1 warning, mended; those three folders alone since: clean. The whole one **to be run again** |
-| Unit tests, all workspaces | 9ef4a2d7d | all passed but one of `web` (6,771 passed): `doors.test.ts` at its limit of 5 seconds, and alone it passes |
-| Suite `db` | 4f4484210 | 4,119 passed |
-| Suite `domain` | 4f4484210 | 6,057 passed, 9 failed; mended, and the four files alone since: passed. The guard had found four reads and one form new in `join/two`, each now listed with its reason |
-| Suite `web` | faab4f7ed | 1,302 passed, 32 failed, all of them tests that compared a whole answer or pressed without what `join/two` sends; mended, and the eight files alone since: 246 passed |
-| The three suites unbroken | | **not run yet** |
-| Build, `js-budget` | 942854bd3 | built; the 11 pages of point 6 over, no other |
-| Journeys, light: `two-tabs`, `teams`, `leave-guard`, `no-signal`, `settings-people` | 74b803d57 | my own pass on the new screens but for one name, mended; two of `join/two` fail, below |
-| The 42 specs and those of Leads, Customers, Sales and Returns | | **running in the light theme; the phone and dark not run yet** |
+| Typecheck, format, copy-lint, migrations, lint, unit tests, the three suites | b701ec8e2 | **running**; before it each passed on 9ef4a2d7d or 942854bd3, or its failures were mended and run alone |
+| Build, `js-budget` | 942854bd3 | built; the 11 pages of point 6 over, no other. After it only tests, documents and one comment changed |
+| The 42 specs with `returns`, `sales-start`, `lead-page` and `no-signal` (46), light | ca69fb7b0 | 410 passed, 12 failed, 26 skipped, 4 did not run |
+| The same, phone | b815ba4b0 | 417 passed, 14 failed, 17 skipped, 4 did not run |
+| The same, dark | ae3d4deae | 400 passed, 15 failed, 33 skipped, 4 did not run |
+| `teams`, `settings-people`, light | 942854bd3 | `teams` passed; `settings-people` 1 failed, below |
+
+The 42 hold the specs of Leads and Customers; Sales is `sales-start`, with `quotes` and `orders` of the 42. Pictures were not compared, and nothing was tried a second time. The build under test was that of 942854bd3 throughout.
+
+**None of the failures is this slice's.** What was run on `join/two` alone (0d671aee7, built here, same database) is said for each:
+| Journey | What stands in its way | On `join/two` alone |
+|---|---|---|
+| `document-collection` "once a day", `documents` "last four digits only", `handover` "the way to her next call", `help` "prints the role guide", `inventory-home` "each count matches", `sales-start` "why a kit is not offered", `warranty` "the new one that came" | the new screens say or place it otherwise | fails at the same line |
+| `reports` "no stock value and no job costs", "tell of no price" | **to look at:** the General Manager's report library is sent the words of the margin report ("Margin share"), and the Store's page of purchase orders holds what the journey takes for a price. No figure was seen | fails at the same line |
+| `privacy` "erases a person", "waits for an order under way" | the messages and the History of a customer stand in a part of their own now | not run; read on the page |
+| `no-signal` "Customers", `settings-people` "a suspended person's leads" | they look for "Find a customer" and "Line of business", which are gone | not run; read on the page |
+| `customers` "records a consent" (phone, dark) | each run leaves a customer of the same name, and the board then shows several | fails |
+| `messages` "Answered today" (phone, dark) | the list goes by when the customer last wrote; that was seeded at 23:24, and these runs came after midnight in India. It passed in light, before midnight | passed, where an earlier run had the customer write again |
+| `messages` "what they write next" (dark; 3 of 7) | an old "Play", scrolled out of sight in the chat, lies at the height of the search box, and the measure counts it | 9 of 9 passed, with other lengths of the chat |
+| `knowledge` "for the whole group" (dark; 1 of 7) | the button was pressed before the page heard it; the journey waits now | passed |
 
 **Three things of `join/two` itself, not mended here, since the files are other slices':**
-- **The seed takes its own rows away.** `e2e/setup/home-work.ts` numbers its records with `…e2e8`, as `dispatch-gates-fixtures.ts` does, and clears by that number: the dispatch gate's orders and customers are gone after the first seeding, so `dispatch-gates.spec.ts` finds none, and a second seeding of the same database stops at a panel that is there already (`stock_serial_exists`). `home-work.ts` needs a number of its own.
-- **Two journeys look for fields that are gone:** `settings-people.spec.ts` ("Line of business" on New lead; `support/new-lead.ts` fills the new form) and `no-signal.spec.ts` ("Find a customer").
-- One line of `click-to-dial.test.ts` I made as `join/two` has it by now (f51cc1e24), so that the suite can pass here.
+- **The seed takes its own rows away.** `e2e/setup/home-work.ts` numbers its records with `…e2e8`, as `dispatch-gates-fixtures.ts` does, and clears by that number: the dispatch gate's orders and customers are gone after the first seeding, so `dispatch-gates.spec.ts` finds none, and a second seeding of the same database stops at a panel that is there already (`stock_serial_exists`). `home-work.ts` needs a number of its own; it stands so on `join/two` of 25-12-2026 (b80598ef2) too.
+- **The journeys of the table above** that look for what the new screens no longer say.
+- **A chat answered today leaves "Answered today" at midnight's edge:** the list goes by the customer's last message, not by the answer, so one written yesterday evening and answered this morning is under neither "Waiting" nor "Answered today".
 
-**Next step:** the journeys in the three projects; the mends taken out once each; the three suites unbroken; the whole lint; the documents.
+**How I used the databases:** 54336 for the suites, twice. 54331 for the journeys, one seeding; the second one, begun by mistake, stopped at the panel above after it had given the people new sign-in codes, so I ran the seed through once more with that step skipped, uncommitted and put back.
+
+**Linux baselines:** this slice changes no picture of its own; the look is `join/two`'s.
 
 ## Review
 
