@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
 import { editablePrice } from '../../screens/typed-price';
 import { useCommaWords } from '../screens/use-comma-words';
-import type { TypedPrices } from './use-typed-prices';
+import { answers, type TypedPrices } from './use-typed-prices';
 
 /** Puts the keyboard in the box under this one, of those in sight; at the last it stays. */
 function toNextBox(box: HTMLInputElement): boolean {
@@ -41,8 +41,9 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
       event.preventDefault();
+      if (!answers(box, event)) return;
       // Leaving the box saves it, unless it asks for a press; the last one is not left.
-      if (box?.asks === true) void prices.save(row);
+      if (box?.asks !== undefined) void prices.save(row);
       if (!toNextBox(event.currentTarget)) void prices.save(row);
     } else if (event.key === 'Escape' && box !== undefined) {
       event.preventDefault();
@@ -111,8 +112,9 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
               type="button"
               aria-label={t('tryAgainFor', { name: row.name })}
               className="max-md:min-h-control-phone font-semibold underline underline-offset-4"
-              onClick={() => {
-                void prices.save(row);
+              onClick={(event) => {
+                // The second of a double click is no answer to what the first one was told.
+                if (event.detail < 2) void prices.save(row);
               }}
             >
               {t('tryAgain')}

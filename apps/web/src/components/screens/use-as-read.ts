@@ -14,6 +14,8 @@ import type { CommandFailure } from './use-command';
 export interface FactWords<V> {
   label: ReactNode;
   show?: (value: V) => ReactNode;
+  /** What stands under "Now" where both would read alike: two moments of one minute. */
+  alike?: ReactNode;
 }
 
 /** The words of every fact that `seen` holds, by its name. */
@@ -105,16 +107,12 @@ export function useAsRead<F extends object>(
       facts: changed.flatMap((id) => {
         const fact = wordsOf(id);
         if (fact === undefined) return [];
-        const { label } = fact;
+        const { label, alike } = fact;
         const show = shown.includes(id) ? fact.show : undefined;
         const name = id as keyof F;
-        return {
-          id,
-          label,
-          ...(show === undefined
-            ? {}
-            : { values: { was: value(show, was[name]), now: value(show, seen[name]) } }),
-        };
+        if (show === undefined) return { id, label };
+        const [before, now] = [value(show, was[name]), value(show, seen[name])];
+        return { id, label, values: { was: before, now: before === now ? (alike ?? now) : now } };
       }),
       openAgain: unread ? { label: t('openAgain'), onPress: openAgain } : undefined,
     };

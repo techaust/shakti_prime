@@ -24,8 +24,11 @@ export interface TypedBox {
   state: 'typing' | 'saving' | 'checking' | 'saved' | 'wrong' | 'failed' | 'emptied';
   /** Why it is not saved, from the catalogue. */
   why?: string;
-  /** It would go over a price the person was just told of: only their next press sends it. */
-  asks?: boolean;
+  /**
+   * It would go over a price the person was told of, at this moment (`performance.now()`): only
+   * their next press sends it, once they can have read that (`answers()`).
+   */
+  asks?: number;
 }
 
 /** Who took the draft from under the typing, and when: approved, or withdrawn with neither. */
@@ -40,6 +43,17 @@ const sameSearch = (a: Asked, b: Asked) => a.q === b.q && a.category === b.categ
 const SAVED_SHOWN_MS = 4000;
 /** How long the saving rests before the run of saved prices is read out once. */
 const RUN_ENDS_MS = 1200;
+
+/** Whether nobody can have read yet what this box was told of: for its first second. */
+const isUnread = (box: TypedBox | undefined) =>
+  box?.asks !== undefined && performance.now() - box.asks < 1000;
+
+/**
+ * Whether an Enter in this box is meant for what it says now. One held down is not, nor is the
+ * second of two in a row, which would write over a price that its person never read.
+ */
+export const answers = (box: TypedBox | undefined, enter: { repeat: boolean }) =>
+  !enter.repeat && !isUnread(box);
 
 /** A box whose answer is awaited. */
 const isOnTheWay = (box: TypedBox | undefined) =>
@@ -58,6 +72,7 @@ const isUnsaved = (box: TypedBox) => box.state !== 'saved' && box.state !== 'emp
  *
  * Each price goes with the one that stood beside its box as the typing began, or as the person was
  * told since: one that a colleague set meanwhile is said, and written over only by the next press.
+ * What is typed on in the moment it was told takes the words away unread, so it is told again.
  */
 export function useTypedPrices({
   priceListId,
@@ -94,6 +109,8 @@ export function useTypedPrices({
   const unknown = useRef(new Map<string, { price: string; key: string; seen: PriceAsRead }>());
   /** For a row with a box, the price of it that the person last read here; null for none. */
   const known = useRef(new Map<string, string | null>());
+  /** For a box that asks, the price its person had read before they were told of another. */
+  const beforeTold = useRef(new Map<string, string | null>());
   /** The saves on their way, a row's one after another, so that the last typed is the last saved. */
   const onTheWay = useRef(new Map<string, Promise<void>>());
   /** The boxes as they are now, which an answer that comes later asks; only `change()` writes it. */
@@ -123,6 +140,8 @@ export function useTypedPrices({
   const type = useCallback(
     (row: PriceSheetRowDto, typed: string) => {
       setRows((all) => (all[row.id] === undefined ? { ...all, [row.id]: row } : all));
+      const read = beforeTold.current.get(row.id);
+      if (read !== undefined && isUnread(latest.current[row.id])) known.current.set(row.id, read);
       if (!known.current.has(row.id)) known.current.set(row.id, row.price);
       change(row.id, { typed, state: 'typing' });
     },
@@ -182,7 +201,12 @@ export function useTypedPrices({
       const overtaken = () => latest.current[row.id]?.typed !== typed;
       const say = (state: 'saved' | 'failed', why?: string, asks = false) => {
         if (!overtaken()) {
-          const box: TypedBox = { typed, state, asks, ...(why === undefined ? {} : { why }) };
+          const box: TypedBox = {
+            typed,
+            state,
+            ...(asks ? { asks: performance.now() } : {}),
+            ...(why === undefined ? {} : { why }),
+          };
           change(row.id, box);
           if (state === 'saved') {
             setTimeout(() => {
@@ -200,7 +224,10 @@ export function useTypedPrices({
       /** Another price stands there: it is said, and the next press is held to it. */
       const another = (was: string | null, now: string, by?: AsReadChange['by']) => {
         // Typed over meanwhile, the box tells nothing of it: its next save is asked about anew.
-        if (!overtaken()) known.current.set(row.id, now);
+        if (!overtaken()) {
+          beforeTold.current.set(row.id, known.current.get(row.id) ?? null);
+          known.current.set(row.id, now);
+        }
         const words = meanwhile(was, now, by);
         notSaved(here.current ? `${words} ${t('meanwhile.yours')}` : words, true);
       };
@@ -335,7 +362,7 @@ export function useTypedPrices({
   /** Leaving a box saves it, but never over a price its person was just told of. */
   const leave = useCallback(
     async (row: PriceSheetRowDto) => {
-      if (latest.current[row.id]?.asks !== true) await save(row);
+      if (latest.current[row.id]?.asks === undefined) await save(row);
     },
     [save],
   );

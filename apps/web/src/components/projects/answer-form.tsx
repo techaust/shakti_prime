@@ -1,6 +1,11 @@
 'use client';
 
-import type { SubsidyGateAsRead, SubsidyGateDto } from '@shakti/contracts';
+import type {
+  ApproveSubsidyGateInput,
+  RejectSubsidyGateInput,
+  SubsidyGateAsRead,
+  SubsidyGateDto,
+} from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Textarea, toast } from '@shakti/ui';
 import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { NoticeBand } from '@shakti/ui/notice-band';
@@ -30,11 +35,15 @@ const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.Pape
 type Answer = 'approved' | 'returned';
 type Problem = 'day' | 'future' | 'load' | 'loadDiffers' | 'reason';
 
+/** One of the two answers: a return has its reason. */
+const saveAnswer = (input: ApproveSubsidyGateInput | RejectSubsidyGateInput, key?: unknown) =>
+  'reason' in input ? rejectSubsidyGate(input, key) : approveSubsidyGate(input, key);
+
 /**
  * Record the answer (docs/runs/phase7/vs-projects.md, point 13): approved, with its day and for
  * the feasibility the load it allows, or sent back, with what they said, in one save. Whoever sent
  * the papers records only that they came back. The command decides again. When the papers were sent
- * again meanwhile, an approval is refused once, and the page behind the notice shows the new ones.
+ * again meanwhile, either answer is refused once, and the page behind the notice shows the new ones.
  */
 export function AnswerForm({
   project,
@@ -88,21 +97,23 @@ export function AnswerForm({
   const answer = own || loadless ? 'returned' : values.answer;
   const approved = answer === 'approved';
   const allowed = loadFromTyped(values.load);
-  const approve = useCommand(approveSubsidyGate);
-  const reject = useCommand(rejectSubsidyGate);
-  const { seen, changed, otherFailure } = useAsRead<SubsidyGateAsRead>(
-    { submittedAt },
-    approve.failure,
-    { submittedAt: { label: t('papersSent'), show: (at) => at && formatDateTime(at) } },
-  );
-  const failure = approved ? otherFailure : reject.failure;
+  // One for both, so that who was told of the new papers with one answer may give the other.
+  const { run, pending, failure: refused } = useCommand(saveAnswer);
+  const [sentAs, setSentAs] = useState<Answer>();
+  const { seen, changed, otherFailure } = useAsRead<SubsidyGateAsRead>({ submittedAt }, refused, {
+    submittedAt: {
+      label: t('papersSent'),
+      show: (at) => at && formatDateTime(at),
+      alike: t('sentAgain'),
+    },
+  });
+  const failure = sentAs === answer ? otherFailure : undefined;
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'answeredOn',
     'sanctionedLoadKw',
     'reason',
   ]);
   const [problem, setProblem] = useState<Problem | undefined>();
-  const pending = approve.pending || reject.pending;
 
   function found(): Problem | undefined {
     if (!approved) return values.reason.trim().length < 3 ? 'reason' : undefined;
@@ -122,29 +133,28 @@ export function AnswerForm({
       return;
     }
     const ref = { entityId: project.entityId, gateId: gate.id };
-    const done = () => {
-      toast.success(t(approved ? 'approvedDone' : 'returnedDone'));
-      form.done();
-    };
-    if (approved) {
-      approve.run(
-        {
-          ...ref,
-          answeredOn: values.day,
-          ...(asksLoad ? { sanctionedLoadKw: allowed } : {}),
-          seen,
+    setSentAs(answer);
+    run(
+      approved
+        ? {
+            ...ref,
+            answeredOn: values.day,
+            ...(asksLoad ? { sanctionedLoadKw: allowed } : {}),
+            seen,
+          }
+        : { ...ref, reason: values.reason.trim(), seen },
+      () => {
+        toast.success(t(approved ? 'approvedDone' : 'returnedDone'));
+        form.done();
+      },
+      {
+        subject: answer,
+        onFailed: ({ asRead }) => {
+          // The load, the papers and who sent them stand on the page: they are read anew.
+          if (asRead !== undefined) router.refresh();
         },
-        done,
-        {
-          onFailed: (refused) => {
-            // The load, the papers and who sent them stand on the page: they are read anew.
-            if (refused.asRead !== undefined) router.refresh();
-          },
-        },
-      );
-    } else {
-      reject.run({ ...ref, reason: values.reason.trim() }, done);
-    }
+      },
+    );
   }
 
   const sentWith = load === null ? '' : String(Number(load));
@@ -275,7 +285,7 @@ export function AnswerForm({
             />
           </Field>
         )}
-        {changed === undefined || !approved ? null : <ChangedFacts {...changed} />}
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
         <ActFailure failure={formFailure} underForm />
       </form>
       <Section title={sentWords('packs')}>

@@ -97,7 +97,7 @@ export function SetPriceButton({
 
 function SetPriceForm({
   target,
-  lists,
+  lists: onThePage,
   companies,
   onClose,
   onChanged,
@@ -112,6 +112,9 @@ function SetPriceForm({
   const t = useTranslations('priceMaster.setPrice');
   const common = useTranslations('common');
   const router = useRouter();
+  // As the form was opened: the page may be read again under it, and says nothing of what changed.
+  // So the press is refused with who changed what, and one whose answer was lost goes again as it was.
+  const [lists] = useState(onThePage);
   const [listId, setListId] = useState(lists[0]?.id ?? '');
   const [typedWrong, setTypedWrong] = useState(false);
   const commas = useSentCommas();

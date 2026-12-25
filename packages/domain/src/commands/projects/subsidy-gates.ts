@@ -169,6 +169,23 @@ async function moveGate(
 }
 
 /**
+ * Locks the gate and holds an answer to the sending whose papers its page showed (`seen`): papers
+ * returned and sent again since then are other papers, perhaps with another load, and are read first.
+ */
+async function requireSendingRead(
+  ctx: CommandContext,
+  { entityId, gateId, seen }: { entityId: number; gateId: string; seen: SubsidyGateAsRead },
+): Promise<void> {
+  const { gate } = await lockGate(ctx, entityId, gateId);
+  await assertAsRead(ctx, {
+    seen,
+    now: { submittedAt: gate.submittedAt?.toISOString() ?? null },
+    dto: SubsidyGateAsRead,
+    by: { id: gate.submittedBy, at: gate.submittedAt },
+  });
+}
+
+/**
  * Writes the day of an approval on the gate's application and nothing else of it, under the
  * application's lock: whatever somebody saved on it meanwhile stands. The load a feasibility answer
  * allows is the one the papers were sent with, frozen since then, so another is refused.
@@ -291,8 +308,7 @@ export const resubmitSubsidyGate = defineCommand({
  * sanctioned load not recorded), nothing is approved. The day of the answer, when it is given, is
  * written on the application first, that one field with its own audit row; the load, when it is
  * given, is held against the one the gate was sent with, frozen since then
- * (`sanctioned_load_under_review`). Papers returned and sent again since the page was read (`seen`)
- * are read first: another load may have gone with them.
+ * (`sanctioned_load_under_review`). It is of the sending the page showed (`requireSendingRead()`).
  */
 export const approveSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.approve',
@@ -303,14 +319,8 @@ export const approveSubsidyGate = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...GATE_AUDIT_FIELDS, ...ANSWER_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-  async handler(ctx, { seen, ...input }) {
-    const { gate: read } = await lockGate(ctx, input.entityId, input.gateId);
-    await assertAsRead(ctx, {
-      seen,
-      now: { submittedAt: read.submittedAt?.toISOString() ?? null },
-      dto: SubsidyGateAsRead,
-      by: { id: read.submittedBy, at: read.submittedAt },
-    });
+  async handler(ctx, input) {
+    await requireSendingRead(ctx, input);
     const moved = await moveGate(ctx, input, 'approve');
     const gate = moved.gate.gate as SubsidyGateKey;
     await recordAnswer(ctx, moved.gate, gate, input);
@@ -332,7 +342,8 @@ export const approveSubsidyGate = defineCommand({
 /**
  * `projects.subsidy.gate.reject`: the portal or the DISCOM returned the gate, with its reason in
  * the person's words; the reason stays in the gate's history and the gate waits for resubmission.
- * Asking the customer for the papers on WhatsApp comes with the document collection (J7).
+ * It is of the sending the page showed (`requireSendingRead()`). Asking the customer for the papers
+ * on WhatsApp comes with the document collection (J7).
  */
 export const rejectSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.reject',
@@ -344,6 +355,7 @@ export const rejectSubsidyGate = defineCommand({
   auditFields: [...GATE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
+    await requireSendingRead(ctx, input);
     const moved = await moveGate(ctx, input, 'reject');
     ctx.emit({
       type: 'projects.subsidy.gate_rejected',

@@ -172,9 +172,17 @@ export const ApproveSubsidyGateInput = z
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
 
-/** `projects.subsidy_gate.reject`: the portal or the DISCOM returned the gate, with its reason. */
+/**
+ * `projects.subsidy.gate.reject`: the portal or the DISCOM returned the gate, with its reason.
+ * `seen` is the sending whose papers came back.
+ */
 export const RejectSubsidyGateInput = z
-  .object({ entityId: EntityIdSchema, gateId: IdSchema, reason: SubsidyReasonSchema })
+  .object({
+    entityId: EntityIdSchema,
+    gateId: IdSchema,
+    reason: SubsidyReasonSchema,
+    seen: SubsidyGateAsRead.strict(),
+  })
   .strict();
 export type RejectSubsidyGateInput = z.input<typeof RejectSubsidyGateInput>;
 

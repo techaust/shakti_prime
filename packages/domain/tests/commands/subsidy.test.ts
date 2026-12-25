@@ -973,6 +973,33 @@ describe('the day the papers went in, and the answer in one change', () => {
     }
   });
 
+  it('names nobody where more than one person changed what the page showed', async () => {
+    await run(manager, assignProject, { ...ref(), ownerId: null, assigneeIds: [engineer.id] });
+    const seen = await openedOn(projectId);
+    await run(gm, updateSubsidyApplication, { ...ref(), ...seen, consumerNo: 'C/81', seen });
+    const between = await openedOn(projectId);
+    const stale = { ...ref(), ...seen, portalApplicationNo: 'NP-81', seen };
+    // One of them is named while they are the only one.
+    expect(await failure(engineer, updateSubsidyApplication, stale)).toMatchObject({
+      asRead: { changed: ['consumerNo'], by: { kind: 'person', name: 'subsidy general_manager' } },
+    });
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...between,
+      discom: 'JdVVNL',
+      seen: between,
+    });
+    expect(await failure(engineer, updateSubsidyApplication, stale)).toMatchObject({
+      reason: 'changed_since_read',
+      asRead: {
+        changed: ['consumerNo', 'discom'],
+        by: null,
+        at: null,
+        now: { consumerNo: 'C/81', discom: 'JdVVNL' },
+      },
+    });
+  });
+
   it('a feasibility answer carries the load the gate was sent with, and no other', async () => {
     await file(order, 'sanctioned_load_letter');
     const { flow, ref: feasibility } = await gateNow('feasibility');
@@ -1158,7 +1185,8 @@ describe('the last mends of the details and the answers (the check of the fix ro
 });
 
 describe('papers sent again since they were read (AGENTS.md §5)', () => {
-  it('are not approved unread: the approval is of the sending the page showed', async () => {
+  /** A registration gate whose papers were sent and came back once. */
+  async function returnedOnce() {
     const order = await makeOrder();
     const projectId = await drafted(order);
     await run(manager, assignProject, {
@@ -1179,27 +1207,85 @@ describe('papers sent again since they were read (AGENTS.md §5)', () => {
     const gate = { entityId: E, gateId };
     const returned = () =>
       run(gm, rejectSubsidyGate, { ...gate, reason: 'The bill is of another meter' });
-    const again = { by: manager, command: resubmitSubsidyGate, input: gate };
     await run(manager, submitSubsidyGate, gate);
     await returned();
+    return {
+      gate,
+      returned,
+      again: { by: manager, command: resubmitSubsidyGate, input: gate },
+      /** Which sending the page shows. */
+      page: async ({ tx }: { tx: Parameters<typeof readSubsidyFlow>[0] }) => {
+        const flow = await readSubsidyFlow(tx, E, projectId);
+        return { submittedAt: flow.gates.find((g) => g.id === gateId)?.submittedAt ?? null };
+      },
+      record: () =>
+        asMigrator(
+          (m) => m`
+            select g.*, (select count(*)::int from subsidy_gate_events e where e.gate_id = g.id) as moves,
+                   (select count(*)::int from outbox_events o
+                     where o.aggregate_id = g.project_id::text) as events
+              from subsidy_gates g where g.id = ${gateId}`,
+        ),
+    };
+  }
 
-    const { told, answer } = await expectHeldToPage({
-      reader: gm,
-      page: async (ctx) => {
-        const flow = await readSubsidyFlow(ctx.tx, E, projectId);
-        const shown = flow.gates.find((g) => g.id === gateId);
-        return { submittedAt: shown?.submittedAt ?? null };
-      },
-      first: again,
-      second: async () => {
-        await returned();
-        return again;
-      },
-      press: (seen) => executeCommand(gm, {}, approveSubsidyGate, { ...gate, seen }),
-      record: () => asMigrator((m) => m`select * from subsidy_gates where id = ${gateId}`),
+  it.each([
+    ['approved', approveSubsidyGate, {}, 'approved'],
+    ['returned', rejectSubsidyGate, { reason: 'The roof plan is missing' }, 'rejected'],
+  ] as const)(
+    'are not %s unread: the answer is of the sending the page showed',
+    async (_, command, answered, state) => {
+      const { gate, returned, again, page, record } = await returnedOnce();
+      const { told, answer } = await expectHeldToPage({
+        reader: gm,
+        page,
+        first: again,
+        second: async () => {
+          await returned();
+          return again;
+        },
+        press: (seen) => executeCommand(gm, {}, command, { ...gate, ...answered, seen }),
+        record,
+      });
+      expect(told).toMatchObject({
+        changed: ['submittedAt'],
+        by: { kind: 'person', name: 'subsidy project_manager' },
+      });
+      expect(answer.gates.find((g) => g.id === gate.gateId)?.state).toBe(state);
+    },
+  );
+
+  it('are returned once, by whichever of two who read them presses first', async () => {
+    const { gate, page, record } = await returnedOnce();
+    await run(manager, resubmitSubsidyGate, gate);
+    const seen = await asPrincipal(gm, page);
+    const input = { ...gate, reason: 'The roof plan is missing', seen };
+    const first = await heldCommand<SubsidyFlowDto>(gm, rejectSubsidyGate, input);
+    const met = await meets(first, () => executeCommand(manager, {}, rejectSubsidyGate, input));
+    expect(met).toMatchObject({
+      waited: true,
+      refused: 'subsidy_gate_transition_not_allowed',
     });
-    expect(told).toMatchObject({ changed: ['submittedAt'], by: { kind: 'person' } });
-    expect(answer.stage).toBe('feasibility');
+    // Asked again with what stands now, it is still the state that refuses: it came back already.
+    const stood = await record();
+    expect(await failure(manager, rejectSubsidyGate, input)).toMatchObject({
+      reason: 'subsidy_gate_transition_not_allowed',
+    });
+    expect(await record()).toEqual(stood);
+  });
+
+  it('a return of an older sending tells who may not answer nothing of it', async () => {
+    const { gate } = await returnedOnce();
+    await run(manager, resubmitSubsidyGate, gate);
+    const press = { ...gate, reason: 'The roof plan is missing', seen: { submittedAt: null } };
+    for (const who of [engineer, otherManager, principalFor('project_manager', [OTHER])]) {
+      const refused = await failure(who, rejectSubsidyGate, press);
+      expect(refused.code).toMatch(/^(forbidden|not_found)$/);
+      expect(refused.asRead).toBeUndefined();
+    }
+    expect(await failure(gm, rejectSubsidyGate, press)).toMatchObject({
+      reason: 'changed_since_read',
+    });
   });
 });
 

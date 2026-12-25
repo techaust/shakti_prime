@@ -37,7 +37,8 @@ const ASKS = `
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
     finance.expense.claim.update finance.expense.claim.submit
-    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
+    projects.subsidy.gate.approve projects.subsidy.gate.reject documents.request.create
+    crm.commission_rule.set
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
     agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
@@ -195,7 +196,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.subsidy.load.sanction projects.subsidy.agreement.sign
     projects.subsidy.material.deliver projects.subsidy.installation.complete
     projects.subsidy.qc.signoff projects.subsidy.gate.submit projects.subsidy.gate.resubmit
-    projects.subsidy.gate.reject projects.survey.submit projects.handover.sign
+    projects.survey.submit projects.handover.sign
     inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback
     imports.job.discard
     hr.employee.reinstate hr.employee.leaving.cancel`,

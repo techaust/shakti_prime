@@ -14453,7 +14453,8 @@
         "loadDiffers": "The papers were sent with {load} kW. For another load, record that the papers came back, change the load and send them again.",
         "reason": "Write what they said, at least 3 characters."
       },
-      "papersSent": "Papers sent"
+      "papersSent": "Papers sent",
+      "sentAgain": "Sent again"
     },
     "send": {
       "title": "Send to the electricity company",

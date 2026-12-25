@@ -30,6 +30,15 @@ async function stateOf(priceListId: unknown, now: Date) {
   return list === undefined ? 'draft' : priceListState(list, istCalendarDate(now));
 }
 
+/** Which sending of a gate's papers stands. */
+async function sendingOf({ gateId }: Input) {
+  const [gate] = await asMigrator(
+    (m) => m<{ submittedAt: Date | null }[]>`
+      select submitted_at as "submittedAt" from subsidy_gates where id = ${String(gateId)}`,
+  );
+  return { submittedAt: gate?.submittedAt?.toISOString() ?? null };
+}
+
 const page: Readonly<
   Record<string, (input: Input, person: Principal, now: Date) => Promise<unknown>>
 > = {
@@ -106,13 +115,8 @@ const page: Readonly<
     );
     return details;
   },
-  'projects.subsidy.gate.approve': async ({ gateId }) => {
-    const [gate] = await asMigrator(
-      (m) => m<{ submittedAt: Date | null }[]>`
-        select submitted_at as "submittedAt" from subsidy_gates where id = ${String(gateId)}`,
-    );
-    return { submittedAt: gate?.submittedAt?.toISOString() ?? null };
-  },
+  'projects.subsidy.gate.approve': sendingOf,
+  'projects.subsidy.gate.reject': sendingOf,
   'crm.commission_rule.set': async ({ partnerId }) => {
     const [openRule] = await asMigrator(
       (m) => m`

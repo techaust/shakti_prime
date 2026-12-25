@@ -1362,7 +1362,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     gateId: newId(),
     seen: { submittedAt: null },
   },
-  'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  'projects.subsidy.gate.reject': {
+    entityId: 1,
+    gateId: newId(),
+    reason: 'blurred bill',
+    seen: { submittedAt: null },
+  },
   // J10: a gate's pack for the electricity company is prepared by a person.
   'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
