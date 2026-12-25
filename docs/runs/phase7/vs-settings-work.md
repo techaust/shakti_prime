@@ -508,6 +508,10 @@ Seat 3 looks at the fixes; beside it this branch is made ready for `main`, so th
 
 Then lint, types, the unit tests, the suites of the area, the build and `js-budget`, and `report: vs-settings-work ready`. No further review: the lead reads the difference, and GitHub runs every check.
 
+### 25-12-2026, the lead: seat 14's unpushed work
+
+Seat 14 came back and saved one commit that was never pushed: `48a30ee38` on `rescue/seat-14-vs-settings-work`, where the phone's rows of the kit take the place of the settings' own cards (ten files, 25 lines in, 50 out). Take it in by `git cherry-pick`, look at the pages on a phone, and go on.
+
 ## Review
 
 24-12-2026, seat 2 (lane 913), Opus 5.6 at high. Branch at `e67ec7bfc`, read against `feat/vs-shell`. Nothing but this section was changed.
