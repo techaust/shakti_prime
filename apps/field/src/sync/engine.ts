@@ -646,7 +646,8 @@ export function createSyncEngine(
     });
   }
 
-  async function pull(): Promise<{ changes: number } | SyncOutcome> {
+  /** The changes pulled, and whether the records of commands the office had taken came with them. */
+  async function pull(): Promise<{ changes: number; settled: boolean } | SyncOutcome> {
     let cursor = await database.localStorage.get<string>(CURSOR_KEY);
     let restarted = false;
     let full = cursor === undefined;
@@ -685,7 +686,7 @@ export function createSyncEngine(
           database.batch(...settled.map((row) => row.prepareDestroyPermanently())),
         );
         await seeOfficeNow();
-        return { changes };
+        return { changes, settled: settled.length > 0 };
       }
     }
     return { kind: 'refused', reason: 'unexpected' };
@@ -1258,6 +1259,8 @@ export function createSyncEngine(
           await refreshStatus({ offline: pulled.kind === 'offline' });
           return pulled;
         }
+        // The receipts of a claim that is at the office now have done their work.
+        if (pulled.settled) await tidy();
         let sent = 0;
         const tried = new Set<string>();
         for (let again = false; ; again = true) {
@@ -1276,8 +1279,7 @@ export function createSyncEngine(
               return after;
             }
             pulled.changes += after.changes;
-            // The receipts of a claim that is there now have done their work.
-            await tidy();
+            if (after.settled) await tidy();
           }
           // A photo that landed while this sync ran was told that it was busy: its command goes now,
           // not with the loop's next round. Each time round sends one not sent before, or it ends.

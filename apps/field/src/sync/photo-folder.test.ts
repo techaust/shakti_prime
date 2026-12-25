@@ -269,6 +269,21 @@ describe('the receipt of a claim that is still on the phone', () => {
     expect(p.names()).toEqual([]);
   });
 
+  it('goes with the next sync when the app was closed as the claim got there', async () => {
+    const { p, run, id, work } = await typed();
+    await sendClaim(run.engine, work);
+    // Closed as the office's answer is written down: what was sent waits for the pull that shows it.
+    p.trouble((step) => (step.includes('expense_claims') ? 'closedBefore' : undefined));
+    void run.engine.syncOnce().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(run.open()).toBe(false);
+    p.trouble(() => undefined);
+    expect(claimAt(p, id)?.state).toBe('submitted');
+    expect(p.names()).toHaveLength(1);
+    await (await p.open()).engine.syncOnce();
+    expect(p.names()).toEqual([]);
+  });
+
   it('goes again with the claim when the office cleared it after 60 days', async () => {
     const { p, run, id, work, fileId } = await typed();
     p.office.advance(61 * DAY);
