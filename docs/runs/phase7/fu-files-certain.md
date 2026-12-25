@@ -162,6 +162,16 @@ Over a thousand deaths, races and failing stores, run and not reasoned: this is 
 
 Then take `origin/join/two` in by one merge commit (your migrations behind its last; `0489` guards every new row of a customer's paper: a refusal there ends as a moved document, and is not tried for ever), the suites on a fresh database of your slot. `report: fu-files-certain fixes`; seat 5 looks at 1 to 4 once more, seat 1 at point 4. `fix/fu-hold-stops` waits for this one.
 
+### 25-12-2026, 18:22, the lead: seat 1's review ruled, into the same round
+
+Two reviewers, apart from each other, found the same high fault: that settles it. For seat 15, beside the ruling on seat 5's:
+
+1. **1, a database that was put back:** point 4 of the first ruling stands, with seat 1's (b) as the way to know it: what a restore changes (the system's identifier, the timeline, the oid of `public.files`) is kept with each round, **beside** the mark in the store. When one differs the round deletes nothing and waits for a person. The young ones are weighed. The limit: 20 files or 1 in 100 of those recorded, whichever is less (it takes the place of my 50). It is told on the notice, never in the log alone. (c) DATABASE §10 and the cutover runbook name the step.
+2. **3, 4, 7, 10** as seat 1 wrote them. 4: tell first, and one end for all the sweeps, 45 seconds after the route began; what did not get its turn comes first in the next hour.
+3. **5** with seat 5's 6: no deletion is started after 8 seconds in all, so nobody waits 10 seconds for the row; an erasure beside a slow store goes through.
+4. **8:** no wait; the page where a hold is set says that a deletion under way at that moment may still finish (`fix/fu-hold-stops` has the page). **9:** the runbook's line. **6** is seat 5's 4.
+5. **11:** `file_unused` is left alone in both places, with a test, whichever of the branches comes first.
+
 ## Review
 
 ### 25-12-2026, seat 5 (lane 1160): the moments and the data
