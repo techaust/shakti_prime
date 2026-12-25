@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 09:06 UTC
+updated: 25-12-2026 09:46 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1128
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/fu-other-person.md
 wait_for: report: fu-other-person done
 done_when: review: fu-other-person, the second look
 note: Tier A, the second of two, without reading seat 13's first: what is written, read, counted, paid or shown in the wrong person's name, when two people share one computer; and does the person at the screen understand what happened and lose nothing.
+
+lane: 1159
+role: review
+branch: fix/fu-booked-and-away
+run_file: docs/runs/phase7/fu-booked-and-away.md
+wait_for: report: fu-booked-and-away done
+done_when: review: fu-booked-and-away, the people
+note: Tier A, the other: as the engineer, the Project Manager, HR, the General Manager and the Executive, story 5 of docs/runs/phase7/joined-walk.md, on a computer and a phone: does each understand at once what is so and what to do.
