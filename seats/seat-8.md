@@ -10,3 +10,11 @@ run_file: docs/runs/phase7/vs-customers.md
 wait_for: none
 done_when: report: vs-customers joined
 note: Moved from seat 13, not begun there. You joined the leads: the lead's last two words at the end of the report are the list. Before the commas' review.
+
+lane: 1199
+role: fix
+branch: fix/fu-commas
+run_file: docs/runs/phase7/fu-commas.md
+wait_for: none
+done_when: report: fu-commas mends
+note: Your own findings: the lead's ruling at the end of the review. The customers' join goes first; beside it if a place is free.
