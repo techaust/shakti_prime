@@ -323,4 +323,8 @@ This is the plan the walk was missing. The tables of §1 to §5 are the measure,
 - **3, yes:** the release asks the Executive for the credit days and keeps them as that dealer's.
 - **4, yes, and it comes into this slice:** a receipt that is more than the order owes is taken up to what is owed; the rest goes on Accounts' line of point 4 as money to give back, and the goods do not wait for it. One receipt then stands in two places whose sums are the receipt, always: a test holds it, also when the match is undone, when a second receipt comes at the same moment, and when the order is cancelled afterwards. The rest can be settled, or taken by another open order of the same customer if Accounts match it there; it is never moved by itself.
 
+### 25-12-2026, 19:48, the lead: sales is in `join/two`
+
+Clash 1 and 2 are settled: `app.order_dispatch_payment_gate()` ends in `app.order_payment_gate_now()`, the rule stands there alone, and `five-buyers.test.ts` holds the sheet, the list, the order and Home to it. **Point 1, the dealer's plan, may be built**, after points 2 and 4. `app.order_person_reads()` exists; `fix/fu-seller-sees` brings the same: `create or replace`. Point 3 still waits for the returns.
+
 ## Review
