@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by definers and a nightly job |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 1044), Opus 5.6 at high, 24 and 25-12-2026 |
-| State | built, with the lead's answers of 25-12-2026; the touched suites, lint, units, build and page budgets are run; the whole security suite and the journeys wait for two clean databases |
-| Next step | the journeys on 54331 and the whole suite on 54333, both new and empty; then `report: fu-erase-assistants done` and two reviews |
+| State | built and checked: the lead's answers of 25-12-2026, the whole suite, the journeys and the pictures; ready for its two reviews |
+| Next step | two reviews (Tier A); it stands on `fix/fu-joined-retention`, which goes to `main` first; then the Linux baselines |
 
 ## Brief
 **The lead, 23-12-2026** (his answer to the fifth question of `fu-erase-own`): "A slice of its own, before production: the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages."
@@ -287,5 +287,38 @@ On `fix/fu-joined-retention` (`fba001366`), which holds `main` with #494: the er
 **Cost** (made-up rows). A clean-up of 225 customers, the most a batch may reach: 8.6 s. 100 chats of five messages, of 10,000 due: 0.3 s. Choosing them: 20 ms, by reading the chats of the company once a night. The chats on a person's numbers, among 20,000: 0.15 ms by `whatsapp_threads_wa_idx`.
 
 **Not run:** the whole `pnpm test:security`; the journeys, among them a new one of a chat on a phone two people have (`privacy.spec.ts`), so no picture of a new state has been looked at.
+
+### 25-12-2026, seat 8: done (lane 1105)
+
+**For the lead, first.**
+1. **Question: a person's copy leaves out a chat with no customer**, though an erasure now takes it. The copy looks for chats by the phone record. Should it hold it, and which slice builds that?
+2. **Question: who joins `fix/fu-lead-asker` and this one?** Both write `app.privacy_erasure_items()` and `app.erase_privacy_subject()`. The one that merges second carries the other's lines: from here, the four of the `union all` in the first and one condition of `v_threads` in the second. `fix/fu-field-server` changes one line of `app.privacy_export_records()`.
+3. **Other slices' test files changed here:** `packages/domain/tests/commands/joined-retention.test.ts` lines 574, 589 and 590, and 1048 to 1053; `packages/domain/tests/commands/shared-erasure.test.ts` lines 1504 and 1506; `apps/web/tests/lead-anonymise.test.ts` lines 202 and 203. The mend of `packages/domain/tests/security/command-inputs.ts` reached `main` with #494.
+4. **The clash with `fix/fu-told-whatsapp`:** its own `app.whatsapp_claim_send()` sends a message of an erased chat again, the answer to a STOP too. "a message still waiting is not taken to be sent, not even the answer to a STOP" (`assistant-words.test.ts`) was seen to fail with it, and to pass once `t.wa_id is not null` is added.
+5. **Two pages near their limit.** `/customers/[accountId]` 192.5 of 193 kB, was 192.4: this slice added one line of text in the chat (`wordsErased` in `whatsapp-thread.tsx`). `/inbox` 192.0 of 193. The page of a case has 187.4 of 189. No limit was raised.
+6. `main` has moved since (#492): it merges without a conflict and brings no migration. It is not taken in here: the runs below are on `main` with #494.
+
+**Mended in this round, tests only.** Two new journeys failed on their first run, in all three projects: one looked for the paragraph in its older words, one found a text twice (the second is the choice's label for a screen reader). One case of `assistant-words.test.ts` failed in the whole suite: it compared rows with equal times in no fixed order. Nothing of the app or the migration changed.
+
+**Checks** (each through the lock):
+
+| Check | On | Result |
+|---|---|---|
+| `pnpm build`, `js-budget` | `be24a6dca` | passed; every page within its limit |
+| `pnpm test:security`, db, on 54333 | `be24a6dca` | 4,009 passed, 1 failed, mended; its file again on `69e71d2ca`: 12 passed |
+| the same, domain | `69e71d2ca` | 221 files, 4,037 passed |
+| the same, web | `69e71d2ca` | 85 files, 1,029 passed, 3 skipped (they need the real reader of scanned papers, off here) |
+| journeys `privacy`, `messages`, `customers`, `whatsapp-quotes`, `concierge` on 54331, in desktop light, desktop dark and phone | `be24a6dca` | 64 passed and 2 failed in each, both in `privacy.spec.ts` |
+| journeys `privacy`, the same three | `a90c89c4d` | 41 passed in each, with the sign-ins, none on a second try |
+| lint of the two files mended, typecheck of db | `69e71d2ca` | clean |
+| typecheck of web, `format:check` | the last commit | clean |
+
+The failure in the db part stopped `pnpm test:security` there, so the domain and web suites ran by themselves on the same database, after it. The whole-repository lint, the unit tests and `copy-lint` are of `88bb86e90` (the entry above); since then only test files, journeys and documents changed.
+
+**Pictures looked at**, not compared with the baselines: a case erased, in desktop light, desktop dark and phone; the chat on a shared phone, in desktop dark and phone; the drafted answer and the dialog before erasing, in desktop light and phone; the choices and a case that can be finished, in desktop light; a case that waits for an order, in phone; the customer's page with the erased words, in all three.
+
+**For the prep:** two new pictures, `privacy-chat-same-number` and `privacy-answer-draft`; `privacy-erased` and `privacy-erase-dialog` changed, and `privacy-can-finish` and `privacy-waits-for-order` hold the new paragraph. The drafted answer names other cases of the same person, so it is made on a fresh database.
+
+**Not run:** the journeys of the other screens; the Linux baselines.
 
 ## Review
