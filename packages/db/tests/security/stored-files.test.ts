@@ -24,6 +24,8 @@ import {
 
 afterAll(closeDb);
 
+type Migrator = Parameters<Parameters<typeof asMigrator>[0]>[0];
+
 const KEY = `1/quote_pdf/${newId()}.pdf`;
 const CALLS: Readonly<Record<string, { ask: SQL; across: boolean }>> = {
   'app.stored_keys_standing(text, text[])': {
@@ -120,6 +122,71 @@ describe.each([
                has_function_privilege('anon', ${name}, 'EXECUTE') as public`,
     );
     expect(may).toEqual({ reporter: false, public: false });
+  });
+});
+
+describe('a file that is only being made', () => {
+  /** Writes a pending file begun eleven years ago, asks, and takes all of it back. */
+  async function asked<T>(
+    file: { purpose: string; key: string; reservedAt?: string; status: string },
+    ask: (tx: Parameters<Parameters<Migrator['begin']>[1]>[0], id: string) => Promise<T>,
+  ): Promise<T> {
+    let answer: T | undefined;
+    const back = new Error('taken back');
+    const id = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.user_id', ${SYSTEM_WORKERS_PRINCIPAL_ID}, true),
+                        set_config('app.role', 'system:workers', true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', ${[
+                          'files.process:all',
+                          'files.process:entity',
+                          'privacy.export.build:all',
+                          'privacy.export.build:entity',
+                        ].join(',')}, true)`;
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                    sha256, status, scan_result, created_at, created_by)
+          values (${id}, 1, ${file.purpose}, 'being-made', ${file.key}, 'a', 'application/zip', 1,
+                  ${'a'.repeat(64)}, ${file.status},
+                  ${tx.json(file.reservedAt === undefined ? {} : { reservedAt: file.reservedAt })},
+                  now() - interval '11 years', ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+        answer = await ask(tx, id);
+        throw back;
+      }),
+    ).catch((error: unknown) => {
+      if (error !== back) throw error;
+    });
+    return answer as T;
+  }
+
+  it('is no export to remove, however old: only one that was made is', async () => {
+    const due = (status: string) =>
+      asked(
+        { purpose: 'privacy_export', key: `1/privacy_export/${newId()}.zip`, status },
+        (tx, id) =>
+          tx<{ id: string }[]>`
+          select file_id as id from app.due_privacy_exports(1::smallint, 500) where file_id = ${id}`,
+      );
+    expect(await due('pending')).toHaveLength(0);
+    expect(await due('ready')).toHaveLength(1);
+  });
+
+  it('counts its day from its latest try, for the companies the sweep looks at', async () => {
+    const tenYears = 10 * 365 * 24 * 60;
+    const stale = (reservedAt?: string) =>
+      asked(
+        {
+          purpose: 'call_recording',
+          key: `1/call_recording/${newId()}.mp3`,
+          status: 'pending',
+          ...(reservedAt === undefined ? {} : { reservedAt }),
+        },
+        (tx) => tx<{ id: number }[]>`
+          select s as id from app.stale_upload_entities(${tenYears}) s where s = 1`,
+      );
+    expect(await stale()).toHaveLength(1);
+    expect(await stale(new Date().toISOString())).toHaveLength(0);
   });
 });
 

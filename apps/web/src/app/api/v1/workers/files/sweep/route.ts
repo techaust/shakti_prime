@@ -6,7 +6,8 @@ import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { expireSelfies } from '../../../../../../workers/files/expire-selfies';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
 import { tellRefusedFiles } from '../../../../../../workers/files/refused-notice';
-import { roundStep } from '../../../../../../workers/files/stored-round';
+import { roundIsLate, roundStep } from '../../../../../../workers/files/stored-round';
+import { runSweepSteps } from '../../../../../../workers/files/sweep-hour';
 import { sweepRetiredFiles } from '../../../../../../workers/files/sweep-retired';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
 // DP1 the removal of expired privacy exports.
@@ -27,24 +28,14 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * How long the sweep of the replaced files, then of the package labels past their days, keeps
- * starting deletions, before anything else.
+ * How long each step keeps starting deletions, whatever the store does, inside the one end they all
+ * share (`SWEEPS_UNTIL_MS`). An import purge clears at most twenty jobs a call, and the next hour's
+ * run takes the rest of every step.
  */
 const RETIRED_BUDGET_MS = 5_000;
-
-/**
- * How long a run keeps starting import purges after the sweep, well inside `maxDuration`: a call
- * clears at most twenty jobs, and the next hour's run takes the rest.
- */
 const IMPORT_PURGE_BUDGET_MS = 30_000;
-
-/** How long the calls' upkeep keeps starting companies after the purge (`sweepCalls`). */
 const CALLS_SWEEP_BUDGET_MS = 10_000;
-
-/** How long the selfies' retention keeps starting companies after the calls (`expireSelfies`). */
-const SELFIES_BUDGET_MS = 5_000;
-
-/** How long each of the shorter sweeps keeps starting deletions, whatever the store does. */
+const ROUND_BUDGET_MS = 10_000;
 const SHORT_BUDGET_MS = 5_000;
 
 /**
@@ -54,12 +45,13 @@ const SHORT_BUDGET_MS = 5_000;
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
  * erased files (DP1), the selfies' retention (F4), and a step of the round that holds the store
- * against the rows (`runStoredRound`). What the store has refused to delete for two days is told once
- * (`tellRefusedFiles`), and the run still counts as done. The replaced files go first because a proof
- * page prints a bank account in full and their time is short and fixed: a later step that fails or
- * runs to the route's limit then never costs them their hour. A company whose list or record fails
- * there costs neither the other companies nor the later steps theirs, and the run still answers a
- * failure at its end. Only the QStash schedule calls it,
+ * against the rows (`runStoredRound`). Before any of it, what the store has refused to delete for two
+ * days is told once (`tellRefusedFiles`, one read of the database), so a store that answers nothing is
+ * told of too. The replaced files go first because a proof page prints a bank account in full; but a
+ * step the last hour had no time for comes before them (`runSweepSteps`). A step that fails, or a
+ * company whose list or record fails there, costs neither the other companies nor the later steps
+ * their turn, and the run still answers a failure at its end; so it does when no whole round of the
+ * store has ended for a week. Only the QStash schedule calls it,
  * every hour: every call must carry a valid signature for this route and body. The schedule asks
  * for no retries, so a run that fails answers 500 and is not tried again; that is harmless, as the
  * next hour's run carries on where it stopped; the third failed hour in a row
@@ -91,56 +83,80 @@ export async function POST(request: Request): Promise<Response> {
   const started = Date.now();
   try {
     const store = fileStore();
-    const { packageLabels, ...retired } = await sweepRetiredFiles({
-      store,
-      requestId,
-      budgetMs: RETIRED_BUDGET_MS,
-    });
-    const swept = await sweepAbandonedUploads({
-      store,
-      requestId,
-      budgetMs: SHORT_BUDGET_MS,
-    });
-    const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
-    // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
-    const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
-    // DP1: privacy exports past their expiry, or no longer named by their case.
-    const privacyExports = await sweepPrivacyExports({
-      store,
-      requestId,
-      budgetMs: SHORT_BUDGET_MS,
-    });
-    // DP1: the files an erasure deleted whose bytes the store refused before.
-    const erasedFiles = await sweepErasedFiles({
-      store,
-      requestId,
-      budgetMs: SHORT_BUDGET_MS,
-    });
-    // F4: check-in selfies past their days removed (phase 4 design §8.5).
-    const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
-    // What lies in the store with no row, a few pages an hour.
-    const storedRound = await roundStep({ store, requestId, started });
     // What the store has refused for two days: told once for each company and kind.
-    const notDeleted = await tellRefusedFiles({ store, requestId });
-    // Every step had its turn, but a company's files were not listed or recorded, or the store not
-    // held against the rows: the hour counts as failed, so one that keeps failing reaches the owner.
-    if (retired.failed + packageLabels.failed > 0 || storedRound === 'failed') {
-      logger.log('error', 'files.sweep_incomplete', { requestId, retired, packageLabels });
+    let notDeleted: number | 'failed' = 'failed';
+    try {
+      notDeleted = await tellRefusedFiles({ store, requestId });
+    } catch (error) {
+      logger.log('error', 'files.refused_not_told', { requestId, error });
+    }
+    const call = { store, requestId };
+    const done = await runSweepSteps(
+      {
+        retired: {
+          budgetMs: RETIRED_BUDGET_MS,
+          run: (budgetMs) => sweepRetiredFiles({ ...call, budgetMs }),
+        },
+        uploads: {
+          budgetMs: SHORT_BUDGET_MS,
+          run: (budgetMs) => sweepAbandonedUploads({ ...call, budgetMs }),
+        },
+        imports: {
+          budgetMs: IMPORT_PURGE_BUDGET_MS,
+          run: (budgetMs) => purgeImports({ ...call, budgetMs }),
+        },
+        // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
+        calls: {
+          budgetMs: CALLS_SWEEP_BUDGET_MS,
+          run: (budgetMs) => sweepCalls({ ...call, budgetMs }),
+        },
+        // DP1: privacy exports past their expiry, or no longer named by their case.
+        privacyExports: {
+          budgetMs: SHORT_BUDGET_MS,
+          run: (budgetMs) => sweepPrivacyExports({ ...call, budgetMs }),
+        },
+        // DP1: the files an erasure deleted whose bytes the store refused before.
+        erasedFiles: {
+          budgetMs: SHORT_BUDGET_MS,
+          run: (budgetMs) => sweepErasedFiles({ ...call, budgetMs }),
+        },
+        // F4: check-in selfies past their days removed (phase 4 design §8.5).
+        selfies: {
+          budgetMs: SHORT_BUDGET_MS,
+          run: (budgetMs) => expireSelfies({ ...call, budgetMs }),
+        },
+        // What lies in the store with no row, a few pages an hour.
+        storedRound: {
+          budgetMs: ROUND_BUDGET_MS,
+          run: (budgetMs) => roundStep({ ...call, budgetMs }),
+        },
+      },
+      { requestId, started },
+    );
+    const { uploads, retired: swept, ...rest } = done;
+    const { packageLabels, ...retired } =
+      typeof swept === 'string' ? { packageLabels: swept } : swept;
+    const late = await roundIsLate(call);
+    // Every step had its turn, but one failed, a company's files were not listed or recorded, or the
+    // store has not been held against the rows for a week: the hour counts as failed, so one that keeps
+    // failing reaches the owner.
+    const failed =
+      notDeleted === 'failed' ||
+      late ||
+      Object.values(done).includes('failed') ||
+      (typeof swept !== 'string' && swept.failed + swept.packageLabels.failed > 0);
+    if (failed) {
+      logger.log('error', 'files.sweep_incomplete', { requestId, retired, packageLabels, late });
       await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });
       return workerFailure('internal', requestId, headers);
     }
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
       {
-        ...swept,
-        imports,
-        calls,
-        privacyExports,
-        erasedFiles,
-        selfies,
-        retired,
+        ...(typeof uploads === 'string' ? { uploads } : uploads),
+        ...rest,
+        ...(typeof swept === 'string' ? { retired: swept } : { retired }),
         packageLabels,
-        storedRound,
         notDeleted,
       },
       { headers },

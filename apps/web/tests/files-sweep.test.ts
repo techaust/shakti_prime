@@ -64,6 +64,7 @@ const { presignUpload } = await import('../src/files/uploads');
 const { RETIRED_AFTER_MS, sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
 const { REFUSALS_PER_COMPANY } = await import('../src/workers/files/refusals');
 const { sweepAbandonedUploads } = await import('../src/workers/files/sweep-uploads');
+const { defaultAuthDeps } = await import('../src/auth/deps');
 const { POST } = await import('../src/app/api/v1/workers/files/sweep/route');
 
 let gm: Principal;
@@ -808,6 +809,33 @@ describe('POST /api/v1/workers/files/sweep', () => {
       vi.useRealTimers();
     }
     expect(files.objects.has(earlier.key)).toBe(false);
+  });
+
+  it('tells of what the store refuses before any step, so a step that fails keeps it from no one', async () => {
+    const { fileId } = await pendingUpload(1, true);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+        await tx`update files set delete_refused_since = now() - interval '3 days' where id = ${fileId}`;
+      }),
+    );
+    const { keyValue } = defaultAuthDeps();
+    await keyValue.del('files:refused:told');
+    // Every step fails: none reads a list or records anything.
+    let told: string | undefined;
+    state.purgeFails = true;
+    state.fails = (name) => {
+      if (name !== 'files.refused') told ??= name;
+      return name !== 'files.refused';
+    };
+    try {
+      expect((await call('{}', sign('{}'))).status).toBe(500);
+    } finally {
+      state.purgeFails = false;
+      state.fails = () => false;
+    }
+    expect(told).toBeDefined();
+    expect(await keyValue.get('files:refused:told')).toMatch(/:import/);
   });
 
   it('answers the package labels’ counts beside the replaced files’', async () => {

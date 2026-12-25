@@ -351,6 +351,14 @@ describe('a file is recorded ready', () => {
     await expect(run(worker, recordRenderedFile, paper, store)).rejects.toBeInstanceOf(
       StoredBytesMissing,
     );
+    // Nor with others of the very same size.
+    const [first, twin] = [newId(), PDF.map((byte, i) => (i === PDF.length - 1 ? byte + 1 : byte))];
+    const same = paperOf(store, first);
+    await run(worker, recordRenderedFile, { ...same, awaitingBytes: true }, store);
+    await store.put(same.key, twin, 'application/pdf');
+    await expect(run(worker, recordRenderedFile, same, store)).rejects.toBeInstanceOf(
+      StoredBytesMissing,
+    );
     expect(await row(id)).toMatchObject({ status: 'pending' });
     expect(await run(worker, recordRenderedFile, paperOf(store, id, OTHER), store)).toMatchObject({
       status: 'ready',
@@ -830,6 +838,26 @@ describe('an erasure that comes between two steps wins', () => {
     await store.put(recordingOf(store, call).key, PDF, 'audio/mpeg');
     expect((await attach(store, call)).outcome).toBe('attached');
     expect(await row(call)).toMatchObject({ status: 'ready' });
+  });
+
+  it('over a call’s recording: the customer is asked for before the call, as an erasure takes them', async () => {
+    const store = memoryFileStore(bucketOf());
+    const c = await customer();
+    const call = await callOf(c);
+    await run(worker, reserveFile, recordingOf(store, call));
+    await store.put(recordingOf(store, call).key, PDF, 'audio/mpeg');
+    let attaching: Promise<{ outcome: string }> | undefined;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select 1 from accounts where id = ${c.account} for update`;
+        attaching = attach(store, call);
+        await new Promise((done) => setTimeout(done, 300));
+        // Whoever holds the customer gets the call: nobody who waits for the customer holds it.
+        await tx`set local lock_timeout = '300ms'`;
+        await tx`select 1 from provider_calls where id = ${call} for update`;
+      }),
+    );
+    expect((await attaching)?.outcome).toBe('attached');
   });
 
   it('over a file the person sent on WhatsApp', async () => {

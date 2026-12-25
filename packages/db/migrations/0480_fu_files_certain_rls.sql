@@ -972,13 +972,16 @@ revoke execute on function app.stored_round_limit(jsonb) from public, readonly_r
 --        The last step and the last whole round of a bucket that still count: what was counted before
 --        the database was put back does not.
 create or replace function app.stored_round_last(p_bucket text)
-  returns table (step_key text, step_counts jsonb, whole_at timestamptz, whole_counts jsonb)
+  returns table (step_key text, step_counts jsonb, first_at timestamptz, whole_at timestamptz, whole_counts jsonb)
   language sql stable set search_path = '' as $$
   with since as (
     select coalesce(pg_catalog.max(s.started_at), '-infinity'::timestamptz) as at
       from public.retention_runs s
      where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.counts_json ->> 'cause' <> 'too_many')
-  select l.resume_key, l.counts_json, w.finished_at, w.counts_json
+  select l.resume_key, l.counts_json,
+         (select pg_catalog.min(r.started_at) from public.retention_runs r
+           where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at >= since.at),
+         w.finished_at, w.counts_json
     from since
     left join lateral (
       select r.resume_key, r.counts_json from public.retention_runs r
@@ -1068,11 +1071,12 @@ revoke execute on function app.stored_round_check(text, integer) from public, re
 grant execute on function app.stored_round_check(text, integer) to app_user;
 --> statement-breakpoint
 --     d. app.stored_round_state(bucket): where the round of a bucket stands: the key it goes on after
---        with its counts so far, when the last whole round ended, how many files it may take, the
+--        with its counts so far, when the last whole round ended and the first step began, how many
+--        files it may take, the
 --        database's clock, and the companies a legal hold is on for.
 create or replace function app.stored_round_state(p_bucket text)
-  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, may_take integer, now timestamptz,
-                 held integer[])
+  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, first_started_at timestamptz,
+                 may_take integer, now timestamptz, held integer[])
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
@@ -1082,7 +1086,7 @@ begin
   return query
     select l.step_key,
            case when l.step_key is not null then l.step_counts - '{round,database}'::text[] end,
-           l.whole_at, app.stored_round_allowance(p_bucket), pg_catalog.now(),
+           l.whole_at, l.first_at, app.stored_round_allowance(p_bucket), pg_catalog.now(),
            array(select e.id::integer from public.entities e where app.files_held(e.id) order by e.id)
       from app.stored_round_last(p_bucket) l;
 end

@@ -15,6 +15,8 @@ export interface StoredRoundState {
   underWay: { resumeKey: string; counts: StoredRoundCounts } | undefined;
   /** When the last whole round that still counts ended; undefined where the first is still to end. */
   lastFinishedAt: Date | undefined;
+  /** When this bucket's very first step began; undefined before it. */
+  firstStartedAt: Date | undefined;
   /** How many files this round may take in all; undefined when it may delete nothing. */
   mayTake: number | undefined;
   /** The database's clock. */
@@ -33,11 +35,12 @@ export async function storedRoundState(
   bucket: string,
 ): Promise<StoredRoundState> {
   const [row] = (await ctx.tx.execute(sql`
-    select resume_key, counts, last_finished_at, may_take, now, to_json(held)::text as held
+    select resume_key, counts, last_finished_at, first_started_at, may_take, now, to_json(held)::text as held
       from app.stored_round_state(${bucket}::text)`)) as unknown as {
     resume_key: string | null;
     counts: unknown;
     last_finished_at: Date | string | null;
+    first_started_at: Date | string | null;
     may_take: number | null;
     now: Date | string;
     held: string;
@@ -49,6 +52,7 @@ export async function storedRoundState(
         ? undefined
         : { resumeKey: row.resume_key, counts: counts(row.counts) },
     lastFinishedAt: row.last_finished_at === null ? undefined : new Date(row.last_finished_at),
+    firstStartedAt: row.first_started_at === null ? undefined : new Date(row.first_started_at),
     mayTake: row.may_take ?? undefined,
     now: new Date(row.now),
     held: new Set(EntityIdSchema.array().parse(JSON.parse(row.held))),

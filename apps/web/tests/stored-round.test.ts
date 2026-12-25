@@ -29,6 +29,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type * as Domain from '@shakti/domain';
 import {
   ownsBucket,
+  roundIsLate,
+  roundStep,
   runStoredRound,
   type StoredRoundDeps,
 } from '../src/workers/files/stored-round';
@@ -233,6 +235,18 @@ describe('the round of stored files', () => {
     // Nor does a line or a record say the name one of them carries.
     expect(lines.join()).not.toMatch(/ramesh/i);
     expect(JSON.stringify(await lastCounts(store))).not.toMatch(/ramesh/i);
+  });
+
+  it('takes a file’s age by the earlier of two clocks: the app’s own may be a month ahead', async () => {
+    const store = await storeWith();
+    const young = await lay(store, orphan(), 1.5);
+    const now = () => new Date(Date.now() + 30 * DAY_MS);
+    await round(store, { now });
+    expect(await lastCounts(store)).toMatchObject({ young: 1, unrecorded: {} });
+    await nextDay(store);
+    expect(await round(store, { now })).toMatchObject({ deletes: true, deleted: 0, refused: 0 });
+    expect(await lastCounts(store)).toMatchObject({ young: 1, unrecorded: {} });
+    expect(await store.get(young)).toBeDefined();
   });
 
   it('leaves whatever a row still holds or has a sweep of its own, and takes what one let go', async () => {
@@ -506,6 +520,60 @@ describe('it deletes nothing', () => {
     expect(await lastCounts(store)).toMatchObject({ unrecorded: { whatsapp_media: 1 } });
     await nextDay(store);
     expect(await round(store)).toMatchObject({ deleted: 1 });
+  });
+});
+
+describe('the hour’s step of the round', () => {
+  const step = (store: FileStore, budgetMs = 10_000) =>
+    roundStep({ store, requestId: newId(), budgetMs });
+
+  it('only counts the files customers sent on WhatsApp until the owner switches their sweep on', async () => {
+    const store = await storeWith();
+    const media = await lay(store, orphan('whatsapp_media', 'jpg'));
+    const paper = await lay(store, orphan());
+    vi.stubEnv('WHATSAPP_MEDIA_ORPHAN_SWEEP', '');
+    try {
+      await step(store);
+      await nextDay(store);
+      expect(await step(store)).toMatchObject({ deletes: true, deleted: 1 });
+      expect(await store.get(media)).toBeDefined();
+      expect(await store.get(paper)).toBeUndefined();
+      vi.stubEnv('WHATSAPP_MEDIA_ORPHAN_SWEEP', 'on');
+      await nextDay(store);
+      expect(await step(store)).toMatchObject({ deleted: 1 });
+      expect(await store.get(media)).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('begins no more once its time is over, and leaves the rest to the next hour', async () => {
+    const store = await storeWith(1_500);
+    const slow: FileStore = {
+      ...store,
+      list: async (prefix, options) => {
+        if (prefix === '') await new Promise((done) => setTimeout(done, 400));
+        return store.list(prefix, options);
+      },
+    };
+    expect(await step(slow, 300)).toMatchObject({ round: 'under_way' });
+    expect(await step(store)).toMatchObject({ round: 'finished' });
+  });
+
+  it('is late when no whole round has ended for a week, or none ever came to its end', async () => {
+    const late = (store: FileStore) => roundIsLate({ store, requestId: newId() });
+    const store = await storeWith(100);
+    expect(await late(store)).toBe(false);
+    await round(store, { pages: 1, pageSize: 10 });
+    expect(await late(store)).toBe(false);
+    for (let day = 0; day < 8; day += 1) await nextDay(store);
+    expect(await late(store)).toBe(true);
+    await round(store);
+    expect(await late(store)).toBe(false);
+    for (let day = 0; day < 6; day += 1) await nextDay(store);
+    expect(await late(store)).toBe(false);
+    for (let day = 0; day < 2; day += 1) await nextDay(store);
+    expect(await late(store)).toBe(true);
   });
 });
 
