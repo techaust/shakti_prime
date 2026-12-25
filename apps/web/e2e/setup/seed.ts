@@ -79,6 +79,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// A kit that goes out in three parts.
+import { ensureKitInPartsJourneys } from './kit-in-parts';
 // R2 returns and the surplus pool.
 import { ensureReturnsJourneys } from './returns';
 // J8 DCR/ALMM and loan gates on dispatch
@@ -1148,6 +1150,7 @@ await ensurePurchaseOrderJourneys(ids.executive ?? '');
 // D2: the orders the dispatch journeys send, with their stock held, after the hubs.
 progress('the dispatches');
 await ensureDispatchJourneys(ids.executive ?? '');
+await ensureKitInPartsJourneys(ids.executive ?? '');
 
 // R2: the delivered dispatches, the order and the receipt the returns journeys take back from.
 progress('the returns');

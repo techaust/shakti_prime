@@ -129,6 +129,7 @@ const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Claims with the serial identified$/, CLAIMS],
   [/Claims with a replacement given$/, CLAIMS],
   [/Claims with the supplier$/, CLAIMS],
+  [/Items to put away$/, { ...STOCK, caption: 'Stock by item' }],
   [/Running low$/, { ...STOCK, caption: 'Items running low, the most pressing first' }],
   [/No movement in \d+ days$/, { ...STOCK, caption: 'Stock by item' }],
   [/Held in quarantine$/, { ...STOCK, caption: 'Stock by item' }],
@@ -141,7 +142,7 @@ test.describe('the Inventory home', () => {
     test('shows each figure as a link to the list it counts, and each count matches', async ({
       page,
     }) => {
-      // Seventeen figures, each read on the home and again on its list.
+      // Eighteen figures, each read on the home and again on its list.
       test.setTimeout(180_000);
       await page.goto('/home');
       const section = page.getByRole('region', { name: 'Inventory overview' });

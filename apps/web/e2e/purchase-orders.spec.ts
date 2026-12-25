@@ -308,6 +308,21 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page).toHaveURL(new RegExp(`/procurement/orders/${orderId}$`));
     await expect(page.getByText('Vendor’s invoice MC/2026/0042.')).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // W8: the goods stand in receiving, so the order says so and puts them on a shelf.
+    const waits = page.getByRole('region', { name: 'Put 1 item on its shelf' });
+    await expect(waits).toContainText('No order can have these goods until they are on a shelf.');
+    await expect(waits).toContainText('2 pieces');
+    const shelf = await hydrated(waits.getByLabel(`Shelf for ${pump}`));
+    await shelf.selectOption('');
+    await waits.getByRole('button', { name: 'Put away' }).click();
+    await expect(waits.getByText('Choose a shelf for it.')).toBeVisible();
+    await expect(shelf).toBeFocused();
+    await expectNoAxeViolations(page);
+    await shelf.selectOption({ label: STOCK_JOURNEY.bins[0] });
+    await waits.getByRole('button', { name: 'Put away' }).dblclick();
+    await expect(page.getByText('1 item is on its shelf.')).toBeVisible();
+    await expect(waits).toHaveCount(0);
   });
 });
 
