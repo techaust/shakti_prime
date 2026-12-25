@@ -13271,6 +13271,7 @@
       "detail": "{name} gets one WhatsApp message now, for: {papers}. You can ask again tomorrow.",
       "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
+      "goBack": "Go back",
       "done": "The message is on its way.",
       "customer": "the customer",
       "missing": "Papers not filed yet",

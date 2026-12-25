@@ -26,6 +26,7 @@ const { updateAccount, updateContact, upsertSite } = vi.hoisted(() => ({
 }));
 vi.mock('../../actions/crm', () => ({ updateAccount, updateContact, upsertSite }));
 vi.mock('../../actions/customers', () => ({}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../actions/quotes', () => ({}));
 
 const id = '01990000-0000-7000-8000-000000000002';

@@ -184,10 +184,8 @@ export const CLIENT_SCOPES = {
     'pinLookup',
     // Papers: what a project still needs, and the question before the customer is asked for it.
     'projects.ask',
-    'projects.goBack',
     'projects.lost',
     'projects.papers',
-    'projects.waiting',
     // The price list of a customer (PRICE-1).
     'quotes.tier',
     'sizing',
