@@ -27,7 +27,22 @@ vi.mock('../src/auth/current-principal', () => ({
   TWO_FACTOR_PENDING_COOKIE: 'shakti.two_factor',
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
-  currentSession: () => Promise.resolve(undefined),
+  // The team lead's role in each company, which an empty notification centre goes by.
+  currentSession: () => {
+    const p = request.principal;
+    return Promise.resolve(
+      p && {
+        principal: p,
+        access: {
+          entities: p.entityIds.map((entityId) => ({
+            entityId,
+            roleKey: p.roleKey,
+            grants: p.permissions,
+          })),
+        },
+      },
+    );
+  },
   forgetPrincipal: () => Promise.resolve(),
 }));
 vi.mock('../src/files/store', () => ({

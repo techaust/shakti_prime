@@ -3,13 +3,15 @@ import {
   NotificationSettingsDto,
   PushBrowserInput,
   PushSubscriptionDto,
+  type NoticeType,
   type NotificationSettingsDto as Settings,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
+type WithCompanies = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
  * The caller's notification settings (Settings › Notifications): every kind of notice with its
@@ -37,6 +39,35 @@ export async function loadNotificationSettings(ctx: Ctx): Promise<Settings> {
     quietFrom: quiet?.quietFrom ?? null,
     quietTo: quiet?.quietTo ?? null,
   });
+}
+
+/** How far back a kind that reached the person still counts as one of theirs. */
+const REACHED_WITHIN_DAYS = 90;
+
+/**
+ * The kinds of notice that reached the caller lately, in the request's companies. The settings show
+ * them beside the kinds the caller's roles bring (`noticeTypesFor()`): a person put on a visit's
+ * crew, or whose role changed while a lead is still theirs, is told of things their role does not
+ * bring, and must be able to turn those off too.
+ */
+export async function loadNoticeTypesReached(ctx: WithCompanies): Promise<NoticeType[]> {
+  const reached = new Set<string>((await noticeTypesReachedQuery(ctx)).map((r) => r.type));
+  return NOTICE_TYPES.filter((type) => reached.has(type));
+}
+
+/** `loadNoticeTypesReached()` as a query, for the notifications spike. */
+export function noticeTypesReachedQuery(ctx: WithCompanies) {
+  const n = schema.notifications;
+  return ctx.tx
+    .selectDistinct({ type: n.type })
+    .from(n)
+    .where(
+      and(
+        eq(n.userId, ctx.principal.id),
+        inArray(n.entityId, [...ctx.entityIds]),
+        sql`${n.createdAt} > now() - make_interval(days => ${REACHED_WITHIN_DAYS})`,
+      ),
+    );
 }
 
 /**

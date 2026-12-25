@@ -56,7 +56,22 @@ vi.mock('next/headers', () => ({
 vi.mock('../src/auth/current-principal', () => ({
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
-  currentSession: () => Promise.resolve(undefined),
+  // The person's role in each of their companies, which the settings go by.
+  currentSession: () => {
+    const p = request.principal;
+    return Promise.resolve(
+      p && {
+        principal: p,
+        access: {
+          entities: p.entityIds.map((entityId) => ({
+            entityId,
+            roleKey: p.roleKey,
+            grants: p.permissions,
+          })),
+        },
+      },
+    );
+  },
   forgetPrincipal: () => Promise.resolve(),
 }));
 
@@ -71,6 +86,7 @@ const { createLead, takeEnquiry } = await import('../src/actions/crm');
 const {
   listNotices,
   markAllNoticesRead,
+  markNoticesRead,
   noticeCount,
   notificationSettings,
   pushBrowser,
@@ -608,7 +624,19 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
       'Call notes: Record details the customer gave, in Shakti Supreme',
     );
     expect(ok(await noticeCount()).unread).toBeGreaterThanOrEqual(0);
-    ok(await markAllNoticesRead(newId()));
+    // One that came after the panel was read, and so was never on it, stays new.
+    const since = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json, dedupe_key)
+               select ${since}, user_id, entity_id, type, subject_type, subject_id, payload_json, ${`since:${since}`}
+                 from notifications where id = ${demoted}`,
+    );
+    const seen = { ids: page.items.map((n) => n.id), more: page.nextCursor !== null };
+    ok(await markAllNoticesRead(seen, newId()));
+    expect(ok(await noticeCount())).toEqual({ unread: 1 });
+    ok(await markNoticesRead({ ids: [since] }, newId()));
     expect(ok(await noticeCount())).toEqual({ unread: 0 });
     const settings = ok(
       await saveNotificationSettings(

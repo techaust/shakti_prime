@@ -287,6 +287,7 @@ export function SourceForm({
           {common('notNow')}
         </Button>
       }
+      failure={<FormFailure failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={saving.pending}>
           <DoneIcon aria-hidden />
@@ -332,7 +333,6 @@ export function SourceForm({
             }}
           />
         </Field>
-        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

@@ -111,6 +111,7 @@ export function SendForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} underForm />}
       save={
         <Button pending={send.pending} aria-disabled={notReady || undefined} onClick={save}>
           {t(again ? 'saveAgain' : 'save')}
@@ -170,7 +171,6 @@ export function SendForm({
           </Field>
           {missing > 0 ? <p role="status">{t('papersFirst', { count: missing })}</p> : null}
         </NumberedPart>
-        <ActFailure failure={formFailure} underForm />
       </form>
       {form.question}
     </FormPage>

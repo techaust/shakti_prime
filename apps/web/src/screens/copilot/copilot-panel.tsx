@@ -21,7 +21,9 @@ import type { CopilotState } from './use-copilot';
 // (docs/03-roadmap-appendix/phase2.md §7.3, PRD TEL-03): the brief before the call, the summary of
 // the last recorded call with the facts heard and the outcome it would pick, and its suggestions
 // for the lead, which `A` approves and `R` rejects. Nothing changes until a person acts: the
-// outcome is only marked in the outcome buttons (`useCopilot().preselectId`), never logged.
+// outcome is only marked in the outcome buttons (`useCopilot().preselectId`), never logged. The
+// workspaces load it after the page, so its keys answer once it is there; what it shows is read by
+// `useCopilot()`, which comes with them.
 
 /** The facts a note heard or a suggestion records, as a short list. */
 function Facts({ facts }: { facts: CopilotFacts }) {

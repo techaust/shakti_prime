@@ -427,7 +427,9 @@ test.describe('customers as a tele-caller', () => {
     const theirs = await addCustomer(await executive.newPage(), 'Ramesh Saini');
     await executive.close();
     await page.goto(theirs.url);
-    await expect(page.getByRole('heading', { name: "We couldn't find this screen" })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "We couldn't find this customer" }),
+    ).toBeVisible();
     await expect(page.getByText(theirs.name)).toHaveCount(0);
   });
 });

@@ -3,6 +3,7 @@ import {
   GUIDES,
   ROLE_GUIDES,
   STAFF_ROLE_KEYS,
+  type PermissionKey,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
@@ -11,7 +12,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../nav';
 import { visibleNav } from '../screens/menu-access';
-import { parseHelp, plainText, type HelpInline } from './markdown';
+import { helpFor, parseHelp, plainText, type HelpBlock, type HelpInline } from './markdown';
+import { helpReader, isHelpMark } from './reader';
 import { GENERAL_HELP, helpScreenHref, helpScreenOf, HELP_SCREENS, isHelpRoute } from './registry';
 
 const HELP = join(import.meta.dirname, '..', '..', 'help');
@@ -22,6 +24,63 @@ const files = [
   ...readdirSync(HELP).filter((f) => f.endsWith('.md')),
   ...readdirSync(join(HELP, 'guides')).map((f) => join('guides', f)),
 ];
+
+/** The words a line on doing something starts with. */
+const WORK =
+  /^(?:Add|Adjust|Approve|Archive|Assign|Book|Cancel|Change|Choose for|Close|Confirm|Copy|Correct|Count|Decide|Draft|Edit|Enter|Export|Give|Hand|Identify|Link|Log|Make|Mark|Merge|Move|Pick|Post|Print|Propose|Publish|Put|Raise|Receive|Record|Reject|Release|Remove|Renew|Retire|Review|Save|Send|Set|Start|Stop|Turn down|Write off)\b/;
+
+/**
+ * The lines that need no mark, since whoever opens their screen may do what they say: each was held
+ * against the command's own permission. A new line is marked, or joins them once it was too.
+ */
+const EVERYBODYS: readonly string[] = [
+  'admin-agents: Stop all assistants',
+  'dealer-credit: Enter what a dealer owes on a day',
+  "dealer-credit: Set a dealer's credit limit and days to pay",
+  'finance-ageing: Start with the payments that are more than 30 days late',
+  'finance-expenses: Approve on the list itself when every spend of a claim is within its limit',
+  'finance-expenses: Turn down a claim with a reason the person can read',
+  'finance-job-costs: Start with the jobs over their budget',
+  'general: Send feedback from this panel when something is hard to use',
+  'hr-attendance: Correct a day',
+  'hr-attendance: Give a time in 24 hours',
+  'hr-holidays: Add a holiday',
+  'hr-incentive-rules: Stop a rule from a month you choose',
+  'hr-leave-types: Add a kind of leave with its days a year',
+  'hr-leave: Approve leave on the list',
+  'hr-offices: Add an office or hub',
+  'hr-salary-sheets: Make the sheet for a month from the 2nd of the next month',
+  'hr-shifts: Add a shift with its start and end',
+  'imports: Add the rows that are ready',
+  "inbox: Add several calls to people's lists in one press",
+  'inbox: Change the words or the time first',
+  "leads-new: Enter the customer's name and mobile number",
+  'leads-new: Save',
+  'leads-walk-in: Enter the name and the mobile number',
+  'leads-walk-in: Save',
+  'leads: Save the filters you use often as a view',
+  'my-expenses: Add a receipt for each spend',
+  'my-expenses: Copy a claim that was turned down into a new claim',
+  'my-expenses: Save a claim for later',
+  'my-expenses: Start a new claim and add each spend',
+  'projects-approvals: Reject a paper',
+  'projects-schedule: Book the visit tells the customer and whoever goes',
+  'projects-schedule: Cancel a booked visit still to come and its customer is told on WhatsApp',
+  'projects-schedule: Record training or other time away',
+  "projects: Book engineers' visits on Visit schedule",
+  'reports: Change how a report is added up with its tabs',
+  'settings-tax: Add a rate for an HSN code or an item',
+  'settings-tax: Enter rates only as your accountant gives them',
+  "stock-valuation-checks: Correct a month's figures",
+  'stock-valuation-checks: Record a month that has ended',
+];
+
+/** A part of a help file, by its heading, that is all for the holders of one grant. */
+const OWN_PARTS: Readonly<Record<string, { part: string; grant: PermissionKey }>> = {
+  'price-master': { part: 'Typing a price list', grant: 'pricing.write' },
+};
+const headingsOf = (blocks: readonly HelpBlock[]) =>
+  blocks.flatMap((b) => (b.kind === 'heading' ? [plainText(b.content)] : []));
 
 describe('the help registry (HP1)', () => {
   it('has a help file for every screen of the menu, and the general help', () => {
@@ -43,6 +102,125 @@ describe('the help registry (HP1)', () => {
       parseHelp(source(f), isHelpRoute).problems.map((p) => `${f} ${p}`),
     );
     expect(problems).toEqual([]);
+  });
+
+  it('marks a line only with a permission or a part of Home, and no line of a guide', () => {
+    const marks = files.flatMap((f) =>
+      parseHelp(source(f), isHelpRoute).document.blocks.flatMap((b) =>
+        b.kind === 'list' ? (b.only ?? []).flat().map((mark) => ({ f, mark })) : [],
+      ),
+    );
+    expect(marks.filter(({ mark }) => !isHelpMark(mark))).toEqual([]);
+    expect(marks.filter(({ f }) => f.startsWith('guides'))).toEqual([]);
+  });
+
+  it('tells each role of its own part of Home and of no other (F35)', () => {
+    const { blocks } = parseHelp(source('home.md'), isHelpRoute).document;
+    const parts = (role: StaffRoleKey) => {
+      const list = helpFor(blocks, helpReader(grantsForRole(role), [role]), () => true)[2];
+      // The first two lines, on the day and on what waits, are everyone's.
+      return list?.kind === 'list' ? list.items.slice(2).map((i) => plainText(i).slice(0, 14)) : [];
+    };
+    expect(Object.fromEntries(STAFF_ROLE_KEYS.map((role) => [role, parts(role)]))).toEqual({
+      executive: ['What is past i'],
+      general_manager: ['What is past i'],
+      sales_team_lead: ['Whose calls ar'],
+      tele_caller_cc: ['Your calls, yo'],
+      tele_caller_lc: ['Your calls, yo'],
+      store_manager: ['Your own custo'],
+      inventory_manager: ['The goods to p'],
+      project_manager: ["Each engineer'"],
+      field_engineer: ['The job of thi'],
+      accounts: ['What to match,'],
+      hr_admin: ['Each leave wit'],
+    });
+  });
+
+  /** What a role reads in the help of a screen, as the panel shows it (`loadHelp()`). */
+  const readBy = (role: StaffRoleKey, file: string) => {
+    const grants = grantsForRole(role);
+    const menu = visibleNav(grants).map((item): string => item.href);
+    return {
+      menu,
+      blocks: helpFor(
+        parseHelp(source(file), isHelpRoute).document.blocks,
+        helpReader(grants, [role]),
+        (href) => menu.includes(href),
+      ),
+    };
+  };
+  /** Every help file each role can come to: the general one and those of its menu. */
+  const read = STAFF_ROLE_KEYS.flatMap((role) => [
+    { role, id: GENERAL_HELP },
+    ...visibleNav(grantsForRole(role)).map((item) => ({ role, id: item.id })),
+  ]);
+
+  it('gives every role, on every screen of its menu, links to its own screens alone (P9)', () => {
+    const wrong = read.flatMap(({ role, id }) => {
+      const { menu, blocks } = readBy(role, `${id}.md`);
+      const lines = blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]));
+      return lines
+        .flat()
+        .filter((run) => run.kind === 'link' && !menu.includes(run.href))
+        .map((run) => `${role} on ${id}: ${run.text}`);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('leaves every role something it can do on every screen of its menu, under a heading (P9)', () => {
+    const empty = read.flatMap(({ role, id }) => {
+      const { blocks } = readBy(role, `${id}.md`);
+      const lists = blocks.filter((b) => b.kind === 'list');
+      const headings = headingsOf(blocks);
+      const before = headingsOf(parseHelp(source(`${id}.md`), isHelpRoute).document.blocks);
+      const own = OWN_PARTS[id];
+      const theirs = own === undefined || grantsForRole(role).some((g) => g.key === own.grant);
+      return lists.length > 0 &&
+        headings.join() === before.filter((h) => theirs || h !== own.part).join()
+        ? []
+        : [`${role} on ${id}`];
+    });
+    expect(empty).toEqual([]);
+  });
+
+  it('tells no role of work that is not theirs: a line that starts with it names who may (P9)', () => {
+    const open = read.flatMap(({ id }) =>
+      parseHelp(source(`${id}.md`), isHelpRoute).document.blocks.flatMap((b) =>
+        b.kind === 'list'
+          ? b.items
+              .filter((_, i) => (b.only?.[i] ?? []).length === 0)
+              .map((item) => ({ id, text: plainText(item) }))
+          : [],
+      ),
+    );
+    const roles = (id: string) => new Set(read.filter((r) => r.id === id).map((r) => r.role)).size;
+    const unmarked = open
+      .filter(({ id, text }) => WORK.test(text) && roles(id) > 1)
+      .map(({ id, text }) => `${id}: ${text.split(/[.,:]/)[0] ?? ''}`);
+    expect([...new Set(unmarked)].sort()).toEqual([...EVERYBODYS].sort());
+  });
+
+  it.each([
+    [
+      'field_engineer',
+      'projects',
+      ['hold', 'manager and engineers', 'Visit schedule', 'Project steps'],
+    ],
+    ['tele_caller_cc', 'leads', ['Duplicates']],
+    ['project_manager', 'leads', ['drag a card', 'Add a lead']],
+    ['inventory_manager', 'customers', ['quote', 'note or a task']],
+    ['store_manager', 'inventory-stock', ['Adjust', 'Move']],
+    ['general_manager', 'admin-privacy', ['Log a case', 'erase them']],
+    ['tele_caller_cc', 'my-leave', ['Approve']],
+    ['store_manager', 'price-master', ['Set a price', 'Add or change', 'Approve the list']],
+    ['general_manager', 'procurement', ['Receive opens']],
+  ] as const)('tells a %s nothing on %s of %j (P9)', (role, id, words) => {
+    const text = readBy(role, `${id}.md`)
+      .blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]))
+      .map(plainText)
+      .join('\n');
+    expect(text.length).toBeGreaterThan(80);
+    for (const word of words) expect(text).not.toContain(word);
   });
 
   it("titles each screen's help with the screen's name in the menu", async () => {

@@ -79,6 +79,7 @@ export function CompanyDetailsForm({
       description={t('editIntro')}
       back={{ href: page, label: company.legalName }}
       changes={changes}
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('saveDetails')}
@@ -248,7 +249,6 @@ export function CompanyDetailsForm({
             />
           </Field>
         </fieldset>
-        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

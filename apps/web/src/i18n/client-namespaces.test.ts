@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import en from '../../messages/en.json';
 import {
   AUTH_FORM_ERRORS,
   ONLY_FROM,
@@ -9,7 +10,10 @@ import {
   publicErrorKeys,
 } from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
-import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
+import { addWords } from './add-messages';
+import { scopeWords } from './client-messages';
+import { CLIENT_SCOPES, PANEL_FRAME_WORDS, type ClientScope } from './client-namespaces';
+import { panelWords } from './panel-words';
 import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
@@ -83,6 +87,16 @@ const BELOW = (Object.keys(CLIENT_SCOPES) as ClientScope[]).filter(
 const covers = (sent: readonly string[], used: string) =>
   sent.includes(used) || sent.includes(used.split('.')[0] ?? '');
 
+/** What the pages under a scope have of it: of the panels' groups, the words of their frame alone. */
+const sentBy = (scope: ClientScope): readonly string[] =>
+  scope === 'bos'
+    ? CLIENT_SCOPES.bos.flatMap((group) =>
+        group in PANEL_FRAME_WORDS
+          ? PANEL_FRAME_WORDS[group as keyof typeof PANEL_FRAME_WORDS].map((w) => `${group}.${w}`)
+          : [group],
+      )
+    : CLIENT_SCOPES[scope];
+
 const segments = readdirSync(bos).filter((name) => statSync(join(bos, name)).isDirectory());
 
 /** What each scope's client code reaches, and the scopes whose messages it already has. */
@@ -121,7 +135,7 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
     ({ scope, entries, inherits }) => {
       const used = clientNamespaces(entries);
       const own: readonly string[] = CLIENT_SCOPES[scope];
-      const above: readonly string[] = inherits.flatMap((s) => CLIENT_SCOPES[s]);
+      const above: readonly string[] = inherits.flatMap(sentBy);
       expect([...used].filter((u) => !covers(own, u) && !covers(above, u)).sort()).toEqual([]);
       expect(own.filter((sent) => ![...used].some((u) => covers([sent], u)))).toEqual([]);
       expect(own.filter((sent) => covers(above, sent))).toEqual([]);
@@ -139,6 +153,39 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
         ok: true,
       });
     }
+  });
+});
+
+describe('the words of the panels', () => {
+  it('leave a staff page with nothing of the notices and of Help but the frame of each (W3, W5)', () => {
+    const { notifications, help } = scopeWords(en, 'bos') as unknown as typeof en;
+    expect(notifications).not.toHaveProperty('settings');
+    expect(notifications).not.toHaveProperty('types');
+    expect({
+      help: Object.keys(help).sort(),
+      notifications: Object.keys(notifications).sort(),
+    }).toEqual({
+      help: [...PANEL_FRAME_WORDS.help].sort(),
+      notifications: [...PANEL_FRAME_WORDS.notifications].sort(),
+    });
+  });
+
+  it('and every other word of the two comes with the panel, the settings page’s apart', () => {
+    const { settings, ...shown } = en.notifications;
+    expect(Object.keys(settings).length).toBeGreaterThan(0);
+    expect(addWords(scopeWords(en, 'bos'), panelWords('notifications')).notifications).toEqual(
+      shown,
+    );
+    expect(addWords(scopeWords(en, 'bos'), panelWords('help')).help).toEqual(en.help);
+  });
+
+  it('join the words of the group their layout sent', () => {
+    expect(
+      addWords(
+        { leads: { add: 'Add lead' }, nav: { home: 'Home' } },
+        { leads: { new: { a: 'A' } } },
+      ),
+    ).toEqual({ leads: { add: 'Add lead', new: { a: 'A' } }, nav: { home: 'Home' } });
   });
 });
 

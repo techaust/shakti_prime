@@ -6,8 +6,8 @@ What a job did not use, kept apart at no value.
 
 - See what is free to use, where it is, and which dispatch could take it.
 - Find a leftover by its item, its serial number or the customer.
-- Log leftovers: find the delivery by its number or the customer, and say what was not used.
-- Write off part or all of a leftover, saying why.
+- {inventory.stock.adjust} Log leftovers: find the delivery by its number or the customer, and say what was not used.
+- {inventory.stock.adjust} Write off part or all of a leftover, saying why.
 
 ## Good to know
 

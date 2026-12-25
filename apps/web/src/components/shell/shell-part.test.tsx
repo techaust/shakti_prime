@@ -46,7 +46,7 @@ describe("the shell's not-found page", () => {
 
   it('says that it is looking, in the region that then says the answer', () => {
     for (const page of [drawn(`/orders/1/${id}`), drawn('/quotes/new', `company=1&lead=${id}`)]) {
-      expect(page).toMatch(/^<div role="status" class="[^"]*">looking<\/div>$/);
+      expect(page).toBe('<div role="status">looking</div>');
     }
   });
 

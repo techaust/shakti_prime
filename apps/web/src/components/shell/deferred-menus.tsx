@@ -87,7 +87,7 @@ export function DeferredCompanySwitcher({
     return (
       <span className="flex max-w-64 min-w-0 items-center gap-2 px-2.5 font-medium max-md:px-1.5">
         <ShellIcon name="company" className="text-text-muted size-4 shrink-0" />
-        <span className="truncate">{only.label}</span>
+        <span className="truncate @max-[14rem]:sr-only">{only.label}</span>
       </span>
     );
   }

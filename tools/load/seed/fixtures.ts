@@ -303,7 +303,13 @@ export async function prepareConverters(
         deps.operator,
         scope,
         setAccountTier,
-        { entityId: account.entityId, accountId: lead.account.id, tierId: tierId('retail') },
+        {
+          entityId: account.entityId,
+          accountId: lead.account.id,
+          tierId: tierId('retail'),
+          // A customer made just now has none.
+          seen: { tierId: null },
+        },
         options,
       );
       opportunityIds.push(lead.id);
@@ -338,7 +344,12 @@ export async function prepareConverters(
         deps.operator,
         scope,
         setAccountTier,
-        { entityId: account.entityId, accountId: dealer.account.id, tierId: tierId('dealer') },
+        {
+          entityId: account.entityId,
+          accountId: dealer.account.id,
+          tierId: tierId('dealer'),
+          seen: { tierId: null },
+        },
         options,
       );
       dealerAccountId = dealer.account.id;

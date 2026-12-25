@@ -31,7 +31,7 @@ import {
 // order per journey project, of a customer of its own, has no project: the Project Manager starts
 // one from the order page and finds it on Account 360. No name or number here is client data.
 
-const NOT_HERE = 'This project is not here';
+const NOT_HERE = "We couldn't find this project";
 const NAME = `${PROJECT_JOURNEY.customer}, ${PROJECT_JOURNEY.village}`;
 const company = PROJECT_JOURNEY.entityId;
 
@@ -374,7 +374,7 @@ test.describe('as the Project Manager, the views of the list', () => {
     await page.goto(projectHref(company, '01990000-0000-7000-8000-0000e2ffffff'));
     await expect(page.getByRole('heading', { name: NOT_HERE })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Back to Projects' }).click();
+    await page.getByRole('link', { name: 'Go to Projects' }).click();
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   });
 });

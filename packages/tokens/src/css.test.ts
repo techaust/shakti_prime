@@ -133,7 +133,7 @@ describe('generated CSS', () => {
     expect(tokens).toContain('--sidebar-width: 14.5rem;');
     expect(tokens).toContain('--sidebar-collapsed: 3.5rem;');
     expect(tokens).toContain('--topbar-height: 3.25rem;');
-    expect(tokens).toContain('--phone-bar-height: min(3.75rem, 18.75vw);');
+    expect(tokens).toContain('--phone-bar-height: min(3.75rem, 22.5vw);');
     expect(tokens).toContain('--content-form: 45rem;');
     expect(tokens).toContain('--content-detail: 75rem;');
     const tw = renderTailwindCss();

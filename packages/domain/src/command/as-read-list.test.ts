@@ -44,7 +44,9 @@ const ASKS = `
 
     inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold
 
-    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert`;
+    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert
+
+    notifications.notice.read_all`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -93,9 +95,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
-  },
-  'feat/vs-shell': {
-    'notifications.notice.read_all': 'Notices: Mark all as read',
   },
 };
 
