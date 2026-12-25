@@ -248,15 +248,28 @@ describe('the views of the orders list', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
-  it('are not known to somebody who reads the order by its lead and not its customer', async () => {
-    const reader = {
-      ...maker,
-      permissions: maker.permissions.filter((g) => g.key !== 'crm.account.read'),
-    };
-    const own = await withRequestContext(reader, {}, (ctx) =>
-      readOrderWait(ctx, { entityId: 1, orderId: ids.loan }),
-    );
-    expect(own).toEqual({ wait: null, since: null, known: false });
+  it('are not known once the reader no longer reads the customer, never that nothing stops it', async () => {
+    const order = { entityId: 1, orderId: ids.loan };
+    const read = () => withRequestContext(maker, {}, (ctx) => readOrderWait(ctx, order));
+    // The customer is somebody else's, and the lead they read it by is put away.
+    const move = (owner: string, team: string, archived: string | null) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update account_entities set owner_id = ${owner}, team_id = ${team}
+                    where account_id = (select account_id from sales_orders where id = ${order.orderId ?? ''})`;
+          await tx`update opportunities set archived_at = ${archived}
+                    where id = (select opportunity_id from sales_orders where id = ${order.orderId ?? ''})`;
+        }),
+      );
+    const other = await createTestTeam(1, 'order views third team');
+    await move(lead.id, other, MADE_AT);
+    try {
+      expect(await read()).toEqual({ wait: null, since: null, known: false });
+    } finally {
+      await move(maker.id, teams.one, null);
+    }
+    expect(await read()).toMatchObject({ wait: 'loan', known: true });
   });
 
   it('put every other order on the way, among the delivered or in all', async () => {

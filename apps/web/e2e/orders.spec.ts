@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -17,8 +17,10 @@ import {
   addItem,
   expectTotal,
   itemSearch,
+  lostPress,
   numberOnPage,
   pickMore,
+  quantityOf,
   quotationReady,
   recordNumbers,
   recordSent,
@@ -321,6 +323,97 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await snap(page, 'order-page-changed', {
       mask: [recordNumbers(page), page.getByText(/^Last changed .+ by .+\.$/)],
     });
+  });
+
+  test('is named on the form of another order when its answer was lost and the tab closed', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const dealer = seededUsers().orders.heldDealers[projectName()];
+    const form = `/orders/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&dealer=${dealer.accountId}`;
+    await page.goto(form);
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '3' });
+    await expectTotal(page, '₹40,320.00');
+    const landed = lostPress(page, '**/orders/new*');
+    await page.getByRole('button', { name: 'Make the order' }).click();
+    await landed;
+    const next = await page.context().newPage();
+    await page.close({ runBeforeUnload: false });
+
+    // Another tab knows nothing of the press, so the form says what the dealer has already.
+    await next.goto(form);
+    const notice = next.getByText(/not confirmed yet$/).locator('..');
+    await expect(notice).toBeVisible();
+    await expect(notice.getByText(/, ₹40,320\.00 with GST/).first()).toBeVisible();
+    await expectNoAxeViolations(next);
+    await snap(next, 'order-builder-unconfirmed', {
+      mask: [recordNumbers(next), next.locator('time')],
+    });
+    // Another one can still be made, knowingly.
+    await expect(next.getByRole('button', { name: 'Make the order' })).toBeVisible();
+    await notice
+      .locator('span')
+      .filter({ hasText: '₹40,320.00' })
+      .getByRole('link')
+      .first()
+      .click();
+    const orderNo = await numberOnPage(next, 'order');
+    await expect(next.getByText('This order is not confirmed yet')).toBeVisible();
+
+    await pickMore(next, 'Cancel this order');
+    const cancel = next.getByRole('alertdialog', { name: `Cancel order ${orderNo}?` });
+    await cancel.getByLabel('Why it is cancelled').fill('Made twice by mistake');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(next.getByText('Order cancelled.')).toBeVisible();
+  });
+
+  test('that lands late is opened in place of a changed one, and says what differs', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const dealer = seededUsers().orders.heldDealers[projectName()];
+    await page.goto(
+      `/orders/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&dealer=${dealer.accountId}`,
+    );
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '2' });
+    await expectTotal(page, '₹26,880.00');
+
+    // The press does not reach the server yet: both looks find nothing, which the page says.
+    let late: Request | undefined;
+    await page.route('**/orders/new*', (route) => {
+      if (route.request().method() !== 'POST' || late !== undefined) return route.fallback();
+      late = route.request();
+      return route.abort('internetdisconnected');
+    });
+    await page.getByRole('button', { name: 'Make the order' }).click();
+    await expect(page.getByText('The order was not made')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/We looked, and nothing was saved/)).toBeVisible();
+    if (late === undefined) throw new Error('the order was never pressed');
+    const landed = await page.request.fetch(late.url(), {
+      method: 'POST',
+      headers: await late.allHeaders(),
+      data: late.postDataBuffer() ?? undefined,
+    });
+    expect(landed.ok()).toBe(true);
+
+    await quantityOf(page, 'Solar module 540 Wp').fill('9');
+    await expectTotal(page, '₹1,20,960.00');
+    await page.getByRole('button', { name: 'Make the order' }).click();
+    const orderNo = await numberOnPage(page, 'order');
+    await expect(page.getByText(`Your earlier order ${orderNo} had been made`)).toBeVisible();
+    await expect(
+      page.getByText('This page shows it. Solar module 540 Wp: 2, not 9.'),
+    ).toBeVisible();
+    await expect(page.getByText(`Order ${orderNo} made.`)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByText(`Your earlier order ${orderNo} had been made`)).toBeHidden();
+
+    await pickMore(page, 'Cancel this order');
+    const cancel = page.getByRole('alertdialog', { name: `Cancel order ${orderNo}?` });
+    await cancel.getByLabel('Why it is cancelled').fill('It was for nine');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(page.getByText('Order cancelled.')).toBeVisible();
   });
 
   test('is started from Orders by choosing the dealer', async ({ page }) => {

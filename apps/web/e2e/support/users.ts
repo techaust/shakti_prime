@@ -628,22 +628,25 @@ export const SIZING_AGENT = {
       approve: { name: 'Kamla Devi Yadav', phone: '98765 46002' },
       change: { name: 'Ramdev Choudhary', phone: '98765 46003' },
       reject: { name: 'Santosh Kanwar', phone: '98765 46004' },
+      lost: { name: 'Gopal Lal Prajapat', phone: '98765 46013' },
     },
     'desktop-dark': {
       suggest: { name: 'Hanuman Sahai Meena', phone: '98765 46005' },
       approve: { name: 'Lalita Sharma', phone: '98765 46006' },
       change: { name: 'Prakash Saini', phone: '98765 46007' },
       reject: { name: 'Manju Rathore', phone: '98765 46008' },
+      lost: { name: 'Sunita Khandelwal', phone: '98765 46014' },
     },
     phone: {
       suggest: { name: 'Jagdish Prasad Bairwa', phone: '98765 46009' },
       approve: { name: 'Sarita Kumawat', phone: '98765 46010' },
       change: { name: 'Madan Lal Jangid', phone: '98765 46011' },
       reject: { name: 'Pushpa Meghwal', phone: '98765 46012' },
+      lost: { name: 'Banwari Lal Swami', phone: '98765 46015' },
     },
   } satisfies Record<
     ProjectName,
-    Record<'suggest' | 'approve' | 'change' | 'reject', { name: string; phone: string }>
+    Record<'suggest' | 'approve' | 'change' | 'reject' | 'lost', { name: string; phone: string }>
   >,
 } as const;
 

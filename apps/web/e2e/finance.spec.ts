@@ -4,11 +4,12 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
-import { numberOnPage } from './support/sales';
+import { lostPress, numberOnPage } from './support/sales';
 import { seededUsers } from './support/users';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1). The seed gives
@@ -75,6 +76,53 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
         page.locator('time'),
       ],
     });
+  });
+
+  test('looks again for a proforma whose answer was lost, and issues the next one anew', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const { entityId, orders } = seededUsers().finance;
+    const address = `/orders/${String(entityId)}/${orders[projectName()].accounts.orderId}`;
+    await page.goto(`${address}?view=payments`);
+    const tab = paymentsTab(page);
+    const proformas = rows(page, 'Proformas of this order');
+    const issue = tab.getByRole('button', { name: 'Issue proforma' });
+    const standing = proformas.getByText('Issued', { exact: true });
+    const cancelIt = async () => {
+      await tab.getByRole('button', { name: /^More for proforma / }).click();
+      await page.getByRole('menuitem', { name: 'Cancel proforma' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox').fill('Issued with the wrong terms');
+      await dialog.getByRole('button', { name: 'Cancel proforma' }).click();
+      await expect(page.getByText('Proforma cancelled').first()).toBeVisible();
+      await expect(standing).toHaveCount(0);
+      await savedMessagesGone(page);
+    };
+    // The one of the journey before, if it ran.
+    await expect(tab).toBeVisible();
+    if ((await standing.count()) > 0) await cancelIt();
+
+    void lostPress(page, `**${address}*`);
+    await issue.click();
+    const unsure = page.getByText("We don't know yet if that was saved");
+    await expect(unsure).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/so we don't know yet if this was saved/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.unroute(`**${address}*`);
+    await page.getByRole('button', { name: 'Look again' }).click();
+    await expect(page.getByText('Proforma issued')).toBeVisible();
+    await expect(unsure).toHaveCount(0);
+    await expect(standing).toHaveCount(1);
+    await expect(tab.getByRole('alert')).toHaveCount(0);
+    await savedMessagesGone(page);
+
+    // The doubt is settled for the button too: the next press issues one, and says so of that one.
+    await cancelIt();
+    await issue.click();
+    await expect(page.getByText('Proforma issued')).toBeVisible();
+    await expect(standing).toHaveCount(1);
+    await expect(tab.getByRole('alert')).toHaveCount(0);
   });
 });
 

@@ -7,12 +7,12 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { numberOnPage, quantityOf, workingItOut } from './support/sales';
+import { lostPress, numberOnPage, quantityOf, workingItOut } from './support/sales';
 import { SIZING_AGENT } from './support/users';
 
 // The Sizing & Quote agent (AG1, docs/03-roadmap-appendix/phase6.md §5). The seed filed the agent's
-// suggested quote for four sized rooftop leads the Lead Converter owns, per project, through the
-// agent's own run with the fake transport (setup/sizing-agent.ts): one under Suggest and three
+// suggested quote for five sized rooftop leads the Lead Converter owns, per project, through the
+// agent's own run with the fake transport (setup/sizing-agent.ts): one under Suggest and four
 // under Needs approval. The card shows the sizing the quote rests on, its lines at the customer's
 // tier prices with their availability, the tax and the total, read as the card renders. Suggest
 // opens the builder filled in; Approve makes a draft quote at the tier's prices, never sent; a
@@ -135,6 +135,35 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await expect(page.getByText('Suggestion approved. The draft quote is made.')).toBeVisible();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(card(page, lead.name)).toHaveCount(0);
+  });
+
+  test('one whose answer was lost opens, loaded anew, with what became of it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const lead = SIZING_AGENT.leads[projectName()].lost;
+    await page.goto('/inbox');
+    const item = card(page, lead.name);
+    await panelOf(item);
+    await item.getByRole('link', { name: 'Change' }).click();
+    const approve = page.getByRole('button', { name: 'Approve these lines' });
+    await expect(page.getByRole('status').filter({ hasText: /^Total with GST ₹/ })).toBeAttached();
+    void lostPress(page, '**/quotes/new*');
+    await approve.click();
+    await expect(page.getByText("We don't know yet if the quote was made")).toBeVisible({
+      timeout: 45_000,
+    });
+    await page.unroute('**/quotes/new*');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.reload();
+    // The suggestion is decided, by this very press, and the page leads to the quote.
+    await expect(page.getByText('Your earlier approval was saved')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open lead' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'sizing-suggestion-decided', {
+      mask: [page.getByText(/^Quote \S+ is made for this lead/)],
+    });
+    await page.getByRole('link', { name: 'Open that quote' }).click();
+    expect(await numberOnPage(page, 'quote')).toMatch(/^SS\/Q\//);
+    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
   });
 
   test('one rejected makes nothing', async ({ page }) => {

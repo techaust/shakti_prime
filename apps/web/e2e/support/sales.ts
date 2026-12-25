@@ -61,6 +61,27 @@ export async function numberOnPage(page: Page, kind: keyof typeof NUMBER): Promi
   return NUMBER[kind].exec((await line.textContent()) ?? '')?.[0] ?? '';
 }
 
+/**
+ * From now on the first press on the page at `address` reaches the server and its answer is lost,
+ * as is every look after it, until `page.unroute(address)`. Resolves once the press is stored.
+ */
+export function lostPress(page: Page, address: string): Promise<void> {
+  return new Promise((stored, failed) => {
+    let pressed = false;
+    page
+      .route(address, async (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        if (!pressed) {
+          pressed = true;
+          await route.fetch();
+          stored();
+        }
+        return route.abort('internetdisconnected');
+      })
+      .catch(failed);
+  });
+}
+
 /** The number of every quote, order and project in sight: it moves with each run, so a picture masks it. */
 export const recordNumbers = (on: In): Locator =>
   on.getByText(/\b[A-Z]+\/(Q|SO|PRJ)\/\d{4}-\d{2}\/\d+/);
