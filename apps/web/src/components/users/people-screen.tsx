@@ -144,7 +144,7 @@ export function PeopleScreen({
       ) : null}
       {named ? (
         <>
-          <LeftSignIns left={leftSignIns} companies={companyNames} />
+          <LeftSignIns left={leftSignIns} companies={companyNames} selfId={selfId} />
           <ClosedLastNight
             closed={nightClosed}
             companies={companyNames}

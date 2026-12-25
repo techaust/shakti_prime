@@ -19,7 +19,7 @@ The people of your companies: who works here, who has something missing, and who
 - When leave is cut short, the days that stay are counted again with today's holidays and shift. The rest go back to the balance.
 - Leave left counts the paid days. Days of unpaid leave stand under it.
 - You can give a last day ahead of time. Until that day is over the person works as before, and you can change the day or take it back.
-- Marking somebody as left does not close their sign-in. The question says who does.
+- The sign-in of somebody marked as left closes by itself in the night after their last day, once no company has them on its staff list. For an Executive, another Executive closes it.
 - With another shift, days of a month whose salary sheet is not made yet are counted anew.
 - When somebody leaves, approved leave after their last day stays until you cancel it.
 - Shifts, holidays and kinds of leave are set in Settings.

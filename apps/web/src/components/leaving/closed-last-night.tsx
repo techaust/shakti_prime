@@ -19,7 +19,8 @@ const loadReactivate = () => import('./reactivate-question').then((m) => m.React
  * Whose sign-in the platform closed at night because they left, for the Executives and HR for a week
  * (docs/03-roadmap-appendix/phase5.md §6.4), so that a slip is put right before the person rings: HR
  * puts them back on the staff list, on their own page, where their last day and the leave that does
- * not come back are read; then an Executive opens their sign-in.
+ * not come back are read; then an Executive opens their sign-in. That reaches every company they work
+ * in, so from fewer the line says to choose All companies, in the words of the list above it.
  */
 export function ClosedLastNight({
   closed,
@@ -35,6 +36,7 @@ export function ClosedLastNight({
   canOpen: boolean;
 }) {
   const t = useTranslations('leaving.closed');
+  const signIns = useTranslations('leaving.signIns');
   const router = useRouter();
   const [asking, setAsking] = useState<NightClosedDto>();
   const { Part: ReactivateQuestion, pending, ask } = useDialogPart(loadReactivate);
@@ -65,7 +67,7 @@ export function ClosedLastNight({
         </Button>
       ) : undefined;
     }
-    return canOpen ? (
+    return row.canChangeAccess ? (
       <Button
         variant="secondary"
         aria-label={t('openLabel', { name: row.name })}
@@ -83,7 +85,10 @@ export function ClosedLastNight({
     ) : undefined;
   };
   const detail = (row: NightClosedDto) => {
-    if (row.backOnStaff) return t(canOpen ? 'returned' : 'returnedAsk');
+    if (row.backOnStaff) {
+      if (!canOpen) return t('returnedAsk');
+      return row.canChangeAccess ? t('returned') : `${t('returned')} ${signIns('everyCompany')}`;
+    }
     return t(row.stillClosed ? 'left' : 'leftOpen', { company: companies[row.entityId] ?? '' });
   };
   return (

@@ -202,6 +202,7 @@ import { latestSizing } from '../../src/queries/crm/latest-sizing';
 import { loadConvertingTeamAcross } from '../../src/queries/crm/converting-team';
 import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listLeadPeople } from '../../src/queries/crm/lead-people';
+import { loadCustomerHolder } from '../../src/queries/crm/customer-holder';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
@@ -1558,16 +1559,31 @@ const CALLERS: { role: RoleKey; entities: number[] }[] = [
   { role: 'system:workers', entities: [1] },
 ];
 
+/** Reads through a definer that is `app_user`'s to run: their action says `pool: 'app_user'`. */
+const MAIN_POOL_ALONE: Readonly<Record<string, (ctx: RequestContext) => Promise<unknown>>> = {
+  loadCustomerHolder: (ctx) => loadCustomerHolder(ctx, { entityId: 1, accountId: newId() }),
+};
+
 describe('every query reads the same on the reader pool as on app_user', () => {
   it('covers every query the domain exports', async () => {
     const domain = await import('../../src/index');
     const exported = Object.entries(domain)
       .filter(([name, value]) => typeof value === 'function' && QUERY_NAMES.test(name))
       .map(([name]) => name)
+      .filter((name) => !(name in MAIN_POOL_ALONE))
       .sort();
     const covered = Object.keys(QUERIES).filter((name) => !SEARCH_VARIANTS.has(name));
     expect(exported).toEqual(covered.sort());
   });
+
+  it.each(Object.entries(MAIN_POOL_ALONE))(
+    'refuses %s on the reader pool, whose caller names the other one',
+    async (_name, query) => {
+      const lc = await createTestPrincipal('tele_caller_lc', [1]);
+      expect(await outcome(lc, 'app_user', query)).toHaveProperty('ok');
+      expect(await outcome(lc, 'reader', query)).toEqual({ refused: '42501' });
+    },
+  );
 
   for (const { role, entities } of CALLERS) {
     it(`for ${role} in ${entities.join(', ')}`, async () => {
