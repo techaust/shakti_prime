@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
 | State | done: points 10 to 14 and the lead's notes, with `feat/vs-kit-rows` in |
-| Next step | the review by another seat; then the prep, with `main` and the pictures |
+| Next step | the fix round (seat 7, lane 1083), then seats 16 and 11 look at their own points again |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -245,6 +245,37 @@ On a phone with the text doubled *Set targets* runs 3 px past its button in the 
 ### 25-12-2026, the lead: one more point for the kit
 
 From the check of `fix/fu-person-leaves` (PC8): at 320 px, and with twice the text, a question with a long text opens scrolled down to its buttons, its title and first lines out of sight. The kit's question opens at its top, with the first focus where it is now (`focus({ preventScroll: true })` or the like); a journey or unit test with a long text.
+
+### 25-12-2026, seat 7, lane 1083: what the round holds so far, point by point
+Read by the code of `5d6a656d1` against the lead's answers; no test was run for this table, so "tested" says that a test stands there, not that it passed. What this lane does about each is in its report.
+
+| Point | State | Where, and its test |
+|---|---|---|
+| P1 a number as dialled and written, by its first digits | done, tested | `search-text.ts` (`phoneDigits`, `phoneStarts`), `search-customers.ts`, `calls/new-lead-phone.ts` (`dialledPhone`); `search-text.test.ts`, `search-records.test.ts`, `new-lead-phone.test.ts`, `shell-panels.spec.ts` |
+| P2, P3 the words as a table, staff by name | done, tested; **the table does not hold the review's numbers of records** (`0001`, `dispatch 98101`, `order 1` and the like), which stand in a journey of their own | `e2e/support/search-words.ts`, `palette.ts`, `palette-words.ts`, `queries/hr/search-staff.ts`; `palette.test.ts`, `search-words.spec.ts`, `actions.test.ts` |
+| P4 numbers without their signs, the word before one | done, tested | `numberText()`; `search-text.test.ts`, `search-records.test.ts` |
+| P7 a failed save beside Save | done in `FormPage`, tested | `form-page.tsx`, `page.tsx`; `page.test.tsx`, `shell-panels.spec.ts`. The forms that came to `main` since are not looked at |
+| P8 Back closes a panel | done for the search, the notices, Help and the phone's menu, tested | `back-closes.ts`; `back-closes.test.tsx`, `shell-panels.spec.ts` |
+| P9 Help for its reader | done, tested for every guide and role | `help/markdown.ts`, `help/reader.ts`; `registry.test.ts`, `markdown.test.ts` |
+| P10 signed out in another window | done, tested | `shell-palette.tsx`; `shell-panels.spec.ts` |
+| P11 the message under the top bar | done, tested | `toast-region.tsx`; the same |
+| P12 the settings' columns, the focus | done, tested | `notification-settings.tsx`; the same |
+| P13 the phone's bar grows | done, tested | `tokens/src/css.ts`; the same |
+| P14 what is chosen, on a phone | done, tested | `list-filters.tsx`; the same, on `/design` |
+| P15 Help on a phone, the words kept | done, tested | `help-panel.tsx`; the same |
+| P5 accepted | its line is in the comment | `list-filters.tsx` |
+| P6 what to do, in a notice | not asked for by the lead's answer, not built | |
+| D1 "I am on it" is an answer | done, tested | `sla-alerts.ts`; `orchestrator.test.ts` |
+| D2 asked while the step is open | done, tested | `notices.ts`; `notice-records.test.ts` |
+| D3 an erased name | done, tested | the same |
+| D4 answered by somebody else | done, tested | `notice-row.tsx`; `notice-row.test.tsx` |
+| W1, W2, W3 weight given back | done; the words of the settings are held by a test, the two others by the limits | `order-parts.tsx`, `use-copilot.ts`, `client-namespaces.ts`; `js-budget.json` lowered on four pages |
+| W5 the panels' words sent with them | **missing**; to be weighed | |
+| The lead, 24-12: the bar at 320 px, "Clear", the filter row, the link after typing | done before the reviews | lane 873's report |
+| The lead, 25-12: no signal in a list's search | **missing** | |
+| The lead, 25-12: *Set targets*, a caller's row, the sort icons | **missing** | |
+| The lead, 25-12: a long question opens at its top | **missing** | |
+| `main`, 612 commits | **not in** | |
 
 ## Review
 
