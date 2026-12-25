@@ -1,3 +1,4 @@
+import { withRequestContext } from '../../src/context';
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -302,6 +303,12 @@ describe('the notify worker’s definers', () => {
     sql`select * from app.write_notices(${entity}::smallint, '[]'::jsonb)`,
     sql`select * from app.record_notice_push(${entity}::smallint, '[]'::jsonb, array[]::text[], array[]::text[])`,
     sql`select * from app.notice_pending_pushes(${entity}::smallint, 120, 10)`,
+    sql`select app.end_notices_over(${entity}::smallint, 10)`,
+    sql`select app.notice_push_due(${entity}::smallint, ${newId()}::uuid)`,
+    sql`select app.notice_leads_given_on(${entity}::smallint, ${newId()}::uuid, ${newId()}::uuid, interval '1 minute')`,
+    sql`select app.notice_leads_joined(${entity}::smallint, ${newId()}::uuid)`,
+    sql`select * from app.notice_first_calls(${entity}::smallint)`,
+    sql`select * from app.notice_routed_enquiry(${entity}::smallint, ${newId()}::uuid)`,
   ];
 
   it('refuses a caller without notifications.send, and a company outside the request', async () => {
@@ -327,8 +334,8 @@ describe('the notify worker’s definers', () => {
           {
             id: newId(),
             user_id: user,
-            type: 'lead_assigned',
-            subject_type: 'opportunity',
+            type: 'feedback_received',
+            subject_type: 'feedback',
             subject_id: subject,
             payload: {},
             dedupe_key: `test-dedupe:${subject}`,
@@ -342,6 +349,54 @@ describe('the notify worker’s definers', () => {
     // A suspended person, and someone with no role in the company, are not written to.
     expect(await write(inactiveId, 1)).toHaveLength(0);
     expect(await write(other.id, 2)).toHaveLength(0);
+  });
+
+  it('is asked to end what somebody changed by anybody of the company, and answers nothing', async () => {
+    const end = sql`select app.end_notices(${JSON.stringify({ project: [newId()] })}::jsonb) as told`;
+    expect(await rows(caller, end)).toEqual([{ told: '' }]);
+    expect(await rows(principalFor('agent:triage', [1], { id: caller.id }), end)).toEqual([
+      { told: '' },
+    ]);
+    // Nobody signed in, and the pool that only reads.
+    expect(await failure(withoutContext(end))).toMatch(/a signed-in caller is required/);
+    expect(
+      await failure(withRequestContext(caller, {}, ({ tx }) => tx.execute(end), { reader: true })),
+    ).toMatch(/permission denied|read-only/);
+  });
+
+  it('keeps to itself how it works out what is over', async () => {
+    const open = await asMigrator(
+      (m) => m<{ fn: string }[]>`
+        select p.proname as fn
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
+          cross join (values ('app_user'), ('app_reader'), ('readonly_reporter'), ('auth_service'),
+                             ('outbox_publisher'), ('webhook_receiver')) r(role)
+         where p.proname in ('notice_over', 'notice_role', 'notice_reason_id', 'notice_locks',
+                             'notice_subjects', 'end_notice_rows')
+           and has_function_privilege(r.role, p.oid, 'execute')`,
+    );
+    expect(open).toEqual([]);
+  });
+
+  it('takes a person’s word for nothing: only the read time is theirs to write', async () => {
+    const id = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key)
+               values (${id}, ${caller.id}, 1, 'feedback_received', 'feedback', ${newId()}, ${`own:${id}`})`,
+    );
+    for (const column of ['ended_at', 'happened_at', 'part_of', 'created_at'] as const) {
+      expect(
+        await failure(
+          rows(
+            caller,
+            sql`update notifications set ${sql.identifier(column)} = null where id = ${id}`,
+          ),
+        ),
+        column,
+      ).toMatch(/permission denied/);
+    }
   });
 });
 

@@ -794,6 +794,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.line_availability(text,uuid)',
       // Whose sign-in the last night closed, for the Executives and HR.
       'app.night_closed_sign_ins(timestamp with time zone)',
+      // Whether a notice's push may still leave, asked by the notify worker right before it sends.
+      'app.notice_push_due(smallint,uuid)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
       // delivered still with the customer), the order page's Cancel order.
       'app.order_dispatch_active(uuid)',

@@ -22,6 +22,7 @@ import {
   executeCommand,
   memoryKeyValue,
   istMinuteOfDay,
+  logCall,
   notifyEvent,
   scanNotices,
   setNotificationSettings,
@@ -29,6 +30,7 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 
 // The notify worker, its scan and the forms' routed enquiries outside a Next.js request
 // (docs/03-roadmap-appendix/phase1.md §8.1): the queue client, the request headers and the signed-in caller
@@ -272,6 +274,14 @@ describe('the notify worker without a queue (in process)', () => {
   });
 });
 
+/** A lead given to somebody comes as an alert only when they ask for it. */
+const askForAlerts = (person: Principal) =>
+  executeCommand(person, {}, setNotificationSettings, {
+    types: [{ type: 'lead_assigned', inApp: true, push: true }],
+    quietFrom: null,
+    quietTo: null,
+  });
+
 describe('pushes (docs/03-roadmap-appendix/phase1.md §8.1)', () => {
   const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
   const keys = { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) };
@@ -282,6 +292,7 @@ describe('pushes (docs/03-roadmap-appendix/phase1.md §8.1)', () => {
     for (const endpoint of [live, gone]) {
       await executeCommand(colleague, {}, subscribeCommand, { endpoint, keys });
     }
+    await askForAlerts(colleague);
     const made = await lead(owner);
     await asMigrator(
       (m) => m`update opportunities set owner_id = ${colleague.id} where id = ${made.id}`,
@@ -326,6 +337,7 @@ describe('pushes a cut-off run left pending', () => {
   it('sends them on the next scan run, once each, and leaves a settled one alone', async () => {
     const endpoint = `https://fcm.googleapis.com/fcm/send/${newId()}`;
     await executeCommand(colleague, {}, subscribeCommand, { endpoint, keys });
+    await askForAlerts(colleague);
     const made = await lead(owner);
     await asMigrator(
       (m) => m`update opportunities set owner_id = ${colleague.id} where id = ${made.id}`,
@@ -367,6 +379,7 @@ describe('pushes a cut-off run left pending', () => {
     const person = principalFor('tele_caller_lc', [1], { id: t.id });
     const endpoint = `https://fcm.googleapis.com/fcm/send/${newId()}`;
     await executeCommand(person, {}, subscribeCommand, { endpoint, keys });
+    await askForAlerts(person);
     const made = await lead(owner);
     await asMigrator((m) => m`update opportunities set owner_id = ${t.id} where id = ${made.id}`);
     const batch = await executeCommand(workers, { entityIds: [1] }, notifyEvent, {
@@ -467,6 +480,13 @@ describe('pushes a cut-off run left pending', () => {
       push: 'send' as const,
       targets: [target],
     }));
+    // Each stands on a bell and waits to be pushed: one that does not is not sent.
+    await asMigrator(async (m) => {
+      for (const n of notices) {
+        await m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key, channel_sent_json)
+          values (${n.id}, ${n.userId}, 1, ${n.type}, 'task', ${n.subjectId}, ${`push:${n.id}`}, '{"inApp": true, "push": "pending"}')`;
+      }
+    });
     const counts = await deliverNoticeBatch(
       workers,
       { entityId: 1, notices, resend: [], more: false },
@@ -475,6 +495,69 @@ describe('pushes a cut-off run left pending', () => {
     expect(counts.pushed).toBe(20);
     expect(peak).toBeGreaterThan(1);
     expect(peak).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('a push whose notice ends before it leaves', () => {
+  const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+
+  it('is not sent: the lead was called while the batch was on its way', async () => {
+    const t = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_lc' }]);
+    const person = principalFor('tele_caller_lc', [1], { id: t.id });
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${newId()}`;
+    await executeCommand(person, {}, subscribeCommand, {
+      endpoint,
+      keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
+    });
+    await askForAlerts(person);
+    const told = async () => {
+      const made = await lead(owner);
+      await asMigrator((m) => m`update opportunities set owner_id = ${t.id} where id = ${made.id}`);
+      const batch = await executeCommand(workers, { entityIds: [1] }, notifyEvent, {
+        event: 'crm.opportunity.assigned',
+        entityId: 1,
+        eventId: newId(),
+        opportunityId: made.id,
+        ownerId: t.id,
+        assignedById: teamLead.id,
+      });
+      expect(batch.notices[0]?.push).toBe('send');
+      return { id: made.id, batch };
+    };
+    const [called, waiting] = [await told(), await told()];
+    const [outcome] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from call_dispositions
+        where entity_id is null and next_action = 'retry' and archived_at is null limit 1`,
+    );
+    await executeCommand(person, { entityIds: [1] }, logCall, {
+      entityId: 1,
+      opportunityId: called.id,
+      dispositionId: outcome?.id,
+    });
+    const sender = fakePushSender();
+    for (const { batch } of [called, waiting]) {
+      await deliverNoticeBatch(workers, batch, { requestId: 'ended', sender });
+    }
+    expect(sender.sent).toHaveLength(1);
+    expect((await noticesAbout(called.id))[0]?.channel_sent_json).toMatchObject({ push: 'over' });
+    expect((await noticesAbout(waiting.id))[0]?.channel_sent_json).toMatchObject({ push: 'sent' });
+  });
+
+  it('for many leads says so without a number or a name, and opens their list', () => {
+    const message = pushMessageOf({
+      id: newId(),
+      userId: colleague.id,
+      type: 'lead_assigned',
+      entityId: 1,
+      payload: { count: 38 },
+      subjectId: colleague.id,
+      push: 'send',
+      targets: [],
+    });
+    expect(message).toMatchObject({
+      title: en.pushAlerts.leads_given.title,
+      url: '/home?list=leads_handed_over&company=1',
+    });
   });
 });
 

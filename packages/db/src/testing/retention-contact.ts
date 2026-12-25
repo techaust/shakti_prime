@@ -251,8 +251,8 @@ const ENTRIES = {
   },
   notifications: {
     counts: [],
-    ignores: ['created_at', 'read_at'],
-    why: 'What a job told a member of staff.',
+    ignores: ['created_at', 'ended_at', 'happened_at', 'read_at'],
+    why: 'What a job told a member of staff, and when that was done.',
   },
   outbox_events: {
     counts: [],
