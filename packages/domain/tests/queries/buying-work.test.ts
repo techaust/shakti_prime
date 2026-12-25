@@ -239,7 +239,7 @@ function names(page: PurchaseWorkPageDto): (string | undefined)[] {
 }
 
 function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(who, async (context) =>
+  return asPrincipal(who, async (context): Promise<unknown> =>
     runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }

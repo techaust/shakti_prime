@@ -64,6 +64,16 @@ const press = (
     idempotencyKey === undefined ? {} : { idempotencyKey },
   ) as Promise<Record<string, unknown>>;
 
+/** The change a refused press was told of. */
+function whatWasTold(change: AsReadChange | undefined): AsReadChange {
+  if (change === undefined) throw new Error('the press was not told of a change');
+  return change;
+}
+
+/** A record without some of its fields. */
+const without = (record: object, ...fields: string[]) =>
+  Object.fromEntries(Object.entries(record).filter(([field]) => !fields.includes(field)));
+
 const read = (who: Principal, page: Page) => executeQuery(who, {}, page);
 
 async function vendor(what: string): Promise<string> {
@@ -240,13 +250,8 @@ const cases: Readonly<Record<string, () => Promise<Pressed>>> = {
     return {
       ids: [id],
       page: async (ctx) => {
-        const {
-          id: _,
-          isActive: _a,
-          updatedAt: _u,
-          ...shown
-        } = (await getVendor(ctx, { vendorId: id })).vendor;
-        return shown;
+        const sheet = await getVendor(ctx, { vendorId: id });
+        return without(sheet.vendor, 'id', 'isActive', 'updatedAt');
       },
       people: [mine, theirs],
       command: updateVendor,
@@ -345,14 +350,14 @@ describe('two people on the page of one record', () => {
           () => toldOf(press(by[second], command, input(second, seen[second]))),
         );
         expect(met).toMatchObject({ waited: true, refused: undefined });
-        const told = met.other as AsReadChange;
+        const told = whatWasTold(met.other);
         expect(told.changed).toEqual(changed(first));
         expect(told.by).toMatchObject({ kind: 'person' });
         expect(await everything(ids)).toEqual(stood);
 
         // Read again as told, the same press goes through: nothing typed was lost.
         if (over !== true) {
-          await press(by[second], command, input(second, told.now as Record<string, unknown>));
+          await press(by[second], command, input(second, told.now));
           expect(await everything(ids)).not.toEqual(stood);
         }
       });
@@ -385,7 +390,7 @@ describe('two people on the page of one record', () => {
 
     it(`${name}: a page that sends nothing of what it showed is not run`, async () => {
       const { ids, page, people, command, input } = await make();
-      const { seen: _, ...bare } = input('mine', await read(people[0], page)) as { seen: unknown };
+      const bare = without(input('mine', await read(people[0], page)) as object, 'seen');
       if (['procurement.vendor.update', 'procurement.vendor.contact.set'].includes(name)) {
         // An import adds and takes back without a page.
         expect(command.input.safeParse(bare).success).toBe(true);
@@ -431,7 +436,7 @@ describe('imports.job.commit: the check that was read', () => {
       () => toldOf(add(importer, jobId, seen)),
     );
     expect(met).toMatchObject({ waited: true, refused: undefined });
-    const told = met.other as AsReadChange;
+    const told = whatWasTold(met.other);
     expect(told).toMatchObject({ changed: ['mapping'], by: { kind: 'person' } });
     expect(await everything([jobId])).toEqual(stood);
     expect(await add(importer, jobId, told.now)).toMatchObject({ state: 'committing' });
@@ -560,7 +565,7 @@ describe('the preferred vendor of an item', () => {
   });
 
   it('a page that does not say who has the mark cannot take it', async () => {
-    const { preferredVendor: _, ...older } = await facts(mine, third);
+    const older = without(await facts(mine, third), 'preferredVendor');
     await expect(mark(mine, third, older)).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'conflict' },
@@ -602,7 +607,9 @@ describe('the preferred vendor of an item', () => {
 describe('the rates of a draft whose writer may not read them', () => {
   const ratesOf = (id: string) =>
     asMigrator(
-      (m) => m`
+      (m) => m<
+        { item: string; at: number; qty: string; rate: string | null; amount: string | null }[]
+      >`
         select l.item_id as item, l.line_no as at, l.qty::text, r.unit_rate::text as rate,
                r.amount::text as amount
           from po_lines l left join po_line_rates r on r.po_line_id = l.id

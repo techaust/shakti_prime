@@ -254,6 +254,10 @@ test.describe('two people on one import', () => {
     const matchElsewhere = async (field: string) => {
       await colleague.goto(`${pathname}?step=columns`);
       await (await hydrated(place(colleague, heading))).selectOption({ label: field });
+      // The file names no kind of site, so one is chosen for the villages.
+      if (field !== 'Choose a place') {
+        await colleague.getByLabel('Site type').selectOption({ index: 1 });
+      }
       await colleague.getByRole('button', { name: 'Check the rows' }).click();
       await expect(colleague.getByRole('button', { name: 'Add 2 customers' })).toBeVisible({
         timeout: 60_000,

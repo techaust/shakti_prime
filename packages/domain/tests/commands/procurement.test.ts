@@ -78,7 +78,7 @@ function run<T = Record<string, unknown>>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(principal, async (context) =>
+  return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
