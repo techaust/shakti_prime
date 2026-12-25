@@ -443,7 +443,7 @@ test.describe('on a phone', () => {
     });
 
     test('keep room to be read on Projects with large text and one on (N2)', async ({ page }) => {
-      await page.goto('/projects?view=going&work=commercial_epc');
+      await page.goto('/projects?view=going&segment=commercial_epc');
       const row = page.getByRole('search', { name: 'Find projects' });
       const clear = row.getByRole('button', { name: 'Clear 1' });
       const slides = row.locator('[data-slides]');
