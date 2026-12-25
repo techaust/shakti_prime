@@ -3494,6 +3494,20 @@
       "when": 1798164107172,
       "tag": "0498_vs_settings_company_rules_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1798189783035,
+      "tag": "0499_fu_next_person_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1798189795764,
+      "tag": "0500_fu_next_person_notices_rls",
+      "breakpoints": true
     }
   ]
 }

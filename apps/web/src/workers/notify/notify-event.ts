@@ -55,13 +55,6 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         quoteId: event.aggregateId,
         acceptedBy: String(p.acceptedBy),
       };
-    case 'procurement.po.drafted':
-      return {
-        ...base,
-        event: 'procurement.po.drafted',
-        purchaseOrderId: event.aggregateId,
-        fromReorder: p.source === 'reorder',
-      };
     case 'crm.lead.attached':
       return {
         ...base,
@@ -96,21 +89,7 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
       };
     case 'projects.project.order_cancelled':
       return { ...base, event: 'projects.project.order_cancelled', projectId: event.aggregateId };
-    // AU1: an agent acted on its own; an agent went back to asking for approval.
-    case 'agents.action.executed':
-      return {
-        ...base,
-        event: 'agents.action.executed',
-        actionId: event.aggregateId,
-        subjectType:
-          p.subjectType === 'account'
-            ? 'account'
-            : p.subjectType === 'project'
-              ? 'project'
-              : 'opportunity',
-        subjectId: String(p.subjectId),
-        assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
-      };
+    // AU1: an agent went back to asking for approval.
     case 'agents.autonomy.demoted':
       return {
         ...base,
@@ -119,9 +98,6 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
       };
-    // AG3: a company's morning briefing was recorded.
-    case 'agents.briefing.recorded':
-      return { ...base, event: 'agents.briefing.recorded', briefingId: event.aggregateId };
     // AG2: a project's step past its days.
     case 'projects.sla.alerted':
       return { ...base, event: 'projects.sla.alerted', alertId: event.aggregateId };

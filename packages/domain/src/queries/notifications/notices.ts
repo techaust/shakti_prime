@@ -34,6 +34,11 @@ interface NoticeRow extends Record<string, unknown> {
   created_at: Date | string;
   created_text: string;
   read_at: Date | string | null;
+  ended_at: Date | string | null;
+  order_state: string | null;
+  order_held: boolean | null;
+  lead_called: boolean | null;
+  lead_qualified: boolean | null;
   customer_name: string | null;
   quote_no: string | null;
   order_no: string | null;
@@ -64,7 +69,7 @@ function leftPersonSql(ctx: Ctx): SQL {
         select u.id as user_id, u.name, w.left_on::text as left_on, w.can_sign_in, w.taken_off
           from users u
          cross join lateral app.left_person(u.id, (now() at time zone 'Asia/Kolkata')::date) w
-         where p.subject_type = 'user' and u.id = p.subject_id
+         where p.type = 'left_can_sign_in' and u.id = p.subject_id
       ) gone on true`;
 }
 
@@ -81,7 +86,7 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
       : sql`(n.created_at, n.id) < (${after.t}::text::timestamptz, ${after.id}::uuid)`;
   return sql`
     select p.id, p.entity_id, p.type, p.subject_type, p.subject_id, p.payload_json, p.created_at,
-           p.created_at::text as created_text, p.read_at,
+           p.created_at::text as created_text, p.read_at, p.ended_at,
            (select a.name from accounts a
              where a.id = (p.payload_json ->> 'accountId')::uuid) as customer_name,
            (select qt.quote_no from quotes qt
@@ -91,9 +96,13 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
              where p.subject_type = 'sales_order' and so.id = p.subject_id
                and so.entity_id = p.entity_id) as order_no,
            fb.screen as feedback_screen, fb.body as feedback_text, fb.display_name as feedback_from,
-           -- AU1: an agent notice names the company it is about.
+           -- What an accepted quote's order still waits for, and how a passed on lead stands.
+           sale.state as order_state, sale.held as order_held,
+           enquiry.called as lead_called, enquiry.qualified as lead_qualified,
+           -- AU1: an agent notice names the company it is about; so does one that counts there.
            (select e.brand_name from entities e
-             where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name,
+             where (p.type = 'agent_demoted' or p.payload_json ? 'count')
+               and e.id = p.entity_id) as company_name,
            -- AG2: a late step names its project, and whether its alert still stands.
            (select pr.project_no from projects pr
              where pr.id = (p.payload_json ->> 'projectId')::uuid
@@ -118,6 +127,23 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
+      left join lateral (
+        select so.state, so.credit_held_at is not null as held from sales_orders so
+         where p.type = 'quote_accepted' and p.ended_at is null
+           and so.quote_id = p.subject_id and so.entity_id = p.entity_id
+         order by so.created_at desc, so.id desc
+         limit 1
+      ) sale on true
+      left join lateral (
+        select exists (select 1 from calls c where c.opportunity_id = o.id) as called,
+               ps.position >= q.position as qualified
+          from opportunities o
+          join pipeline_stages ps on ps.id = o.stage_id
+          left join pipeline_stages q
+            on q.pipeline_id = o.pipeline_id and q.key = 'qualified' and q.archived_at is null
+         where p.type = 'enquiry_routed' and p.ended_at is null
+           and o.id = (p.payload_json ->> 'opportunityId')::uuid and o.entity_id = p.entity_id
+      ) enquiry on true
       ${leftPersonSql(ctx)}
      order by p.created_at desc, p.id desc`;
 }
@@ -255,8 +281,23 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
                 takenOff: r.left_taken_off,
                 canSignIn: r.left_can_sign_in,
               },
+        count: payload.count ?? null,
+        orderWaits:
+          r.order_state !== 'draft' || r.order_held === true
+            ? null
+            : hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own')
+              ? 'confirm'
+              : 'others',
+        // Told how the lead stands only to whoever can give it to somebody else.
+        enquiry:
+          r.lead_called !== false || !hasGrant(ctx.principal.permissions, 'crm.lead.assign', 'team')
+            ? null
+            : r.lead_qualified === true
+              ? 'qualified'
+              : 'uncalled',
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
+        endedAt: r.ended_at === null ? null : toIso(r.ended_at),
       });
       return { place: { value: r.created_text, id: r.id }, item };
     }),
@@ -275,6 +316,7 @@ export function noticeCountQuery(ctx: Ctx) {
         eq(n.userId, ctx.principal.id),
         inArray(n.entityId, [...ctx.entityIds]),
         isNull(n.readAt),
+        isNull(n.endedAt),
       ),
     )
     .limit(NOTICE_COUNT_LIMIT)
@@ -282,8 +324,26 @@ export function noticeCountQuery(ctx: Ctx) {
   return ctx.tx.select({ unread: sql<number>`count(*)::int` }).from(unread);
 }
 
-/** How many unread notices the caller has in the request's companies, up to the bell's limit. */
+/**
+ * How many notices of the caller, in the request's companies, wait: neither read nor over
+ * (`ended_at`), up to the bell's limit.
+ */
 export async function countNotices(ctx: Ctx): Promise<NoticeCountDto> {
   const [row] = await noticeCountQuery(ctx);
   return { unread: row?.unread ?? 0 };
+}
+
+/**
+ * Whether the push of a notice written a moment ago may still leave (`app.notice_push_due()`): not
+ * when what it asks for was done since, when it was read, or when its person left. For the notify
+ * worker, right before it sends.
+ */
+export async function noticePushDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  notice: { entityId: number; id: string },
+): Promise<boolean> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.notice_push_due(${notice.entityId}::smallint, ${notice.id}::uuid) as due`,
+  )) as unknown as { due: boolean }[];
+  return row?.due === true;
 }

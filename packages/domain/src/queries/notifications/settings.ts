@@ -1,4 +1,5 @@
 import {
+  isRetiredNotice,
   NOTICE_TYPES,
   NotificationSettingsDto,
   PushBrowserInput,
@@ -7,14 +8,16 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { alertedAtFirst } from '../../notifications/push-plan';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
 
 /**
- * The caller's notification settings (Settings › Notifications): every kind of notice with its
- * in-app and push switches, on for a kind they never changed, and their quiet hours, none when
- * they set none.
+ * The caller's notification settings (Settings › Notifications): every kind of notice still told
+ * with its in-app and push switches, for a kind they never changed as `choiceFor()` has it, and
+ * their quiet hours, none when they set none. What somebody once chose for a retired kind stays in
+ * its row and is shown nowhere.
  */
 export async function loadNotificationSettings(ctx: Ctx): Promise<Settings> {
   const p = schema.notificationPreferences;
@@ -30,9 +33,9 @@ export async function loadNotificationSettings(ctx: Ctx): Promise<Settings> {
     .where(eq(p.userId, ctx.principal.id));
   const quiet = rows.find((r) => r.type === null);
   return NotificationSettingsDto.parse({
-    types: NOTICE_TYPES.map((type) => {
+    types: NOTICE_TYPES.filter((type) => !isRetiredNotice(type)).map((type) => {
       const row = rows.find((r) => r.type === type);
-      return { type, inApp: row?.inApp ?? true, push: row?.push ?? true };
+      return { type, inApp: row?.inApp ?? true, push: row?.push ?? alertedAtFirst(type) };
     }),
     quietFrom: quiet?.quietFrom ?? null,
     quietTo: quiet?.quietTo ?? null,

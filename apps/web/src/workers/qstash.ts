@@ -116,8 +116,6 @@ export const EVENT_JOB_ROUTES: Readonly<
   'calls.missed.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // p2-fixes (I1 re-check N2).
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
-  // U2 reorder drafts.
-  'procurement.po.drafted': { path: NOTIFY_PATH, body: (event) => event },
   // D2: an e-way bill on the road lapsing or lapsed.
   'inventory.eway.alert': { path: NOTIFY_PATH, body: (event) => event },
   // U2: a purchase order sent is printed by the render route (ADR 0009), and mailed when sent by
@@ -135,13 +133,10 @@ export const EVENT_JOB_ROUTES: Readonly<
   'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
   // A person marked as left who can still sign in.
   'hr.employee.left': { path: NOTIFY_PATH, body: (event) => event },
-  // AU1
-  'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   // AG2: a late step's notice.
   'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
+  // AU1
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
-  // AG3
-  'agents.briefing.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // J11: a year of a CMC starts soon, or it ends.
   'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
   // F5: a quality check turned down. `projects.visit.booked`, `projects.visit.cancelled` and

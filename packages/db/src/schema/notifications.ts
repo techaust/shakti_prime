@@ -28,6 +28,13 @@ const NOTICE_TYPES = sql.raw(
  * ids the notice's link is made from, never a name, a number or free text; the words come from the
  * message catalogue by `type`. `channel_sent_json` records whether the notice shows in the centre
  * (`inApp`) and what became of its push (`push`).
+ *
+ * A notice ends by the act it asks for (`ended_at`, `app.end_notices()`), and the centre then shows
+ * it as done and no longer counts it; `read_at` stays the person's own. `happened_at` is when the
+ * thing it tells of happened, where that is not when it was written: an event can come late, and
+ * what was done since then has ended it. One notice may stand for many leads given on at once: it
+ * is about the person (`subject_type` `user`) with their number in `payload_json`, and each lead
+ * keeps a row of its own that shows nowhere (`part_of`), so it ends when the last of them has.
  */
 export const notifications = pgTable(
   'notifications',
@@ -46,6 +53,10 @@ export const notifications = pgTable(
     dedupeKey: text('dedupe_key').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp('read_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    happenedAt: timestamp('happened_at', { withTimezone: true }),
+    /** The notice that stands for this one, beside it in the same change; it has no key to it. */
+    partOf: uuid('part_of'),
     channelSentJson: jsonb('channel_sent_json').notNull().default({}),
   },
   (t) => [
@@ -62,10 +73,19 @@ export const notifications = pgTable(
     check('notifications_dedupe_key_check', sql`char_length(${t.dedupeKey}) between 1 and 200`),
     // The centre's list, newest first: the person's notices by time (and the user's foreign key).
     index('notifications_user_created_idx').on(t.userId, t.createdAt.desc(), t.id.desc()),
-    // The bell's count: the person's unread notices.
-    index('notifications_unread_idx')
-      .on(t.userId, t.entityId)
-      .where(sql`${t.readAt} is null`),
+    // The bell's count on every page: the person's notices neither read nor over. By company first,
+    // so the scan finds a company's waiting notices with it too.
+    index('notifications_waiting_idx')
+      .on(t.entityId, t.userId)
+      .where(sql`${t.readAt} is null and ${t.endedAt} is null`),
+    // The notices about a record somebody just acted on, for the act to end them.
+    index('notifications_subject_idx')
+      .on(t.subjectId)
+      .where(sql`${t.endedAt} is null`),
+    // The leads one notice stands for.
+    index('notifications_part_of_idx')
+      .on(t.partOf)
+      .where(sql`${t.partOf} is not null`),
     // The pushes a cut-off scan left pending, for the next scan to send (a small set at any time).
     index('notifications_push_pending_idx')
       .on(t.entityId, t.createdAt)

@@ -1,4 +1,5 @@
 import {
+  idTime,
   newId,
   NoticeBatchDto,
   NoticePayloadSchema,
@@ -13,6 +14,8 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
   choiceFor,
+  NOTICE_END_LIMIT,
+  NOTICE_GIVEN_ON_WINDOW_MINUTES,
   NOTICE_LOOKBACK_MS,
   NOTICE_PUSH_RETRY_AFTER_SECONDS,
   NOTICE_SCAN_LIMIT,
@@ -56,6 +59,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
       if (input.assignedById === input.ownerId) return [];
       const lead = await leadNow(ctx, input.entityId, input.opportunityId);
       if (lead?.ownerId !== input.ownerId) return [];
+      const givenOn = await leadsGivenOn(ctx, input.entityId, input.ownerId, input.opportunityId);
+      if (givenOn !== undefined) return givenOn;
       return [
         {
           userId: input.ownerId,
@@ -81,17 +86,26 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `duplicate_found:${input.candidateId}`,
       }));
     }
-    case 'crm.enquiry.routed':
+    case 'crm.enquiry.routed': {
+      // Named with its lead where it made one, so the notice can say how that lead stands.
+      const [made] = (await ctx.tx.execute(
+        sql`select opportunity_id
+              from app.notice_routed_enquiry(${input.entityId}::smallint, ${input.itemId}::uuid)`,
+      )) as unknown as { opportunity_id: string }[];
       return [
         {
           userId: input.assigneeId,
           type: 'enquiry_routed',
           subjectType: 'inbox_item',
           subjectId: input.itemId,
-          payload: { accountId: input.accountId },
+          payload: {
+            accountId: input.accountId,
+            ...(made === undefined ? {} : { opportunityId: made.opportunity_id }),
+          },
           dedupeKey: `enquiry_routed:${input.itemId}`,
         },
       ];
+    }
     case 'sales.order.credit_held': {
       // The Executives who may release the hold and the person who made the order, while it is held.
       const people = (await ctx.tx.execute(
@@ -234,22 +248,6 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `po_mail_not_sent:${input.purchaseOrderId}`,
         },
       ];
-    case 'procurement.po.drafted': {
-      // U2: the people who write the company's purchase orders, for a reorder draft still waiting
-      // for its rates; once an order.
-      if (!input.fromReorder) return [];
-      const people = (await ctx.tx.execute(
-        sql`select user_id from app.notice_reorder_people(${input.entityId}::smallint, ${input.purchaseOrderId}::uuid)`,
-      )) as unknown as { user_id: string }[];
-      return people.map((p) => ({
-        userId: p.user_id,
-        type: 'reorder_drafted',
-        subjectType: 'purchase_order',
-        subjectId: input.purchaseOrderId,
-        payload: {},
-        dedupeKey: `reorder_drafted:${input.purchaseOrderId}`,
-      }));
-    }
     case 'finance.milestones.plan_failed': {
       // FN1: the people who plan an order's payments by hand in its company, while the failure
       // stands; one notice per failure.
@@ -343,41 +341,6 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `feedback_received:${input.feedbackId}`,
       }));
     }
-    case 'agents.action.executed': {
-      // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
-      // owner now; once an action. A proposal about a customer has no lead to point at and is
-      // never run on its own (`REVERSALS`), so it tells no one.
-      if (input.subjectType === 'project') {
-        // AG2: the Orchestrator's work on a project: its owner, else the company's writers of
-        // projects (`app.notice_project_people()`); once an action.
-        const people = (await ctx.tx.execute(
-          sql`select user_id, account_id
-                from app.notice_project_people(${input.entityId}::smallint, ${input.subjectId}::uuid)`,
-        )) as unknown as { user_id: string; account_id: string }[];
-        return people.map((p) => ({
-          userId: p.user_id,
-          type: 'agent_acted',
-          subjectType: 'project',
-          subjectId: input.subjectId,
-          payload: { accountId: p.account_id, projectId: input.subjectId },
-          dedupeKey: `agent_acted:${input.actionId}`,
-        }));
-      }
-      if (input.subjectType !== 'opportunity') return [];
-      const lead = await leadNow(ctx, input.entityId, input.subjectId);
-      const userId = input.assigneeId ?? lead?.ownerId ?? null;
-      if (lead === undefined || userId === null) return [];
-      return [
-        {
-          userId,
-          type: 'agent_acted',
-          subjectType: 'opportunity',
-          subjectId: input.subjectId,
-          payload: { accountId: lead.accountId, opportunityId: input.subjectId },
-          dedupeKey: `agent_acted:${input.actionId}`,
-        },
-      ];
-    }
     case 'projects.sla.alerted': {
       // AG2: a step past its days: the person the alert was raised to (the project's owner then),
       // else the company's General Managers, while it stands; once an alert.
@@ -428,7 +391,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           type: 'visit_assigned',
           subjectType: 'project',
           subjectId: p.project_id,
-          payload: {},
+          // The visit and its time, so its end, a move or another person ends the notice.
+          payload: { slotId: input.slotId, startsAt: new Date(p.starts_at).toISOString() },
           dedupeKey: `visit_assigned:${input.eventId}`,
         }));
     }
@@ -514,22 +478,64 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `agent_demoted:${input.eventId}`,
       }));
     }
-    case 'agents.briefing.recorded': {
-      // AG3: a company's morning briefing is ready: every Executive and General Manager there,
-      // once a briefing. The notice names the briefing only, never its words.
-      const people = (await ctx.tx.execute(
-        sql`select user_id from app.notice_briefing_people(${input.entityId}::smallint)`,
-      )) as unknown as { user_id: string }[];
-      return people.map((p) => ({
-        userId: p.user_id,
-        type: 'chief_briefing',
-        subjectType: 'chief_briefing',
-        subjectId: input.briefingId,
-        payload: {},
-        dedupeKey: `chief_briefing:${input.briefingId}`,
-      }));
-    }
   }
+}
+
+/** What a lead given on to a person tells them (`app.notice_leads_given_on()`). */
+interface GivenOn {
+  leads: { leadId: string; accountId: string; givenId: string; givenAt: string }[];
+  together: boolean;
+  head: string | null;
+}
+
+/**
+ * The notices of a lead one colleague's hand gave on to another: undefined for any other lead. One
+ * lead given on by itself is told by itself. Many given in one act are one notice that counts, and
+ * so are those of a next act within `NOTICE_GIVEN_ON_WINDOW_MINUTES`: they join the notice already
+ * there, which counts again and is not pushed again. Each lead keeps a row of its own that shows
+ * nowhere, so the notice ends when the last of them is called or no longer theirs. The first event
+ * of an act tells all of its leads, and the others find them told.
+ */
+async function leadsGivenOn(
+  ctx: CommandContext,
+  entityId: number,
+  userId: string,
+  opportunityId: string,
+): Promise<NoticeDraft[] | undefined> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.notice_leads_given_on(${entityId}::smallint, ${userId}::uuid, ${opportunityId}::uuid,
+                 make_interval(mins => ${NOTICE_GIVEN_ON_WINDOW_MINUTES})) as given`,
+  )) as unknown as { given: GivenOn | null }[];
+  const given = row?.given;
+  if (given === null || given === undefined) return undefined;
+  if (given.leads.length === 0) return [];
+  const leads = given.leads.map(
+    (lead): NoticeDraft => ({
+      userId,
+      type: 'lead_assigned',
+      subjectType: 'opportunity',
+      subjectId: lead.leadId,
+      payload: { accountId: lead.accountId, opportunityId: lead.leadId },
+      dedupeKey: `lead_given_on:${lead.givenId}`,
+      happenedAt: new Date(lead.givenAt),
+    }),
+  );
+  if (given.head === null && !given.together) return leads;
+  const partOf = given.head ?? newId();
+  const parts = leads.map((lead) => ({ ...lead, partOf }));
+  if (given.head !== null) return parts;
+  return [
+    ...parts,
+    {
+      id: partOf,
+      userId,
+      type: 'lead_assigned',
+      subjectType: 'user',
+      subjectId: userId,
+      payload: { count: parts.length },
+      dedupeKey: `leads_given_on:${partOf}`,
+    },
+  ];
 }
 
 /**
@@ -617,7 +623,19 @@ export const notifyEvent = defineCommand({
   auditFields: ['notices'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    const notices = await writeNotices(ctx, input.entityId, await draftsFor(ctx, input));
+    // The event's id says when the thing happened: what was done between then and now ended it.
+    const drafts = await draftsFor(ctx, input);
+    const notices = await writeNotices(ctx, input.entityId, drafts, {
+      happenedAt: idTime(input.eventId),
+    });
+    // Leads that joined a notice already on the bell: it says how many it stands for now.
+    const joined = new Set(drafts.flatMap((d) => d.partOf ?? []));
+    for (const { id } of drafts) if (id !== undefined) joined.delete(id);
+    for (const head of joined) {
+      await ctx.tx.execute(
+        sql`select app.notice_leads_joined(${input.entityId}::smallint, ${head}::uuid)`,
+      );
+    }
     return { entityId: input.entityId, notices, resend: [], more: false };
   },
 });
@@ -637,10 +655,8 @@ interface QuoteRow {
   dedupe_key: string;
 }
 interface LateRow {
-  opportunity_id: string;
   user_id: string;
-  account_id: string;
-  dedupe_key: string;
+  late: number;
 }
 
 /** A WhatsApp chat handed to people that waits for a reply (`app.notice_whatsapp_waiting()`). */
@@ -761,15 +777,17 @@ async function pendingPushes(
 /**
  * `notifications.due.scan`: one batch of a company's notices that no event announces, run every five
  * minutes by the scan worker: callbacks and nurture calls that fell due (for their person), quotes
- * that lapse within a day (for their lead's owner), and new leads past the first-contact limit and
- * never called (for the company's General Managers, once per lead), and, in calling hours, WhatsApp
+ * that lapse within a day (for their lead's owner), and the leads past their first-contact limit and
+ * never called, as one notice that counts them (for each of the company's General Managers, brought
+ * up to date by every scan and ended with the last of them), and, in calling hours, WhatsApp
  * chats handed to people whose customer has waited `WORKSHOP_DEFAULTS.whatsapp.replyWaitMinutes`
  * for a reply (for the person who looks after the customer, once per customer message), erasures
  * whose waited order has closed (for whoever may finish them, `privacy.write`, once each time there
  * is something to finish), and the people whose last day has come and who can still sign in (for the
  * company's Executives, once a last day; between 09:00 and 21:00 in India, so nobody is told at
  * midnight). Of an erasure the case itself says so from here on, with the day it is due by counted
- * anew. Each find comes with the
+ * anew. What waits on the company's bells and is over although nobody acted on it here (a day gone
+ * by, a role taken away, a change of a job) ends first (`app.end_notices_over()`). Each find comes with the
  * reason it is told for, and nothing already told for that reason comes back, so a repeated scan
  * writes nothing twice (and the pushes a cut-off run left pending come back in `resend`); `more` asks for another batch when a kind filled its batch.
  */
@@ -779,12 +797,24 @@ export const scanNotices = defineCommand({
   minScope: 'entity',
   input: ScanNoticesInput,
   output: NoticeBatchDto,
-  auditFields: ['notices', 'recorded', 'dueOn'],
+  auditFields: ['notices', 'ended', 'recorded', 'dueOn'],
   // Run on a timer: a call that changed nothing leaves no audit row (DATA-6).
   auditWhen: 'changed',
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const entity = input.entityId;
+    const [over] = (await ctx.tx.execute(
+      sql`select app.end_notices_over(${entity}::smallint, ${NOTICE_END_LIMIT}) as ended`,
+    )) as unknown as { ended: number }[];
+    if (over !== undefined && over.ended > 0) {
+      ctx.audit({
+        aggregateType: 'notice_batch',
+        aggregateId: newId(),
+        entityId: entity,
+        before: null,
+        after: { ended: over.ended },
+      });
+    }
     const since = new Date(ctx.now.getTime() - NOTICE_LOOKBACK_MS).toISOString();
     const until = new Date(ctx.now.getTime() + QUOTE_EXPIRY_NOTICE_MS).toISOString();
     const calls = (await ctx.tx.execute(
@@ -794,7 +824,7 @@ export const scanNotices = defineCommand({
       sql`select * from app.notice_expiring_quotes(${entity}::smallint, ${until}::timestamptz, ${NOTICE_SCAN_LIMIT})`,
     )) as unknown as QuoteRow[];
     const late = (await ctx.tx.execute(
-      sql`select * from app.notice_late_first_calls(${entity}::smallint, ${since}::timestamptz, ${NOTICE_SCAN_LIMIT})`,
+      sql`select user_id, late from app.notice_first_calls(${entity}::smallint)`,
     )) as unknown as LateRow[];
     const waitedBefore = new Date(
       ctx.now.getTime() - WORKSHOP_DEFAULTS.whatsapp.replyWaitMinutes * 60_000,
@@ -837,10 +867,11 @@ export const scanNotices = defineCommand({
       ...late.map((r) => ({
         userId: r.user_id,
         type: 'first_call_late' as const,
-        subjectType: 'opportunity' as const,
-        subjectId: r.opportunity_id,
-        payload: { accountId: r.account_id, opportunityId: r.opportunity_id },
-        dedupeKey: r.dedupe_key,
+        subjectType: 'user' as const,
+        subjectId: r.user_id,
+        payload: { count: r.late },
+        // A new one each time there are late leads again; the standing one is changed where it is.
+        dedupeKey: `first_call_late:${String(entity)}:${newId()}`,
       })),
       ...waiting.map((r) => ({
         userId: r.user_id,
@@ -867,9 +898,7 @@ export const scanNotices = defineCommand({
     ];
     const notices = await writeNotices(ctx, entity, drafts);
     const resend = await pendingPushes(ctx, entity, new Set(notices.map((n) => n.id)));
-    const more = [calls, quotes, late, waiting, left].some(
-      (rows) => rows.length === NOTICE_SCAN_LIMIT,
-    );
+    const more = [calls, quotes, waiting, left].some((rows) => rows.length === NOTICE_SCAN_LIMIT);
     return { entityId: entity, notices, resend, more };
   },
 });

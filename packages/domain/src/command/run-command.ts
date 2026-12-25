@@ -14,6 +14,7 @@ import { maskInputIdentity } from '../privacy/input-masking';
 import { inputHash } from '../idempotency/hash';
 import { databaseIdempotencyStore, type IdempotencyStore } from '../idempotency/store';
 import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
+import type { ChangedRecord, NoticeEnder } from '../notifications/notice-ends';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext } from './context';
@@ -35,6 +36,11 @@ export interface RunOptions {
   client?: ClientMeta;
   /** Where emitted events go (required since slice 3; `executeCommand` passes `outbox_events`). */
   outbox: OutboxSink;
+  /**
+   * Ends the notices the command has settled, as the last thing in its transaction
+   * (`databaseNoticeEnder`; `executeCommand` passes it). A pure test leaves it out.
+   */
+  notices?: NoticeEnder;
   /**
    * The caller's key for this call (docs/06-api.md §1). With one, the command acts once per caller
    * and key: a repeat with the same input replays the first answer, with other input it is refused.
@@ -450,6 +456,8 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   options: RunOptions,
   rawInput: unknown,
   inImportBatch: boolean,
+  /** The records changed so far, of the command that runs this one; its own list when outermost. */
+  outer?: ChangedRecord[],
 ): Promise<z.output<O>> {
   const { context } = options;
   const data = checkedInput(command, context.principal, rawInput);
@@ -496,6 +504,9 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   // What commands run through `ctx.run` recorded, written with this command's own rows at the end.
   const innerAudit: AuditRecord[] = [];
   const innerEvents: OutboxRecord[] = [];
+  // Every record changed, inner commands' and those of a savepoint that rolled back included: what
+  // is over is read from the records, so one too many settles nothing.
+  const changed: ChangedRecord[] = outer ?? [];
   const activeEntityId = context.entityIds.length === 1 ? context.entityIds[0] : undefined;
   const page = { held: false };
   const ctx: CommandContext = {
@@ -532,6 +543,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
         }
       }
       changes.push(change);
+      if (!inImportBatch) changed.push({ type: change.aggregateType, id: change.aggregateId });
     },
     activity: (record) =>
       writeActivities(context.tx, [activityRow(context.principal, activeEntityId, record)]),
@@ -559,6 +571,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
           },
           innerInput,
           nested.inImportBatch === true,
+          changed,
         );
       } catch (e) {
         // The outer command records its own stage and input, never the inner one's.
@@ -628,6 +641,8 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     await options.audit.write(context.tx, [...innerAudit, ...records]);
     await options.outbox.write(context.tx, [...innerEvents, ...events]);
     if (key !== undefined) await store.complete(context.tx, context.principal.id, key, output.data);
+    // Last, so its locks are held for as short as can be.
+    if (outer === undefined) await options.notices?.end(context.tx, changed);
   } catch (e) {
     throw tag(translateDatabaseError(e, command.name, command.constraintReasons), 'handler', data);
   }

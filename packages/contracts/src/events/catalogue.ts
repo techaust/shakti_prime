@@ -971,14 +971,14 @@ const eventCatalogue = {
   // --- AU1: Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) ----------------------
   /**
    * An agent ran a proposal on its own under Automatic, through the action type's command as its
-   * own principal (`agents.run.record`); the aggregate is the agent action. The person the work
-   * was for, or the lead's owner, is told.
+   * own principal (`agents.run.record`); the aggregate is the agent action. Nobody is sent a notice
+   * for each act: the agent's record says what it did.
    */
   'agents.action.executed': {
     meaning:
-      'An agent ran one of its proposals on its own, as Automatic allows for its action type in that company; the person it was for is told.',
+      'An agent ran one of its proposals on its own, as Automatic allows for its action type in that company.',
     emittedBy: ['agents.run.record'],
-    subscribed: true,
+    subscribed: false,
     payload: z
       .object({
         agent: Code,
@@ -1011,14 +1011,14 @@ const eventCatalogue = {
   // --- AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md) -------
   /**
    * The Chief of Staff recorded a company's morning briefing (`agents.briefing.record`); the
-   * aggregate is the briefing. Every Executive and General Manager of the company is told. The
-   * event names the briefing only: never its words, a figure or a name.
+   * aggregate is the briefing. Its Executives and General Managers read it on Home, and no notice
+   * says so. The event names the briefing only: never its words, a figure or a name.
    */
   'agents.briefing.recorded': {
     meaning:
-      'The Chief of Staff recorded the morning briefing of one company; each of its Executives and General Managers is told it is ready.',
+      'The Chief of Staff recorded the morning briefing of one company, which its Executives and General Managers read on Home.',
     emittedBy: ['agents.briefing.record'],
-    subscribed: true,
+    subscribed: false,
     payload: z.object({}).strict(),
   },
   // --- End of AG3 ---------------------------------------------------------------------------------
@@ -1300,7 +1300,7 @@ const eventCatalogue = {
     meaning:
       'A purchase order was drafted, by a person or by the reorder job (`source`), with its number of lines.',
     emittedBy: ['procurement.po.create', 'procurement.reorder.draft'],
-    subscribed: true,
+    subscribed: false,
     payload: z
       .object({
         source: z.enum(['manual', 'reorder']),

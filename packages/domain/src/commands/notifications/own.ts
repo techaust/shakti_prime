@@ -96,6 +96,7 @@ export const markAllNoticesRead = defineCommand({
           eq(n.userId, ctx.principal.id),
           inArray(n.entityId, [...ctx.entityIds]),
           isNull(n.readAt),
+          isNull(n.endedAt),
           shown,
         ),
       )
@@ -115,8 +116,9 @@ export const markAllNoticesRead = defineCommand({
 
 /**
  * `notifications.preferences.set`: the caller's switches for the kinds of notice they send, and
- * their quiet hours (none when both are null). A kind left out keeps what it had. Answers the
- * settings as they now stand.
+ * their quiet hours (none when both are null). A kind left out keeps what it had. The page sends
+ * every kind it shows, so one that says what the person's settings say already is not a choice, and
+ * nothing is stored of it: it goes on following the default. Answers the settings as they now stand.
  */
 export const setNotificationSettings = defineCommand({
   name: 'notifications.preferences.set',
@@ -130,6 +132,8 @@ export const setNotificationSettings = defineCommand({
     const before = await loadNotificationSettings(ctx);
     const user = ctx.principal.id;
     for (const choice of input.types) {
+      const now = before.types.find((t) => t.type === choice.type);
+      if (now === undefined || (now.inApp === choice.inApp && now.push === choice.push)) continue;
       await ctx.tx.execute(sql`
         insert into notification_preferences (id, user_id, type, in_app, push)
         values (${newId()}::uuid, ${user}::uuid, ${choice.type}, ${choice.inApp}, ${choice.push})

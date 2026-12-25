@@ -311,8 +311,6 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'calls.missed.recorded': { ordering: 'every', handle: notify },
   // p2-fixes (I1 re-check N2): an enquiry that joined a nurtured lead, told to its owner.
   'crm.lead.attached': { ordering: 'every', handle: notify },
-  // U2: a reorder draft tells the company's order writers.
-  'procurement.po.drafted': { ordering: 'every', handle: notify },
   // D2: an e-way bill on the road lapsing or lapsed, told to the dispatch's maker and the company's
   // Inventory Managers.
   'inventory.eway.alert': { ordering: 'every', handle: notify },
@@ -405,17 +403,13 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'help.feedback.submitted': { ordering: 'every', handle: notify },
   // A person marked as left who can still sign in, told to the company's Executives.
   'hr.employee.left': { ordering: 'every', handle: notify },
-  // AU1: an agent acted on its own; an agent went back to asking for approval.
-  'agents.action.executed': { ordering: 'every', handle: notify },
   // AG2: the person a late step's alert was raised to, or the General Managers, are told.
   'projects.sla.alerted': { ordering: 'every', handle: notify },
-  // G6: every Executive is told, then the owner through Sentry (`agents.demoted`).
+  // AU1: an agent went back to asking for approval. G6: every Executive is told, then the owner through Sentry (`agents.demoted`).
   'agents.autonomy.demoted': {
     ordering: 'every',
     handle: (e, ctx) => notifyThenReportDemotion(e, ctx),
   },
-  // AG3: the morning briefing is ready.
-  'agents.briefing.recorded': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },

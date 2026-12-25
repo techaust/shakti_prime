@@ -19,6 +19,12 @@ export interface NoticeDraft {
   subjectId: string;
   payload: NoticePayload;
   dedupeKey: string;
+  /** Its id, where other drafts name it; a new one when left out. */
+  id?: string;
+  /** The notice that stands for this one: this one shows nowhere and is not pushed. */
+  partOf?: string;
+  /** When the thing happened, where that is known better than for the whole call. */
+  happenedAt?: Date;
 }
 
 interface SettingRow {
@@ -93,12 +99,16 @@ export async function pushTargetsOf(
  * now (`pushPlan`: off, no browser or phone, held in quiet hours, or sent to every browser of
  * theirs and, for the field app's kinds, every live phone of theirs; F5). A
  * notice the person already had for the same reason, or one for someone who may not receive it in
- * the company, is not written and not answered. One audit row counts what was written.
+ * the company, is not written and not answered; nor is one that asks for something done already
+ * (`app.notice_over()`, asked under the notice locks, so an act going on is waited for). What was
+ * done since `happenedAt` counts as done. A notice another stands for is written and not answered.
+ * One audit row counts what was written.
  */
 export async function writeNotices(
   ctx: CommandContext,
   entityId: number,
   drafts: readonly NoticeDraft[],
+  { happenedAt }: { happenedAt?: Date } = {},
 ): Promise<WrittenNoticeDto[]> {
   if (drafts.length === 0) return [];
   const users = [...new Set(drafts.map((d) => d.userId))];
@@ -124,11 +134,12 @@ export async function writeNotices(
   const planned = drafts.map((draft) => {
     const choice = choiceFor(rows, draft.userId, draft.type);
     const reach = targets.for(draft.userId, draft.type);
+    const part = draft.partOf !== undefined;
     return {
       draft,
-      id: newId(),
-      inApp: choice.inApp,
-      push: pushPlan(choice, reach.length, ctx.now),
+      id: draft.id ?? newId(),
+      inApp: choice.inApp && !part,
+      push: part ? ('none' as const) : pushPlan(choice, reach.length, ctx.now),
       reach,
     };
   });
@@ -144,12 +155,14 @@ export async function writeNotices(
         dedupe_key: p.draft.dedupeKey,
         in_app: p.inApp,
         push: p.push === 'send' ? 'pending' : p.push,
+        happened_at: (p.draft.happenedAt ?? happenedAt)?.toISOString() ?? null,
+        part_of: p.draft.partOf ?? null,
       })),
     )}::jsonb)`,
   )) as unknown as { id: string }[];
   const kept = new Set(written.map((w) => w.id));
   const notices = planned
-    .filter((p) => kept.has(p.id))
+    .filter((p) => kept.has(p.id) && p.draft.partOf === undefined)
     .map((p) => ({
       id: p.id,
       userId: p.draft.userId,
@@ -160,13 +173,13 @@ export async function writeNotices(
       push: p.push,
       targets: p.push === 'send' ? p.reach : [],
     }));
-  if (notices.length > 0) {
+  if (kept.size > 0) {
     ctx.audit({
       aggregateType: 'notice_batch',
       aggregateId: newId(),
       entityId,
       before: null,
-      after: { notices: notices.length },
+      after: { notices: kept.size },
     });
   }
   return notices;

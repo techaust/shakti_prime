@@ -1,10 +1,12 @@
-import type { NoticeType, PushPlan } from '@shakti/contracts';
+import { ALERTED_AT_FIRST, type NoticeType, type PushPlan } from '@shakti/contracts';
 import { IST_OFFSET_MS } from '../numbering/financial-year';
 
 /*
  * Who sees a notice and whether it is pushed (docs/03-roadmap-appendix/phase1.md §8.1): pure, so the notify
- * worker and its tests agree. A person who has set nothing sees and receives every kind of notice
- * at any hour (the lead's default of 06-10-2026; nothing is assumed about the client's hours).
+ * worker and its tests agree. A person who has set nothing sees every kind of notice, at any hour,
+ * and is pushed what cannot wait an hour (`ALERTED_AT_FIRST`; nothing is assumed about the client's
+ * hours). A kind has a row of settings only once the person chose, so a choice is never taken for a
+ * default, nor a default for a choice.
  */
 
 /** How far back the scan looks for a call falling due or a first call running late. */
@@ -15,6 +17,15 @@ export const QUOTE_EXPIRY_NOTICE_MS = 24 * 60 * 60 * 1000;
 
 /** How many finds of each kind one scan batch of a company takes. */
 export const NOTICE_SCAN_LIMIT = 200;
+
+/** How many notices that are over one scan batch of a company ends; the next scan takes the rest. */
+export const NOTICE_END_LIMIT = 1000;
+
+/**
+ * How long after leads were last given on to a person at once further ones join the same notice:
+ * long enough for somebody moving a long list, or one list after another.
+ */
+export const NOTICE_GIVEN_ON_WINDOW_MINUTES = 30;
 
 /**
  * How long a push may stay pending before the scan sends it again: longer than a run, so a push
@@ -68,7 +79,12 @@ export interface NoticeChoice {
   quietTo: string | null;
 }
 
-/** A person's choice for a kind: their row for it and their quiet hours, else every switch on. */
+/** Whether a kind is pushed to a person who has not chosen; one this table does not name is not. */
+export function alertedAtFirst(type: NoticeType): boolean {
+  return ALERTED_AT_FIRST.includes(type);
+}
+
+/** A person's choice for a kind: their row for it and their quiet hours, else shown, and pushed where it cannot wait. */
 export function choiceFor(
   rows: readonly NoticeSettingRow[],
   userId: string,
@@ -79,7 +95,7 @@ export function choiceFor(
   const quiet = own.find((r) => r.type === null);
   return {
     inApp: kind?.inApp ?? true,
-    push: kind?.push ?? true,
+    push: kind?.push ?? alertedAtFirst(type),
     quietFrom: quiet?.quietFrom ?? null,
     quietTo: quiet?.quietTo ?? null,
   };

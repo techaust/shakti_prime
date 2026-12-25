@@ -1222,7 +1222,12 @@ export {
   subscribePush,
   unsubscribePush,
 } from './commands/notifications/own';
-export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
+export {
+  countNotices,
+  listNotices,
+  listNoticesAcross,
+  noticePushDue,
+} from './queries/notifications/notices';
 export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
 export {
   choiceFor,

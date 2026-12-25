@@ -10,6 +10,7 @@ import { redactForAudit, withoutPersonalDetails } from '../audit/redact';
 import { databaseAuditSink, type AuditRecord } from '../audit/sink';
 import { readFront, writeFront } from '../idempotency/front';
 import { inputHash } from '../idempotency/hash';
+import { databaseNoticeEnder } from '../notifications/notice-ends';
 import { databaseOutboxSink, type OutboxRecord, type OutboxSink } from '../outbox/sink';
 import type { KeyValue } from '../ports/key-value';
 import { jsonLogger, type Logger } from '../ports/logger';
@@ -27,7 +28,10 @@ import {
 } from './run-command';
 import { monotonicClock, timed, type Clock, type TimingOptions } from './timing';
 
-export interface ExecuteOptions extends Omit<RunOptions, 'context' | 'audit' | 'outbox'> {
+export interface ExecuteOptions extends Omit<
+  RunOptions,
+  'context' | 'audit' | 'outbox' | 'notices'
+> {
   /** Where a failure to record a refusal is reported; it never replaces the refusal itself. */
   logger?: Logger;
   /**
@@ -146,7 +150,11 @@ async function runInContext<I extends z.ZodType, O extends z.ZodType>(
   let result: z.output<O>;
   try {
     result = await withRequestContext(principal, scoped, (context) =>
-      runCommand(command, { ...runOptions, audit: databaseAuditSink, outbox, context }, input),
+      runCommand(
+        command,
+        { ...runOptions, audit: databaseAuditSink, outbox, notices: databaseNoticeEnder, context },
+        input,
+      ),
     );
   } catch (error) {
     await recordRefusal(principal, scoped, command, input, error, runOptions, logger);

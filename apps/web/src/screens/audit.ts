@@ -1446,6 +1446,7 @@ const FIELD_KINDS = [
   // Notifications and routed enquiries
   ['note', 'text'],
   ['notices', 'number'],
+  ['ended', 'number'],
   ['recorded', 'number'],
   ['removed', 'number'],
   ['read', 'number'],

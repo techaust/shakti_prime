@@ -6,7 +6,7 @@ import {
   type PushOutcome as NoticePushOutcome,
   type WrittenNoticeDto,
 } from '@shakti/contracts';
-import { executeCommand, recordPush } from '@shakti/domain';
+import { executeCommand, executeQuery, noticePushDue, recordPush } from '@shakti/domain';
 import en from '../../../messages/en.json';
 import { logger } from '../../log';
 import { phoneSender, type PhoneMessage, type PhoneSender } from '../../notifications/fcm';
@@ -74,7 +74,9 @@ export interface DeliverNoticesOptions {
  * a push with none left to try is recorded as having none. Notices are pushed several at a time;
  * once `deadlineAt` has passed no further notice is
  * started, and a notice not started stays pending (nothing is recorded for it), so the next scan
- * sends it. A push service failure never fails the batch: the notices are in the centre already.
+ * sends it. Right before a notice leaves it is asked for once more (`noticePushDue()`): one that is
+ * over by now, or read, is not sent and recorded so. A push service failure never fails the batch:
+ * the notices are in the centre already.
  */
 export async function deliverNoticeBatch(
   principal: Principal,
@@ -102,6 +104,16 @@ export async function deliverNoticeBatch(
       );
       if (reachable.length === 0) {
         outcomes.push({ noticeId: notice.id, push: 'none' });
+        continue;
+      }
+      const due = await executeQuery(
+        principal,
+        { entityIds: [batch.entityId], requestId: options.requestId },
+        (context) => noticePushDue(context, notice),
+        { name: 'noticePushDue' },
+      );
+      if (!due) {
+        outcomes.push({ noticeId: notice.id, push: 'over' });
         continue;
       }
       let sent = false;
