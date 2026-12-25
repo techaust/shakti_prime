@@ -307,6 +307,8 @@
     "phone_missing": "This number is no longer on this contact. Refresh the page and try again.",
     "phone_last_one": "A contact needs at least one phone number. Add another number before you remove this one.",
     "phone_already_on_contact": "This contact already has this number.",
+    "phone_already_on_customer": "Someone on this customer already has this number. Each person needs a number of their own.",
+    "contact_owner_exists": "This customer already has an owner. Choose another role for this person.",
     "site_missing": "We couldn't find this site for this customer. Refresh the page and try again.",
     "consent_missing": "We couldn't find this consent for this customer. Refresh the page and try again.",
     "consent_already_withdrawn": "This consent is already withdrawn. Record a new consent if the customer agrees again.",
@@ -407,15 +409,15 @@
     "duplicate_missing": "This possible duplicate has been dealt with, or you cannot see both customers. Reload the page to see the latest.",
     "duplicate_not_matching": "These two leads are not open leads of the same customer for the same kind of work, so they cannot be put forward as one.",
     "duplicate_candidate_transition_not_allowed": "This possible duplicate has already been dealt with. Reload the page to see the latest.",
-    "merge_partner_account": "A referral partner cannot be merged into another customer. Keep the partner and merge the other customer into it.",
-    "merge_undone_already": "This merge has already been undone.",
-    "merge_lead_closed": "One of these leads is already won or lost, so they cannot be merged.",
-    "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
+    "merge_partner_account": "A referral partner cannot be joined into another customer. Keep the partner, and join the other customer to it.",
+    "merge_undone_already": "These two have already been separated again.",
+    "merge_lead_closed": "One of these leads is already won or lost, so they cannot be joined.",
+    "merge_customers_first": "These leads belong to two different customers. Join the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
-    "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
-    "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
-    "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
-    "merge_leads_keep_open": "Keep the open lead, and merge the lead set to follow up later into it.",
+    "merge_undo_later_first": "Someone has since joined this customer with another one. Take that later joining back first.",
+    "merge_leads_other_segment": "These leads are for different kinds of work, so you can't join them.",
+    "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't join them. Close the lead that shouldn't count instead.",
+    "merge_leads_keep_open": "Keep the open lead, and join the lead set to follow up later to it.",
     "quote_tier_missing": "This customer has no price tier yet. Ask an Executive to set it on the customer's page, then make the quote.",
     "quote_price_list_missing": "There is no price list in use for this customer's price tier today. Ask an Executive to approve one.",
     "quote_item_missing": "An item or kit on this quote is no longer on sale. Remove it and try again.",
@@ -465,7 +467,7 @@
     "account_type_needs_credit": "Making a customer a dealer, or a dealer another kind of customer, changes how their orders are checked for credit. Ask an Executive to make this change.",
     "account_type_moves_tier": "This change would move the customer to another price list. Ask an Executive to make it.",
     "quote_lead_already_accepted": "The customer has already accepted another quote for this lead, and its order stands. Open that order, or cancel it first if the customer wants a different quote.",
-    "merge_leads_has_sale": "The lead you are merging away has an open quote or an order. Keep that lead instead, or first withdraw its quote or cancel its order.",
+    "merge_leads_has_sale": "The lead you are not keeping has an open quote or an order. Keep that lead instead, or first withdraw its quote or cancel its order.",
     "call_logged_too_late": "A call that started before 9 PM can be logged until 9:15 PM. Log each call as soon as it ends.",
     "merge_dealer_mismatch": "One of these customers is a dealer and the other is not. Ask an Executive to make them the same kind of customer first.",
     "call_start_invalid": "This call started too long ago to be logged now. Log each call as soon as it ends.",
@@ -494,6 +496,7 @@
     "whatsapp_thread_missing": "We couldn't find this WhatsApp chat. Refresh the page and try again.",
     "agent_draft_missing": "This reply from the assistant has already been sent or set aside. Refresh the chat to see the latest.",
     "whatsapp_thread_moved": "This chat now belongs to another customer, so the assistant's reply was not sent. Write your own reply instead.",
+    "whatsapp_person_erased": "This customer's records were erased, so nothing was added from their message.",
     "whatsapp_opted_out": "This customer asked not to get WhatsApp messages, so nothing was sent.",
     "whatsapp_window_closed": "The customer last wrote more than 24 hours ago. Choose an approved template to send instead.",
     "whatsapp_template_missing": "We couldn't find this template. Refresh the page and choose another one.",
@@ -964,6 +967,7 @@
     "privacy_item_missing": "This case no longer asks about that record. The list shows what is left to choose.",
     "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",
     "privacy_orders_under_way": "The order these records are needed for is still open. Try again once it is cancelled, dispatched, invoiced or paid.",
+    "privacy_message_on_its_way": "A WhatsApp message to this person is being sent now. Wait two minutes, then erase their records.",
     "privacy_erased_not_refused": "This person's records are erased, so this case can't be refused. Mark it answered instead.",
     "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once that order is closed, then close this case.",
     "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",
@@ -1099,8 +1103,8 @@
     "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
     "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
     "member_needs_company": "Open this person from My team, where each person is listed with their company.",
-    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
-    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
+    "merge_undo_erased": "These two can't be separated again, because records of one of them have been erased.",
+    "merge_customer_erased": "These customers can't be joined, because records of one of them have been erased.",
     "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
@@ -3450,7 +3454,9 @@
       "viewSaved": "{name} is saved.",
       "viewUpdated": "{name} now shows what you see.",
       "viewRenamed": "The view is now called {name}.",
-      "viewDeleted": "{name} is deleted."
+      "viewDeleted": "{name} is deleted.",
+      "saveDialogIntroFilters": "A view keeps the search and the filters you see now. Only you see your saved views.",
+      "updateDialogIntroFilters": "The view will keep the search and the filters you see now."
     },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "tryAgain": "Try again",
@@ -3899,27 +3905,13 @@
   },
   "leads": {
     "title": "Leads",
-    "intro": "The leads you can see, with the most recent change first.",
-    "add": "Add lead",
-    "caption": "Leads",
-    "empty": "No leads yet. Add the first one to start calling.",
-    "emptyReadOnly": "No leads to show yet. New leads appear here as they come in.",
-    "columns": {
-      "customer": "Customer",
-      "contact": "Contact",
-      "phone": "Mobile number",
-      "stage": "Stage",
-      "status": "Status",
-      "company": "Company",
-      "updated": "Last change"
-    },
+    "add": "New lead",
     "state": {
       "open": "Open",
       "nurture": "Follow up later",
       "won": "Won",
       "lost": "Lost"
     },
-    "notRecorded": "Not recorded yet",
     "accountType": {
       "household": "Household",
       "farm": "Farm",
@@ -3940,21 +3932,15 @@
     "viewList": "List",
     "viewBoard": "Board",
     "score": {
-      "column": "Score",
-      "label": "Score {score} out of 100, see why",
-      "base": "Every lead starts at 50. No rule has changed this score.",
-      "changed": "Last changed {when}",
       "reasons": {
         "source": "Where the lead came from",
         "segment": "Business line",
         "district": "District",
         "system_size": "System size",
         "age_days": "Days since the lead was added"
-      },
-      "reason": "{factor}: {signed} {points, plural, =1 {point} =-1 {point} other {points}}",
-      "changedBy": "Last changed {when} by {name}",
-      "changedOvernight": "Last changed {when}, when every score was brought up to date overnight"
-    }
+      }
+    },
+    "atCounter": "At the counter"
   },
   "leadBoard": {
     "intro": "Your leads by stage. Drag a card to another stage, or use the card's menu.",
@@ -3970,14 +3956,12 @@
       "all": "All leads"
     },
     "stage": "Stage",
-    "stageOption": "{stage}: {count, plural, one {{shown} lead} other {{shown} leads}}",
     "count": "{count, plural, one {{shown} lead} other {{shown} leads}}",
     "partial": "{count, plural, one {Showing {shown} of {total} lead} other {Showing the newest {shown} of {total} leads}}",
     "loadMoreIn": "Load more leads in {stage}",
     "emptyColumn": "No leads at this stage.",
     "noPipelines": "No line of business is set up for this company yet. Ask an Executive to add one.",
     "villageUnknown": "Village not recorded",
-    "noOwner": "Not assigned yet",
     "choose": "Choose one",
     "owner": "With {name}",
     "age": {
@@ -4086,72 +4070,62 @@
       "needTime": "Choose the day and the time.",
       "submit": "Set the call back",
       "done": "A call back to {name} is set for {when}."
-    }
+    },
+    "dragHint": "Drag a card to another stage, or open the lead and move it there.",
+    "kindsLabel": "Kinds of work"
   },
   "leadNew": {
-    "title": "Add a lead",
-    "intro": "Enter what the customer told you. You can add more details after the first call.",
+    "title": "New lead",
+    "titleCounter": "New lead at the counter",
+    "titleKnown": "New lead for {name}",
+    "intro": "A name, a phone number and what they want are enough to start.",
+    "introCounter": "For a customer who is with you now. After you save, the form is ready for the next one.",
+    "introKnown": "What they want now is enough. Their name, number and other details stay as they are.",
     "noCompany": "You can't add leads in the companies you are viewing. Switch company or ask your manager.",
     "company": "Company",
-    "pipeline": "Line of business",
     "customer": "Customer",
     "name": "Customer name",
-    "nameHelper": "Full name, as the customer writes it",
     "phone": "Mobile number",
-    "phoneHelper": "The 10-digit mobile number",
-    "accountType": "Type of customer",
+    "wants": "What do they want?",
+    "accountType": "Kind of customer",
+    "accountTypeImplied": "{kind}, from what they want",
+    "accountTypeLater": "From what they want",
     "accountTypeHelper": "Enter a dealer as a business. An Executive makes them a dealer when their credit terms are set.",
     "accountName": "Farm or business name",
     "accountNameHelper": "Leave it empty to use the customer's name",
     "language": "Language for calls",
     "site": "Site",
-    "siteHelper": "Fill these in if the customer told you where the work is.",
     "village": "Village or town",
+    "villageHelper": "Optional. It helps to plan the visit.",
+    "more": "More about the customer and the place",
+    "moreKnown": "More about the place",
+    "moreHelper": "Every box here may stay empty.",
     "siteType": "Kind of site",
     "pin": "PIN code",
     "source": "Where the lead came from",
     "sourceUnknown": "Not known",
-    "needed": {
-      "company": "Choose the company.",
-      "pipeline": "Choose the line of business.",
-      "accountType": "Choose the type of customer.",
-      "siteType": "Choose the kind of site."
-    },
     "choose": "Choose one",
-    "submit": "Save lead",
+    "submit": "Save",
+    "submitCall": "Save and call",
+    "problem": {
+      "company": "Choose the company the lead is for.",
+      "name": "Write the customer's name.",
+      "phone": "Write the mobile number.",
+      "phoneDigits": "A mobile number has 10 digits. This one has {count}.",
+      "phoneStart": "A mobile number starts with 6, 7, 8 or 9.",
+      "wants": "Choose what they want.",
+      "villageForPin": "Write the village for this PIN code.",
+      "villageShort": "Write the whole name of the village.",
+      "pin": "A PIN code has 6 digits."
+    },
     "cancel": "Cancel",
     "done": "Lead saved for {name}.",
+    "doneNext": "Lead saved for {name}. The form is ready for the next customer.",
     "referral": "Referral code",
     "referralHelper": "If a referral partner sent the customer, enter the code from their card.",
     "attached": "{name} already has an open lead for this. The enquiry was added to it.",
-    "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. It is in their Agent Inbox."
-  },
-  "leadWalkIn": {
-    "title": "Walk-in customer",
-    "intro": "Add a customer at the counter. The name, mobile number and interest are enough; the rest can wait for the first call.",
-    "noCompany": "You can't add leads in the companies you are viewing. Switch company or ask your manager.",
-    "company": "Company",
-    "name": "Customer name",
-    "phone": "Mobile number",
-    "phoneHelper": "The 10-digit mobile number",
-    "interest": "Interested in",
-    "needed": {
-      "company": "Choose the company.",
-      "interest": "Choose what the customer is interested in."
-    },
-    "choose": "Choose one",
-    "village": "Village or town",
-    "pin": "PIN code",
-    "placeHelper": "Fill in the village, or the village and its PIN code.",
-    "villageNeeded": "Enter the village for this PIN code.",
-    "referral": "Referral code",
-    "referralHelper": "If a referral partner sent the customer, enter the code from their card.",
-    "consent": "Consent",
-    "walkInSubmit": "Save walk-in",
-    "done": "Walk-in saved for {name}. The form is ready for the next customer.",
-    "language": "Language for calls",
-    "attached": "{name} already has an open lead for this. The enquiry was added to it.",
-    "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
+    "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. It is in their Agent Inbox.",
+    "routedNext": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
   },
   "users": {
     "title": "People",
@@ -4499,6 +4473,7 @@
       "leadTag": "Tag put on a lead",
       "leadUntag": "Tag taken off a lead",
       "accountUpdate": "Customer details changed",
+      "contactAdd": "Person added to a customer",
       "contactUpdate": "Contact details changed",
       "siteUpsert": "Site details saved",
       "noteAdd": "Note added",
@@ -4927,6 +4902,7 @@
       "employeeReinstate": "Person put back on the staff list",
       "employeeLeavingCancel": "Last day on the staff taken back",
       "privacyItemChoose": "Choice made about one of the person's records",
+      "privacyCopyChatChoose": "Choice made about a WhatsApp chat and the person's copy",
       "incentiveRuleResume": "Incentive rule's stop taken back",
       "signInCloseLeft": "Sign-in closed because the person left",
       "taxRateTakenBack": "GST rate taken back",
@@ -5185,6 +5161,7 @@
       "archivedAt": "Withdrawn at",
       "accountType": "Customer type",
       "billingStateCode": "Billing state code",
+      "contactRole": "Role in the customer",
       "preferredLanguage": "Language for calls",
       "phones": "Phone numbers",
       "primaryPhone": "Main number",
@@ -5802,6 +5779,9 @@
         "no_assistant": "The assistant was not available",
         "question": "A question only the team can answer"
       },
+      "feature": {
+        "clickToDial": "Calling from the screen"
+      },
       "whatsappTemplateCategory": {
         "utility": "Updates",
         "marketing": "Offers",
@@ -5979,6 +5959,12 @@
         "use": "Days taken",
         "adjust": "Correction",
         "return": "Days given back"
+      },
+      "bankPart": {
+        "bank_name": "Bank name",
+        "account_number": "Account number",
+        "ifsc": "IFSC",
+        "branch": "Branch"
       },
       "weekday": {
         "1": "Monday",
@@ -6177,6 +6163,24 @@
         "answered": "Answered",
         "refused": "Refused"
       },
+      "privacyItemKind": {
+        "customer": "Customer's name",
+        "lead": "Enquiry",
+        "site": "Site address",
+        "note": "Note",
+        "task": "Task",
+        "document": "Paper",
+        "upload": "Uploaded file",
+        "chat": "WhatsApp chat",
+        "call": "Call recording",
+        "enquiry_note": "Note on a passed enquiry"
+      },
+      "privacyItemChoice": {
+        "erase": "Erase",
+        "keep": "Keep",
+        "theirs": "Theirs",
+        "not_theirs": "Not theirs"
+      },
       "regularisationState": {
         "requested": "Waiting for a decision",
         "approved": "Approved",
@@ -6244,31 +6248,6 @@
         "reorder_alerts": "Reorder alerts",
         "awaiting_approval": "Orders waiting for approval",
         "received_today": "Goods received today"
-      },
-      "feature": {
-        "clickToDial": "Calling from the screen"
-      },
-      "privacyItemKind": {
-        "customer": "Customer's name",
-        "lead": "Enquiry",
-        "site": "Site address",
-        "note": "Note",
-        "task": "Task",
-        "document": "Paper",
-        "upload": "Uploaded file",
-        "chat": "WhatsApp chat",
-        "call": "Call recording",
-        "enquiry_note": "Note on a passed enquiry"
-      },
-      "privacyItemChoice": {
-        "erase": "Erase",
-        "keep": "Keep"
-      },
-      "bankPart": {
-        "bank_name": "Bank name",
-        "account_number": "Account number",
-        "ifsc": "IFSC",
-        "branch": "Branch"
       }
     }
   },
@@ -7184,14 +7163,6 @@
         "done": "Done",
         "cancelled": "Cancelled"
       },
-      "sectionTitle": "Tasks",
-      "add": "Add task",
-      "empty": "No open tasks.",
-      "due": "Due {when}",
-      "forPerson": "For {name}",
-      "markDone": "Mark done",
-      "reschedule": "Change time",
-      "cancel": "Cancel task",
       "doneToast": "Task marked done.",
       "cancelledToast": "Task cancelled.",
       "routed": {
@@ -7216,62 +7187,20 @@
         "verbal": "Said on a call",
         "import": "From an imported file"
       },
-      "sectionTitle": "Consent",
-      "empty": "No consent recorded yet.",
       "record": "Record consent",
       "withdraw": "Withdraw",
-      "given": "Given {when}, text version {version}",
-      "withdrawnOn": "Withdrawn {when}",
-      "active": "In force",
-      "withdrawnBadge": "Withdrawn",
       "withdrawnToast": "Consent withdrawn.",
       "open": "Open proof",
       "proofKept": "Proof kept on file"
     },
     "title": "Customers",
-    "intro": "The people and businesses you deal with, with their contacts, sites, leads and history.",
-    "caption": "Customers",
-    "searchLabel": "Find a customer",
-    "searchHelper": "At least 3 letters of a name or village, or the last 4 digits of a phone number",
-    "searchTooShort": "Type at least 3 letters of a name or village, or the last 4 digits of a phone number.",
-    "search": "Search",
-    "clearSearch": "Show all",
-    "empty": "No customers yet. A customer appears here when a lead is added for them.",
-    "emptySearch": "No customers match this search. Check the spelling or try fewer letters.",
-    "phoneEnding": "•••• {digits}",
     "notRecorded": "Not recorded",
-    "columns": {
-      "customer": "Customer",
-      "contact": "Contact",
-      "phone": "Phone",
-      "village": "Village",
-      "owner": "Looked after by",
-      "openLeads": "Open leads",
-      "company": "Company"
-    },
-    "account": {
-      "back": "All customers",
-      "lookedAfterBy": "Looked after by {name}",
-      "nobody": "Nobody looks after this customer here yet",
-      "company": "Company",
-      "gstin": "GSTIN",
-      "billingState": "Billing state code",
-      "alsoWith": "Also a customer of",
-      "edit": "Edit details",
-      "readOnly": "You can see this customer through your leads. Ask the person who looks after them to change their details.",
-      "tier": "Price tier",
-      "tierNone": "Not set",
-      "setTier": "Set price tier",
-      "readOnlyNoLeads": "You can see this customer but not change their details. Ask the person who looks after them to change anything."
-    },
     "contacts": {
-      "sectionTitle": "Contacts",
       "edit": "Edit contact",
       "main": "Main number",
       "whatsapp": "WhatsApp",
       "dnd": "Do not disturb",
       "noCalls": "Asked not to be called",
-      "noEmail": "No email",
       "role": {
         "owner": "Owner",
         "family": "Family",
@@ -7281,30 +7210,14 @@
       }
     },
     "sites": {
-      "sectionTitle": "Sites",
       "add": "Add site",
       "edit": "Edit site",
-      "empty": "No sites recorded yet.",
-      "location": "Map point {lat}, {lng}",
       "pinNeedsReview": "This PIN is not in the PIN code list. Check it, and correct it if it is wrong."
     },
     "leads": {
-      "sectionTitle": "Leads",
-      "empty": "No leads for this customer in this company.",
-      "owner": "With {name}",
-      "noOwner": "Not handed to anyone yet",
-      "addTag": "Add tag",
-      "removeTag": "Remove the tag {name}",
-      "sizeLead": "Size this lead",
-      "hideSizing": "Hide sizing",
-      "makeQuote": "Make a quote",
       "unreviewedSizing": "{kind} sizing: outside its limits and not reviewed."
     },
     "timeline": {
-      "sectionTitle": "History",
-      "empty": "Nothing recorded yet.",
-      "addNote": "Add note",
-      "by": "{name}, {when}",
       "someone": "Someone",
       "type": {
         "lead_created": "Lead added",
@@ -7328,9 +7241,9 @@
         "sizing_recorded": "Sizing worked out",
         "call_logged": "Call made",
         "enquiry_repeated": "Enquired again",
-        "customers_merged": "Another customer merged into this one",
-        "customer_unmerged": "Customer merge undone",
-        "leads_merged": "Another lead merged into this one"
+        "customers_merged": "Another record of this customer was joined with this one",
+        "customer_unmerged": "Two joined records were separated again",
+        "leads_merged": "Another lead was joined with this one"
       },
       "tagDetail": "Tag: {name}",
       "callDetail": "Call result: {outcome}",
@@ -7354,10 +7267,10 @@
       }
     },
     "dialogs": {
-      "accountTitle": "Edit customer details",
+      "accountTitle": "Edit details",
       "accountIntro": "These details are shared by every company that deals with this customer.",
       "name": "Customer name",
-      "type": "Type of customer",
+      "type": "Kind of customer",
       "typeDealerLocked": "Only an Executive can change a dealer to another kind of customer, since it changes how their orders are checked for credit.",
       "typeNoDealer": "Only an Executive can make a customer a dealer.",
       "gstin": "GSTIN",
@@ -7387,6 +7300,7 @@
       "lat": "Latitude",
       "lng": "Longitude",
       "locationHelper": "Fill in both, or leave both empty.",
+      "place": "Place on the map",
       "taskTitle": "Add a task",
       "taskIntro": "A reminder on one of this customer's leads.",
       "taskLead": "Lead",
@@ -7396,7 +7310,7 @@
       "taskNote": "Short note",
       "taskNoteHelper": "Optional, up to 80 characters",
       "rescheduleTitle": "Change the time of this task",
-      "noteTitle": "Add a note",
+      "noteTitle": "Write a note",
       "noteIntro": "The note goes on this customer's history. Don't write identity numbers or bank details in it.",
       "noteBody": "Note",
       "noteLead": "About",
@@ -7417,6 +7331,8 @@
       "withdrawTitle": "Withdraw this consent",
       "withdrawIntro": "The customer will no longer be contacted this way for this purpose. A withdrawal can't be undone; record a new consent if they agree again.",
       "tagTitle": "Add a tag",
+      "tagLead": "Which lead",
+      "chooseLead": "Choose the lead the tag goes on.",
       "tagIntro": "Tags group leads, such as a scheme, an exhibition or a village drive.",
       "tag": "Tag",
       "noTags": "There are no tags to choose yet.",
@@ -7430,20 +7346,14 @@
       "saved": "Saved.",
       "tagListTitle": "Tags on the list",
       "archiveTag": "Take off the list",
-      "archiveTagLabel": "Take off the list: {name}. Leads keep it"
-    },
-    "truncated": "Showing the first 200 matches. Add more of the name to narrow it.",
-    "quotes": {
-      "sectionTitle": "Quotes",
-      "empty": "No quotes for this customer in this company yet.",
-      "summary": "{total}, valid until {date}"
-    },
-    "orders": {
-      "sectionTitle": "Orders",
-      "empty": "No orders for this customer in this company yet.",
-      "summary": "{total}, made on {date}",
-      "new": "New dealer order",
-      "madeOn": "Made on {date}"
+      "archiveTagLabel": "Take off the list: {name}. Leads keep it",
+      "newContactTitle": "Add a person",
+      "newContactIntro": "Someone else who answers for {name}: a son, a manager, an accountant.",
+      "contactRole": "Who they are",
+      "contactPhone": "Mobile number",
+      "newContactDone": "{name} is added.",
+      "taskNoLead": "A task stands on a lead, and this customer has none here yet. Add a new lead first.",
+      "needName": "Write the person's name."
     }
   },
   "integrations": {
@@ -8912,7 +8822,11 @@
       "noneLater": "No calls are set for later today."
     },
     "tries": "{count, plural, one {# try without an answer} other {# tries without an answer}}",
-    "doNotCall": "Do not call",
+    "cannotCall": {
+      "no_number": "No phone number",
+      "on_dnd": "On the do not disturb list",
+      "consent_withdrawn": "Asked us not to call"
+    },
     "lead": {
       "numberLabel": "Number to dial"
     },
@@ -9115,87 +9029,23 @@
     }
   },
   "duplicates": {
-    "title": "Possible duplicates",
-    "intro": "Customers and leads that may have been entered twice. Merge the ones that are the same, and set aside the ones that are not.",
-    "empty": "No possible duplicates right now.",
-    "filterLabel": "Show",
-    "filter": {
-      "all": "All",
-      "customer": "Customers",
-      "lead": "Leads"
-    },
     "kind": {
       "customer": "Possible duplicate customer",
       "lead": "Possible duplicate lead"
     },
-    "match": "{confidence}% match",
     "reason": {
       "phone": "Same phone number",
       "name_village": "Same name and village"
     },
-    "signal": {
-      "same_phone": "Same phone number",
-      "same_name": "Same name",
-      "same_village": "Same village",
-      "same_customer": "Same customer"
-    },
-    "phoneEnding": "Phone ending {digits}",
-    "noPhone": "No phone recorded",
-    "noVillage": "No village recorded",
-    "withCompanies": "With {companies}",
-    "added": "Added on {when}",
-    "addedBy": "Added on {when} by {name}",
-    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
-    "lead": "{pipeline}, {stage}",
-    "owner": "Looked after by {name}",
-    "noOwner": "Not handed to anyone yet",
-    "found": "Found {when}",
-    "merge": "Merge",
-    "notSame": "Not the same",
-    "notSameToast": "Set aside. This pair will not be put forward again.",
-    "accountSection": "Possible duplicates",
-    "mergedSection": "Merged into this customer",
-    "mergedFrom": "{name} was merged into this customer on {when}.",
-    "mergedFromUnnamed": "Another customer was merged into this customer on {when}.",
-    "undo": "Undo merge",
-    "undoneToast": "Merge undone. The other customer is open again, with everything that hasn't changed since the merge.",
-    "dialog": {
-      "customerTitle": "Merge customers",
-      "leadTitle": "Merge leads",
-      "customerIntro": "Choose the customer to keep. The other customer's leads, orders, payments, projects, documents and products move to it, and the other customer is closed. You can undo this from the kept customer's page.",
-      "leadIntro": "Choose the lead to keep. The other lead's open tasks and tags move to it, and the other lead is closed. Its history stays with the customer. If only the other lead came from a referral partner, the partner moves to the kept lead.",
-      "leadIntroKeepOpen": "You keep the open lead, because it's the one being worked on. The lead set to follow up later is closed, and its open tasks and tags move to the open lead. Its history stays with the customer. If only the closed lead came from a referral partner, the partner moves to the open lead.",
-      "keepLegend": "Which one to keep",
-      "moves": "What moves to the kept customer",
-      "counts": {
-        "contacts": "Contacts",
-        "sites": "Sites",
-        "relationships": "Companies",
-        "leads": "Leads",
-        "archivedLeads": "Archived leads",
-        "tasks": "Tasks",
-        "tags": "Tags",
-        "consents": "Consents",
-        "activities": "History entries",
-        "quotes": "Quotes",
-        "orders": "Orders",
-        "projects": "Projects",
-        "documents": "Documents",
-        "products": "Products",
-        "claims": "Warranty claims"
-      },
-      "submitCustomers": "Merge customers",
-      "submitLeads": "Merge leads",
-      "mergedToast": "Customers merged.",
-      "leadsMergedToast": "Leads merged.",
-      "movesNote": "These numbers count what you can see. Anything you can't see moves too."
-    },
+    "mergedFrom": "{name} was joined with this customer on {when}.",
+    "mergedFromUnnamed": "Another customer was joined with this customer on {when}.",
+    "undo": "Separate them",
+    "undoneToast": "They are two customers again. What changed since they were joined stays with this one.",
     "state": {
       "open": "Open",
-      "merged": "Merged",
+      "merged": "Joined",
       "dismissed": "Set aside"
-    },
-    "mergeByManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them."
+    }
   },
   "quotes": {
     "state": {
@@ -10220,6 +10070,8 @@
       "templateValues": "Filled in: {values}",
       "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
+      "wordsErased": "The words of this message were erased.",
+      "fileErased": "This file was erased.",
       "file": "File from the customer",
       "open": "Open",
       "removed": {
@@ -11204,30 +11056,22 @@
   },
   "converters": {
     "title": "Lead converters",
-    "intro": "A qualified lead goes to a Lead Converter who is present, has room and takes the customer's language and business line, starting with the one who holds the fewest open leads. If no one qualifies, it goes to the Sales Team Lead.",
-    "caption": "People who work on leads and their part in the handover",
+    "intro": "A qualified lead goes to someone here who is present, has room and takes the customer’s language and kind of work. The one with the fewest open leads comes first, and the Sales Team Lead gets it when nobody fits.",
+    "caption": "People who take qualified leads",
     "company": "Company",
     "empty": "No one works on leads in this company yet.",
     "columns": {
       "name": "Name",
-      "converter": "Lead Converter",
-      "presence": "Presence",
-      "capacity": "Most open leads",
-      "languages": "Languages",
-      "segments": "Business lines",
+      "presence": "Now",
+      "holds": "Open leads",
+      "takes": "Takes",
       "actions": "Actions"
     },
-    "yes": "Yes",
-    "no": "No",
     "present": "Present",
     "away": "Away",
-    "noLimit": "No limit",
-    "allLanguages": "All languages",
-    "allSegments": "All business lines",
     "edit": "Edit",
     "editLabel": "Edit settings for {name}",
     "moveLeads": "Move all leads",
-    "moveLeadsLabel": "Move all leads from {name}",
     "language": {
       "hinglish": "Hindi and English mixed",
       "en": "English"
@@ -11239,17 +11083,28 @@
       "dealer_wholesale": "Dealers"
     },
     "dialog": {
-      "title": "Settings for {name}",
-      "intro": "Presence is switched by the person themself on their profile.",
+      "title": "How {name} takes leads",
+      "intro": "Whether they are present is their own switch, on their profile.",
       "isConverter": "Takes qualified leads",
-      "maxOpen": "Most open leads",
+      "maxOpen": "Most open leads at one time",
       "maxOpenHelper": "Leave empty for no limit.",
-      "languages": "Languages taken",
-      "segments": "Business lines taken",
+      "languages": "Languages they take",
+      "segments": "Kinds of work they take",
       "takesAllHelper": "Choose none to take all.",
       "submit": "Save",
-      "done": "Settings for {name} are saved."
-    }
+      "done": "Saved for {name}."
+    },
+    "takers": "Take qualified leads",
+    "others": "Do not take them",
+    "noTakers": "Nobody takes qualified leads here yet. Open a person below and turn it on.",
+    "holdsOf": "{open} of {limit}",
+    "holdsAny": "{open}, no limit",
+    "full": "Full",
+    "takesAll": "Every kind of work, in any language",
+    "takesIn": "{work}, in {languages}",
+    "everyWork": "Every kind of work",
+    "anyLanguage": "any language",
+    "more": "More for {name}"
   },
   "converting": {
     "title": "Converting",
@@ -14199,6 +14054,7 @@
       "detail": "{name} gets one WhatsApp message now, for: {papers}. You can ask again tomorrow.",
       "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
+      "goBack": "Go back",
       "done": "The message is on its way.",
       "customer": "the customer",
       "missing": "Papers not filed yet",
@@ -16246,54 +16102,59 @@
       "unfiled": "Unfiled"
     },
     "section": {
-      "title": "Documents",
-      "uploadDocument": "Upload a document",
-      "flowLabel": "Requirements for",
+      "uploadDocument": "Add a paper",
+      "flowLabel": "For which kind of project?",
       "noRequirements": "No documents are asked for in this flow.",
-      "filed": "Filed",
-      "missing": "Missing",
-      "optional": "Not needed",
-      "upload": "Upload",
-      "uploadFor": "Upload {requirement}",
-      "documents": "Filed documents",
-      "none": "No documents yet.",
+      "upload": "Add",
+      "uploadFor": "Add {requirement}",
+      "documents": "Papers",
+      "none": "No papers yet.",
       "sensitive": "Identity or bank paper",
       "view": "Open",
       "viewLabel": "Open the {kind}",
-      "unfile": "Unfile",
-      "unfileLabel": "Unfile the {kind}",
-      "filedOn": "Filed on {when}",
-      "filedFor": "Filed for {requirement} on {when}",
+      "unfile": "Take it off",
       "lastFour": {
         "aadhaar": "Aadhaar number ending {digits}",
         "pan": "PAN ending {digits}",
         "bank_proof": "Bank account ending {digits}"
       },
-      "unfiledBecause": "Unfiled: {reason}"
+      "unfiledBecause": "Taken off: {reason}",
+      "stillNeeded": "Still needed",
+      "neededFor": "Needed for: {step}",
+      "nothingMissing": "Nothing is missing for this kind of project.",
+      "mayAdd": "May be added too",
+      "takenOff": "Taken off",
+      "moreLabel": "More for the {kind}",
+      "columns": {
+        "paper": "Paper",
+        "for": "For",
+        "date": "Date",
+        "actions": "Actions"
+      }
     },
     "upload": {
-      "title": "Upload a document",
+      "title": "Add a paper",
       "intro": "The file is checked and any identity or bank account number is hidden before it is kept. Only the last four digits are kept.",
-      "requirement": "Requirement it meets",
+      "requirement": "What it is needed for",
       "noRequirement": "None of these",
       "kind": "What it is",
-      "chooseKind": "Choose what the document is",
-      "chooseFirst": "Choose what the document is, then choose the file.",
-      "file": "Document",
+      "chooseKind": "Choose what the paper is",
+      "chooseFirst": "Choose what the paper is, then choose the file.",
+      "file": "File",
       "fileHelper": "A photo or a scan of the paper.",
-      "checking": "Uploaded. Checking the file and hiding its numbers.",
-      "checkingLong": "Uploaded. The check is taking a while. Press File it in a minute.",
-      "ready": "Checked. Filing it now.",
-      "fileIt": "File it",
-      "filedToast": "Document filed."
+      "checking": "Sent. Checking the file and hiding its numbers.",
+      "checkingLong": "Sent. The check is taking a while. Press Save it in a minute.",
+      "ready": "Checked. Saving it now.",
+      "fileIt": "Save it",
+      "filedToast": "The paper is added."
     },
     "unfile": {
-      "title": "Unfile the {kind}",
-      "intro": "The document stays on the customer’s record as unfiled, with your reason. Upload the right one afterwards.",
-      "reason": "Why it is unfiled",
+      "title": "Take off the {kind}",
+      "intro": "The paper stays on the customer’s record as taken off, with your reason. Add the right one afterwards.",
+      "reason": "Why it is taken off",
       "reasonHelper": "Say what was wrong, such as a photo of another family member.",
-      "submitUnfile": "Unfile",
-      "unfiledToast": "Document unfiled."
+      "submitUnfile": "Take it off",
+      "unfiledToast": "The paper is taken off."
     },
     "settings": {
       "title": "Papers to collect",
@@ -17321,6 +17182,8 @@
         "direction": "Sent or received",
         "kind": "Kind",
         "text": "Message",
+        "template": "Template",
+        "templateValues": "Filled in",
         "at": "When"
       },
       "warranty_claims": {
@@ -17500,6 +17363,10 @@
     "title": "Privacy cases",
     "intro": "What people ask about their own records, and leaks or losses of personal details.",
     "caption": "Privacy cases",
+    "customerWaits": {
+      "title": "Someone here asked us to erase their records",
+      "detail": "We can finish once an open order is closed. Until then, write nothing new about them here, only what the order needs."
+    },
     "companiesLabel": "Company",
     "viewsLabel": "Which cases",
     "views": {
@@ -17510,6 +17377,42 @@
     "emptyOpen": "No open cases. A case appears here when you log one.",
     "empty": "No cases yet. Log one when someone asks about their records.",
     "back": "All cases",
+    "waits": {
+      "start": {
+        "title": "Waits for someone to start work on it",
+        "detail": "Whoever starts it handles it, and the person is told when it is done."
+      },
+      "prepareCopy": {
+        "title": "Waits for the copy of their records",
+        "detail": "Prepare it below, then send it to the person."
+      },
+      "copyComing": {
+        "title": "The copy is being prepared",
+        "detail": "This takes a minute or two."
+      },
+      "sendCopy": {
+        "title": "The copy is ready to send",
+        "detail": "Download it, send it to the person, then mark this case answered."
+      },
+      "erase": {
+        "title": "Waits for their records to be erased",
+        "detail": "Records we need to keep stay. Each is listed here with its reason."
+      },
+      "tellErased": {
+        "title": "Their records are erased. Tell the person",
+        "detail": "Say what was erased and what was kept, then mark this case answered."
+      },
+      "correct": {
+        "title": "Waits for the correction",
+        "detail": "Make each correction on the person’s own record, then mark this case answered with what you changed."
+      },
+      "answer": {
+        "title": "Waits for an answer",
+        "detail": "Tell the person what was done, then mark this case answered with what they were told."
+      },
+      "order": "Waits for an order",
+      "ready": "Can be finished now"
+    },
     "receivedOn": "Received {date}",
     "personHidden": "Not shown to you",
     "personErased": "Details erased",
@@ -17589,6 +17492,11 @@
       "calls": "Call recordings",
       "enquiry_notes": "Notes on enquiries passed to a colleague"
     },
+    "keptOthers": {
+      "customer": "The customer's name and GSTIN",
+      "sites": "Site addresses",
+      "documents": "Papers filed for the customer"
+    },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
       "payments": "payment records the law requires us to keep",
@@ -17603,7 +17511,7 @@
       "reconciliation": "needed to match payments with the accounts",
       "handover_proof": "proof that the work was handed over",
       "other_people": "other people are on the same customer, so it stays for them",
-      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer"
+      "may_be_others": "we could not tell whether they are this person's or belong to someone else"
     },
     "parts": {
       "people": "People",
@@ -17648,7 +17556,12 @@
       "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
       "customers": "{count, plural, one {# customer record} other {# customer records}}",
+      "customer_names": "{count, plural, one {Their name and GSTIN on # customer, which stays for its other people} other {Their name and GSTIN on # customers, which stay for their other people}}",
       "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "tasks": "{count, plural, one {# task's words} other {# tasks' words}}",
+      "chats": "{count, plural, one {# WhatsApp chat's number} other {# WhatsApp chats' numbers}}",
+      "calls": "{count, plural, one {# call's recording and notes} other {# calls' recordings and notes}}",
+      "enquiry_notes": "{count, plural, one {# note on an enquiry passed to a colleague} other {# notes on enquiries passed to a colleague}}",
       "files": "{count, plural, one {# file: a paper, a quote not kept, a WhatsApp file or a call recording} other {# files: papers, quotes not kept, WhatsApp files and call recordings}}",
       "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
       "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}",
@@ -17656,11 +17569,7 @@
       "intakes": "{count, plural, one {# paper sent on WhatsApp and not filed} other {# papers sent on WhatsApp and not filed}}",
       "visit_offers": "{count, plural, one {# visit time offered and not chosen} other {# visit times offered and not chosen}}",
       "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}",
-      "customer_names": "{count, plural, one {Their name and GSTIN on # customer, which stays for its other people} other {Their name and GSTIN on # customers, which stay for their other people}}",
-      "tasks": "{count, plural, one {# task's words} other {# tasks' words}}",
-      "chats": "{count, plural, one {# WhatsApp chat's number} other {# WhatsApp chats' numbers}}",
-      "calls": "{count, plural, one {# call's recording and notes} other {# calls' recordings and notes}}",
-      "enquiry_notes": "{count, plural, one {# note on an enquiry passed to a colleague} other {# notes on enquiries passed to a colleague}}"
+      "assistant_drafts": "{count, plural, one {# suggestion an assistant wrote about them} other {# suggestions an assistant wrote about them}}"
     },
     "case": {
       "receivedBy": "Received {date} by {company}",
@@ -17690,7 +17599,16 @@
       "checkAgain": "Check again",
       "prepareCopy": "Prepare a copy",
       "prepareNewCopy": "Prepare a new copy",
-      "downloadCopy": "Download the copy"
+      "downloadCopy": "Download the copy",
+      "chats": {
+        "title": "Chats we can't tell are theirs",
+        "intro": "These WhatsApp chats are not on any customer, and someone else has the same phone number. Read each one, then choose. Only a chat you mark Theirs goes into the copy, so choose before you prepare it. If you change a choice, prepare a new copy.",
+        "answered": "These WhatsApp chats are not on any customer, and someone else has the same phone number. Only a chat marked Theirs could go into the copy.",
+        "legend": "Whose chat this is: {what}",
+        "lastMessage": "The last message",
+        "notChosen": "Not chosen",
+        "hidden": "You can't open this chat, so you can't choose. An Executive who can open it needs to."
+      }
     },
     "erasure": {
       "title": "Erasing their records",
@@ -17701,6 +17619,7 @@
       "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
+      "notSearched": "We don't search free text for a name. A note or a suggestion about another customer may still hold it. So may a question a staff member asked the assistant, which is removed {days, plural, one {# day} other {# days}} after it was last used.",
       "eraseRecords": "Erase their records",
       "nameOneTitle": "This case must name the person who asked",
       "nameOne": "It is about a lead, and the lead's customer has more than one person, so we can't tell whose records to erase. Log a new case for the person who asked, then refuse this one and say why.",
@@ -17764,7 +17683,14 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
+      "onCustomer": "on the customer {name}",
+      "eraseIntroKnown": "This erases the records we hold about {person} ({known}).",
       "eraseRemoves": "Their name, email and phone numbers are erased in every company.",
+      "eraseTypedTwice": "They were typed in {count} times, and all of them are erased.",
+      "eraseOwn": "These are theirs, so they are erased too: {list}. Whatever the law or an open order needs of them stays.",
+      "eraseOrders": "{count, plural, one {Order {orders} is open. What it needs stays until it is closed, but their phone number goes now.} other {Orders {orders} are open. What they need stays until they are closed, but their phone number goes now.}}",
+      "eraseWriteFirst": "Write down where to send the answer first. Their phone number, email and address are gone after this.",
+      "eraseStaff": "We need to keep every staff record, so nothing is erased. The case then lists each record with its reason.",
       "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
@@ -17814,13 +17740,7 @@
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
       "closed": "Incident closed.",
-      "onCustomer": "on the customer {name}",
-      "eraseIntroKnown": "This erases the records we hold about {person} ({known}).",
-      "eraseTypedTwice": "They were typed in {count} times, and all of them are erased.",
-      "eraseOwn": "These are theirs, so they are erased too: {list}. Whatever the law or an open order needs of them stays.",
-      "eraseOrders": "{count, plural, one {Order {orders} is open. What it needs stays until it is closed, but their phone number goes now.} other {Orders {orders} are open. What they need stays until they are closed, but their phone number goes now.}}",
-      "eraseWriteFirst": "Write down where to send the answer first. Their phone number, email and address are gone after this.",
-      "eraseStaff": "We need to keep every staff record, so nothing is erased. The case then lists each record with its reason.",
+      "eraseChats": "In a WhatsApp chat, the messages go, theirs and ours, and the files they sent. The paper of an order or a quote we keep stays.",
       "eraseChosen": "You chose to erase: {list}.",
       "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
       "erasedNothing": "Nothing was erased. We need to keep every record.",
@@ -17882,51 +17802,6 @@
       "tomorrow": "Due tomorrow",
       "inDays": "{count, plural, one {In # day} other {In # days}}"
     },
-    "waits": {
-      "start": {
-        "title": "Waits for someone to start work on it",
-        "detail": "Whoever starts it handles it, and the person is told when it is done."
-      },
-      "prepareCopy": {
-        "title": "Waits for the copy of their records",
-        "detail": "Prepare it below, then send it to the person."
-      },
-      "copyComing": {
-        "title": "The copy is being prepared",
-        "detail": "This takes a minute or two."
-      },
-      "sendCopy": {
-        "title": "The copy is ready to send",
-        "detail": "Download it, send it to the person, then mark this case answered."
-      },
-      "erase": {
-        "title": "Waits for their records to be erased",
-        "detail": "Records we need to keep stay. Each is listed here with its reason."
-      },
-      "tellErased": {
-        "title": "Their records are erased. Tell the person",
-        "detail": "Say what was erased and what was kept, then mark this case answered."
-      },
-      "correct": {
-        "title": "Waits for the correction",
-        "detail": "Make each correction on the person’s own record, then mark this case answered with what you changed."
-      },
-      "answer": {
-        "title": "Waits for an answer",
-        "detail": "Tell the person what was done, then mark this case answered with what they were told."
-      },
-      "order": "Waits for an order",
-      "ready": "Can be finished now"
-    },
-    "customerWaits": {
-      "title": "Someone here asked us to erase their records",
-      "detail": "We can finish once an open order is closed. Until then, write nothing new about them here, only what the order needs."
-    },
-    "keptOthers": {
-      "customer": "The customer's name and GSTIN",
-      "sites": "Site addresses",
-      "documents": "Papers filed for the customer"
-    },
     "waiting": {
       "customer": "{count, plural, one {The customer's name} other {# customers' names}}",
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
@@ -17936,6 +17811,8 @@
     "choices": {
       "title": "Choose what happens to these records",
       "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "introNumber": "Someone else has the same phone number, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "sameNumber": "This chat is not on any customer. Someone else has the same phone number.",
       "introLeft": "These were written after this person's records were erased, while an order was open. Other people are on the same customer, and we can't tell whether these are about this person. Read each one, then choose. Nothing is erased until you press Erase what is left, and you can change a choice until then.",
       "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
       "saving": "Saving your choices. Stay on this page until they are saved.",
@@ -17965,13 +17842,13 @@
       },
       "takes": {
         "customer": "Erase takes the name and the GSTIN. The customer is then named after its other people.",
-        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, and any quote that never became an order.",
+        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, what an assistant wrote about it, and any quote that never became an order.",
         "site": "Erase takes the address, its place on the map and the site's details.",
         "note": "Erase takes the note.",
         "task": "Erase takes the words of the task.",
         "document": "Erase takes the paper and, for an identity paper, its last four digits.",
         "upload": "Erase takes the file.",
-        "chat": "Erase takes the number, the customer's messages, and the files and papers sent in the chat.",
+        "chat": "Erase takes the number, the messages, the customer's and ours, the replies an assistant suggested, and the files and papers sent in the chat.",
         "call": "Erase takes the recording, its written copy and the notes made from it. The time and the length of the call stay.",
         "enquiry_note": "Erase takes the note."
       },
@@ -18023,7 +17900,7 @@
         "consents": "The record of what you agreed to"
       },
       "why": {
-        "may_be_others": "we could not tell whether they are yours or belong to someone else on the same customer",
+        "may_be_others": "we could not tell whether they are yours or belong to someone else",
         "consent_proof": "proof of what you agreed to and when you withdrew"
       }
     }
@@ -20107,6 +19984,384 @@
     "privacyNotice": "Privacy notice",
     "footNote": "The business system of the Shakti group, Jaipur.",
     "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
+  },
+  "leadWaits": {
+    "owner": "Someone to call",
+    "firstCall": "Not called yet",
+    "firstCallLate": "First call is late",
+    "callbackDue": "Call back is late",
+    "callSet": "Call {when}",
+    "followUp": "Follow up {when}",
+    "followUpNone": "To follow up later",
+    "quoteReady": "Ready for a quote",
+    "sizeMissing": "Needs a size",
+    "quoteAnswer": "Has our quote",
+    "quoteEnds": "Quote runs out {when}",
+    "orderHeld": "Order held for credit",
+    "nothing": "Nothing now"
+  },
+  "leadsList": {
+    "caption": "Leads",
+    "viewsLabel": "Views of the leads",
+    "view": {
+      "attention": "Needs attention",
+      "to_call": "To call",
+      "unowned": "Nobody has them",
+      "open": "All open",
+      "openOwn": "All my leads",
+      "later": "Follow up later",
+      "closed": "Closed"
+    },
+    "needYou": "{count, plural, one {# needs you} other {# need you}}",
+    "moreThan": "{count}+",
+    "searchHint": "Name, village or last digits",
+    "filtersLabel": "Find leads",
+    "with": "With",
+    "anyone": "Anyone",
+    "stage": "Stage",
+    "anyStage": "Any stage",
+    "work": "Kind of work",
+    "anyWork": "Any kind of work",
+    "workName": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop",
+      "commercial_epc": "Commercial",
+      "dealer_wholesale": "Dealers"
+    },
+    "columns": {
+      "customer": "Customer",
+      "waits": "What it waits for",
+      "with": "With",
+      "stage": "Stage",
+      "since": "Since",
+      "actions": "Actions"
+    },
+    "nobody": "Nobody",
+    "someone": "Someone",
+    "call": "Call",
+    "callName": "Call {name}",
+    "giveOut": "Give out",
+    "giveOutName": "Give out {name}",
+    "cannotCall": {
+      "no_number": "No phone number",
+      "on_dnd": "On the do not disturb list",
+      "consent_withdrawn": "Asked us not to call"
+    },
+    "allShown": "{count, plural, one {The one lead is shown} other {All {shown} are shown}}",
+    "showMore": "Show more",
+    "capped": "This search found many leads, so older ones may be missing. Type more letters.",
+    "onlySource": "Only the leads of one source or campaign are shown.",
+    "everySource": "Show them all",
+    "empty": {
+      "attention": "Nothing needs attention now. New leads and late calls come here.",
+      "to_call": "You have no one to call now. New leads come here as they arrive.",
+      "unowned": "Every lead is with someone.",
+      "allOpen": "No leads yet. Add the first one to start calling.",
+      "openReadOnly": "No leads to show yet. New leads come here as they arrive.",
+      "later": "No lead waits for later.",
+      "closed": "No lead is closed yet.",
+      "filtered": "No lead matches. Check the spelling, or take a filter off."
+    },
+    "seeOpen": "See all open leads",
+    "endsIn": "ends in {digits}",
+    "shown": "{shown} shown",
+    "shownOf": "{shown} of {total} shown",
+    "callAgain": "Call again"
+  },
+  "customerWork": {
+    "order": {
+      "held": "Order held for credit",
+      "draft": "Order to confirm",
+      "confirmed": "Order to send",
+      "partially_dispatched": "Order partly sent"
+    },
+    "project": {
+      "active": "Project under way",
+      "on_hold": "Project on hold"
+    },
+    "andMore": "{count, plural, one {and # more} other {and # more}}",
+    "nothing": "Nothing now"
+  },
+  "customersList": {
+    "caption": "Customers",
+    "viewsLabel": "Views of the customers",
+    "view": {
+      "with_work": "With open work",
+      "dealers": "Dealers",
+      "all": "All",
+      "may_be_same": "May be the same"
+    },
+    "needYou": "{count, plural, one {# pair needs you} other {# pairs need you}}",
+    "moreThan": "{count}+",
+    "filtersLabel": "Find customers",
+    "searchHint": "Name, village or last digits",
+    "with": "Looked after by",
+    "anyone": "Anyone",
+    "kind": "Kind of customer",
+    "anyKind": "Any kind of customer",
+    "columns": {
+      "customer": "Customer",
+      "open": "What is open",
+      "with": "Looked after by",
+      "last": "Last contact",
+      "actions": "Actions"
+    },
+    "nobody": "Nobody",
+    "noContact": "Not yet",
+    "allShown": "{count, plural, one {The one customer is shown} other {All {shown} are shown}}",
+    "showMore": "Show more",
+    "truncated": "This search found more than {count} customers. Only the first are shown, so type more letters.",
+    "empty": {
+      "with_work": "Nothing is open with your customers now.",
+      "dealers": "No dealer yet.",
+      "all": "No customers yet. A customer appears here when a lead is added for them.",
+      "filtered": "No customer matches. Check the spelling, or take a filter off."
+    },
+    "seeAll": "See all customers"
+  },
+  "pairs": {
+    "caption": "Pairs that may be one",
+    "columns": {
+      "two": "The two",
+      "why": "Why",
+      "sure": "How sure",
+      "actions": "Actions"
+    },
+    "and": "{first} and {second}",
+    "customers": "Two customers",
+    "leads": "Two leads, {work}",
+    "sure": {
+      "very": "Very likely",
+      "likely": "Likely",
+      "maybe": "Maybe"
+    },
+    "compare": "Compare",
+    "compareName": "Compare {first} and {second}",
+    "allShown": "{count, plural, one {The one pair is shown} other {All {shown} pairs are shown}}",
+    "soFar": "{shown} shown",
+    "empty": "No two records look like one now.",
+    "back": "May be the same",
+    "titleCustomer": "Is this one customer?",
+    "titleLead": "Is this one lead?",
+    "place": "Pair {number} of {total}.",
+    "signals": {
+      "same_phone": "the same phone number",
+      "same_name": "the same name",
+      "same_village": "the same village",
+      "same_customer": "the same customer"
+    },
+    "have": "They have {list}.",
+    "join": "Join them",
+    "notSame": "Not the same",
+    "keepLabel": "Which one to keep",
+    "keep": "Keep this one",
+    "addedFirst": "Added first",
+    "addedLater": "Added later",
+    "sidesCaption": "The two records, side by side",
+    "row": {
+      "added": "Added",
+      "lookedAfterBy": "Looked after by",
+      "lead": "Lead",
+      "leads": "Leads",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "papers": "Papers",
+      "lastContact": "Last contact",
+      "phone": "Phone number",
+      "village": "Village",
+      "company": "Company"
+    },
+    "addedBy": "{when}, by {name}",
+    "nobody": "Nobody",
+    "none": "None",
+    "notRecorded": "Not recorded",
+    "noContact": "Not yet",
+    "endsIn": "Ends in {digits}",
+    "keepOpen": "The open lead is kept, because it is the one being worked on.",
+    "askJoin": "Join these two customers?",
+    "askJoinLeads": "Join these two leads?",
+    "joinDetail": "You keep {name}. {moves} You can undo this from the page of {name}.",
+    "joinLeadsDetail": "You keep the lead {lead} of {name}. The other lead's open tasks and tags move to it, and the other lead is closed. This cannot be undone.",
+    "moves": "{list} of the other one move to this record, with the whole history and anything you cannot see.",
+    "movesNothing": "The whole history of the other one moves to this record, with anything you cannot see.",
+    "counting": "We are counting what moves.",
+    "confirmJoin": "Join them",
+    "cancel": "Cancel",
+    "askApart": "Are these two different customers?",
+    "askApartLeads": "Are these two different leads?",
+    "apartDetail": "Both stay as they are, and we do not ask about this pair again.",
+    "confirmApart": "They are different",
+    "joined": "The two customers are one now.",
+    "joinedLeads": "The two leads are one now.",
+    "apart": "We do not ask about this pair again.",
+    "otherCompany": "One of these customers is also with a company of the group that you do not work in. Ask an Executive, or someone who works for both companies, to join them.",
+    "otherCompanySwitch": "One of these customers is also with a company you are not looking at now. Switch to all companies to join them.",
+    "byManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to join them.",
+    "answered": {
+      "merged": "These two were joined.",
+      "dismissed": "Someone said that these two are different."
+    },
+    "next": "Next pair",
+    "done": "That was the last pair.",
+    "mayBeSame": "This may be the same as {name}",
+    "count": {
+      "leads": "{count, plural, one {# lead} other {# leads}}",
+      "archivedLeads": "{count, plural, one {# closed lead} other {# closed leads}}",
+      "contacts": "{count, plural, one {# person} other {# people}}",
+      "sites": "{count, plural, one {# place} other {# places}}",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "consents": "{count, plural, one {# consent} other {# consents}}",
+      "quotes": "{count, plural, one {# quote} other {# quotes}}",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "projects": "{count, plural, one {# project} other {# projects}}",
+      "documents": "{count, plural, one {# paper} other {# papers}}",
+      "products": "{count, plural, one {# product} other {# products}}",
+      "claims": "{count, plural, one {# warranty claim} other {# warranty claims}}"
+    },
+    "showMore": "Show more",
+    "mayBeSameWho": "Your team lead can compare the two.",
+    "after": "When you join them, {name} stays. {moves}"
+  },
+  "customerPage": {
+    "viewsLabel": "Views of this customer",
+    "view": {
+      "open": "Open now",
+      "orders": "Quotes and orders",
+      "ordersOnly": "Orders",
+      "papers": "Papers",
+      "people": "People and places",
+      "history": "History"
+    },
+    "place": "{kind} in {village}, looked after by {name}",
+    "placeNoVillage": "{kind}, looked after by {name}",
+    "placeNobody": "{kind} in {village}. Nobody looks after them yet.",
+    "placeNobodyNoVillage": "{kind}. Nobody looks after them yet.",
+    "inCompany": "For {company}.",
+    "call": "Call",
+    "quote": "Make a quote",
+    "order": "New dealer order",
+    "more": "More for {name}",
+    "actions": {
+      "newLead": "New lead for this customer",
+      "order": "New dealer order",
+      "task": "Add a task",
+      "note": "Write a note",
+      "paper": "Add a paper",
+      "messages": "See the messages",
+      "edit": "Edit details",
+      "tier": "Change the price list",
+      "claim": "Raise a warranty claim"
+    },
+    "opening": "Opening this for you.",
+    "leadIn": "{work}, {village}, {day}",
+    "leadOf": "{work}, {day}",
+    "bandLead": "{lead}, {stage}",
+    "bandOrder": "Order {number}",
+    "bandProject": "Project {number}",
+    "openLead": "Open the lead",
+    "openOrder": "Open the order",
+    "openProject": "Open the project",
+    "open": {
+      "title": "{count, plural, =0 {Nothing is open} one {# thing is open} other {# things are open}}",
+      "nothing": "No lead, order or project of theirs waits now.",
+      "tasks": "Tasks",
+      "tasksLabel": "Open tasks",
+      "done": "Mark done",
+      "taskMore": "More for the task {name}",
+      "changeTime": "Change the time",
+      "cancelTask": "Cancel the task",
+      "late": "Late",
+      "due": "Due {when}",
+      "forPerson": "For {name}",
+      "last": "What happened last",
+      "everything": "Everything so far",
+      "noHistory": "Nothing is recorded yet.",
+      "closed": "Closed leads",
+      "who": "Who to call",
+      "endsIn": "Ends in {digits}",
+      "noPerson": "No person is recorded yet.",
+      "where": "Where",
+      "noPlace": "No place is recorded yet.",
+      "map": "Open map",
+      "mapOf": "Open map: {name}",
+      "with": "{stage}, with {name}",
+      "withNobody": "{stage}, with nobody"
+    },
+    "orders": {
+      "caption": "Quotes and orders",
+      "captionOrders": "Orders",
+      "what": "What",
+      "stands": "Where it stands",
+      "date": "Date",
+      "total": "Total",
+      "quote": "Quote",
+      "order": "Order",
+      "validUntil": "{state}, valid until {date}",
+      "empty": "No quote or order yet.",
+      "emptyOrders": "No order yet."
+    },
+    "people": {
+      "title": "People",
+      "add": "Add a person",
+      "edit": "Edit {name}",
+      "change": "Edit",
+      "speaks": "{role}, speaks {language}",
+      "places": "Places",
+      "addPlace": "Add a place",
+      "editPlace": "Edit {name}",
+      "noPlaces": "No place is recorded yet.",
+      "agreed": "What they agreed to",
+      "record": "Record consent",
+      "agreedNothing": "No consent is recorded yet.",
+      "wording": "wording {version}",
+      "ended": "Ended on {when}",
+      "end": "End it",
+      "endName": "End the consent to {name}",
+      "details": "Details",
+      "kind": "Kind of customer",
+      "company": "Company",
+      "alsoWith": "Also a customer of",
+      "tier": "Price list",
+      "tierNone": "Not set",
+      "gst": "GST number",
+      "state": "State code",
+      "tags": "Tags",
+      "addTag": "Add a tag",
+      "noTags": "None",
+      "removeTag": "Take off the tag {name}",
+      "removeTagFrom": "Take off the tag {name} from {lead}",
+      "askTag": "Take off the tag {name}?",
+      "askTagDetail": "It comes off the lead {lead}. You can put it back later.",
+      "confirmTag": "Take it off",
+      "keepTag": "Keep the tag",
+      "joined": "Joined with this customer",
+      "nobody": "No person is recorded yet.",
+      "readOnly": "You can see this customer but not change their details. Ask the person who looks after them."
+    },
+    "history": {
+      "filters": "Find in the history",
+      "find": "Find in the history",
+      "kind": "What to show",
+      "everything": "Everything",
+      "kinds": {
+        "calls": "Calls",
+        "notes": "Notes",
+        "tasks": "Tasks",
+        "leads": "Leads",
+        "details": "Details and consent"
+      },
+      "caption": "History",
+      "empty": "Nothing is recorded yet.",
+      "filtered": "Nothing in the history matches. Try another word, or show everything.",
+      "showMore": "Show more"
+    },
+    "notOpened": "This did not open.",
+    "tryAgain": "Try again",
+    "papers": {
+      "missing": "{count, plural, one {One paper is missing for project {number}} other {{count} papers are missing for project {number}}}",
+      "detail": "{papers}. Needed for: {step}.",
+      "otherProjects": "{count, plural, one {See one more project of this customer} other {See {count} more projects of this customer}}"
+    }
   },
   "systems": {
     "failed": {

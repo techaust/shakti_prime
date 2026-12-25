@@ -382,16 +382,19 @@ test.describe('as the Project Manager, the views of the list', () => {
 test.describe('as the Project Manager, an order with no project', () => {
   test.use(signedInAs('projectManager'));
 
-  test('starts its project from the order page, then finds it on Account 360', async ({ page }) => {
+  test('starts its project from the order page, then finds it on the customer’s page', async ({
+    page,
+  }) => {
     const project = projectName();
     const start = PROJECT_JOURNEY.start;
     const soNo = start.soNo[project];
-    const customerPage = `/customers/${start.accountIds[project]}?company=${String(PROJECT_JOURNEY.entityId)}`;
+    const customerPage = `/customers/${start.accountIds[project]}?company=${String(PROJECT_JOURNEY.entityId)}&view=orders`;
 
-    // Account 360 before: no project with this company yet.
+    // The customer's page before: no project with this company yet, so nothing is said of any.
     await page.goto(customerPage);
     const section = page.getByRole('region', { name: 'Projects' });
-    await expect(section.getByText('No projects with this company yet.')).toBeVisible();
+    await expect(rowOf(dataGrid(page, 'Quotes and orders'), soNo)).toBeVisible();
+    await expect(section).toHaveCount(0);
 
     await page.goto(`/orders/${String(PROJECT_JOURNEY.entityId)}/${start.orderIds[project]}`);
     expect(await numberOnPage(page, 'order')).toBe(soNo);
@@ -420,7 +423,7 @@ test.describe('as the Project Manager, an order with no project', () => {
     await expect(page.getByRole('link', { name: `Project ${projectNo}` })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start project' })).toHaveCount(0);
 
-    // Account 360 lists it with its status and current step.
+    // The customer's page lists it with its status and current step.
     await page.goto(customerPage);
     await expect(section.getByRole('link', { name: projectNo })).toBeVisible();
     await expect(section).toContainText('In progress');

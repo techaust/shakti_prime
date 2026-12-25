@@ -4,6 +4,7 @@
 > - **Leads (29-09-2026, 50,000 leads):** the leads list, its later pages, the board and the Activity log meet the target for every caller. ⌘K search meets it apart from short bursts on a busy machine; a three-letter prefix of a very common surname does not (about 0.6 s for an Executive).
 > - **⌘K search at volume (30-11-2026, 70,141 leads):** the search and the callers' lead search answer under 200 ms at the 95th percentile, one after another and while a lead list imports, after the lookup's rework in the migrations `lead_search_indexes` and `lead_search_scored` ([Search at volume](#search-at-volume)).
 > - **Customers and Account 360 (slice C2, 04-10-2026, through `app_reader`):** under the target for every caller, on a shared machine; recorded in [account360.md](account360.md).
+> - **The lists by view, their counts and the board (24-12-2026, 50,000 customers and leads):** under the target for every caller, the counts of the customers' views nearest to it, at 252 ms for an Executive ([The leads and customers lists by view](#the-leads-and-customers-lists-by-view)).
 > - **Still to measure:** the hosted stack (Amplify in Mumbai to Supabase Mumbai), concurrent callers, a quiet machine at integration, and ⌘K and the customers search on the client's imported data ([STATUS, Open follow-ups](../10-status.md#open-follow-ups)).
 
 **BLUEPRINT §6.4** ("p95 interaction < 300 ms"). Result: **the lists, later pages, the board and the Activity log meet the target for every caller measured; ⌘K search meets it for the texts the spike types apart from short bursts of slow calls, and short common prefixes do not.** Owner: the lead engineer; the hosted stack (Vercel `bom1`, Supabase Mumbai) is measured in Phase 1.
@@ -159,6 +160,31 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 | Purchase orders | 0.4 to 4 | `purchase_orders_po_no_trgm_idx` |
 | Vendors | 10 | none: 2,000 rows are scanned |
 | The whole statement, an Executive's full name | 67, and 24 to plan | |
+
+## The leads and customers lists by view
+The lists of the visual build (`docs/runs/phase7/vs-customers.md`, R8 to R10) on 24-12-2026, and the board and the customers' rows again on 25-12-2026, in process as `app_user` under the policies, on a cloud VM (4 processors, Postgres 17 beside it, another builder's work on the same machine). `pnpm --filter @shakti/domain exec tsx tests/spike/customers-area-explain.ts` fills 50,000 made-up customers in four companies with one lead each (40 % open, 10 % to follow up later, one open lead in 80 with nobody), 15,000 calls that are set of which a tenth are late, 70,000 calls made, 10,000 orders, 2,000 projects and 2,000 open pairs, and adds the plans with `--plans`. While it runs, Farmer Pumps has a limit of 30 minutes for the first call, so that part of Needs attention is measured. Each figure is the middle and the longest of 20 runs in ms, for the whole read with its rows, not the statement alone.
+
+| Read | Executive, 4 companies | General Manager, 1 company | Team lead, 1 company | Team lead, 2 companies | Tele-caller |
+|---|---|---|---|---|---|
+| Leads, Needs attention (To call for a caller), 25 rows | 79 / 86 | 54 / 63 | 52 / 58 | 55 / 81 | 42 / 44 |
+| Leads, Nobody has them | 38 / 43 | 38 / 50 | 36 / 40 | 38 / 44 | not offered |
+| Leads, All open | 36 / 48 | 34 / 37 | 47 / 54 | 49 / 73 | 53 / 59 |
+| Leads, Follow up later | 35 / 36 | 36 / 48 | 41 / 45 | 41 / 48 | 40 / 43 |
+| Leads, Closed | 26 / 32 | 26 / 30 | 27 / 30 | 29 / 34 | 29 / 34 |
+| Leads, the dearest view with a village searched | 64 / 68 | 57 / 61 | 54 / 60 | 56 / 62 | 25 / 26 |
+| The counts of the leads' views | 50 / 75 | 26 / 29 | 20 / 23 | 22 / 26 | 8 / 12 |
+| The board of Farmer Pumps, 400 cards | 126 / 138 | 115 / 124 | 116 / 139 | 136 / 160 | 5 / 6 (no card) |
+| The counts of the board's kinds of work | 12 / 14 | 7 / 9 | 7 / 8 | 6 / 8 | 4 / 6 |
+| Customers with open work, 50 rows | 83 / 95 | 76 / 81 | 79 / 96 | 87 / 96 | 92 / 101 |
+| The same with a village searched | 107 / 112 | 93 / 98 | 92 / 94 | 92 / 102 | 27 / 34 |
+| Customers, All | 73 / 83 | 58 / 66 | 71 / 79 | 86 / 96 | 71 / 78 |
+| Customers, Dealers | 57 / 61 | 47 / 53 | 52 / 58 | 68 / 77 | 7 / 9 (none) |
+| The counts of the customers' views | 71 / 85 | 44 / 49 | 61 / 68 | 91 / 96 | 39 / 46 |
+
+- **Needs attention** starts from the open calls that are due (`tasks_open_calls_due_idx`), then the leads with nobody (`opportunities_entity_owner_idx`) and the first calls past their limit (`opportunities_open_created_idx` with `opportunities_pipeline_stage_idx`); its statement takes 39 ms for an Executive. The other views walk an index in their order and stop at the page, under 2 ms.
+- **With open work** starts from the front of what is open (`workFrontSql()`): of each kind the 120 things that wait longest, each through an index in its own order (`opportunities_open_created_idx`, `opportunities_live_updated_idx`, `tasks_open_calls_due_idx`, `sales_orders_open_waiting_idx`), then what presses most with the customers those name. Where that gives no page (one customer with very many things, or many things since the same moment) it takes 960 of each kind, and then everything, which was 160 ms of statement for an Executive over 25,400 open leads. A search or a filter that 2,000 customers or fewer meet starts from those customers. `customers-with-work-front.test.ts` holds it to the plain read of everything, row for row and page for page, over data drawn at random.
+- **The counts of the customers' views** stop at 1,000 and say "1,000+", as the closed leads do, so they no longer grow with the customers; the pairs are counted all.
+- **More rows** (200,000 leads, one customer in five with a second company; the middle and the longest of 12 runs, in ms): with open work 92 / 98 for an Executive, 82 / 90 for a team lead, 107 / 116 for a tele-caller; the counts 199 / 221, 42 / 45 and 79 / 89; the board 143 / 168, 118 / 126 and 89 / 97.
 
 ## Project screens at volume
 `/projects` orders its projects by what each waits for, so one statement reads the facts of every project in progress or on hold (`projectFactsQuery()`), and the rows, the tabs' counts and the lanes of By step come from it; only the page shown has its people and customers named. Measured on 24-12-2026 on a cloud development VM (4 processors) with `packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies (8,000 in progress, 500 on hold), 4,000 of them rooftops, each with a customer and a village of its own, with 30,000 steps, 23,000 visits, 8,700 checks, 25,700 papers, 7,500 asks, 1,000 papers waiting and 8,000 dispatches; the third run of each, under the policies. Measured again on the same day after the reads had gained the load, the closed steps' visits and each later step's ask, every figure stood within 10 % or 10 ms of these.

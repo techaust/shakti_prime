@@ -4,7 +4,7 @@ Your work is to keep stock right: what comes in, where it is kept, what goes out
 
 ## At the counter
 
-- As a Store Manager, add a customer who walks in on [Walk-in customer](/leads/walk-in). The name, mobile number and interest are enough.
+- As a Store Manager, add a customer who walks in with [New lead at the counter](/leads/walk-in). The name, the mobile number and what they want are enough.
 
 ## Stock
 

@@ -29,6 +29,7 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { asJustRead } from '../as-just-read';
 
 /**
  * What the suites of an erasure on customers joined or shared build and read back
@@ -50,8 +51,8 @@ export function run<T = { id: string }>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(who, async (context): Promise<unknown> =>
+    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   ) as Promise<T>;
 }
 

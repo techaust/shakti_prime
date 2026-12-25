@@ -5,6 +5,7 @@ import {
   ConsentChannelSchema,
   ConsentPurposeSchema,
   ConsentSourceSchema,
+  ContactRoleSchema,
   CustomerLanguageSchema,
   SiteTypeSchema,
 } from '../../crm/enums';
@@ -40,7 +41,7 @@ export const UpdateAccountInput = z
     type: AccountTypeSchema.optional(),
     gstin: EntityGstinSchema.nullable().optional(),
     billingStateCode: StateCode.nullable().optional(),
-    seen: AccountAsRead.strict().optional(),
+    seen: AccountAsRead.strict(),
   })
   .strict();
 export type UpdateAccountInput = z.infer<typeof UpdateAccountInput>;
@@ -78,10 +79,26 @@ export const UpdateContactInput = z
     /** The number that becomes the main one: an id of a number the contact keeps. */
     primaryPhoneId: IdSchema.optional(),
     removePhoneIds: z.array(IdSchema).max(10).optional(),
-    seen: ContactAsRead.strict().optional(),
+    seen: ContactAsRead.strict(),
   })
   .strict();
 export type UpdateContactInput = z.infer<typeof UpdateContactInput>;
+
+/**
+ * `crm.contact.add`: a second person of the customer, with their part in it, their number
+ * (normalised to E.164) and the language of their calls. `owner` is taken only where the customer
+ * has none: each customer has one owner, and the lists read their number.
+ */
+export const AddContactInput = z
+  .object({
+    ...Customer,
+    name: Name,
+    role: ContactRoleSchema,
+    phone: PhoneInputSchema,
+    preferredLanguage: CustomerLanguageSchema.default('hinglish'),
+  })
+  .strict();
+export type AddContactInput = z.infer<typeof AddContactInput>;
 
 /** The fields of a site a person edits, as `crm.site.upsert` names them. */
 export const SITE_EDIT_FIELDS = [

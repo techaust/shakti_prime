@@ -788,7 +788,7 @@ test.describe("the bar at a phone's foot", () => {
     test('ends every page above it, and keeps the keyboard in sight', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 640 });
       await page.goto('/leads');
-      await hydrated(page.getByRole('link', { name: 'Add lead' }));
+      await hydrated(page.getByRole('link', { name: 'New lead' }));
       const top = await page
         .locator('[data-action-bar]')
         .evaluate((bar) => bar.getBoundingClientRect().top);
@@ -1122,9 +1122,9 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     });
     await expect(frame.locator('[aria-current="page"]')).toHaveText('Leads');
     expect(await lined(frame)).toEqual(['Leads']);
-    expect(await lined(page.getByRole('navigation', { name: 'Pages of Leads' }))).toEqual([
-      'Leads',
-    ]);
+    const views = await lined(page.getByRole('navigation', { name: 'Views of the leads' }));
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatch(/^Needs attention/);
     if (isPhone()) return;
     await page.goto('/settings/companies');
     const settings = page.getByRole('main').getByRole('navigation', { name: 'Settings' });
@@ -1159,6 +1159,49 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     await page.goto('/design?view=form');
     await page.getByLabel('Closes at').last().scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+  });
+
+  test('two buttons of a page that do not fit side by side stand under one another', async ({
+    page,
+  }) => {
+    test.skip(isPhone(), 'It sets the widths of a phone itself.');
+    for (const { width, text, stacked } of [
+      { width: 1280, text: '100%', stacked: false },
+      { width: 400, text: '100%', stacked: false },
+      { width: 400, text: '200%', stacked: true },
+      { width: 320, text: '200%', stacked: true },
+    ]) {
+      const at = `${String(width)} px, text at ${text}`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/leads');
+      await page.addStyleTag({ content: `html { font-size: ${text} }` });
+      const bar = page.locator('[data-action-bar]');
+      const [first, main] = [
+        bar.getByRole('link', { name: 'At the counter' }),
+        bar.getByRole('link', { name: 'New lead' }),
+      ];
+      // Each holds its words and stands inside the window.
+      for (const button of [first, main]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        const cut = await button.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(cut, at).toBeLessThanOrEqual(0);
+      }
+      const [above, below] = [await boxOf(first), await boxOf(main)];
+      if (stacked) expect(below.y, at).toBeGreaterThanOrEqual(above.y + above.height);
+      else expect(below.y, at).toBeCloseTo(above.y, 0);
+      if (width === 1280) continue;
+      // The page ends above the bar, however high it is, and so does whatever the keyboard is on.
+      await expect
+        .poll(async () => {
+          await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          });
+          const last = page.getByRole('main').locator('li').last();
+          const [end, top] = [await boxOf(last), await boxOf(bar)];
+          return end.y + end.height <= top.y;
+        }, at)
+        .toBe(true);
+    }
   });
 
   test('nothing in the top bar is cut with text at twice its size', async ({ page }) => {
@@ -1216,21 +1259,24 @@ test.describe("a page's header", () => {
   test.describe('of the leads', () => {
     test.use(signedInAs('executive'));
 
-    test('holds the tabs of the entry and both ways to add a lead', async ({ page }) => {
+    test('holds the views of the page and both ways to add a lead', async ({ page }) => {
       await page.goto('/leads');
+      // The views of the leads stand where the pages of the entry would, and end with the one of
+      // them that is no list of leads.
+      const views = page.getByRole('navigation', { name: 'Views of the leads' });
+      await expect(views.locator('[aria-current="page"]')).toHaveText(/^Needs attention/);
+      await expect(views.getByRole('link').last()).toHaveText('Lead converters');
       const tabs = page.getByRole('navigation', { name: 'Pages of Leads' });
-      await expect(tabs.getByRole('link')).toHaveText(['Leads', 'Duplicates', 'Lead converters']);
-      await expect(tabs.getByRole('link', { name: 'Leads', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(page.getByRole('main').getByRole('link', { name: 'Add lead' })).toBeVisible();
-      await page.getByRole('main').getByRole('link', { name: 'Walk-in customer' }).click();
-      await expect(page.getByRole('heading', { name: 'Walk-in customer', level: 1 })).toBeVisible();
+      await expect(tabs).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('link', { name: 'New lead' })).toBeVisible();
+      await page.getByRole('main').getByRole('link', { name: 'At the counter' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'New lead at the counter', level: 1 }),
+      ).toBeVisible();
       // Below a screen of the entry there are no tabs.
       await expect(tabs).toHaveCount(0);
-      await page.goto('/duplicates');
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Duplicates');
+      await page.goto('/converters');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Lead converters');
     });
   });
 

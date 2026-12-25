@@ -30,7 +30,12 @@ export const createCustomerLoan = defineCommand({
   input: CreateCustomerLoanInput,
   output: CustomerLoanDto,
   auditFields: LOAN_AUDIT_FIELDS,
-  constraintReasons: { customer_loans_active_unique: 'loan_active_exists' },
+  constraintReasons: {
+    customer_loans_active_unique: 'loan_active_exists',
+    // The order went back to its own customer meanwhile, as the two were separated: the same press
+    // again finds it there.
+    customer_loans_order_fk: 'concurrent_change',
+  },
   // The lender's reference is the lender's own application or loan account number, which may
   // be twelve digits long.
   unmaskedFields: ['reference'],

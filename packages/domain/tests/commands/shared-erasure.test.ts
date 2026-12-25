@@ -24,6 +24,7 @@ import {
   withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { approveInboxItem } from '../../src/commands/agents/inbox';
 import { addNote, updateAccount, upsertSite } from '../../src/commands/crm/customer';
 import { scanNotices } from '../../src/commands/notifications/notify';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
@@ -37,6 +38,7 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import { loadCustomerHeader } from '../../src/queries/crm/customer-page';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
@@ -68,6 +70,7 @@ import {
   valuesOf,
   type Customer,
 } from './erasure-support';
+import type { Tx } from './retention-support';
 
 /**
  * One person erased from a customer others share (docs/runs/phase7/fu-erase-own.md): what the data
@@ -1514,9 +1517,9 @@ describe('what is the asker’s goes, or is told', () => {
           values (${request}, 1, ${project}, ${first.account}, 'survey', array['identity_proof'], current_date, ${exec.id})`;
         await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
                                                message_id, source_file_id, state, sender_is_customer, scan_clean,
-                                               masked_file_id, sensitive, classified_at, created_by)
+                                               masked_file_id, sensitive, classified_at, review_reason, created_by)
           values (${newId()}, 1, ${request}, ${project}, ${first.account}, ${shared.id}, ${newId()}, ${source},
-                  'masked', true, true, ${masked}, true, now(), ${exec.id})`;
+                  'masked', true, true, ${masked}, true, now(), 'identity_paper', ${exec.id})`;
       }),
     );
     const answer = await erase(contact(first.person), 'erase');
@@ -2188,9 +2191,14 @@ describe('the customer’s page while an order is waited for', () => {
     const so = await order(own.account, own.lead, own.site);
     if (joined) await join(stays.account, own.account);
     const on = joined ? stays.account : own.account;
-    const says = async (accountId: string) =>
-      (await asPrincipal(exec, (ctx) => loadAccount360(ctx, { accountId, entityId: ENTITY })))
-        .erasureWaits;
+    // What stands above every view of the page, and the customer as a dialog reads them whole.
+    const says = (accountId: string) =>
+      asPrincipal(exec, async (ctx) => {
+        const { erasureWaits } = await loadCustomerHeader(ctx, { accountId, entityId: ENTITY });
+        const whole = await loadAccount360(ctx, { accountId, entityId: ENTITY });
+        expect(whole.erasureWaits).toBe(erasureWaits);
+        return erasureWaits;
+      });
     expect(await says(on)).toBe(false);
     const answer = await erase(contact(own.person), 'keep');
     expect(await says(on)).toBe(true);
@@ -2543,6 +2551,184 @@ describe('an order dispatched at the same moment', () => {
     expect(erasure.kept).toContainEqual({ record: 'customer', count: 1, reason: 'tax_records' });
     expect(erasure.waiting).toEqual([]);
   });
+});
+
+/**
+ * `work` run while the row `hold` takes is held elsewhere; `meanwhile` is done, on a third
+ * connection or by the holder, once `work` waits for it.
+ */
+async function whileHeld<T>(
+  hold: (tx: Tx) => Promise<unknown>,
+  work: () => Promise<T>,
+  meanwhile: () => Promise<unknown> = () => Promise.resolve(),
+): Promise<T> {
+  const running: Promise<PromiseSettledResult<T>[]>[] = [];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await hold(tx);
+      running.push(Promise.allSettled([work()]));
+      for (let tries = 0; ; tries += 1) {
+        const [row] = await tx<{ waits: boolean }[]>`
+          select exists (select 1 from pg_stat_activity a
+                          where pg_backend_pid() = any (pg_blocking_pids(a.pid))) as waits`;
+        if (row?.waits === true) break;
+        if (tries === 200) throw new Error('nothing waited for the row');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await meanwhile();
+    }),
+  );
+  const [end] = (await Promise.all(running)).flat();
+  if (end?.status !== 'fulfilled') throw end?.reason;
+  return end.value;
+}
+
+describe('a chat while its person is being erased', () => {
+  const holdOrder = (id: string) => (tx: Tx) =>
+    tx`select id from sales_orders where id = ${id} for update`;
+  /** A chat nobody tied to a customer, on this person's number. */
+  const unmatched = (who: Someone, words: string) =>
+    asMigrator(async (m) => {
+      const [id, media] = [newId(), await file('whatsapp_media', `${words}.jpg`)];
+      await m.begin(async (tx) => {
+        await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, last_inbound_at, created_by)
+          values (${id}, 1, ${channel}, ${who.phone.slice(1)}, now(), ${exec.id})`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+                                                body_masked, file_id)
+          values (${newId()}, 1, ${id}, 'inbound', 'media', ${`wamid.shared.${id}`}, ${words}, ${media})`;
+      });
+      return id;
+    });
+  const threadOf = async (id: string) =>
+    (
+      await asMigrator(
+        (m) => m<
+          { wa_id: string | null; account_id: string | null; words: string | null }[]
+        >`select t.wa_id, t.account_id, m.body_masked as words from whatsapp_threads t
+            join whatsapp_messages m on m.thread_id = t.id where t.id = ${id}`,
+      )
+    )[0];
+
+  it('goes as it was written down, though its number is entered for somebody else that moment', async () => {
+    const own = await customer({ gstin: false });
+    const words = `Said ${testTag(10)}`;
+    const id = await unmatched(await someone(own), words);
+    const so = await order(own.account, own.lead, own.site);
+    const requestId = await inHand('erasure', contact(own.person));
+    const { erasure } = await whileHeld(
+      holdOrder(so.id),
+      () => eraseNow(requestId),
+      () => customer({ phone: own.phone }),
+    );
+    expect(await threadOf(id)).toMatchObject({ wa_id: null, words: null });
+    expect(erasure.erased).toMatchObject({ chats: 1 });
+    expect(await placesOf([words])).toEqual([]);
+  });
+
+  it('that is there only since is told as kept, when its number is somebody else’s too', async () => {
+    const own = await customer({ gstin: false });
+    const words = `Said ${testTag(10)}`;
+    const so = await order(own.account, own.lead, own.site);
+    const requestId = await inHand('erasure', contact(own.person));
+    let id = '';
+    const { erasure } = await whileHeld(
+      holdOrder(so.id),
+      () => eraseNow(requestId),
+      async () => {
+        await customer({ phone: own.phone });
+        id = await unmatched(await someone(own), words);
+      },
+    );
+    expect(await threadOf(id)).toMatchObject({ wa_id: own.phone.slice(1), words });
+    expect(erasure.kept).toContainEqual({ record: 'chats', count: 1, reason: 'may_be_others' });
+  });
+
+  it('that staff tie to somebody else that moment is theirs, whole, and told as kept', async () => {
+    const own = await customer({ gstin: false });
+    const words = `Said ${testTag(10)}`;
+    const id = await unmatched(await someone(own), words);
+    const other = await customer({ phone: own.phone });
+    const theirs = await someone(other);
+    const requestId = await inHand('erasure', contact(own.person));
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
+    const { erasure } = await whileHeld(
+      (
+        tx,
+      ) => tx`update whatsapp_threads set account_id = ${other.account}, contact_phone_id = ${theirs.phoneId}
+                  where id = ${id}`,
+      () => eraseNow(requestId),
+    );
+    expect(await threadOf(id)).toMatchObject({
+      wa_id: own.phone.slice(1),
+      account_id: other.account,
+      words,
+    });
+    expect(erasure.erased.chats ?? 0).toBe(0);
+    expect(erasure.kept).toContainEqual({ record: 'chats', count: 1, reason: 'may_be_others' });
+  });
+
+  it.each(['the erasure', 'the approval'] as const)(
+    'and the reply drafted in it is approved: no deadlock, and nothing goes out, %s asking first',
+    async (first) => {
+      const own = await customer({ gstin: false });
+      const stays = await addPerson(own.account);
+      const words = `Said ${testTag(10)}`;
+      const talk = await chat(own.account, await someone(own), words, own.lead);
+      expect(stays.person).not.toBe('');
+      const draft = await asMigrator(async (m) => {
+        const [id, agentRun, item] = [newId(), newId(), newId()];
+        await m.begin(async (tx) => {
+          await tx`update whatsapp_threads set window_open_until = now() + interval '1 day' where id = ${talk.id}`;
+          await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+            values (${agentRun}, 1, 'agent:concierge', ${exec.id}, 'shared fixture', 'messaging.reply.send', 'proposed', 'shared')`;
+          await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, edited, created_by)
+            values (${id}, 1, ${agentRun}, 'agent:concierge', 'messaging.reply.send',
+                    ${tx.json({ entityId: 1, threadId: talk.id, accountId: own.account, body: `Dear ${words}` })},
+                    'needs_approval', 'proposed', false, ${exec.id})`;
+          await tx`insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, state, agent_action_id, created_by)
+            values (${item}, 1, 'agent_suggestion', ${exec.id}, 'account', ${own.account}, 'open', ${id}, ${exec.id})`;
+        });
+        return item;
+      });
+      const requestId = await inHand('erasure', contact(own.person));
+      for (const item of await itemsOf(requestId)) {
+        await choose(requestId, item, item.kind === 'chat' ? 'erase' : 'keep');
+      }
+      const seen = await seenNow(requestId);
+      const erasing = () => eraseSeen(requestId, seen);
+      const approving = () =>
+        run(exec, approveInboxItem, { entityId: 1, itemId: draft }).then(
+          () => 'approved',
+          (e: unknown) => (e as { details?: { reason?: string } }).details?.reason ?? String(e),
+        );
+      const waiting: Promise<unknown>[] = [];
+      const [one, two] = first === 'the erasure' ? [erasing, approving] : [approving, erasing];
+      await whileHeld(
+        (tx) => tx`select id from whatsapp_threads where id = ${talk.id} for update`,
+        () => {
+          const running: Promise<unknown> = one();
+          waiting.push(running);
+          return running.catch(() => undefined);
+        },
+        async () => {
+          waiting.push(two());
+          // Long enough for the second to reach what it waits for.
+          await new Promise((r) => setTimeout(r, 400));
+        },
+      );
+      const [erased, approved] =
+        first === 'the erasure'
+          ? await Promise.all(waiting)
+          : (await Promise.all(waiting)).reverse();
+      expect(erased).toMatchObject({ erasure: { erased: { chats: 1 } } });
+      // Refused since the suggestion is closed, and not because Postgres ended a deadlock.
+      expect(approved).toBe(
+        first === 'the erasure' ? 'inbox_item_transition_not_allowed' : 'approved',
+      );
+      expect(await placesOf([words])).toEqual([]);
+      expect(await threadOf(talk.id)).toMatchObject({ wa_id: null, words: null });
+    },
+  );
 });
 
 describe('a note chosen to be erased that holds a telephone number', () => {

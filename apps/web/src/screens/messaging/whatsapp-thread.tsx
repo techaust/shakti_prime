@@ -226,6 +226,8 @@ export const WhatsAppThread = forwardRef<
     );
   }
   const { thread } = view;
+  // The customer's records went and the number with them: nothing here is theirs to have stopped.
+  const erased = thread.number === null;
   // The page's newest messages first, then the earlier pages; shown oldest first.
   const messages = [...view.messages, ...earlier].reverse();
   // Ids stand in the order of the messages, so the later of the two is the greater one.
@@ -283,7 +285,7 @@ export const WhatsAppThread = forwardRef<
               .filter((part) => part !== undefined)
               .join(', ')}
           </p>
-          {thread.optedOut ? (
+          {thread.optedOut && !erased ? (
             <span>
               <StatusBadge tone="danger">{t('optedOut')}</StatusBadge>
             </span>
@@ -338,6 +340,7 @@ export const WhatsAppThread = forwardRef<
               message={message}
               entityId={entityId}
               offersHeld={view.offersHeld}
+              erased={erased}
               day={index === 0 ? day : undefined}
             />
           )),
@@ -349,7 +352,7 @@ export const WhatsAppThread = forwardRef<
         entityId={entityId}
         threadId={thread.id}
       />
-      {thread.optedOut ? (
+      {erased ? null : thread.optedOut ? (
         <p className="text-text-muted">{t('optedOutNote')}</p>
       ) : !view.canSend ? (
         <p className="text-text-muted">{t('readOnly')}</p>
@@ -516,12 +519,15 @@ function MessageItem({
   message,
   entityId,
   offersHeld,
+  erased,
   day,
 }: {
   message: WhatsAppMessageDto;
   entityId: number;
   /** The company's offers wait: WhatsApp rates its number Low. */
   offersHeld: boolean;
+  /** The chat lost its number when the customer's records went, and its words with them. */
+  erased: boolean;
   /** It is the first of its day, which stands above it. */
   day: string | undefined;
 }) {
@@ -556,9 +562,11 @@ function MessageItem({
             {t('templateValues', { values: message.templateParams.join(', ') })}
           </p>
         )}
-        {message.body === null ? null : (
+        {message.body !== null ? (
           <p className="break-words whitespace-pre-wrap">{message.body}</p>
-        )}
+        ) : erased && (message.kind === 'text' || message.kind === 'button') ? (
+          <p className="text-text-muted">{t('wordsErased')}</p>
+        ) : null}
         {message.kind === 'media' ? (
           message.mediaSummary?.verdict === 'not_kept' ? (
             <p>{t('videoNotKept')}</p>
@@ -566,6 +574,8 @@ function MessageItem({
             <RemovedFile summary={message.mediaSummary} />
           ) : message.fileId === null ? (
             <p className="text-text-muted">{t('mediaNotKept')}</p>
+          ) : erased ? (
+            <p className="text-text-muted">{t('fileErased')}</p>
           ) : (
             <CustomerFile entityId={entityId} message={message} />
           )

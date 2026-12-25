@@ -10,6 +10,7 @@ import {
   showCompany,
 } from './support/fixtures';
 import { SNAPSHOT_COMPANY, SNAPSHOT_IMPORT_FILE } from './support/users';
+import { openMore } from './support/new-lead';
 
 /** A mobile number no earlier run used, so each run's file differs and is taken again. */
 const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
@@ -261,7 +262,8 @@ test.describe('as an Executive', () => {
     await expectNoAxeViolations(page);
 
     await page.goto('/leads/new');
-    const pin = page.getByLabel('PIN code');
+    await openMore(page);
+    const pin = await hydrated(page.getByLabel('PIN code'));
     await pin.fill('999001');
     await expect(page.getByText('Tehsil Sotikul, district Balvanti.')).toBeVisible();
     // Its post offices are offered for the village, by the place each names.

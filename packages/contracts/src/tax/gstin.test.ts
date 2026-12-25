@@ -28,9 +28,10 @@ describe('the check character of a GSTIN', () => {
   });
 
   it('is asked of a company, a customer, a vendor and a row of a vendor list alike', () => {
+    const seen = { name: 'Balaji Farm', type: 'farm', gstin: null, billingStateCode: null };
     const taken = (gstin: string) => [
       EntityGstinSchema.safeParse(gstin),
-      UpdateAccountInput.safeParse({ entityId: 1, accountId: id, gstin }),
+      UpdateAccountInput.safeParse({ entityId: 1, accountId: id, gstin, seen }),
       VendorImportRowInput.safeParse({ vendor: { name: 'Balaji Pipes', gstin, address: {} } }),
     ];
     for (const gstin of RIGHT) {

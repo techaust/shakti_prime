@@ -827,6 +827,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A company's package label files past their 30 days, which the hourly files sweep deletes,
       // the worker's only.
       'app.package_labels_due(text,timestamp with time zone,integer)',
+      // Whether a pair of customers can be joined only with a company outside the request, for the
+      // pair's page.
+      'app.pair_needs_other_company(uuid,uuid)',
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
@@ -837,12 +840,15 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Whom a staff list has back, for People and the question about who left.
       'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
+      // Whether a number is on the do-not-disturb list by any record that holds it, for the lists.
+      'app.phone_on_dnd(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
       // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_copy_chats(smallint,uuid)',
       'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
@@ -900,6 +906,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.scheduled_jobs()',
       // Why nobody reviewed a sizing outside its limits, for the lead's readers.
       'app.sizing_review_gap(uuid)',
+      // And the chats matched to no customer, which the same dry run counts.
+      'app.stale_chats(smallint,integer,integer)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',

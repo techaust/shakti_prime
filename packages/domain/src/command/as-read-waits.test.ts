@@ -9,20 +9,13 @@ import { commands } from './registry';
  * that also runs with nothing read) and takes the line out. The list is empty when all have.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-customers': {
-    'crm.account.update': 'A customer: Edit',
-    'crm.contact.update': "A customer's person: Edit",
-    'crm.site.upsert': "A customer's site: Edit",
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
 };
 
 /** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
-const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
-  'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
-};
+const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {};
 
 type Shape = Readonly<Record<string, z.ZodType | undefined>>;
 

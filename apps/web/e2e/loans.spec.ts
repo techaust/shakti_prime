@@ -85,9 +85,9 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'order-loan-paid-out', { element: loan });
 
-    // Account 360 lists the loan with its order.
+    // The customer's Quotes and orders list the loan with its order.
     await page.goto(
-      `/customers/${seed.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
+      `/customers/${seed.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&view=orders`,
     );
     const loans = section(page, 'Loans');
     await expect(loans.getByText('Paid out', { exact: true }).first()).toBeVisible();

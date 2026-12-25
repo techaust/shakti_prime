@@ -137,6 +137,7 @@ async function sizedLead(): Promise<{ leadId: string; sizingId: string }> {
     entityId: E,
     accountId: lead.account.id,
     tierId: ids.tier,
+    seen: { tierId: null },
   });
   const sizing = await run<{ id: string }>(lc, recordSizing, {
     entityId: E,

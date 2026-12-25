@@ -249,7 +249,7 @@ describe('the contract values a page downloads (contract-values.ts)', () => {
     expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
     expect(areasOf('my-work/claims/new')).toEqual(['expenses']);
     expect(areasOf('admin/privacy')).toEqual(['privacy']);
-    expect(areasOf('leads')).toEqual(['lead-settings', 'lists']);
+    expect(areasOf('leads')).toEqual(['customers']);
     const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));
     expect(most).toBeGreaterThan(1);
     expect(most).toBeLessThan(10);

@@ -3,9 +3,36 @@
 import type { Account360Dto, TagDto } from '@shakti/contracts';
 import type { Route } from 'next';
 
-/** Account 360 of a customer as one company deals with them. */
-export function customerHref(accountId: string, entityId: number): Route {
-  return `/customers/${accountId}?company=${String(entityId)}` as Route;
+/** The views of a customer's page, in the order they stand; the address names the open one. */
+export const CUSTOMER_PAGE_VIEWS = ['open', 'orders', 'papers', 'people', 'history'] as const;
+export type CustomerPageView = (typeof CUSTOMER_PAGE_VIEWS)[number];
+
+/** A customer's page as one company deals with them, at one of its views when it is given. */
+export function customerHref(accountId: string, entityId: number, view?: CustomerPageView): Route {
+  const at = view === undefined || view === 'open' ? '' : `&view=${view}`;
+  return `/customers/${accountId}?company=${String(entityId)}${at}` as Route;
+}
+
+/** The view of a customer's page an address asks for; Open now without one it knows. */
+export function customerPageView(value: string | string[] | undefined): CustomerPageView {
+  return CUSTOMER_PAGE_VIEWS.find((view) => view === value) ?? 'open';
+}
+
+/** A place on the map: by its point where it was taken, else by its village and PIN. */
+export function mapHref(site: {
+  lat: number | null;
+  lng: number | null;
+  village: string | null;
+  district: string | null;
+  pin: string | null;
+}): string | undefined {
+  const query =
+    site.lat !== null && site.lng !== null
+      ? `${String(site.lat)},${String(site.lng)}`
+      : [site.village, site.district, site.pin].filter((part) => part !== null).join(', ');
+  return query === ''
+    ? undefined
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 /** The company an Account 360 address asks for, when it names a whole number. */

@@ -19,10 +19,10 @@ import { systemWorkersPrincipal } from './events/system-principal';
 import { LEAD_ANONYMISE_PATH, publishWorkerRun, qstashConfig } from './qstash';
 
 /**
- * How long one run keeps starting batches. A batch looks at 250 leads; when all are due and each
- * has two customers joined into its own, it takes about seven seconds, and up to sixteen in a
- * database with some 20,000 live joins (docs/runs/phase7/fu-joined-retention.md): inside the twenty
- * seconds left to the route's `maxDuration` of 60 for the batch started last and the hand-over.
+ * How long one run keeps starting batches. A batch looks at 75 leads; when all are due and each has
+ * two customers joined into its own, all with long chats and many suggestions of the assistants, it
+ * takes about ten seconds (docs/runs/phase7/fu-erase-assistants.md): inside the twenty seconds left
+ * to the route's `maxDuration` of 60 for the batch started last and the hand-over.
  */
 export const LEAD_ANONYMISE_RUN_BUDGET_MS = 40_000;
 
@@ -77,6 +77,8 @@ export async function runLeadAnonymise(
     joinedCustomers: 0,
     kept: 0,
     failedCustomers: 0,
+    chats: 0,
+    failedChats: 0,
   };
   let after: LeadRetentionCursor | null = body.after ?? null;
   for (let entityId = body.entityId ?? 1; ; entityId += 1) {
@@ -117,6 +119,7 @@ export async function runLeadAnonymise(
           { name: 'countStaleLeads' },
         );
         result.anonymised += batch.stale;
+        result.chats += batch.chats;
         result.examined += batch.examined;
         after = batch.next;
       } else {
@@ -137,6 +140,15 @@ export async function runLeadAnonymise(
             requestId,
             entityId,
             failedCustomers: batch.failedCustomers,
+          });
+        }
+        result.chats += batch.chats;
+        if (batch.failedChats > 0) {
+          result.failedChats += batch.failedChats;
+          logger.log('error', 'crm.anonymise_chats_failed', {
+            requestId,
+            entityId,
+            failedChats: batch.failedChats,
           });
         }
         after = batch.next;

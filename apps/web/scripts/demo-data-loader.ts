@@ -841,7 +841,8 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
     const tierId = tiers.find((t) => t.code === customer.tier)?.id;
     if (tierId !== undefined && view.account.tierId !== tierId) {
-      await r.run(setAccountTier, { entityId: home, accountId, tierId }, [home]);
+      const seen = { tierId: view.account.tierId };
+      await r.run(setAccountTier, { entityId: home, accountId, tierId, seen }, [home]);
     }
   }
 

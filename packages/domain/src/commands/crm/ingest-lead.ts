@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { pickCaller, type CallerCandidate } from '../../crm/handover';
+import { holdCustomer } from '../../crm/hold-customer';
 import { emitLeadCreated } from '../../crm/lead-events';
 import { loadScoreRules, scoreChanged, writeRefreshedScores } from '../../crm/lead-scoring';
 import { scoreLead } from '../../crm/score';
@@ -25,6 +26,7 @@ import { opportunityMachine } from '../../state-machines/machines/opportunity';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
+import { providerIdDigest } from '../../privacy/provider-id';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -207,6 +209,25 @@ async function chooseOwner(
 }
 
 /**
+ * The customer the number belongs to, held until the lead is written (`holdCustomer`). A join or a
+ * separation that ran meanwhile gave the number to another customer, so it is looked up again behind
+ * the hold until the one found is the one held: the lead stands with whoever has the number now, never
+ * on a customer that was joined away.
+ */
+async function customerHeld(
+  ctx: CommandContext,
+  find: () => Promise<CustomerRow | undefined>,
+): Promise<CustomerRow | undefined> {
+  let held: string | undefined;
+  for (;;) {
+    const found = await find();
+    if (found === undefined || found.account_id === held) return found;
+    await holdCustomer(ctx, found.account_id);
+    held = found.account_id;
+  }
+}
+
+/**
  * Scores a new lead with its company's rules (CRM-06), as a lead typed in is scored, through the
  * platform's scoring definer (`app.write_lead_scores()`, `crm.score.refresh`): the platform cannot
  * write a lead's columns itself. Answers the score, or undefined when no rule changes the base.
@@ -305,7 +326,11 @@ export const ingestLead = defineCommand({
     sourceId: input.sourceId,
     siteId: input.siteId,
     pipelineKey: input.pipelineKey,
-    externalId: input.externalId,
+    // WhatsApp's id holds the person's number.
+    externalId:
+      input.channel === 'whatsapp' && input.externalId !== undefined
+        ? providerIdDigest(input.externalId)
+        : input.externalId,
     attribution: input.attribution,
     consent: input.consent,
     qualification: input.qualification,
@@ -336,12 +361,15 @@ export const ingestLead = defineCommand({
     // and then finds this one's customer.
     await lockNewNumber(ctx.tx, phone, input.entityId);
     const since = new Date(ctx.now.getTime() - REPEAT_ENQUIRY_DAYS * DAY_MS).toISOString();
-    const [customer] = (await ctx.tx.execute(
-      sql`select account_id, contact_id, contact_phone_id, holder_id, holder_works, lead_id,
-                 lead_owner_id, lead_state, language
-            from app.ingest_customer(${input.entityId}::smallint, ${phone}::text,
-                                     ${pipeline.segment}::text, ${since}::timestamptz)`,
-    )) as unknown as CustomerRow[];
+    const customer = await customerHeld(ctx, async () => {
+      const [found] = (await ctx.tx.execute(
+        sql`select account_id, contact_id, contact_phone_id, holder_id, holder_works, lead_id,
+                   lead_owner_id, lead_state, language
+              from app.ingest_customer(${input.entityId}::smallint, ${phone}::text,
+                                       ${pipeline.segment}::text, ${since}::timestamptz)`,
+      )) as unknown as CustomerRow[];
+      return found;
+    });
 
     const language =
       customer?.language != null
@@ -390,6 +418,18 @@ export const ingestLead = defineCommand({
             from app.ingest_lead_write(${input.entityId}::smallint, ${JSON.stringify(args)}::jsonb)`,
     )) as unknown as WriteRow[];
     if (row === undefined) throw new DomainError('internal', 'the ingest write answered no row');
+    // A WhatsApp message whose person was erased since it came makes nobody anew. Read after the
+    // write, so the chat is held last, as an erasure holds it after the customer and the lead.
+    if (input.channel === 'whatsapp' && input.externalId !== undefined) {
+      const [chat] = (await ctx.tx.execute(
+        sql`select app.whatsapp_message_erased(${input.externalId}) as erased`,
+      )) as unknown as { erased: boolean }[];
+      if (chat?.erased === true) {
+        throw new DomainError('conflict', 'the message’s person was erased', {
+          reason: 'whatsapp_person_erased',
+        });
+      }
+    }
 
     const existingAccount = customer !== undefined;
     const score =

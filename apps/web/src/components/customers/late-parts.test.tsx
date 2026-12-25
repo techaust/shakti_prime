@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import type { Account360Dto, AccountDuplicatesDto } from '@shakti/contracts';
+import { CustomerHeaderDto } from '@shakti/contracts';
+import { Dialog, DialogContent, DialogTitle } from '@shakti/ui';
 import type * as Kit from '@shakti/ui';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { button, click, mount, settled, unmount } from '../../testing/mount';
 import { leadFixture } from '../leads/lead-fixture';
 
 // What comes later on a customer's page (docs/runs/phase7/vs-leads.md, "Room on Calling"): the
-// dialogs and the parts of a lead that a press opens, and the parts that stand on the page from the
-// start, while their code is on its way and with no signal.
+// dialogs that a press opens, and the chats under the history, while their code is on its way and
+// with no signal.
 
 const { signal, said } = vi.hoisted(() => ({
   /** How the code of a part arrives: at once, when the test says so, or never. */
@@ -31,33 +33,21 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('../../actions/crm', () => ({
-  addNote: vi.fn(),
-  archiveTag: vi.fn(),
-  cancelTask: vi.fn(),
-  completeTask: vi.fn(),
-  createTag: vi.fn(),
-  createTask: vi.fn(),
   listTimeline: vi.fn(),
-  loadAccount360: vi.fn(),
-  recordConsent: vi.fn(),
-  rescheduleTask: vi.fn(),
-  tagLead: vi.fn(),
-  untagLead: vi.fn(),
-  updateAccount: vi.fn(),
-  updateContact: vi.fn(),
-  upsertSite: vi.fn(),
-  withdrawConsent: vi.fn(),
+  loadAccount360: () => Promise.resolve({ ok: true, data: { sites: [] } }),
 }));
-vi.mock('../../actions/files', () => ({ openFile: vi.fn() }));
-vi.mock('../../actions/quotes', () => ({ listTierOptions: vi.fn(), setCustomerTier: vi.fn() }));
-vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => 'the sizes' }));
-vi.mock('../leads/qualification-card', () => ({ QualificationCard: () => 'the details' }));
+vi.mock('../../actions/quotes', () => ({}));
 vi.mock('../inventory/raise-claim-dialog', () => ({
-  RaiseClaimDialog: () => <div role="dialog">a claim</div>,
-}));
-vi.mock('../documents/customer-documents', () => ({ CustomerDocuments: () => null }));
-vi.mock('../duplicates/account-duplicates', () => ({
-  AccountDuplicates: () => 'the possible duplicates',
+  RaiseClaimDialog: ({
+    onClose,
+    returnFocusTo,
+  }: Pick<ComponentProps<typeof Kit.DialogContent>, 'returnFocusTo'> & { onClose: () => void }) => (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent closeLabel={en.common.close} returnFocusTo={returnFocusTo}>
+        <DialogTitle>a claim</DialogTitle>
+      </DialogContent>
+    </Dialog>
+  ),
 }));
 vi.mock('../../screens/messaging/whatsapp-chats', () => ({
   // The page reads the name once its code has come.
@@ -67,59 +57,48 @@ vi.mock('../../screens/messaging/whatsapp-chats', () => ({
   },
 }));
 
-const { AccountScreen } = await import('./account-screen');
+const { CustomerScreen } = await import('./customer-screen');
+const { HistoryView } = await import('./history-view');
 
-const words = en.customers;
-const LEAD = leadFixture().opportunityId;
-const view = {
-  account: {
-    id: leadFixture().accountId,
-    name: 'A dealer',
-    type: 'dealer',
-    gstin: null,
-    billingStateCode: null,
-    tierId: null,
-    tierName: null,
-  },
+const CLAIM = en.customerPage.actions.claim;
+const { accountId } = leadFixture();
+/** A customer of the reader who can only start a warranty claim, so that is the page's button. */
+const header = CustomerHeaderDto.parse({
+  accountId,
   entityId: 1,
   otherEntityIds: [],
-  ownerId: null,
-  ownerName: null,
-  canEdit: true,
-  readsLeads: true,
-  canWorkLeads: true,
-  quotes: [],
-  orders: [],
-  ordersWithoutPrices: null,
-  contacts: [],
-  sites: [],
-  consents: [],
-  leads: [
-    {
-      id: LEAD,
-      pipelineName: 'Farmer pumps',
-      stageName: 'Qualified',
-      state: 'open',
-      ownerId: null,
-      ownerName: null,
-      updatedAt: '2030-03-05T10:00:00.000Z',
-      tags: [],
-      unreviewedSizings: [],
-    },
-  ],
-  tasks: [],
-  tags: [],
-  timeline: { items: [], nextCursor: null },
-} as unknown as Account360Dto;
+  name: 'Ramesh Choudhary',
+  type: 'farm',
+  village: null,
+  owner: null,
+  open: null,
+  openCount: 0,
+  callBlock: null,
+  callLeadId: null,
+  erasureWaits: false,
+  canEdit: false,
+  canWorkLeads: false,
+  canSetTier: false,
+  canChangeDealer: false,
+  canManageTags: false,
+  canArchiveGroupTags: false,
+  readsLeads: false,
+  canQuote: false,
+  canOrder: false,
+});
 
 const show = () =>
   mount(
-    <AccountScreen
-      initial={view}
+    <CustomerScreen
+      header={header}
+      view="history"
       companies={{ 1: 'A company' }}
-      canRaiseClaim
-      duplicates={{ candidates: [{}], merges: [] } as unknown as AccountDuplicatesDto}
-    />,
+      showCompany={false}
+      rights={{ papers: false, claim: true, newLead: false }}
+      proofLimit={undefined}
+    >
+      <HistoryView initial={{ items: [], nextCursor: null }} input={{ entityId: 1, accountId }} />
+    </CustomerScreen>,
   );
 
 /** Code that comes when the test says so. */
@@ -153,7 +132,6 @@ const dialog = (title: string) =>
     expect(dialogs()).toHaveLength(1);
     expect(dialogs()[0]?.textContent).toContain(title);
   });
-const waits = (name: string) => button(name).getAttribute('aria-busy') === 'true';
 
 beforeEach(() => {
   signal.press = Promise.resolve();
@@ -166,117 +144,54 @@ afterEach(async () => {
 });
 
 describe('a dialog of the customer’s page', () => {
-  it('opens once it has come, with its button waiting and the keyboard there meanwhile', async () => {
+  it('opens once it has come, with the keyboard at its button meanwhile and after', async () => {
     const { code, come } = held();
     signal.press = code;
     await show();
-    await click(button(words.tasks.add));
+    await click(button(CLAIM));
     await settled();
-    expect(waits(words.tasks.add)).toBe(true);
-    expect(document.activeElement).toBe(button(words.tasks.add));
+    expect(document.activeElement).toBe(button(CLAIM));
     expect(dialogs()).toHaveLength(0);
     come();
-    await dialog(words.dialogs.taskTitle);
-    expect(waits(words.tasks.add)).toBe(false);
+    await dialog('a claim');
+    const cross = document.querySelector<HTMLElement>(`[aria-label="${en.common.close}"]`);
+    if (cross === null) throw new Error('no cross on the dialog');
+    await click(cross);
+    await until(() => {
+      expect(dialogs()).toHaveLength(0);
+      expect(document.activeElement).toBe(button(CLAIM));
+    });
   });
 
   it('says so with no signal, and comes with the next press', async () => {
     const { code, fail } = held();
     signal.press = code;
     await show();
-    await click(button(words.timeline.addNote));
+    await click(button(CLAIM));
     fail();
     await settled();
     expect(said.error).toHaveBeenCalledExactlyOnceWith(en.common.openFailed);
     expect(dialogs()).toHaveLength(0);
-    expect(waits(words.timeline.addNote)).toBe(false);
     signal.press = Promise.resolve();
-    await click(button(words.timeline.addNote));
-    await dialog(words.dialogs.noteTitle);
-  });
-
-  it('gives the keyboard back to its button once it is closed', async () => {
-    await show();
-    await click(button(words.timeline.addNote));
-    await dialog(words.dialogs.noteTitle);
-    const cross = document.querySelector<HTMLElement>(`[aria-label="${en.common.close}"]`);
-    if (cross === null) throw new Error('no cross on the dialog');
-    await click(cross);
-    await until(() => {
-      expect(dialogs()).toHaveLength(0);
-      expect(document.activeElement).toBe(button(words.timeline.addNote));
-    });
-  });
-
-  it('is the one pressed last, and only that one', async () => {
-    const { code, come } = held();
-    signal.press = code;
-    await show();
-    await click(button(words.tasks.add));
-    await click(button(words.timeline.addNote));
-    come();
-    await dialog(words.dialogs.noteTitle);
-  });
-});
-
-describe('the parts of a lead', () => {
-  it('unfold as they come, both that were asked for, wherever the person is by then', async () => {
-    const { code, come } = held();
-    signal.press = code;
-    await show();
-    await click(button(words.leads.sizeLead));
-    await click(button(en.qualification.show));
-    expect(text()).not.toContain('the sizes');
-    come();
-    await until(() => {
-      expect(text()).toContain('the sizes');
-      expect(text()).toContain('the details');
-    });
-    expect(button(words.leads.hideSizing).getAttribute('aria-expanded')).toBe('true');
-    await click(button(words.leads.hideSizing));
-    expect(text()).not.toContain('the sizes');
-  });
-
-  it('say so with no signal, and unfold with the next press', async () => {
-    const { code, fail } = held();
-    signal.press = code;
-    await show();
-    await click(button(words.leads.sizeLead));
-    fail();
-    await settled();
-    expect(said.error).toHaveBeenCalledExactlyOnceWith(en.common.openFailed);
-    signal.press = Promise.resolve();
-    await click(button(words.leads.sizeLead));
-    await until(() => {
-      expect(text()).toContain('the sizes');
-    });
-  });
-});
-
-describe('raising a warranty claim', () => {
-  it('waits for its dialog, says so with no signal, and comes with the next press', async () => {
-    const { code, fail } = held();
-    signal.press = code;
-    await show();
-    await click(button(en.warranty.raise));
-    expect(waits(en.warranty.raise)).toBe(true);
-    fail();
-    await settled();
-    expect(said.error).toHaveBeenCalledExactlyOnceWith(en.common.openFailed);
-    signal.press = Promise.resolve();
-    await click(button(en.warranty.raise));
+    await click(button(CLAIM));
     await dialog('a claim');
   });
 });
 
-describe('a part that stands on the page from the start', () => {
-  it('says so when it cannot come, beside the rest of the page, and comes with Try again', async () => {
+describe('the chats under the history', () => {
+  it('stand there for whoever reads no lead: the part itself says what they see', async () => {
+    await show();
+    await until(() => {
+      expect(text()).toContain('the chats');
+    });
+  });
+
+  it('say so when they cannot come, beside the rest of the page, and come with Try again', async () => {
     signal.chatsLost = true;
     await show();
     await settled();
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(en.common.openFailed);
-    expect(text()).toContain('the possible duplicates');
-    expect(text()).toContain('A dealer');
+    expect(text()).toContain(header.name);
     signal.chatsLost = false;
     await click(button(en.signal.retry));
     await settled();

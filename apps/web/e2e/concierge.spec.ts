@@ -19,6 +19,7 @@ import { JOURNEY_SERVER_ENV } from './setup/server-env';
 import { openRecord } from './support/assistants';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS, WHATSAPP } from './support/users';
 import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
+import { openView } from './support/customers';
 
 // The WhatsApp Concierge (docs/03-roadmap-appendix/phase2.md §7.2, PRD AI-05 and AI-06). The seed
 // gives the tele-caller, per project, three customers in company 1 whose chats the assistant
@@ -102,7 +103,13 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await profile.goto(
       (await item.getByRole('link', { name: 'Open customer' }).getAttribute('href')) ?? '',
     );
-    const phone = (await profile.locator('a[href^="tel:"]').first().getAttribute('href')) ?? '';
+    // A caller calls from the lead; the number is on the customer's page to read.
+    await openView(profile, 'People and places');
+    const phone =
+      (await profile
+        .getByText(/^\+91 /)
+        .first()
+        .textContent()) ?? '';
     await profile.close();
     await expect(page.getByText(WROTE_AGAIN)).toHaveCount(0);
     await words.fill(CONCIERGE_JOURNEY.edited);

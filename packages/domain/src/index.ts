@@ -277,6 +277,7 @@ export { scoreLead } from './crm/score';
 export { createTask, completeTask, rescheduleTask, cancelTask } from './commands/crm/tasks';
 export { createTag, archiveTag, tagLead, untagLead } from './commands/crm/tags';
 export { updateAccount, updateContact, upsertSite, addNote } from './commands/crm/customer';
+export { addContact } from './commands/crm/add-contact';
 export { recordConsent, withdrawConsent } from './commands/crm/consent';
 export { logCall } from './commands/calls/log-call';
 export {
@@ -763,7 +764,27 @@ export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
-export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export {
+  countCustomerViewsAcross,
+  customerViewsOf,
+  listCustomersWithWorkAcross,
+} from './queries/crm/customer-views';
+export {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from './queries/crm/customer-page';
+export { loadDuplicatePairAcross } from './queries/crm/duplicate-pair';
+export { listLeadRowsAcross } from './queries/crm/list-lead-rows';
+export { countLeadViewsAcross, leadViewsOf } from './queries/crm/lead-views';
+export {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from './queries/crm/list-board-leads';
 export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
 export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
@@ -905,6 +926,7 @@ export {
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
 export { readsNoOrderAmounts } from './privacy/order-amounts';
+export { providerIdDigest } from './privacy/provider-id';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -1882,6 +1904,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -1929,7 +1952,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
-export { listPrivacyItems } from './queries/privacy/items';
+export { listPrivacyItems, listPrivacyLeftOut } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

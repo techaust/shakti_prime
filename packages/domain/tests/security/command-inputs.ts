@@ -150,7 +150,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
   // changes its autonomy or stops agents.
   'agents.config.set': {
@@ -496,6 +496,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     recordIds: [newId()],
     choice: 'keep',
   },
+  'privacy.request.copy_chat.choose': {
+    entityId: 1,
+    requestId: newId(),
+    threadId: newId(),
+    choice: 'theirs',
+    seen: { at: '2026-11-30T05:00:00.000Z' },
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -539,6 +546,14 @@ const J5_VISIT_AS_READ = {
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // A second person of a customer is added by the person who spoke with them.
+  'crm.contact.add': {
+    entityId: 1,
+    accountId: newId(),
+    name: 'Refused second person',
+    role: 'family',
+    phone: '9800000000',
+  },
   ...PIPELINE_SAVE_INPUTS,
   // vs-buying: an import is thrown away by a person, as one is started by a person.
   'imports.job.discard': { entityId: 1, jobId: newId() },
@@ -823,7 +838,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
   'catalogue.item.restore': { itemId: newId() },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   'crm.sizing.record': {
     entityId: 1,
     opportunityId: newId(),
@@ -1310,6 +1325,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.export',
       'privacy.request.erase',
       'privacy.request.item.choose',
+      'privacy.request.copy_chat.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',

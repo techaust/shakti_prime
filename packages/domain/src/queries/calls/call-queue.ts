@@ -49,7 +49,7 @@ import {
 } from '../crm/lead-parts';
 import { currentStarts, effectiveTargetsSql } from '../sales/targets';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { callOptOutSql } from './consent';
+import { callOptOutSql, phoneOnDndSql } from './consent';
 import { dialFacts } from './dial-plan';
 import { callPurpose } from '../../telecom/call-purpose';
 
@@ -260,7 +260,8 @@ export function callQueuePageSql(
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
  * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
  * their leads the reader sees. Only the page's customers are read after: name, village, the main
- * phone's last four digits and whether consent to calls was withdrawn.
+ * phone's last four digits, whether consent to calls was withdrawn and whether the number is on the
+ * do-not-disturb list.
  */
 export async function listCallQueue(
   ctx: Ctx,
@@ -322,6 +323,7 @@ export async function listCallQueue(
           ),
           lastCallAt: lastCallAt?.toISOString() ?? null,
           consentWithdrawn: customer.withdrawn,
+          onDnd: customer.onDnd,
         }),
       ];
     }),
@@ -345,12 +347,18 @@ export async function listCallQueue(
 async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   const out = new Map<
     string,
-    { name: string; village: string | null; last4: string | null; withdrawn: boolean }
+    {
+      name: string;
+      village: string | null;
+      last4: string | null;
+      withdrawn: boolean;
+      onDnd: boolean;
+    }
   >();
   if (opportunityIds.length === 0) return out;
   const rows = (await ctx.tx.execute(sql`
     select o.id, a.name, s.village, right(p.e164, 4) as last4,
-           ${callOptOutSql(sql`a.id`)} as withdrawn
+           ${callOptOutSql(sql`a.id`)} as withdrawn, ${phoneOnDndSql(sql`p.id`)} as on_dnd
       from opportunities o
       join accounts a on a.id = o.account_id
       left join customer_sites s on s.id = o.site_id
@@ -362,9 +370,16 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
     village: string | null;
     last4: string | null;
     withdrawn: boolean;
+    on_dnd: boolean;
   }[];
   for (const r of rows) {
-    out.set(r.id, { name: r.name, village: r.village, last4: r.last4, withdrawn: r.withdrawn });
+    out.set(r.id, {
+      name: r.name,
+      village: r.village,
+      last4: r.last4,
+      withdrawn: r.withdrawn,
+      onDnd: r.on_dnd,
+    });
   }
   return out;
 }

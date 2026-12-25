@@ -4,6 +4,7 @@ import {
   hasGrant,
   newId,
   RecordAgentRunInput,
+  withoutAssistantWords,
   type AgentAutonomy,
   type AgentRunOutcome,
   type InboxSubjectType,
@@ -71,10 +72,14 @@ export const recordAgentRun = defineCommand({
   },
   input: RecordAgentRunInput,
   output: AgentRunDto,
-  // The trace's prompts and answers stay in the trace: the audit row counts its calls.
-  auditInput: (input) => ({
-    ...input,
-    trace: input.trace === undefined ? undefined : { calls: input.trace.length },
+  // The trace's prompts and answers stay in the trace: the audit row counts its calls. The words of
+  // the proposal stay in the action, where an erasure finds them: the row names what was left out.
+  auditInput: ({ trace, proposal, ...rest }) => ({
+    ...rest,
+    ...(proposal === undefined
+      ? {}
+      : { proposal: { ...proposal, input: withoutAssistantWords(proposal.input) } }),
+    ...(trace === undefined ? {} : { trace: { calls: trace.length } }),
   }),
   auditFields: [
     'agent',
@@ -172,6 +177,19 @@ export const recordAgentRun = defineCommand({
       }
     }
 
+    if (input.providerCallId !== undefined) {
+      const pc = schema.providerCalls;
+      const [call] = await ctx.tx
+        .select({ id: pc.id })
+        .from(pc)
+        .where(and(eq(pc.id, input.providerCallId), eq(pc.entityId, input.entityId)))
+        .limit(1);
+      if (call === undefined) {
+        throw new DomainError('not_found', `call ${input.providerCallId} is not visible`, {
+          reason: 'provider_call_missing',
+        });
+      }
+    }
     const runId = newId();
     // The agent cannot read its runs back (agent_runs_read), so nothing is returned.
     await ctx.tx.insert(schema.agentRuns).values({
@@ -189,9 +207,12 @@ export const recordAgentRun = defineCommand({
       filterReason: outcome === 'filtered' ? (input.filterReason ?? null) : null,
       durationMs: input.durationMs,
       requestId: ctx.requestId,
+      // The chat it was bound to and the call it read: what was made of them goes with them.
+      threadId: sql`app.agent_thread_id()`,
+      providerCallId: input.providerCallId ?? null,
     });
     // AU1: the run's masked prompts and answers, in its own transaction, read only with audit.read.
-    // It names what the run was about and the chat it was bound to, so the lead anonymisation
+    // It names what the run was about and the chat it was bound to or read, so the lead anonymisation
     // removes it with them.
     if (input.trace !== undefined) {
       const subject =
@@ -206,7 +227,7 @@ export const recordAgentRun = defineCommand({
         agent: input.agent,
         subjectType: subject?.type ?? null,
         subjectId: subject?.id ?? null,
-        threadId: sql`app.agent_thread_id()`,
+        threadId: sql`coalesce(app.agent_thread_id(), ${input.readThreadId ?? null}::uuid)`,
         callsJson: input.trace,
       });
     }
