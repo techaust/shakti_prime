@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026 |
-| State | built, reviewed, and the fix round of 25-12-2026 done: findings 1 to 8 mended, `main` taken in up to #492 (f89d5d880) |
-| Next step | seat 14 checks the fix round (the entry of 25-12-2026, seat 11) |
+| State | the fix round is done and looked at by seat 14; the join with `join/two` is under way (seat 11, lane 1209), as "Where it stands" says |
+| Next step | the join: "Where it stands" of seat 11, lane 1209 |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -380,14 +380,39 @@ Push after every part that builds. Typecheck, lint, all unit tests, the three su
 
 ### 25-12-2026, seat 11 (lane 1209): the join with join/two
 
-`join/two` is taken in at **0d671aee7** (#496 of `main` is in it). The migration is `0526_contrast_until_chosen`. This part is written as the work goes.
+`join/two` is taken in at **0d671aee7** (#496 of `main` is in it).
 
-#### Open, as the merge is committed
-- It does not build yet: types and tests come next.
-- `usePress()` makes text of what `useCommand()` hands it, which is an object now: every press through it would send one broken key.
-- The screens that are gone or rebuilt take this slice's work anew: `DrawnFor`, `PageLayout`, `useSendFile()`, the companies with every write, `keepTab()` in a talk, the look after a refusal.
-- One voice for no signal: this slice's guard, the hold of `ListFilters`, the band of Leads.
-- The contrast's journeys move to the person's menu.
+#### Where it stands
+Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge commit 1d76957c4, and no later one. **Migration:** `0526_contrast_until_chosen`; `db:generate` finds nothing, nothing after 0479 touches the contrast.
+
+**The lead's six points**
+| Point | State |
+|---|---|
+| 1. `join/two`'s screens stand | Done, but for E1 to E5 below. The eight screens that are gone stay gone. `DrawnFor` stands round 60 pages whose client screen draws the header; `PageLayout` in 38 client screens; the companies go with every press made by hand that the search found (targets, typed prices, the connections, the order of papers, a waiting paper, a dial, the inbox's answers); the roles form compares again (`rolesRead`), which the new form did not send, so that every save of roles would have been refused |
+| 2. `layout.tsx` | Done: the provider round `AppShell` and `SignedInPerson`, no `pushKey`, the words from there |
+| 3. `Page` | Done: its look is `join/two`'s, in `page-layout.tsx`; `page.tsx` is `DrawnFor` round it |
+| 4. One voice for no signal | **Open:** the guard, the hold of `ListFilters` (`no-signal-hold.ts`) and the band of Leads (`calling/signal-place.tsx`) were not looked at together |
+| 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | The code is done; **a test each is open.** `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. `useHeld()` keeps the companies with its press (`heldWith()`), and a press that waits counts as work in hand |
+| 6. The migration, no limit raised | The migration is done. **The weights are open:** no build was made since the merge |
+
+**Open, place by place**
+- E1: `orders/new`, `quotes/new`, `hr/incentive-rules/new`, `admin/users`, and the test that did not see them.
+- E2: `make()` in `expenses/claim-editor.tsx`, and the test for a write sent with nothing.
+- E3: a list that reads on by an action takes the other company's rows.
+- E4: the waiting page without its late part. E5: `company_changed` in `RETRYABLE` (`send-file.ts`).
+- `bare-keys.test.ts`: its list is still the old one. `drawn-for.test.ts`: the provider's line now has `SignedInPerson` in it.
+- 41 unit tests in 16 files (below).
+
+**Checks since the merge**
+| Check | On | Result |
+|---|---|---|
+| Typecheck, all workspaces but `web` | 71578a324 | passed |
+| Typecheck, `web`: the app | 71578a324 | passed but for one import, mended |
+| Typecheck, `web`: the tests | 71578a324 | 5 errors, mended in 795654220, not run again |
+| Unit tests, `web` | 795654220 | 6,717 passed, 41 failed in 16 files: pages drawn without a frame or a stand-in for the sign-in, and the two scans |
+| Unit tests of the other workspaces, lint, format, copy-lint, build, `js-budget`, the three suites, every journey | | **not run** |
+
+**Next step:** E1 to E5, the scans' lists, the failing tests; then point 4, the tests of point 5, and the checks in the order typecheck, unit tests, build with the weights of the seven pages, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
 
 ## Review
 
