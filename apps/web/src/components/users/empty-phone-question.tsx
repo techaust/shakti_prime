@@ -78,9 +78,7 @@ export function EmptyPhoneQuestion({
       pending={pending}
       changed={changed}
       // Whom to turn to, when somebody the reader may see used the phone last.
-      error={
-        otherFailure?.name === undefined ? refusal : t('usedBy', { name: otherFailure.name })
-      }
+      error={otherFailure?.name === undefined ? refusal : t('usedBy', { name: otherFailure.name })}
       onConfirm={() => {
         run(
           { id: phone.id, confirm: true, seen },

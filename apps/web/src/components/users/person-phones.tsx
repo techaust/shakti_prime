@@ -32,7 +32,7 @@ const WRAPS =
   'h-auto min-h-8 max-w-full shrink py-1 whitespace-normal max-md:h-auto max-md:min-h-control-phone';
 
 /** An order to empty the phone stands: it is signed out, and what is on it is still there. */
-const isToEmpty = ({ empty }: MobileDeviceDto) => empty !== null && empty.emptied === null;
+const isToEmpty = ({ empty }: MobileDeviceDto) => empty?.emptied === null;
 
 /**
  * The phones a person is signed in to the field app on, newest first, with those being emptied,
