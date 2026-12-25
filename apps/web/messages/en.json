@@ -13039,7 +13039,7 @@
     "missing": {
       "title": "We couldn't find this project",
       "body": "It may have been removed, or it is not one you look after.",
-      "back": "Back to Projects"
+      "back": "Go to Projects"
     },
     "unavailable": {
       "notYours": {

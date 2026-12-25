@@ -369,7 +369,7 @@ test.describe('as the Project Manager, the views of the list', () => {
     await page.goto(projectHref(company, '01990000-0000-7000-8000-0000e2ffffff'));
     await expect(page.getByRole('heading', { name: NOT_HERE })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Back to Projects' }).click();
+    await page.getByRole('link', { name: 'Go to Projects' }).click();
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   });
 });
