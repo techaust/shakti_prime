@@ -206,7 +206,7 @@ const request = (change: Partial<LeaveRequestRowDto> = {}): LeaveRequestRowDto =
   ...change,
 });
 const leaveScreen = (change: Partial<LeaveScreenDto> = {}): LeaveScreenDto => ({
-  own: [{ id: employeeId, entityId: 1, name: 'Neha Saini' }],
+  own: [{ id: employeeId, entityId: 1, name: 'Neha Saini', goesTo: ['Meena Joshi'] }],
   left: false,
   leaveTypes: [{ id: newId(), entityId: 1, name: 'Casual leave' }],
   balances: [{ leaveTypeId: newId(), leaveTypeName: 'Casual leave', days: 4, employeeId }],
@@ -256,6 +256,7 @@ const expenses = (change: Partial<MyExpensesDto> = {}): MyExpensesDto => ({
   projects: [],
   claimedProjects: [],
   progress: [],
+  goesTo: [{ entityId: 1, names: ['Meena Joshi'] }],
   toPay: { claims: 0, total: '0.00' },
   ...change,
 });

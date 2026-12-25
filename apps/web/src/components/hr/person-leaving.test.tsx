@@ -57,6 +57,7 @@ function Page({ first, signIn = 'open' }: { first: State; signIn?: 'open' | 'non
             leaving: { signIn, someoneTold: true },
             closesItself: false,
             standing: undefined,
+            plans: false,
           }}
           companies={{ 1: 'Shakti Supreme' }}
           signInHref={undefined}

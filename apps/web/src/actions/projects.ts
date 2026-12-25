@@ -9,6 +9,7 @@ import {
   CreateProjectInput,
   GetProjectInput,
   OrderProjectInput,
+  ProjectLeaversVisitsInput,
   ProjectPeopleInput,
   ProjectReasonInput,
   ProjectRefInput,
@@ -23,6 +24,7 @@ import {
   type ProjectTemplatesDto,
   type ProjectViewDto,
   type SlaAlertDto,
+  type VisitsInTheWayDto,
 } from '@shakti/contracts';
 import {
   accountProjects as accountProjectsQuery,
@@ -40,6 +42,7 @@ import {
   listProjectTemplates as listProjectTemplatesQuery,
   orderProject as orderProjectQuery,
   publishProjectTemplate as publishProjectTemplateCommand,
+  readProjectLeaversVisits as readProjectLeaversVisitsQuery,
   resumeProject as resumeProjectCommand,
   type AnyCommand,
 } from '@shakti/domain';
@@ -233,6 +236,23 @@ export async function assignProject(
     rawInput,
     idempotencyKey,
   );
+}
+
+/** The visits to come of people about to be taken off a project, for the question before it. */
+export async function readProjectLeaversVisits(
+  rawInput: unknown,
+): Promise<ActionResult<VisitsInTheWayDto>> {
+  return toResult('readProjectLeaversVisits', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectLeaversVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readProjectLeaversVisitsQuery(context, input),
+      { name: 'readProjectLeaversVisits' },
+    );
+  });
 }
 
 export async function publishProjectTemplate(

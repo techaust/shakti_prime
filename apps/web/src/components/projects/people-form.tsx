@@ -1,13 +1,21 @@
 'use client';
 
-import type { ProjectStaffDto } from '@shakti/contracts';
+import type {
+  ProjectLeaversVisitsInput,
+  ProjectStaffDto,
+  VisitsAsRead,
+  VisitsInTheWayDto,
+} from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { loadProjectStaff } from '../../actions/project-board';
-import { assignProject } from '../../actions/projects';
+import { assignProject, readProjectLeaversVisits } from '../../actions/projects';
 import { formatDate } from '../../screens/format';
+import { visitsSeen, visitsShown } from '../../screens/leaving';
+import { useAskBefore } from '../leaving/use-facts-asked';
+import { asked } from '../screens/asked';
 import { useCommand, useQuery } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -16,6 +24,8 @@ import { FormRefusal } from './changed-meanwhile';
 import { useProjectForm } from './use-project-form';
 
 type Person = ProjectStaffDto['people'][number];
+
+const LeaversQuestion = asked(() => import('./leavers-question').then((m) => m.LeaversQuestion));
 
 /** Who works at the site: the list is of them until the search names somebody else. */
 const ENGINEER = 'field_engineer';
@@ -26,7 +36,8 @@ const SEARCH_MS = 300;
 /**
  * People on the project (docs/runs/phase7/vs-projects.md, point 15): its manager, and who works
  * on it: the engineers and whoever is on it already, each with their role, how many projects they are on now, and whether
- * they are away on the day of the next visit. The search finds anyone of the company.
+ * they are away on the day of the next visit. The search finds anyone of the company. Taking off
+ * somebody booked on a visit of the project asks first, naming it.
  */
 export function PeopleForm({
   project,
@@ -35,6 +46,7 @@ export function PeopleForm({
   roles,
   name,
   back,
+  plans,
 }: {
   project: { entityId: number; id: string; ownerId: string | null; assigneeIds: readonly string[] };
   /** The first people of the company. */
@@ -46,6 +58,8 @@ export function PeopleForm({
   /** The customer and village, as the page names the project. */
   name: string;
   back: PageBack;
+  /** The reader plans visits, and so may give them to somebody else. */
+  plans: boolean;
 }) {
   const t = useTranslations('projects.people');
   const goBack = useTranslations('projects')('goBack');
@@ -61,6 +75,10 @@ export function PeopleForm({
   const find = useQuery<ProjectStaffDto>();
   const { load } = find;
   const save = useCommand(assignProject);
+  const before = useAskBefore<ProjectLeaversVisitsInput, VisitsInTheWayDto>(
+    readProjectLeaversVisits,
+    (visits) => visitsShown(visits) === 0,
+  );
   const on = new Set(form.values.on === '' ? [] : form.values.on.split(' '));
   const ref = { entityId: project.entityId, projectId: project.id };
   const searched = useRef('');
@@ -95,8 +113,22 @@ export function PeopleForm({
     form.set({ on: [...next].sort().join(' ') });
   }
 
+  /** Whoever the form takes off the project. */
+  const off = [...new Set([project.ownerId, ...project.assigneeIds])].filter(
+    (id): id is string => id !== null && id !== form.values.owner && !on.has(id),
+  );
+
   function submit() {
-    if (save.pending) return;
+    if (save.pending || before.pending) return;
+    if (off.length === 0) send(visitsSeen(undefined));
+    else {
+      before.check({ ...ref, personIds: off }, () => {
+        send(visitsSeen(undefined));
+      });
+    }
+  }
+
+  function send(seen: VisitsAsRead) {
     save.run(
       {
         ...ref,
@@ -104,6 +136,7 @@ export function PeopleForm({
         assigneeIds: [...on],
         // Refused when the people are others by now, with who changed them and whom.
         shown: { ownerId: project.ownerId, assigneeIds: [...project.assigneeIds] },
+        seen,
       },
       () => {
         toast.success(t('done'));
@@ -146,7 +179,7 @@ export function PeopleForm({
         </Button>
       }
       save={
-        <Button pending={save.pending} onClick={submit}>
+        <Button pending={save.pending || before.pending} onClick={submit}>
           {t('save')}
         </Button>
       }
@@ -222,8 +255,26 @@ export function PeopleForm({
         <p role="status" className="text-text-muted">
           {shown.length === 0 ? t('none') : searching && list.more ? t('more') : null}
         </p>
-        <FormRefusal failure={save.failure} fieldName={() => t('manager')} />
+        <ActFailure failure={before.failure} />
+        <FormRefusal
+          failure={before.asked === undefined ? save.failure : undefined}
+          fieldName={() => t('manager')}
+        />
       </form>
+      {before.asked === undefined ? null : (
+        <LeaversQuestion
+          names={new Intl.ListFormat('en-IN').format(
+            off.map((id) => names.get(id) ?? t('someone')),
+          )}
+          input={before.asked.input}
+          first={before.asked.facts}
+          plans={plans}
+          pending={save.pending}
+          failure={save.failure}
+          onClose={before.close}
+          onConfirm={send}
+        />
+      )}
       {form.question}
     </FormPage>
   );

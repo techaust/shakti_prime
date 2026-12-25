@@ -55,6 +55,7 @@ export default async function PeoplePage({ params, searchParams }: Props) {
       roles={Object.fromEntries(STAFF_ROLE_KEYS.map((key) => [key, roles(key)]))}
       name={name}
       back={back}
+      plans={opened.can('projects.schedule.write', 'entity')}
     />
   );
 }

@@ -17,7 +17,9 @@ const COMPANIES = { 1: 'First', 2: 'Second', 3: 'Third' };
 
 const nothing: PersonStandingDto = {
   openLeads: [],
+  projects: [],
   visits: [],
+  chats: [],
   leaveToDecide: [],
   correctionsToDecide: [],
   claimsToDecide: [],

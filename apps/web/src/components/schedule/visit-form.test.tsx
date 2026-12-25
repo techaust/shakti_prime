@@ -124,7 +124,7 @@ describe('who goes, in the visit form', () => {
 
   it.each([
     { who: `c:${ARCHIVED}`, name: 'Crew two', shown: '> Crew two, archived' },
-    { who: `e:${LEFT}`, name: 'Mohan Lal', shown: '> Mohan Lal, no longer works here' },
+    { who: `e:${LEFT}`, name: 'Mohan Lal', shown: '> Mohan Lal, cannot go on visits here' },
     // Invited and not in yet, or stopped for a day: they have not left.
     { who: `e:${WAITS}`, name: 'Devi Singh', shown: '> Devi Singh, cannot sign in yet' },
   ])('marks its own that can go on no visit, and asks for another: $name', async (c) => {

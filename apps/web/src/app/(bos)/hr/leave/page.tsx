@@ -61,6 +61,7 @@ export default async function LeaveToDecidePage({
             <LeaveToDecide
               rows={rows}
               companies={choice === undefined ? undefined : companyNames(screen.access)}
+              plans={can('projects.schedule.write', 'entity')}
             />
           )}
         </ListPlace>

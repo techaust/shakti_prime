@@ -76,6 +76,7 @@ export default async function PersonPage({
         companies={companies}
         roleKeys={[...STAFF_ROLE_KEYS]}
         teamOptions={teams.data}
+        plans={can('projects.schedule.write', 'entity')}
       />
     );
   }

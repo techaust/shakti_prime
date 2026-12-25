@@ -1130,7 +1130,12 @@
     "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
     "schedule_conflict_unseen": "Something new clashes with this visit. Check the clashes listed here, then save it again if your reason still holds, or choose another time.",
     "crew_schedule_conflict_unseen": "Something new clashes with this crew's visits. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
-    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent."
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent.",
+    "visits_in_the_leave": "The visits on the days of this leave are not those you were shown, so it is not approved yet. Read them, then approve again.",
+    "visits_after_last_day": "The visits after this last day are not those you were shown, so nothing is saved yet. Read them, then save again.",
+    "visits_without_role": "The visits these roles would close are not those you were shown, so nothing is saved yet. Save again to read them.",
+    "visits_of_project": "The visits of whoever is taken off are not those you were shown, so nothing is saved yet. Save again to read them.",
+    "schedule_asked_away": "Somebody on this visit asked to be away then, and it is not decided yet. Save again to keep this time, or choose somebody else."
   },
   "auth": {
     "signIn": {
@@ -3885,7 +3890,14 @@
       "title": "Change roles for {name}",
       "intro": "They are signed out on every device and sign in again with the new roles and teams.",
       "submit": "Save roles",
-      "done": "Roles changed for {name}."
+      "done": "Roles changed for {name}.",
+      "question": {
+        "title": "Change the roles of {name}?",
+        "detail": "With the new roles they can no longer open or decide what is listed here. It stays in their name until somebody else has it.",
+        "standing": "Also in their name:",
+        "confirm": "Save roles",
+        "keep": "Go back"
+      }
     },
     "inviteAgainDialog": {
       "title": "Send {name} the invitation again?",
@@ -12733,7 +12745,8 @@
       "when": "{day}, {from}",
       "visitBy": "{step}, by {who}",
       "notConfirmed": "Not confirmed yet",
-      "seeSchedule": "See the schedule"
+      "seeSchedule": "See the schedule",
+      "needsSomebody": "Somebody else has to go on this visit."
     },
     "steps": {
       "place": "Step {number} of {total}",
@@ -12985,7 +12998,12 @@
       "none": "Nobody of the company has this name.",
       "more": "More people match. Type a name to find them.",
       "save": "Save people",
-      "done": "People saved."
+      "done": "People saved.",
+      "question": {
+        "title": "Take {names} off the project?",
+        "confirm": "Save people",
+        "keep": "Go back"
+      }
     },
     "missing": {
       "title": "This project is not here",
@@ -14484,6 +14502,15 @@
         "visits": "{count, plural, one {A visit of this crew is} other {# visits of this crew are}} still to come. Move each to somebody else, or cancel it, before you archive the crew.",
         "seeVisits": "See its visits"
       }
+    },
+    "needsSomebody": {
+      "title": "{count, plural, one {Somebody else has to go on # visit} other {Somebody else has to go on # visits}}",
+      "when": "{name}: {day} at {time}",
+      "detail": "{who}. The person on this visit cannot come.",
+      "detailCrew": "{who}. Somebody of this crew cannot come.",
+      "choose": "Choose who goes",
+      "chooseFor": "Choose who goes to {name}",
+      "more": "{count, plural, one {# more is shown once these are given on.} other {# more are shown once these are given on.}}"
     }
   },
   "tallyConnectors": {
@@ -16412,7 +16439,9 @@
         "leaveToDecide": "{count, plural, one {# leave decision to make} other {# leave decisions to make}}",
         "correctionsToDecide": "{count, plural, one {# attendance correction to decide} other {# attendance corrections to decide}}",
         "claimsToDecide": "{count, plural, one {# expense claim to decide} other {# expense claims to decide}}",
-        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}"
+        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}",
+        "projects": "{count, plural, one {# project in progress} other {# projects in progress}}",
+        "chats": "{count, plural, one {# chat waiting for a reply} other {# chats waiting for a reply}}"
       },
       "link": {
         "openLeads": "Move their leads",
@@ -16420,7 +16449,9 @@
         "leaveToDecide": "Open leave",
         "correctionsToDecide": "Open attendance",
         "claimsToDecide": "Open expenses",
-        "teams": "Open teams"
+        "teams": "Open teams",
+        "projects": "Open projects",
+        "chats": "Open messages"
       }
     },
     "question": {
@@ -19632,5 +19663,23 @@
       "commercial_epc": "Commercial solar projects",
       "dealer_wholesale": "Dealers"
     }
+  },
+  "visitsAsked": {
+    "of": {
+      "leave": "{count, plural, one {# visit is booked on these days.} other {# visits are booked on these days.}}",
+      "lastDay": "{count, plural, one {# visit after that day is in their name.} other {# visits after that day are in their name.}}",
+      "role": "{count, plural, one {# visit to come needs somebody else.} other {# visits to come need somebody else.}}",
+      "project": "{count, plural, one {# visit of this project is in their name. It stays in their name until somebody else has it.} other {# visits of this project are in their name. They stay in their name until somebody else has them.}}"
+    },
+    "line": "{name}: {day} at {time}",
+    "place": "{name}, {village}",
+    "noCustomer": "A project",
+    "offered": "(not confirmed yet)",
+    "others": "{count, plural, one {# more that you cannot open.} other {# more that you cannot open.}}",
+    "othersOnly": "{count, plural, one {You cannot open this visit.} other {You cannot open these visits.}}",
+    "give": "Nobody is moved by this. Ask whoever plans the visits to send somebody else.",
+    "givePlans": "Nobody is moved by this. Open a visit to send somebody else.",
+    "coming": "Looking for visits in their name.",
+    "unread": "The visits in their name could not be read."
   }
 }

@@ -22,6 +22,8 @@ import {
   SetRolePermissionsInput,
   SetUserRolesInput,
   SuspendUserInput,
+  RoleChangeInput,
+  type RoleChangeDto,
   type RevokedSessionsDto,
   type SessionListDto,
   type PersonDto,
@@ -41,6 +43,7 @@ import {
   listUserSessions as listUserSessionsQuery,
   listUsers as listUsersQuery,
   countUsers as countUsersQuery,
+  readRoleChange as readRoleChangeQuery,
   readUser as readUserQuery,
   queryAudit,
   reactivateUser as reactivateUserCommand,
@@ -363,6 +366,23 @@ export async function readUser(rawInput: unknown): Promise<ActionResult<PersonDt
     return executeQuery(principal, { requestId }, (context) => readUserQuery(context, rawInput), {
       name: 'readUser',
     });
+  });
+}
+
+/** What roles about to be saved would close to the person that stands in their name. */
+export async function readRoleChange(rawInput: unknown): Promise<ActionResult<RoleChangeDto>> {
+  return toResult('readRoleChange', async () => {
+    const principal = await signedIn();
+    const input = parseInput(RoleChangeInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readRoleChangeQuery(context, input),
+      {
+        name: 'readRoleChange',
+      },
+    );
   });
 }
 

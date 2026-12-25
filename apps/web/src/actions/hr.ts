@@ -1,6 +1,10 @@
 'use server';
 
 import {
+  ApproveLeaveInput,
+  LastDayVisitsInput,
+  LeaveVisitsInput,
+  type VisitsInTheWayDto,
   AdjustLeaveInput,
   CancelLeaveInput,
   CancelLeavingInput,
@@ -80,6 +84,8 @@ import {
   listStaff as listStaffQuery,
   readEmployeeLeaving as readEmployeeLeavingQuery,
   readPersonStanding as readPersonStandingQuery,
+  readLastDayVisits as readLastDayVisitsQuery,
+  readLeaveVisits as readLeaveVisitsQuery,
   reinstateEmployee as reinstateEmployeeCommand,
   readDaysOff as readDaysOffQuery,
   readLeaveAway as readLeaveAwayQuery,
@@ -235,7 +241,13 @@ export async function approveLeave(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<LeaveDecidedDto>> {
-  return hrCommand('approveLeave', DecideLeaveInput, approveLeaveCommand, rawInput, idempotencyKey);
+  return hrCommand(
+    'approveLeave',
+    ApproveLeaveInput,
+    approveLeaveCommand,
+    rawInput,
+    idempotencyKey,
+  );
 }
 
 export async function rejectLeave(
@@ -437,6 +449,32 @@ export async function listLeftSignIns(): Promise<ActionResult<LeftSignInsDto>> {
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => listLeftSignInsQuery(ctx), {
       name: 'listLeftSignIns',
+    });
+  });
+}
+
+/** The visits that stand in the days of a leave, for the question before it is approved. */
+export async function readLeaveVisits(rawInput: unknown): Promise<ActionResult<VisitsInTheWayDto>> {
+  return toResult('readLeaveVisits', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LeaveVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveVisitsQuery(ctx, input), {
+      name: 'readLeaveVisits',
+    });
+  });
+}
+
+/** The visits after a last day, for the question before it is saved. */
+export async function readLastDayVisits(
+  rawInput: unknown,
+): Promise<ActionResult<VisitsInTheWayDto>> {
+  return toResult('readLastDayVisits', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LastDayVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLastDayVisitsQuery(ctx, input), {
+      name: 'readLastDayVisits',
     });
   });
 }

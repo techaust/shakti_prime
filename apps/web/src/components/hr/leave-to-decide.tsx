@@ -41,10 +41,13 @@ export async function othersAwayWords(
 export async function LeaveToDecide({
   rows,
   companies,
+  plans,
 }: {
   rows: readonly LeaveToDecideDto[];
   /** The companies' names, when the reader decides for several. */
   companies: Readonly<Record<number, string>> | undefined;
+  /** The reader plans visits (`ApproveLeave`). */
+  plans: boolean;
 }) {
   const t = await getTranslations('leaveToDecide');
   const words = new Map(
@@ -146,6 +149,7 @@ export async function LeaveToDecide({
               person={r.employeeName}
               days={r.days}
               detail={words.get(r.id)?.detail ?? ''}
+              plans={plans}
             />
           ) : (
             <span className="text-text-muted text-body-dense">{t('someoneElse')}</span>

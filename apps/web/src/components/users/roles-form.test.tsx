@@ -78,6 +78,7 @@ describe('taking a person’s access to a company away (M2)', () => {
         ]}
         roleKeys={['accounts']}
         teamOptions={teamOptions}
+        plans={false}
       />,
     );
     await settled();

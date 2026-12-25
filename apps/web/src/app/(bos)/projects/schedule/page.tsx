@@ -13,6 +13,7 @@ import type { ActionResult } from '../../../../actions/result';
 import {
   listCrews,
   listUnavailability,
+  listVisitsWithoutPerson,
   scheduleBoard,
   scheduleCounts,
   scheduleMapOn,
@@ -26,6 +27,7 @@ import { CompanyRow } from '../../../../components/schedule/company-row';
 import { CrewList } from '../../../../components/schedule/crew-list';
 import { DayBar } from '../../../../components/schedule/day-bar';
 import { MapOfDay } from '../../../../components/schedule/map-of-day';
+import { NeedsSomebody } from '../../../../components/schedule/needs-somebody';
 import { NoRows } from '../../../../components/schedule/no-rows';
 import { ScheduleBoard } from '../../../../components/schedule/schedule-board';
 import { ScheduleTabs } from '../../../../components/schedule/schedule-tabs';
@@ -231,7 +233,7 @@ async function BoardView({
   const { entityId, day, who } = address;
   const week = address.tab === 'week';
   // The crews' rows hold no engineers, whom the filter still offers.
-  const [read, queue, crews, counted, people] = await Promise.all([
+  const [read, queue, crews, without, counted, people] = await Promise.all([
     scheduleBoard({
       entityId,
       firstDay: week ? weekStart(day) : day,
@@ -240,11 +242,13 @@ async function BoardView({
     }),
     week ? undefined : scheduleQueue({ entityId }),
     listCrews({ entityId }),
+    listVisitsWithoutPerson({ entityId }),
     counts,
     who === 'crews' ? listProjectPeople({ entityId }) : undefined,
   ]);
-  const failed = firstFailure(...[read, queue, crews].filter((r) => r !== undefined));
-  if (!read.ok || !crews.ok || queue?.ok === false) return <ReadFailed failure={failed} />;
+  const failed = firstFailure(...[read, queue, crews, without].filter((r) => r !== undefined));
+  if (!read.ok || !crews.ok || !without.ok || queue?.ok === false)
+    return <ReadFailed failure={failed} />;
   const t = await getTranslations('schedule.board');
   const board = narrowed(read.data, who);
   const days = week ? weekDaysShown(day, board.slots) : [day];
@@ -264,8 +268,10 @@ async function BoardView({
           items: queue.data.items,
           total: countsOf(counted, entityId)?.waiting ?? queue.data.items.length,
         };
+  // A visit whose person cannot come is said once, among those somebody else has to go on.
+  const needing = new Set(without.data.visits.map((visit) => visit.id));
   const clashing = board.slots.filter(
-    (visit) => clashes(visit) && Date.parse(visit.endsAt) > now.getTime(),
+    (visit) => !needing.has(visit.id) && clashes(visit) && Date.parse(visit.endsAt) > now.getTime(),
   );
   const points = dayPoints(board.slots, day);
   return (
@@ -287,6 +293,7 @@ async function BoardView({
               : []
         }
       />
+      <NeedsSomebody entityId={entityId} read={without.data} />
       <ClashBand
         key={clashing.map((visit) => visit.id).join()}
         entityId={entityId}

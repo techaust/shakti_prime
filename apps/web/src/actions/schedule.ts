@@ -1,6 +1,8 @@
 'use server';
 
 import {
+  VisitsWithoutPersonInput,
+  type VisitsWithoutPersonDto,
   CancelSlotInput,
   CheckVisitInput,
   ConfirmSlotInput,
@@ -66,6 +68,7 @@ import {
   visitContact as visitContactQuery,
   visitsOfStep as visitsOfStepQuery,
   visitsToCome as visitsToComeQuery,
+  listVisitsWithoutPerson as listVisitsWithoutPersonQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -135,6 +138,23 @@ export async function scheduleVisit(rawInput: unknown): Promise<ActionResult<Sch
       { entityIds: [input.entityId], requestId },
       (context) => scheduleVisitQuery(context, input, now),
       { name: 'scheduleVisit' },
+    );
+  });
+}
+
+/** The visits to come whose person cannot come, for whoever gives them to somebody else. */
+export async function listVisitsWithoutPerson(
+  rawInput: unknown,
+): Promise<ActionResult<VisitsWithoutPersonDto>> {
+  return toResult('listVisitsWithoutPerson', async () => {
+    const principal = await signedIn();
+    const input = parseInput(VisitsWithoutPersonInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listVisitsWithoutPersonQuery(context, input),
+      { name: 'listVisitsWithoutPerson' },
     );
   });
 }

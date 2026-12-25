@@ -146,7 +146,9 @@ describe('whose sign-in the night closed', () => {
 
 const nothing: PersonStandingDto = {
   openLeads: [],
+  projects: [],
   visits: [],
+  chats: [],
   leaveToDecide: [],
   correctionsToDecide: [],
   claimsToDecide: [],
@@ -164,6 +166,7 @@ describe("HR's question before Mark as left", () => {
           leaving: { signIn: 'open', someoneTold: true },
           closesItself: false,
           standing: nothing,
+          plans: false,
           ...facts,
         }}
         companies={COMPANIES}

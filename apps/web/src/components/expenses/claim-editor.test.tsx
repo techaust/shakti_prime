@@ -75,6 +75,7 @@ beforeEach(async () => {
   await mount(
     <ClaimEditor
       editing={copy}
+      goesTo={[]}
       screen={screen}
       companies={[{ id: 1, name: 'Shakti Supreme' }]}
       receiptLimit={{ contentTypes: ['image/png'], maxBytes: 1024 }}
@@ -351,6 +352,7 @@ describe('a claim of somebody on the staff of two companies', () => {
     await mount(
       <ClaimEditor
         editing={copy}
+        goesTo={[]}
         screen={screen}
         companies={[
           { id: 1, name: 'Shakti Supreme' },

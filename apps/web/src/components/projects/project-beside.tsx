@@ -234,10 +234,13 @@ function Visits({
             {t('beside.when', { day: formatDate(visit.startsAt), from: istTime(visit.startsAt) })}
           </p>
           <p className="text-text-muted break-words">
-            {visit.who === null
+            {visit.who === null || visit.needsSomebody
               ? stepName(visit)
               : t('beside.visitBy', { step: stepName(visit), who: visit.who })}
           </p>
+          {visit.needsSomebody ? (
+            <p className="text-warning font-medium">{t('beside.needsSomebody')}</p>
+          ) : null}
           {visit.state === 'proposed' ? (
             <StatusBadge tone="warning">{t('beside.notConfirmed')}</StatusBadge>
           ) : null}

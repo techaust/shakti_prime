@@ -5,10 +5,13 @@ import { Button, DateInput, toast, type ReturnFocusTo } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { deactivateEmployee } from '../../actions/hr';
+import { deactivateEmployee, readLastDayVisits } from '../../actions/hr';
 import { formatDate } from '../../screens/format';
-import { standingLines } from '../../screens/leaving';
-import { useAct } from './use-act';
+import { standingLines, visitsSeen } from '../../screens/leaving';
+import { useCommand } from '../screens/use-command';
+import { useRefusal } from './use-act';
+import { useFactsAsked } from './use-facts-asked';
+import { VisitsAsked } from './visits-asked';
 
 /** What the question before *Mark as left* knows of the person, read with their page. */
 export interface LeavingFacts {
@@ -18,6 +21,8 @@ export interface LeavingFacts {
   closesItself: boolean;
   /** What stands in their name; undefined with no sign-in linked, or where it could not be read. */
   standing: PersonStandingDto | undefined;
+  /** The reader plans visits, and so may give those of the person to somebody else. */
+  plans: boolean;
 }
 
 /**
@@ -30,7 +35,7 @@ export function LeftQuestion({
   employeeId,
   name,
   leftOn: already = null,
-  facts: { leaving, closesItself, standing },
+  facts: { leaving, closesItself, standing, plans },
   companies,
   returnFocusTo,
   linking = false,
@@ -55,11 +60,20 @@ export function LeftQuestion({
   const t = useTranslations('leaving.question');
   const lines = useTranslations('leaving.standing.line');
   const common = useTranslations('leaving');
-  const { run, pending, refusal } = useAct(deactivateEmployee);
+  const { run, pending, failure } = useCommand(deactivateEmployee);
+  const refusal = useRefusal(failure);
   const [leftOn, setLeftOn] = useState<string | undefined>(already ?? undefined);
+  const after = useFactsAsked(
+    readLastDayVisits,
+    leftOn === undefined ? undefined : { id: employeeId, leftOn },
+    failure,
+  );
   const signIn = leaving?.signIn;
   const stands =
-    standing === undefined ? { lines: [], unread: false } : standingLines(standing, companies);
+    standing === undefined
+      ? { lines: [], unread: false }
+      : // Their visits after the day chosen are named one by one.
+        standingLines({ ...standing, visits: [] }, companies);
   return (
     <Question
       open
@@ -92,6 +106,13 @@ export function LeftQuestion({
           {leaving?.signIn === 'open' && !leaving.someoneTold ? (
             <strong className="text-text mt-2 block">{t('nobodyTold')}</strong>
           ) : null}
+          <VisitsAsked
+            of="lastDay"
+            visits={after.facts}
+            coming={after.coming}
+            unread={after.unread}
+            plans={plans}
+          />
           {stands.lines.length === 0 ? null : (
             <span className="mt-2 block">
               {t('standing')}
@@ -128,7 +149,7 @@ export function LeftQuestion({
       returnFocusTo={returnFocusTo}
       failed={common('openFailed')}
       onConfirm={() => {
-        run({ id: employeeId, leftOn }, () => {
+        run({ id: employeeId, leftOn, seen: visitsSeen(after.facts) }, () => {
           toast.success(t('saved', { name, date: formatDate(leftOn ?? '') }));
           onDone();
         });

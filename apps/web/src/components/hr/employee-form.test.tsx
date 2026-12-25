@@ -59,7 +59,7 @@ const OPENED: EmployeeFormFacts = {
 };
 const choices: PersonChoices = {
   shifts: [{ id: SHIFT, name: 'Office' }],
-  managers: [{ id: BOSS, name: 'Meena Joshi' }],
+  managers: [{ id: BOSS, name: 'Meena Joshi', leave: true, claims: true }],
   people: [],
   offices: ['Head office', 'Jodhpur hub'],
 };

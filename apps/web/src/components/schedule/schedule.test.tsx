@@ -192,7 +192,7 @@ describe('a clash in words', () => {
     expect(alone).toContain('Not everybody on this visit can go');
     expect(alone).not.toContain('another booking');
     expect(words).toContain('Ravi already has a visit for Gita Bai at this time.');
-    expect(words).toContain('Ravi no longer works here. Choose somebody else.');
+    expect(words).toContain('Ravi cannot go on visits here. Choose somebody else.');
     // A customer whose details were removed has a number only.
     expect(read(<ConflictList conflicts={[clash()]} names={names} />)).toContain(
       'Ravi already has a visit for PRJ/0002 at this time.',
@@ -352,6 +352,7 @@ describe('the day by the hour', () => {
         startsAt: at('2026-12-01T00:00'),
         endsAt: at('2026-12-04T00:00'),
         kind: 'leave' as const,
+        asked: false,
         ownCompany: true,
       },
     ];
@@ -389,6 +390,7 @@ describe('the week', () => {
         startsAt: '2036-04-06T18:30:00.000Z',
         endsAt: '2036-04-08T18:30:00.000Z',
         kind: 'leave' as const,
+        asked: false,
         ownCompany: true,
       },
     ];
@@ -630,7 +632,7 @@ describe('one visit', () => {
     expect(waits).toContain('Whoever goes on this visit cannot sign in yet');
     expect(waits).toContain('Ravi cannot sign in yet. Choose somebody else.');
     expect(waits).toContain('Choose who goes');
-    expect(waits).not.toContain('no longer works here');
+    expect(waits).not.toContain('cannot go on visits here');
     const both = read(band(visit({}, { state: 'confirmed', conflicts: [...left, clash()] }), true));
     expect(both).toContain('This visit clashes with another booking');
     expect(read(band(visit({ projectState: 'on_hold' })))).toContain('is on hold');

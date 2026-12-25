@@ -61,6 +61,8 @@ export const CLIENT_SCOPES = {
     // The question before a role's changes are left unsaved.
     'unsaved',
     'users',
+    // The visits a question names before a decision about a person.
+    'visitsAsked',
   ],
   '/ask': ['ask'],
   '/voice': ['ask', 'playbook', 'voice'],
@@ -112,6 +114,8 @@ export const CLIENT_SCOPES = {
     'pictureViewer',
     'teamAttendance',
     'unsaved',
+    // The visits a question names before a decision about a person.
+    'visitsAsked',
   ],
   // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
   // (`finance.expenses`, the one part of the group its layout keeps).
@@ -219,6 +223,8 @@ export const CLIENT_SCOPES = {
     'schedule',
     'subsidy',
     'unsaved',
+    // The visits a question names before a decision about a person.
+    'visitsAsked',
   ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by

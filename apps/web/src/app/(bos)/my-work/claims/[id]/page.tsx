@@ -56,7 +56,7 @@ export default async function MyClaimPage({ params }: { params: Promise<{ id: st
     </Page>
   );
   if (!own.ok) return failed(own);
-  const { claims, companies, projects, claimedProjects } = own.data;
+  const { claims, companies, projects, claimedProjects, goesTo } = own.data;
   const mine = claims.find((c) => c.id === id);
   if (mine === undefined) notFound();
   const names = companyNames(screen.access);

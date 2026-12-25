@@ -297,7 +297,9 @@ describe('a person’s own page', () => {
   it('says of somebody who left that they can still sign in, and what stands in their name', () => {
     const standing: PersonStandingDto = {
       openLeads: [{ entityId: 1, count: 4 }],
+      projects: [],
       visits: [],
+      chats: [],
       leaveToDecide: [],
       correctionsToDecide: [],
       claimsToDecide: [],

@@ -18,6 +18,7 @@ const visit = {
   startsAt: at('2026-12-02T10:30'),
   endsAt: at('2026-12-02T11:30'),
   state: 'confirmed' as const,
+  needsSomebody: false,
 };
 const none: ProjectVisitsDto = {
   projectId: PROJECT,

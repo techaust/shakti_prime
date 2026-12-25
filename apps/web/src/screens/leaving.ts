@@ -4,6 +4,8 @@ import type {
   NightClosedDto,
   PersonStandingDto,
   UserDto,
+  VisitsAsRead,
+  VisitsInTheWayDto,
 } from '@shakti/contracts';
 import type { Route } from 'next';
 import { addDays } from './schedule';
@@ -25,7 +27,9 @@ export interface StandingLine {
 
 const KINDS: readonly StandingKind[] = [
   'openLeads',
+  'projects',
   'visits',
+  'chats',
   'leaveToDecide',
   'correctionsToDecide',
   'claimsToDecide',
@@ -61,11 +65,23 @@ export function standingLines(
   return { lines, unread: KINDS.some((kind) => standing[kind] === null) };
 }
 
+/** How many visits a question about a person names or counts. */
+export const visitsShown = ({ visits, others }: VisitsInTheWayDto): number =>
+  visits.length + others;
+
+/** What such a question showed, to go with its answer; not read, it showed none. */
+export const visitsSeen = (shown: VisitsInTheWayDto | undefined): VisitsAsRead => ({
+  visits: shown?.visits.map(({ id, startsAt }) => ({ id, startsAt })) ?? [],
+  others: shown?.others ?? 0,
+});
+
 /** Where each is handed over, for the reader's own menu. */
 export type StandingLinks = Partial<Record<StandingKind, Route>>;
 
 const SCREEN_OF: Record<Exclude<StandingKind, 'openLeads'>, string> = {
+  projects: 'projects',
   visits: 'projects-schedule',
+  chats: 'messages',
   leaveToDecide: 'hr-leave',
   correctionsToDecide: 'hr-attendance-team',
   claimsToDecide: 'finance-expenses',

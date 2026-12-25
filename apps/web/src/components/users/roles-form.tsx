@@ -1,12 +1,18 @@
 'use client';
 
-import type { OpenLeadsDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
+import type {
+  OpenLeadsDto,
+  RoleChangeDto,
+  TeamOptionsDto,
+  UserDto,
+  VisitsAsRead,
+} from '@shakti/contracts';
 import { Button, Dialog, DialogContent, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { setUserRoles } from '../../actions/admin';
+import { readRoleChange, setUserRoles } from '../../actions/admin';
 import { countOpenLeads } from '../../actions/teams';
 import {
   entityRolesFrom,
@@ -19,6 +25,9 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { onDemand } from '../companies/on-demand';
+import { useAskBefore } from '../leaving/use-facts-asked';
+import { asked } from '../screens/asked';
+import { standingLines, visitsSeen, visitsShown } from '../../screens/leaving';
 import { useMoveLeadsNotice } from './move-leads';
 import { changedRoles, failedRow, useFreshTeams } from './person-form-parts';
 import { RolesField } from './roles-field';
@@ -31,23 +40,35 @@ const MoveLeadsForm = onDemand(
   },
 );
 
+const RoleQuestion = asked(() => import('./role-question').then((m) => m.RoleQuestion));
+
 const FORM = 'roles';
+
+/** What the form saves: the person with every role chosen. */
+interface Chosen {
+  userId: string;
+  entityRoles: ReturnType<typeof entityRolesFrom>;
+}
 
 /**
  * Change roles: replaces every role and team of the person, which signs them out everywhere. Their
  * work follows them into a new team, so the form counts their open leads as it opens and says how
- * many go along before anything is saved; it does not wait for the count.
+ * many go along before anything is saved; it does not wait for the count. Where the new roles close
+ * what stands in their name, the save asks first and names it.
  */
 export function RolesForm({
   user,
   companies,
   roleKeys,
   teamOptions,
+  plans,
 }: {
   user: UserDto;
   companies: readonly { id: number; name: string }[];
   roleKeys: readonly string[];
   teamOptions: TeamOptionsDto;
+  /** The reader plans visits, and so may give those of the person to somebody else. */
+  plans: boolean;
 }) {
   const t = useTranslations('users.rolesDialog');
   const invite = useTranslations('users.inviteDialog');
@@ -56,11 +77,17 @@ export function RolesForm({
   const page = personHref(user.id);
   const { run, pending, failure } = useCommand(setUserRoles);
   const { fieldError, formFailure } = useFieldFailure(failure, ['entityRoles']);
+  const names = Object.fromEntries(companies.map(({ id, name }) => [id, name]));
+  const before = useAskBefore<Chosen, RoleChangeDto>(
+    readRoleChange,
+    ({ visits, standing }) =>
+      visitsShown(visits) === 0 && standingLines(standing, names).lines.length === 0,
+  );
   const teams = useFreshTeams(teamOptions);
-  const [before] = useState<RoleChoices>(() => roleChoicesOf(user.entityRoles, companies));
-  const [choices, setChoices] = useState(before);
+  const [had] = useState<RoleChoices>(() => roleChoicesOf(user.entityRoles, companies));
+  const [choices, setChoices] = useState(had);
   const [needsRole, setNeedsRole] = useState(false);
-  const changes = changedRoles(before, choices);
+  const changes = changedRoles(had, choices);
   const guard = useLeaveGuard(changes > 0);
   const { load } = useQuery<OpenLeadsDto[] | null>();
   const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | null | undefined>();
@@ -74,15 +101,22 @@ export function RolesForm({
   // The button goes once the leads have moved, so the focus goes on to the company's role.
   const movedAt = useRef<number | undefined>(undefined);
 
+  function save(input: Chosen, seen: VisitsAsRead) {
+    run({ ...input, seen }, (saved) => {
+      toast.success(t('done', { name: saved.displayName }));
+      router.push(page);
+    });
+  }
+
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || before.pending) return;
     const entityRoles = entityRolesFrom(choices, companies, user.entityRoles);
     setNeedsRole(entityRoles.length === 0);
     if (entityRoles.length === 0) return;
-    run({ userId: user.id, entityRoles }, (saved) => {
-      toast.success(t('done', { name: saved.displayName }));
-      router.push(page);
+    const input = { userId: user.id, entityRoles };
+    before.check(input, () => {
+      save(input, visitsSeen(undefined));
     });
   }
 
@@ -92,7 +126,7 @@ export function RolesForm({
       back={{ href: page, label: user.displayName }}
       changes={changes}
       save={
-        <Button type="submit" form={FORM} pending={pending}>
+        <Button type="submit" form={FORM} pending={pending || before.pending}>
           {t('submit')}
         </Button>
       }
@@ -120,7 +154,8 @@ export function RolesForm({
           error={needsRole ? invite('needsRole') : fieldError('entityRoles')}
           errorRow={needsRole ? undefined : failedRow(failure)}
         />
-        <FailureMessage failure={formFailure} />
+        <FailureMessage failure={before.asked === undefined ? formFailure : undefined} />
+        <FailureMessage failure={before.failure} />
       </form>
       <Dialog
         open={movingFrom !== undefined}
@@ -150,6 +185,21 @@ export function RolesForm({
           </DialogContent>
         )}
       </Dialog>
+      {before.asked === undefined ? null : (
+        <RoleQuestion
+          name={user.displayName}
+          input={before.asked.input}
+          first={before.asked.facts}
+          companies={names}
+          plans={plans}
+          pending={pending}
+          failure={failure}
+          onClose={before.close}
+          onConfirm={(seen) => {
+            if (before.asked !== undefined) save(before.asked.input, seen);
+          }}
+        />
+      )}
       {guard.question}
     </FormPage>
   );

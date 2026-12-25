@@ -206,6 +206,7 @@ describe('what a form of a project saves is what its boxes show', () => {
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
         back={back}
+        plans={false}
       />,
     );
     expect(shows(words.people.manager)).toBe(words.people.someone);
@@ -288,6 +289,7 @@ describe('a form saved as a whole sends what it was opened on', () => {
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
         back={back}
+        plans={false}
       />,
     );
     await click(button(people.save));

@@ -140,6 +140,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 leaving: leaving?.ok === true ? leaving.data : undefined,
                 closesItself: WORKSHOP_DEFAULTS.hr.signInAfterLeaving === 'close',
                 standing: standing?.ok === true ? standing.data : undefined,
+                plans: screen.can('projects.schedule.write', 'entity'),
               }}
               companies={companies}
               signInHref={

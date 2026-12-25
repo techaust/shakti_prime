@@ -668,7 +668,9 @@ describe('a crew somebody of has left the company', () => {
   it('is saved without them, and says so before', async () => {
     actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
     await showCrew(crewOf([THE_MEERA, LEFT]), [{ id: MEERA, name: 'Meera' }]);
-    expect(page()).toContain('Ravi no longer works here, and is taken off when you save.');
+    expect(page()).toContain(
+      'Ravi cannot go on visits here any more, and is taken off when you save.',
+    );
     await click(button(words.save));
     await settled();
     expect(sent(actions.saveCrew)).toEqual([
@@ -684,7 +686,7 @@ describe('a crew somebody of has left the company', () => {
     actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
     await showCrew(crewOf([THE_MEERA, WAITS]), [{ id: MEERA, name: 'Meera' }]);
     expect(page()).toContain('RaviCannot sign in yet');
-    expect(page()).not.toContain('no longer works here');
+    expect(page()).not.toContain('cannot go on visits here');
     // Nobody makes them the lead meanwhile.
     expect(document.querySelector('#crew-lead')?.textContent).not.toContain('Ravi');
     await click(button(words.save));
@@ -715,7 +717,7 @@ describe('a crew somebody of has left the company', () => {
   it('asks who leads it now when they led it', async () => {
     await showCrew(crewOf([LEFT, THE_MEERA]), [{ id: MEERA, name: 'Meera' }]);
     await click(button(words.save));
-    expect(page()).toContain('Ravi led the crew and no longer works here.');
+    expect(page()).toContain('Ravi led the crew and cannot go on visits here any more.');
     expect(actions.saveCrew).not.toHaveBeenCalled();
   });
 
