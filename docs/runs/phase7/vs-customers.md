@@ -597,6 +597,8 @@ Opus 5.6 at high, in the cloud. No skill was loaded for the join. `join/two` cam
 
 **The one page over its limit that I leave:** `/calling`, 198.1 of 196. `cf86c7920` brought its limit from 199 to 196. What weighs there, over the frame: `next/dynamic` 1.5 kB, the screen itself 2.2, a call's steps 2.5, the outcome that can be taken back 1.3, the lead's page 2.7, the column of leads with its two views 1.8. `next/dynamic` could go only with parts of React's own, which the browser would ask for one round trip later than now: the call's button, the outcomes and the list, which a caller needs at once. So I stopped there. Everything else in it is used from the first moment.
 
+**For the lead, about seat 19:** `fix/fu-web-types` has the same pages in its point 5. Each of these can be taken singly, so that nobody mends them twice: `51dab6943` (every page with a button), `e816a8840` (`/targets`), `15c69dbde` (the board), `2affa0f6c` (New lead and the counter), `620bfcfc3` (a privacy case), `3bd0d6d36` (returns and the assistants' runs), `94743e533` (`/inbox`), `ea3c80f13` with `a69799dfb` (`/converting`).
+
 **Checks**
 | Check | On | Result |
 |---|---|---|
