@@ -75,14 +75,16 @@ revoke execute on function app.who_cannot_come(smallint, uuid[], timestamptz, ti
 
 -- 2. app.visits_without_their_person(company, person): the company's visits still to come, kept or
 --    confirmed, whose person, by name or in the crew, cannot come at their hour, or opens only their
---    own projects and is on this one no more though the visit is confirmed. A visit of a crew has a
---    row for each such member. Of one person, or of everybody where p_person is null.
+--    own projects and is on this one no more though the visit is confirmed. A visit saved with a
+--    reason once the time away stood is no such visit: whoever saved it was told, and chose. A visit
+--    of a crew has a row for each such member. Of one person, or of everybody where p_person is null.
 create function app.visits_without_their_person(p_entity smallint, p_person uuid)
   returns table (slot_id uuid, project_id uuid, person_id uuid, starts_at timestamptz,
                  ends_at timestamptz, state text)
   language sql stable set search_path = '' as $$
   with visits as materialized (
-    select s.id, s.project_id, w.id as person_id, s.starts_at, s.ends_at, s.state
+    select s.id, s.project_id, w.id as person_id, s.starts_at, s.ends_at, s.state,
+           case when s.override_reason is not null then s.updated_at end as saved_over
       from public.schedule_slots s
       join lateral (
         select s.engineer_id as id where s.engineer_id is not null
@@ -93,7 +95,7 @@ create function app.visits_without_their_person(p_entity smallint, p_person uuid
        and s.starts_at > pg_catalog.now() - interval '12 hours' and s.ends_at > pg_catalog.now()
        and (p_person is null or w.id = p_person)
   ), gone as materialized (
-    select c.person_id, c.starts_at, c.ends_at
+    select c.person_id, c.why, c.starts_at, c.ends_at
       from (select pg_catalog.array_agg(distinct v.person_id) as people, min(v.starts_at) as first,
                    max(v.ends_at) as last
               from visits v) a
@@ -104,7 +106,21 @@ create function app.visits_without_their_person(p_entity smallint, p_person uuid
     from visits v
    where exists (select 1 from gone g
                   where g.person_id = v.person_id and g.starts_at < v.ends_at
-                    and g.ends_at > v.starts_at)
+                    and g.ends_at > v.starts_at
+                    and (g.why <> 'away' or v.saved_over is null
+                         or exists (select 1
+                                      from public.employees e
+                                      join public.leave_requests r on r.employee_id = e.id
+                                                                  and r.entity_id = e.entity_id
+                                     where e.user_id = v.person_id and r.state = 'approved'
+                                       and r.decided_at > v.saved_over
+                                       and r.from_date::timestamp at time zone 'Asia/Kolkata' < v.ends_at
+                                       and (r.to_date + 1)::timestamp at time zone 'Asia/Kolkata'
+                                             > v.starts_at)
+                         or exists (select 1 from public.unavailability u
+                                     where u.person_id = v.person_id and u.leave_request_id is null
+                                       and u.created_at > v.saved_over
+                                       and u.starts_at < v.ends_at and u.ends_at > v.starts_at)))
       or (v.state = 'confirmed'
           and not exists (select 1 from public.project_assignments pa
                            where pa.project_id = v.project_id and pa.person_id = v.person_id)
@@ -123,7 +139,7 @@ revoke execute on function app.visits_without_their_person(smallint, uuid)
 --> statement-breakpoint
 
 -- 3. app.visits_to_come_of(person, from, to, companies): the visits to come of one person that touch
---    the time, in the companies named, or in all where none are. For the three doors after it alone.
+--    the time, in the companies named, or in all where none are. For the three doors after it.
 create function app.visits_to_come_of(p_person uuid, p_from timestamptz, p_to timestamptz,
                                       p_entities smallint[])
   returns table (slot_id uuid, entity_id smallint, starts_at timestamptz)

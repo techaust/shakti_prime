@@ -1784,6 +1784,8 @@ export {
   visitProjectsQuery,
   scheduleVisit,
   suggestScheduleSlots,
+  listVisitsWithoutPerson,
+  visitsWithoutPersonQuery,
 } from './queries/projects/schedule-board';
 export {
   projectVisits,

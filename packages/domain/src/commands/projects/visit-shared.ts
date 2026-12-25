@@ -140,13 +140,14 @@ export async function visitBusy(
       engineers.push(r.person_id);
       continue;
     }
-    if (r.item_id === null || r.starts_at === null || r.ends_at === null) continue;
+    if (r.starts_at === null || r.ends_at === null) continue;
     const startsAt = new Date(r.starts_at);
     const endsAt = new Date(r.ends_at);
     if (r.kind === 'away') {
       away.push({ id: r.item_id, personId: r.person_id, startsAt, endsAt, kind: null });
       continue;
     }
+    if (r.item_id === null) continue;
     const known = visits.get(r.item_id);
     if (known) {
       if (!known.personIds.includes(r.person_id)) known.personIds.push(r.person_id);

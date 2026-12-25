@@ -50,7 +50,7 @@ import {
   moveSlot,
   proposeSlot,
 } from '../../src/commands/projects/schedule-slots';
-import { busyFacts, leaveMeeting } from '../../src/commands/projects/schedule-shared';
+import { comingFacts, leaveMeeting } from '../../src/projects/can-come';
 import {
   recordUnavailability,
   removeUnavailability,
@@ -2225,7 +2225,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const hours = (from: Date, n: number) => new Date(from.getTime() + n * 3_600_000);
     const busy = (who: Principal, from: Date, to: Date, pool: 'app_user' | 'app_reader') =>
       asPrincipalOn(manager, pool, async (ctx) =>
-        (await busyFacts(ctx.tx, [who.id], from, to)).away.map((a) => [a.startsAt, a.kind]),
+        (await comingFacts(ctx.tx, E, [who.id], from, to)).away.map((a) => [a.startsAt, a.kind]),
       );
     /** What the save of a visit from `from` to `to` finds that the schedule does not hold. */
     const met = (who: Principal, from: Date, to: Date) =>

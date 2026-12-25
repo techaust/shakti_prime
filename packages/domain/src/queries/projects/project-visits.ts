@@ -19,6 +19,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { stepVisits, subsidyVisitOpen } from '../../commands/projects/schedule-shared';
+import { visitsWithoutPerson } from '../../projects/can-come';
 import { callOptOut } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
 
@@ -121,12 +122,17 @@ export async function projectVisits(
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
   const rows = await projectVisitsQuery(ctx, input.entityId, project.id);
+  // Told to whoever reads the company's projects; whoever reads their own alone is on them.
+  const without = hasGrant(ctx.principal.permissions, 'projects.read', 'entity')
+    ? new Set((await visitsWithoutPerson(ctx.tx, input.entityId)).slotIds)
+    : new Set<string>();
   const visits = rows.map((r): ProjectVisitDto => ({
     ...r,
     subsidyStage: SubsidyVisitStageSchema.nullable().parse(r.subsidyStage),
     startsAt: r.startsAt.toISOString(),
     endsAt: r.endsAt.toISOString(),
     state: r.state as ProjectVisitDto['state'],
+    needsSomebody: without.has(r.id),
   }));
   const undone = visits.filter((v) => v.state !== 'done').reverse();
   const ended = (v: ProjectVisitDto) => Date.parse(v.endsAt) <= now.getTime();

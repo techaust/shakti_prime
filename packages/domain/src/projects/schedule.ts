@@ -33,6 +33,16 @@ export interface AwayFact {
   endsAt: Date;
   /** Null for another company's time away, whose kind is not shown. */
   kind: UnavailabilityKind | null;
+  /** Leave asked for and not answered: they may be away. */
+  asked?: boolean;
+}
+
+/** When a person can go on no visit of the company: always, or from the day after their last. */
+export interface GoneFact {
+  personId: string;
+  startsAt: Date;
+  endsAt: Date;
+  why: NotGoing;
 }
 
 /** The travel rule: the road factor, the average speed and the buffer between visits. */
@@ -40,7 +50,7 @@ export type TravelRule = Pick<ScheduleDefaults, 'roadFactor' | 'averageSpeedKmh'
 
 export type ScheduleConflict = ScheduleConflictDto;
 
-/** Why a person can go on no visit: they left the company, or cannot sign in yet. */
+/** Why a person can go on no visit: they do not go for the company then, or cannot sign in yet. */
 export type NotGoing = Exclude<VisitStanding, 'goes'>;
 
 const MINUTE_MS = 60_000;
@@ -119,7 +129,8 @@ const KIND_ORDER = {
   no_sign_in: 0,
   double_booking: 1,
   unavailable: 2,
-  travel_time: 3,
+  asked_away: 3,
+  travel_time: 4,
 } as const;
 
 function conflict(
@@ -143,23 +154,49 @@ function conflict(
 }
 
 /**
- * The people on a visit who can go on none: they left the company, or cannot sign in yet. A visit
- * they were given before keeps them, marked with this until somebody else is chosen.
+ * The people on a visit who can go on none at its hour: they left the company, have no role there
+ * that opens a project, or cannot sign in yet. A visit they were given before keeps them, marked with
+ * this until somebody else is chosen.
  */
 export function whoCannotGo(
-  personIds: readonly string[],
-  gone: ReadonlyMap<string, NotGoing>,
+  slot: Pick<VisitFact, 'personIds' | 'startsAt' | 'endsAt'>,
+  gone: readonly GoneFact[],
 ): ScheduleConflict[] {
-  return [...new Set(personIds)].sort().flatMap((id) => {
-    const why = gone.get(id);
-    return why === undefined ? [] : [conflict(why === 'left' ? 'cannot_go' : why, id, {})];
+  return [...new Set(slot.personIds)].sort().flatMap((id) => {
+    const found = gone.find((g) => g.personId === id && overlaps(g, slot));
+    if (found === undefined) return [];
+    return [conflict(found.why === 'left' ? 'cannot_go' : found.why, id, {})];
   });
+}
+
+/**
+ * What whoever is on a visit still to come is marked with where nothing else of theirs says that they
+ * cannot come: they opened the project only while they were on it, and are not any more.
+ */
+export function offTheProject(
+  slot: Pick<VisitFact, 'id' | 'personIds'>,
+  found: readonly ScheduleConflict[],
+  cannotCome: (slotId: string, personId: string) => boolean,
+): ScheduleConflict[] {
+  const said = new Set(
+    found.flatMap((c) =>
+      c.kind === 'cannot_go' || c.kind === 'no_sign_in' || c.kind === 'unavailable'
+        ? [c.personId]
+        : [],
+    ),
+  );
+  return [...new Set(slot.personIds)]
+    .sort()
+    .flatMap((id) =>
+      cannotCome(slot.id, id) && !said.has(id) ? [conflict('cannot_go', id, {})] : [],
+    );
 }
 
 /**
  * Every conflict of a visit (question 6 (a)), named, for each person on it:
  * - `double_booking`: another visit of theirs not cancelled overlaps it;
  * - `unavailable`: they are away for part of it;
+ * - `asked_away`: they asked to be away for part of it, which nobody has answered (said once);
  * - `travel_time`: the visit just before or just after leaves less than the trip between the two
  *   sites and the buffer (the buffer alone when either site has no coordinates).
  *
@@ -179,16 +216,13 @@ export function findScheduleConflicts(
     for (const v of visits) {
       if (overlaps(v, slot)) found.push(conflict('double_booking', personId, { slotId: v.id }));
     }
-    for (const away of unavailability) {
-      if (away.personId === personId && overlaps(away, slot)) {
-        found.push(
-          conflict('unavailable', personId, {
-            unavailabilityId: away.id,
-            unavailabilityKind: away.kind,
-          }),
-        );
-      }
+    const away = unavailability.filter((a) => a.personId === personId && overlaps(a, slot));
+    for (const { id, kind } of away.filter((a) => a.asked !== true)) {
+      found.push(
+        conflict('unavailable', personId, { unavailabilityId: id, unavailabilityKind: kind }),
+      );
     }
+    if (away.some((a) => a.asked === true)) found.push(conflict('asked_away', personId, {}));
     const apart = visits.filter((v) => !overlaps(v, slot));
     for (const previous of previousOf(slot, apart)) {
       const neededMin = neededBetween(previous, slot, travel);

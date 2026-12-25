@@ -14,13 +14,13 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { isPerson } from '../../command/run-command';
+import { comingFacts, leaveMeeting, pointOf } from '../../projects/can-come';
 import {
   findScheduleConflicts,
   travelFromPrevious,
   whoCannotGo,
   type AwayFact,
   type GeoPoint,
-  type NotGoing,
   type VisitFact,
 } from '../../projects/schedule';
 import type { Actor } from '../../state-machines/define-machine';
@@ -335,24 +335,6 @@ export async function peopleOfCompany(
 }
 
 /**
- * Which of `people` can go on no visit of the company, and why: whoever left it, and whoever cannot
- * sign in yet (`app.people_not_going()`). Nobody new is sent; a visit they have keeps them, marked.
- */
-export async function peopleNotGoing(
-  tx: RequestTx,
-  entityId: number,
-  people: readonly string[],
-): Promise<Map<string, NotGoing>> {
-  if (people.length === 0) return new Map();
-  const rows = (await tx.execute(
-    sql`select person_id::text as person_id, why
-          from app.people_not_going(${entityId}::smallint,
-                                    ${`{${[...new Set(people)].join(',')}}`}::uuid[])`,
-  )) as unknown as { person_id: string; why: NotGoing }[];
-  return new Map(rows.map((r) => [r.person_id, r.why]));
-}
-
-/**
  * Holds crews, in a fixed order, against a change of their people and their
  * archiving while a visit is saved for them, so that a visit is never given to a crew archived at
  * the same moment, nor missed by somebody who joins it then. Taken before the people are held.
@@ -373,9 +355,6 @@ export async function lockPeople(tx: RequestTx, people: readonly string[]): Prom
   }
 }
 
-const pointOf = (lat: string | null, lng: string | null): GeoPoint | null =>
-  lat === null || lng === null ? null : { lat: Number(lat), lng: Number(lng) };
-
 /** The sites of the projects the caller reads (`app.schedule_site_points()`). */
 export async function sitePoints(
   tx: RequestTx,
@@ -389,70 +368,6 @@ export async function sitePoints(
   )) as unknown as { project_id: string; lat: string | null; lng: string | null }[];
   for (const r of rows) points.set(r.project_id, pointOf(r.lat, r.lng));
   return points;
-}
-
-/** Time away the schedule holds, with the company it was recorded in. */
-export type ScheduledAway = AwayFact & { id: string; entityId: number };
-
-/** A visit the schedule holds, with the company it is of. */
-export type ScheduledVisit = VisitFact & { entityId: number };
-
-/** The people's visits not cancelled and their time away (`app.schedule_busy()`), in every company. */
-export async function busyFacts(
-  tx: RequestTx,
-  people: readonly string[],
-  from: Date,
-  to: Date,
-): Promise<{ visits: ScheduledVisit[]; away: ScheduledAway[] }> {
-  if (people.length === 0) return { visits: [], away: [] };
-  const rows = (await tx.execute(
-    sql`select person_id::text as person_id, kind, item_id::text as item_id, entity_id, starts_at, ends_at,
-               lat::text as lat, lng::text as lng, away_kind
-          from app.schedule_busy(${`{${[...new Set(people)].join(',')}}`}::uuid[],
-                                 ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz)`,
-  )) as unknown as {
-    person_id: string;
-    kind: 'slot' | 'away';
-    item_id: string;
-    entity_id: number;
-    starts_at: Date | string;
-    ends_at: Date | string;
-    lat: string | null;
-    lng: string | null;
-    away_kind: 'leave' | 'training' | 'other' | null;
-  }[];
-  const visits = new Map<string, ScheduledVisit & { personIds: string[] }>();
-  const away: ScheduledAway[] = [];
-  for (const r of rows) {
-    const startsAt = new Date(r.starts_at);
-    const endsAt = new Date(r.ends_at);
-    if (r.kind === 'away') {
-      away.push({
-        id: r.item_id,
-        personId: r.person_id,
-        entityId: r.entity_id,
-        startsAt,
-        endsAt,
-        // Another company's time away comes with no kind (`app.schedule_busy()`).
-        kind: r.away_kind,
-      });
-      continue;
-    }
-    const known = visits.get(r.item_id);
-    if (known) {
-      if (!known.personIds.includes(r.person_id)) known.personIds.push(r.person_id);
-    } else {
-      visits.set(r.item_id, {
-        id: r.item_id,
-        entityId: r.entity_id,
-        personIds: [r.person_id],
-        startsAt,
-        endsAt,
-        point: pointOf(r.lat, r.lng),
-      });
-    }
-  }
-  return { visits: [...visits.values()], away };
 }
 
 /**
@@ -528,23 +443,12 @@ export async function visitHolders(
   return visit.crewId === null ? [] : crewMemberIds(tx, visit.crewId);
 }
 
-/**
- * The people a visit holds: its engineer, who works for the company and may sign in, or its crew's
- * members, whoever of them can go no more being a clash of the visit (`whoCannotGo()`).
- */
+/** The people a visit is planned for: its engineer, or the members of its crew still on the board. */
 export async function visitPeople(
   tx: RequestTx,
   plan: Pick<VisitPlan, 'entityId' | 'engineerId' | 'crewId'>,
 ): Promise<string[]> {
-  if (plan.engineerId !== null) {
-    const why = (await peopleNotGoing(tx, plan.entityId, [plan.engineerId])).get(plan.engineerId);
-    if (why !== undefined) {
-      throw new DomainError('validation_failed', 'the engineer does not go for the company', {
-        reason: why === 'left' ? 'schedule_slot_person_outside' : 'schedule_slot_person_no_sign_in',
-      });
-    }
-    return [plan.engineerId];
-  }
+  if (plan.engineerId !== null) return [plan.engineerId];
   if (plan.crewId !== null) return crewPeople(tx, plan.entityId, plan.crewId);
   throw new DomainError('validation_failed', 'a visit needs an engineer or a crew', {
     reason: 'slot_assignee_required',
@@ -553,9 +457,10 @@ export async function visitPeople(
 
 /**
  * The conflicts of a visit as planned for `people` (`findScheduleConflicts()`, the only place
- * they are named) and its travel from the visit before. The board's check calls it as it is; a
- * command holds the people first (`checkVisit()`) and passes `leave`, the approved leave the
- * schedule does not hold yet.
+ * they are named) and its travel from the visit before. An engineer who can go on none at that hour
+ * is refused; of a crew, whoever cannot is a clash of the visit (`whoCannotGo()`). The board's check
+ * calls it as it is; a command holds the people first (`checkVisit()`) and passes `leave`, what the
+ * board does not say yet of theirs.
  */
 export async function assessVisit(
   tx: RequestTx,
@@ -564,8 +469,9 @@ export async function assessVisit(
   leave: readonly AwayFact[] = [],
 ): Promise<{ conflicts: ScheduleConflictDto[]; travelMin: number | null }> {
   const point = (await sitePoints(tx, [plan.projectId])).get(plan.projectId) ?? null;
-  const facts = await busyFacts(
+  const facts = await comingFacts(
     tx,
+    plan.entityId,
     people,
     new Date(plan.startsAt.getTime() - DAY_MS),
     new Date(plan.endsAt.getTime() + DAY_MS),
@@ -577,42 +483,22 @@ export async function assessVisit(
     endsAt: plan.endsAt,
     point,
   };
+  const gone = whoCannotGo(slot, facts.gone);
+  if (plan.engineerId !== null && gone[0] !== undefined) {
+    throw new DomainError('validation_failed', 'the engineer does not go for the company then', {
+      reason:
+        gone[0].kind === 'no_sign_in'
+          ? 'schedule_slot_person_no_sign_in'
+          : 'schedule_slot_person_outside',
+    });
+  }
   return {
     conflicts: await nameConflictProjects(tx, [
-      ...whoCannotGo(people, await peopleNotGoing(tx, plan.entityId, people)),
-      ...findScheduleConflicts(slot, facts.visits, [...facts.away, ...leave]),
+      ...gone,
+      ...findScheduleConflicts(slot, facts.visits, [...facts.away, ...facts.asked, ...leave]),
     ]),
     travelMin: travelFromPrevious(slot, facts.visits),
   };
-}
-
-/**
- * Approved leave of a visit's people that meets it and is not on the schedule yet
- * (`app.leave_meeting_visit()`): the schedule holds the leave only of people who go on visits, and
- * this visit may be the first of somebody, whose leave its own event brings a moment later. Read
- * only as a visit or a crew is saved, by whoever saves it, so nobody can look up a person's leave
- * day by day with the board's check.
- */
-export async function leaveMeeting(
-  tx: RequestTx,
-  plan: Pick<VisitPlan, 'entityId' | 'startsAt' | 'endsAt'>,
-  people: readonly string[],
-): Promise<AwayFact[]> {
-  if (people.length === 0) return [];
-  const rows = (await tx.execute(
-    sql`select person_id::text as person_id, away_kind
-          from app.leave_meeting_visit(${plan.entityId}::smallint,
-                                       ${`{${[...new Set(people)].join(',')}}`}::uuid[],
-                                       ${plan.startsAt.toISOString()}::timestamptz,
-                                       ${plan.endsAt.toISOString()}::timestamptz)`,
-  )) as unknown as { person_id: string; away_kind: 'leave' | null }[];
-  return rows.map((r) => ({
-    id: null,
-    personId: r.person_id,
-    startsAt: plan.startsAt,
-    endsAt: plan.endsAt,
-    kind: r.away_kind,
-  }));
 }
 
 /**
@@ -666,12 +552,16 @@ export async function checkVisit(
 const clashKey = (c: SeenClash): string =>
   [c.kind, c.personId, c.slotId, c.unavailabilityKind, c.neededMin, c.gapMin].join('|');
 
+/** Leave asked for and not answered is told, and asks for no reason: nobody is away yet. */
+const asksReason = (c: { kind: ScheduleConflictDto['kind'] }): boolean => c.kind !== 'asked_away';
+
 /**
  * Saving over conflicts (question 6 (a)): a person may, with a reason, which the visit keeps and
  * the audit trail records with the conflicts named; an agent never may, so the Orchestrator only
  * proposes free times. The reason covers the clashes the form had named (`seenClashes`): any other,
  * such as a visit a colleague booked meanwhile or leave the save alone finds, is named and asked
- * about again. Answers the reason to keep: null when there is no conflict.
+ * about again. Leave only asked for is named the same way and needs no reason once it was. Answers
+ * the reason to keep: null when nothing clashes.
  */
 export function overrideFor(
   ctx: CommandContext,
@@ -680,18 +570,20 @@ export function overrideFor(
   reason: 'schedule_conflict' | 'crew_schedule_conflict' = 'schedule_conflict',
 ): string | null {
   if (conflicts.length === 0) return null;
-  const { overrideReason } = given;
   const seen = new Set(given.seenClashes.map(clashKey));
   const unseen = conflicts.some((c) => !seen.has(clashKey(c)));
-  if (overrideReason !== null && isPerson(ctx.principal)) {
-    if (!unseen) return overrideReason;
-    throw new DomainError('conflict', 'the reason was given before every clash was named', {
-      reason: `${reason}_unseen`,
-      conflicts,
-    });
+  const overrideReason = conflicts.some(asksReason) ? given.overrideReason : null;
+  if (isPerson(ctx.principal)) {
+    if (!unseen && (overrideReason !== null || !conflicts.some(asksReason))) return overrideReason;
+    if (given.overrideReason !== null) {
+      throw new DomainError('conflict', 'the reason was given before every clash was named', {
+        reason: `${reason}_unseen`,
+        conflicts,
+      });
+    }
   }
   throw new DomainError('conflict', 'the save clashes with another booking', {
-    reason,
+    reason: conflicts.some(asksReason) ? reason : 'schedule_asked_away',
     conflicts,
   });
 }

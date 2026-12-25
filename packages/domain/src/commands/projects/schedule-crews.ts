@@ -15,13 +15,12 @@ import type { CommandContext } from '../../command/context';
 import {
   assessVisit,
   auditClashes,
-  leaveMeeting,
   lockCrews,
   lockPeople,
   overrideFor,
-  peopleNotGoing,
 } from './schedule-shared';
 import { assignVisitPeople } from './schedule-slots';
+import { leaveMeeting, peopleNotGoing } from '../../projects/can-come';
 import { emitVisitPeopleChanged } from '../../projects/visit-people';
 
 /** The most visits still to come of one crew that a change of its people is checked against. */
@@ -196,6 +195,8 @@ export const saveCrew = defineCommand({
     const joining = input.memberIds.filter((id) => !had.includes(id));
     // Whoever left stays in no crew that is saved. A member who cannot sign in yet stays in theirs,
     // and is given nothing new: they neither join a crew nor come to lead one.
+    // Read once their schedules are held, so a role or a last day given at this moment is not missed.
+    await lockPeople(ctx.tx, input.memberIds);
     const gone = await peopleNotGoing(ctx.tx, crew.entityId, input.memberIds);
     const given = [...joining, ...(before?.leadId === input.leadId ? [] : [input.leadId])];
     if ((input.archived ? joining : input.memberIds).some((id) => gone.get(id) === 'left')) {

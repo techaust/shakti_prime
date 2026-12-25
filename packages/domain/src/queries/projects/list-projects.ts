@@ -16,7 +16,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, isPerson } from '../../command/run-command';
-import { peopleNotGoing } from '../../commands/projects/schedule-shared';
+import { peopleNotGoing } from '../../projects/can-come';
 import { parseQueryInput } from '../parse-input';
 import { readProject } from './project-dto';
 

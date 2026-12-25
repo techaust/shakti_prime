@@ -19,9 +19,11 @@ export type UnavailabilityKind = z.infer<typeof UnavailabilityKindSchema>;
 
 /**
  * What stands in a visit's way: a person on two visits at once, a person away, or too little time to
- * travel between two visits of one person (question 6 (a), `findScheduleConflicts()`); or a person
- * who can go on no visit any more, since they left the company (`cannot_go`), or on none yet, since
- * they were invited and have not signed in, or their sign-in is stopped for now (`no_sign_in`).
+ * travel between two visits of one person (question 6 (a), `findScheduleConflicts()`); a person who
+ * can go on no visit of the company at that hour, since they left, their last day is before it, or
+ * they have no role there that opens a project (`cannot_go`), or on none yet, since they were invited
+ * and have not signed in, or their sign-in is stopped for now (`no_sign_in`); or leave asked for and
+ * not answered (`asked_away`), which is told and asks for no reason.
  */
 export const ScheduleConflictKindSchema = z.enum([
   'double_booking',
@@ -29,12 +31,14 @@ export const ScheduleConflictKindSchema = z.enum([
   'travel_time',
   'cannot_go',
   'no_sign_in',
+  'asked_away',
 ]);
 export type ScheduleConflictKind = z.infer<typeof ScheduleConflictKindSchema>;
 
 /**
  * Whether a person can be sent on a visit of the company: not yet (`no_sign_in`: invited, or their
- * sign-in is stopped for now), or no more (`left`: no role there, or closed because they left).
+ * sign-in is stopped for now), or no more (`left`: no role
+ * there that opens a project, or they left). Never which.
  */
 export const VisitStandingSchema = z.enum(['goes', 'no_sign_in', 'left']);
 export type VisitStanding = z.infer<typeof VisitStandingSchema>;
@@ -501,16 +505,17 @@ export type BoardSlotDto = z.infer<typeof BoardSlotDto>;
 
 /**
  * A person's time away within the board's days; `ownCompany` false for another company's, whose
- * kind is not shown (null).
+ * kind is not shown (null). Leave asked for and not answered is `asked`, with no kind and no id.
  */
 export const BoardAwayDto = z
   .object({
-    id: IdSchema,
+    id: IdSchema.nullable(),
     personId: IdSchema,
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
     kind: UnavailabilityKindSchema.nullable(),
     ownCompany: z.boolean(),
+    asked: z.boolean().default(false),
   })
   .strict();
 export type BoardAwayDto = z.infer<typeof BoardAwayDto>;
@@ -588,6 +593,41 @@ export type QueueItemDto = z.infer<typeof QueueItemDto>;
 
 export const ScheduleQueueDto = z.object({ items: z.array(QueueItemDto) }).strict();
 export type ScheduleQueueDto = z.infer<typeof ScheduleQueueDto>;
+
+/**
+ * *Somebody else has to go* (docs/runs/phase7/fu-booked-and-away.md): the company's visits still to
+ * come whose person cannot come at their hour. Never why, and never more than that they cannot.
+ */
+export const VisitsWithoutPersonInput = z.object({ entityId: EntityIdSchema }).strict();
+export type VisitsWithoutPersonInput = z.input<typeof VisitsWithoutPersonInput>;
+
+/** The most visits the list shows; the rest are counted. */
+export const VISITS_WITHOUT_PERSON_MAX = 50;
+
+export const VisitWithoutPersonDto = z
+  .object({
+    id: IdSchema,
+    projectNo: z.string(),
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
+    stepKey: z.string(),
+    stepTitle: z.string().nullable(),
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    state: ScheduleSlotStateSchema,
+    /** The engineer's or the crew's name. */
+    who: z.string(),
+    /** It is a crew's, of which somebody cannot come. */
+    ofCrew: z.boolean(),
+  })
+  .strict();
+export type VisitWithoutPersonDto = z.infer<typeof VisitWithoutPersonDto>;
+
+export const VisitsWithoutPersonDto = z
+  .object({ visits: z.array(VisitWithoutPersonDto), total: z.number().int().min(0) })
+  .strict();
+export type VisitsWithoutPersonDto = z.infer<typeof VisitsWithoutPersonDto>;
 
 /** Whom a visit is for: a project going on, looked for by its customer, village or number. */
 export const FindVisitProjectsInput = z
@@ -857,6 +897,8 @@ export const ProjectVisitDto = z
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
     state: z.enum(['proposed', 'confirmed', 'done']),
+    /** Whoever is on it cannot come, for a reader of the company's projects; never why. */
+    needsSomebody: z.boolean().default(false),
   })
   .strict();
 export type ProjectVisitDto = z.infer<typeof ProjectVisitDto>;

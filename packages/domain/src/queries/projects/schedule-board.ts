@@ -20,6 +20,9 @@ import {
   UnavailabilityListDto,
   VisitCheckDto,
   VISIT_MOVE_DAYS,
+  VISITS_WITHOUT_PERSON_MAX,
+  VisitsWithoutPersonDto,
+  VisitsWithoutPersonInput,
   type BoardAwayDto,
   type BoardSlotDto,
   type ScheduleConflictDto,
@@ -47,22 +50,27 @@ import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
-  busyFacts,
   leaveUnderWay,
   nameConflictProjects,
-  peopleNotGoing,
   projectCustomers,
   sitePoints,
   subsidyVisitOpen,
   visitPeople,
-  type ScheduledAway,
 } from '../../commands/projects/schedule-shared';
+import {
+  comingFacts,
+  notFree,
+  peopleNotGoing,
+  visitsWithoutPerson,
+  type ComingFacts,
+} from '../../projects/can-come';
 import {
   addDays,
   findScheduleConflicts,
   firstFreeTime,
   istDay,
   istMidnight,
+  offTheProject,
   suggestSlots,
   whoCannotGo,
   type GeoPoint,
@@ -178,15 +186,24 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
     .limit(BOARD_SLOTS_MAX);
 }
 
-/** A person's time away as the board and a visit's page show it. */
-const boardAway = (a: ScheduledAway, entityId: number): BoardAwayDto => ({
-  id: a.id,
-  personId: a.personId,
-  startsAt: a.startsAt.toISOString(),
-  endsAt: a.endsAt.toISOString(),
-  kind: a.kind,
-  ownCompany: a.entityId === entityId,
-});
+/** The people's time away, and leave they asked for, as the board and a visit's page show it. */
+const boardAway = (facts: ComingFacts, entityId: number, from: Date, to: Date): BoardAwayDto[] =>
+  [
+    ...facts.away.map((a) => ({ ...a, ownCompany: a.entityId === entityId, asked: false })),
+    // Of which company it is said no more than its kind.
+    ...facts.asked.map((a) => ({ ...a, ownCompany: false, asked: true })),
+  ]
+    .filter((a) => a.startsAt < to && a.endsAt > from)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+    .map(({ id, personId, startsAt, endsAt, kind, ownCompany, asked }) => ({
+      id,
+      personId,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      kind,
+      ownCompany,
+      asked,
+    }));
 
 type VisitRow = Awaited<ReturnType<typeof boardSlotsQuery>>[number];
 
@@ -342,17 +359,18 @@ export async function scheduleBoard(
   ];
   const peopleCount = allPeople.length;
   const everyone = allPeople.slice(0, BOARD_PEOPLE_MAX);
-  const facts = await busyFacts(
+  const facts = await comingFacts(
     ctx.tx,
+    input.entityId,
     everyone,
     new Date(from.getTime() - DAY_MS),
     new Date(to.getTime() + DAY_MS),
   );
   const projectIds = [...new Set(slots.map((s) => s.projectId))];
-  const [points, customers, gone, holidays] = await Promise.all([
+  const [points, customers, without, holidays] = await Promise.all([
     sitePoints(ctx.tx, projectIds),
     projectCustomers(ctx.tx, projectIds),
-    peopleNotGoing(ctx.tx, input.entityId, slots.filter((s) => toCome(s, now)).flatMap(peopleOf)),
+    visitsWithoutPerson(ctx.tx, input.entityId),
     namedHolidaysBetween(
       ctx.tx,
       input.entityId,
@@ -369,9 +387,13 @@ export async function scheduleBoard(
       endsAt: s.endsAt,
       point,
     };
+    const found = [
+      ...(toCome(s, now) ? whoCannotGo(visit, facts.gone) : []),
+      ...findScheduleConflicts(visit, facts.visits, [...facts.away, ...facts.asked]),
+    ];
     return boardSlot(s, customers.get(s.projectId), point, [
-      ...(toCome(s, now) ? whoCannotGo(visit.personIds, gone) : []),
-      ...findScheduleConflicts(visit, facts.visits, facts.away),
+      ...offTheProject(visit, found, without.has),
+      ...found,
     ]);
   });
   // Each clash names the other visit's project, in one read for the whole board.
@@ -391,9 +413,7 @@ export async function scheduleBoard(
     view: input.view,
     rows,
     slots: boardSlots,
-    away: facts.away
-      .filter((a) => a.startsAt.getTime() < to.getTime() && a.endsAt.getTime() > from.getTime())
-      .map((a) => boardAway(a, input.entityId)),
+    away: boardAway(facts, input.entityId, from, to),
     busy: facts.visits
       .filter((v) => v.entityId !== input.entityId && v.startsAt < to && v.endsAt > from)
       .flatMap((v) =>
@@ -772,6 +792,73 @@ export async function listUnavailability(
   });
 }
 
+/** The visits named that the caller reads, soonest first, with whoever is on them. */
+export function visitsWithoutPersonQuery(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  ids: readonly string[],
+) {
+  const s = schema.scheduleSlots;
+  const p = schema.projects;
+  const m = schema.projectMilestones;
+  const who = schema.principals;
+  const c = schema.crews;
+  return ctx.tx
+    .select({ ...VISIT_COLUMNS, engineer: who.displayName, crew: c.name })
+    .from(s)
+    .innerJoin(p, eq(p.id, s.projectId))
+    .leftJoin(m, eq(m.id, s.milestoneId))
+    .leftJoin(who, eq(who.id, s.engineerId))
+    .leftJoin(c, eq(c.id, s.crewId))
+    .where(and(eq(s.entityId, entityId), sql`${s.id} = any(${uuidList(ids)}::uuid[])`))
+    .orderBy(asc(s.startsAt), asc(s.id));
+}
+
+/**
+ * *Somebody else has to go* (docs/runs/phase7/fu-booked-and-away.md): the company's visits to come
+ * whose person cannot come at their hour, the soonest first, for whoever books its visits. Which and
+ * when, and never why.
+ */
+export async function listVisitsWithoutPerson(
+  ctx: ScheduleReadContext,
+  rawInput: unknown,
+): Promise<VisitsWithoutPersonDto> {
+  const input = parseQueryInput(
+    VisitsWithoutPersonInput,
+    rawInput,
+    'projects.visits.without_person',
+  );
+  requireScheduler(ctx, input.entityId);
+  const { slotIds } = await visitsWithoutPerson(ctx.tx, input.entityId);
+  if (slotIds.length === 0) return { visits: [], total: 0 };
+  const rows = await visitsWithoutPersonQuery(
+    ctx,
+    input.entityId,
+    slotIds.slice(0, VISITS_WITHOUT_PERSON_MAX),
+  );
+  const customers = await projectCustomers(
+    ctx.tx,
+    rows.map((r) => r.projectId),
+  );
+  return VisitsWithoutPersonDto.parse({
+    visits: rows.map((r) => ({
+      id: r.id,
+      projectNo: r.projectNo,
+      subsidyStage: r.subsidyStage,
+      stepKey: r.stepKey,
+      stepTitle: r.stepTitle,
+      customerName: customers.get(r.projectId)?.customerName ?? null,
+      village: customers.get(r.projectId)?.village ?? null,
+      startsAt: r.startsAt.toISOString(),
+      endsAt: r.endsAt.toISOString(),
+      state: r.state,
+      who: r.engineer ?? r.crew ?? '',
+      ofCrew: r.crewId !== null,
+    })),
+    total: slotIds.length,
+  });
+}
+
 /** The visit asked for, whatever its state, with what says whether it can still be moved. */
 export function oneVisitQuery(ctx: ScheduleReadContext, entityId: number, slotId: string) {
   const s = schema.scheduleSlots;
@@ -844,34 +931,41 @@ export async function scheduleVisit(
   const until = movable
     ? new Date(istMidnight(firstDay).getTime() + (VISIT_MOVE_DAYS + 1) * DAY_MS)
     : new Date(Math.max(to.getTime(), slot.endsAt.getTime()) + DAY_MS);
-  const [facts, points] = await Promise.all([
-    busyFacts(ctx.tx, personIds, new Date(from.getTime() - DAY_MS), until),
+  const [facts, points, without] = await Promise.all([
+    comingFacts(ctx.tx, input.entityId, personIds, new Date(from.getTime() - DAY_MS), until),
     sitePoints(ctx.tx, [slot.projectId]),
+    visitsWithoutPerson(ctx.tx, input.entityId),
   ]);
   const others = facts.visits.filter((v) => v.id !== slot.id);
   const point = points.get(slot.projectId) ?? null;
-  const gone = toCome(slot, now)
-    ? whoCannotGo(personIds, await peopleNotGoing(ctx.tx, input.entityId, personIds))
-    : [];
+  const asIs: VisitFact = {
+    id: slot.id,
+    personIds,
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    point,
+  };
+  const found = [
+    ...(toCome(slot, now) ? whoCannotGo(asIs, facts.gone) : []),
+    ...findScheduleConflicts(asIs, others, [...facts.away, ...facts.asked]),
+  ];
   const conflicts =
     slot.state === 'cancelled'
       ? []
       : await nameConflictProjects(ctx.tx, [
-          ...gone,
-          ...findScheduleConflicts(
-            { id: slot.id, personIds, startsAt: slot.startsAt, endsAt: slot.endsAt, point },
-            others,
-            facts.away,
-          ),
+          ...offTheProject(asIs, found, without.has),
+          ...found,
         ]);
   const free =
-    // Another time does not help a visit whose person can go at none.
-    movable && conflicts.length > 0 && gone.length === 0
+    // Another time does not help a visit whose person can go at none: it is given to somebody else.
+    movable &&
+    conflicts.some((c) => c.kind !== 'asked_away') &&
+    !conflicts.some((c) => c.kind === 'cannot_go' || c.kind === 'no_sign_in')
       ? firstFreeTime(
           { point, durationMin: (slot.endsAt.getTime() - slot.startsAt.getTime()) / MINUTE_MS },
           { firstDay, days: VISIT_MOVE_DAYS },
           personIds,
-          { visits: others, away: facts.away },
+          { visits: others, away: notFree(facts) },
           { notBefore: nextQuarter(now) },
         )
       : undefined;
@@ -925,7 +1019,7 @@ export async function scheduleVisit(
               },
       };
     }),
-    away: thatDay(facts.away).map((a) => boardAway(a, input.entityId)),
+    away: boardAway(facts, input.entityId, from, to),
     moveTo:
       free === undefined
         ? null
@@ -975,8 +1069,9 @@ export async function suggestScheduleSlots(
   const from = istMidnight(input.firstDay);
   const to = new Date(from.getTime() + input.days * DAY_MS);
   const [facts, points, holidays] = await Promise.all([
-    busyFacts(
+    comingFacts(
       ctx.tx,
+      input.entityId,
       engineers,
       new Date(from.getTime() - DAY_MS),
       new Date(to.getTime() + DAY_MS),
@@ -1002,7 +1097,7 @@ export async function suggestScheduleSlots(
     { point: points.get(input.projectId) ?? null, durationMin: input.durationMin },
     { firstDay: input.firstDay, days: input.days },
     engineers,
-    { visits: facts.visits.filter((v) => v.id !== input.slotId), away: facts.away },
+    { visits: facts.visits.filter((v) => v.id !== input.slotId), away: notFree(facts) },
     { notBefore: nextQuarter(now), limit: 10 },
   );
   return SlotSuggestionsDto.parse({
