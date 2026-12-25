@@ -62,9 +62,7 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
       quoteId: null,
       subjectId: subject,
     };
-    expect(noticeHref({ ...left, left: { userId: account } })).toBe(
-      `/admin/users/${account}`,
-    );
+    expect(noticeHref({ ...left, left: { userId: account } })).toBe(`/admin/users/${account}`);
     expect(noticeHref({ ...left, left: null })).toBe('/admin/users');
     // J1: a project kept for its cancelled order opens the project.
     expect(
