@@ -491,7 +491,7 @@ Each suite and each project on a fresh, seeded database of its own, in the Linux
 |---|---|---|
 | `@shakti/db` on Postgres | `39276221d` | 3,975 passed (122 files) |
 | `@shakti/domain` on Postgres | `d8322d498` | 3,708 passed (217 files) |
-| `web` on Postgres | `1a536a014` | in line, not run yet |
+| `web` on Postgres | `1a536a014` | 985 passed, 3 skipped (83 files) |
 | Every journey, desktop light, once | `207ea0ca4` | 706 passed, 13 skipped, 12 failed on pictures: 11 follow the new words, and `everything-working` followed other journeys (mended, above) |
 | The 30 specs whose pictures changed, compared | `6ce58f769`, the phone's picture beside it | light 233 passed, 1 skipped; dark 222 and 12; phone 222 and 12; none on a second try |
 
