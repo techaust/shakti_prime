@@ -44,17 +44,17 @@ export async function signedInIn(entityId: number): Promise<Principal> {
 }
 
 /**
- * The companies, among those the caller views, where their role gives them a home section. Worked
+ * The companies, among those the caller views, where their role gives them one of the home sections. Worked
  * out from the session alone: a server action is a public endpoint, so it never takes the list
  * from the browser, and a caller cannot make it read more companies than they hold roles in.
  */
-export async function sessionSectionEntities(section: HomeSection): Promise<number[]> {
+export async function sessionSectionEntities(...sections: HomeSection[]): Promise<number[]> {
   const principal = await signedIn();
   const session = await currentSession();
   const viewed = (session?.access.entities ?? []).filter((e) =>
     principal.entityIds.includes(e.entityId),
   );
-  return [...new Set(sectionEntities(viewed, section))];
+  return [...new Set(sections.flatMap((section) => sectionEntities(viewed, section)))];
 }
 
 /**
@@ -114,11 +114,16 @@ export interface Schema<T> {
 
 /**
  * Parses an action's input once, answering `validation_failed` with the issues instead of a raw
- * `ZodError`, which the screens would show as an unexpected failure (AUDIT L13).
+ * `ZodError`, which the screens would show as an unexpected failure (AUDIT L13). Where only what the
+ * page showed (`seen`) has another form nothing typed is wrong: the page is of an older version of
+ * the app, and `conflict` asks to refresh it, as the runner does (`checkedInput()`).
  */
 export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
+    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
+      throw new DomainError('conflict', 'facts of another form', { reason: 'conflict' });
+    }
     throw new DomainError('validation_failed', 'invalid input', {
       issues: parsed.error.issues.map((i) => ({
         path: i.path.map(String).join('.'),

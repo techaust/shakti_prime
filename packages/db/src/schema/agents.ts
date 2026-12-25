@@ -256,6 +256,14 @@ export const agentActions = pgTable(
       'btree',
       sql`(${t.inputJson} ->> 'opportunityId')`,
     ),
+    // The actions about a customer or one of their chats (a drafted reply): the retention job asks
+    // whether there was one lately and removes what it says.
+    index('agent_actions_account_idx')
+      .using('btree', sql`(${t.inputJson} ->> 'accountId')`)
+      .where(sql`(${t.inputJson} ->> 'accountId') is not null`),
+    index('agent_actions_thread_idx')
+      .using('btree', sql`(${t.inputJson} ->> 'threadId')`)
+      .where(sql`(${t.inputJson} ->> 'threadId') is not null`),
     // The shadow report: one company's shadowed proposals of one agent, newest first (A1).
     index('agent_actions_shadow_idx')
       .on(t.entityId, t.agent, t.createdAt.desc(), t.id.desc())
@@ -352,6 +360,10 @@ export const inboxItems = pgTable(
     index('inbox_items_entity_open_idx').on(t.entityId, t.state, t.createdAt, t.id),
     // The items about one lead or customer: the retention job reads and clears their notes.
     index('inbox_items_subject_idx').on(t.subjectId),
+    // What was decided lately, over one company or several, read backwards for the latest first.
+    index('inbox_items_done_idx')
+      .on(t.doneAt, t.id)
+      .where(sql`${t.state} = 'done'`),
   ],
 );
 

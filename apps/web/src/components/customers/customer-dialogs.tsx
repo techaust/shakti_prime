@@ -15,8 +15,8 @@ import {
   Textarea,
   toast,
   Uploader,
-  type UploadControls,
   type ReturnFocusTo,
+  type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
@@ -53,7 +53,7 @@ import {
   SITE_TYPES,
   TASK_KINDS,
 } from '../../screens/contract-values';
-import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
@@ -285,6 +285,7 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
+    const gstin = orNull(data, 'gstin');
     run(
       {
         entityId: view.entityId,
@@ -292,7 +293,8 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
         name: formText(data, 'name'),
         // A dealer's type is not offered to a caller who may not change it: it stays as it is.
         type: typeLocked ? undefined : formText(data, 'type'),
-        gstin: orNull(data, 'gstin'),
+        // Checked when it is changed: an older mistyped one stops no other change.
+        gstin: gstin === view.account.gstin ? undefined : gstin,
         billingStateCode: orNull(data, 'billingStateCode'),
       },
       onDone,

@@ -1,12 +1,12 @@
 'use client';
 
-import type { ThreadViewDto } from '@shakti/contracts';
+import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { SendIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { sendWhatsAppMessage } from '../../actions/messaging';
-import { useCommand } from '../../components/screens/use-command';
+import { useCommand, type CommandFailure } from '../../components/screens/use-command';
 import { useLeaveGuard } from '../../components/screens/use-leave-guard';
 import { NotSent } from './reply-box';
 
@@ -17,12 +17,18 @@ import { NotSent } from './reply-box';
 export function ReadyMessage({
   entityId,
   view,
+  newest,
   onSent,
+  onChanged,
   onClose,
 }: {
   entityId: number;
   view: ThreadViewDto;
-  onSent: () => void;
+  /** The newest message the person can have read here, their own last one with them. */
+  newest: string | null;
+  onSent: (message: WhatsAppMessageDto) => void;
+  /** Refused, as the chat or the ready message is not as it was read. */
+  onChanged: (failure: CommandFailure) => void;
   /** Back to the reply box, while the customer may still be written to freely. */
   onClose?: () => void;
 }) {
@@ -31,10 +37,15 @@ export function ReadyMessage({
   const id = useId();
   const send = useCommand(sendWhatsAppMessage, `send:${view.thread.id}`);
   const [name, setName] = useState('');
-  const [values, setValues] = useState<string[]>([]);
+  const [typed, setValues] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
   const chosen = view.templates.find((template) => template.name === name);
+  const values = chosen === undefined ? [] : chosen.params.map((_, index) => typed[index] ?? '');
   const { windowOpen } = view.thread;
+  function empty() {
+    setValues([]);
+    setName('');
+  }
   const guard = useLeaveGuard(values.some((value) => value.trim() !== ''));
   return (
     <>
@@ -52,12 +63,23 @@ export function ReadyMessage({
               kind: 'template',
               templateName: chosen.name,
               params: values,
+              seen: {
+                newestMessageId: newest,
+                templateLabel: chosen.label,
+                templateValues: chosen.params,
+              },
             },
-            () => {
-              setValues([]);
-              setName('');
+            (message) => {
+              empty();
               toast.success(thread('sent'));
-              onSent();
+              onSent(message);
+            },
+            {
+              onFailed: (failure) => {
+                // Its words or its blanks are others now, so what was typed fits it no more.
+                if (failure.asRead?.changed.some((fact) => fact !== 'newestMessageId')) empty();
+                onChanged(failure);
+              },
             },
           );
         }}
@@ -103,7 +125,7 @@ export function ReadyMessage({
                   maxLength={1024}
                   value={values[index] ?? ''}
                   onChange={(event) => {
-                    setValues((all) => all.map((v, i) => (i === index ? event.target.value : v)));
+                    setValues(values.map((v, i) => (i === index ? event.target.value : v)));
                   }}
                 />
               </Field>

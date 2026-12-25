@@ -1,16 +1,25 @@
-import { AssignProjectInput, DomainError, newId, ProjectDto } from '@shakti/contracts';
+import {
+  AssignProjectInput,
+  DomainError,
+  newId,
+  ProjectDto,
+  ProjectPeopleAsRead,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readProject } from '../../queries/projects/project-dto';
-import { lockProject, writeProject } from './project-shared';
+import { projectPeople } from '../../queries/projects/project-people';
+import { lockProject, projectChangedBy, writeProject } from './project-shared';
 
 /**
  * `projects.project.assign` (docs/03-roadmap-appendix/phase4.md §5): who runs the project (its
  * owner, the Project Manager) and the people on it, each a person with a role in the project's
  * company. The list replaces the one before. What a Field Engineer's or a Lead Converter's `own`
  * scope reads follows from it (`app.project_is_mine()`). For the company's Project Manager or
- * General Manager (`projects.write` for the company); people only.
+ * General Manager (`projects.write` for the company); people only. The page sends who it showed
+ * (`seen`), so that whom another manager put on or took off meanwhile is not undone unread.
  */
 export const assignProject = defineCommand({
   name: 'projects.project.assign',
@@ -20,8 +29,27 @@ export const assignProject = defineCommand({
   input: AssignProjectInput,
   output: ProjectDto,
   auditFields: ['ownerId', 'assigneeIds'],
+  // The trail keeps who the page showed, not what they are called.
+  auditInput: ({ seen, ...input }) => ({
+    ...input,
+    seen: { owner: seen.owner?.id ?? null, people: seen.people.map((person) => person.id) },
+  }),
   async handler(ctx, input) {
     const row = await lockProject(ctx, input.entityId, input.projectId);
+    const now = await projectPeople(ctx, row);
+    const before = now.people.map((person) => person.id);
+    const seenOn = input.seen.people.map((person) => person.id);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now,
+      dto: ProjectPeopleAsRead,
+      by: await projectChangedBy(ctx, row.id, 'people', [
+        ...((input.seen.owner?.id ?? null) === row.ownerId ? [] : ['ownerId']),
+        ...(seenOn.length === before.length && seenOn.every((id) => before.includes(id))
+          ? []
+          : ['assigneeIds']),
+      ]),
+    });
     const people = [
       ...new Set([...(input.ownerId === null ? [] : [input.ownerId]), ...input.assigneeIds]),
     ];
@@ -38,9 +66,6 @@ export const assignProject = defineCommand({
       }
     }
     const a = schema.projectAssignments;
-    const before = (
-      await ctx.tx.select({ personId: a.personId }).from(a).where(eq(a.projectId, row.id))
-    ).map((x) => x.personId);
     const leaving = before.filter((id) => !input.assigneeIds.includes(id));
     const joining = input.assigneeIds.filter((id) => !before.includes(id));
     if (leaving.length > 0) {

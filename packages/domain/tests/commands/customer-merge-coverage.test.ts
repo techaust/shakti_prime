@@ -24,6 +24,7 @@ import { countMergeMoves } from '../../src/queries/crm/duplicates';
 import { listAccountLoans } from '../../src/queries/crm/loans';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
 import { accountProjects } from '../../src/queries/projects/list-projects';
+import { asShown } from '../as-shown';
 
 /**
  * A joined customer keeps every paper and project (docs/runs/phase7/fu-joined-customers.md).
@@ -124,6 +125,10 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'outbox_events.aggregate_id': stays('an event already sent'),
   'payment_reminders.message_id': null,
   'playbook_directives.conflicts_with': null,
+  // An item names a record, or a customer by its name. A join changes neither's id, and the erasure
+  // reads again what each is and asks about what is new: a choice about a record that is no longer
+  // on the asker's customers does nothing (shared-erasure.test.ts, "a join while a request is open").
+  'privacy_request_items.record_id': stays('the record or customer a choice was made about'),
   'privacy_requests.export_requested_file_id': null,
   'proforma_lines.composite_rule_id': null,
   'proforma_lines.item_id': null,
@@ -179,8 +184,8 @@ function run<T = unknown>(
   entityIds?: readonly number[],
 ): Promise<T> {
   const who = entityIds === undefined ? principal : { ...principal, entityIds: [...entityIds] };
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(who, command, input).then((shown) =>
+    asPrincipal(who, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 

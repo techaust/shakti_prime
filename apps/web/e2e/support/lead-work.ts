@@ -19,11 +19,11 @@ export async function ownPhone(page: Page, number: string): Promise<void> {
   await page.goto('/settings/profile');
   const section = page.locator('#dial-phone');
   const field = await hydrated(section.getByLabel('Your phone number'));
-  await expect(async () => {
-    await field.fill(number);
-    await section.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 30_000 });
+  // A number saved by an earlier journey is no change, and nothing is sent for it.
+  if ((await field.inputValue()) === `+91 ${number}`) return;
+  await field.fill(number);
+  await section.getByRole('button', { name: 'Save numbers' }).click();
+  await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
 }
 
 /** The open lead: its name is the page's heading. */

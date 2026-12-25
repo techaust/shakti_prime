@@ -7,6 +7,7 @@ import type { CustomerLanguage, LeadPageDto, OpportunityState } from '@shakti/co
 export interface CallableLead {
   entityId: number;
   opportunityId: string;
+  accountId: string;
   customerName: string;
   language: CustomerLanguage;
   state: OpportunityState;
@@ -21,6 +22,7 @@ export function callableOf(lead: LeadPageDto): CallableLead {
   return {
     entityId: lead.entityId,
     opportunityId: lead.opportunityId,
+    accountId: lead.accountId,
     customerName: lead.customerName,
     language: lead.language,
     state: lead.state,

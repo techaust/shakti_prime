@@ -1,6 +1,11 @@
 'use client';
 
-import type { DialOutcomeDto, DialReadinessDto, ProviderCallDto } from '@shakti/contracts';
+import type {
+  DialledAsRead,
+  DialOutcomeDto,
+  DialReadinessDto,
+  ProviderCallDto,
+} from '@shakti/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { dialCall, dialReadiness, providerCallStatus } from '../../actions/dialling';
 import { answerLost, settle } from '../screens/settle';
@@ -140,22 +145,28 @@ export function useDialling(
     saved,
     leaving,
     onCall,
+    readAgain,
   }: {
     /** The provider calls whose log is saved: none of them is shown or handed over again. */
     saved: readonly string[];
     /** Another lead is on its way: Call waits, so it never rings the customer being left. */
     leaving: boolean;
     onCall: (call: DialledCall | undefined) => void;
+    /** Reads the open lead again: its number is another one by now. */
+    readAgain: () => void;
   },
 ) {
   const entityId = lead?.entityId;
   const opportunityId = lead?.opportunityId;
   const customerName = lead?.customerName ?? '';
+  const phoneLast4 = lead?.phoneLast4 ?? undefined;
   const ready = useQuery<DialReadinessDto>();
   const dial = useQuery<DialOutcomeDto>(opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
   const [held, setHeld] = useState<HeldCalls>({});
   const [refusals, setRefusals] = useState<{ lead: string; reasons: Refusals }>();
+  /** The number the last press of Call was for, as the page showed it then. */
+  const [pressed, setPressed] = useState<DialledAsRead>();
   /** The lead whose call the provider is being asked for. */
   const [placing, setPlacing] = useState<string>();
   /** The leads with a call of an earlier page, until the server says whether it has its result. */
@@ -270,17 +281,26 @@ export function useDialling(
   const turnedOff = reachable && ok?.switchedOff === true;
   const offered = reachable && !turnedOff && ok?.available === true;
 
+  // The digits the page shows: the lead's, or those of the answer that said they had changed,
+  // until the lead is read again.
+  const told =
+    pressed?.phoneLast4 === phoneLast4 ? dial.failure?.asRead?.now.phoneLast4 : undefined;
+  const numberShown = typeof told === 'string' ? told : phoneLast4;
+
   const place = useCallback(() => {
-    if (entityId === undefined || opportunityId === undefined) return;
+    if (entityId === undefined || opportunityId === undefined || numberShown === undefined) return;
     if (!offered || !ok.dialPhoneSet || live || leaving || dial.pending) return;
     setRefusals(undefined);
     // The dial leaves now: the server's start of the call is set against this moment.
     const sentAt = Date.now();
+    const seen = { phoneLast4: numberShown };
+    setPressed(seen);
     setPlacing(opportunityId);
     dial.load(
       async () => {
-        const answer = await settle(() => dialCall({ entityId, opportunityId }));
+        const answer = await settle(() => dialCall({ entityId, opportunityId, seen }));
         setPlacing(undefined);
+        if (!answer.ok && answer.asRead !== undefined) readAgain();
         return answer;
       },
       (outcome) => {
@@ -297,7 +317,18 @@ export function useDialling(
         }
       },
     );
-  }, [offered, ok, live, leaving, dial, entityId, opportunityId, customerName]);
+  }, [
+    offered,
+    ok,
+    live,
+    leaving,
+    dial,
+    entityId,
+    opportunityId,
+    customerName,
+    numberShown,
+    readAgain,
+  ]);
 
   return {
     /** Whether Call is offered has been answered for the lead's company. */
@@ -316,6 +347,9 @@ export function useDialling(
     now,
     refusals: refusals !== undefined && refusals.lead === opportunityId ? refusals.reasons : [],
     failure: dial.failure,
+    pressed,
+    /** The last digits of the number that Call rings, for the page to show. */
+    numberShown,
     /** Why nobody could say whether Call is offered, and how to ask again. */
     unread: notAnswered,
     askNow,

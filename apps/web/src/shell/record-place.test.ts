@@ -23,13 +23,26 @@ function valuePages(dir = bos): string[] {
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
   '/admin/roles/[roleKey]',
+  // A person may work in several companies, and is found in each of theirs being viewed.
+  '/admin/users/[id]',
+  // The company itself, and one of the messages every company sends.
+  '/settings/companies/[id]',
+  '/settings/whatsapp-templates/[message]',
   '/hr/salary-sheets/[month]',
   '/inventory/reports/[report]',
   '/reports/[report]',
+  // A pipeline, by its key, is a setting; one of a company out of view is not found.
+  '/settings/pipelines/[key]/edit',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
   // Two records that may be one; in another company the list of its pairs opens in its place.
   '/duplicates/[entityId]/[candidateId]',
+  // Items and kits are the group's: their pages open in every company.
+  ...['/catalogue', '/price-master'].flatMap((base) =>
+    ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
+  ),
+  // A vendor is the group's: its page opens in every company, with that company's orders.
+  '/procurement/vendors/[id]',
 ];
 
 describe('the pages of one record', () => {
@@ -38,8 +51,13 @@ describe('the pages of one record', () => {
     expect(pages.length).toBeGreaterThan(20);
     const unknown = pages.filter(
       (page) =>
-        askedRecord(page.replace('[entityId]', '2').replaceAll(/\[[a-zA-Z]+\]/g, ID), '')?.id !==
-        ID,
+        askedRecord(
+          page
+            .replace('[entityId]', '2')
+            .replace('[kind]', 'check-in')
+            .replaceAll(/\[[a-zA-Z]+\]/g, ID),
+          '',
+        )?.id !== ID,
     );
     expect(unknown).toEqual([]);
   });
@@ -100,6 +118,7 @@ describe('recordAddress', () => {
   it('names the company of the record, once', () => {
     expect(recordAddress(`/orders/2/${ID}`, '', 2)).toBe(`/orders/2/${ID}`);
     expect(recordAddress(`/orders/2/${ID}`, 'tab=stock', 2)).toBe(`/orders/2/${ID}?tab=stock`);
+    expect(recordAddress(`/projects/schedule/2/${ID}`, '', 2)).toBe(`/projects/schedule/2/${ID}`);
     expect(recordAddress(`/inventory/serials/${ID}`, 'company=1', 3)).toBe(
       `/inventory/serials/${ID}?company=3`,
     );

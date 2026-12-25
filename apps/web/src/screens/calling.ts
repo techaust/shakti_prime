@@ -8,12 +8,10 @@ import type {
   DispositionNextAction,
   ListCallQueueInput,
   ListTeamQueuesInput,
-  OpportunityLostReason,
   OpportunityState,
 } from '@shakti/contracts';
 import type { Route } from 'next';
-import { companyParam, localFromIso } from './customers';
-import { IST_OFFSET_MS } from './ist';
+import { companyParam } from './customers';
 
 /** What an outcome asks the caller for before the call is saved. */
 export type OutcomeNeed = 'callbackTime' | 'lostReason' | 'nurtureReason';
@@ -30,11 +28,6 @@ export function outcomeNeeds(
   if (nextAction === 'not_interested' || nextAction === 'wrong_number') return 'lostReason';
   if (nextAction === 'nurture' && state === 'open') return 'nurtureReason';
   return undefined;
-}
-
-/** The lost reason the dialog starts on for an outcome: the caller may choose another. */
-export function suggestedLostReason(nextAction: DispositionNextAction): OpportunityLostReason {
-  return nextAction === 'wrong_number' ? 'not_reachable' : 'not_interested';
 }
 
 /** What a key pressed on the workspace asks for. */
@@ -82,27 +75,6 @@ export function nextLead(
   const at = current === undefined ? -1 : items.findIndex((i) => i.opportunityId === current);
   const next = items[at + 1] ?? items[0];
   return next?.opportunityId === current ? undefined : next;
-}
-
-const HOUR_MS = 3_600_000;
-
-/**
- * The time a callback field starts on, as a `datetime-local` value in India time: 10:00 the next
- * day, a time inside calling hours the caller changes as the customer asks.
- */
-export function defaultCallbackLocal(now: Date): string {
-  const local = new Date(now.getTime() + IST_OFFSET_MS);
-  const nextDay = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
-  return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
-}
-
-/**
- * Whether a time of a `datetime-local` box, which is India's, lies in the calling hours, 9 AM to
- * 9 PM (`withinCallingHours()`, which the server asks).
- */
-export function inCallingHours(local: string): boolean {
-  const time = local.slice(11, 16);
-  return time >= '09:00' && time < '21:00';
 }
 
 /** The companies' names by id while several are viewed; undefined while one is, which needs none. */

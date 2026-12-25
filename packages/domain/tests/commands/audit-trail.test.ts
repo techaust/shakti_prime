@@ -2,6 +2,7 @@ import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
   principalFor,
@@ -281,7 +282,7 @@ const recordedRole = (key: Parameters<typeof roleId>[0]) => ({
 
 describe('the before and after of every admin and pricing command', () => {
   it('admin.user.role.set records the access list it replaced and the one it set', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     await addSession(target.id);
     const requestId = newId();
@@ -306,8 +307,10 @@ describe('the before and after of every admin and pricing command', () => {
   });
 
   it('admin.user.suspend and reactivate record the status either side, and a repeat changes nothing', async () => {
-    const exec = await createTestPrincipal('executive');
-    const target = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    const exec = await createTestExecutive();
+    const target = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }], {
+      password: true,
+    });
     await addSession(target.id);
     const suspended = newId();
     await executeCommand(exec, { requestId: suspended }, suspendUser, {
@@ -391,6 +394,7 @@ describe('the before and after of every admin and pricing command', () => {
         priceListId: list,
         itemId: item,
         price: '1500.00',
+        seen: { state: 'draft', price: null },
       });
       expect(await rowsOf(first)).toEqual([
         expect.objectContaining({
@@ -415,6 +419,7 @@ describe('the before and after of every admin and pricing command', () => {
         itemId: item,
         price: '1650.00',
         reason: 'supplier increase',
+        seen: { state: 'draft', price: '1500.00' },
       });
       expect(await rowsOf(second)).toEqual([
         expect.objectContaining({

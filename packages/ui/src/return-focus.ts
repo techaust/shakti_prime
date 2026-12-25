@@ -90,11 +90,24 @@ function holdsFocus(el: HTMLElement): boolean {
   return doc?.activeElement === el;
 }
 
+/** Where a person types. */
+const TYPING_PLACE = 'input, textarea, select, [contenteditable="true"]';
+
+/**
+ * Whether a box is being typed in now. The dialog has left the page by the time focus returns, so
+ * the box is outside it: the person went there while it was closing.
+ */
+function typesElsewhere(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.activeElement?.matches(TYPING_PLACE) === true;
+}
+
 /**
  * The dialog's `onCloseAutoFocus`: the caller's own handler first, then focus to the first place
  * that takes it. A place that looked able but did not take focus is passed over for the next.
  * Radix's own return is stopped only once focus has landed, so when no place takes it, that
- * return runs unchanged.
+ * return runs unchanged. A person who already types in a box keeps the focus there: taken away
+ * now, the rest of their words would land in another box.
  */
 export function returnFocusHandler(
   returnFocusTo: ReturnFocusTo | undefined,
@@ -102,7 +115,12 @@ export function returnFocusHandler(
 ): (event: Event) => void {
   return (event) => {
     onCloseAutoFocus?.(event);
-    if (event.defaultPrevented || returnFocusTo === undefined) return;
+    if (event.defaultPrevented) return;
+    if (typesElsewhere()) {
+      event.preventDefault();
+      return;
+    }
+    if (returnFocusTo === undefined) return;
     for (const target of focusableCandidates(returnFocusTo())) {
       target.focus();
       if (holdsFocus(target)) {

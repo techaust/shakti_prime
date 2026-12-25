@@ -74,13 +74,12 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     const [storageBin] = STOCK_JOURNEY.bins;
 
     // The replacement comes into stock first, as the store finds it.
-    await page.goto('/inventory/stock');
-    await (await hydrated(page.getByLabel('Item', { exact: true }))).fill(j.sku);
-    await page.getByRole('button', { name: 'Show stock' }).click();
-    await rowOf(dataGrid(page, 'Stock by hub, bin and item'), j.sku)
-      .first()
-      .getByRole('link', { name: j.pump })
-      .click();
+    await page.goto('/inventory/stock?view=items');
+    await (await hydrated(page.getByLabel('Item name or code'))).fill(j.sku);
+    // The search has answered once the item stands alone.
+    const stock = dataGrid(page, 'Stock by item');
+    await expect(stock.getByRole('link')).toHaveCount(1);
+    await rowOf(stock, j.sku).getByRole('link', { name: j.pump }).click();
     await (await hydrated(page.getByRole('button', { name: 'Adjust stock' }))).click();
     const adjust = page.getByRole('dialog', { name: `Adjust stock of ${j.pump}` });
     await adjust.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
@@ -89,6 +88,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
       .selectOption({ label: `${storageBin} (Storage)` });
     await adjust.getByLabel('Change').selectOption({ label: 'Found (add stock)' });
     await adjust.getByLabel('Serial numbers').fill(replacementNo);
+    await adjust.getByLabel('Serial numbers').press('Enter');
     await adjust.getByLabel('Reason').fill(`Replacement stock, walk ${run}`);
     await adjust.getByRole('button', { name: 'Save adjustment' }).click();
     await expect(page.getByText('Stock adjusted.')).toBeVisible();

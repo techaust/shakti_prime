@@ -4,6 +4,7 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
   type RoleKey,
+  newId,
 } from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -38,6 +39,7 @@ import {
   asPrincipalOn,
   callDefiner,
   closeDb,
+  createTestUser,
   definerShapes,
   definersNaming,
   didNothing,
@@ -239,6 +241,13 @@ let ids: {
 beforeAll(async () => {
   fx = await entityMatrixFixture();
   await addSweepRecords();
+  // Somebody who left company 1 and can still sign in: whom `app.close_left_sign_ins()` is for.
+  const gone = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+  await asMigrator(
+    (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                    created_by)
+             values (${newId()}, 1, ${gone.id}, 'Gone', '2020-04-01', false, '2020-04-30', ${gone.id})`,
+  );
   const per = (offset: number) =>
     `${fx.ownerId.slice(0, -4)}${((1 << 8) | offset).toString(16).padStart(4, '0')}`;
   const projectA = per(0x90);
@@ -544,6 +553,8 @@ interface DefinerRule {
   args?: (records: SweepRecords) => Readonly<Record<number, SQL>>;
 }
 const uuid = (id: string): SQL => sql`${id}::uuid`;
+/** When the sweep's visit starts (`sweep-records.ts`): tomorrow in India at ten. */
+const VISIT_START: SQL = sql`((((now() at time zone 'Asia/Kolkata')::date + 1)::timestamp at time zone 'Asia/Kolkata') + interval '10 hours')`;
 
 /**
  * The definers that name a Phase 4 table and that no request role may call, so no call of the sweep
@@ -555,7 +566,7 @@ const CLOSED: Readonly<Record<string, string>> = {
     'J10: a gate’s records, for the pack’s printer and its preview, which check their callers',
   'app.erase_privacy_people(smallint,uuid,uuid,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
-  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
+  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.goes_on_visits(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
@@ -564,6 +575,8 @@ const CLOSED: Readonly<Record<string, string>> = {
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.order_loan_gate_now(uuid)':
+    'vs-stock: a loan’s answer, for app.order_loan_gate() and app.dispatch_waits_on_accounts(), which check their callers',
   'app.on_visit_board(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.sync_leave_unavailability(smallint,uuid[])':
@@ -583,6 +596,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`now() - interval '1 day'`,
     }),
   },
+  'app.anonymise_stale_leads(smallint,integer,uuid[],uuid[])': {
+    of: 'the clean-up of old customers, which takes and holds the papers filed for them',
+    control: { by: 'system:workers' },
+    // No lead named: a run that finds nobody is still written down.
+    args: () => ({ 1: sql`24`, 2: sql`'{}'::uuid[]`, 3: sql`'{}'::uuid[]` }),
+  },
   'app.attach_discom_pack(smallint,uuid,uuid)': {
     of: 'J10, the render worker',
     control: { by: 'system:workers' },
@@ -592,6 +611,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J11, the render worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(matrixId(1, 0xdc)), 2: uuid(SWEEP_RECORDS.kitFile) }),
+  },
+  // It asks for a check-in of the caller's own, and nothing of the project.
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    of: 'F4',
+    control: { by: 'owner:field_engineer' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.project), 2: sql`now()` }),
   },
   'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': {
     of: 'J1',
@@ -697,7 +722,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     },
   },
   'app.erase_privacy_subject(smallint,uuid)': {
-    of: 'DP1',
+    of: 'DP1, and what an erasure left waiting for an order',
     control: {
       by: 'owner:executive',
       refused: { code: 'P0002', message: /privacy request .* not found/ },
@@ -725,6 +750,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The approved claim is of 1989, so this month's run would pay it; a journey may have made
     // last month's.
     args: () => ({ 1: sql`'1990-01-31'::date` }),
+  },
+  'app.close_left_sign_ins(smallint,integer)': {
+    of: 'the closing of the sign-ins of people who left, their phones included',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`1` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
@@ -760,7 +790,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:project_manager' },
   },
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
-    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
+    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts and ids of the vendors it was given',
     people: true,
     control: { by: 'owner:executive' },
     args: () => ({
@@ -820,6 +850,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
   },
+  'app.notice_site_missing_people(smallint,uuid)': {
+    of: 'F4, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
+  },
   'app.notice_qc_submitter(smallint,uuid)': {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
@@ -835,10 +870,27 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.alert) }),
   },
+  'app.notice_visit_change_people(smallint,uuid,uuid[],uuid[],timestamp with time zone,uuid)': {
+    of: 'vs-visits, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.visit),
+      2: sql`array[${uuid(SWEEP_RECORDS.engineer)}]`,
+      3: sql`'{}'::uuid[]`,
+      4: sql`now()`,
+      5: uuid(SWEEP_RECORDS.visit),
+    }),
+  },
   'app.notice_visit_people(smallint,uuid)': {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.visit) }),
+  },
+  'app.people_not_going(smallint,uuid[])': {
+    of: 'vs-visits, who can go on no visit any more, or not yet',
+    control: { by: 'owner:project_manager' },
+    // An id of nobody: whoever it names goes on no visit.
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
   },
   'app.open_subsidy_flow(uuid,uuid)': {
     of: 'J4',
@@ -862,7 +914,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
-  'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.order_loan_gate(uuid)': {
+    of: 'J2',
+    beside: 'it answers by app.order_loan_gate_now(), which reads the loan',
+  },
   'app.package_labels_due(text,timestamp with time zone,integer)': {
     of: 'the files’ hourly sweep',
     beside: 'it answers where a company’s package labels past their days are kept',
@@ -918,6 +973,22 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       0: sql`${`MX1/PRJ/2098-99/000${r.project === ids.projectA ? '1' : '2'}`}::text`,
       1: sql`null::real`,
     }),
+  },
+  'app.project_changed_by(uuid,text,text[])': {
+    of: 'the project screens',
+    people: true,
+    // No change of the matrix project is recorded, so the control is refused past its checks.
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '22023', message: /unknown part of a project/ },
+    },
+    args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
+  },
+  'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
+  'app.projects_missing_documents(uuid[])': {
+    of: 'the project screens',
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
@@ -1058,6 +1129,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
   },
+  'app.visit_booked_by(smallint,uuid,timestamp with time zone)': {
+    of: 'vs-visits, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.visit), 2: VISIT_START }),
+  },
+  'app.visit_booked_check(smallint,uuid)': {
+    of: 'vs-visits',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
   'app.visit_cancel_check(smallint,uuid,uuid)': {
     of: 'fu-visit-cancelled',
     people: true,
@@ -1070,6 +1151,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       1: uuid(SWEEP_RECORDS.project),
       2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
     }),
+  },
+  'app.visits_of_leave(smallint,uuid[])': {
+    of: "vs-visits, HR1's approved leave",
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.awayOverVisit)}]` }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',

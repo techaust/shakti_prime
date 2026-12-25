@@ -33,6 +33,8 @@ vi.mock('../../actions/agents', () => ({
 const { DRAFT_MAX, ReplyBox, replyWay } = await import('./reply-box');
 
 const ID = '01990000-0000-7000-8000-00000000d001';
+/** The newest message of the chat as it stands on the page. */
+const NEWEST = '01990000-0000-7000-8000-00000000d104';
 const draft = {
   itemId: '01990000-0000-7000-8000-00000000f001',
   body: 'Thank you. How deep is your bore, in feet?',
@@ -55,13 +57,17 @@ const type = (words: string) =>
     value?.set?.call(box(), words);
     box().dispatchEvent(new Event('input', { bubbles: true }));
   });
+const onSent = vi.fn();
+const onChanged = vi.fn();
 const theBox = (with_: typeof draft | undefined) => (
   <ReplyBox
     entityId={1}
     view={view}
     draft={with_}
+    newest={NEWEST}
     onDraftGone={() => undefined}
-    onSent={() => undefined}
+    onSent={onSent}
+    onChanged={onChanged}
   />
 );
 const show = (with_: typeof draft | undefined) => mount(theBox(with_));
@@ -74,7 +80,7 @@ const send = async () => {
 
 afterEach(async () => {
   await unmount();
-  for (const action of Object.values(sent)) action.mockClear();
+  for (const action of [...Object.values(sent), onSent, onChanged]) action.mockClear();
 });
 
 describe('replyWay', () => {
@@ -122,6 +128,7 @@ describe('the one reply box', () => {
       threadId: ID,
       kind: 'text',
       body: long,
+      seen: { newestMessageId: NEWEST },
     });
     expect(sent.reject.mock.invocationCallOrder[0]).toBeLessThan(
       sent.own.mock.invocationCallOrder[0] ?? 0,
@@ -198,6 +205,27 @@ describe('the one reply box', () => {
     expect(document.body.textContent).not.toContain(reply.drafted);
     await type('Our engineer comes on Friday.');
     await send();
-    expect(sent.own.mock.calls[0]?.[0]).toMatchObject({ body: 'Our engineer comes on Friday.' });
+    expect(sent.own.mock.calls[0]?.[0]).toMatchObject({
+      body: 'Our engineer comes on Friday.',
+      seen: { newestMessageId: NEWEST },
+    });
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('keeps the words of a reply that the chat went on without, and leaves it to the chat to say so', async () => {
+    const asRead = {
+      changed: ['newestMessageId'],
+      now: { newestMessageId: ID },
+      by: null,
+      at: null,
+    };
+    sent.own.mockResolvedValueOnce({ ok: false, error: 'changed_since_read', asRead } as never);
+    await show(undefined);
+    await type('Our engineer comes on Friday.');
+    await send();
+    expect(box().value).toBe('Our engineer comes on Friday.');
+    expect(onChanged.mock.calls[0]?.[0]).toMatchObject({ asRead });
+    expect(onSent).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 });

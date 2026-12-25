@@ -2,32 +2,30 @@
 
 import type { ActivityDto, ListTimelineInput, TimelinePageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { listTimeline } from '../../actions/crm';
 import { PartFailure } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';
+import { partOfPage } from '../screens/part-of-page';
 import { usePages } from '../screens/use-pages';
 import { TimelineRow } from './timeline-row';
 
 // The customer's WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1), read when shown.
-const WhatsAppChats = dynamic(() =>
+const WhatsAppChats = partOfPage(() =>
   import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
 );
 
 /**
  * The history of a customer in one company, newest first, by the kind and the words the address
- * holds (docs/runs/phase7/vs-customers.md, point 13), and under it their chats for whoever reads
- * their leads.
+ * holds (docs/runs/phase7/vs-customers.md, point 13), and under it their chats, drawn for everybody:
+ * the part itself says what this reader sees of them.
  */
 export function HistoryView({
   initial,
   input,
-  chats,
 }: {
   initial: TimelinePageDto;
   /** What the first page was read with. */
   input: Omit<ListTimelineInput, 'accountId' | 'cursor'> & { accountId: string };
-  chats: boolean;
 }) {
   const t = useTranslations('customerPage.history');
   const pages = usePages(initial, (cursor) => listTimeline({ ...input, cursor }));
@@ -59,7 +57,7 @@ export function HistoryView({
           />
         )}
       </div>
-      {chats ? <WhatsAppChats entityId={input.entityId} accountId={input.accountId} /> : null}
+      <WhatsAppChats entityId={input.entityId} accountId={input.accountId} />
     </div>
   );
 }

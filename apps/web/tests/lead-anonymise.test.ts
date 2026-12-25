@@ -150,6 +150,44 @@ describe('POST /api/v1/workers/crm/anonymise', () => {
 });
 
 describe('the anonymisation run', () => {
+  it('says how many joined customers went with theirs, and a dry run none', async () => {
+    const [kept, joined, lead, actor] = [newId(), newId(), newId(), newId()];
+    const at = '2001-05-01T00:00:00Z';
+    const pipeline = PIPELINE_SEED[0]?.id ?? '';
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        const [stage] = await tx<{ id: string }[]>`
+          select id from pipeline_stages where pipeline_id = ${pipeline} and key = 'new'`;
+        await tx`insert into principals (id, kind, display_name) values (${actor}, 'user', 'worker fixture')`;
+        await tx`insert into accounts (id, type, name, archived_at, created_by, created_at, updated_at)
+                 values (${kept}, 'farm', 'worker fixture kept', null, ${actor}, ${at}, ${at}),
+                        (${joined}, 'farm', 'worker fixture joined', ${at}, ${actor}, ${at}, ${at})`;
+        await tx`insert into account_entities (id, account_id, entity_id, created_by, created_at, updated_at)
+                 values (${newId()}, ${kept}, 4, ${actor}, ${at}, ${at})`;
+        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by,
+                                            created_at, updated_at, state_changed_at)
+                 values (${lead}, 4, ${kept}, ${pipeline}, ${stage?.id ?? ''}, ${actor}, ${at}, ${at}, ${at})`;
+        await tx`insert into customer_merges (id, entity_id, kept_account_id, merged_account_id, moved_json,
+                                              created_by, created_at)
+                 values (${newId()}, 4, ${kept}, ${joined}, '{}'::jsonb, ${actor}, ${at})`;
+        // The join is itself a change to the customers, so their dates are put back after it.
+        await tx`set local session_replication_role = replica`;
+        await tx`update accounts set updated_at = ${at} where id = any (${[kept, joined]}::uuid[])`;
+        await tx`update opportunities set updated_at = ${at} where id = ${lead}`;
+      }),
+    );
+    const dry = await runLeadAnonymise({ entityId: 4, dryRun: true }, {});
+    expect(dry).toMatchObject({ dryRun: true, joinedCustomers: 0, failedCustomers: 0 });
+    expect(dry.anonymised).toBeGreaterThanOrEqual(1);
+    const result = await runLeadAnonymise({ entityId: 4 }, {});
+    expect(result).toMatchObject({ anonymised: dry.anonymised, joinedCustomers: 1, done: true });
+    const names = await asMigrator(
+      (m) =>
+        m<{ name: string }[]>`select name from accounts where id = any (${[kept, joined]}::uuid[])`,
+    );
+    expect(names).toEqual([{ name: '' }, { name: '' }]);
+  }, 60_000);
+
   it('hands the rest to a fresh call when its time is spent, so every company is reached', async () => {
     const night = Date.parse('2031-03-04T22:30:00Z');
     const result = await runLeadAnonymise({ entityId: 2 }, { budgetMs: 0, now: () => night });
@@ -158,6 +196,7 @@ describe('the anonymisation run', () => {
       batches: 0,
       examined: 0,
       anonymised: 0,
+      joinedCustomers: 0,
       kept: 0,
       failedCustomers: 0,
       done: false,

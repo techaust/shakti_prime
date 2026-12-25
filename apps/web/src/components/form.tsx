@@ -15,7 +15,7 @@ import {
 // The button lives in a module of its own, so the root error screen takes it without the forms'
 // translated parts (WEB-1).
 export { Button } from './form-button';
-// So does a failure's sentence, which every staff page shows without the public pages' boxes.
+// So does a failure's sentence: the signed-in screens show it without these forms' boxes.
 export { FormError } from './form-error';
 
 /**

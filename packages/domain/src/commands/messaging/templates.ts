@@ -2,6 +2,7 @@ import {
   DomainError,
   newId,
   RegisterWhatsAppTemplateInput,
+  WhatsAppTemplateAsRead,
   WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
   WhatsAppTemplateDto,
@@ -13,6 +14,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { purposeMisfit } from '../../messaging/template-shape';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -67,7 +69,8 @@ function sameTemplate(
  * place, but a template an active milestone sends keeps everything except its label
  * (`whatsapp_template_mapped`): the milestone was mapped to it as it is. The screen asks before it
  * changes a registered name; with `change` false a name registered meanwhile is refused
- * (`whatsapp_template_changed_meanwhile`). Its status is never
+ * (`whatsapp_template_changed_meanwhile`), and the registered template it showed is sent back
+ * (`seen`), so one changed since is not replaced. Its status is never
  * written here: a new template waits as `pending` until Meta's template event, which only the
  * platform records. People only; `messaging.templates.write` for the whole group, which the
  * policies check.
@@ -113,6 +116,15 @@ export const registerWhatsAppTemplate = defineCommand({
           reason: 'whatsapp_template_changed_meanwhile',
         });
       }
+      if (input.seen !== undefined) {
+        await assertAsRead(ctx, {
+          seen: input.seen,
+          now: { ...toTemplateDto(current) },
+          dto: WhatsAppTemplateAsRead,
+          // Meta's word on a template writes the row too.
+          by: {},
+        });
+      }
       if (!sameTemplate(current, input)) {
         const m = schema.whatsappMilestones;
         const [mapped] = await ctx.tx
@@ -154,6 +166,10 @@ export const registerWhatsAppTemplate = defineCommand({
         after: audited(row),
       });
       return toTemplateDto(row);
+    }
+    // The page showed a registered template, and none has this name now.
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, { seen: {}, now: {}, dto: z.object({}), by: {} });
     }
 
     const [row] = await ctx.tx

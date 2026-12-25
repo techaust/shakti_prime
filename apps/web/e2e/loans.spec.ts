@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test';
 import {
+  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { takeOutOfUse } from './support/settings';
 import { QUOTE_JOURNEY_COMPANY, seededUsers } from './support/users';
 
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2, PRD CRM-08). The seed gives each
@@ -93,18 +96,18 @@ test.describe('as the Executive, Settings › Lenders', () => {
     const name = `Journey lender ${projectName()} ${String(Date.now()).slice(-6)}`;
     await page.goto('/settings/lenders');
     await expect(page.getByRole('heading', { name: 'Lenders', level: 1 })).toBeVisible();
-    await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a lender' }))).click();
     const add = page.getByRole('dialog', { name: 'Add a lender' });
     await expect(add.getByLabel("Lender's name")).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'lenders-add', { element: add });
     await add.getByLabel("Lender's name").fill(name);
-    await add.getByRole('button', { name: 'Add lender' }).click();
+    await add.getByRole('button', { name: 'Add the lender' }).click();
     await expect(page.getByText('Lender added')).toBeVisible();
-    const row = page.getByRole('listitem').filter({ hasText: name });
+    const row = rowOf(dataGrid(page, 'Lenders of Shakti Supreme'), name);
     await expect(row.getByText('In use')).toBeVisible();
-    await row.getByRole('button', { name: `Switch off ${name}` }).click();
-    await expect(row.getByText('Switched off')).toBeVisible();
+    await takeOutOfUse(page, name);
+    await expect(row.getByText('Not used')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

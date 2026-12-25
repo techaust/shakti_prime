@@ -1,7 +1,12 @@
 // Prepares the database for the journeys, on the host: migrates and seeds, then makes the people
 // of `e2e/support/users.ts` idempotently and writes what the specs need to `e2e/.auth/users.json`.
 // Run by `pnpm --filter web e2e:seed` (and so by `e2e` and `e2e:snap`) before the Playwright runner.
-import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  PlaybookWordsAsRead,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import {
   asMigrator,
@@ -67,6 +72,7 @@ import { ensureIncentiveJourneys } from './incentives';
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
+import { ensureDealerCreditJourneys } from './dealer-credit';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
@@ -95,6 +101,8 @@ import { ensureWarrantyJourneys } from './warranty';
 import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
+// VS Home
+import { ensureHomeJourney } from './home';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -152,11 +160,13 @@ import {
   fieldPhoneOwnerKey,
   E2E_PASSWORD,
   emailFor,
+  HOME_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
+  OTHER_ROLES,
   SIGNED_IN_ROLES,
   SEND_AGAIN_COMPANY,
   SNAPSHOT_COMPANY,
@@ -173,6 +183,7 @@ import {
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  DOCUMENT_COLLECTION_JOURNEY,
   PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
@@ -239,7 +250,14 @@ async function ensureUser(
   roleKey: RoleKey,
   entityIds: readonly number[],
   teamIds: Partial<Record<number, string>> = {},
+  otherRoles: Partial<Record<number, RoleKey>> = {},
 ): Promise<string> {
+  const rolesHeld = [
+    ...entityIds.map((entityId) => [entityId, roleKey] as const),
+    ...Object.entries(otherRoles).flatMap(([entityId, role]) =>
+      role === undefined ? [] : [[Number(entityId), role] as const],
+    ),
+  ];
   const userId = await asMigrator((m) =>
     m.begin(async (tx) => {
       const [existing] = await tx<{ id: string }[]>`select id from users where email = ${email}`;
@@ -254,9 +272,9 @@ async function ensureUser(
                where id = ${id}`;
       await tx`update principals set display_name = ${name} where id = ${id}`;
       await tx`delete from user_entity_roles where user_id = ${id}`;
-      for (const entityId of entityIds) {
+      for (const [entityId, role] of rolesHeld) {
         await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
-                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)},
+                 values (${newId()}, ${id}, ${entityId}, ${roleId(role)},
                          ${teamIds[entityId] ?? null})`;
       }
       return id;
@@ -506,6 +524,7 @@ async function ensureReferralPartner(executiveId: string): Promise<void> {
   });
   await executeCommand(executive, {}, setReferralPartner, {
     accountId: lead.account.id,
+    opened: null,
     code: REFERRAL_PARTNER.code,
     isActive: true,
   });
@@ -782,6 +801,7 @@ async function ensureSnapshotPlaybook(executiveId: string): Promise<void> {
   await executeCommand(executive, { entityIds: [company] }, approvePlaybookDirective, {
     entityId: company,
     directiveId: first.id,
+    seen: PlaybookWordsAsRead.parse(first),
   });
   const second = await draft(SNAPSHOT_PLAYBOOK.draft);
   await check(second.id, JSON.stringify({ label: 'overlap', reason: SNAPSHOT_PLAYBOOK.reason }));
@@ -809,10 +829,19 @@ const TEAMS_OF: Record<string, Partial<Record<number, string>>> = {
   teamDayLead: { [teamDayCompany]: teamDayTeam },
 };
 
+const OTHERS: Partial<Record<string, Partial<Record<number, RoleKey>>>> = OTHER_ROLES;
+
 progress('the people of each role');
 for (const role of SIGNED_IN_ROLES) {
   const email = emailFor(role.key);
-  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds, TEAMS_OF[role.key]);
+  const id = await ensureUser(
+    email,
+    role.name,
+    role.roleKey,
+    role.entityIds,
+    TEAMS_OF[role.key],
+    OTHERS[role.key],
+  );
   await setPassword(email);
   if (role.twoFactor) totpSecrets[role.key] = await enrolAuthenticator(id, email);
   ids[role.key] = id;
@@ -907,7 +936,7 @@ await ensureTeamLeadAcross({
 
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
-// (the Move all leads journey moves them away), so the Team members list always has one to move.
+// (the Move all leads journey moves them away), so People always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
 for (const project of PROJECTS) {
@@ -1067,6 +1096,7 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
+await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
@@ -1117,7 +1147,7 @@ await ensureWarrantyJourneys(ids.executive ?? '');
 
 // DP1 privacy rights
 progress('the privacy journeys');
-await ensurePrivacyJourneys(ids.executive ?? '');
+await ensurePrivacyJourneys(ids.executive ?? '', ids.teleCaller ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
@@ -1160,7 +1190,15 @@ progress('the WhatsApp document journeys');
 await ensureDocumentCollectionJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+  engineer: await ensureUser(
+    emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key),
+    DOCUMENT_COLLECTION_JOURNEY.engineer.name,
+    'field_engineer',
+    [1],
+  ),
 });
+// The engineer signs in to see the papers of their own projects, and no others.
+await setPassword(emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
 
 // J1 projects
 progress('the project journeys');
@@ -1299,7 +1337,7 @@ const voiceCommands = await ensureVoiceCommandJourneys({
   executive: ids.executive ?? '',
   gm: ids.gm ?? '',
 });
-// F1: the phones of Team members › Phones, one owner per project in company 1.
+// F1: the phones of People, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;
 for (const project of PROJECTS) {
@@ -1449,7 +1487,8 @@ const inThreeDays = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOSt
 const caller = { id: ids.teleCaller ?? '', entity: 1 };
 const callerLead = await leadId(caller.id, caller.entity, 'Kavita Saini');
 for (const project of PROJECTS) {
-  for (const title of [INBOX_SUGGESTIONS[project].approve, INBOX_SUGGESTIONS[project].edit]) {
+  const { approve, edit, leave } = INBOX_SUGGESTIONS[project];
+  for (const title of [approve, edit, leave]) {
     await suggestFollowUp({
       entityId: caller.entity,
       opportunityId: callerLead,
@@ -1539,8 +1578,26 @@ progress(
 // After the delivery, which can make the agents' last runs.
 await datePicturedAgentRuns();
 
+progress('Home’s day');
+const homeAt = await ensureHomeJourney({
+  caller: ids.homeCaller ?? '',
+  converter: ids.homeConverter ?? '',
+  lead: ids.homeLead ?? '',
+  manager: ids.homeManager ?? '',
+  executive: ids.homeExecutive ?? '',
+  quiet: ids.homeQuiet ?? '',
+  failing: ids.homeFailing ?? '',
+  second: await ensureUser(emailFor('home-second'), HOME_JOURNEY.people.second, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
 mkdirSync(AUTH_DIR, { recursive: true });
 const seeded: SeededUsers = {
+  homeAt,
   totpSecrets,
   setPasswordLinks,
   enrolEmails,

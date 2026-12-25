@@ -11,6 +11,7 @@ import {
   type ItemImportMapping,
   type ItemUnit,
 } from '@shakti/contracts';
+import { numberCell } from './number-cell';
 
 /**
  * The items file of the catalogue (phase3 §6.1, C5): each row read into the fields it gives, then
@@ -155,14 +156,20 @@ export function readItemRow(
   }
 
   for (const field of ['warrantyMonths', 'supplierWarrantyMonths'] as const) {
-    const months = cell(field);
-    if (months === undefined) continue;
-    if (/^\d{1,3}$/.test(months) && Number(months) <= 360) given[field] = Number(months);
+    const typed = cell(field);
+    if (typed === undefined) continue;
+    const months = numberCell(typed);
+    if (typeof months !== 'string') add(field, months.code);
+    else if (/^\d{1,3}$/.test(months) && Number(months) <= 360) given[field] = Number(months);
     else add(field, 'invalid');
   }
 
-  const factor = cell('purchaseUnitFactor')?.replaceAll(',', '');
-  if (factor !== undefined) given.purchaseUnitFactor = factor;
+  const factorCell = cell('purchaseUnitFactor');
+  if (factorCell !== undefined) {
+    const factor = numberCell(factorCell);
+    if (typeof factor === 'string') given.purchaseUnitFactor = factor;
+    else add('purchaseUnitFactor', factor.code);
+  }
 
   const almmRef = cell('almmRef');
   if (almmRef !== undefined) given.almmRef = almmRef;

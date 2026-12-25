@@ -33,6 +33,16 @@ export const LoadLeadPageInput = z
   .strict();
 export type LoadLeadPageInput = z.infer<typeof LoadLeadPageInput>;
 
+/** Who looks after a customer whose lead the reader has just handed on. */
+export const LoadCustomerHolderInput = z
+  .object({ entityId: EntityIdSchema, accountId: IdSchema })
+  .strict();
+export type LoadCustomerHolderInput = z.infer<typeof LoadCustomerHolderInput>;
+
+/** `name` is null while it is the reader, someone whose customers they may change, or nobody. */
+export const CustomerHolderDto = z.object({ name: z.string().nullable() }).strict();
+export type CustomerHolderDto = z.infer<typeof CustomerHolderDto>;
+
 /** One stage of the line a lead moves along, or where it ended. */
 export const LeadStageDto = z
   .object({

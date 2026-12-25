@@ -5,9 +5,9 @@
 | Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), all Opus 5.6 at high, 23 to 25-12-2026 |
-| State | ready for the pull request (Report, "Ready, 25-12-2026, seat 9"): the new points of the check are mended but for half of N5, `main` is taken in at `23547e136`, and the migration is 0477. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the Linux pictures, 4 new and those the report lists; the suites and journeys on GitHub; the owner's `checks-ok` for `js-budget.json` and `ci.yml`; the name of who asked, at the join with `fix/fu-lead-asker` |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), the room on Calling on seat 19 (lane 1089), the join on seat 8 (lane 1156), all Opus 5.6 at high, 23 to 25-12-2026 |
+| State | being joined to `join/two` (Report, "Joined, 25-12-2026, seat 8"): `join/two` is taken in at `d49054674`, and the migration is 0511. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | the security suite and the journeys of the join, each on a clean database; build, `js-budget`, typecheck, lint and unit tests are done at `4d4841cbf` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -546,6 +546,62 @@ In a first whole run two cases of `workspaces.test.tsx` failed while another lan
 2. The migration of whichever branch comes second moves after 0477.
 3. N5's other half, if it is wanted: until a phone line is set up every call is made by hand, so a call left by `N` is named only where the person comes back to it.
 
+### Room on Calling, 25-12-2026, seat 19 (lane 1089)
+
+Built and checked in the cloud on seat 19. Each of the three pages has more than 1 kB (1,024 bytes) of room and no limit is raised.
+
+| Page | Before (`36d8685c6`) | After | Limit | Room |
+|---|---|---|---|---|
+| Calling | 198,911 | 197,720 | 199,000 | 1,280 |
+| Converting | 201,318 | 199,606 | 202,000 | 2,394 |
+| A customer's page | 192,537 | 191,514 | 193,000 | 1,486 |
+
+All 140 pages are within their budgets. 100 pages shrank and 35 grew, most of them by a few bytes. Three grew by more than 200 bytes: `/price-master` 1,124 (3,070 left), `/quotes/new` 900 (713 left) and `/leads/board` 577 (2,148 left). Their own code grew by 70 to 190 bytes; the rest is the bundler cutting its files differently, which compresses less well.
+
+**What comes late, and how**
+
+| Part | Pages | How it comes |
+|---|---|---|
+| The questions under More, with "Customer asked for no more calls" now one of them (`leads/answered-question.tsx`) | Calling, Converting, a lead's page | On the press, by `usePartOnPress()` over `useDeferredPart()`; also fetched ahead 1.5 s after the page stands. More shows that it waits |
+| The entries under More: their words, their rules and their drawing (`leads/lead-more-items.tsx`, the kit's `more-items.tsx`) | the same three | With the menu's own code, by `DeferredMenu`'s `load`, which is `useDeferredPart()`; also fetched ahead |
+| The page with no lead open (`calling/calls-done.tsx`, `converting/none-open.tsx`) | Calling, Converting | Nobody presses for it: a dynamic part, fetched ahead |
+| The dialogs, the sizing panel, the lead's details and Raise a claim | a customer's page (Raise a claim on a serial's page too) | On the press, by `useDeferredPart()` |
+| The duplicate cards, the documents and the chats | a customer's page | They stand on the page, so they come as it opens, as before; with no signal each says so in its place, with Try again |
+
+Not late but no longer sent: `formatCount` and the call-back helpers have files of their own (`screens/format-count.ts`, `screens/call-details.ts`), so Converting and Calling do not carry the money and date formatting, or the form's helpers, beside them.
+
+**Nothing to save:** the key help, the call bar's end, Everything so far and the last call's line were in files of their own already, and the team's tables are drawn on the server.
+
+**With the page, as before:** the outcomes, Call, the rule whether one may call, the numbers and a call already running at opening.
+
+**A press while a part is on its way** waits at its button and opens the part when it comes, if the person is still there. With no signal the page says so (`common.openFailed`, for More `shell.moreFailed`) and the next press asks again. The keyboard stays on the button.
+
+**A fault mended on the way:** the dialogs of a customer's page never gave the keyboard back when they closed. The old code named no button for it; each dialog now names the button that opened it.
+
+**Checks**
+
+- Build and `js-budget` on the final code: every page within its budget.
+- Journeys `calling`, `converting` and `lead-page`: 40 passed in desktop-light, 40 in desktop-dark, 39 in phone with 1 skipped (the keys, which a phone has not).
+- Journeys `customers` and `no-signal` in desktop-light: 34 passed; `customers` again in desktop-light and phone on the final build, passed.
+- In a real browser, desktop-light and phone, by a journey that is not in the branch: a lost file for a question, for More's entries, for a customer's dialog and for the chats is said, and comes with the next press. It found the fault above.
+- Whole-repository lint, typecheck, `format:check` and `copy-lint`: clean. After the last mend, in `components/customers` alone, the typecheck of `web`, that folder's lint and `format:check` ran again: clean. Unit tests of `@shakti/ui`: 275 passed.
+- Unit tests of `web` on the final code: 3,804 passed, 1 skipped (it was skipped before), in 366 files. New are the late and the no-signal cases in `calling/late-parts.test.tsx` (7) and `customers/late-parts.test.tsx`.
+
+**Not checked**
+- No picture was compared or written (`--ignore-snapshots`). None should change: by design only what is on its way looks different. GitHub's run decides.
+- The journeys `calling`, `converting` and `lead-page` ran before the last two mends, which touch only `components/customers`; `customers` and the build ran after them. `no-signal` ran before them, in desktop-light only.
+- An incoming call was not tried in a browser by hand; its code (`shell`) is not changed.
+
+**Choices the entry did not settle (lead to confirm)**
+- `useDeferredPart()` serves what is pressed. The empty pages and the parts that stand on a customer's page have no press, so they use a dynamic part and React's `lazy`.
+- The questions and the entries of More are still fetched ahead, so that they open if the signal goes after the page stands.
+- The key help stays as it was: made a pressed part it would cost the page more than it saves.
+
+**For the merges to come**
+- `use-part-on-press.ts` is the unchanged copy from `feat/vs-stock`. `raise-claim-button.tsx` is changed on both branches, a small clash in its imports.
+- `feat/vs-customers` deletes `account-screen.tsx`: the delete wins, and the room on a customer's page must then be measured again.
+- `defaultCallbackLocal`, `inCallingHours` and `suggestedLostReason` moved from `screens/calling.ts` to `screens/call-details.ts`: a branch that imports them from the old place fails its typecheck until the import is changed.
+
 ## Review
 
 Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
@@ -638,6 +694,20 @@ A hundred calls in a row, none lost, none twice, none on the wrong customer: the
 ### 25-12-2026, the lead: this lane goes on at seat 9
 
 Seat 11's account waits for its usage limit. If its agent comes back, it stops here: seat 9 has the branch.
+
+### 25-12-2026, the lead: room on Calling
+
+GitHub's run 51689633256 passed but for pictures. *Calling* stands at 198.9 of 199 kB, and Home and the stock area, which merge first, both add a little to what every page loads. No limit is raised: Calling, and Converting and a customer's page beside it (201.3 of 202, 192.5 of 193), get at least **1 kB** of room each, by loading later what nobody sees before the first press (the questions under More, the key help, the call bar's end, Everything so far), each by `useDeferredPart()`. Nothing a caller needs for the first call may come late: the outcomes, Call, the rule whether one may call. Then the unit tests, the journeys `calling`, `converting`, `lead-page` in three projects, the build and `js-budget`, and `report: vs-leads room`. The lead changed `All` to `All leads` on Converting; take that in first.
+
+### 25-12-2026, 15:05, the lead: onto the collecting branch
+
+The room on the pages is read; thank you, seat 19. The last step, for seat 8, who built the screens:
+
+1. **Take in `origin/join/two`** by one merge commit: `main` with Home, the erasure, Money and My work; prices, projects, a person who leaves, all the settings with People, purchasing, visits, both parts of what a page showed, the chance tests. The migration 0477 moves behind its last one. Its words win for what it renamed (*Call results*, *Dealers*, *Papers to collect*, *People*); the journeys of this slice follow. A chat counted before it has come is mended there too (`visits.spec.ts`): the same text.
+2. **`seen`:** the four lines of `feat/vs-leads` in `as-read-list.test.ts` (`crm.opportunity.assign`, `crm.opportunity.stage.move`, `messaging.message.send`, `calls.call.dial`): the pages send what they showed, a refusal says what changed, and the lines move to ASKS; `seen` stays optional where an assistant's draft or another command runs them.
+3. **From the walk** (`docs/runs/phase7/joined-walk.md`, there now): **W4,** after a result that hands the lead over: who has it now and the next one opens, no red "We couldn't find this lead"; **W53,** a choice left out in Add a lead and Walk-in says "Choose the kind of site", not that details are missing; W50 is `fix/fu-first-morning`'s.
+4. No limit is raised; `ci.yml`'s longer build is there already, so this branch keeps only its line of paths.
+5. The whole checks, the journeys, `report: vs-leads joined`. The lead reads the difference. `feat/vs-customers`, `fix/fu-lead-asker` and `fix/fu-two-tabs` come after this one.
 
 ## Review 2, data and rights (seat 15, lane 919)
 

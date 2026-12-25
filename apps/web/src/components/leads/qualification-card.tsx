@@ -24,6 +24,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useFormGuard } from './use-form-guard';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 /**
  * The qualification card on a lead (docs/03-roadmap-appendix/phase2.md §6.2): the facts a lead
@@ -124,16 +125,13 @@ function FactList({ facts }: { facts: LeadQualificationDto }) {
   );
 }
 
-const NUMBER_LIMITS: Record<
-  Exclude<LeadQualificationFact, 'discomConsumerNo'>,
-  { max: number; step: string }
-> = {
-  pumpDepthFt: { max: 5000, step: '1' },
-  requiredHp: { max: 500, step: '0.5' },
-  monthlyBillRupees: { max: 100_000_000, step: '1' },
-  roofAreaSqFt: { max: 10_000_000, step: '1' },
-  sanctionedLoadKw: { max: 100_000, step: '0.1' },
-};
+/** The facts that are numbers, and of those the ones kept whole. */
+const NUMBERS = LEAD_QUALIFICATION_FACTS.filter((fact) => fact !== 'discomConsumerNo');
+const WHOLE: ReadonlySet<LeadQualificationFact> = new Set([
+  'pumpDepthFt',
+  'monthlyBillRupees',
+  'roofAreaSqFt',
+]);
 
 function QualificationForm({
   facts,
@@ -153,6 +151,7 @@ function QualificationForm({
     failure,
     LEAD_QUALIFICATION_FACTS.map((f) => `facts.${f}`),
   );
+  const commas = useSentCommas();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const guard = useFormGuard(form);
@@ -166,6 +165,7 @@ function QualificationForm({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
+    if (commas.stops(e.currentTarget, NUMBERS)) return;
     run(
       qualificationInput(facts, (name) => formText(data, name)),
       (saved) => {
@@ -194,7 +194,7 @@ function QualificationForm({
                 key={fact}
                 id={`${id}-${fact}`}
                 label={t(`facts.${fact}`)}
-                error={fieldError(`facts.${fact}`)}
+                error={commas.said(fact, WHOLE.has(fact)) ?? fieldError(`facts.${fact}`)}
               >
                 {fact === 'discomConsumerNo' ? (
                   <Input
@@ -207,13 +207,9 @@ function QualificationForm({
                 ) : (
                   <Input
                     name={fact}
-                    type="number"
                     inputMode="decimal"
                     autoComplete="off"
                     defaultValue={current}
-                    min={0}
-                    max={NUMBER_LIMITS[fact].max}
-                    step={NUMBER_LIMITS[fact].step}
                   />
                 )}
               </Field>

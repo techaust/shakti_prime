@@ -29,21 +29,6 @@ export function formatPhone(e164: string): string {
   return india ? `+91 ${india[1] ?? ''} ${india[2] ?? ''}` : e164;
 }
 
-const MONEY_TYPED = /^(\d{1,12})(?:\.(\d{1,2}))?$/;
-
-/**
- * What a person types into a price box (`24,750`, `₹ 24750.5`) as the two-decimal money string
- * the API carries (`24750.50`); undefined when it is not an amount. Only the spelling changes:
- * the digits are kept as typed, so no rounding happens here.
- */
-export function moneyFromTyped(typed: string): string | undefined {
-  const cleaned = typed.replaceAll(/[\s,₹]/g, '');
-  const match = MONEY_TYPED.exec(cleaned);
-  if (!match) return undefined;
-  const [, whole = '', paise = ''] = match;
-  return `${whole.replace(/^0+(?=\d)/, '')}.${paise.padEnd(2, '0')}`;
-}
-
 /** The part of a browser's description people recognise, such as `Chrome on Android`. */
 export interface DeviceDescription {
   browser: 'chrome' | 'edge' | 'firefox' | 'safari' | 'samsung' | 'opera' | 'other';
@@ -86,7 +71,5 @@ export function describeDevice(userAgent: string | null): DeviceDescription {
   return { browser, system };
 }
 
-/** A count as the screens write it, grouped the Indian way (1,00,000; docs/08-design-system.md §9). */
-export function formatCount(value: number): string {
-  return new Intl.NumberFormat('en-IN').format(value);
-}
+// In a file of its own, for a page that writes a count and no amount or date in its first load.
+export { formatCount } from './format-count';

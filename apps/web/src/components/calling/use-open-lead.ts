@@ -6,6 +6,7 @@ import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { isTypingTarget } from '../../screens/keyboard';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
+import { readOrPassedOn } from './passed-on';
 
 /** One ask for a lead. */
 interface LeadAsk {
@@ -21,7 +22,15 @@ interface LeadAsk {
  * being left: nothing is dialled or logged on it meanwhile. A lead that does not load leaves the
  * open one in its place.
  */
-export function useOpenLead(initial: LeadPageDto | null) {
+export function useOpenLead(
+  initial: LeadPageDto | null,
+  passedOn?: {
+    /** The person's own result handed the lead on: a read that does not find it is no failure. */
+    has: (opportunityId: string) => boolean;
+    /** The open lead went to a colleague that way: the page opens the next one. */
+    onGone: () => void;
+  },
+) {
   const [lead, setLead] = useState(initial);
   // The lead asked for and not open yet, and the last ask: for whom, what runs as the lead opens,
   // and whether it still waits.
@@ -30,7 +39,7 @@ export function useOpenLead(initial: LeadPageDto | null) {
   // Counts the leads opened; the heading takes the keyboard once it is on the page.
   const [opened, setOpened] = useState(0);
   const headingRef = useRef<HTMLSpanElement>(null);
-  const { load, pending, failure } = useQuery<LeadPageDto>();
+  const { load, pending, failure } = useQuery<LeadPageDto | null>();
 
   /**
    * Asks for a lead; `onOpen` runs as it opens, unless another was asked for since. A lead already
@@ -57,7 +66,7 @@ export function useOpenLead(initial: LeadPageDto | null) {
           return answer;
         },
         (loaded) => {
-          if (last.current !== ask) return;
+          if (last.current !== ask || loaded === null) return;
           setComing(undefined);
           setLead(loaded);
           setOpened((n) => n + 1);
@@ -71,14 +80,27 @@ export function useOpenLead(initial: LeadPageDto | null) {
   const { entityId, opportunityId } = lead ?? {};
   // The last read of the open lead that was asked for: the answer of one before it is out of date.
   const latest = useRef(0);
+  const passing = useRef(passedOn);
+  useEffect(() => {
+    passing.current = passedOn;
+  });
   const readOpen = useCallback(
     (by: typeof loadLeadPage) => {
       if (entityId === undefined || opportunityId === undefined) return;
       const turn = (latest.current += 1);
       load(
-        () => by({ entityId, opportunityId }),
+        async () =>
+          readOrPassedOn(
+            await settle(() => by({ entityId, opportunityId })),
+            passing.current?.has(opportunityId) === true,
+          ),
         (loaded) => {
           if (turn !== latest.current) return;
+          if (loaded === null) {
+            const since = last.current?.opportunityId;
+            if (since === undefined || since === opportunityId) passing.current?.onGone();
+            return;
+          }
           // Another lead opened meanwhile stays open: the next outcome must not land on this one.
           setLead((current) =>
             current?.opportunityId === loaded.opportunityId ? loaded : current,

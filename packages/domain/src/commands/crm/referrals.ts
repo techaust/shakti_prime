@@ -4,15 +4,20 @@ import {
   DomainError,
   ReferralPartnerRowDto,
   newId,
+  OpenCommissionRuleAsRead,
   ReferralPartnerDto,
   SetCommissionRuleInput,
   SetReferralPartnerInput,
+  type ChangedThing,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { changedMeanwhile, lastChangers, lockSetting } from '../../command/changed-meanwhile';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { commitAccountBatch } from '../../imports/commit-accounts';
+import { endAfterLastDay, lastDayBefore } from '../../tax/last-day';
 import { assertConfigScope } from './config-scope';
 import { lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
@@ -20,12 +25,44 @@ import { requireEntity } from './opportunity-shared';
 const rp = schema.referralPartners;
 const cr = schema.commissionRules;
 
+type PartnerRow = typeof rp.$inferSelect;
+
+/** The code must be as the form showed it, and accepted or not as it was. */
+async function assertCodeAsOpened(
+  ctx: CommandContext,
+  opened: SetReferralPartnerInput['opened'],
+  existing: PartnerRow | undefined,
+): Promise<void> {
+  const made = opened === null && existing !== undefined;
+  const fields = [
+    ...((opened?.code ?? null) === (existing?.code ?? null) ? [] : ['code']),
+    ...(made || opened?.isActive === existing?.isActive ? [] : ['codeActive']),
+  ];
+  if (fields.length === 0) return;
+  const things: ChangedThing[] = fields.map((field) => ({
+    how: made ? 'added' : 'changed',
+    field,
+  }));
+  const by = [
+    made ? existing.createdBy : null,
+    ...(await lastChangers(
+      ctx,
+      'referral_partner',
+      fields.map((field) => ({ ids: existing ? [existing.accountId] : [], fields: [field] })),
+    )),
+  ];
+  throw await changedMeanwhile(ctx, 'referral_partner_changed', by, things);
+}
+
 /**
  * `crm.referral_partner.set` (CRM-09): gives a referral-partner customer its code, changes it, or
  * stops it being accepted. A partner is a customer of type `referral_partner` (ADR 0008) related to
  * a company of the request; a code decides who earns commission, so only an Executive sets it
  * (`crm.config.write`). Codes are unique whatever their case. The audit row carries the company
  * when the partner belongs to exactly one of the request's companies.
+ *
+ * A code somebody else changed since the form was opened is refused, with who changed what
+ * (`referral_partner_changed`), and nothing is written.
  */
 export const setReferralPartner = defineCommand({
   name: 'crm.referral_partner.set',
@@ -57,12 +94,14 @@ export const setReferralPartner = defineCommand({
       });
     }
     const code = input.code.toUpperCase();
+    await lockSetting(ctx, 'crm.referral_partner', account.id);
     const [existing] = await ctx.tx
       .select()
       .from(rp)
       .where(eq(rp.accountId, account.id))
       .limit(1)
       .for('update');
+    await assertCodeAsOpened(ctx, input.opened, existing);
     const actor = ctx.principal.id;
     const [row] = existing
       ? await ctx.tx
@@ -172,6 +211,7 @@ export const createReferralPartner = defineCommand({
     }
     const coded = await ctx.run(setReferralPartner, {
       accountId: account.id,
+      opened: null,
       code: input.code,
       isActive: true,
     });
@@ -182,9 +222,14 @@ export const createReferralPartner = defineCommand({
 /**
  * `crm.commission_rule.set` (workshop CRM-5): a partner's commission rule, or the group default,
  * from a date. Commission rules carry no company, so only a request acting for every company may
- * set one (the shared set-up rule). The rule that was open-ended until then ends where the new one
- * starts; any other overlap is refused by the table's exclusion constraint. No rule exists until
- * the workshop answers; accruals are made when an order is confirmed.
+ * set one (the shared set-up rule). The rule that was open-ended until then counts for the last
+ * time on the day before the new one starts, and is the one the page showed (`seen`); any other
+ * overlap is refused by the table's exclusion
+ * constraint, so no day has two rules. No rule exists until the workshop answers; accruals are made
+ * when an order is confirmed.
+ *
+ * A person types and reads the last day a rule counts; the table keeps the day after
+ * (`tax/last-day.ts`), which `app.order_commission_rule()` reads by the day in India.
  */
 export const setCommissionRule = defineCommand({
   name: 'crm.commission_rule.set',
@@ -192,7 +237,7 @@ export const setCommissionRule = defineCommand({
   minScope: 'all',
   input: SetCommissionRuleInput,
   output: CommissionRuleDto,
-  auditFields: ['basis', 'amount', 'effectiveFrom', 'effectiveTo'],
+  auditFields: ['basis', 'amount', 'effectiveFrom', 'lastDay'],
   unmaskedFields: [
     // A rupee amount, which may be written as twelve whole digits without decimals.
     'amount',
@@ -212,23 +257,26 @@ export const setCommissionRule = defineCommand({
         });
       }
     }
+    // Two people who set a rule of one partner take turns: the second is held to the first one's.
+    const turn = `crm.commission_rule:${input.partnerId ?? 'all'}`;
+    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`);
     const samePartner =
       input.partnerId === null ? isNull(cr.partnerId) : eq(cr.partnerId, input.partnerId);
     const actor = ctx.principal.id;
     const [open] = await ctx.tx
-      .select({ id: cr.id })
+      .select()
       .from(cr)
-      .where(
-        and(
-          samePartner,
-          isNull(cr.archivedAt),
-          isNull(cr.effectiveTo),
-          lt(cr.effectiveFrom, input.effectiveFrom),
-        ),
-      )
+      .where(and(samePartner, isNull(cr.archivedAt), isNull(cr.effectiveTo)))
       .limit(1)
       .for('update');
-    if (open) {
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { openRule: open ?? null },
+      dto: OpenCommissionRuleAsRead,
+      by: open === undefined ? {} : lastChangeOf([open]),
+    });
+    // One that starts later than the new rule, or with it, is an overlap the table refuses.
+    if (open !== undefined && open.effectiveFrom < input.effectiveFrom) {
       await ctx.tx
         .update(cr)
         .set({ effectiveTo: input.effectiveFrom, updatedBy: actor })
@@ -237,8 +285,8 @@ export const setCommissionRule = defineCommand({
         aggregateType: 'commission_rule',
         aggregateId: open.id,
         entityId: null,
-        before: { effectiveTo: null },
-        after: { effectiveTo: input.effectiveFrom },
+        before: { lastDay: null },
+        after: { lastDay: lastDayBefore(input.effectiveFrom) },
       });
     }
     const [row] = await ctx.tx
@@ -250,7 +298,7 @@ export const setCommissionRule = defineCommand({
         amount: input.amount,
         trigger: 'order_confirmed',
         effectiveFrom: input.effectiveFrom,
-        effectiveTo: input.effectiveTo ?? null,
+        effectiveTo: endAfterLastDay(input.lastDay),
         createdBy: actor,
       })
       .returning();
@@ -262,7 +310,7 @@ export const setCommissionRule = defineCommand({
       amount: row.amount,
       trigger: row.trigger,
       effectiveFrom: row.effectiveFrom,
-      effectiveTo: row.effectiveTo,
+      lastDay: lastDayBefore(row.effectiveTo),
     });
     ctx.audit({
       aggregateType: 'commission_rule',
@@ -274,7 +322,7 @@ export const setCommissionRule = defineCommand({
         basis: dto.basis,
         amount: dto.amount,
         effectiveFrom: dto.effectiveFrom,
-        effectiveTo: dto.effectiveTo,
+        lastDay: dto.lastDay,
       },
     });
     return dto;

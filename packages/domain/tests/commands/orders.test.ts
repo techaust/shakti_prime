@@ -1,11 +1,13 @@
 import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  type CommissionRuleDto,
   type ConfirmSalesOrderDto,
   type Principal,
   type QuoteDto,
   type SalesOrderDto,
 } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asOutboxPublisher,
@@ -13,6 +15,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestVoicePrincipal,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -22,6 +25,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
+import { setCommissionRule } from '../../src/commands/crm/referrals';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { setAccountTier } from '../../src/commands/crm/set-account-tier';
 import { createTask } from '../../src/commands/crm/tasks';
@@ -43,8 +47,16 @@ import {
   listSalesOrders,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
-import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
+import {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from '../../src/queries/sales/order-facts';
+import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
+import { asShown } from '../as-shown';
 import { callBackIn } from '../fixtures/call-back-time';
+import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -105,7 +117,8 @@ async function removeOrderRows(): Promise<void> {
       const orders = tx`select id from sales_orders where price_list_id = ${ids.list}`;
       await tx`delete from commission_accruals where sales_order_id in (${orders})`;
       await tx`delete from commission_rules where id in (${ids.rulePercent}, ${ids.rulePerKw},
-        ${ids.ruleFuture}, ${ids.ruleEnded}, ${ids.ruleDefault})`;
+        ${ids.ruleFuture}, ${ids.ruleEnded}, ${ids.ruleDefault})
+        or partner_id = ${ids.partnerEnded}`;
       // H2: confirmed orders' needs and any reservations (no stock of these items, so none held).
       await tx`delete from reservations where sales_order_id in (${orders})`;
       await tx`delete from reservation_needs where sales_order_id in (${orders})`;
@@ -197,8 +210,8 @@ afterAll(async () => {
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 
@@ -734,6 +747,56 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(outcomes.map((o) => o.outcome).sort()).toEqual(['confirmed', 'held']);
   });
 
+  it('confirms by the terms and the dues Accounts are entering, or before they count', async () => {
+    const dealer = await newDealer();
+    const terms = (creditLimit: string) => ({
+      entityId: E,
+      accountId: dealer,
+      creditLimit,
+      creditDays: 30,
+    });
+    await run(accounts, setDealerTerms, terms('100000.00'));
+    const [first, second, third] = [
+      await dealerOrder(dealer, 1), // 13,440.00 each
+      await dealerOrder(dealer, 1),
+      await dealerOrder(dealer, 1),
+    ];
+
+    // The confirmation is first: the lower limit waits, and counts from the next order.
+    const confirming = await heldCommand<{ outcome: string }>(lc, confirmSalesOrder, {
+      entityId: E,
+      orderId: first.id,
+    });
+    const lowered = await meets(confirming, () => run(accounts, setDealerTerms, terms('14000.00')));
+    expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
+
+    // The new terms are first: the order waits for them and passes by them.
+    const raising = await heldCommand(
+      accounts,
+      setDealerTerms,
+      await asShown(accounts, setDealerTerms, terms('30000.00')),
+    );
+    expect(await meets(raising, () => confirm(second.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'confirmed' },
+    });
+
+    // The dues too.
+    await run(accounts, setDealerTerms, terms('50000.00'));
+    const owing = await heldCommand(accounts, recordDealerOutstanding, {
+      entityId: E,
+      accountId: dealer,
+      outstanding: '40000.00',
+      oldestUnpaidInvoiceDate: null,
+      oldestUnpaidInvoiceNo: null,
+      asOf: yesterday(),
+    });
+    expect(await meets(owing, () => confirm(third.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'held' },
+    });
+  });
+
   it('holds on the age of the oldest unpaid invoice today, not on its age on the day it was entered', async () => {
     const dealer = await newDealer();
     await run(accounts, setDealerTerms, {
@@ -895,6 +958,162 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
   });
 });
 
+describe('the order form and its search', () => {
+  it('opens as the builder does without its choices, and finds priced items, never a kit', async () => {
+    const dealer = await newDealer();
+    const at = { entityId: E, accountId: dealer };
+    const read = <T>(who: Principal, fn: (context: RequestContext) => Promise<T>) =>
+      asPrincipal(who, fn);
+    const builder = await read(lc, (context) => loadSalesOrderBuilder(context, at));
+    expect(builder.choices.map((c) => c.sku)).toEqual(['OT-CABLE', 'OT-MODULE']);
+    expect(await read(lc, (context) => loadSalesOrderForm(context, at))).toEqual({
+      ...builder,
+      choices: [],
+    });
+    const search = (who: Principal, q: string, accountId = dealer) =>
+      read(who, (context) => searchOrderItems(context, { ...at, accountId, q }));
+    expect(await search(lc, 'test mod')).toEqual({
+      choices: builder.choices.filter((c) => c.sku === 'OT-MODULE'),
+      kitsOffered: false,
+    });
+    // A kit is on the same list, and its order line would be refused.
+    const kit = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into kits (id, sku, name) values (${kit}, ${`OT-${kit}`}, 'order test kit')`;
+        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+        await tx`insert into price_list_items (id, price_list_id, kit_id, price)
+                 values (${newId()}, ${ids.list}, ${kit}, 5000.00)`;
+        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+      }),
+    );
+    expect((await search(lc, 'order test')).choices.map((c) => c.sku)).toEqual([
+      'OT-CABLE',
+      'OT-MODULE',
+    ]);
+    await expect(search(otherLc, 'OT-')).rejects.toMatchObject({
+      details: { reason: 'account_missing' },
+    });
+    await expect(search(cc, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(search(gm1, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      search(await createTestVoicePrincipal('executive', [E]), 'OT-'),
+    ).rejects.toMatchObject({ details: { reason: 'people_only' } });
+    // A customer who is no dealer is quoted, not ordered for.
+    await asMigrator((m) => m`update accounts set type = 'business' where id = ${dealer}`);
+    await expect(search(lc, 'OT-')).rejects.toMatchObject({
+      details: { reason: 'order_needs_accepted_quote' },
+    });
+  });
+});
+
+describe('the dealer’s credit before the order is made (S14)', () => {
+  const credit = (who: Principal, input: Record<string, unknown>) =>
+    asPrincipal(who, (context) => readDealerOrderCredit(context, { entityId: E, ...input }));
+  const preview = (who: Principal, accountId: string, qty: string) =>
+    asPrincipal(who, (context) =>
+      previewSalesOrder(context, {
+        entityId: E,
+        accountId,
+        lines: [{ itemId: ids.module, qty }],
+      }),
+    );
+
+  /** A dealer with a limit of 50,000 who owed 30,000 yesterday and has 13,440 confirmed since. */
+  async function owingDealer(): Promise<string> {
+    const dealer = await newDealer();
+    await run(accounts, setDealerTerms, {
+      entityId: E,
+      accountId: dealer,
+      creditLimit: '50000.00',
+      creditDays: 30,
+    });
+    await run(accounts, recordDealerOutstanding, {
+      entityId: E,
+      accountId: dealer,
+      outstanding: '30000.00',
+      oldestUnpaidInvoiceDate: null,
+      oldestUnpaidInvoiceNo: null,
+      asOf: yesterday(),
+    });
+    expect((await confirm((await dealerOrder(dealer, 1)).id)).outcome).toBe('confirmed');
+    return dealer;
+  }
+
+  it('comes with the total, and says what the confirmation then does', async () => {
+    const dealer = await owingDealer();
+    expect(await credit(lc, { accountId: dealer })).toEqual({
+      limit: '50000.00',
+      creditDays: 30,
+      owes: '43440.00',
+      owesWithOrder: '43440.00',
+      left: '6560.00',
+      over: null,
+      oldestInvoiceNo: null,
+      oldestInvoiceAgeDays: null,
+      hold: null,
+    });
+    const before = await preview(lc, dealer, '1');
+    expect(before.credit).toMatchObject({
+      owes: '43440.00',
+      owesWithOrder: '56880.00',
+      left: null,
+      over: '6880.00',
+      hold: 'credit_limit_exceeded',
+    });
+    const order = await dealerOrder(dealer, 1);
+    // The page of the draft counts the draft itself.
+    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toEqual(before.credit);
+    const held = await confirm(order.id);
+    expect(held.order.creditHold).toMatchObject({
+      reason: before.credit?.hold,
+      exposure: before.credit?.owesWithOrder,
+      limit: before.credit?.limit,
+    });
+  });
+
+  it('is null once the order is no longer a draft, and not found for another dealer’s order', async () => {
+    const dealer = await owingDealer();
+    const order = await dealerOrder(dealer, 1);
+    const other = await newDealer();
+    await expect(credit(lc, { accountId: other, orderId: order.id })).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'order_missing' },
+    });
+    await run(gm, cancelSalesOrder, { entityId: E, orderId: order.id, reason: 'Not wanted' });
+    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toBeNull();
+  });
+
+  it('is for the people who may make the dealer’s order, and leaves the total to the others', async () => {
+    const dealer = await owingDealer();
+    expect(await credit(gm, { accountId: dealer })).toMatchObject({ owes: '43440.00' });
+    // A colleague's dealer reads as one with no figures.
+    expect(await credit(otherLc, { accountId: dealer })).toBeNull();
+    for (const who of [cc, accounts]) {
+      await expect(credit(who, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(credit(gm1, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
+    const voice = await createTestVoicePrincipal('executive', [E]);
+    await expect(credit(voice, { accountId: dealer })).rejects.toMatchObject({
+      details: { reason: 'people_only' },
+    });
+    const spoken = await preview(voice, dealer, '1');
+    expect(spoken.totals.grandTotal).toBe('13440.00');
+    expect(spoken.credit).toBeNull();
+    // A reader of every customer who orders for their own alone gets the total and no figures.
+    const wide: Principal = {
+      ...otherLc,
+      permissions: [
+        ...otherLc.permissions.filter((g) => g.key !== 'crm.account.read'),
+        { key: 'crm.account.read', scope: 'entity' },
+      ],
+    };
+    const total = await preview(wide, dealer, '1');
+    expect(total.totals.grandTotal).toBe('13440.00');
+    expect(total.credit).toBeNull();
+  });
+});
+
 describe('the referral commission (CRM-09)', () => {
   async function accrualOf(orderId: string) {
     const [row] = await asMigrator(
@@ -952,6 +1171,50 @@ describe('the referral commission (CRM-09)', () => {
     const none = await acceptedOrder(ids.partnerNone);
     await run(lc, confirmSalesOrder, { entityId: E, orderId: none.id });
     expect(await accrualOf(none.id)).toBeUndefined();
+  });
+
+  it('counts the last day a person typed, to midnight in India, and no day after it', async () => {
+    // Typed and read as the page has it, for a partner whose earlier rule counted to yesterday.
+    const rule = await run<CommissionRuleDto>(exec, setCommissionRule, {
+      partnerId: ids.partnerEnded,
+      basis: 'percent',
+      amount: '2.35',
+      effectiveFrom: today(),
+      lastDay: today(),
+    });
+    expect(rule.lastDay).toBe(today());
+    const order = await acceptedOrder(ids.partnerEnded);
+    try {
+      await run(lc, confirmSalesOrder, { entityId: E, orderId: order.id });
+      // 2.35% of 60,855.00 = 1,430.0925.
+      expect(await accrualOf(order.id)).toMatchObject({
+        commission_rule_id: rule.id,
+        amount: '1430.09',
+      });
+      /** The rule for the same order, had it been confirmed at this time of a day in India. */
+      const ruleAt = async (day: string, time: string) => {
+        await asMigrator(
+          (m) => m`update sales_orders
+                      set confirmed_at = ${`${day} ${time}`}::timestamp at time zone 'Asia/Kolkata'
+                    where id = ${order.id}`,
+        );
+        const rows = (await asPrincipal(lc, ({ tx }) =>
+          tx.execute(sqlTag`select rule_id from app.order_commission_rule(${order.id}::uuid)`),
+        )) as unknown as { rule_id: string }[];
+        return rows[0]?.rule_id;
+      };
+      expect(await ruleAt(today(), '00:00:00')).toBe(rule.id);
+      expect(await ruleAt(today(), '23:59:59.999')).toBe(rule.id);
+      expect(await ruleAt(tomorrow(), '00:00:00')).toBeUndefined();
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await withoutTriggers(tx);
+          await tx`delete from commission_accruals where sales_order_id = ${order.id}`;
+          await tx`delete from commission_rules where id = ${rule.id}`;
+        }),
+      );
+    }
   });
 
   /** The database's message for a refused statement (drizzle wraps it as the cause). */

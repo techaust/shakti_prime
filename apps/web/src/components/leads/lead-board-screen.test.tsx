@@ -1,87 +1,119 @@
-import type { BoardLeadDto, PipelineStageDto } from '@shakti/contracts';
-import { NextIntlClientProvider } from 'next-intl';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import type { BoardLeadDto, LeadBoardDto, PipelineStageDto } from '@shakti/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { LeadBoardScreen } from './lead-board-screen';
+import { acted, mount, settled, unmount } from '../../testing/mount';
 
-// A card of the board as the server renders it: Call only where the customer may be called, as on
-// the list, and the reason in its place.
+const move = vi.hoisted(() => vi.fn<(...sent: unknown[]) => Promise<unknown>>());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../../actions/crm', () => ({ moveOpportunityStage: move, listBoardStageLeads: vi.fn() }));
 
-vi.mock('../../actions/crm', () => ({
-  listBoardStageLeads: vi.fn(),
-  moveOpportunityStage: vi.fn(),
-}));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const { LeadBoardScreen } = await import('./lead-board-screen');
+await import('./moved-meanwhile');
 
-const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-const stage: PipelineStageDto = {
-  id: id(1),
-  key: 'new',
-  name: 'New enquiry',
+const NOW = '2030-03-05T10:00:00.000Z';
+const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
+const stage = (n: number, name: string): PipelineStageDto => ({
+  id: id(`f00${String(n)}`),
+  key: name.toLowerCase(),
+  name,
   kind: 'open',
-  position: 1,
-} as unknown as PipelineStageDto;
+});
+const [fresh, contacted, sized] = [stage(1, 'New'), stage(2, 'Contacted'), stage(3, 'Sized')];
+const lead: BoardLeadDto = {
+  id: id('c001'),
+  entityId: 1,
+  stageId: fresh.id,
+  state: 'open',
+  accountId: id('d001'),
+  customerName: 'Dhanna Ram Bairwa',
+  village: 'Sanganer',
+  ownerId: null,
+  ownerName: null,
+  stateChangedAt: NOW,
+  sla: null,
+  stageSince: NOW,
+  size: null,
+  sold: false,
+  updatedAt: NOW,
+};
+const board: LeadBoardDto = {
+  pipelineId: id('b001'),
+  perStage: 25,
+  items: [lead],
+  counts: [{ stageId: fresh.id, count: 1 }],
+  more: [],
+};
 
-function board(callBlock: BoardLeadDto['callBlock'], mayCall = true): string {
-  const card: BoardLeadDto = {
-    id: id(2),
-    entityId: 1,
-    stageId: stage.id,
-    state: 'open',
-    accountId: id(3),
-    customerName: 'Ramesh Choudhary',
-    village: 'Phulera',
-    ownerId: null,
-    ownerName: null,
-    stateChangedAt: '2026-12-23T04:30:00.000Z',
-    sla: null,
-    stageSince: '2026-12-23T04:30:00.000Z',
-    size: null,
-    sold: false,
-    waitsFor: null,
-    mayCall,
-    callBlock,
-    updatedAt: '2026-12-23T04:30:00.000Z',
-  };
-  return renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <LeadBoardScreen
-        initial={{
-          pipelineId: id(4),
-          counts: [{ stageId: stage.id, count: 1 }],
-          perStage: 25,
-          items: [card],
-          more: [],
-          searchCapped: false,
-        }}
-        stages={[stage]}
-        pipelineKey="farmer_pumps"
-        filters={{}}
-        show="open"
-        companies={undefined}
-        can={{ write: true, assign: true }}
-      />
-    </NextIntlClientProvider>,
+const column = (of: PipelineStageDto) =>
+  [...document.querySelectorAll('section')].find((one) =>
+    one.querySelector('h2, h3')?.textContent.includes(of.name),
   );
+/** Drags the card from where it stands onto another stage. */
+async function drag(to: PipelineStageDto): Promise<void> {
+  const send = (target: Element | null | undefined, type: string) =>
+    acted(() => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { dataTransfer: { setData: () => undefined } });
+      target?.dispatchEvent(event);
+    });
+  await send(document.querySelector('[draggable="true"]'), 'dragstart');
+  await send(column(to), 'drop');
+  await settled();
 }
 
-describe('a card of the board', () => {
-  it('has Call where the customer may be called', () => {
-    expect(board(null)).toContain('aria-label="Call Ramesh Choudhary"');
-    expect(board(null, false)).not.toContain('aria-label="Call Ramesh Choudhary"');
-  });
+afterEach(async () => {
+  await unmount();
+  move.mockReset();
+});
 
-  it('has the reason and no Call where they may not', () => {
-    for (const [block, words] of [
-      ['consent_withdrawn', 'Asked us not to call'],
-      ['on_dnd', 'On the do not disturb list'],
-      ['no_number', 'No phone number'],
-    ] as const) {
-      expect(board(block)).toContain(words);
-      expect(board(block)).not.toContain('aria-label="Call Ramesh Choudhary"');
-      // Whoever makes no calls is told nothing about them.
-      expect(board(block, false)).not.toContain(words);
+describe('a card dragged to another stage', () => {
+  it('goes from the stage it stands in, and to where a colleague moved it meanwhile', async () => {
+    await mount(
+      <LeadBoardScreen
+        initial={board}
+        stages={[fresh, contacted, sized]}
+        pipelines={[{ key: 'pumps', name: 'Farmer Pumps' }]}
+        pipelineKey="pumps"
+        companies={[{ id: 1, name: 'Shakti Supreme' }]}
+        entityId={undefined}
+        show="open"
+        can={{ write: true, assign: false }}
+      />,
+    );
+    move.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['stageId'],
+        now: { stageId: contacted.id },
+        by: { kind: 'person', name: 'Rekha Yadav' },
+        at: NOW,
+      },
+    });
+    await drag(sized);
+    expect(move.mock.calls[0]?.[0]).toMatchObject({
+      opportunityId: lead.id,
+      stageId: sized.id,
+      seen: { stageId: fresh.id },
+    });
+    const said = document.body.textContent;
+    for (const words of [
+      en.common.changed.heading,
+      en.leadBoard.moveDialog.stageOf.replace('{name}', lead.customerName),
+      'Rekha Yadav',
+    ]) {
+      expect(said).toContain(words);
     }
+    expect(column(contacted)?.textContent).toContain(lead.customerName);
+
+    move.mockResolvedValueOnce({
+      ok: true,
+      data: { ...lead, stageId: sized.id, updatedAt: NOW },
+    });
+    await drag(sized);
+    expect(move.mock.calls[1]?.[0]).toMatchObject({ seen: { stageId: contacted.id } });
+    expect(column(sized)?.textContent).toContain(lead.customerName);
+    expect(document.body.textContent).not.toContain(en.common.changed.heading);
   });
 });

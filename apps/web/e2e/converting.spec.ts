@@ -85,7 +85,7 @@ test.describe('converting as a Lead Converter', () => {
     await expectNoAxeViolations(page);
 
     // All holds the three leads, all at Qualified.
-    await page.getByText('All 3', { exact: true }).click();
+    await page.getByText('All leads 3', { exact: true }).click();
     await expect(group(page, 'Qualified 3')).toHaveCount(3);
     await expectNoAxeViolations(page);
     // J takes the keyboard to a lead of the list and Enter opens it.
@@ -97,7 +97,7 @@ test.describe('converting as a Lead Converter', () => {
 
     if (projectName() !== 'phone') {
       // ? shows the keys.
-      const keys = page.getByText('Go to the call outcomes', { exact: true });
+      const keys = page.getByText('Go to the call results', { exact: true });
       await press(page, '?', async () => {
         await expect(keys).toBeVisible({ timeout: 1_000 });
       });
@@ -275,7 +275,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       .getByRole('status')
       .filter({ has: page.getByLabel('Time on the call') });
   const ended = (page: Page) =>
-    area(page).getByText('The call has ended. Choose its outcome to save it.');
+    area(page).getByText('The call has ended. Choose its result to save it.');
   /** The calls of the open lead, on its Calls. */
   const calls = (page: Page) =>
     page.getByRole('list', { name: 'Calls so far' }).getByText('Not reachable');
@@ -374,7 +374,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       await own.goto(historyOf(customer));
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
       await own.goto(historyOf(otherCustomer));
-      await expect(own.getByText('Outcome: Not reachable')).toHaveCount(1);
+      await expect(own.getByText('Call result: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
       await executive.close();
@@ -427,7 +427,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     await unfoldList(page);
-    await page.getByText(/^All \d+$/).click();
+    await page.getByText(/^All leads \d+$/).click();
     sends.holdOtherLeads();
     await row(first).click();
     await sends.held();

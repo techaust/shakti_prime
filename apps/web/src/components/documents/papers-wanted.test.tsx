@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ProjectDocumentAsksDto } from '@shakti/contracts';
+import type { ProjectPapersDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { button, click, mount, settled, unmount } from '../../testing/mount';
 import { PapersWanted } from './papers-wanted';
@@ -13,29 +13,32 @@ vi.mock('../../actions/document-collection', () => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
-type Step = ProjectDocumentAsksDto['steps'][number];
-const NOW = '2026-12-23T06:00:00.000Z';
-const survey: Step = {
-  stepKey: 'survey',
-  missing: ['identity_proof', 'electricity_bill'],
-  lastAsk: null,
-};
-const asked = (requestedAt: string) =>
-  ({ requestedAt, sendOutcome: 'queued', closeReason: null }) as Step['lastAsk'];
+const asked = (askedToday: boolean): ProjectPapersDto['asks'] => ({
+  survey: { askedAt: '2026-12-23T04:30:00.000Z', askedToday, outcome: 'queued' },
+});
 
-const show = (steps: Step[]) =>
+const show = (over: Partial<ProjectPapersDto> = {}) =>
   mount(
     <PapersWanted
-      asks={{
+      papers={{
         entityId: 1,
         projectId: 'p1',
         accountId: 'a1',
-        steps,
-        waiting: 0,
+        stepKey: 'survey',
+        neededNow: [],
+        neededLater: [],
+        missingOf: { survey: ['identity_proof', 'site_photos'] },
+        filed: [],
+        filedUnseen: [],
+        asks: {},
+        toFile: 0,
+        mayFile: false,
+        fileElsewhere: [],
+        surveyOpen: false,
+        ...over,
       }}
       projectNo="PRJ-0007"
       name="Ramesh Choudhary"
-      now={NOW}
     />,
   );
 const band = () => document.querySelector('[role="region"]');
@@ -46,17 +49,18 @@ afterEach(async () => {
 });
 
 describe('the papers a customer is asked for', () => {
-  it('names them, asks before the message goes, and sends the step once', async () => {
+  it('names them, asks before the message goes, and sends the step once with what it named', async () => {
     sent.ask.mockReturnValue({ ok: true, data: {} });
-    await show([survey]);
+    await show();
     expect(band()?.textContent).toContain('2 papers are missing for project PRJ-0007');
-    expect(band()?.textContent).toContain('Identity proof and Electricity bill');
-    expect(band()?.textContent).toContain('Not asked yet.');
+    expect(band()?.textContent).toContain('Identity proof and Site photos');
     await click(button('Ask on WhatsApp'));
     await settled();
     expect(sent.ask).not.toHaveBeenCalled();
     const question = document.querySelector('[role="dialog"], [role="alertdialog"]');
-    expect(question?.textContent).toContain('Ask Ramesh Choudhary on WhatsApp?');
+    expect(question?.textContent).toContain('Ask Ramesh Choudhary for papers?');
+    // Our own photos of the site are not asked of the customer, and the question says so.
+    expect(question?.textContent).toContain('do not come from the customer: Site photos.');
     const yes = [...(question?.querySelectorAll('button') ?? [])].find(
       (b) => b.textContent === 'Ask on WhatsApp',
     );
@@ -67,17 +71,29 @@ describe('the papers a customer is asked for', () => {
       entityId: 1,
       projectId: 'p1',
       stepKey: 'survey',
+      seen: { requirementKeys: ['identity_proof', 'site_photos'] },
     });
   });
 
   it('says when it was asked for today, and offers no second time', async () => {
-    await show([{ ...survey, lastAsk: asked('2026-12-23T04:30:00.000Z') }]);
-    expect(band()?.textContent).toContain('Asked on 23-12-2026 10:00. Sent on WhatsApp.');
+    await show({ asks: asked(true) });
+    expect(band()?.textContent).toContain(
+      'Asked on 23-12-2026. Sent on WhatsApp. You can ask again tomorrow.',
+    );
+    expect(document.querySelector('button')).toBeNull();
+    await unmount();
+    await show({ asks: asked(false) });
+    expect(button('Ask on WhatsApp')).toBeDefined();
+  });
+
+  it('offers nothing where the customer gives none of them', async () => {
+    await show({ missingOf: { survey: ['site_photos'] } });
+    expect(band()?.textContent).toContain('One paper is missing');
     expect(document.querySelector('button')).toBeNull();
   });
 
   it('is not there while nothing is missing', async () => {
-    await show([{ ...survey, missing: [] }]);
+    await show({ missingOf: {} });
     expect(band()).toBeNull();
   });
 });

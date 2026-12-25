@@ -1,20 +1,32 @@
-import { newId, STAFF_ROLE_KEYS, type StaffRoleKey, type SyncChange } from '@shakti/contracts';
+import {
+  newId,
+  STAFF_ROLE_KEYS,
+  type StaffRoleKey,
+  type SyncChange,
+  type SyncCommandResult,
+} from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
+import { asMigrator, clearOf, closeDb, createTestUser, INDIA_MIDNIGHT } from '@shakti/db/testing';
 import {
   completeMilestone,
   executeCommand,
-  executeQuery,
   istCalendarDate,
   memoryFileStore,
   memoryKeyValue,
   memoryLogger,
-  syncPull,
+  submitExpenseClaim,
+  updateExpenseClaim,
 } from '@shakti/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
-import { fieldFixture, uploadFromPhone, type FieldFixture } from './support/field-fixture';
+import {
+  fieldFixture,
+  uploadFromPhone,
+  wholePull,
+  type FieldFixture,
+  type FieldJob,
+} from './support/field-fixture';
 import {
   fieldKeys,
   fieldMobileDeps,
@@ -50,7 +62,7 @@ const fileDeps = (): Omit<FileRouteDeps, 'presign' | 'complete'> => ({
   env: field.env as NodeJS.ProcessEnv,
 });
 
-/** Midnight in India as today began there; read at each use, so a run over midnight still holds. */
+/** Midnight in India as today began there. */
 const today = () => Date.parse(`${istCalendarDate(new Date())}T00:00:00+05:30`);
 const yesterday = () => today() - DAY;
 
@@ -166,6 +178,9 @@ afterAll(async () => {
 });
 
 describe("a person's own check-ins", () => {
+  // A test makes its rows by a day and the server reads them by that day.
+  beforeEach(() => clearOf(INDIA_MIDNIGHT));
+
   it('are those of today and yesterday in India, from midnight on, and none before', async () => {
     const engineer = await person('field_engineer', 'Day Engineer');
     await checkedIn(engineer, yesterday() - 1);
@@ -254,14 +269,8 @@ describe("a person's own check-ins", () => {
     const engineer = await person('field_engineer', 'Day Engineer');
     const mine = await checkedIn(engineer, today());
     for (const pool of ['app_user', 'reader'] as const) {
-      const page = await executeQuery(
-        engineer.phone.phone.principal,
-        { entityIds: [E] },
-        syncPull({ limit: 1000, cursorKey: new Uint8Array(32) }),
-        { name: 'fieldDayPull', pool },
-      );
-      if (page.kind !== 'changes') throw new Error('no changes');
-      expect(idsOf(page.response.changes, 'attendance_events')).toEqual([mine]);
+      const changes = await wholePull(engineer.phone.phone.principal, E, pool);
+      expect(idsOf(changes, 'attendance_events')).toEqual([mine]);
     }
   });
 
@@ -480,5 +489,425 @@ describe('who changed it at the office', () => {
     const record = recordOf(await engineer.phone.pull(), surveyId);
     expect(record?.answeredBy).toEqual(names);
     expect(Object.keys(record?.answeredAt ?? {}).sort()).toEqual(Object.keys(names).sort());
+  });
+});
+
+// What a person did with no signal is the truth of their day (docs/runs/phase7/fu-field-server.md):
+// the office takes it or says in its own words why not, whatever changed there meanwhile, however
+// often it is sent and from whichever of their phones.
+describe('what the phone truly says', () => {
+  /** The person's other phone, signed in as well. */
+  async function otherPhone(of: Person): Promise<FieldPhone> {
+    const signedIn = await signInPhone(field, {
+      userId: of.id,
+      roleKey: 'field_engineer',
+      entityIds: [E],
+    });
+    return new FieldPhone(signedIn, deps);
+  }
+
+  /** A check-in or check-out made at the job `minutesAgo` by the office's clock; sent later. */
+  async function atJob(
+    phone: FieldPhone,
+    type: 'site_in' | 'site_out',
+    visit: { projectId: string; siteId?: string },
+    minutesAgo: number,
+    extra: Record<string, unknown> = {},
+  ): Promise<string> {
+    const id = newId();
+    const at = new Date(Date.now() - minutesAgo * MINUTE);
+    const selfieFileId = await uploadFromPhone(phone.phone, fileDeps(), store, {
+      entityId: E,
+      purpose: 'attendance_selfie',
+    });
+    phone.record(
+      'hr.attendance.check_in',
+      id,
+      {
+        id,
+        entityId: E,
+        type,
+        at: at.toISOString(),
+        geo: { lat: 26.4508, lng: 74.6399, accuracyM: 12 },
+        selfieFileId,
+        ...visit,
+        ...extra,
+      },
+      at,
+    );
+    return id;
+  }
+
+  const said = (results: readonly SyncCommandResult[]) =>
+    results.map((r) =>
+      r.status === 'rejected'
+        ? r.error.reason
+        : r.status === 'conflict'
+          ? `${r.reason}:${(r.fields ?? []).join()}`
+          : r.status,
+    );
+  const push = async (phone: FieldPhone, options?: Parameters<FieldPhone['push']>[0]) =>
+    said((await phone.push(options)).results);
+
+  const siteLeft = (job: FieldJob) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set site_id = null where id = ${job.id}`;
+      }),
+    );
+  const checkInsAt = (job: FieldJob) =>
+    asMigrator(
+      (m) => m<
+        { id: string; type: string; site: string | null; metres: number | null; review: boolean }[]
+      >`
+        select id, type, customer_site_id as site, distance_m as metres, needs_review as review
+          from attendance_events where project_id = ${job.id} order by occurred_at, id`,
+    );
+
+  describe('a check-in at a job with no site', () => {
+    it('is taken once with the job alone, its answer lost, and comes back to both phones', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      await siteLeft(job);
+      const second = await otherPhone(engineer);
+      expect(recordOf(await engineer.phone.pull(), job.id)).toMatchObject({ siteId: null });
+      const visit = { projectId: job.id };
+      const came = await atJob(engineer.phone, 'site_in', visit, 2);
+      const left = await atJob(engineer.phone, 'site_out', visit, 1);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed', 'replayed']);
+      expect(await checkInsAt(job)).toEqual([
+        { id: came, type: 'site_in', site: null, metres: null, review: true },
+        { id: left, type: 'site_out', site: null, metres: null, review: true },
+      ]);
+      for (const phone of [engineer.phone, second]) {
+        const changes = await phone.pull();
+        for (const id of [came, left]) {
+          expect(recordOf(changes, id)).toMatchObject({ projectId: job.id, siteId: null });
+        }
+      }
+    });
+
+    it('is taken at the office’s time from a phone two days behind, whose own time is kept beside it', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      await siteLeft(job);
+      const deviceAt = new Date(Date.now() - 2 * DAY).toISOString();
+      const id = await atJob(engineer.phone, 'site_in', { projectId: job.id }, 1, { deviceAt });
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      const record = recordOf(await engineer.phone.pull(), id);
+      expect(Date.now() - Date.parse(String(record?.occurredAt))).toBeLessThan(10 * MINUTE);
+    });
+
+    it('is kept with the site the office entered before it arrived, for review, and nothing is lost', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      await siteLeft(job);
+      await engineer.phone.pull();
+      const visit = { projectId: job.id };
+      const came = await atJob(engineer.phone, 'site_in', visit, 3);
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update projects set site_id = ${job.siteId} where id = ${job.id}`;
+        }),
+      );
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed']);
+      // The phone, which has heard of no site, leaves the job it is off by now.
+      await fx.unassign(job, engineer.id);
+      const left = await atJob(engineer.phone, 'site_out', visit, 1);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      expect(await checkInsAt(job)).toEqual([
+        { id: came, type: 'site_in', site: job.siteId, metres: null, review: true },
+        { id: left, type: 'site_out', site: job.siteId, metres: null, review: true },
+      ]);
+    });
+
+    it('is refused in words of its own off the job', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const colleague = await person('field_engineer', 'Day Colleague');
+      const bare = await fx.job({ assignees: [colleague.id], steps: ['survey'] });
+      await siteLeft(bare);
+      await atJob(engineer.phone, 'site_in', { projectId: bare.id }, 1);
+      expect(await push(engineer.phone)).toEqual(['attendance_visit_missing']);
+      expect(await checkInsAt(bare)).toEqual([]);
+    });
+  });
+
+  describe('a check-out of somebody taken off the job', () => {
+    it('is taken once from the phone that has not heard yet, and no second one from the other', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      const visit = { projectId: job.id, siteId: job.siteId };
+      const second = await otherPhone(engineer);
+      await engineer.phone.pull();
+      const came = await atJob(engineer.phone, 'site_in', visit, 4);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      await second.pull();
+      await fx.unassign(job, engineer.id);
+      const left = await atJob(engineer.phone, 'site_out', visit, 2);
+      await atJob(second, 'site_out', visit, 1);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed']);
+      expect(await push(second)).toEqual(['attendance_not_checked_in']);
+      await atJob(second, 'site_in', visit, 0);
+      expect(await push(second)).toEqual(['attendance_visit_missing']);
+      expect((await checkInsAt(job)).map((c) => c.id)).toEqual([came, left]);
+      // Their own check-ins come back, the job they are off does not.
+      const changes = await second.pull();
+      expect(idsOf(changes, 'attendance_events')).toEqual([came, left].sort());
+      expect(second.held.has(`projects:${job.id}`)).toBe(false);
+    });
+
+    it('waits for its check-in when it arrives first, and is taken when it is sent again', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      const visit = { projectId: job.id, siteId: job.siteId };
+      const second = await otherPhone(engineer);
+      await atJob(engineer.phone, 'site_in', visit, 30);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      await fx.unassign(job, engineer.id);
+      // The phone's clock was put back a day before the person left: the time stands, for review.
+      const left = await atJob(second, 'site_out', visit, 24 * 60);
+      expect(await push(second)).toEqual(['applied']);
+      expect((await checkInsAt(job)).find((c) => c.id === left)).toMatchObject({ review: true });
+      await atJob(engineer.phone, 'site_out', visit, 1);
+      expect(await push(engineer.phone)).toEqual(['attendance_not_checked_in']);
+
+      const later = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      const there = { projectId: later.id, siteId: later.siteId };
+      await fx.unassign(later, engineer.id);
+      const out = await atJob(second, 'site_out', there, 1);
+      const [command] = second.outbox;
+      expect(await push(second)).toEqual(['attendance_not_checked_in']);
+      await fx.assign(later, engineer.id);
+      await atJob(engineer.phone, 'site_in', there, 10);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      await fx.unassign(later, engineer.id);
+      second.record('hr.attendance.check_in', out, command?.input ?? {}, new Date());
+      expect(await push(second)).toEqual(['applied']);
+    });
+  });
+
+  describe('a claim', () => {
+    const spend = (description: string, amount = '640.00') => ({
+      id: newId(),
+      category: 'fuel' as const,
+      spentOn: '2026-03-02',
+      amount,
+      description,
+      receiptFileId: null as string | null,
+      projectId: null,
+    });
+    type Spend = ReturnType<typeof spend>;
+    const save = (
+      phone: FieldPhone,
+      step: 'create' | 'update',
+      id: string,
+      lines: Spend[],
+      seen?: Spend[],
+      at = new Date(),
+    ) =>
+      phone.record(
+        `finance.expense.claim.${step}`,
+        id,
+        { id, entityId: E, lines, ...(seen === undefined ? {} : { seen: { lines: seen } }) },
+        at,
+      );
+    const onWebsite = (of: Person, id: string, lines: Spend[], seen?: Spend[]) =>
+      executeCommand(of.phone.phone.principal, { entityIds: [E] }, updateExpenseClaim, {
+        id,
+        entityId: E,
+        lines,
+        ...(seen === undefined ? {} : { seen: { lines: seen } }),
+      });
+    /** What the office has of the claim, as the phone is sent it. */
+    const held = (phone: FieldPhone, id: string) => {
+      const record = phone.held.get(`expense_claims:${id}`) as { lines: Spend[] } | undefined;
+      return (record?.lines ?? []).map((l) => ({
+        id: l.id,
+        category: l.category,
+        spentOn: l.spentOn,
+        amount: l.amount,
+        description: l.description,
+        receiptFileId: l.receiptFileId,
+        projectId: l.projectId,
+      }));
+    };
+    const words = (lines: readonly { description: string }[]) =>
+      lines.map((l) => l.description).sort();
+
+    it('made again with other spends is set beside the one the office has, and changes nothing', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const [diesel, lunch] = [spend('Diesel'), spend('Lunch', '180.00')];
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel]);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed']);
+      // The same claim under a new key, as a phone that lost all trace of the first would send it.
+      save(engineer.phone, 'create', id, [diesel]);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      save(engineer.phone, 'create', id, [diesel, lunch]);
+      save(engineer.phone, 'update', id, [diesel, lunch]);
+      const { results } = await engineer.phone.push();
+      expect(said(results)).toEqual(['field_newer_on_server:lines', 'held']);
+      const [first] = results;
+      expect(first?.status === 'conflict' ? first.server : null).toMatchObject({
+        state: 'draft',
+        total: '640.00',
+        lines: [{ id: diesel.id }],
+      });
+      await engineer.phone.pull();
+      expect(words(held(engineer.phone, id))).toEqual(['Diesel']);
+    });
+
+    it('changed on the website before the push is not written over, and goes once chosen', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const [diesel, tea, hotel] = [
+        spend('Diesel'),
+        spend('Tea', '90.00'),
+        spend('Hotel', '500.00'),
+      ];
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel]);
+      await engineer.phone.push();
+      await engineer.phone.pull();
+      const seen = held(engineer.phone, id);
+      // The pull is done; the website's change comes before the push.
+      await onWebsite(engineer, id, [diesel, hotel], [diesel]);
+      // The phone's clock runs a day ahead: what each of the two began from decides, not a time.
+      save(engineer.phone, 'update', id, [diesel, tea], seen, new Date(Date.now() + DAY));
+      engineer.phone.record('finance.expense.claim.submit', id, { id, entityId: E }, new Date());
+      const { results } = await engineer.phone.push();
+      expect(said(results)).toEqual(['field_newer_on_server:lines', 'held']);
+      const [answer] = results;
+      const office = (answer?.status === 'conflict' ? answer.server : null) as {
+        lines: Spend[];
+      } | null;
+      expect(words(office?.lines ?? [])).toEqual(['Diesel', 'Hotel']);
+      await engineer.phone.pull();
+      const now = held(engineer.phone, id);
+      expect(words(now)).toEqual(['Diesel', 'Hotel']);
+      // The person has seen both, and theirs is right.
+      save(engineer.phone, 'update', id, [diesel, tea], now);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed']);
+      await engineer.phone.pull();
+      expect(words(held(engineer.phone, id))).toEqual(['Diesel', 'Tea']);
+    });
+
+    it('sent for approval is the one the person saw, whatever the website saved between', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const receipt = () =>
+        uploadFromPhone(engineer.phone.phone, fileDeps(), store, {
+          entityId: E,
+          purpose: 'expense_receipt',
+        });
+      const diesel = { ...spend('Diesel'), receiptFileId: await receipt() };
+      const road = { ...spend('Hotel on the road', '1800.00'), receiptFileId: await receipt() };
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel, road]);
+      await engineer.phone.push();
+      // The website's page, open since the morning, takes the spend of the road off again.
+      await onWebsite(engineer, id, [diesel]);
+      const submit = (lines: Spend[]) =>
+        engineer.phone.record(
+          'finance.expense.claim.submit',
+          id,
+          { id, entityId: E, seen: { lines } },
+          new Date(),
+        );
+      submit([diesel, road]);
+      const { results } = await engineer.phone.push();
+      expect(said(results)).toEqual(['field_newer_on_server:lines']);
+      expect(results[0]?.status === 'conflict' ? results[0].server : null).toMatchObject({
+        state: 'draft',
+        total: '640.00',
+      });
+      // They keep theirs: it is changed from what the office has, and then sent.
+      await engineer.phone.pull();
+      save(engineer.phone, 'update', id, [diesel, road], held(engineer.phone, id));
+      submit([road, diesel]);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed', 'replayed']);
+      await engineer.phone.pull();
+      expect(engineer.phone.held.get(`expense_claims:${id}`)).toMatchObject({
+        state: 'submitted',
+        total: '2440.00',
+      });
+    });
+
+    it('whose change was answered and lost is not made twice, nor over what came after', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const [diesel, tea, hotel] = [
+        spend('Diesel'),
+        spend('Tea', '90.00'),
+        spend('Hotel', '500.00'),
+      ];
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel]);
+      await engineer.phone.push();
+      const command = save(engineer.phone, 'update', id, [diesel, tea], [diesel]);
+      await engineer.phone.push();
+      await onWebsite(engineer, id, [diesel, tea, hotel], [tea, diesel]);
+      engineer.phone.outbox.push(command);
+      expect(await push(engineer.phone)).toEqual(['replayed']);
+      await engineer.phone.pull();
+      expect(words(held(engineer.phone, id))).toEqual(['Diesel', 'Hotel', 'Tea']);
+    });
+
+    it('changed on two phones is a choice on the second', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const second = await otherPhone(engineer);
+      const [diesel, tea, hotel] = [
+        spend('Diesel'),
+        spend('Tea', '90.00'),
+        spend('Hotel', '500.00'),
+      ];
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel]);
+      await engineer.phone.push();
+      await second.pull();
+      save(engineer.phone, 'update', id, [diesel, tea], [diesel]);
+      save(engineer.phone, 'update', id, [diesel, tea, hotel], [diesel, tea]);
+      save(second, 'update', id, [], held(second, id));
+      expect(await push(engineer.phone)).toEqual(['applied', 'applied']);
+      expect(await push(second)).toEqual(['field_newer_on_server:lines']);
+      await second.pull();
+      expect(words(held(second, id))).toEqual(['Diesel', 'Hotel', 'Tea']);
+    });
+
+    it('sent for approval from the website is past any change, and says so', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const id = newId();
+      const receiptFileId = await uploadFromPhone(engineer.phone.phone, fileDeps(), store, {
+        entityId: E,
+        purpose: 'expense_receipt',
+      });
+      const diesel = { ...spend('Diesel'), receiptFileId };
+      save(engineer.phone, 'create', id, [diesel]);
+      await engineer.phone.push();
+      await executeCommand(engineer.phone.phone.principal, { entityIds: [E] }, submitExpenseClaim, {
+        id,
+        entityId: E,
+      });
+      save(engineer.phone, 'update', id, [], [diesel]);
+      expect(await push(engineer.phone)).toEqual(['state_changed:']);
+      save(engineer.phone, 'create', id, []);
+      expect(await push(engineer.phone)).toEqual(['state_changed:']);
+    });
+
+    it('from an app that does not say what it began from is written over, as before', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const [diesel, tea, hotel] = [
+        spend('Diesel'),
+        spend('Tea', '90.00'),
+        spend('Hotel', '500.00'),
+      ];
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel]);
+      await engineer.phone.push();
+      await onWebsite(engineer, id, [diesel, hotel]);
+      save(engineer.phone, 'update', id, [diesel, tea]);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      await engineer.phone.pull();
+      expect(words(held(engineer.phone, id))).toEqual(['Diesel', 'Tea']);
+    });
   });
 });

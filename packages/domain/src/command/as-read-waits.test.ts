@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import { commands } from './registry';
+
+/*
+ * What a person read is what happens (AGENTS.md §5, "What the page showed"). These commands hold a
+ * press to what its page showed, and their screens do not send it yet: each is built anew on the
+ * branch named. That branch sends the facts, makes them required in the contract (but for a command
+ * that also runs with nothing read) and takes the line out. The list is empty when all have.
+ */
+const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'feat/vs-customers': {
+    'crm.account.update': 'A customer: Edit',
+    'crm.contact.update': "A customer's person: Edit",
+    'crm.site.upsert': "A customer's site: Edit",
+  },
+  'feat/vs-settings-systems': {
+    'tally.connector.rotate': "Settings, systems: Tally's key",
+    'privacy.contact.set': 'Settings, systems: The privacy contact',
+  },
+  'feat/vs-shell-panels': {
+    'notifications.notice.read_all': 'Notices: Mark all as read',
+  },
+};
+
+/** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
+const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
+  'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
+};
+
+type Shape = Readonly<Record<string, z.ZodType | undefined>>;
+
+/** The fields of a command's input: of each kind of it, when it has more than one. */
+function shapesOf(name: string): Shape[] {
+  const input = commands[name]?.input as
+    { shape?: Shape; options?: { shape: Shape }[] } | undefined;
+  return input?.options?.map((o) => o.shape) ?? [input?.shape ?? {}];
+}
+
+describe('the screens that do not send yet what they showed', () => {
+  it.each(
+    Object.values(WAITS)
+      .flatMap((screens) => Object.entries(screens))
+      .map(([name, screen]) => ({ name, screen })),
+  )('$name: $screen', ({ name }) => {
+    for (const shape of shapesOf(name)) {
+      const facts = shape.seen ?? shape.seenNotices;
+      expect(facts, `${name} takes nothing of its page`).toBeDefined();
+      expect(facts?.safeParse(undefined).success, `${name}: its screen sends nothing yet`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('names no other command as one that also runs with nothing read', () => {
+    const waiting = Object.values(WAITS).flatMap((screens) => Object.keys(screens));
+    expect(Object.keys(ALSO_WITHOUT_A_PAGE).filter((name) => !waiting.includes(name))).toEqual([]);
+  });
+});

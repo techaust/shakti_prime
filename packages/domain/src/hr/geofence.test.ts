@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceMetres, measureCheckIn } from './geofence';
+import { checkInReviewCause, distanceMetres, measureCheckIn } from './geofence';
 
 // A hub in Bikaner and a point about 150 metres north of it (0.00135 degrees of latitude).
 const hub = { id: 'hub', lat: 28.0229, lng: 73.3119, radiusM: 200 };
@@ -72,5 +72,33 @@ describe('measureCheckIn', () => {
       withinGeofence: false,
       needsReview: true,
     });
+  });
+});
+
+describe('checkInReviewCause', () => {
+  const at = (accuracyM: number, place = north150, places = [hub], clockAhead = false) => {
+    const m = measureCheckIn({ ...place, accuracyM }, places);
+    return {
+      placed: true,
+      noJobSite: false,
+      distanceM: m.distanceM,
+      withinGeofence: m.withinGeofence,
+      precise: accuracyM <= hub.radiusM,
+      clockAhead,
+    };
+  };
+
+  it('says what measureCheckIn found, before the phone’s clock', () => {
+    const far = { lat: 28.1229, lng: 73.3119 };
+    expect(checkInReviewCause(at(10, far, [hub], true))).toBe('outside');
+    expect(checkInReviewCause(at(10, far, []))).toBe('nothing_to_measure');
+    expect(checkInReviewCause(at(900))).toBe('imprecise');
+    expect(checkInReviewCause(at(10, north150, [hub], true))).toBe('clock_ahead');
+    expect(checkInReviewCause({ ...at(10, far, []), placed: false })).toBe('no_place');
+  });
+
+  it('never blames the phone for a job with no site, or for a visit that does not fit', () => {
+    expect(checkInReviewCause({ ...at(10, north150, []), noJobSite: true })).toBe('no_job_site');
+    expect(checkInReviewCause(at(10))).toBe('time_or_site');
   });
 });

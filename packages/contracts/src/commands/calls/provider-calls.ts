@@ -88,15 +88,21 @@ export const ProviderCallDto = z
   .strict();
 export type ProviderCallDto = z.infer<typeof ProviderCallDto>;
 
+/** The last digits of the number the page showed beside *Call*. */
+export const DialledAsRead = z.object({ phoneLast4: z.string().length(4) });
+export type DialledAsRead = z.infer<typeof DialledAsRead>;
+
 /**
  * `calls.call.dial`: a call to one phone of a lead's customer; without `contactPhoneId`, the main
- * number of the customer's owner contact, as the workspaces dial it.
+ * number of the customer's owner contact, as the workspaces dial it. The number called is the one
+ * the page showed (`seen`), or none.
  */
 export const DialCallInput = z
   .object({
     entityId: EntityIdSchema,
     opportunityId: IdSchema,
     contactPhoneId: IdSchema.optional(),
+    seen: DialledAsRead.strict(),
   })
   .strict();
 export type DialCallInput = z.input<typeof DialCallInput>;

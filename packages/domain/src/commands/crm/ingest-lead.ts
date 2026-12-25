@@ -323,6 +323,7 @@ export const ingestLead = defineCommand({
     entityId: input.entityId,
     channel: input.channel,
     sourceId: input.sourceId,
+    siteId: input.siteId,
     pipelineKey: input.pipelineKey,
     externalId: input.externalId,
     attribution: input.attribution,
@@ -424,6 +425,18 @@ export const ingestLead = defineCommand({
             district: row.site_district,
           })
         : undefined;
+
+    // A form's worker notes its last lead with its questions. A website sends its enquiries here
+    // itself, so its last lead is noted with the lead: one refused, sent twice or joined to a lead
+    // there was already is no new one. A website's enquiry has fixed fields, so it has no questions.
+    // `app.ingest_pipeline()` answers for a source of this company that is connected now, and for no
+    // other: a website disconnected since its key was read keeps the lead and notes nothing.
+    if (row.outcome === 'created' && input.siteId !== undefined) {
+      await ctx.tx.execute(
+        sql`select app.ingest_record_questions(${input.siteId}::uuid, '[]'::jsonb)
+              from app.ingest_pipeline(${input.entityId}::smallint, ${input.siteId}::uuid, null)`,
+      );
+    }
 
     ctx.audit({
       aggregateType: 'opportunity',

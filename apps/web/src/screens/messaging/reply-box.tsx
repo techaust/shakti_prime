@@ -1,6 +1,6 @@
 'use client';
 
-import type { ThreadViewDto } from '@shakti/contracts';
+import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { Button, Textarea, toast } from '@shakti/ui';
 import { GoodToKnowIcon, SendIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
@@ -32,9 +32,13 @@ export function replyWay(body: string, draft: Pick<Draft, 'body'> | undefined): 
   return body.trim().length > DRAFT_MAX ? 'own' : 'changed';
 }
 
-/** Why the message did not go, or that nobody can say whether it did. */
+/**
+ * Why the message did not go, or that nobody can say whether it did. That the chat went on
+ * meanwhile the chat says itself.
+ */
 export function NotSent({ failure }: { failure: CommandFailure | undefined }) {
   const t = useTranslations('messaging.reply');
+  if (failure?.asRead !== undefined) return null;
   return neverAnswered(failure) ? (
     <NoticeBand tone="failed" title={t('unsure')} detail={t('unsureDetail')} />
   ) : (
@@ -73,10 +77,15 @@ export const ReplyBox = forwardRef<
     view: ThreadViewDto;
     /** The draft that can be sent, once it was read. */
     draft: Draft | undefined;
+    /** The newest message the person can have read here, their own last one with them. */
+    newest: string | null;
     onDraftGone: () => void;
-    onSent: () => void;
+    /** It went; with the message, when it was the person's own. */
+    onSent: (message?: WhatsAppMessageDto) => void;
+    /** Refused, as the chat is not as it was read. */
+    onChanged: (failure: CommandFailure) => void;
   }
->(function ReplyBox({ entityId, view, draft: read, onDraftGone, onSent }, ref) {
+>(function ReplyBox({ entityId, view, draft: read, newest, onDraftGone, onSent, onChanged }, ref) {
   const t = useTranslations('messaging.reply');
   const thread = useTranslations('messaging.thread');
   const near = useNearMoment();
@@ -108,12 +117,12 @@ export const ReplyBox = forwardRef<
   const undecided = reject.failure === told ? undefined : reject.failure;
   const failure = send.failure ?? approve.failure ?? edit.failure ?? undecided;
 
-  function done() {
+  function done(message?: WhatsAppMessageDto) {
     setBody('');
     setTold(reject.failure);
     onDraftGone();
     toast.success(thread('sent'));
-    onSent();
+    onSent(message);
   }
   // A draft may come while the reply is on its way, so the one of that moment is asked for.
   const latest = useRef(offered);
@@ -144,20 +153,27 @@ export const ReplyBox = forwardRef<
     );
   }
   function sendOwn() {
-    send.run({ entityId, threadId, kind: 'text', body }, () => {
-      const late = latest.current;
-      if (late !== undefined) {
-        setPassed(late.itemId);
-        passOver(late, () => undefined);
-      }
-      done();
-    });
+    send.run(
+      { entityId, threadId, kind: 'text', body, seen: { newestMessageId: newest } },
+      (message) => {
+        const late = latest.current;
+        if (late !== undefined) {
+          setPassed(late.itemId);
+          passOver(late, () => undefined);
+        }
+        done(message);
+      },
+      { onFailed: onChanged },
+    );
   }
   function submit() {
     if (pending || body.trim() === '') return;
     const item = { entityId, itemId: draft?.itemId };
-    if (way === 'draft') approve.run(item, done);
-    else if (way === 'changed') edit.run({ ...item, changes: { body } }, done);
+    const went = () => {
+      done();
+    };
+    if (way === 'draft') approve.run(item, went);
+    else if (way === 'changed') edit.run({ ...item, changes: { body } }, went);
     // One that came while they wrote waits too, though the box does not show it.
     else if (offered !== undefined) passOver(offered, sendOwn);
     else sendOwn();

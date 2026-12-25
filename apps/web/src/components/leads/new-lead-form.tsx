@@ -34,7 +34,8 @@ import { SignalPlace } from '../calling/signal-place';
 import { FailureLater, useFieldFailureLater } from '../screens/failure-later';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { BarRoom } from '../shell/page-header-parts';
+import { BarRoom } from './bar-room';
+import { withMissingChoice } from './missing-choice';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
 import { useFormGuard, useTypedEarly } from './use-form-guard';
 
@@ -123,7 +124,14 @@ export function NewLeadForm({
   const router = useRouter();
   const known = customer !== undefined;
   const { run, pending, failure } = useCommand(takeEnquiry);
-  const { fieldError, formFailure } = useFieldFailureLater(failure, FIELDS);
+  const { fieldError, formFailure } = useFieldFailureLater(
+    // Where the checks could not be fetched, the command's answer is the first to say it.
+    withMissingChoice(failure, {
+      entityId: t('problem.company'),
+      pipelineKey: t('problem.wants'),
+    }),
+    FIELDS,
+  );
   const [entityId, setEntityId] = useState(
     companies.length === 1 ? companies[0]?.id : companies.find((c) => c.id === initialEntityId)?.id,
   );

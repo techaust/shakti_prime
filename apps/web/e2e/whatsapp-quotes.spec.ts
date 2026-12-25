@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import {
+  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   showCompany,
   savedMessagesGone,
   signedInAs,
@@ -28,33 +30,40 @@ function section(page: Page, name: string) {
   return page.getByRole('region', { name });
 }
 
-test.describe('as an Executive, Settings › WhatsApp templates', () => {
+test.describe('as an Executive, Settings › Message templates', () => {
   test.use(signedInAs('executive'));
 
   test('shows the company’s templates and saves the template of each customer update', async ({
     page,
   }) => {
     await page.goto('/settings/whatsapp-templates');
-    await expect(page.getByRole('heading', { name: 'WhatsApp templates', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Message templates', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    const company = section(page, SNAPSHOT_COMPANY.name);
-    const quoteSent = company.getByLabel('Quote sent');
-    await expect(quoteSent).toHaveValue(/.+/);
-    await expect(quoteSent.locator('option:checked')).toHaveText(
+    const messages = dataGrid(page, `Messages of ${SNAPSHOT_COMPANY.name}`);
+    const sent = rowOf(messages, 'Quote sent');
+    await expect(sent).toContainText(WHATSAPP_QUOTES.templates.quote.label);
+    await expect(sent).toContainText('Goes out');
+    await expect(dataGrid(page, `WhatsApp templates of ${SNAPSHOT_COMPANY.name}`)).toBeVisible();
+    // The page opens on what does not reach customers, and shows those alone when asked.
+    await expect(page.getByText(/^\d+ messages? do(es)? not reach customers$/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'whatsapp-templates', { mask: [page.getByText(/^Since \d/)] });
+    await page.getByRole('link', { name: /^See (it|them)$/ }).click();
+    await expect(sent).toHaveCount(0);
+    await expect(messages.getByText('No template').first()).toBeVisible();
+    await page.getByRole('link', { name: 'Show all messages' }).click();
+
+    // Saving a message as it is changes nothing a screenshot shows; it says so.
+    await sent.getByRole('link', { name: 'Quote sent' }).click();
+    const template = await hydrated(page.getByLabel('Template', { exact: true }));
+    await expect(template.locator('option:checked')).toHaveText(
       WHATSAPP_QUOTES.templates.quote.label,
     );
-    await expect(
-      company.getByRole('table', { name: `WhatsApp templates of ${SNAPSHOT_COMPANY.name}` }),
-    ).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'whatsapp-templates');
-
-    // Saving the update as it is changes nothing a screenshot shows; it says so.
-    await quoteSent
-      .locator('xpath=ancestor::form[1]')
-      .getByRole('button', { name: 'Save' })
-      .click();
+    await snap(page, 'whatsapp-message', { mask: [page.getByText(/^Since \d/)] });
+    await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Quote sent saved.')).toBeVisible();
+    await expect(sent).toBeVisible();
   });
 
   test('registers a template from its message, and says what a name or a blank gets wrong', async ({
@@ -63,8 +72,12 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
     // RCREF, whose templates no picture shows; each run and project registers a name of its own.
     const run = `${projectName().replaceAll('-', '_')}_${String(Date.now())}`;
     await page.goto('/settings/whatsapp-templates');
-    const company = section(page, 'RCREF');
-    const open = company.getByRole('button', { name: 'Register a template for RCREF' });
+    await page
+      .getByRole('navigation', { name: 'Companies' })
+      .getByRole('link', { name: 'RCREF' })
+      .click();
+    await expect(page).toHaveURL(/company=4/);
+    const open = page.getByRole('button', { name: 'Register a template' });
     await (await hydrated(open)).click();
     const dialog = page.getByRole('dialog', { name: 'Register a template' });
     await dialog.getByLabel('Name in WhatsApp Manager').fill('Monsoon Offer');
@@ -96,7 +109,7 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
     ).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(open).toBeFocused();
-    const row = company.getByRole('row').filter({ hasText: `monsoon_${run}` });
+    const row = rowOf(dataGrid(page, 'WhatsApp templates of RCREF'), `monsoon_${run}`);
     await expect(row).toContainText('Offers');
     await expect(row).toContainText('Waiting for review');
     await expectNoAxeViolations(page);
@@ -116,7 +129,9 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
     await asked.getByRole('button', { name: 'Go back to the form' }).click();
     await expect(name).toHaveValue(`monsoon_${run}`);
     // Nothing changed yet: the list behind the form, which a role does not reach, says Offers.
-    await expect(page.locator('tr').filter({ hasText: `monsoon_${run}` })).toContainText('Offers');
+    await expect(
+      page.locator('tr, li').filter({ hasText: `monsoon_${run}`, visible: true }),
+    ).toContainText('Offers');
     await dialog.getByRole('button', { name: 'Register', exact: true }).click();
     await asked.getByRole('button', { name: 'Change it' }).click();
     await expect(page.getByText(`Monsoon update ${run} is changed.`)).toBeVisible();

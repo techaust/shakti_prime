@@ -13,6 +13,9 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 - Issue a proforma from the order, and waive a payment the customer will not be asked for, with a reason.
 - Plan the payments by hand when the system tells you it could not.
 
+- See who is late on [Payments due](/finance/ageing), and call those the reminders did not reach.
+- Check and pay expense claims on [Expense claims](/finance/expenses).
+
 ## Dealer credit
 
 - Keep each dealer's limit, credit days and outstanding up to date on [Dealer credit](/dealer-credit).
@@ -21,7 +24,9 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 ## Tally
 
 - Tally records reach the system within a few minutes while the office computer is on.
-- Confirm a large removal on [Tally checks](/tally-checks) only after checking Tally.
+- Match the records that name no order on [Tally work](/finance/reconciliation).
+- When many records are gone from Tally at once, open [Daily check](/tally-checks) and mark its records as removed only after looking for them in Tally.
+- Set Tally's closing stock value beside ours each month on [Month-end stock](/finance/stock-valuation).
 - The system only reads Tally. Nothing is written back.
 
 ## Rules to keep

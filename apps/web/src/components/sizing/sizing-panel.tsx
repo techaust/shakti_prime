@@ -9,7 +9,6 @@ import {
   PIPE_MATERIALS,
   PUMP_DRIVES,
   PUMP_TYPES,
-  SIZING_INPUT_LIMITS,
   SIZING_KINDS,
 } from '../../screens/contract-values';
 import {
@@ -17,6 +16,7 @@ import {
   isStale,
   nextTab,
   PUMP_MEASUREMENTS,
+  ROOFTOP_MEASUREMENTS,
   sizingFields,
 } from '../../screens/sizing';
 import { askFirst } from '../leads/ask-first';
@@ -24,12 +24,15 @@ import { useFormGuard } from '../leads/use-form-guard';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { SizingResult } from './sizing-result';
 
 interface Lead {
   entityId: number;
   opportunityId: string;
 }
+
+type Measurement = (typeof PUMP_MEASUREMENTS)[number] | (typeof ROOFTOP_MEASUREMENTS)[number];
 
 type Latest = Record<SizingKind, SizingDto | StaleSizingDto | null>;
 
@@ -56,6 +59,8 @@ function SizingForm({
   const t = useTranslations('sizing');
   const { run, pending, failure } = useCommand(recordSizing);
   const { fieldError, formFailure } = useFieldFailure(failure, sizingFields(kind));
+  const commas = useSentCommas();
+  const numbers = kind === 'pump' ? PUMP_MEASUREMENTS : ROOFTOP_MEASUREMENTS;
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const guard = useFormGuard(form);
@@ -64,6 +69,7 @@ function SizingForm({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
+    if (commas.stops(e.currentTarget, numbers)) return;
     run(
       buildSizingInput(kind, lead, (name) => formText(data, name)),
       (saved) => {
@@ -74,24 +80,20 @@ function SizingForm({
     );
   }
 
-  const measurement = (name: keyof typeof SIZING_INPUT_LIMITS, label: string, helper?: string) => (
+  const measurement = (name: Measurement, label: string, helper?: string) => (
     <Field
       key={name}
       id={`${id}-${name}`}
       label={label}
       helper={helper}
-      error={fieldError(`sizing.inputs.${name}`)}
+      error={commas.said(name) ?? fieldError(`sizing.inputs.${name}`)}
     >
       <Input
         name={name}
-        type="number"
-        step="any"
         inputMode="decimal"
         autoComplete="off"
         required
         defaultValue={previous(latest, name)}
-        min={SIZING_INPUT_LIMITS[name].min}
-        max={SIZING_INPUT_LIMITS[name].max}
       />
     </Field>
   );

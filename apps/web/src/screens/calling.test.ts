@@ -1,7 +1,7 @@
 import type { CallQueueItemDto, CallQueuePageDto, DispositionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { defaultCallbackLocal, suggestedLostReason } from './call-details';
 import {
-  defaultCallbackLocal,
   inShownOrder,
   memberOf,
   memberTeamInput,
@@ -12,7 +12,6 @@ import {
   queueGroups,
   queueInput,
   shortcutFor,
-  suggestedLostReason,
   withFirstPage,
   withNextPage,
 } from './calling';

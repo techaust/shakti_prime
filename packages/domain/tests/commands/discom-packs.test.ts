@@ -43,6 +43,7 @@ import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-p
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
 import { loadDiscomPackPreview } from '../../src/queries/projects/paper-gaps';
 import { readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import { asShown } from '../as-shown';
 
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): the gate's `build_pack`
 // through every path. Sending a gate and sending it again each ask for one pack in the same
@@ -159,13 +160,13 @@ async function makeOrder(): Promise<Order> {
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${E}, ${`DP/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${E}, ${`DP/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, 'pm_surya_ghar', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`DP/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${E}, ${`DP/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -192,8 +193,8 @@ async function file(order: Order, requirementKey: string, kind = requirementKey)
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((sent) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, sent)),
   ) as Promise<T>;
 }
 
@@ -221,6 +222,8 @@ const APPLICATION = {
   netMeterInstalledOn: null,
   inspectedOn: null,
 };
+
+/** The details of a flow just opened, as their form shows them. */
 
 interface Flow {
   order: Order;

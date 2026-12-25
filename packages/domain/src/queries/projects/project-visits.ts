@@ -3,8 +3,12 @@ import {
   hasGrant,
   ProjectVisitsDto,
   ProjectVisitsInput,
+  StepVisitsDto,
+  StepVisitsInput,
   SUBSIDY_VISIT_STAGES,
   SubsidyVisitStageSchema,
+  VisitBookedCheckDto,
+  VisitBookedCheckInput,
   VisitCancelCheckDto,
   VisitCancelCheckInput,
   VisitContactDto,
@@ -14,7 +18,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
-import { subsidyVisitOpen } from '../../commands/projects/schedule-shared';
+import { stepVisits, subsidyVisitOpen } from '../../commands/projects/schedule-shared';
 import { callOptOut, phoneOnDndSql } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
 
@@ -210,6 +214,56 @@ export async function visitCancelCheck(
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
   return VisitCancelCheckDto.parse(row);
+}
+
+/**
+ * The visits that stand for the step or stage a visit is booked for, as the form shows them beside
+ * it and sends them with the booking (`StepVisitsAsRead`), for whoever books the company's visits. A
+ * project of another company has none.
+ */
+export async function visitsOfStep(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<StepVisitsDto> {
+  const input = parseQueryInput(StepVisitsInput, rawInput, 'projects.visits.of_step');
+  checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
+  requireCompany(ctx, input.entityId);
+  const rows = await stepVisits(ctx.tx, input.entityId, input.projectId, input);
+  return StepVisitsDto.parse({
+    visits: rows.map((r) => ({
+      id: r.id,
+      startsAt: r.startsAt.toISOString(),
+      engineerId: r.engineerId,
+      crewId: r.crewId,
+      state: r.state,
+    })),
+  });
+}
+
+/**
+ * Whether the customer would be told on WhatsApp of a visit of the project booked or moved now: what
+ * the form says before it is saved, by the queue's own rules (`app.visit_booked_check()`). For a
+ * person who books the company's visits, never an agent; it names no customer and no number. A
+ * project of another company is not found.
+ */
+export async function visitBookedCheck(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<VisitBookedCheckDto> {
+  const input = parseQueryInput(VisitBookedCheckInput, rawInput, 'projects.visits.booked_check');
+  if (isAgent(ctx.principal)) {
+    throw new DomainError('forbidden', 'a visit is booked by people, not agents');
+  }
+  checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
+  requireCompany(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(
+    sql`select app.visit_booked_check(${input.entityId}::smallint,
+                                      ${input.projectId}::uuid) as answer`,
+  )) as unknown as { answer: string | null }[];
+  if (row?.answer == null) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  return VisitBookedCheckDto.parse(row);
 }
 
 /**

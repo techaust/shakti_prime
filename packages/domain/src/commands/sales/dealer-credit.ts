@@ -1,5 +1,6 @@
 import {
   DealerOutstandingDto,
+  DealerTermsAsRead,
   DealerTermsDto,
   DomainError,
   newId,
@@ -7,10 +8,12 @@ import {
   SetDealerTermsInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { lockDealerCredit } from './order-shared';
 
 /**
  * The dealer in the company, as the caller reads it: a live customer of type dealer related to
@@ -49,7 +52,8 @@ async function requireDealer(
  * `sales.dealer_terms.set` (docs/03-roadmap-appendix/phase1.md §8.3, workshop SALE-4): Accounts enter a
  * dealer's credit limit and credit days in one company. Each entry is kept (append-only) and the
  * newest counts; a limit left empty means none is set, which holds the dealer's orders (SAL-07).
- * The figures are the client's: nothing is filled in for them. People only.
+ * The figures are the client's: nothing is filled in for them. The form sends the terms it opened
+ * with (`seen`), since it saves both. People only.
  */
 export const setDealerTerms = defineCommand({
   name: 'sales.dealer_terms.set',
@@ -61,6 +65,20 @@ export const setDealerTerms = defineCommand({
   auditFields: ['creditLimit', 'creditDays'],
   async handler(ctx, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
+    await lockDealerCredit(ctx, input.entityId, input.accountId);
+    const dt = schema.dealerTerms;
+    const [last] = await ctx.tx
+      .select()
+      .from(dt)
+      .where(and(eq(dt.entityId, input.entityId), eq(dt.accountId, input.accountId)))
+      .orderBy(desc(dt.createdAt), desc(dt.id))
+      .limit(1);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { creditLimit: last?.creditLimit ?? null, creditDays: last?.creditDays ?? null },
+      dto: DealerTermsAsRead,
+      by: { id: last?.createdBy, at: last?.createdAt },
+    });
     const id = newId();
     await ctx.tx.insert(schema.dealerTerms).values({
       id,
@@ -126,6 +144,7 @@ export const recordDealerOutstanding = defineCommand({
         reason: 'outstanding_date_future',
       });
     }
+    await lockDealerCredit(ctx, input.entityId, input.accountId);
     const id = newId();
     await ctx.tx.insert(schema.dealerOutstanding).values({
       id,

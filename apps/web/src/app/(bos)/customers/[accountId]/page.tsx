@@ -19,10 +19,10 @@ import {
   loadCustomerPeople,
   loadCustomerSales,
 } from '../../../../actions/customers';
-import { loadProjectDocumentAsks } from '../../../../actions/document-collection';
 import { loadCustomerDocuments } from '../../../../actions/documents';
 import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { listAccountLoans } from '../../../../actions/loans';
+import { loadProjectPapers } from '../../../../actions/project-board';
 import { accountProjects } from '../../../../actions/projects';
 import { CustomerScreen } from '../../../../components/customers/customer-screen';
 import { SalesView } from '../../../../components/customers/sales-view';
@@ -34,6 +34,7 @@ import {
   PapersWanted,
   PeopleView,
 } from '../../../../components/customers/views';
+import { ErasureWaitsLine } from '../../../../components/privacy/erasure-waits-line';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureLater } from '../../../../components/screens/failure-later';
 import { Page } from '../../../../components/shell/page';
@@ -116,6 +117,7 @@ export default async function CustomerPage({
         newLead: can('crm.lead.write', 'own') && can('crm.account.write', 'own'),
       }}
       proofLimit={header.data.canEdit ? limitOf('consent_evidence') : undefined}
+      notice={header.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
     >
       {view === 'open' ? (
         <Open header={header.data} mayCompare={can('crm.lead.merge', 'team')} />
@@ -230,7 +232,7 @@ async function Papers({
   const live = projects?.ok === true ? projects.data.filter(isLive) : [];
   const asks = await Promise.all(
     (mayAsk ? live.slice(0, PROJECTS_ASKED) : []).map(({ entityId, id }) =>
-      loadProjectDocumentAsks({ entityId, projectId: id }),
+      loadProjectPapers({ entityId, projectId: id }),
     ),
   );
   const others = live.length - asks.length;
@@ -241,10 +243,9 @@ async function Papers({
         one.ok ? (
           <PapersWanted
             key={one.data.projectId}
-            asks={one.data}
+            papers={one.data}
             projectNo={live[at]?.projectNo ?? ''}
             name={header.name}
-            now={new Date().toISOString()}
           />
         ) : null,
       )}
@@ -323,7 +324,7 @@ async function History({
         ]}
       />
       {page.ok ? (
-        <HistoryView initial={page.data} input={input} chats={header.readsLeads} />
+        <HistoryView initial={page.data} input={input} />
       ) : (
         <FailureLater failure={firstFailure(page)} />
       )}

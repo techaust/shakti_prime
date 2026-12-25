@@ -1,14 +1,17 @@
 import type { AttendanceEventType } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  workingDaysIn,
   attendanceDayWindow,
+  attendancePresence,
   attendanceTotals,
   classifyAttendanceDay,
+  type AttendanceDay,
   type AttendanceDayInput,
   type AttendanceShift,
   type DayCheckIn,
 } from './attendance-day';
-import { datesBetween } from './leave-days';
+import { countLeaveDays, datesBetween } from './leave-days';
 
 // Monday 23-11-2026 to Sunday 29-11-2026; the day shift has Sunday off.
 const MONDAY = '2026-11-23';
@@ -47,6 +50,7 @@ function event(
     needsReview: false,
     withinGeofence: true,
     noPlace: false,
+    noJobSite: false,
     review: null,
     ...more,
   };
@@ -210,6 +214,22 @@ describe('classifyAttendanceDay', () => {
     expect(both.marks).toEqual(['no_check_out', 'outside_geofence', 'no_place']);
   });
 
+  it('marks a check-in at a job with no site as that, never as away from the office', () => {
+    const at = ist(MONDAY, '09:30');
+    const noSite = { needsReview: true, withinGeofence: false, noJobSite: true } as const;
+    const one = classifyAttendanceDay(day({ checkIns: [event('site_in', at, noSite)] }));
+    expect(one).toMatchObject({ status: 'waiting_review', marks: ['no_job_site'] });
+    const both = classifyAttendanceDay(
+      day({
+        checkIns: [
+          event('site_in', at, { ...noSite, review: 'accepted' }),
+          event('office_out', ist(MONDAY, '18:00'), { ...noSite, noJobSite: false }),
+        ],
+      }),
+    );
+    expect(both.marks).toEqual(['no_check_out', 'outside_geofence', 'no_job_site']);
+  });
+
   it('takes an approved request’s times in place of the check-ins, the newest counting', () => {
     const corrected = classifyAttendanceDay(
       day({
@@ -285,6 +305,182 @@ describe('classifyAttendanceDay', () => {
     expect(
       classifyAttendanceDay(day({ shift: null, checkIns: worked('09:45', '18:00') })).status,
     ).toBe('late');
+  });
+});
+
+describe('attendancePresence', () => {
+  const at = new Date('2026-11-23T04:00:00Z');
+  // What the day says is off, by its status when it is over, and that the shift has begun.
+  const off = (status: AttendanceDay['status']): AttendanceDay['dayOff'] =>
+    status === 'on_leave' || status === 'holiday' || status === 'weekly_off' ? status : null;
+  it.each([
+    ['present', [], at, 'in'],
+    ['late', ['late'], at, 'late'],
+    ['half_day', ['late'], at, 'late'],
+    // In on a Sunday or a holiday is in, not a day off.
+    ['weekly_off', ['worked_on_day_off'], at, 'in'],
+    ['weekly_off', [], null, 'day_off'],
+    ['holiday', [], null, 'day_off'],
+    ['on_leave', [], null, 'away'],
+    ['waiting_review', ['outside_geofence'], null, 'waiting'],
+    ['absent', [], null, 'not_in'],
+  ] as [AttendanceDay['status'], AttendanceDay['marks'], Date | null, string][])(
+    '%s with %j is told as it is',
+    (status, marks, firstInAt, presence) => {
+      expect(
+        attendancePresence({
+          waiting: status === 'waiting_review',
+          marks,
+          firstInAt,
+          dayOff: off(status),
+          expected: 'by_now',
+        }),
+      ).toBe(presence);
+    },
+  );
+
+  // Who is where at a time of the day itself, before the day is over (vs-people, finding 1).
+  const at11 = (over: Partial<AttendanceDayInput>, time = '11:00') => {
+    const date = over.date ?? MONDAY;
+    return attendancePresence(classifyAttendanceDay(day({ now: ist(date, time), ...over })));
+  };
+
+  it('says leave, a holiday and a day off on the day itself, before it says not in', () => {
+    expect(at11({ onLeave: true })).toBe('away');
+    expect(at11({ onLeave: true, holiday: true })).toBe('away');
+    expect(at11({ holiday: true })).toBe('day_off');
+    expect(at11({ date: SUNDAY })).toBe('day_off');
+    expect(at11({})).toBe('not_in');
+  });
+
+  it('says in for whoever came in on a day off, and waiting for a check-in to look at', () => {
+    expect(at11({ holiday: true, checkIns: worked('09:35', null) })).toBe('in');
+    expect(at11({ onLeave: true, checkIns: worked('09:35', null) })).toBe('in');
+    const outside = event('office_in', ist(MONDAY, '09:30'), { needsReview: true });
+    expect(at11({ checkIns: [outside] })).toBe('waiting');
+    expect(at11({ checkIns: [{ ...outside, review: 'rejected' }] })).toBe('not_in');
+  });
+
+  it('says a check-in waits on a day off too, whose status and totals stay the day off', () => {
+    for (const [over, status, rejected] of [
+      [{ date: SUNDAY }, 'weekly_off', 'day_off'],
+      [{ holiday: true }, 'holiday', 'day_off'],
+      [{ onLeave: true }, 'on_leave', 'away'],
+    ] as const) {
+      const at = ist('date' in over ? over.date : MONDAY, '09:30');
+      const outside = event('office_in', at, { needsReview: true, withinGeofence: false });
+      expect(at11({ ...over, checkIns: [outside] })).toBe('waiting');
+      expect(at11({ ...over, checkIns: [{ ...outside, review: 'rejected' }] })).toBe(rejected);
+      const [quiet, waits] = [[], [outside]].map((checkIns) =>
+        classifyAttendanceDay(day({ ...over, checkIns })),
+      ) as [AttendanceDay, AttendanceDay];
+      expect(attendancePresence(waits)).toBe('waiting');
+      expect(waits).toMatchObject({ status, waiting: true, minutesWorked: null });
+      expect(waits.marks).not.toContain('worked_on_day_off');
+      expect(attendanceTotals([waits])).toEqual(attendanceTotals([quiet]));
+      expect(workingDaysIn([waits])).toEqual(workingDaysIn([quiet]));
+    }
+  });
+
+  it('misses nobody before their shift begins, nor anybody whose hours are not known', () => {
+    expect(at11({}, '09:29')).toBe('later');
+    expect(at11({}, '09:30')).toBe('not_in');
+    // The morning after a night nobody came is before today's shift, whatever was missed.
+    expect(at11({ shift: NIGHT_SHIFT })).toBe('later');
+    expect(at11({ shift: NIGHT_SHIFT }, '21:59')).toBe('later');
+    expect(at11({ shift: NIGHT_SHIFT }, '22:00')).toBe('not_in');
+    expect(at11({ shift: null })).toBe('no_shift');
+    // Once the day is over nothing recorded is nothing recorded, as the month counts it.
+    expect(attendancePresence(classifyAttendanceDay(day({ shift: null })))).toBe('not_in');
+    expect(attendancePresence(classifyAttendanceDay(day({})))).toBe('not_in');
+  });
+
+  it('says the same on the day itself, once the shift has begun, as when the day is over', () => {
+    for (const over of [
+      {},
+      { onLeave: true },
+      { holiday: true },
+      { date: SUNDAY },
+      { onLeave: true, checkIns: worked('09:50', null) },
+    ] as Partial<AttendanceDayInput>[]) {
+      expect(at11(over, '19:00')).toBe(attendancePresence(classifyAttendanceDay(day(over))));
+    }
+  });
+});
+
+describe('the day off of a day', () => {
+  it('is known before the day is over, and leaves its status and the month’s totals alone', () => {
+    const noon = ist(MONDAY, '12:00');
+    const cases = [
+      [{ onLeave: true }, 'on_leave', null],
+      [{ onLeave: true, holiday: true }, 'on_leave', 'holiday'],
+      [{ holiday: true }, 'holiday', 'holiday'],
+      [{ date: SUNDAY }, 'weekly_off', 'weekly_off'],
+      [{ date: SUNDAY, onLeave: true }, 'on_leave', 'weekly_off'],
+      [{}, null, null],
+    ] as const;
+    for (const [over, dayOff, restDay] of cases) {
+      // Of a day to come, on the day itself and afterwards.
+      for (const now of [ist('2026-11-20', '12:00'), noon, ist('2026-12-01', '12:00')]) {
+        expect(classifyAttendanceDay(day({ ...over, now }))).toMatchObject({ dayOff, restDay });
+      }
+      const open = classifyAttendanceDay(day({ ...over, now: noon }));
+      expect(open.status).toBe('not_due');
+      expect(attendanceTotals([open])).toEqual(attendanceTotals([]));
+      expect(workingDaysIn([open])).toEqual({ workingDays: 0, leaveDays: 0 });
+    }
+  });
+
+  it('is none before joining and after leaving, when the person is nowhere', () => {
+    for (const over of [{ joinedOn: '2026-11-24' }, { leftOn: '2026-11-22' }]) {
+      const d = classifyAttendanceDay(day({ ...over, onLeave: true, holiday: true }));
+      expect(d).toMatchObject({ status: 'not_due', dayOff: null, restDay: null });
+      expect(attendancePresence(d)).toBeNull();
+    }
+  });
+});
+
+describe('corrections of a day already corrected', () => {
+  const stamp = { decidedAt: ist(MONDAY, '20:00') };
+  const later = { decidedAt: ist(MONDAY, '21:00') };
+  const cameIn = { id: 'in', checkInAt: ist(MONDAY, '09:30'), checkOutAt: null };
+  const left = { id: 'out', checkInAt: null, checkOutAt: ist(MONDAY, '18:00') };
+
+  it.each([
+    ['the check-in, then the check-out', { ...cameIn, ...stamp }, { ...left, ...later }, 'out'],
+    ['the check-out, then the check-in', { ...left, ...stamp }, { ...cameIn, ...later }, 'in'],
+  ])('keep what was accepted before: %s', (_name, first, second, newest) => {
+    for (const checkIns of [[], worked('11:00', '16:00')]) {
+      for (const regularisations of [
+        [first, second],
+        [second, first],
+      ]) {
+        const d = classifyAttendanceDay(day({ checkIns, regularisations }));
+        expect(d).toMatchObject({
+          status: 'present',
+          minutesWorked: 510,
+          regularisationId: newest,
+          firstInAt: ist(MONDAY, '09:30'),
+          lastOutAt: ist(MONDAY, '18:00'),
+        });
+      }
+    }
+  });
+
+  it('take a time given again in place of the one before, and only that one', () => {
+    const both = { id: 'a', checkInAt: ist(MONDAY, '09:30'), checkOutAt: ist(MONDAY, '18:00') };
+    const again = { id: 'b', checkInAt: ist(MONDAY, '10:30'), checkOutAt: null };
+    const d = classifyAttendanceDay(
+      day({
+        regularisations: [
+          { ...both, ...stamp },
+          { ...again, ...later },
+        ],
+      }),
+    );
+    expect(d.firstInAt).toEqual(ist(MONDAY, '10:30'));
+    expect(d.lastOutAt).toEqual(ist(MONDAY, '18:00'));
+    expect(d.status).toBe('late');
   });
 });
 
@@ -416,5 +612,38 @@ describe('classifyAttendanceDay, properties', () => {
     ).toBe(31);
     expect(t.daysPresent).toBe(t.present + t.halfDays / 2);
     expect(t.late).toBeLessThanOrEqual(t.present);
+  });
+});
+
+describe('workingDaysIn', () => {
+  it('counts every day there was work, present or not, and no day off or day to come', () => {
+    const days = (
+      [
+        ['present', null],
+        ['late', null],
+        ['half_day', null],
+        ['absent', null],
+        ['on_leave', null],
+        ['waiting_review', null],
+        ['holiday', 'holiday'],
+        ['weekly_off', 'weekly_off'],
+        ['not_due', null],
+      ] as const
+    ).map(([status, restDay]) => ({ status, restDay }));
+    expect(workingDaysIn(days)).toEqual({ workingDays: 6, leaveDays: 1 });
+  });
+
+  it('counts a leave as the leave page does, without the Sundays and holidays inside it', () => {
+    // Monday 26-10-2026 to Tuesday 10-11-2026: two Sundays, and a holiday on Friday 30-10.
+    const span = { fromDate: '2026-10-26', toDate: '2026-11-10' };
+    const holidays = new Set(['2026-10-30']);
+    const days = datesBetween(span.fromDate, span.toDate).map((date) =>
+      classifyAttendanceDay(day({ date, onLeave: true, holiday: holidays.has(date) })),
+    );
+    const counted = countLeaveDays({ ...span, weeklyOffDays: [7], holidays });
+    expect(counted).toBe(13);
+    expect(workingDaysIn(days)).toEqual({ workingDays: 13, leaveDays: 13 });
+    // The CA's sheet reads the totals, where each day of the leave still counts.
+    expect(attendanceTotals(days).onLeave).toBe(16);
   });
 });

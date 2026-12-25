@@ -8,6 +8,7 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { callOptOut } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
+import { customerErasureWaits } from '../privacy/privacy';
 import {
   consentsOf,
   contactsWith,
@@ -73,6 +74,7 @@ export async function loadCustomerHeader(
     openCount,
     callBlock,
     callLeadId,
+    erasureWaits: await customerErasureWaits(ctx.tx, id),
     ...(await customerRights(ctx, here)),
   });
 }

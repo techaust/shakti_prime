@@ -42,6 +42,7 @@ import {
 } from '../keyset-sort';
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { customerErasureWaits } from '../privacy/privacy';
 import {
   consentsOf,
   contactsWith,
@@ -559,6 +560,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     contacts: await contactsWith(ctx, accountId),
     callConsentWithdrawn: await callConsentWithdrawn(ctx.tx, accountId),
     callOptOut: await callOptOut(ctx.tx, accountId),
+    erasureWaits: await customerErasureWaits(ctx.tx, accountId),
     sites: await sitesOf(ctx, accountId),
     leads: await leadsWith(ctx, here),
     tasks: await openTasksWith(ctx, here),

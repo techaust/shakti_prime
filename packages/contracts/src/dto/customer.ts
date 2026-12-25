@@ -232,6 +232,11 @@ export const Account360Dto = z
      * customer withdrew consent to calls. The numbers are then never offered as a call link.
      */
     callOptOut: z.boolean(),
+    /**
+     * Whether an erasure of one of the customer's people waits for an open order
+     * (`app.customer_erasure_waits()`): nothing new is written about them but what it needs.
+     */
+    erasureWaits: z.boolean(),
     sites: z.array(CustomerSiteDto),
     leads: z.array(CustomerLeadDto),
     tasks: z.array(CustomerTaskDto),

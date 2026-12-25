@@ -658,7 +658,9 @@ describe('the Claims screen', () => {
     await pick(t('expenses.categories.fuel'));
     await fireEvent.changeText(screen.getByLabelText(t('expenses.spentOn')), '31-11-2026');
     await press(t('expenses.saveSpend'));
-    expect(screen.getByText(t('expenses.wrong.amount'))).toBeTruthy();
+    expect(screen.getByText('Write 640.50, with a point.')).toBeTruthy();
+    // What was typed stays, to be put right.
+    expect(screen.getByLabelText(t('expenses.amount')).props.value).toBe('640,50');
     expect(screen.getByText(t('expenses.wrong.day'))).toBeTruthy();
     expect(screen.queryByText(t('expenses.wrong.description'))).toBeNull();
   });

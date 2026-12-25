@@ -44,6 +44,7 @@ export const CustomerHeaderDto = z
     callBlock: CallBlockSchema.nullable(),
     /** The open lead a call would be logged on; null when the reader may call for none. */
     callLeadId: IdSchema.nullable(),
+    erasureWaits: whole.erasureWaits,
     canEdit: whole.canEdit,
     canWorkLeads: whole.canWorkLeads,
     canSetTier: whole.canSetTier,

@@ -52,6 +52,7 @@ function header(change: Partial<CustomerHeaderDto> = {}): CustomerHeaderDto {
     openCount: 1,
     callBlock: null,
     callLeadId: LEAD,
+    erasureWaits: false,
     canEdit: true,
     canWorkLeads: true,
     canSetTier: false,

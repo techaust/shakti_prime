@@ -4,7 +4,7 @@ What to do next on the leads you look after, and the lead itself beside it. A te
 
 ## What you can do
 
-- **To do** lists calls that are due, quotes that end soon, orders on hold, and leads ready for a quote or without a size. **All** lists your leads by stage.
+- **To do** lists calls that are due, quotes that end soon, orders on hold, and leads ready for a quote or without a size. **All leads** lists them by stage.
 - Open a lead to see its size, its calls and its messages. **Make a quote** opens the quote in the same place.
 - After a call, press what happened on **Calls**. For ten seconds you can press **Undo**, and nothing is recorded.
 - Under **More** you can set a call back, move the lead, give it to someone else, follow it up later or close it.

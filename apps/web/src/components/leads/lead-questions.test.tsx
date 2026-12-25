@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import type { DropdownMenuParts } from '@shakti/ui';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
-import type { LeadCall } from '../calling/use-lead-call';
-import { leadHeader, useLeadWords } from './lead-actions';
 import { leadFixture } from './lead-fixture';
+import { LeadMoreItems } from './lead-more-items';
 
 const createTask = vi.hoisted(() =>
   vi.fn<(...sent: unknown[]) => Promise<unknown>>(() =>
@@ -12,8 +13,17 @@ const createTask = vi.hoisted(() =>
   ),
 );
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('../../actions/crm', () => ({ createTask }));
-vi.mock('../../actions/leads-page', () => ({ listLeadPeople: vi.fn() }));
+const leads = vi.hoisted(() => ({
+  move: vi.fn<(...sent: unknown[]) => Promise<unknown>>(),
+  give: vi.fn<(...sent: unknown[]) => Promise<unknown>>(),
+  people: vi.fn<(...sent: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock('../../actions/crm', () => ({
+  createTask,
+  moveOpportunityStage: leads.move,
+  assignOpportunity: leads.give,
+}));
+vi.mock('../../actions/leads-page', () => ({ listLeadPeople: leads.people }));
 
 const { LeadQuestionDialog } = await import('./lead-questions');
 
@@ -57,6 +67,7 @@ const set = async () => {
 afterEach(async () => {
   await unmount();
   createTask.mockClear();
+  for (const action of Object.values(leads)) action.mockReset();
 });
 
 describe('a call back set on a lead', () => {
@@ -104,31 +115,149 @@ describe('a call back set on a lead', () => {
   );
 });
 
+/** A refusal of a press whose page is no longer true. */
+const changedTo = (now: Record<string, unknown>) => ({
+  ok: false,
+  error: 'changed_since_read',
+  asRead: {
+    changed: Object.keys(now),
+    now,
+    by: { kind: 'person', name: 'Rekha Yadav' },
+    at: '2030-03-05T09:00:00.000Z',
+  },
+});
+const said = () => document.body.textContent;
+const list = () => document.querySelector('select') ?? new HTMLSelectElement();
+const choose = (value: string) =>
+  acted(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(list(), value);
+    list().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+describe('a lead that a colleague moved or gave on while the question was open', () => {
+  const lead = leadFixture({ owner });
+  const answered = vi.fn();
+  const put = (question: 'move' | 'give', over: Partial<typeof lead> = {}) =>
+    mount(
+      <LeadQuestionDialog
+        question={question}
+        lead={{ ...lead, ...over }}
+        stages={lead.stages}
+        returnFocusTo={() => []}
+        onAnswered={answered}
+        onCancel={() => undefined}
+      />,
+    );
+  const [first, second, third] = lead.stages.map((stage) => stage.id);
+
+  it('is moved from the stage that was read, or shows where it stands now', async () => {
+    const words = en.leadBoard.moveDialog;
+    await put('move');
+    await vi.waitFor(() => button(words.submit));
+    expect(list().value).toBe(third);
+    leads.move.mockResolvedValueOnce(changedTo({ stageId: third }));
+    await click(button(words.submit));
+    await settled();
+    expect(leads.move.mock.calls[0]?.[0]).toMatchObject({
+      stageId: third,
+      seen: { stageId: second },
+    });
+    for (const fact of ['Rekha Yadav', 'Qualified', 'Quoted', en.common.changed.heading]) {
+      expect(said()).toContain(fact);
+    }
+    // It stands there by now, so nobody can choose it, and one more press moves nothing.
+    expect([...list().options].map((option) => option.value)).not.toContain(third);
+    await click(button(words.submit));
+    await settled();
+    expect(leads.move).toHaveBeenCalledOnce();
+    expect(said()).toContain(words.chooseStage);
+
+    leads.move.mockResolvedValueOnce({ ok: true, data: { id: lead.opportunityId } });
+    await choose(first ?? '');
+    await click(button(words.submit));
+    await settled();
+    expect(leads.move.mock.calls[1]?.[0]).toMatchObject({
+      stageId: first,
+      seen: { stageId: third },
+    });
+    expect(answered).toHaveBeenCalledOnce();
+  });
+
+  const words = en.leadBoard.assignDialog;
+  const person = (n: number, name: string) => ({
+    id: `01990000-0000-7000-8000-00000000a00${String(n)}`,
+    teamId: null,
+    name,
+    presence: 'present',
+    openLeads: 1,
+    maxOpen: null,
+  });
+  const rekha = person(2, 'Rekha Yadav');
+  const suresh = person(3, 'Suresh Jat');
+
+  it('is given on from the person who was read, or names who has it now', async () => {
+    leads.people.mockResolvedValue({ ok: true, data: [person(1, owner.name), rekha, suresh] });
+    await put('give');
+    await vi.waitFor(() => button(words.submit));
+    await settled();
+    leads.give.mockResolvedValueOnce(changedTo({ ownerId: rekha.id }));
+    await choose(suresh.id);
+    await click(button(words.submit));
+    await settled();
+    expect(leads.give.mock.calls[0]?.[0]).toMatchObject({
+      ownerId: suresh.id,
+      seen: { ownerId: owner.id },
+    });
+    for (const fact of [words.holder, owner.name, rekha.name]) expect(said()).toContain(fact);
+    expect([...list().options].map((option) => option.value)).not.toContain(rekha.id);
+
+    leads.give.mockResolvedValueOnce({ ok: true, data: { id: lead.opportunityId } });
+    await click(button(words.submit));
+    await settled();
+    expect(leads.give.mock.calls[1]?.[0]).toMatchObject({
+      ownerId: suresh.id,
+      seen: { ownerId: rekha.id },
+    });
+  });
+
+  it('asks for the page again where the one who has it now cannot be named', async () => {
+    leads.people.mockResolvedValue({ ok: true, data: [suresh] });
+    await put('give', { owner: null });
+    await vi.waitFor(() => button(words.submit));
+    await settled();
+    leads.give.mockResolvedValue(changedTo({ ownerId: rekha.id }));
+    await choose(suresh.id);
+    await click(button(words.submit));
+    await settled();
+    expect(leads.give.mock.calls.at(-1)?.[0]).toMatchObject({ seen: { ownerId: null } });
+    expect(said()).toContain(words.holder);
+    expect(button(en.common.changed.openAgain)).toBeDefined();
+  });
+});
+
+/** The parts of an open menu, drawn as a plain list. */
+const MENU = {
+  DropdownMenuItem: ({ children }: { children: ReactNode }) => <li>{children}</li>,
+  DropdownMenuSeparator: () => null,
+} as unknown as DropdownMenuParts;
+
 describe('what More offers once the customer asked for no more calls', () => {
   /** The entries of More, on Calling or on a lead's page, by their words. */
   async function entries(consentWithdrawn: boolean, onCalling = true): Promise<string[]> {
-    let shown: string[] = [];
-    function Header() {
-      const { more } = leadHeader({
-        lead: leadFixture({
+    await mount(
+      <LeadMoreItems
+        menu={MENU}
+        lead={leadFixture({
           consentWithdrawn,
           can: { log: true, write: true, assign: true, quote: false, message: false },
-        }),
-        call: { way: 'none' } as LeadCall,
-        keys: true,
-        ...(onCalling ? { calling: { first: [], last: [] } } : {}),
-        messages: { href: '/messages' },
-        ask: () => undefined,
-        moreRef: { current: null },
-        words: useLeadWords(),
-      });
-      const items = (more as { props: { children: { props: { items: { label: string }[] } } } })
-        .props.children.props.items;
-      shown = items.map((item) => item.label);
-      return null;
-    }
-    await mount(<Header />);
-    return shown;
+        })}
+        calling={onCalling ? { onSkip: undefined } : undefined}
+        askSummary={undefined}
+        messages={undefined}
+        ask={() => undefined}
+      />,
+    );
+    return [...document.querySelectorAll('li')].map((entry) => entry.textContent);
   }
   const { later, lose, callBack } = en.leadPage.actions;
 

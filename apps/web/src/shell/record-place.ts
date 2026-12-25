@@ -31,6 +31,24 @@ export const RECORD_PAGES: readonly RecordPage[] = [
   { path: '/orders/:company', kind: 'order', screen: 'orders', list: { screen: 'orders' } },
   { path: '/quotes/:company', kind: 'quote', screen: 'quotes', list: { screen: 'quotes' } },
   { path: '/projects/:company', kind: 'project', screen: 'projects', list: { screen: 'projects' } },
+  {
+    path: '/projects/schedule/:company',
+    kind: 'visit',
+    screen: 'projects-schedule',
+    list: { screen: 'projects-schedule' },
+  },
+  {
+    path: '/projects/schedule/crews',
+    kind: 'crew',
+    screen: 'projects-schedule',
+    list: { screen: 'projects-schedule' },
+  },
+  {
+    path: '/projects/approvals/:company',
+    kind: 'paper',
+    screen: 'projects-approvals',
+    list: { screen: 'projects-approvals' },
+  },
   { path: '/customers', kind: 'customer', screen: 'customers', list: { screen: 'customers' } },
   {
     path: '/procurement/orders',
@@ -80,7 +98,44 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'finance-expenses',
     list: { screen: 'finance-expenses' },
   },
-  { path: '/hr/people', kind: 'employee', screen: 'hr-leave', list: { screen: 'hr-people' } },
+  {
+    path: '/finance/ageing',
+    kind: 'customer',
+    screen: 'finance-ageing',
+    list: { screen: 'finance-ageing' },
+  },
+  {
+    path: '/finance/reconciliation',
+    kind: 'tallyRecord',
+    screen: 'reconciliation',
+    list: { screen: 'reconciliation' },
+  },
+  {
+    path: '/tally-checks',
+    kind: 'tallyCheck',
+    screen: 'tally-checks',
+    list: { screen: 'tally-checks' },
+  },
+  { path: '/hr/people', kind: 'employee', screen: 'my-leave', list: { screen: 'hr-people' } },
+  { path: '/hr/leave', kind: 'leaveRequest', screen: 'hr-leave', list: { screen: 'hr-leave' } },
+  {
+    path: '/hr/attendance/team/check-in',
+    kind: 'attendanceCheckIn',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/hr/attendance/team/correction',
+    kind: 'attendanceCorrection',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/my-work/claims',
+    kind: 'expenseClaim',
+    screen: 'my-expenses',
+    list: { screen: 'my-expenses' },
+  },
   { path: '/imports/:company', kind: 'import', screen: 'imports', list: { screen: 'imports' } },
   {
     path: '/knowledge/files',
@@ -106,6 +161,18 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     kind: 'privacyCase',
     screen: 'admin-privacy',
     list: { screen: 'admin-privacy' },
+  },
+  {
+    path: '/price-master/lists',
+    kind: 'priceList',
+    screen: 'price-master',
+    list: { screen: 'price-master', href: '/price-master/lists' },
+  },
+  {
+    path: '/dealer-credit/:company',
+    kind: 'customer',
+    screen: 'dealer-credit',
+    list: { screen: 'dealer-credit' },
   },
   // The forms opened about a record: a lead's new quote, a dealer's new order.
   {
@@ -173,7 +240,7 @@ export function opensRecord(grants: readonly PermissionGrant[], asked: AskedReco
 /** The record's own address in its company, for the way back to it. */
 export function recordAddress(pathname: string, search: string, entityId: number): string {
   // An address that carries its company as a number needs no other.
-  if (/^\/[a-z]+\/\d{1,5}\//.test(pathname))
+  if (/^\/[a-z/]+\/\d{1,5}\//.test(pathname))
     return search === '' ? pathname : `${pathname}?${search}`;
   const query = new URLSearchParams(search);
   query.set('company', String(entityId));

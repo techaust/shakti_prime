@@ -22,7 +22,7 @@ import { postGoodsReceipt } from '../../src/commands/procurement/receipts';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
-import { orderSeen } from '../fixtures/seen';
+import { orderSeen, receivedSeen } from '../fixtures/seen';
 import type { ReservationFixture } from './reservation-fixture';
 import type { StockFixture } from './stock-fixture';
 
@@ -255,6 +255,7 @@ export async function receivedOrder(
   const lineOf = Object.fromEntries(poLines.map((r) => [r.item_id, r.id]));
   const receipt = await run<{ id: string }>(w.manager, postGoodsReceipt, {
     purchaseOrderId: po.id,
+    seen: await receivedSeen(po.id),
     lines: lines.map((l) => ({
       poLineId: lineOf[l.itemId],
       qty: l.qty,

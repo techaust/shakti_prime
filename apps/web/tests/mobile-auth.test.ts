@@ -11,10 +11,11 @@ import { loadUserGrants } from '@shakti/db/grants';
 import {
   asMigrator,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
-  principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import {
   createSignInGuard,
@@ -1171,12 +1172,13 @@ describe('a person’s phones are signed out with their website sessions', () =>
   }
 
   /** An Executive who manages people but does not hold `field.device.revoke`. */
-  const executiveWithoutPhoneRevoke = () =>
-    createTestPrincipal('executive', undefined, {
-      permissions: principalFor('executive').permissions.filter(
-        (g) => g.key !== 'field.device.revoke',
-      ),
-    });
+  const executiveWithoutPhoneRevoke = async () => {
+    const exec = await createTestExecutive();
+    return {
+      ...exec,
+      permissions: exec.permissions.filter((g) => g.key !== 'field.device.revoke'),
+    };
+  };
 
   it('when they change their password and end their other sessions', async () => {
     const signedIn = await engineerOnPhone();
@@ -1822,11 +1824,12 @@ describe('no token reaches a log, the audit trail or Sentry', () => {
       expect(logs).not.toContain(refreshTokenHash(token));
       expect(trail).not.toContain(refreshTokenHash(token));
     }
-    // Nor any code a phone sent (SR1-M1).
+    // Nor any code a phone sent (SR1-M1): six digits, which an id of the trail may hold.
     expect(codesSent.length).toBeGreaterThan(5);
+    const outsideIds = withoutIds(trail);
     for (const code of codesSent) {
       expect(logs).not.toContain(`"${code}"`);
-      expect(trail).not.toContain(code);
+      expect(outsideIds).not.toContain(code);
     }
   });
 

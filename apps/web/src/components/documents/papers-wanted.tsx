@@ -1,98 +1,72 @@
 'use client';
 
-import type { ProjectDocumentAsksDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
+import type { ProjectPapersDto } from '@shakti/contracts';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { askForDocuments } from '../../actions/document-collection';
-import { formatDateTime } from '../../screens/format';
+import { PAPER_GIVERS } from '../../screens/document-values';
+import { formatDate } from '../../screens/format';
 import { papersWanted } from '../../screens/papers';
-import { useFailureSentence } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { AskPapers } from '../projects/ask-papers';
 import { useDocumentNames } from './document-names';
 
 /**
- * What a customer's project waits for from them, above their papers, with the button that asks for
- * it on WhatsApp (docs/runs/phase7/vs-customers.md, point 13): only for a person who writes the
- * project, since nobody else may ask. A step already asked for today says when, without a button.
+ * What a customer's project still needs, above their papers, with the button that asks them for it on
+ * WhatsApp (docs/runs/phase7/vs-customers.md, point 13): only for a person who writes the project,
+ * since nobody else may ask. A step already asked for today says so, without a button, and so does
+ * one whose papers the customer does not give.
  */
 export function PapersWanted({
-  asks,
+  papers,
   projectNo,
   name,
-  now,
 }: {
-  asks: ProjectDocumentAsksDto;
+  papers: ProjectPapersDto;
   projectNo: string;
   /** Whom the message goes to. */
   name: string;
-  /** When the page was read, for what was asked today. */
-  now: string;
 }) {
   const t = useTranslations('customerPage.papers');
-  const words = useTranslations('documents.ask');
-  const common = useTranslations('common');
-  const router = useRouter();
+  const words = useTranslations('projects.papers');
+  const outcomes = useTranslations('documents.ask.outcome');
   const { stepName, requirementName } = useDocumentNames();
-  const [asking, setAsking] = useState(false);
-  const ask = useCommand(askForDocuments);
-  const error = useFailureSentence(ask.failure);
-  const step = papersWanted(asks, now);
+  const step = papersWanted(papers);
   if (step === undefined) return null;
-  const { lastAsk } = step;
-  const papers = new Intl.ListFormat('en-IN').format(step.missing.map(requirementName));
+  const { ask, missing, stepKey } = step;
+  const mayAsk =
+    ask?.askedToday !== true && missing.some((key) => PAPER_GIVERS[key] === 'customer');
   return (
-    <>
-      <WaitBand
-        tone={step.askedToday ? 'others' : 'you'}
-        title={t('missing', { count: step.missing.length, number: projectNo })}
-        detail={
-          <>
-            {t('detail', { papers, step: stepName(step.stepKey) })}{' '}
-            {lastAsk === null
-              ? words('notAsked')
-              : `${words('asked', { at: formatDateTime(lastAsk.requestedAt) })} ${words(
-                  `outcome.${lastAsk.sendOutcome ?? 'sending'}`,
-                )}`}
-          </>
-        }
-        {...(step.askedToday
-          ? {}
-          : {
-              action: (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setAsking(true);
-                  }}
-                >
-                  {words('askButton')}
-                </Button>
-              ),
-            })}
-      />
-      <Question
-        open={asking}
-        onOpenChange={setAsking}
-        title={t('askTitle', { name })}
-        detail={t('askDetail', { papers })}
-        confirmLabel={words('askButton')}
-        keepLabel={t('notNow')}
-        pending={ask.pending}
-        error={error}
-        onConfirm={() => {
-          const { entityId, projectId } = asks;
-          ask.run({ entityId, projectId, stepKey: step.stepKey }, () => {
-            setAsking(false);
-            toast.success(words('askedToast'));
-            router.refresh();
-          });
-        }}
-        failed={common('openFailed')}
-      />
-    </>
+    <WaitBand
+      tone={mayAsk ? 'you' : 'others'}
+      title={t('missing', { count: missing.length, number: projectNo })}
+      detail={[
+        t('detail', {
+          papers: new Intl.ListFormat('en-IN').format(missing.map(requirementName)),
+          step: stepName(stepKey),
+        }),
+        ...(ask === undefined
+          ? []
+          : [
+              words('asked', { date: formatDate(ask.askedAt) }),
+              outcomes(ask.outcome ?? 'sending'),
+              ...(ask.askedToday ? [words('askTomorrow')] : []),
+            ]),
+      ].join(' ')}
+      {...(mayAsk
+        ? {
+            action: (
+              <AskPapers
+                variant="secondary"
+                asked={{
+                  entityId: papers.entityId,
+                  projectId: papers.projectId,
+                  stepKey,
+                  customer: name,
+                  missing,
+                }}
+              />
+            ),
+          }
+        : {})}
+    />
   );
 }

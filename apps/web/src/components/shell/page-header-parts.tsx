@@ -13,30 +13,6 @@ import { settingsLineAt, tabsAt } from './staff-menu';
 // back to the settings, and the tabs of an entry's screens. Read in the browser from the menu the
 // layout handed over, since a page is drawn on either side.
 
-/** What the page keeps free at its foot for the bar of buttons (`globals.css`). */
-const BAR_ROOM = '--page-bar-room';
-
-/** Says how tall the bar around the mark is, for as long as it stands there. */
-function watchBar(mark: HTMLSpanElement | null) {
-  const bar = mark?.parentElement;
-  if (bar == null) return undefined;
-  const page = document.documentElement.style;
-  const watch = new ResizeObserver(() => {
-    page.setProperty(BAR_ROOM, `${String(bar.offsetHeight)}px`);
-  });
-  watch.observe(bar);
-  return () => {
-    watch.disconnect();
-    page.removeProperty(BAR_ROOM);
-  };
-}
-
-/**
- * Stands in the bar of buttons, which on a phone is as high as one button or as two under one
- * another, so that the page ends above it and the keyboard's place stays in sight (WCAG 2.4.11).
- */
-export const BarRoom = () => <span ref={watchBar} hidden />;
-
 /** The page a person came from, by its name: "Orders". */
 export interface PageBack {
   href: Route;

@@ -163,10 +163,17 @@ test.describe('calling as a tele-caller', () => {
     await saveAnyway(page);
     await expect(heldLine(page, qualified)).toBeVisible();
     await sendHeld(page);
-    await expect(page.getByText('Call saved. The lead moved to Qualified.')).toBeVisible();
     // The handover (T2): the present Lead Converter takes the qualified lead and its customer
-    // within a moment, so the customer is in her list and the page here may already say the lead
-    // moved on. The converter's own list is what is asserted.
+    // within a moment. The page has gone on to the next lead, says who has the customer now, and
+    // never that the lead is not found.
+    await expect(
+      page.getByText(
+        /^Call saved\. The lead moved to Qualified\. .+ looks after this customer now\.$/,
+      ),
+    ).toBeVisible({ timeout: 40_000 });
+    await expect(leadHeading(page, qualified)).toHaveCount(0);
+    await expect(page.getByText(/We couldn.t find this lead/)).toHaveCount(0);
+    // The customer is in her own list.
     const converterContext = await browser.newContext({
       storageState: storageStatePath('converter'),
     });

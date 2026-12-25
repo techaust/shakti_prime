@@ -2,6 +2,7 @@
 
 import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { Button, Skeleton, StatusBadge, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -13,7 +14,7 @@ import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { nearDay, useToday } from '../../components/calling/near-time';
 import { PartFailure } from '../../components/calling/signal';
 import { whenHere } from '../../components/calling/when-here';
-import { useCommand, useQuery } from '../../components/screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../../components/screens/use-command';
 import { PageMore } from '../../components/shell/page-more';
 import { EndedDraft, SuggestedDraft, useDraft } from '../concierge/draft-line';
 import { draftLineKey } from '../concierge/keys';
@@ -103,6 +104,7 @@ export const WhatsAppThread = forwardRef<
   replyRef,
 ) {
   const t = useTranslations('messaging.thread');
+  const reply = useTranslations('messaging.reply');
   useLoadedAhead(OPENS_LATER);
   const [chat, setChat] = useState<ShownChat | undefined>(
     initial === undefined ? undefined : { view: initial, earlier: [], cursor: initial.nextCursor },
@@ -176,13 +178,22 @@ export const WhatsAppThread = forwardRef<
   const shown = useRef<string>(undefined);
   /** The newest message as the person sent something of their own; undefined until they do. */
   const [repliedOn, setRepliedOn] = useState<string | null>();
+  /** The person's own last message, which they have read before the chat is read again with it. */
+  const [ownLast, setOwnLast] = useState<string>();
+  /**
+   * What a send was refused for, as it was not read yet: it is said above the reply, and the
+   * message comes into sight with the next read.
+   */
+  const [unread, setUnread] = useState<{ attempt: number; what: 'newMessage' | 'readyChanged' }>();
+  const showNew = useRef(false);
   const messagesNow = view?.messages;
   useEffect(() => {
     const list = box.current;
     if (newest === undefined || list === null || shown.current === newest) return;
     const before = messagesNow?.findIndex((message) => message.id === shown.current) ?? -1;
     const first = shown.current === undefined;
-    const own = repliedOn === (shown.current ?? null);
+    const own = repliedOn === (shown.current ?? null) || showNew.current;
+    showNew.current = false;
     shown.current = newest;
     const inBox = list.scrollHeight > list.clientHeight;
     // One that comes by itself moves nobody who reads further up, or elsewhere on the page.
@@ -217,9 +228,24 @@ export const WhatsAppThread = forwardRef<
   const { thread } = view;
   // The page's newest messages first, then the earlier pages; shown oldest first.
   const messages = [...view.messages, ...earlier].reverse();
-  const sent = () => {
+  // Ids stand in the order of the messages, so the later of the two is the greater one.
+  const lastRead =
+    [newest, ownLast]
+      .filter((id) => id !== undefined)
+      .sort()
+      .at(-1) ?? null;
+  const sent = (message?: WhatsAppMessageDto) => {
     setRepliedOn(newest ?? null);
+    setOwnLast(message?.id);
+    setUnread(undefined);
     setReady(false);
+    reload();
+  };
+  const notAsRead = ({ asRead }: CommandFailure) => {
+    if (asRead === undefined) return;
+    const what = asRead.changed.includes('newestMessageId') ? 'newMessage' : 'readyChanged';
+    setUnread((before) => ({ attempt: (before?.attempt ?? 0) + 1, what }));
+    showNew.current = what === 'newMessage';
     reload();
   };
   const number = thread.number === null ? undefined : formatPhone(thread.number);
@@ -337,21 +363,38 @@ export const WhatsAppThread = forwardRef<
             <SuggestedDraft draft={found} />
           )}
           <ReplyFrame inSight={startsAtEnd}>
+            {unread === undefined ? null : (
+              <div className="mb-3">
+                <ChangedFacts
+                  attempt={unread.attempt}
+                  title={reply(unread.what)}
+                  detail={reply(
+                    unread.what === 'newMessage' ? 'newMessageNote' : 'readyChangedNote',
+                  )}
+                  wasLabel=""
+                  nowLabel=""
+                  facts={[]}
+                />
+              </div>
+            )}
             {thread.windowOpen && !ready ? (
               <ReplyBox
                 ref={replyRef}
                 entityId={entityId}
                 view={view}
                 draft={sendable}
+                newest={lastRead}
                 onDraftGone={draft.drop}
                 onSent={sent}
+                onChanged={notAsRead}
               />
             ) : (
               <ReadyMessage
-                key={`ready:${String(view.messages[0]?.id)}`}
                 entityId={entityId}
                 view={view}
+                newest={lastRead}
                 onSent={sent}
+                onChanged={notAsRead}
                 {...(thread.windowOpen
                   ? {
                       onClose: () => {

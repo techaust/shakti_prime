@@ -123,33 +123,21 @@ test.describe('the search box, as an Executive', () => {
     ).toBeVisible();
   });
 
-  test('a vendor found opens with their sheet', async ({ page }) => {
+  test('a vendor found opens with its page', async ({ page }) => {
     await page.goto('/home');
     const palette = await openPalette(page);
     await palette.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
     const hit = palette.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
     await expect(hit).toBeVisible({ timeout: 15_000 });
     await hit.click();
-    await expect(page).toHaveURL(/\/procurement\/vendors\?vendor=/);
-    const sheet = page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar });
-    await expect(sheet).toBeVisible();
-    // Closed, and found again: the sheet opens again, and the list keeps what was typed in it.
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page).toHaveURL(/\/procurement\/vendors$/);
-    const list = page.getByRole('main').getByRole('searchbox');
-    await list.fill(SNAPSHOT_VENDORS.search);
-    for (const again of [1, 2]) {
-      const box = await openPalette(page);
-      await box.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
-      const found = box.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
-      await expect(found).toBeVisible({ timeout: 15_000 });
-      await found.click();
-      await expect(sheet, `time ${String(again)}`).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(sheet).toHaveCount(0);
-      await expect(list).toHaveValue(SNAPSHOT_VENDORS.search);
-    }
+    await expect(page).toHaveURL(/\/procurement\/vendors\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole('heading', { name: SNAPSHOT_VENDORS.solar, level: 1 }),
+    ).toBeVisible();
+    const vendor = new URL(page.url()).pathname;
+    // The address a vendor had before it had a page of its own still leads to it.
+    await page.goto(`/procurement/vendors?vendor=${vendor.split('/').at(-1) ?? ''}`);
+    await expect(page).toHaveURL(new RegExp(`${vendor}$`));
   });
 
   test('offers no page for letters that only sit inside its name', async ({ page }) => {
@@ -279,7 +267,7 @@ test.describe('the search box, as an Executive', () => {
     expect(await order.evaluate((item) => item.scrollWidth - item.clientWidth)).toBe(0);
   });
 
-  test('a team member found opens on their own row', async ({ page }) => {
+  test('a team member found opens on their own page', async ({ page }) => {
     await page.goto('/home');
     const palette = await openPalette(page);
     await palette.getByRole('combobox').fill('Neha Saini');
@@ -287,13 +275,20 @@ test.describe('the search box, as an Executive', () => {
       .getByRole('option', { name: /^Neha Saini.*Team member$/ })
       .first()
       .click();
-    await expect(page).toHaveURL(/\/admin\/users\?person=/);
-    const team = dataGrid(page, 'Team members');
-    await expect(team).toContainText('Neha Saini');
-    await expect(team).not.toContainText('Arvind Mehta');
+    await expect(page).toHaveURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { name: 'Neha Saini', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Show everyone' }).click();
-    await expect(dataGrid(page, 'Team members')).toContainText('Arvind Mehta');
+    // A link kept from before a person had a page leads to the same one.
+    const id = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+    await page.goto(`/admin/users?person=${id}`);
+    await expect(page.getByRole('heading', { name: 'Neha Saini', level: 1 })).toBeVisible();
+    await page.goto('/admin/users?person=01990000-0000-7000-8000-0000000000ff');
+    await expect(
+      page.getByText(/^This person has no role in the company you are viewing/),
+    ).toBeVisible();
+    await page.getByRole('link', { name: /^All \d/ }).click();
+    await (await hydrated(page.getByRole('searchbox', { name: 'Name or email' }))).fill('Arvind');
+    await expect(dataGrid(page, 'People')).toContainText('Arvind Mehta');
   });
 
   test('says on the screen that a search failed, with the pages that match', async ({ page }) => {
@@ -612,7 +607,7 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     await page.keyboard.press('Tab');
     await expect(menu.getByRole('link', { name: 'Vendors' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -936,8 +931,8 @@ test.describe("the person's menu", () => {
       await page.goto('/home');
       await (await accountButton(page)).click();
       await page.getByRole('menuitem', { name: 'My work' }).click();
-      await expect(page).toHaveURL(/\/hr\/leave$/);
-      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
+      await expect(page).toHaveURL(/\/my-work$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of your own work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
       // No line of this role's menu holds them, so the person's button is marked.
       if (!isPhone()) {
@@ -946,8 +941,8 @@ test.describe("the person's menu", () => {
           'true',
         );
       }
-      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
-      await expect(page).toHaveURL(/\/expenses/);
+      await (await hydrated(tabs.getByRole('link', { name: 'Claims' }))).click();
+      await expect(page).toHaveURL(/\/my-work\/claims$/);
       await expectNoAxeViolations(page);
     });
   });
@@ -1056,8 +1051,11 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await choose();
     await question.getByRole('button', { name: 'Leave' }).click();
     await expect(company).toContainText('RCREF');
-    await expect(page.getByLabel('See leads')).toHaveValue(before);
+    // From one company a role is to read, as it was before the changes.
+    await expect(page.getByText(/^A role means the same in every company/)).toBeVisible();
+    await expect(page.getByLabel('See leads')).toHaveCount(0);
     await showCompany(page, 'All companies');
+    await expect(page.getByLabel('See leads')).toHaveValue(before);
   });
 });
 
@@ -1292,7 +1290,7 @@ test.describe("a page's header", () => {
         .getByRole('navigation', { name: 'Settings', exact: true });
       const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
       const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Kinds of leave');
       // From 1536 px on the list stands beside the page; below that a wide table needs the room.
       if (!isPhone()) {
         for (const width of [1280, 1535]) {
@@ -1437,7 +1435,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(22);
+      await expect(settings(page)).toHaveCount(24);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

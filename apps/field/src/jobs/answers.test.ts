@@ -37,7 +37,7 @@ const item = (key: string) => {
 };
 const FULL: ChecklistDraft = {
   answers: { earthing: false, panel_photo: ['file-1'] },
-  typed: { volts: '402,5', shown: ' The switch. ' },
+  typed: { volts: '402.5', shown: ' The switch. ' },
 };
 const inspection = (extra: Partial<Inspection> = {}): Inspection => ({
   id: 'i1',
@@ -150,7 +150,10 @@ describe('a survey’s answers', () => {
   });
 
   it('are held to the office’s own limits, each with a sentence, and stay in their box', () => {
-    expect(surveyProblem('staticLevelM', '42,5')).toBeUndefined();
+    expect(surveyProblem('staticLevelM', '42.5')).toBeUndefined();
+    expect(surveyProblem('staticLevelM', '42,5')).toBe('Write 42.5, with a point.');
+    expect(surveyProblem('flowLph', '1,200')).toBeUndefined();
+    expect(surveyProblem('flowLph', '1,20,00')).toBe('Write the number without commas.');
     expect(surveyProblem('staticLevelM', '')).toBeUndefined();
     expect(surveyProblem('staticLevelM', '40-45')).toBe(t('survey.notNumber'));
     expect(surveyProblem('staticLevelM', '99999')).toMatch(/^Type a number up to [\d,]+\.$/);
@@ -159,11 +162,13 @@ describe('a survey’s answers', () => {
     expect(
       surveyReady({
         staticLevelM: typed('99999'),
-        drawdownM: typed('6,5'),
-        flowLph: typed(''),
+        drawdownM: typed('6.5'),
+        deliveryHeightM: typed('12,5'),
+        flowLph: typed('1,200'),
+        pipeLengthM: typed(''),
         pumpType: typed('surface'),
       }),
-    ).toEqual({ drawdownM: 6.5, pumpType: 'surface' });
+    ).toEqual({ drawdownM: 6.5, flowLph: 1200, pumpType: 'surface' });
   });
 });
 

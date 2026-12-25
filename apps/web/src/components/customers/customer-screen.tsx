@@ -68,6 +68,7 @@ export function CustomerScreen({
   showCompany,
   rights,
   proofLimit,
+  notice,
   children,
 }: {
   header: CustomerHeaderDto;
@@ -85,6 +86,8 @@ export function CustomerScreen({
   };
   /** The limits of proof of consent, for whoever may record consent. */
   proofLimit: UploadLimitView | undefined;
+  /** What whoever opens the customer is told first, drawn on the server: `ErasureWaitsLine`. */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations('customerPage');
@@ -298,6 +301,7 @@ export function CustomerScreen({
       }
       tabs={
         <>
+          {notice}
           {open === null ? null : (
             <WaitBand
               tone={workTone(open) === 'danger' ? 'you' : 'others'}

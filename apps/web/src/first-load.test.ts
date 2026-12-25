@@ -184,11 +184,11 @@ describe('the first load of every signed-in page', () => {
     }
   });
 
-  it("follows the saved theme without the profile's switches", () => {
+  it("follows the saved theme without its switches, which the person's menu has", () => {
     const shell = firstLoad(SHELL);
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
-    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
+    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual([]);
     // The first case to walk every page: a busy machine took more than vitest's 5 seconds over it.
   }, 30_000);
 
@@ -247,7 +247,7 @@ describe('the contract values a page downloads (contract-values.ts)', () => {
     // A value written in the list itself would send every area to every page that reads one.
     expect(pagesLoading(list)).toEqual([]);
     expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
-    expect(areasOf('hr/attendance')).toEqual(['attendance']);
+    expect(areasOf('my-work/claims/new')).toEqual(['expenses']);
     expect(areasOf('admin/privacy')).toEqual(['privacy']);
     expect(areasOf('leads')).toEqual(['customers']);
     const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));

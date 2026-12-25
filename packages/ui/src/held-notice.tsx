@@ -39,6 +39,11 @@ export interface HeldNoticeProps {
    * a finger, which cannot rest on the notice.
    */
   hint: string;
+  /**
+   * The key that takes it back from anywhere on the page: "Press U to undo." Read out with the
+   * notice, since Undo itself may stand many presses of Tab away. Left out for a finger too.
+   */
+  keyHint?: string;
   undoLabel: string;
   /** Takes the press back, and puts the focus on what is open again. */
   onUndo: () => void;
@@ -50,6 +55,7 @@ function Counting({
   seconds,
   text,
   hint,
+  keyHint,
   undoLabel,
   onUndo,
   hadFocus,
@@ -85,7 +91,11 @@ function Counting({
             {text(left)}
           </span>
         }
-        detail={<span className="pointer-coarse:hidden">{hint}</span>}
+        detail={
+          <span className="pointer-coarse:hidden">
+            {keyHint === undefined ? hint : `${keyHint} ${hint}`}
+          </span>
+        }
         action={
           <Button variant="secondary" aria-describedby={id} onClick={onUndo}>
             {undoLabel}
@@ -116,7 +126,12 @@ export function HeldNotice({ held, pauseProps, ...props }: HeldNoticeProps) {
     <div ref={place} tabIndex={-1} className="outline-none" {...pauseProps}>
       <p role="status" className="sr-only">
         {key === undefined ? null : (
-          <span key={key}>{`${props.text(props.seconds)}. ${props.undoLabel}`}</span>
+          <span key={key}>
+            {`${props.text(props.seconds)}. ${props.undoLabel}`}
+            {props.keyHint === undefined ? null : (
+              <span className="pointer-coarse:hidden">{`. ${props.keyHint}`}</span>
+            )}
+          </span>
         )}
       </p>
       {key === undefined ? null : <Counting key={key} {...props} hadFocus={hadFocus} />}

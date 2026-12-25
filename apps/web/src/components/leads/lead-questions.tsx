@@ -21,7 +21,7 @@ import {
 } from '../../actions/crm';
 import { listLeadPeople } from '../../actions/leads-page';
 import type { ActionResult } from '../../actions/result';
-import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,
@@ -30,6 +30,7 @@ import { dueFromLocal } from '../../screens/customers';
 import { formatCount } from '../../screens/format';
 import { NURTURE_CALL_DAYS, REOPEN_DAYS } from '../../screens/lead-page';
 import { useFailureSentence } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 // The questions a person is asked about a lead, on the lead's page, in Converting and on the leads
@@ -123,7 +124,10 @@ function useAsk({ returnFocusTo, onCancel }: AskProps, failure: CommandFailure |
   };
 }
 
-/** One of a list, chosen in the question, with the sentence for none chosen. */
+/**
+ * One of a list, chosen in the question, with the sentence for none chosen. One that leaves the
+ * list (the lead is there, or with them, by now) is not the choice any more.
+ */
 function useChoice(
   label: string,
   choose: string,
@@ -131,7 +135,8 @@ function useChoice(
   options: readonly { value: string; label: string }[],
   first = '',
 ): { value: string; field: QuestionField } {
-  const [value, setValue] = useState(first);
+  const [chosen, setValue] = useState(first);
+  const value = options.some((option) => option.value === chosen) ? chosen : '';
   return {
     value,
     field: {
@@ -143,7 +148,7 @@ function useChoice(
             setValue(event.target.value);
           }}
         >
-          {first === '' ? (
+          {value === '' ? (
             <option value="" disabled>
               {choose}
             </option>
@@ -166,20 +171,29 @@ function MoveQuestion(props: AskProps) {
   const t = useTranslations('leadBoard.moveDialog');
   const board = useTranslations('leadBoard');
   const { run, pending, failure } = useCommand(moveOpportunityStage);
-  const choices = stages.filter((s) => s.kind === 'open' && s.id !== lead.stageId);
+  // The stage as the question opened, held to when it is answered: a colleague may move the lead too.
+  const [opened] = useState({ stageId: lead.stageId });
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    stageId: {
+      label: t('stage'),
+      show: (id) => stages.find((s) => s.id === id)?.name ?? t('otherStage'),
+    },
+  });
+  const choices = stages.filter((s) => s.kind === 'open' && s.id !== seen.stageId);
   // It starts on the stage after the lead's own, which is what a person mostly means.
-  const after = stages.slice(stages.findIndex((s) => s.id === lead.stageId) + 1);
+  const after = stages.slice(stages.findIndex((s) => s.id === opened.stageId) + 1);
   const next = after.find((s) => s.kind === 'open') ?? choices[0];
   const { value, field } = useChoice(
     t('stage'),
     board('choose'),
-    t('noStage'),
+    t('chooseStage'),
     choices.map((s) => ({ value: s.id, label: s.name })),
     next?.id,
   );
   return (
     <Question
-      {...useAsk(props, failure)}
+      {...useAsk(props, otherFailure)}
+      changed={changed}
       title={t('title', { name: lead.customerName })}
       detail={choices.length === 0 ? t('noStage') : t('intro')}
       confirmLabel={t('submit')}
@@ -187,7 +201,7 @@ function MoveQuestion(props: AskProps) {
       {...(choices.length === 0 ? {} : { field })}
       onConfirm={() => {
         if (value === '') return;
-        run({ ...refOf(lead), stageId: value }, (moved) => {
+        run({ ...refOf(lead), stageId: value, seen }, (moved) => {
           onAnswered({ question: 'move', lead: moved });
         });
       }}
@@ -207,7 +221,25 @@ function GiveQuestion(props: AskProps) {
   useEffect(() => {
     loadPeople(() => listLeadPeople({ entityId: lead.entityId }), setAll);
   }, [loadPeople, lead.entityId]);
-  const choices = all?.filter((person) => person.id !== lead.owner?.id);
+  // Whose the lead was as the question opened, held to when it is answered: someone may have given
+  // it on meanwhile.
+  const [opened] = useState({ ownerId: lead.owner?.id ?? null });
+  const nameOf = (id: string) =>
+    all?.find((person) => person.id === id)?.name ??
+    (id === lead.owner?.id ? lead.owner.name : undefined) ??
+    undefined;
+  const ownerNow = failure?.asRead?.now.ownerId;
+  // Someone the list does not name can only be read about on the page itself.
+  const known = [opened.ownerId, ownerNow].every(
+    (id) => typeof id !== 'string' || nameOf(id) !== undefined,
+  );
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    ownerId: {
+      label: t('holder'),
+      ...(known ? { show: (id: string | null) => (id === null ? null : nameOf(id)) } : {}),
+    },
+  });
+  const choices = all?.filter((person) => person.id !== seen.ownerId);
   const words = (person: LeadPersonDto) => {
     const count = person.openLeads;
     const shown = formatCount(count);
@@ -229,7 +261,8 @@ function GiveQuestion(props: AskProps) {
   const none = choices?.length === 0;
   return (
     <Question
-      {...useAsk(props, failure ?? people.failure)}
+      {...useAsk(props, otherFailure ?? people.failure)}
+      changed={changed}
       title={t('title', { name: lead.customerName })}
       detail={none ? t('none') : t('intro')}
       confirmLabel={t('submit')}
@@ -238,7 +271,7 @@ function GiveQuestion(props: AskProps) {
       onConfirm={() => {
         const person = choices?.find((p) => p.id === value);
         if (person === undefined) return;
-        run({ ...refOf(lead), ownerId: person.id }, (given) => {
+        run({ ...refOf(lead), ownerId: person.id, seen }, (given) => {
           onAnswered({ question: 'give', lead: given, ownerName: person.name });
         });
       }}
