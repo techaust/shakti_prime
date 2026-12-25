@@ -2,7 +2,10 @@ import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import { menuGrants, readsOwnProjects, staffMenu, visibleNav } from './menu-access';
 
-const projects = (grants: Parameters<typeof menuGrants>[0], role: string) => ({
+const projects = (
+  grants: Parameters<typeof menuGrants>[0],
+  role: Parameters<typeof staffMenu>[1],
+) => ({
   menu: JSON.stringify(staffMenu(grants, role)).includes('"/projects"'),
   tabs: visibleNav(grants).some((entry) => entry.href === '/projects'),
 });
