@@ -393,7 +393,7 @@ describe('two people on the page of one record', () => {
       }
       const stood = await everything(ids);
       await expect(press(people[0], command, bare)).rejects.toMatchObject({
-        code: 'validation_failed',
+        details: { reason: 'conflict' },
       });
       expect(await everything(ids)).toEqual(stood);
     });
@@ -480,7 +480,7 @@ describe('imports.job.commit: the check that was read', () => {
   it('a press without the check it showed is not run', async () => {
     const jobId = await checkedImport();
     await expect(press(importer, commitImportJob, { entityId: 1, jobId })).rejects.toMatchObject({
-      code: 'validation_failed',
+      details: { reason: 'conflict' },
     });
   });
 });
