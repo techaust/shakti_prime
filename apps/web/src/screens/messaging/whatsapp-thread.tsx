@@ -368,7 +368,9 @@ export const WhatsAppThread = forwardRef<
                 <ChangedFacts
                   attempt={unread.attempt}
                   title={reply(unread.what)}
-                  detail={reply(`${unread.what}Note`)}
+                  detail={reply(
+                    unread.what === 'newMessage' ? 'newMessageNote' : 'readyChangedNote',
+                  )}
                   wasLabel=""
                   nowLabel=""
                   facts={[]}

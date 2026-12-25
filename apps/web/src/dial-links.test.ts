@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const MAY_DIAL: Readonly<Record<string, string>> = {
   'components/calling/call-area.tsx': 'the one way: the number Call showed, once every rule passed',
-  'components/procurement/vendor-sheet.tsx': 'a vendor',
+  'components/procurement/call-button.tsx': 'a vendor',
   'components/privacy/grievance-contact-list.tsx': 'our own grievance officer',
 };
 
@@ -19,7 +19,9 @@ const MAY_DIAL: Readonly<Record<string, string>> = {
  */
 const STILL_TO_GO: Readonly<Record<string, string>> = {
   'components/customers/account-screen.tsx': 'the customer’s page: vs-customers',
-  'components/schedule/slot-dialog.tsx': 'the customer of a visit: vs-projects',
+  'components/finance/call-button.tsx': 'the customer of an unpaid order: the area of money',
+  'components/projects/project-beside.tsx': 'the customer of a project: the area of projects',
+  'components/schedule/customer-beside.tsx': 'the customer of a visit: the area of visits',
 };
 
 const here = import.meta.dirname;

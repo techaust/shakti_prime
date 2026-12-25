@@ -303,13 +303,14 @@ describe('a reply to a chat that went on meanwhile', () => {
   it('knows the person’s own last message before the chat is read again', async () => {
     const asked = open(message(1, FIRST));
     reads.recheck.mockResolvedValue({ ok: true, data: asked });
-    // The read after the first reply is slow.
-    reads.load.mockReturnValue(new Promise(() => undefined));
+    // The read after the first reply did not come through.
+    reads.load.mockResolvedValue({ ok: false, error: 'unexpected' });
     await mount(screen(asked));
     const own = reply(2);
     assistant.own.mockResolvedValueOnce({ ok: true, data: own });
     await type(SENT);
     await sendIt();
+    await pass(1);
     await type('He brings the pump.');
     await sendIt();
     expect(seenOf(1)).toEqual({ newestMessageId: own.id });
@@ -364,6 +365,7 @@ describe('a reply to a chat that went on meanwhile', () => {
     expect(text()).toContain(readyChangedNote);
     // What was typed fitted the old words: it is chosen again, with a blank for each it has now.
     expect(document.querySelectorAll('form input')).toHaveLength(0);
+    await pass(1);
     await choose();
     await fill(0, 'Friday');
     await fill(1, '11 AM');

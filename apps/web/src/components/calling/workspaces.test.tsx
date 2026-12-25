@@ -1137,6 +1137,19 @@ describe('Converting, a quote in place', () => {
 });
 
 describe('Converting, a lead on its way', () => {
+  it('holds a result, with its Undo, while another part and another lead open', async () => {
+    await mount(converting());
+    await press('l');
+    await pick();
+    await press('s');
+    await open('b');
+    expect(calls('logCall')).toHaveLength(0);
+    await click(button(en.calling.lastCall.undo));
+    expect(heading()).toContain(NAMES.a);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(0);
+  });
+
   it('opens on the part last asked for', async () => {
     await mount(converting());
     holdLeads();
