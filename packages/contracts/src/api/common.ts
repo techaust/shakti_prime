@@ -43,6 +43,7 @@ export const API_ERROR_REASONS = [
   'file_missing',
   'package_labels_deleted',
   'file_upload_mismatch',
+  'stored_files_count_changed',
   'turnstile_failed',
   'cursor_mismatch',
   'idempotency_mismatch',

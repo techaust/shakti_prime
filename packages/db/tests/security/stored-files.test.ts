@@ -43,8 +43,12 @@ const CALLS: Readonly<Record<string, { ask: SQL; across: boolean }>> = {
     ask: sql`select * from app.stored_round_state('local')`,
     across: true,
   },
-  'app.stored_round_record(text, timestamptz, text, jsonb, integer, integer)': {
-    ask: sql`select app.stored_round_record('no-bucket-of-ours', now(), null, '{}'::jsonb, 0, 0)`,
+  'app.stored_round_check(text, integer)': {
+    ask: sql`select * from app.stored_round_check('no-bucket-of-ours', null)`,
+    across: true,
+  },
+  'app.stored_round_record(text, timestamptz, text, jsonb, integer, integer, boolean)': {
+    ask: sql`select * from app.stored_round_record('no-bucket-of-ours', now(), null, '{}'::jsonb, 0, 0, false)`,
     across: true,
   },
 };
@@ -88,6 +92,60 @@ describe.each(Object.entries(CALLS))('%s', (name, { ask, across }) => {
                has_function_privilege('anon', ${name}, 'EXECUTE') as public`,
     );
     expect(may).toEqual({ reporter: false, public: false });
+  });
+});
+
+describe.each([
+  ['app.stored_round_stopped()', sql`select * from app.stored_round_stopped()`],
+  [
+    'app.release_stored_round(uuid, bigint)',
+    sql`select app.release_stored_round(${newId()}::uuid, 0)`,
+  ],
+] as const)('%s', (name, ask) => {
+  it('answers an Executive alone, and neither the worker nor the reporter', async () => {
+    for (const role of ['general_manager', 'accounts', 'agent:chief'] as const) {
+      expect(
+        await refusal(asPrincipal(principalFor(role, [1]), ({ tx }) => tx.execute(ask))),
+        role,
+      ).toBe('42501');
+    }
+    expect(await refusal(asPrincipal(worker([1]), ({ tx }) => tx.execute(ask)))).toBe('42501');
+    expect(await refusal(withoutContext(ask))).toBe('42501');
+    expect(
+      await refusal(asPrincipal(principalFor('executive', [1]), ({ tx }) => tx.execute(ask))),
+    ).toBeUndefined();
+    const [may] = await asMigrator(
+      (m) => m<{ reporter: boolean; public: boolean }[]>`
+        select has_function_privilege('readonly_reporter', ${name}, 'EXECUTE') as reporter,
+               has_function_privilege('anon', ${name}, 'EXECUTE') as public`,
+    );
+    expect(may).toEqual({ reporter: false, public: false });
+  });
+});
+
+describe('the parts of the round’s own rules', () => {
+  it.each([
+    'app.stored_round_database()',
+    'app.stored_round_takes(jsonb)',
+    'app.stored_round_limit(jsonb)',
+    'app.stored_round_last(text)',
+    'app.stored_round_allowance(text)',
+  ])('%s is called by the round’s functions alone', async (name) => {
+    const [may] = await asMigrator(
+      (m) => m<{ app: boolean; reader: boolean }[]>`
+        select has_function_privilege('app_user', ${name}, 'EXECUTE') as app,
+               has_function_privilege('app_reader', ${name}, 'EXECUTE') as reader`,
+    );
+    expect(may).toEqual({ app: false, reader: false });
+  });
+
+  it('let a round take 1 file for every 100 with a record, and 20 at most', async () => {
+    const limits = await asMigrator(
+      (m) => m<{ most: string }[]>`
+        select app.stored_round_limit(jsonb_build_object('recorded', n)) as most
+          from unnest(array[0, 99, 100, 1999, 2000, 200000]) with ordinality as t(n, i) order by i`,
+    );
+    expect(limits.map((l) => Number(l.most))).toEqual([0, 0, 1, 19, 20, 20]);
   });
 });
 

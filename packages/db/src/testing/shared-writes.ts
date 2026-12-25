@@ -203,6 +203,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   tally_update_report_write: { rule: 'platform', reason: "The connector's own update." },
   webhook_claim: { rule: 'platform', reason: 'A delivery belongs to no company when claimed.' },
   webhook_mark: { rule: 'platform', reason: 'The outcome of a delivery the worker holds.' },
+  stored_round_check: { rule: 'platform', reason: RETENTION },
   stored_round_record: { rule: 'platform', reason: RETENTION },
   webhook_purge: { rule: 'platform', reason: RETENTION },
   whatsapp_expire_media: { rule: 'platform', reason: RETENTION },

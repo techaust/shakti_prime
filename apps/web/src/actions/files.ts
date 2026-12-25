@@ -8,6 +8,8 @@ import {
   type FileDto,
   type FilePresignResponse,
   type RecheckFilesDto,
+  type StoredRoundReleasedDto,
+  type StoredRoundStoppedDto,
   type Principal,
 } from '@shakti/contracts';
 import {
@@ -16,6 +18,8 @@ import {
   executeQuery,
   getFile,
   recheckFiles as recheckFilesCommand,
+  releaseStoredRound,
+  storedRoundStopped,
   getStoredFileAcross,
   listCompanyFiles as listCompanyFilesQuery,
 } from '@shakti/domain';
@@ -186,6 +190,40 @@ export async function recheckFiles(
       { requestId: meta.requestId },
       recheckFilesCommand,
       { olderThanMinutes: 10 },
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Integration health: why files with no record are not deleted any more; null while they are. */
+export async function storedFilesStop(): Promise<
+  ActionResult<{ stop: StoredRoundStoppedDto | null }>
+> {
+  return toResult('storedFilesStop', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    const stop = await executeQuery(principal, { requestId }, (ctx) => storedRoundStopped(ctx), {
+      name: 'storedFilesStop',
+      // A copy that lags could show a count that has changed since.
+      pool: 'app_user',
+    });
+    return { stop: stop ?? null };
+  });
+}
+
+/** Integration health, "Let deleting go on": an Executive's word for the files they were shown. */
+export async function releaseStoredFiles(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<StoredRoundReleasedDto>> {
+  return toResult('releaseStoredFiles', async () => {
+    const principal = await signedIn();
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { requestId: meta.requestId },
+      releaseStoredRound,
+      rawInput,
       commandOptions(meta, idempotencyKey),
     );
   });

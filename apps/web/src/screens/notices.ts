@@ -86,6 +86,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // fu-erase-own: the case, where the rest of the erasure is done.
     case 'erasure_ready':
       return privacyCaseHref(notice.entityId, notice.subjectId);
+    // fu-files-certain: where an Executive reads why stored files are not cleared out, and says go on.
+    case 'stored_files_stopped':
+      return '/admin/integrations';
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';

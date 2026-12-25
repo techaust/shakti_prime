@@ -620,6 +620,12 @@ interface WaitingRow {
 }
 
 /** An erasure that can be finished since this scan, and whom to tell (`app.notice_erasures_ready()`). */
+/** A stop of the round of stored files that stands, and whoever may let it go on. */
+interface StopRow {
+  stop_id: string;
+  user_ids: string[];
+  dedupe_key: string;
+}
 interface ReadyRow {
   request_id: string;
   due_on: string;
@@ -732,7 +738,8 @@ async function pendingPushes(
  * never called (for the company's General Managers, once per lead), and, in calling hours, WhatsApp
  * chats handed to people whose customer has waited `WORKSHOP_DEFAULTS.whatsapp.replyWaitMinutes`
  * for a reply (for the person who looks after the customer, once per customer message), and erasures
- * whose waited order has closed (for whoever may finish them, `privacy.write`, once each time there is something to finish).
+ * whose waited order has closed (for whoever may finish them, `privacy.write`, once each time there is something to finish),
+ * and a stop of the round of stored files (for the Executives, `admin.integrations.write`, once a stop).
  * Of those the case itself says so from here on, with the day it is due by counted anew. Each find comes with the
  * reason it is told for, and nothing already told for that reason comes back, so a repeated scan
  * writes nothing twice (and the pushes a cut-off run left pending come back in `resend`); `more` asks for another batch when a kind filled its batch.
@@ -780,7 +787,20 @@ export const scanNotices = defineCommand({
         after: { dueOn: r.due_on },
       });
     }
+    const stops = (await ctx.tx.execute(
+      sql`select stop_id, user_ids, dedupe_key from app.notice_round_stopped(${entity}::smallint)`,
+    )) as unknown as StopRow[];
     const drafts: NoticeDraft[] = [
+      ...stops.flatMap((r) =>
+        r.user_ids.map((userId) => ({
+          userId,
+          type: 'stored_files_stopped' as const,
+          subjectType: 'stored_files_stop' as const,
+          subjectId: r.stop_id,
+          payload: {},
+          dedupeKey: r.dedupe_key,
+        })),
+      ),
       ...calls.map((r) => ({
         userId: r.user_id,
         type: 'call_due' as const,

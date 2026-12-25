@@ -1,9 +1,15 @@
-import { newId, type Principal, type ReserveFileInput } from '@shakti/contracts';
+import {
+  newId,
+  type NoticeBatchDto,
+  type Principal,
+  type ReserveFileInput,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -25,9 +31,14 @@ import {
   recordRefusedFiles,
   reserveFile,
 } from '../../src/commands/files/stored-bytes';
-import { deleteUnheldFile, recordStoredRound } from '../../src/commands/files/stored-round';
+import {
+  checkStoredRound,
+  deleteUnheldFile,
+  recordStoredRound,
+} from '../../src/commands/files/stored-round';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { attachWhatsAppMedia, recordInboundWhatsApp } from '../../src/commands/messaging/platform';
+import { scanNotices } from '../../src/commands/notifications/notify';
 import { erasePrivacyRequest } from '../../src/commands/privacy/requests';
 import { uploadKey } from '../../src/files/limits';
 import { storeBeside, StoredBytesMissing, storeRowFirst } from '../../src/files/row-first';
@@ -909,8 +920,8 @@ describe('the round of stored files, its two writes', () => {
     startedAt: new Date().toISOString(),
     resumeKey: null,
     counts: {
-      listed: 3,
-      recorded: 2,
+      listed: 201,
+      recorded: 200,
       young: 0,
       unknown: 0,
       unrecorded: { quote_pdf: 1 },
@@ -919,6 +930,7 @@ describe('the round of stored files, its two writes', () => {
     },
     deleted: 0,
     refused: 0,
+    owned: true,
   });
 
   it('are the worker’s alone: a step of no company, a deletion of the key’s own', async () => {
@@ -929,7 +941,22 @@ describe('the round of stored files, its two writes', () => {
       });
     }
     const platform = principalFor('system:workers', [], { id: worker.id });
-    expect(await run(platform, recordStoredRound, step(store.bucket))).toEqual({ finished: true });
+    expect(await run(platform, recordStoredRound, step(store.bucket))).toEqual({
+      finished: true,
+      round: 1,
+      stopped: null,
+      files: 1,
+    });
+    for (const who of [exec, principalFor('agent:chief', [E])]) {
+      await expect(
+        run(who, checkStoredRound, { bucket: store.bucket, storeRound: null }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    // The store holds the number of this very round: nothing is amiss.
+    expect(await run(platform, checkStoredRound, { bucket: store.bucket, storeRound: 1 })).toEqual({
+      stopped: null,
+      round: 1,
+    });
 
     const id = newId();
     const key = `${String(E)}/quote_pdf/${id}.pdf`;
@@ -981,5 +1008,54 @@ describe('the round of stored files, its two writes', () => {
         select outcome from audit_logs where command = 'files.unheld.delete' and aggregate_id = ${id}`,
     );
     expect(audited).toEqual([]);
+  });
+
+  it('tell every Executive once that a round has stopped, in the first of their companies', async () => {
+    const store = memoryFileStore(bucketOf());
+    const platform = principalFor('system:workers', [], { id: worker.id });
+    const staff = async (roles: Parameters<typeof createTestUser>[0], status = 'active') =>
+      (await createTestUser(roles, { status })).id;
+    const both = await staff([
+      { entityId: 1, roleKey: 'executive' },
+      { entityId: 2, roleKey: 'executive' },
+    ]);
+    const second = await staff([{ entityId: 2, roleKey: 'executive' }]);
+    const others = [
+      await staff([{ entityId: 1, roleKey: 'general_manager' }]),
+      await staff([{ entityId: 1, roleKey: 'accounts' }]),
+      await staff([{ entityId: 1, roleKey: 'executive' }], 'suspended'),
+    ];
+    const counts = { ...step(store.bucket).counts, unrecorded: { quote_pdf: 3 } };
+    expect(await run(platform, recordStoredRound, { ...step(store.bucket), counts })).toMatchObject(
+      { stopped: 'too_many', files: 3 },
+    );
+    const [stop] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from retention_runs where job = 'stored-files-stop' and bucket = ${store.bucket}`,
+    );
+    const told = async (entityId: number) => {
+      const batch = await run<NoticeBatchDto>(
+        principalFor('system:workers', [entityId], { id: worker.id }),
+        scanNotices,
+        { entityId },
+      );
+      return batch.notices.filter((n) => n.subjectId === stop?.id);
+    };
+    const first = await told(1);
+    expect(first.map((n) => n.userId)).toContain(both);
+    for (const n of first) {
+      expect(n).toMatchObject({ type: 'stored_files_stopped', payload: {} });
+      expect([...others, second]).not.toContain(n.userId);
+    }
+    const next = (await told(2)).map((n) => n.userId);
+    expect(next).toContain(second);
+    expect(next).not.toContain(both);
+    expect([...(await told(1)), ...(await told(2))]).toEqual([]);
+    // Over, nobody else is told.
+    const late = await staff([{ entityId: 1, roleKey: 'executive' }]);
+    await asMigrator(
+      (m) => m`update retention_runs set finished_at = now() where id = ${stop?.id ?? ''}`,
+    );
+    expect((await told(1)).map((n) => n.userId)).not.toContain(late);
   });
 });

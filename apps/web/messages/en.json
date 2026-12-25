@@ -285,6 +285,7 @@
     "file_type_not_allowed": "This kind of file cannot be used here. Choose one of the kinds listed.",
     "file_too_large": "This file is too large. Choose a smaller file.",
     "file_upload_mismatch": "The file did not arrive whole. Upload it again.",
+    "stored_files_count_changed": "The number of files has changed, or someone else has answered already. Refresh the page and look again.",
     "whatsapp_media_taken": "This WhatsApp message already has its file. Nothing more is needed.",
     "files_unavailable": "Files cannot be uploaded here yet. Ask your administrator to finish setting up file storage.",
     "file_upload_transition_not_allowed": "This file has already moved on. Refresh the page to see where it stands.",
@@ -3977,6 +3978,8 @@
       "fileBytesDropped": "Unfinished file removed from storage",
       "filesRefused": "Files that storage did not remove",
       "storedRound": "Stored files checked against their records",
+      "storedRoundChecked": "Records checked before clearing out stored files",
+      "storedRoundReleased": "Files with no record allowed to be deleted",
       "unheldFileDeleted": "File without a record removed from storage",
       "printProofRequest": "Proof page asked for",
       "sizingRecord": "Lead sized",
@@ -6888,6 +6891,17 @@
       "recheck": "Check files again",
       "done": "{count, plural, =0 {No file needed checking again.} one {# file was sent for its checks again.} other {# files were sent for their checks again.}}"
     },
+    "storedFiles": {
+      "heading": "Clearing out stored files has stopped",
+      "restored": "Files with no record are normally deleted two days after they were stored. The records here seem to be an older copy that was put back, so newer files may have lost their records. Stopped on {date}.",
+      "tooMany": "Files with no record are normally deleted two days after they were stored. There were more of them than usual, so some may have lost their records. Stopped on {date}.",
+      "counting": "The files are still being counted. Look at this page again in a few hours.",
+      "counted": "{files, plural, =0 {Every stored file has its record now.} one {# stored file has no record.} other {# stored files have no record.}} {recorded, plural, one {# file has one.} other {# files have one.}}",
+      "before": "Until you answer, none of them is deleted. Before you do, ask the person who looks after the system whether papers, photos or recordings are missing, and have their records put back. Once you let it go on, the files that still have no record are deleted for good.",
+      "reason": "What you checked, and with whom",
+      "submit": "Let deleting go on",
+      "done": "Deleting goes on with the next daily check."
+    },
     "aiSpend": {
       "heading": "AI spend",
       "caption": "AI spend by agent and company",
@@ -9180,7 +9194,8 @@
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready",
-      "erasure_ready": "An erasure can be finished now"
+      "erasure_ready": "An erasure can be finished now",
+      "stored_files_stopped": "Clearing out stored files has stopped"
     },
     "settings": {
       "title": "Notification settings",
@@ -9494,6 +9509,10 @@
     "erasure_ready": {
       "title": "An erasure can be finished now",
       "body": "An order that some of a person's records waited for is closed. Tap to open the case and erase what is left."
+    },
+    "stored_files_stopped": {
+      "title": "Clearing out stored files has stopped",
+      "body": "Some stored files may have lost their records. Nothing is deleted until an Executive has looked. Tap to see how many files it is about."
     }
   },
   "orders": {
