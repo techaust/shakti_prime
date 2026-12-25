@@ -5,7 +5,7 @@
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893); last mends and `main` by seat 19 (lane 1053), room on the counting page by seat 19 (lane 1088) |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893); last mends and `main` by seat 19 (lane 1053), room on the counting page by seat 19 (lane 1088), the join with the other areas by seat 19 (lane 1106) |
 | State | part A is built, reviewed and checked by seat 9, its last points mended, with `main` up to #491 in it (25-12-2026) |
 | Next step | the lead's pull request: the whole suites, the journeys and the pictures on Linux |
 
@@ -740,6 +740,58 @@ Read and approved: the room, the serial form by `lazy`, the row on a phone, both
 - The SQL shares no function, check or policy with the other areas (compared).
 
 Then lint, types, the unit tests, the suites of the three areas, the build and `js-budget` (counting keeps its room), the journeys `inventory`, `dispatch`, `stock-counts`, `qc-costs` and the prices', and `report: vs-stock joined`.
+
+### 25-12-2026, seat 19 (lane 1106), in the cloud: the join with prices, projects, people and settings
+
+**What is held.** `feat/vs-areas` at a30f04b06 (pull request #496 as it stood at 07:00 UTC), taken in two steps: 0b8b1cd95 first, then a30f04b06, each by a merge commit. The six migrations of this branch stand behind its last, as 0490 to 0495, with their SQL unchanged; `db:generate` finds nothing. The functions, policies and indexes they define or make again were looked for in 0477 to 0489 of the other areas: none is touched there.
+
+**The clashes.**
+
+- `dealer-credit-dialogs.tsx`, `price-master-screen.tsx`, `costs-panel.tsx` and `stock-valuation-screen.tsx` are gone, as the other areas drew them; the rule of the comma moved to the forms that took their place. So are `incentive-rules-screen.tsx`'s old form and `claim-editor.tsx`'s.
+- `moneyFromTyped()` lives in `screens/typed-money.ts` alone; the seven files that read it from `screens/format.ts` read it there.
+- `actions/result.ts` and `use-command.ts` carry the fields of both sides (`serialNo`, `changed`, `moneyChanged`, `dayTimes`).
+- `grown-list.ts` and `more-link.tsx` were added on both sides: one is kept, the other areas', which does all this branch's did and more; `withQuery()` answers a `Route`, so five casts in the stock pages went.
+- `serial-dcr.tsx` keeps only the dialog; the button is `record-certificate-button.tsx`, with its focus and its three cases.
+- `inventory-home.spec.ts` keeps this branch's picture of the tabs; `qc-costs.spec.ts` is the new page's journey with this branch's sentences.
+- `en.json` stands in the other areas' order, so that its difference is only what is added here. `hr.attendance.team.openPhoto` is taken out: no screen shows it since that page was drawn anew, and the test of unused sentences missed it there only because a dispatch has a sentence of the same name, which is gone here.
+
+- **One clash no conflict showed.** The stepper of this branch hands over what is typed and leaves the refusal to the page; the new form of an office was written for the older one, which moved 7,000 metres to 5,000 by itself. The form now refuses a distance outside 10 to 5,000 metres, or one with decimals, in words (`office-form.tsx`, the sentence `withinWrong` in place of `withinMissing`; `office-form.test.tsx`, 9 cases). It is the only new page with a stepper.
+
+**The boxes: what each does with a comma.** "Read as 15" is what "1,5" became.
+
+| Box | Before | Now: "1,200", "1,5" |
+|---|---|---|
+| A price set by hand; a price on a list's sheet; a dealer's limit and dues; a charge's quantity and rate; an item's measures; a pump's curve; how much a bought unit holds; a checklist's answers and bounds | commas dropped: read as 15 | 1200; refused, with a sentence that shows a point |
+| The month-end stock in Tally; the amount of a spend; the amount of an incentive's level | commas dropped: read as 15 | 1200; refused, with a sentence that shows a point (the level's sentence is new: "Give an amount in rupees, such as 250 or 250.50.") |
+| A kit's quantities; a dealer's days; the load on the bill; the load they allow | any comma refused | 1200, where the box may hold as much; refused, with a sentence that shows a point (whole days for the dealer) |
+| How near to an office a check-in counts (metres) | the kit's stepper, which made another number of one it could not take | 1200; refused, "Give whole metres, from 10 to 5,000." |
+| Warranty months, HSN code | any comma refused | unchanged |
+
+Seen on the pages of people and settings and elsewhere, and left as they are, since none is the shared reader and one line:
+
+| Box | "1,200" | "1,5" |
+|---|---|---|
+| **The points, sizes and days of a call result's score (`score-form.tsx`)**, how many leads a caller holds (`converters-screen.tsx`), a lead's facts (`qualification-card.tsx`), the sizing on a quote (`sizing-panel.tsx`): `type="number"` | the browser lets no comma in, so 1200 | **15**, by the same: the one place where a comma is still lost |
+| The percentage of an incentive's level | refused, a level goes no higher | refused, "Give a percentage from 0 to 1,000." |
+| Days in a year of a kind of leave; days put on or taken off a person's leave | refused | refused, with a sentence that asks for whole or half days |
+| Lunch and the minutes allowed of a shift | refused | refused, "Type whole minutes, from 0 to {most}." |
+| Minutes to the first call and hours of a stage | refused | refused, a whole number is asked for |
+| A referral partner's commission (`commission-dialog.tsx`) | sent as typed and refused by the server | the same |
+| How many people a privacy incident touches | refused | refused, "Enter a whole number, 0 or more." |
+| The two numbers of an office's place | the comma parts the two numbers, by design | the same |
+
+**Other points of the lead.** Home's "and n more" of the goods to leave opens `/inventory/dispatch?company=…&view=ready`, held by three cases (`home/links.test.ts`). The first join put Home over its limit by 865 bytes: the lines of the stock's health load beside their figures now. The serial page's two dialogs open through the shared `usePartOnPress()`.
+
+**Tests added in this lane:** `typed-commas.test.ts` has a case for each reader (18 readers, the dealer's days, 24 sentences), `comma-boxes.test.tsx` 22 (eleven boxes in their forms), `serial-more.test.tsx` 6, `home/links.test.ts` 3, `home-stock-health.test.tsx` 2, `office-form.test.tsx` 9.
+
+**Checks at b0ccb1dba.**
+
+- `typecheck` in all 12 workspaces, and `web` again after the last change; `lint` of the whole repository, `format:check` and `copy-lint`: passed.
+- Unit tests: `web` 437 files, 4,597 passed, 1 skipped and 2 failed (the order of the settings' lines and the unused sentence, both of the join); both are mended and those files passed again, and `web` was not run whole after it. The others: contracts 398, copy-lint 20, db 250, domain 4,690, tally-connector 151 (1 skipped), tokens 218, ui 308, voice 51, voice-agent 72 passed.
+- Database, on a fresh one: the files of the three areas and of what this branch touches, not the three suites whole: db 47 files, 2,714 passed; domain 91 files, 1,858 passed; web 19 files, 219 passed. The whole suites last passed at 616f98b50's code, before the second join (db 4,039, domain 4,196, web 1,042 passed and 3 skipped); GitHub runs them whole on the pull request.
+- `build` and `js-budget`: 185 pages within their limits, none raised. In bytes: counting 188,806 of 190,000 (1,194 free), Home 183,042 of 185,000, picking 194,194 of 206,000, a dispatch's list 180,943 of 184,000, the overview 180,621 of 185,000, a serial number 183,303 of 211,000. **Close to their limits, and none of them this branch's page:** calling 198,904 of 199,000 (96 free), projects 191,837 of 192,000 (163 free), payment terms 187,597 of 188,000, an order 211,505 of 212,000, teams 209,516 of 210,000.
+
+JOURNEYS
 
 ## Review
 
