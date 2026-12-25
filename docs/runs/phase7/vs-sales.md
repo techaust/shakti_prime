@@ -5,9 +5,9 @@
 | Branch | `feat/vs-sales` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high |
-| State | built, reviewed (seats 1 and 20) and mended (lane 1002). `report: vs-sales fixes`, 25-12-2026 |
-| Next step | seat 1 looks at the screens again, seat 20 at the data; then the prep, with finding 1, the open points of the fix round and the pictures of the Linux image |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high; the role fix by seat 18 (lane 1123) |
+| State | lane 1123, 25-12-2026: N1 to N12, D1 to D3, W5, W30, W33 and W34 are in, and `join/two` once; everything that needs no database is green. The database on 54332 has the numbers from before the join |
+| Next step | a fresh database (desktop-light): the new and changed suites alone, `pnpm test:security --continue`, `spike:orders` and `spike:home`, then the journeys in the three projects, the report |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -80,7 +80,7 @@ None of them was on `main` on 23-12-2026. If `customer_search_ranked` is not the
 **4. A quote** (`/quotes/[entityId]/[quoteId]`; S23 to S27, S47, S48). The page says who, what it waits for and how much, in that order.
 - **Header:** back to Quotes; the customer as title, the state as badge; number, day, company and maker below. The main action by state:
 
-| State | built: the early check, then the screens and the journeys (seat 18, lane 856). `report: vs-sales done`, 24-12-2026 |
+| State | lane 1123, 25-12-2026: N1 to N12, D1 to D3, W5, W30, W33 and W34 are in, and `join/two` once; everything that needs no database is green. The database on 54332 has the numbers from before the join |
 |---|---|---|---|
 | Not sent | Send | Open document | Quote again, Withdraw |
 | Sent | Record acceptance | Open document | Send again, Quote again, Withdraw |

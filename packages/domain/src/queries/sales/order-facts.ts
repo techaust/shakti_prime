@@ -274,18 +274,13 @@ async function dealerPricing(
   return { dealer, tier, priceListId, today };
 }
 
-/**
- * The dealer's orders in one company that are not confirmed yet, those held for credit among them,
- * as the caller reads them (`sales_orders_account_idx`): one made a moment ago whose answer was
- * lost is among them, in any tab.
- */
-async function unconfirmedOrders(
-  ctx: BuilderContext,
-  dealer: OrderDealer,
-): Promise<SalesOrderBuilderDto['unconfirmed']> {
-  if (isAgent(ctx.principal)) return { orders: [], more: false };
+/** The dealer's orders in one company that are not confirmed yet (`sales_orders_account_idx`). */
+export function unconfirmedOrdersQuery(
+  ctx: Pick<RequestContext, 'tx'>,
+  dealer: Pick<OrderDealer, 'accountId' | 'entityId'>,
+) {
   const so = schema.salesOrders;
-  const rows = await ctx.tx
+  return ctx.tx
     .select({ id: so.id, soNo: so.soNo, createdAt: so.createdAt, grandTotal: so.grandTotal })
     .from(so)
     .where(
@@ -297,6 +292,18 @@ async function unconfirmedOrders(
     )
     .orderBy(desc(so.createdAt), desc(so.id))
     .limit(UNCONFIRMED_ORDERS_SHOWN + 1);
+}
+
+/**
+ * Those orders, the ones held for credit among them, as the caller reads them: one made a moment
+ * ago whose answer was lost is among them, in any tab.
+ */
+async function unconfirmedOrders(
+  ctx: BuilderContext,
+  dealer: OrderDealer,
+): Promise<SalesOrderBuilderDto['unconfirmed']> {
+  if (isAgent(ctx.principal)) return { orders: [], more: false };
+  const rows = await unconfirmedOrdersQuery(ctx, dealer);
   return {
     orders: rows
       .slice(0, UNCONFIRMED_ORDERS_SHOWN)

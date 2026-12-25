@@ -31,6 +31,8 @@ import {
 } from '../../src/queries/sales/dealer-standings';
 import { orderDealersQuery } from '../../src/queries/sales/order-dealers';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
+import { orderProjectQuery, orderStockHeldQuery } from '../../src/queries/sales/order-cancel-ends';
+import { unconfirmedOrdersQuery } from '../../src/queries/sales/order-facts';
 import {
   orderHistoryQuery,
   orderPaidQuery,
@@ -641,6 +643,12 @@ async function main(): Promise<void> {
       orderViewSizesQuery(opened),
     );
   }
+  // The question before a cancellation, and the dealer's orders that the form names.
+  await explainSql('the stock a cancellation frees', exec, () => orderStockHeldQuery(opened));
+  await explainSql('the project a cancellation ends', exec, () => orderProjectQuery(opened));
+  await explain("a dealer's orders not confirmed yet, Lead Converter", lc, (ctx) =>
+    unconfirmedOrdersQuery(ctx, { entityId: ENTITY, accountId: dealers[0]?.id ?? '' }),
+  );
   await explainStandings('200 dealers entered by hand', accounts);
   await fillTally(exec.id);
   await explainStandings("200 dealers in Tally's books", accounts);

@@ -463,6 +463,8 @@ test.describe('the orders of the snapshot company', () => {
     await expect(
       page.getByRole('heading', { name: `New order for ${SNAPSHOT_DEALER}`, level: 1 }),
     ).toBeVisible();
+    // Before a line is typed it says what is left of the dealer's limit.
+    await expect(page.getByText('Left', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'order-builder');
     // Many modules take the snapshot dealer over the limit the seed gives them.
