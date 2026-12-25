@@ -22,10 +22,13 @@ export async function freePeriod(input: {
   const { entityIds, days, first, last } = input;
   const taken = await asMigrator(
     (m) => m<{ day: string }[]>`
-      select distinct (created_at at time zone 'Asia/Kolkata')::date::text as day from agent_runs
-       where entity_id = any(${[...entityIds]})
-         and created_at >= ${`${first}T00:00:00+05:30`}::timestamptz
-         and created_at < ${`${addDays(last, days)}T00:00:00+05:30`}::timestamptz
+      select distinct (t.at at time zone 'Asia/Kolkata')::date::text as day
+        from (select entity_id, created_at as at from agent_runs
+              union all
+              select entity_id, created_at from agent_actions) t
+       where t.entity_id = any(${[...entityIds]})
+         and t.at >= ${`${first}T00:00:00+05:30`}::timestamptz
+         and t.at < ${`${addDays(last, days)}T00:00:00+05:30`}::timestamptz
        order by day`,
   );
   let from = first;

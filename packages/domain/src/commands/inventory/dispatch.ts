@@ -5,6 +5,8 @@ import {
   CreateDispatchInput,
   DeliverDispatchInput,
   DepartDispatchInput,
+  DispatchAsRead,
+  DispatchStateAsRead,
   DispatchChangedDto,
   DispatchPickedDto,
   DomainError,
@@ -16,6 +18,8 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { nextDocumentNo } from '../../numbering/next-document-no';
@@ -26,6 +30,7 @@ import { dispatchMachine, type DispatchRecord } from '../../state-machines/machi
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
 import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
+import { assertWholePieces } from '../../stock/whole-pieces';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   dispatchCall,
@@ -134,7 +139,7 @@ export const createDispatch = defineCommand({
 
 /**
  * `inventory.dispatch.pick`: part or all of a draft dispatch's line picked into the hub's dispatch
- * bin, by quantity or by serial; a delivery's only from its order line's reservations at the hub.
+ * bin, by quantity, whole where the item is counted in pieces, or by serial; a delivery's only from its order line's reservations at the hub.
  * Each movement is audited with its quantity and serial. `inventory.dispatch.write`.
  */
 export const pickDispatch = defineCommand({
@@ -152,6 +157,7 @@ export const pickDispatch = defineCommand({
       now: ctx.now,
       params: {},
     });
+    if (input.qty !== undefined) await assertPickable(ctx, input.lineId, input.qty);
     const serials =
       input.serialNos === undefined ? null : `{${input.serialNos.map(arrayItem).join(',')}}`;
     const [row] = await dispatchCall<{ ids: string[] }>(
@@ -187,6 +193,22 @@ export const pickDispatch = defineCommand({
   },
 });
 
+/**
+ * Refuses a part of a piece, unless it is all the line has left: an order made before pieces were
+ * checked may hold an odd part. More than is left, or a line that is not there, is the definer's to
+ * refuse.
+ */
+async function assertPickable(ctx: CommandContext, lineId: string, qty: string): Promise<void> {
+  const l = schema.dispatchLines;
+  const [line] = await ctx.tx
+    .select({ unit: schema.items.unit, left: sql<string>`(${l.qty} - ${l.qtyPicked})::text` })
+    .from(l)
+    .innerJoin(schema.items, eq(schema.items.id, l.itemId))
+    .where(eq(l.id, lineId))
+    .limit(1);
+  if (line !== undefined && Number(qty) < Number(line.left)) assertWholePieces(line.unit, qty);
+}
+
 /** A serial number as one element of a Postgres text array literal. */
 function arrayItem(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
@@ -204,10 +226,30 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
 }
 
 /**
+ * Holds the readied dispatch to the picks its page showed. Only `app.dispatch_ready()` may lock a
+ * dispatch, so they are read after it, while it keeps every other pick waiting; a refusal takes back
+ * the number and all it wrote. Nobody is named: leftovers freed from a line leave no row of who did.
+ */
+async function assertPicksAsRead(
+  ctx: CommandContext,
+  dispatchId: string,
+  seen: z.input<typeof DispatchAsRead>,
+): Promise<void> {
+  const l = schema.dispatchLines;
+  const lines = await ctx.tx
+    .select({ lineId: l.id, qtyPicked: l.qtyPicked })
+    .from(l)
+    .where(eq(l.dispatchId, dispatchId))
+    .orderBy(l.position);
+  await assertAsRead(ctx, { seen, now: { lines }, dto: DispatchAsRead, by: {} });
+}
+
+/**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
  * `challan` series in this transaction (no gaps), the packages recorded, the value set; the
  * challan's PDF prints from `print.document.requested`. The packages' labels are
- * printed on their own, with `inventory.label.print`.
+ * printed on their own, with `inventory.label.print`. The page sends what it showed picked
+ * (`seen`), since the challan names what is picked by then.
  * `inventory.dispatch.write`.
  */
 export const readyDispatch = defineCommand({
@@ -244,6 +286,7 @@ export const readyDispatch = defineCommand({
                  ${input.driverName ?? null}, ${input.driverPhone ?? null}) as "challanId"`,
     );
     if (!row) throw new DomainError('internal', 'the dispatch answered no challan');
+    if (input.seen !== undefined) await assertPicksAsRead(ctx, d.id, input.seen);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
@@ -454,7 +497,8 @@ export const deliverDispatch = defineCommand({
 /**
  * `inventory.dispatch.cancel`: a dispatch not yet gone is cancelled with a reason; its picks go
  * back to their bins and their reservations hold the stock again. A challan it had is printed once
- * more, marked cancelled, since the driver may hold the first. `inventory.dispatch.write`.
+ * more, marked cancelled, since the driver may hold the first. The page sends how far it showed the
+ * dispatch (`seen`). `inventory.dispatch.write`.
  */
 export const cancelDispatch = defineCommand({
   name: 'inventory.dispatch.cancel',
@@ -478,12 +522,21 @@ export const cancelDispatch = defineCommand({
     // The definer waited for whoever held the dispatch, and a `ready` that went first numbered a
     // challan which `d`, read before that, does not know.
     const { challanId } = await readDispatch(ctx, d.entityId, d.id);
+    // A challan is numbered at `ready`, so a dispatch that has one was ready.
+    const was = challanId === null ? d.state : 'ready';
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: was },
+        dto: DispatchStateAsRead,
+        by: {},
+      });
+    }
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
       entityId: d.entityId,
-      // A challan is numbered at `ready`, so a dispatch that has one was ready.
-      before: { dispatchState: challanId === null ? d.state : 'ready' },
+      before: { dispatchState: was },
       after: { dispatchState: cancelled.to, cancelReason: input.reason },
     });
     ctx.emit({

@@ -33,13 +33,17 @@ import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { approvedAway, othersAway, type AwaySpan } from '../../hr/leave-away';
 import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights';
+import { needSecondApprover } from '../../hr/leave-second-approver';
 import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
+import { onStaffSql } from '../../hr/on-staff';
 import {
   toEmployeeDto,
+  toHolidayDto,
   toLeaveMovementDto,
   toLeaveRequestDto,
   toLeaveTypeDto,
   toShiftDto,
+  toShownShift,
 } from '../../hr/rows';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
@@ -76,7 +80,8 @@ export async function listEmployees(
       sortName,
       office: e.office,
       joinedOn: e.joinedOn,
-      active: e.active,
+      active: onStaffSql(e.leftOn),
+      leftOn: e.leftOn,
       // The caller's own row: their manager's record is not theirs to read (managerNameOf).
       managerName: sql<string | null>`coalesce(${m.name}, case when ${e.userId} = app.user_id()
         then app.hr_own_manager_name(${e.id}) end)`,
@@ -88,7 +93,7 @@ export async function listEmployees(
     .leftJoin(s, eq(s.id, e.shiftId))
     .where(
       and(
-        input.includeLeft ? undefined : eq(e.active, true),
+        input.includeLeft ? undefined : onStaffSql(e.leftOn),
         input.q === undefined ? undefined : ilike(e.name, containsPattern(input.q)),
         after === undefined
           ? undefined
@@ -107,6 +112,7 @@ export async function listEmployees(
       office: r.office,
       joinedOn: r.joinedOn,
       active: r.active,
+      leftOn: r.leftOn,
       managerName: r.managerName,
       shiftName: r.shiftName,
       signsIn: r.signsIn,
@@ -122,7 +128,7 @@ export async function listEmployees(
 async function balancesOf(
   tx: RequestTx,
   employeeIds: readonly string[],
-): Promise<(LeaveBalanceDto & { employeeId: string })[]> {
+): Promise<(LeaveBalanceDto & { employeeId: string; isPaid: boolean })[]> {
   if (employeeIds.length === 0) return [];
   const b = schema.leaveBalances;
   const t = schema.leaveTypes;
@@ -131,12 +137,13 @@ async function balancesOf(
       employeeId: b.employeeId,
       leaveTypeId: b.leaveTypeId,
       leaveTypeName: t.name,
+      isPaid: t.isPaid,
       days: sql<string>`sum(${b.days})`,
     })
     .from(b)
     .innerJoin(t, eq(t.id, b.leaveTypeId))
     .where(inArray(b.employeeId, [...employeeIds]))
-    .groupBy(b.employeeId, b.leaveTypeId, t.name)
+    .groupBy(b.employeeId, b.leaveTypeId, t.name, t.isPaid)
     .orderBy(t.name);
   return rows.map((r) => ({ ...r, days: Number(r.days) }));
 }
@@ -181,32 +188,6 @@ async function requestRows(
       canCancel: request.state === 'approved' && mayCancelApprovedLeave(principal, people),
     };
   });
-}
-
-/**
- * Which of the waiting requests the caller typed for someone else and may not approve: a second
- * person approves them, but where an Executive is the only one there who could. Nothing for a caller
- * who approves no leave, of whom the database's question is refused.
- */
-async function needSecondApprover(
-  { tx, principal }: { tx: RequestTx; principal: Principal },
-  ids: readonly string[],
-): Promise<Set<string>> {
-  if (ids.length === 0 || !hasGrant(principal.permissions, 'hr.leave.approve', 'team')) {
-    return new Set();
-  }
-  const r = schema.leaveRequests;
-  const rows = await tx
-    .select({ id: r.id })
-    .from(r)
-    .where(
-      and(
-        inArray(r.id, [...ids]),
-        eq(r.requestedBy, principal.id),
-        sql`not app.leave_sole_approver(${r.id})`,
-      ),
-    );
-  return new Set(rows.map((row) => row.id));
 }
 
 /**
@@ -278,20 +259,26 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
       : await ctx.tx.select().from(schema.shifts).where(eq(schema.shifts.id, row.shiftId)).limit(1);
   const t = schema.leaveTypes;
   const offered = await ctx.tx
-    .select({ id: t.id, name: t.name })
+    .select({ id: t.id, name: t.name, isPaid: t.isPaid })
     .from(t)
     .where(and(isNull(t.archivedAt), or(isNull(t.entityId), eq(t.entityId, row.entityId))))
     .orderBy(asc(t.name));
   const held = await balancesOf(ctx.tx, [row.id]);
-  const balances: LeaveBalanceDto[] = [
+  const balances: EmployeeSheetDto['balances'] = [
     ...offered.map((o) => ({
       leaveTypeId: o.id,
       leaveTypeName: o.name,
+      isPaid: o.isPaid,
       days: held.find((h) => h.leaveTypeId === o.id)?.days ?? 0,
     })),
     ...held
       .filter((h) => !offered.some((o) => o.id === h.leaveTypeId))
-      .map((h) => ({ leaveTypeId: h.leaveTypeId, leaveTypeName: h.leaveTypeName, days: h.days })),
+      .map((h) => ({
+        leaveTypeId: h.leaveTypeId,
+        leaveTypeName: h.leaveTypeName,
+        isPaid: h.isPaid,
+        days: h.days,
+      })),
   ];
   const requests = await requestRows(
     ctx,
@@ -307,15 +294,25 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     .where(eq(b.employeeId, row.id))
     .orderBy(desc(b.createdAt), desc(b.id))
     .limit(EMPLOYEE_SHEET_ROWS);
+  const [requestCount, movementCount] = await Promise.all([
+    requests.length < EMPLOYEE_SHEET_ROWS
+      ? requests.length
+      : ctx.tx.$count(schema.leaveRequests, eq(schema.leaveRequests.employeeId, row.id)),
+    movements.length < EMPLOYEE_SHEET_ROWS
+      ? movements.length
+      : ctx.tx.$count(b, eq(b.employeeId, row.id)),
+  ]);
   return EmployeeSheetDto.parse({
     // The phone is HR's alone; a manager or the GM reads the record without it (review finding 2).
     employee: { ...toEmployeeDto(row), phone: phoneShown ? row.phone : null },
     phoneShown,
     managerName,
-    shift: shift === undefined ? null : toShiftDto(shift),
-    leaveTypes: offered,
+    shift: shift === undefined ? null : toShownShift(shift),
+    leaveTypes: offered.map(({ id, name }) => ({ id, name })),
     balances,
     requests,
+    requestCount,
+    movementCount,
     movements: movements.map((m) => ({
       ...toLeaveMovementDto(m.movement),
       leaveTypeName: m.leaveTypeName,
@@ -344,7 +341,7 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
   const managers = await ctx.tx
     .select({ id: e.id, name: e.name })
     .from(e)
-    .where(and(eq(e.entityId, input.entityId), eq(e.active, true)))
+    .where(and(eq(e.entityId, input.entityId), onStaffSql(e.leftOn)))
     .orderBy(sql`lower(${e.name})`, asc(e.id));
   // Other people's users rows are an admin's to read, so names come from `principals`. Everyone
   // holding a role in the company is offered, as the command accepts them; a person whose roles
@@ -392,7 +389,7 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const e = schema.employees;
   const r = schema.leaveRequests;
   const own = await ctx.tx
-    .select({ id: e.id, entityId: e.entityId, name: e.name, active: e.active })
+    .select({ id: e.id, entityId: e.entityId, name: e.name, active: onStaffSql(e.leftOn) })
     .from(e)
     .where(eq(e.userId, ctx.principal.id))
     .orderBy(asc(e.entityId));
@@ -423,8 +420,14 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
     : [];
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
+    left: own.length > 0 && entities.length === 0,
     leaveTypes,
-    balances,
+    balances: balances.map(({ employeeId, leaveTypeId, leaveTypeName, days }) => ({
+      employeeId,
+      leaveTypeId,
+      leaveTypeName,
+      days,
+    })),
     requests,
     toDecide: await decisionFacts(ctx, waiting),
   });
@@ -556,11 +559,6 @@ export async function listHolidays(ctx: QueryContext, rawInput: unknown): Promis
     )
     .orderBy(asc(h.onDate), sql`${h.entityId} nulls first`);
   return HolidayListDto.parse({
-    holidays: rows.map((row) => ({
-      id: row.id,
-      entityId: row.entityId,
-      date: row.onDate,
-      name: row.name,
-    })),
+    holidays: rows.map(toHolidayDto),
   });
 }

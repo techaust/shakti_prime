@@ -49,6 +49,24 @@ export interface MilestoneSubject {
 }
 
 /**
+ * Who booked or moved a confirmed visit last, while it still starts then (`app.visit_booked_by()`):
+ * whom the worker asks to call a customer WhatsApp did not tell. Null for a visit moved, cancelled or
+ * done since.
+ */
+export async function readVisitBookedBy(
+  ctx: Ctx,
+  input: { entityId: number; slotId: string; startsAt: string },
+): Promise<{ changedBy: string | null } | null> {
+  const [row] = (await ctx.tx.execute(sql`
+    select changed_by::text as changed_by
+      from app.visit_booked_by(${input.entityId}::smallint, ${input.slotId}::uuid,
+                               ${input.startsAt}::timestamptz)`)) as unknown as {
+    changed_by: string | null;
+  }[];
+  return row === undefined ? null : { changedBy: row.changed_by };
+}
+
+/**
  * The subject of a milestone through `app.whatsapp_milestone_subject()` (`messaging.process`): its
  * customer, number, total, validity and state, the chat it would go to and whether it was already
  * sent or held. Null when the subject is not of the company.
@@ -196,7 +214,7 @@ export async function readStatusSummary(ctx: Ctx, threadId: string): Promise<Sta
 }
 
 /**
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1), read as the caller:
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1), read as the caller:
  * the templates of the request's companies, by company and name (at most
  * `WHATSAPP_TEMPLATE_LIST_MAX`), each company's milestone map, and the templates each live
  * milestone may be mapped to, by `messaging.milestone.set`'s own rule. The policies read both for
@@ -220,7 +238,10 @@ export async function listWhatsAppTemplateSettings(
     .from(m)
     .where(inArray(m.entityId, entityIds))
     .orderBy(asc(m.entityId), asc(m.milestone));
-  const dtos = templates.map(toTemplateDto);
+  const dtos = templates.map((row) => ({
+    ...toTemplateDto(row),
+    statusAt: row.statusAt?.toISOString() ?? null,
+  }));
   return WhatsAppTemplateSettingsDto.parse({
     templates: dtos,
     fits: WHATSAPP_LIVE_MILESTONES.flatMap((milestone) =>

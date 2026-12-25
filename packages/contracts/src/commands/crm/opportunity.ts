@@ -12,12 +12,27 @@ const Lead = {
   opportunityId: IdSchema,
 };
 
+/** The stage a lead stood at on the page it was moved from. */
+export const LeadStageAsRead = z.object({ stageId: IdSchema });
+export type LeadStageAsRead = z.infer<typeof LeadStageAsRead>;
+
 /** `crm.opportunity.stage.move`: to another open stage of the lead's pipeline. */
-export const MoveOpportunityStageInput = z.object({ ...Lead, stageId: IdSchema }).strict();
+export const MoveOpportunityStageInput = z
+  .object({ ...Lead, stageId: IdSchema, seen: LeadStageAsRead.strict().optional() })
+  .strict();
 export type MoveOpportunityStageInput = z.infer<typeof MoveOpportunityStageInput>;
 
-/** `crm.opportunity.assign`: to a person who works on leads in the lead's company. */
-export const AssignOpportunityInput = z.object({ ...Lead, ownerId: IdSchema }).strict();
+/** Whose lead it was on the page it was given away from; null for nobody's. */
+export const LeadOwnerAsRead = z.object({ ownerId: IdSchema.nullable() });
+export type LeadOwnerAsRead = z.infer<typeof LeadOwnerAsRead>;
+
+/**
+ * `crm.opportunity.assign`: to a person who works on leads in the lead's company. An assistant's
+ * draft and a voice command have no page, so they leave `seen` out.
+ */
+export const AssignOpportunityInput = z
+  .object({ ...Lead, ownerId: IdSchema, seen: LeadOwnerAsRead.strict().optional() })
+  .strict();
 export type AssignOpportunityInput = z.infer<typeof AssignOpportunityInput>;
 
 /** `crm.opportunity.nurture`: parked on the nurture cadence, with the reason. */

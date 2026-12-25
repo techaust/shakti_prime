@@ -41,6 +41,8 @@ export interface DayCheckIn {
   withinGeofence: boolean;
   /** Sent with no place (the phone's location was off), so nobody knows where it was made. */
   noPlace: boolean;
+  /** Made at a job whose site is not entered, so nobody knows how far from it. */
+  noJobSite: boolean;
   review: CheckInReviewDecision | null;
 }
 
@@ -206,7 +208,10 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
   const marks = new Set<AttendanceDayMark>();
   if (regularisation !== null) marks.add('regularised');
   if (ofDay.some((c) => c.noPlace)) marks.add('no_place');
-  if (ofDay.some((c) => !c.withinGeofence && !c.noPlace)) marks.add('outside_geofence');
+  if (ofDay.some((c) => c.noJobSite)) marks.add('no_job_site');
+  if (ofDay.some((c) => !c.withinGeofence && !c.noPlace && !c.noJobSite)) {
+    marks.add('outside_geofence');
+  }
 
   const now = input.now.getTime();
   const onStaff =

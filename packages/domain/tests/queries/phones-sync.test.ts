@@ -9,7 +9,7 @@ import {
 import { afterAll, describe, expect, it } from 'vitest';
 import { listMobileDevices } from '../../src/queries/field/devices';
 
-// G4 (docs/runs/phase4/g4-phase4-exit.md point 4): Admin › Team members › Phones shows how each
+// G4 (docs/runs/phase4/g4-phase4-exit.md point 4): Admin › People › Phones shows how each
 // phone's sync stands, read from the columns the mobile routes keep through `auth_service`.
 
 afterAll(closeDb);

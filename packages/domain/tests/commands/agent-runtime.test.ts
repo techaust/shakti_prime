@@ -6,6 +6,7 @@ import {
   createTestPrincipal,
   createTestUser,
   testPhone,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiProvider } from '../../src/ai/provider';
@@ -175,7 +176,7 @@ describe('runAgentStep with a stand-in agent', () => {
       const answer = await runAgentStep(standIn(lead), deps);
       expect(answer).toMatchObject({ outcome: 'proposed' });
       expect(answer.inboxItemId).not.toBeNull();
-      expect(transport.requests[0]?.user).not.toContain('98765');
+      expect(withoutIds(transport.requests[0]?.user)).not.toContain('98765');
       expect(transport.requests[0]?.user).toContain('call me on [phone] next week');
       // 2,000 input and 20 output tokens of Haiku 4.5 at ₹104 a dollar: 21.84 paise, rounded up.
       expect(await runRow(answer.runId)).toMatchObject({
@@ -219,7 +220,7 @@ describe('runAgentStep with a stand-in agent', () => {
         answer: '2',
       });
       expect(trace?.calls[0]?.prompt).toContain('call me on [phone] next week');
-      expect(trace?.calls[0]?.prompt).not.toContain('98765');
+      expect(withoutIds(trace?.calls[0]?.prompt)).not.toContain('98765');
       // The audit row of the run counts the calls and keeps none of their words.
       const [row] = await asMigrator(
         (m) => m<{ input: { trace?: unknown } }[]>`

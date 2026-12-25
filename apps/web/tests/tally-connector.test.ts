@@ -234,7 +234,7 @@ describe('the connector’s signature', () => {
       exec,
       { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
-      { connectorId, key: next.key },
+      { connectorId, key: next.key, seen: { keyHint: key.keyHint, nextKeyHint: null } },
       { fieldCipher: cipher },
     );
     // The Admin action forgets the connector on its own instance; another reads it again within

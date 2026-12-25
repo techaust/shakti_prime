@@ -226,11 +226,18 @@ describe('POST /api/v1/workers/outbox/:type (docs/03-roadmap-appendix/phase1.md 
     const held = new Promise<void>((resolve) => {
       open = resolve;
     });
-    use(() => held);
+    let started: () => void = () => undefined;
+    const working = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    use(() => {
+      started();
+      return held;
+    });
     const body = JSON.stringify(probe());
     const first = call(TYPE, body);
-    // Give the first delivery time to claim the event before the second arrives.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The second arrives once the first has claimed the event and its worker runs.
+    await Promise.race([working, first]);
     const second = await call(TYPE, body);
     expect(second.status).toBe(409);
     expect(second.headers.get('upstash-nonretryable-error')).toBeNull();

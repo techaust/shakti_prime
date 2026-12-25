@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
 import { EntityRoleDto } from '../../dto/user';
+import { LeftSignInFacts } from '../../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { StaffRoleKeySchema } from '../../roles';
 
@@ -34,7 +35,11 @@ const EntityRolesInput = z
 export const InviteUserInput = z
   .object({
     email: EmailSchema,
-    displayName: z.string().trim().min(2).max(120),
+    displayName: z
+      .string()
+      .trim()
+      .min(2, { error: 'person_name_invalid' })
+      .max(120, { error: 'person_name_invalid' }),
     phone: E164Schema.optional(),
     entityRoles: EntityRolesInput,
   })
@@ -59,11 +64,15 @@ export type SetUserRolesInput = z.infer<typeof SetUserRolesInput>;
 /** `SetUserRolesInput` as the roles form sends it: always with what it read. */
 export const SetUserRolesFormInput = SetUserRolesInput.required({ rolesRead: true });
 
-/** `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. */
+/**
+ * `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. Sent
+ * from the list of who left, it carries what that list said of the person (`seen`).
+ */
 export const SuspendUserInput = z
   .object({
     userId: IdSchema,
     reason: z.string().trim().min(1).max(200).optional(),
+    seen: LeftSignInFacts.strict().optional(),
   })
   .strict();
 export type SuspendUserInput = z.infer<typeof SuspendUserInput>;

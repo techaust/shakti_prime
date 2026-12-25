@@ -378,6 +378,17 @@ A report that names what no compiler would notice: thank you. Seat 14 looks at t
 6. The migration goes after `0525`. **No limit is raised:** `/inbox`, `/targets`, `/admin/privacy/[id]`, `/leads/board`, `/leads/new`, `/leads/walk-in` and `/reports/[report]` are over already and with seat 19; say what each of them weighs with yours.
 Push after every part that builds. Typecheck, lint, all unit tests, the three suites, your 42 specs, and the ones of Leads, Customers, Sales and Returns. Then `report: fu-two-tabs joined`.
 
+### 25-12-2026, seat 11 (lane 1209): the join with join/two
+
+`join/two` is taken in at **0d671aee7** (#496 of `main` is in it). The migration is `0526_contrast_until_chosen`. This part is written as the work goes.
+
+#### Open, as the merge is committed
+- It does not build yet: types and tests come next.
+- `usePress()` makes text of what `useCommand()` hands it, which is an object now: every press through it would send one broken key.
+- The screens that are gone or rebuilt take this slice's work anew: `DrawnFor`, `PageLayout`, `useSendFile()`, the companies with every write, `keepTab()` in a talk, the look after a refusal.
+- One voice for no signal: this slice's guard, the hold of `ListFilters`, the band of Leads.
+- The contrast's journeys move to the person's menu.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1012)

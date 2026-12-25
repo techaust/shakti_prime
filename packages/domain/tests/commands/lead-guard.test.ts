@@ -13,6 +13,8 @@ import {
   principalFor,
   testPhone,
   testTag,
+  waitUntilBlockedBy,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -669,7 +671,7 @@ describe('import batches: their numbers, why one goes row by row, and its time (
         },
       },
     ]);
-    const line = JSON.stringify(log.entries);
+    const line = withoutIds(log.entries);
     expect(line).not.toContain(held.slice(-6));
     expect(line).not.toContain('Logged');
   });
@@ -977,9 +979,9 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
 
   /**
    * Claims the idempotency key of a job's first row from another transaction and keeps the claim
-   * open for `ms`, then takes it back, as a stuck run of the same row would.
+   * open until it is released, then takes it back, as a stuck run of the same row would.
    */
-  async function holdRowKey(principal: Principal, jobId: string, ms: number) {
+  async function holdRowKey(principal: Principal, jobId: string) {
     const [first] = await asMigrator(
       (m) =>
         m<
@@ -987,24 +989,29 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
         >`select min(row_no)::int as "rowNo" from import_rows where job_id = ${jobId}`,
     );
     const rowNo = first?.rowNo ?? 0;
-    let taken: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
+    let taken!: (pid: number) => void;
+    let release!: () => void;
+    const held = new Promise<number>((resolve) => {
       taken = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
     });
     const done = asMigrator((m) =>
       m
         .begin(async (tx) => {
           await tx`insert into idempotency_keys (principal_id, key, command, input_hash)
             values (${principal.id}, ${importRowKey(jobId, rowNo)}, 'crm.lead.create', ${'0'.repeat(64)})`;
-          taken();
-          await new Promise((resolve) => setTimeout(resolve, ms));
+          const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+          taken(me?.pid ?? 0);
+          await released;
           throw new Error('taken back');
         })
         .catch(() => undefined),
     );
-    await held;
+    const pid = await held;
     // An object, so awaiting this function waits for the claim and not for its end.
-    return { done };
+    return { pid, release, done };
   }
 
   it('answers the lead form the conflict sentence when a number stays held past the lock wait', async () => {
@@ -1028,17 +1035,16 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
     for (const change of [{}, { budgetMs: NO_SET_BASED_BUDGET, now: () => 0 }]) {
       const job = await previewedJob(importer, [`Waited One,${digits()},Sikar`]);
       await run(importer, commitImportJob, { entityId: 1, jobId: job.id });
-      const holder = await holdRowKey(importer, job.id, 3_000);
-      const started = Date.now();
+      const holder = await holdRowKey(importer, job.id);
       try {
+        // The claim is taken back only after the answer: one that waited for it would never come.
         await expect(
           withSettings({ ...change, logger: memoryLogger() }, () =>
             runWaiting(importer, commitImportBatch, { entityId: 1, jobId: job.id }),
           ),
         ).rejects.toMatchObject({ code: 'conflict', details: { sqlstate: '55P03' } });
-        // One second of lock wait, not the three the claim is held for.
-        expect(Date.now() - started).toBeLessThan(2_900);
       } finally {
+        holder.release();
         await holder.done;
       }
       expect(await jobState(job.id)).toEqual({
@@ -1065,22 +1071,24 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
     const deadline = importBatchSettings.budgetMs - ROW_BY_ROW_SLICE_MS;
     const readings = [0, 0, 0, 0, 0, 0, 0, 0, deadline - 1_000];
     const log = memoryLogger();
-    // The row's key is claimed elsewhere for three seconds: the set-based insert waits and is cut
-    // off after one second, and the row-by-row claim waits out the rest within its lock wait.
-    const holder = await holdRowKey(importer, job.id, 3_000);
-    const started = Date.now();
+    // The row's key is claimed elsewhere: the set-based insert waits and is cut off after one
+    // second, and the row-by-row claim then waits in its turn until the claim is taken back.
+    const holder = await holdRowKey(importer, job.id);
+    const batch = withSettings({ logger: log, now: () => readings.shift() ?? 0 }, () =>
+      runWaiting(importer, commitImportBatch, { entityId: 1, jobId: job.id }, '10s'),
+    );
+    batch.catch(() => undefined);
     try {
-      await expect(
-        withSettings({ logger: log, now: () => readings.shift() ?? 0 }, () =>
-          runWaiting(importer, commitImportBatch, { entityId: 1, jobId: job.id }, '10s'),
-        ),
-      ).resolves.toMatchObject({ state: 'committed', committedRows: 1 });
+      // Cut off, so written down, and only then tried again.
+      await vi.waitFor(() => {
+        expect(log.entries).toHaveLength(1);
+      }, 10_000);
+      await waitUntilBlockedBy(holder.pid);
     } finally {
+      holder.release();
       await holder.done;
     }
-    // It waited for the claim to be taken back, past the one-second cut-off, within the lock wait.
-    expect(Date.now() - started).toBeGreaterThanOrEqual(2_500);
-    expect(Date.now() - started).toBeLessThan(9_000);
+    await expect(batch).resolves.toMatchObject({ state: 'committed', committedRows: 1 });
     expect(log.entries).toHaveLength(1);
     expect(log.entries[0]).toMatchObject({
       event: 'imports.batch_row_by_row',

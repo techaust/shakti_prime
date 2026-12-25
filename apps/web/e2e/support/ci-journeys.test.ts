@@ -140,7 +140,7 @@ describe('the security suite’s parts in CI', () => {
   const parts = job('security-part');
   const judge = job('security');
 
-  it('are every workspace that has a security suite, once each', () => {
+  it('are every workspace that has a security suite, once each or in all its halves', () => {
     const workspaces = ['apps', 'packages']
       .flatMap((folder) =>
         readdirSync(join(root, folder)).map((name) => `${folder}/${name}/package.json`),
@@ -149,10 +149,19 @@ describe('the security suite’s parts in CI', () => {
       .map((path) => JSON.parse(read(path)) as { name: string; scripts?: Record<string, string> })
       .filter((manifest) => manifest.scripts?.['test:security'] !== undefined)
       .map((manifest) => manifest.name);
-    const run = [...parts.matchAll(/^ {12}workspace: '?([^'\n]+)'?$/gm)].map((m) => m[1]);
-    expect(run).toHaveLength(3);
-    expect([...run].sort()).toEqual([...workspaces].sort());
-    expect(parts).toContain('run: pnpm test:security --filter=${{ matrix.workspace }}');
+    const run = [
+      ...parts.matchAll(/^ {12}workspace: '?([^'\n]+)'?$(?:\n {12}half: -- --shard=(\d\/\d)$)?/gm),
+    ].map(([, name = '', half]) => ({ name, half }));
+    expect(run).toHaveLength(4);
+    expect([...new Set(run.map(({ name }) => name))].sort()).toEqual([...workspaces].sort());
+    for (const name of workspaces) {
+      const halves = run.filter((part) => part.name === name).map(({ half }) => half);
+      if (halves.length === 1) expect(halves).toEqual([undefined]);
+      else expect(halves).toEqual(halves.map((_, i) => `${i + 1}/${halves.length}`));
+    }
+    expect(parts).toContain(
+      'run: pnpm test:security --filter=${{ matrix.workspace }} ${{ matrix.half }}\n',
+    );
     expect(parts).toContain('run: pnpm db:verify');
     expect(parts).not.toContain('continue-on-error');
   });

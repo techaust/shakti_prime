@@ -82,14 +82,8 @@ export function orderTerms(order: KeysetOrder): SQL[] {
  */
 export function afterCursor(order: KeysetOrder, cursor: string | undefined): SQL | undefined {
   if (cursor === undefined) return undefined;
-  const after = decodeCursor(SortCursorSchema, cursor);
+  const after = readCursor(order, cursor);
   const { expr, type, nullable } = order.key;
-  if (after.s !== sortName(order)) {
-    throw new DomainError('validation_failed', 'cursor belongs to another sort', { cursor });
-  }
-  if (after.v !== null && !VALUE_FORMS[type].test(after.v)) {
-    throw new DomainError('validation_failed', 'cursor is not valid', { cursor });
-  }
   const cmp = order.direction === 'asc' ? sql`>` : sql`<`;
   const idAfter = sql`${order.id} ${cmp} ${after.id}::uuid`;
   if (after.v === null) return and(isNull(expr), idAfter);
@@ -99,6 +93,22 @@ export function afterCursor(order: KeysetOrder, cursor: string | undefined): SQL
   const beyond = sql`(${expr}, ${order.id}) ${cmp} (${value}, ${after.id}::uuid)`;
   return nullable ? or(beyond, isNull(expr)) : beyond;
 }
+
+/** The place a cursor names in the order, refused when it was read in another. */
+function readCursor(order: KeysetOrder, cursor: string) {
+  const after = decodeCursor(SortCursorSchema, cursor);
+  if (after.s !== sortName(order)) {
+    throw new DomainError('validation_failed', 'cursor belongs to another sort', { cursor });
+  }
+  if (after.v !== null && !VALUE_FORMS[order.key.type].test(after.v)) {
+    throw new DomainError('validation_failed', 'cursor is not valid', { cursor });
+  }
+  return after;
+}
+
+/** The sort value a cursor stands at, as Postgres text; undefined at the first page. */
+export const cursorValue = (order: KeysetOrder, cursor: string | undefined): string | undefined =>
+  cursor === undefined ? undefined : (readCursor(order, cursor).v ?? undefined);
 
 /** The cursor after `last`, or null when no page follows. */
 export function nextCursor(

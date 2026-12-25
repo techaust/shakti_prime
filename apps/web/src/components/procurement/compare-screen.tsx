@@ -1,16 +1,27 @@
 'use client';
 
-import type { CompareCellDto, CompareQuotesDto, ItemCategory } from '@shakti/contracts';
+import type { CompareCellDto, CompareQuotesDto, ItemCategory, ItemUnit } from '@shakti/contracts';
 import { Button, CardList, EmptyState, Field, Select, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { compareQuotes } from '../../actions/procurement';
 import { ITEM_CATEGORIES } from '../../screens/contract-values';
-import { formatQuantity, formatRate } from '../../screens/procurement';
+import { vendorHref } from '../../screens/buying-links';
+import { formatRate } from '../../screens/procurement';
+import { quantityWords } from '../../screens/quantity-words';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { dayValues } from './day';
+
+/** A phone's order of an item's quotes: the lowest rate first, those that have ended last. */
+export const quotesFirst = (cells: readonly CompareCellDto[]): CompareCellDto[] =>
+  cells.toSorted(
+    (a, b) =>
+      Number(a.status === 'expired') - Number(b.status === 'expired') ||
+      Number(a.rate) - Number(b.rate),
+  );
 
 /**
  * Procurement › Compare (INV-04): for one company, the items of a category down and the vendors
@@ -92,20 +103,22 @@ export function CompareScreen({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap">
-        <Field id="compare-company" label={t('company')} className="md:w-64">
-          <Select
-            value={String(entityId)}
-            onChange={(e) => {
-              read(Number(e.currentTarget.value), category);
-            }}
-          >
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {companies.length === 1 ? null : (
+          <Field id="compare-company" label={t('company')} className="md:w-64">
+            <Select
+              value={String(entityId)}
+              onChange={(e) => {
+                read(Number(e.currentTarget.value), category);
+              }}
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field id="compare-category" label={t('category')} className="md:w-56">
           <Select
             value={category}
@@ -137,33 +150,43 @@ export function CompareScreen({
               title: (
                 <>
                   {row.itemName}
-                  <span className="text-text-muted block text-xs font-normal">
-                    {row.sku} · {t('perUnit', { unit: p(`units.${row.unit}`) })}
+                  <span className="text-text-muted text-caption block font-normal">
+                    {`${row.sku}, ${t('perUnit', { unit: p(`perUnit.${row.unit}`) })}`}
                   </span>
                 </>
               ),
-              fields: result.vendors.map((v) => {
-                const cell = row.cells.find((c) => c.vendorId === v.id);
-                return {
-                  id: v.id,
-                  label: v.name,
-                  place: 'own' as const,
-                  value:
-                    cell === undefined ? (
-                      t('noQuote')
-                    ) : (
+              fields: [
+                ...quotesFirst(row.cells).map((cell) => {
+                  const vendor = result.vendors.find((v) => v.id === cell.vendorId)?.name ?? '';
+                  return {
+                    id: cell.vendorId,
+                    label: vendor,
+                    place: 'own' as const,
+                    value: (
                       <Cell
                         cell={cell}
+                        unit={row.unit}
                         opening={doc.opening}
                         onOpen={(fileId) => {
                           doc.open(fileId);
                         }}
                         itemName={row.itemName}
-                        vendorName={v.name}
+                        vendorName={vendor}
                       />
                     ),
-                };
-              }),
+                  };
+                }),
+                ...(row.cells.length === result.vendors.length
+                  ? []
+                  : [
+                      {
+                        id: 'none',
+                        label: t('noQuote'),
+                        place: 'own' as const,
+                        value: t('noQuoteOf', { count: result.vendors.length - row.cells.length }),
+                      },
+                    ]),
+              ],
             }))}
           />
           <div
@@ -182,7 +205,9 @@ export function CompareScreen({
                   </th>
                   {result.vendors.map((v) => (
                     <th key={v.id} scope="col" className="px-3 py-2 font-medium">
-                      {v.name}
+                      <Link href={vendorHref(v.id)} className="hover:underline">
+                        {v.name}
+                      </Link>
                     </th>
                   ))}
                 </tr>
@@ -193,7 +218,7 @@ export function CompareScreen({
                     <th scope="row" className="px-3 py-2 font-medium">
                       {row.itemName}
                       <span className="text-text-muted block font-normal">
-                        {row.sku} · {t('perUnit', { unit: p(`units.${row.unit}`) })}
+                        {`${row.sku}, ${t('perUnit', { unit: p(`perUnit.${row.unit}`) })}`}
                       </span>
                     </th>
                     {result.vendors.map((v) => {
@@ -205,6 +230,7 @@ export function CompareScreen({
                           ) : (
                             <Cell
                               cell={cell}
+                              unit={row.unit}
                               opening={doc.opening}
                               onOpen={(fileId) => {
                                 doc.open(fileId);
@@ -234,19 +260,21 @@ export function CompareScreen({
 
 function Cell({
   cell,
+  unit,
   opening,
   onOpen,
   itemName,
   vendorName,
 }: {
   cell: CompareCellDto;
+  unit: ItemUnit;
   opening: boolean;
   onOpen: (fileId: string) => void;
   itemName: string;
   vendorName: string;
 }) {
   const t = useTranslations('procurement.compare');
-  const p = useTranslations('procurement');
+  const words = quantityWords(useTranslations('procurement.qty'));
   return (
     <div className="flex flex-col gap-1">
       <p className="font-medium tabular-nums">
@@ -257,16 +285,16 @@ function Cell({
         ) : null}
       </p>
       <p className="text-text-muted">
-        {cell.moq === null ? t('noMoq') : t('moq', { qty: formatQuantity(cell.moq) })}
+        {cell.moq === null ? t('noMoq') : t('moq', { qty: words(cell.moq, unit) })}
       </p>
       <p className="text-text-muted">
-        {cell.leadTimeDays === null ? t('noLeadTime') : p('days', { count: cell.leadTimeDays })}
+        {cell.leadTimeDays === null ? t('noLeadTime') : t('days', { count: cell.leadTimeDays })}
       </p>
       <p className="text-text-muted">
         {cell.status === 'expired'
           ? t.rich('endedOn', dayValues(cell.validUntil))
           : t.rich('validUntil', dayValues(cell.validUntil))}
-        {' · '}
+        {', '}
         {cell.entityId === null ? t('forGroup') : t('forCompany')}
       </p>
       {cell.fileId === null ? null : (

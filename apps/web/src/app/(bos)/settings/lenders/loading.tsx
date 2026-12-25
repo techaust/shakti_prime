@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../components/screens/screen';
+import { ListLoading } from '../../../../components/companies/page-loading';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <ListLoading rows={4} />;
 }

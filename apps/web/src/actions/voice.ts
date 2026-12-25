@@ -6,6 +6,7 @@ import {
   VoiceCommandDecisionInput,
   type VoiceCommandDecisionDto,
   type VoiceCommandDto,
+  type VoiceCommandLinkDto,
   type VoiceStopDto,
 } from '@shakti/contracts';
 import {
@@ -13,6 +14,7 @@ import {
   discardVoiceCommand as discardCommand,
   executeCommand,
   executeQuery,
+  listVoiceCommandLinks,
   listVoiceCommands,
   readVoiceStopped,
   setVoiceStop as setVoiceStopCommand,
@@ -128,6 +130,25 @@ export async function discardVoiceCommand(
       { groupId: input.id },
       // The proposal's own id is the key; the page adds the companies it was drawn for.
       { ...unkeyedOptions(meta, sentWith), ...commandOptions(meta, input.id) },
+    );
+  });
+}
+
+/**
+ * What the person's confirmed requests made or changed, for the links beside them: their own only,
+ * and a customer only while they read the lead.
+ */
+export async function readVoiceCommandLinks(
+  rawInput: unknown,
+): Promise<ActionResult<VoiceCommandLinkDto[]>> {
+  return toResult('readVoiceCommandLinks', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listVoiceCommandLinks(context, rawInput),
+      { name: 'listVoiceCommandLinks' },
     );
   });
 }

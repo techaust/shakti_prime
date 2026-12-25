@@ -1,53 +1,82 @@
 import { hasGrant } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
-import type { Metadata, Route } from 'next';
+import { ChangeIcon } from '@shakti/ui/icons';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { readPurchaseArrivals } from '../../../../../actions/buying';
 import { getVendor } from '../../../../../actions/procurement';
-import { getPurchaseOrder, listGoodsReceipts } from '../../../../../actions/purchase-orders';
-import { OrderActionsBar } from '../../../../../components/procurement/order-actions';
-import { hasRates, OrderSheet } from '../../../../../components/procurement/order-sheet';
-import { ReceiptsList } from '../../../../../components/procurement/receipts-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { getPurchaseOrder } from '../../../../../actions/purchase-orders';
+import { ReadAgain } from '../../../../../components/procurement/read-again';
+import {
+  OrderBadge,
+  OrderBand,
+  ratesMissing,
+} from '../../../../../components/procurement/order-band';
+import { OrderSheet } from '../../../../../components/procurement/order-sheet';
+import {
+  OrderMore,
+  OrderPlace,
+  OrderTasks,
+  PdfButton,
+  type OrderMoreItem,
+} from '../../../../../components/procurement/order-tasks';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
-import { approvalNotes, orderActions } from '../../../../../screens/purchase-orders';
+import { addressId, buyingAddress } from '../../../../../screens/buying-list';
+import { istToday } from '../../../../../screens/ist';
+import { purchaseHref } from '../../../../../screens/buying-links';
+import { approvalNotes, hasRates, orderActions } from '../../../../../screens/purchase-orders';
 import { firstFailure } from '../../../../../screens/result';
+import { supplierReturnHref } from '../../../../../screens/returns';
+import { orderCompanies } from '../../companies';
 
 export const dynamic = 'force-dynamic';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const LIST = '/procurement/orders';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(
-    navRequires('procurement'),
-    (await getTranslations('procurement'))('orderSheet.title'),
-  );
+  return screenTitle(navRequires('procurement'), (await getTranslations('buying.order'))('title'));
 }
 
 /**
- * The order sheet (docs/03-roadmap-appendix/phase3.md §7.2): the order, its lines and, for a
- * holder of `procurement.rate.read`, its rates and totals; the actions its state allows the
- * person; and its goods receipts. An order the person may not read shows the not-found screen.
+ * A purchase order (docs/03-roadmap-appendix/phase3.md §7.2): whom it goes to, the one thing it
+ * waits for with its button, its lines, what came in, where it goes and whom to call. Its rates and
+ * totals come only to a holder of `procurement.rate.read`. The address names no company; an order
+ * the person may not read shows the not-found screen. `?ask=send` opens the question a button of the
+ * list asked for.
  */
-export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PurchaseOrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { principal, access } = await screenAccess(navRequires('procurement'));
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
-  const result = await getPurchaseOrder({ purchaseOrderId: id });
+  const id = addressId((await params).id);
+  if (id === undefined) notFound();
+  const [t, result, arrivals, query] = await Promise.all([
+    getTranslations('buying'),
+    getPurchaseOrder({ purchaseOrderId: id }),
+    readPurchaseArrivals({ purchaseOrderId: id }),
+    searchParams,
+  ]);
   if (!result.ok && result.error === 'purchase_order_missing') notFound();
-  const t = await getTranslations('procurement');
   if (!result.ok) {
     return (
-      <Page title={t('orderSheet.title')}>
-        <FailureMessage failure={firstFailure(result)} />
+      <Page title={t('order.title')} back={{ href: LIST, label: t('work.title') }}>
+        <ReadAgain
+          title={t('order.failed')}
+          failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
+        />
       </Page>
     );
   }
   const order = result.data;
-  // The company's own grants decide what the sheet offers in it.
+  // The company's own grants decide what the page offers in it.
   const grants =
     access.entities.find((e) => e.entityId === order.entityId)?.grants ?? principal.permissions;
   const powers = {
@@ -60,60 +89,122 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   };
   // What keeps the person from approving arrives only for a reader of rates.
   const holds = hasRates(order) ? order.approvalHolds : undefined;
-  const allowed = orderActions(order.state, powers, order.approvedAt, holds);
+  const allowed = orderActions(order.state, powers, order.approvedAt, holds, order.vendorArchived);
   // The vendor's people with an email address, for Send by email.
   const vendor = allowed.send ? await getVendor({ vendorId: order.vendorId }) : undefined;
-  const emailContacts = vendor?.ok
+  const emails = vendor?.ok
     ? vendor.data.contacts.flatMap((c) =>
         c.email === null ? [] : [{ id: c.id, name: c.name, email: c.email }],
       )
     : [];
-  const receipts = await listGoodsReceipts({
-    entityId: order.entityId,
-    purchaseOrderId: order.id,
-    limit: 50,
-  });
+  const today = istToday(new Date());
+  const receipts = powers.canReceive && arrivals.ok ? arrivals.data.receipts : [];
+  const inStock = receipts.filter((receipt) => receipt.state === 'posted');
+  // With no rates yet the band itself leads to the draft.
+  const changes = allowed.edit && !ratesMissing(order);
+
+  const more: OrderMoreItem[] = [
+    ...(allowed.send && emails.length > 0
+      ? [{ id: 'sent', label: t('order.more.markSent'), task: { do: 'sent' as const } }]
+      : []),
+    // R2: goods sent back to the supplier from the receipt they came with, on its own screen.
+    ...inStock.map((receipt) => ({
+      id: `return-${receipt.id}`,
+      label: t('order.more.return', { number: receipt.grnNo }),
+      href: supplierReturnHref(order.entityId, receipt.id),
+    })),
+    ...(allowed.close
+      ? [{ id: 'close', label: t('order.more.close'), task: { do: 'close' as const } }]
+      : []),
+    ...inStock.map((receipt) => ({
+      id: `reverse-${receipt.id}`,
+      label: t('order.more.reverse', { number: receipt.grnNo }),
+      serious: true,
+      task: { do: 'reverse' as const, receiptId: receipt.id, grnNo: receipt.grnNo },
+    })),
+    ...(allowed.cancel
+      ? [
+          {
+            id: 'cancel',
+            label: t('order.more.cancel'),
+            serious: true,
+            task: { do: 'cancel' as const },
+          },
+        ]
+      : []),
+  ];
+  const tab =
+    order.state === 'sent' || order.state === 'partially_received'
+      ? { view: 'due' }
+      : order.state === 'received' || order.state === 'closed'
+        ? { view: 'received' }
+        : order.state === 'cancelled'
+          ? { view: 'received', cancelled: '1' }
+          : { view: 'attention' };
+  const company = orderCompanies(principal, access.entities)[order.entityId];
+
   return (
-    <Page
-      title={t('orderSheet.heading', { number: order.poNo })}
-      description={t('orderSheet.intro')}
-      actions={
-        <Button asChild variant="secondary">
-          <Link
-            href={
-              `/procurement/orders?company=${String(order.entityId)}&state=${order.state}` as Route
-            }
-          >
-            {t('orderSheet.back')}
-          </Link>
-        </Button>
+    <OrderTasks
+      order={{
+        id: order.id,
+        poNo: order.poNo,
+        vendorName: order.vendorName,
+        updatedAt: order.updatedAt,
+      }}
+      emailContacts={emails}
+      start={
+        query.ask === 'send' && allowed.send ? (emails.length > 0 ? 'email' : 'sent') : undefined
       }
     >
-      <OrderActionsBar
-        orderId={order.id}
-        poNo={order.poNo}
-        vendorName={order.vendorName}
-        updatedAt={order.updatedAt}
-        allowed={allowed}
-        notes={approvalNotes(order.state, powers, holds)}
-        emailContacts={emailContacts}
-      />
-      <OrderSheet order={order} />
-      <section aria-labelledby="order-receipts" className="flex flex-col gap-3">
-        <h2 id="order-receipts" className="text-h3">
-          {t('orderSheet.receipts')}
-        </h2>
-        {receipts.ok ? (
-          <ReceiptsList
-            initial={receipts.data}
-            entityId={order.entityId}
-            purchaseOrderId={order.id}
-            canReverse={hasGrant(grants, 'procurement.grn.write', 'entity')}
+      <Page
+        title={order.vendorName}
+        badge={<OrderBadge order={order} today={today} />}
+        description={
+          company === undefined
+            ? t('order.number', { number: order.poNo })
+            : t('order.numberIn', { number: order.poNo, company })
+        }
+        back={{ href: buyingAddress(LIST, tab), label: t('work.title') }}
+        {...(changes
+          ? {
+              secondary: (
+                <Button asChild variant="secondary">
+                  <Link href={purchaseHref(order.id, 'edit')}>
+                    <ChangeIcon aria-hidden />
+                    {t('order.change')}
+                  </Link>
+                </Button>
+              ),
+            }
+          : allowed.pdf
+            ? { secondary: <PdfButton>{t('order.pdf')}</PdfButton> }
+            : {})}
+        {...(more.length === 0
+          ? {}
+          : {
+              more: (
+                <OrderMore label={t('order.more.label', { number: order.poNo })} items={more} />
+              ),
+            })}
+      >
+        <OrderPlace label={t('order.place', { number: order.poNo })}>
+          <OrderBand
+            order={order}
+            allowed={allowed}
+            notes={approvalNotes(order.state, powers, holds)}
+            emails={emails.length > 0}
+            today={today}
           />
-        ) : (
-          <FailureMessage failure={firstFailure(receipts)} />
-        )}
-      </section>
-    </Page>
+        </OrderPlace>
+        <OrderSheet order={order} arrivals={arrivals.ok ? arrivals.data : undefined}>
+          {arrivals.ok ? null : (
+            <ReadAgain
+              title={t('order.arrivals.failed')}
+              failure={firstFailure(arrivals) ?? { error: 'internal', attempt: 0 }}
+            />
+          )}
+        </OrderSheet>
+      </Page>
+    </OrderTasks>
   );
 }

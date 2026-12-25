@@ -1,11 +1,18 @@
-import { DomainError, MoveOpportunityStageInput, OpportunityDto } from '@shakti/contracts';
+import {
+  DomainError,
+  LeadStageAsRead,
+  MoveOpportunityStageInput,
+  OpportunityDto,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
   auditOpportunity,
   fire,
+  lastLeadChange,
   recordLeadActivity,
   lockOpportunity,
   opportunityRecord,
@@ -28,7 +35,8 @@ const QUALIFIED_STAGE = 'qualified';
  * in the event; the handover worker (weighted round-robin over Lead Converters) arrives with the
  * tele-calling module in Phase 1. The target stage is held `for share` until the move commits
  * (`app.share_lock_stage()`), so it cannot be archived under the move: an archive already under
- * way finishes first and the move then finds no live stage.
+ * way finishes first and the move then finds no live stage. A lead that a colleague moved on since
+ * the page was read (`seen`) is not sent back by an older one.
  */
 export const moveOpportunityStage = defineCommand({
   name: 'crm.opportunity.stage.move',
@@ -40,6 +48,14 @@ export const moveOpportunityStage = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockOpportunity(ctx, input);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { stageId: row.stageId },
+        dto: LeadStageAsRead,
+        by: await lastLeadChange(ctx, row, 'stage_moved'),
+      });
+    }
     const record = await opportunityRecord(ctx, row);
 
     // Locked before it is read, so the read below sees an archive that committed meanwhile.

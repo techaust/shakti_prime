@@ -6,8 +6,10 @@ import {
   PublishChecklistInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, max } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
+import { changedMeanwhile, changedRows, lockSetting } from '../../command/changed-meanwhile';
 import { defineCommand } from '../../command/define-command';
+import { canonicalJson } from '../../idempotency/hash';
 import { toChecklistDto } from '../../queries/projects/qc-read';
 import { requireEntity } from '../crm/opportunity-shared';
 
@@ -17,6 +19,9 @@ import { requireEntity } from '../crm/opportunity-shared';
  * newest. A new inspection is filled on it; one already submitted keeps the version it was filled
  * on, and no published version changes. An empty list takes the checklist off the step. For the
  * Executive (`projects.write` for every company); people only.
+ *
+ * A checklist somebody else published since the form was opened is refused, with who changed what
+ * (`checklist_changed`), and nothing is written.
  */
 export const publishChecklist = defineCommand({
   name: 'projects.checklist.publish',
@@ -30,16 +35,38 @@ export const publishChecklist = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const c = schema.checklists;
-    const [newest] = await ctx.tx
-      .select({ version: max(c.version) })
-      .from(c)
-      .where(
-        and(
-          eq(c.entityId, input.entityId),
-          eq(c.segment, input.segment),
-          eq(c.stepKey, input.stepKey),
-        ),
+    await lockSetting(ctx, 'projects.checklist', input.entityId, input.segment, input.stepKey);
+    const ofStep = and(
+      eq(c.entityId, input.entityId),
+      eq(c.segment, input.segment),
+      eq(c.stepKey, input.stepKey),
+    );
+    const [newest] = await ctx.tx.select().from(c).where(ofStep).orderBy(desc(c.version)).limit(1);
+    if ((newest?.version ?? 0) !== input.openedVersion) {
+      const [shown] = await ctx.tx
+        .select()
+        .from(c)
+        .where(and(ofStep, eq(c.version, input.openedVersion)))
+        .limit(1);
+      // A step with no checklist yet showed an empty one.
+      const things = changedRows(
+        ChecklistItemsSchema.parse(shown?.itemsJson ?? []),
+        ChecklistItemsSchema.parse(newest?.itemsJson ?? []),
+        {
+          id: (item) => item.key,
+          same: (a, b) => canonicalJson(a) === canonicalJson(b),
+          called: (item) => ({ name: item.label }),
+        },
       );
+      if (things.length > 0) {
+        const since = await ctx.tx
+          .select({ by: c.publishedBy })
+          .from(c)
+          .where(and(ofStep, gt(c.version, input.openedVersion)));
+        const by = since.map((v) => v.by);
+        throw await changedMeanwhile(ctx, 'checklist_changed', by, things);
+      }
+    }
     const items = ChecklistItemsSchema.parse(input.items);
     const [row] = await ctx.tx
       .insert(c)

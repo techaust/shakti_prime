@@ -22,7 +22,10 @@ const UTF8_MARK = '\uFEFF';
 export function correctionsCsv(
   columns: readonly string[],
   rows: readonly Pick<ImportRowDto, 'raw' | 'errors'>[],
-  words: { heading: string; problem: (error: ImportRowDto['errors'][number]) => string },
+  words: {
+    heading: string;
+    problem: (error: ImportRowDto['errors'][number], row: Pick<ImportRowDto, 'raw'>) => string;
+  },
 ): string {
   const kept = columns.filter(
     (column) => column !== words.heading && rows.some((row) => Object.hasOwn(row.raw, column)),
@@ -31,7 +34,7 @@ export function correctionsCsv(
     [...kept, words.heading],
     ...rows.map((row) => [
       ...kept.map((column) => row.raw[column] ?? ''),
-      row.errors.map(words.problem).join(' '),
+      row.errors.map((error) => words.problem(error, row)).join(' '),
     ]),
   ])}`;
 }

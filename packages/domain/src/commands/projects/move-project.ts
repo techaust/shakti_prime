@@ -111,7 +111,7 @@ export const completeMilestone = defineCommand({
       .where(and(eq(m.id, step.id), eq(m.state, 'open')))
       .returning({ id: m.id });
     if (done.length !== 1) {
-      throw new DomainError('conflict', 'the step changed', { reason: 'milestone_out_of_order' });
+      throw new DomainError('conflict', 'the step changed', { reason: 'milestone_already_done' });
     }
     // The project shows as changed in the list's order by its last change.
     await writeProject(ctx, row, {});

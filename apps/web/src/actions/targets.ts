@@ -2,11 +2,11 @@
 
 import {
   SetTargetInput,
-  TargetsScreenInput,
+  TargetsGridInput,
   TeamProgressInput,
   type MyProgressDto,
   type TargetDto,
-  type TargetsScreenDto,
+  type TargetsGridDto,
   type TeamProgressDto,
 } from '@shakti/contracts';
 import {
@@ -14,7 +14,7 @@ import {
   executeQuery,
   myProgress as myProgressQuery,
   setTarget as setTargetCommand,
-  targetsScreen as targetsScreenQuery,
+  targetsGrid as targetsGridQuery,
   teamProgress as teamProgressQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -28,14 +28,17 @@ import {
   testNow,
 } from './support';
 
-/** A team lead, the GM or an Executive sets a caller's or a team's target. */
+/**
+ * A team lead, the GM or an Executive sets a caller's or a team's target, as they act in that
+ * company: a manager of one who leads a team in another holds in each the rights they have there.
+ */
 export async function setTarget(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<TargetDto>> {
   return toResult('setTarget', async () => {
-    const principal = await signedIn();
     const input = parseInput(SetTargetInput, rawInput);
+    const principal = await signedInIn(input.entityId);
     const meta = await requestMeta();
     return executeCommand(
       principal,
@@ -47,17 +50,17 @@ export async function setTarget(
   });
 }
 
-/** What the Targets page of one company shows. */
-export async function targetsScreen(rawInput: unknown): Promise<ActionResult<TargetsScreenDto>> {
-  return toResult('targetsScreen', async () => {
-    const principal = await signedIn();
-    const input = parseInput(TargetsScreenInput, rawInput);
+/** What the Targets page of one company shows, to the person as they act there. */
+export async function targetsGrid(rawInput: unknown): Promise<ActionResult<TargetsGridDto>> {
+  return toResult('targetsGrid', async () => {
+    const input = parseInput(TargetsGridInput, rawInput);
+    const principal = await signedInIn(input.entityId);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => targetsScreenQuery(context, input),
-      { name: 'targetsScreen' },
+      (context) => targetsGridQuery(context, input),
+      { name: 'targetsGrid' },
     );
   });
 }

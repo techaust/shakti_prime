@@ -8,12 +8,13 @@ import { EntityIdSchema, IdSchema } from '../../ids';
 
 /**
  * Why the retention job keeps a lead (`opportunities.retention_kept_reason`), so its window passes
- * the lead by. Most reasons never come undone: the lead won or reached Qualified, a quote, an order
- * or a commission of it or its customer, the customer's dealer credit or referral partner record,
- * another lead of the customer that went ahead (`other_lead`), or a company that knows the customer
- * with no lead of it there (`customer`). Two can lapse, and the change that ends them clears the
- * mark: the customer's type as a dealer or referral partner (`dealer`, cleared when the type
- * changes back) and a merge that stands (`merge`, cleared when it is undone).
+ * the lead by. A customer is judged together with every customer joined into it: what keeps one of
+ * them keeps them all. The lead won or reached Qualified; or one of them has a quote, an order or a
+ * commission, a product with a serial number or a warranty claim (`product`), a dealer's credit, a
+ * referral partner's record, another lead that went ahead (`other_lead`), a company that knows it
+ * with no lead of any of them there (`customer`), or the type of a dealer or referral partner
+ * (`dealer`, cleared when the type changes back). A join and its undoing clear every reason but the
+ * lead's own two, `won` and `qualified`, since both change who is judged together.
  */
 export const LEAD_RETENTION_KEPT_REASONS = [
   'won',
@@ -21,12 +22,12 @@ export const LEAD_RETENTION_KEPT_REASONS = [
   'quote',
   'order',
   'commission',
+  'product',
   'dealer_credit',
   'referral_partner',
   'other_lead',
   'customer',
   'dealer',
-  'merge',
 ] as const;
 export type LeadRetentionKeptReason = (typeof LEAD_RETENTION_KEPT_REASONS)[number];
 
@@ -58,29 +59,38 @@ const Count = z.number().int().min(0);
 
 /**
  * What one batch of `crm.lead.anonymise` did: the leads it looked at, those it anonymised (each
- * customer with all its leads), the leads it found kept for good (which the window passes by
+ * customer with all its leads), the customers joined into theirs whose details went with them, the
+ * leads it found kept for good (which the window passes by
  * from then on), the customers whose anonymisation failed (each changed nothing and is recorded
  * in `retention_runs`; the others went on), and where the next batch starts (null when the
- * company is done).
+ * company is done). The company's last batch also empties the WhatsApp chats matched to no customer
+ * in which nobody wrote for the period: how many, and how many failed and wait for the next night.
  */
 export const LeadAnonymiseBatchDto = z
   .object({
     entityId: EntityIdSchema,
     examined: Count,
     anonymised: Count,
+    joinedCustomers: Count,
     kept: Count,
     failedCustomers: Count,
+    chats: Count,
+    failedChats: Count,
     next: LeadRetentionCursorSchema.nullable(),
   })
   .strict();
 export type LeadAnonymiseBatchDto = z.infer<typeof LeadAnonymiseBatchDto>;
 
-/** What one batch of the dry run found: the leads it looked at and those the job would anonymise. */
+/**
+ * What one batch of the dry run found: the leads it looked at, those the job would anonymise and,
+ * with the company's last batch, the chats matched to no customer it would empty.
+ */
 export const StaleLeadCountDto = z
   .object({
     entityId: EntityIdSchema,
     examined: Count,
     stale: Count,
+    chats: Count,
     next: LeadRetentionCursorSchema.nullable(),
   })
   .strict();

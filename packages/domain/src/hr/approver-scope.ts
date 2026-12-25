@@ -2,6 +2,7 @@ import { DomainError, hasGrant, type PermissionKey } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
+import { onStaffSql } from './on-staff';
 
 /**
  * The team-scope approver's rule (HR1's for leave, FN5's for expense claims): a holder of
@@ -23,7 +24,7 @@ export async function assertManagesEmployee(
       : await ctx.tx
           .select({ id: e.id })
           .from(e)
-          .where(and(eq(e.id, managerId), eq(e.userId, ctx.principal.id), eq(e.active, true)))
+          .where(and(eq(e.id, managerId), eq(e.userId, ctx.principal.id), onStaffSql(e.leftOn)))
           .limit(1);
   if (!manager) {
     throw new DomainError('forbidden', refusal.message, { reason: refusal.reason });

@@ -1,5 +1,6 @@
 import type { QuoteBuilderDto, QuoteSuggestionDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -8,6 +9,7 @@ import { QuoteBuilder } from './quote-builder';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../actions/agents', () => ({ editSuggestion: vi.fn() }));
 vi.mock('../../actions/paper-gaps', () => ({ paperGaps: vi.fn() }));
+vi.mock('../../actions/press', () => ({ pressOutcome: vi.fn() }));
 vi.mock('../../actions/quotes', () => ({ createQuote: vi.fn(), previewQuote: vi.fn() }));
 vi.mock('../../actions/reservations', () => ({ previewLineAvailability: vi.fn() }));
 
@@ -30,6 +32,7 @@ const builder: QuoteBuilderDto = {
   sizing: null,
   worksContractOffered: false,
   choices: [],
+  unsentQuote: null,
   today: '2026-12-02',
 };
 
@@ -55,13 +58,27 @@ function suggestion(sizedAgain: boolean): QuoteSuggestionDto {
 /** A sentence as the markup holds it. */
 const html = (text: string) => text.replaceAll("'", '&#x27;');
 
-function render(sizedAgain: boolean): string {
+function draw(form: ReactNode): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <QuoteBuilder builder={builder} suggestion={suggestion(sizedAgain)} />
+      {form}
     </NextIntlClientProvider>,
   );
 }
+const render = (sizedAgain: boolean) =>
+  draw(<QuoteBuilder builder={builder} suggestion={suggestion(sizedAgain)} />);
+
+describe('the quote builder of a lead with a quote that is not sent yet', () => {
+  it('says so and offers that quote, and says nothing where there is none', () => {
+    const id = '01990000-0000-7000-8000-00000000e005';
+    const page = draw(
+      <QuoteBuilder builder={{ ...builder, unsentQuote: { id, quoteNo: 'SS/Q/2026-27/0007' } }} />,
+    );
+    expect(page).toContain('Quote SS/Q/2026-27/0007 for this lead is not sent yet');
+    expect(page).toContain(`href="/quotes/1/${id}"`);
+    expect(draw(<QuoteBuilder builder={builder} />)).not.toContain('is not sent yet');
+  });
+});
 
 describe('the quote builder opened from a suggestion that needs approval', () => {
   it('sized again since, offers the way back to the Agent Inbox and a new quote', () => {

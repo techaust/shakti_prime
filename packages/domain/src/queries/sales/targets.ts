@@ -6,6 +6,8 @@ import {
   MyProgressInput,
   TargetMetricSchema,
   TargetPeriodSchema,
+  TargetsGridDto,
+  TargetsGridInput,
   TargetsScreenDto,
   TargetsScreenInput,
   TeamProgressDto,
@@ -14,13 +16,24 @@ import {
   type PeriodProgressDto,
   type TargetMetric,
   type TargetPeriod,
+  type TargetSubjectDto,
   type WhyNoTarget,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
-import { periodBounds, periodEndOn, periodStartOn, progressFraction } from '../../sales/targets';
+import {
+  isBehind,
+  periodBounds,
+  periodEndOn,
+  periodGone,
+  periodStartOn,
+  progressFraction,
+  sharedDaysOff,
+  type PeriodGone,
+} from '../../sales/targets';
 import { teamIn } from '../crm/list-lead-assignees';
+import { listHolidays, listShifts } from '../hr/hr';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -457,23 +470,41 @@ interface HistoryRow extends Record<string, unknown> {
   set_by_name: string | null;
 }
 
+/** A target as it was set, with the value it replaced; null for none. */
+interface ChangeRow extends HistoryRow {
+  was: string | null;
+}
+
 /**
- * The newest targets set in a company, newest first, with who they are for and who set them. RLS
- * decides which rows the reader sees. Exported for the plan to be read.
+ * The newest targets set in a company, newest first, with who they are for, who set them and what
+ * each replaced: the target that stood before it for the same subject, measure and length of period
+ * (`effectiveTargetsSql()`'s order). RLS decides which rows the reader sees. Exported for the plan
+ * to be read.
+ * The newest are chosen first, so what a target replaced is looked up for those rows alone.
  */
 export function targetHistorySql(entityId: number, limit: number) {
   return sql`
     select t.id, t.entity_id, t.scope, t.subject_id,
            case when t.scope = 'team' then tm.name else sp.display_name end as subject_name,
            t.team_id, t.metric, t.period, t.starts_on::text as starts_on, t.value::text as value,
-           t.set_at, bp.display_name as set_by_name
-      from targets t
+           t.set_at, bp.display_name as set_by_name, before.value::text as was
+      from (select n.id, n.entity_id, n.scope, n.subject_id, n.team_id, n.metric, n.period,
+                   n.starts_on, n.value, n.set_at, n.set_by
+              from targets n
+             where n.entity_id = ${entityId}
+             order by n.set_at desc, n.id desc
+             limit ${limit}) t
       left join teams tm on t.scope = 'team' and tm.id = t.subject_id
       left join principals sp on t.scope = 'caller' and sp.id = t.subject_id
       left join principals bp on bp.id = t.set_by
-     where t.entity_id = ${entityId}
-     order by t.set_at desc, t.id desc
-     limit ${limit}`;
+      left join lateral (
+        select b.value from targets b
+         where b.entity_id = t.entity_id and b.scope = t.scope and b.subject_id = t.subject_id
+           and b.metric = t.metric and b.period = t.period
+           and (b.starts_on, b.set_at, b.id) < (t.starts_on, t.set_at, t.id)
+         order by b.starts_on desc, b.set_at desc, b.id desc
+         limit 1) before on true
+     order by t.set_at desc, t.id desc`;
 }
 
 const toDto = (r: HistoryRow) => ({
@@ -492,24 +523,16 @@ const toDto = (r: HistoryRow) => ({
 });
 
 /**
- * The Targets page of one company (`sales.targets.write`): who a target can be set for (a team
- * lead: their team and its callers; the GM and the Executive: every team and every caller of the
- * company), the targets in force today, and the history of those set.
+ * Who a target can be set for in a company: a team lead's own team and its callers, or every team
+ * and every caller for whoever sets the company's; the teams first, each by name. `truncated` when
+ * the company has more callers than are listed.
  */
-export async function targetsScreen(
+async function targetSubjects(
   ctx: Ctx,
-  rawInput: unknown,
-  now: Date = new Date(),
-): Promise<TargetsScreenDto> {
-  const input = parseQueryInput(TargetsScreenInput, rawInput, 'targets.screen');
-  requirePerson(ctx);
-  checkPermission(ctx.principal, 'sales.targets.write', 'team');
-  requireCompany(ctx, input.entityId);
-  const entityId = input.entityId;
+  entityId: number,
+): Promise<{ subjects: TargetSubjectDto[]; truncated: boolean }> {
   const wide = hasGrant(ctx.principal.permissions, 'sales.targets.write', 'entity');
   const ownTeam = teamIn(ctx, entityId);
-  const starts = currentStarts(now);
-
   const t = schema.teams;
   const teamRows =
     !wide && ownTeam === undefined
@@ -546,16 +569,38 @@ export async function targetsScreen(
             ),
           )
           .orderBy(asc(p.displayName), asc(p.id))
-          .limit(MAX_CALLERS);
+          .limit(MAX_CALLERS + 1);
 
-  const subjects = [
+  const subjects: TargetSubjectDto[] = [
     ...teamRows.map((r) => ({ scope: 'team' as const, id: r.id, name: r.name, teamId: r.id })),
-    ...callerRows.flatMap((r) =>
-      r.teamId === null
-        ? []
-        : [{ scope: 'caller' as const, id: r.id, name: r.name, teamId: r.teamId }],
-    ),
+    ...callerRows
+      .slice(0, MAX_CALLERS)
+      .flatMap((r) =>
+        r.teamId === null
+          ? []
+          : [{ scope: 'caller' as const, id: r.id, name: r.name, teamId: r.teamId }],
+      ),
   ];
+  return { subjects, truncated: callerRows.length > MAX_CALLERS };
+}
+
+/**
+ * The Targets page of one company (`sales.targets.write`): who a target can be set for (a team
+ * lead: their team and its callers; the GM and the Executive: every team and every caller of the
+ * company), the targets in force today, and the history of those set.
+ */
+export async function targetsScreen(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<TargetsScreenDto> {
+  const input = parseQueryInput(TargetsScreenInput, rawInput, 'targets.screen');
+  requirePerson(ctx);
+  checkPermission(ctx.principal, 'sales.targets.write', 'team');
+  requireCompany(ctx, input.entityId);
+  const entityId = input.entityId;
+  const starts = currentStarts(now);
+  const { subjects } = await targetSubjects(ctx, entityId);
 
   const nameOf = new Map(subjects.map((s) => [s.id, s.name]));
   const callerIds = subjects.filter((s) => s.scope === 'caller').map((s) => s.id);
@@ -604,6 +649,129 @@ async function effectiveRows(
       from (${effectiveTargetsSql(entityId, scope, subjectIds, starts)}) e
       left join principals bp on bp.id = e.set_by
      order by e.subject_id, e.metric, e.period`)) as unknown as EffectiveRow[];
+}
+
+/**
+ * How much of a period is gone for a company, by its holidays and the days every shift of it has
+ * off (its own and the group's), which anyone acting in the company reads.
+ */
+async function companyPeriodGone(
+  ctx: Ctx,
+  entityId: number,
+  startsOn: string,
+  endsOn: string,
+  now: Date,
+): Promise<PeriodGone> {
+  const theirs = (row: { entityId: number | null }) =>
+    row.entityId === null || row.entityId === entityId;
+  const years = [...new Set([startsOn, endsOn].map((date) => Number(date.slice(0, 4))))];
+  const [{ shifts }, ...lists] = await Promise.all([
+    listShifts(ctx, {}),
+    ...years.map((year) => listHolidays(ctx, { year })),
+  ]);
+  const holidays = lists
+    .flatMap((list) => list.holidays)
+    .filter((h) => theirs(h) && h.date >= startsOn && h.date <= endsOn);
+  return periodGone({
+    startsOn,
+    endsOn,
+    today: periodStartOn('day', now),
+    weeklyOffDays: sharedDaysOff(shifts.filter(theirs).map((s) => s.weeklyOffDays)),
+    holidays: new Set(holidays.map((h) => h.date)),
+  });
+}
+
+/**
+ * The Targets page as one grid (`sales.targets.write`, docs/runs/phase7/vs-insight.md point 9): for
+ * one company and one length of period, this one or the next, every team and person the reader may
+ * set a target for, with each measure's target, what was done against it, whether they are behind,
+ * and what stood at the start of the period before. A team's figure is the work done in it, by the
+ * people who were in it then (`teamWorkOf()`), as the leaderboard gives it. A person's is their own,
+ * whichever team they were in (`actualsOf()`), for whoever sets the company's targets; a lead reads
+ * what a caller did in the lead's own team, since the database answers a lead for no other work.
+ */
+export async function targetsGrid(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<TargetsGridDto> {
+  const input = parseQueryInput(TargetsGridInput, rawInput, 'targets.grid');
+  requirePerson(ctx);
+  checkPermission(ctx.principal, 'sales.targets.write', 'team');
+  requireCompany(ctx, input.entityId);
+  const { entityId, period } = input;
+  const current = currentStarts(now);
+  const begun = input.which === 'current';
+  const starts = begun ? current : nextStarts(current);
+  const startsOn = starts[period];
+  const endsOn = periodEndOn(period, startsOn);
+  const last = currentStarts(new Date(periodBounds(period, startsOn).from.getTime() - 1));
+  const { subjects, truncated } = await targetSubjects(ctx, entityId);
+  const wide = hasGrant(ctx.principal.permissions, 'sales.targets.write', 'entity');
+  const idsOf = (scope: 'caller' | 'team') =>
+    subjects.filter((s) => s.scope === scope).map((s) => s.id);
+  const [callers, teams] = [idsOf('caller'), idsOf('team')];
+  const [callerNow, teamNow, callerLast, teamLast, own, works, gone, historyRows] =
+    await Promise.all([
+      effectiveTargets(ctx, entityId, 'caller', callers, starts),
+      effectiveTargets(ctx, entityId, 'team', teams, starts),
+      effectiveTargets(ctx, entityId, 'caller', callers, last),
+      effectiveTargets(ctx, entityId, 'team', teams, last),
+      begun && wide ? actualsOf(ctx, entityId, period, startsOn, callers) : null,
+      begun
+        ? Promise.all(
+            teams.map(
+              async (id) => [id, await teamWorkOf(ctx, entityId, id, period, startsOn)] as const,
+            ),
+          )
+        : null,
+      begun && period !== 'day' ? companyPeriodGone(ctx, entityId, startsOn, endsOn, now) : null,
+      ctx.tx.execute(targetHistorySql(entityId, input.historyLimit)) as unknown as Promise<
+        ChangeRow[]
+      >,
+    ]);
+  const workOf = works === null ? null : new Map(works);
+  /** What a row did; null for a period that has not begun. */
+  const doneBy = (row: TargetSubjectDto, metric: TargetMetric): number | null => {
+    if (workOf === null) return null;
+    const team = workOf.get(row.teamId);
+    if (row.scope === 'team') return (team?.sum ?? NONE)[metric];
+    return ((own === null ? team?.people.get(row.id)?.actuals : own.get(row.id)) ?? NONE)[metric];
+  };
+  return TargetsGridDto.parse({
+    entityId,
+    period,
+    startsOn,
+    endsOn,
+    lastStartsOn: last[period],
+    gone,
+    rows: subjects.map((row) => {
+      const [standing, before] =
+        row.scope === 'team' ? [teamNow, teamLast] : [callerNow, callerLast];
+      return {
+        ...row,
+        cells: METRICS.map((metric) => {
+          const key = keyOf(row.id, metric, period);
+          const target = standing.get(key) ?? null;
+          const actual = doneBy(row, metric);
+          return {
+            metric,
+            target,
+            actual,
+            fraction: actual === null ? null : progressFraction(actual, target),
+            behind: actual !== null && isBehind(actual, target, gone),
+            lastTarget: before.get(key) ?? null,
+          };
+        }),
+      };
+    }),
+    truncated,
+    history: historyRows.map((r) => ({
+      ...toDto(r),
+      // A target of 0 was one taken away.
+      was: r.was === null || Number(r.was) === 0 ? null : Number(r.was),
+    })),
+  });
 }
 
 /** Used by the home pages to know which companies of the request have a team for the reader. */

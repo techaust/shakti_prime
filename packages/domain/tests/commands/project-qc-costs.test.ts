@@ -4,6 +4,7 @@ import {
   type CostLineDto,
   type Principal,
   type QcInspectionDto,
+  type SignedOffQcDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -24,12 +25,13 @@ import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { addCostLine, reverseCostLine } from '../../src/commands/projects/cost-lines';
-import { completeMilestone } from '../../src/commands/projects/move-project';
+import { completeMilestone, holdProject } from '../../src/commands/projects/move-project';
 import { publishChecklist } from '../../src/commands/projects/qc-checklist';
 import { rejectQc, signoffQc, submitQc } from '../../src/commands/projects/qc-inspections';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listContractors, getProjectCosts } from '../../src/queries/projects/cost-queries';
 import { listChecklists, getProjectQc } from '../../src/queries/projects/qc-queries';
+import { openedVersion } from '../fixtures/opened';
 
 // J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3,
 // PRD PRJ-05 and PRJ-02's QC step). Projects are made in company 2, with step keys no other suite
@@ -76,6 +78,8 @@ async function removeRows(): Promise<void> {
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where id::text like ${`${P}%`}`;
       await tx`delete from checklists where step_key like 'jsix_%'`;
+      await tx`delete from document_requirements where step_key like 'jsix_%'`;
+      await tx`delete from documents where account_id::text like ${`${P}%`}`;
       await tx`delete from files where id::text like ${`${P}%`}`;
       await tx`delete from sales_orders where price_list_id = ${PRICE_LIST}`;
       await tx`delete from customer_sites where id::text like ${`${P}%`}`;
@@ -121,12 +125,12 @@ async function makeProject(entityId = E): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id, price_list_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${account}, 'farm',
+        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-8)}`}, '2098-99', ${account}, 'farm',
                 ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
                 ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
                  flow, owner_id, created_by)
-        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-4)}`}, '2098-99',
+        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-8)}`}, '2098-99',
                 ${order}, ${account}, ${SEGMENT}, 'none', 'standard', ${entityId === E ? owner : otherManager.id},
                 ${owner})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key) values
@@ -219,6 +223,7 @@ beforeAll(async () => {
     entityId: E,
     segment: SEGMENT,
     stepKey: STEP,
+    openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: STEP }),
     items: [
       { key: 'earthing', label: 'Earthing done', kind: 'yes_no' },
       { key: 'voltage', label: 'Output voltage', kind: 'number', min: 200, max: 250 },
@@ -239,12 +244,14 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
+      openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: AFTER }),
       items: [{ key: 'tidy', label: 'Site left tidy', kind: 'yes_no' }],
     });
     const third = await run<ChecklistDto>(executive, publishChecklist, {
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
+      openedVersion: second.version,
       items: [],
     });
     expect(third.version).toBe(second.version + 1);
@@ -260,6 +267,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
           entityId: E,
           segment: SEGMENT,
           stepKey: AFTER,
+          openedVersion: third.version,
           items: [],
         }),
       ).toMatchObject({ code: 'forbidden' });
@@ -269,6 +277,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: OTHER,
         segment: SEGMENT,
         stepKey: AFTER,
+        openedVersion: 0,
         items: [],
       }),
     ).toMatchObject({ code: 'forbidden' });
@@ -280,6 +289,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: E,
         segment: SEGMENT,
         stepKey: STEP,
+        openedVersion: checklist.version,
         items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: 1 }],
       }),
     ).toMatchObject({ code: 'validation_failed' });
@@ -481,6 +491,161 @@ describe('projects.qc.signoff and .reject: decided by someone other than the sub
     await expect(
       asPrincipal(stranger, (ctx) => getProjectQc(ctx, { entityId: E, projectId })),
     ).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('projects.qc.signoff with closeStep: signed off and its step done in one change', () => {
+  const milestones = (projectId: string) =>
+    asMigrator(
+      (m) => m<{ id: string; key: string; state: string; done_by: string | null }[]>`
+        select id, key, state, done_by from project_milestones
+         where project_id = ${projectId} order by position`,
+    );
+  const closing = (inspection: QcInspectionDto) => ({
+    entityId: E,
+    inspectionId: inspection.id,
+    closeStep: true,
+  });
+
+  it('closes the open step as the signer, each part with its own audit row and event', async () => {
+    const projectId = await makeProject();
+    const inspection = await submit(engineer, projectId);
+    const signed = await run<SignedOffQcDto>(signer, signoffQc, closing(inspection));
+    expect(signed).toMatchObject({
+      state: 'signed_off',
+      stepClosed: true,
+      stepNeeds: null,
+      missingPapers: [],
+    });
+    const [step, after] = await milestones(projectId);
+    expect(step).toMatchObject({ key: STEP, state: 'done', done_by: signer.id });
+    expect(after).toMatchObject({ key: AFTER, state: 'open' });
+    expect((await auditOf(inspection.id)).at(-1)).toMatchObject({
+      command: 'projects.qc.signoff',
+      after: { milestoneKey: STEP, inspectionState: 'signed_off', qcRejectReason: null },
+    });
+    // The newest of each: the suite's ids are the same on every run, and the trail keeps them all.
+    expect((await auditOf(step?.id ?? '')).at(-1)).toMatchObject({
+      command: 'projects.milestone.complete',
+      before: { milestoneKey: STEP, milestoneState: 'open' },
+      after: { milestoneKey: STEP, milestoneState: 'done' },
+    });
+    expect((await eventsOf(projectId)).at(-1)).toMatchObject({
+      type: 'projects.project.milestone_completed',
+      payload: { milestoneId: step?.id },
+    });
+  });
+
+  it('without closeStep signs off alone, as before', async () => {
+    const projectId = await makeProject();
+    const inspection = await submit(engineer, projectId);
+    const signed = await run<SignedOffQcDto>(signer, signoffQc, {
+      entityId: E,
+      inspectionId: inspection.id,
+    });
+    expect(signed).toMatchObject({ state: 'signed_off', stepClosed: false, stepNeeds: null });
+    expect((await milestones(projectId))[0]?.state).toBe('open');
+  });
+
+  it('a paper missing: signs off alone and names it; an earlier step or a hold too', async () => {
+    const requirement = nextId();
+    await asMigrator(
+      (m) => m`insert into document_requirements
+          (id, entity_id, flow, step_key, requirement_key, mandatory, accepted_kinds, position)
+        values (${requirement}, ${E}, 'standard', ${STEP}, 'agreement', true, '{agreement}', 1)`,
+    );
+    try {
+      const projectId = await makeProject();
+      const inspection = await submit(engineer, projectId);
+      expect(await run<SignedOffQcDto>(signer, signoffQc, closing(inspection))).toMatchObject({
+        state: 'signed_off',
+        stepClosed: false,
+        stepNeeds: 'papers',
+        missingPapers: ['agreement'],
+      });
+      expect((await milestones(projectId))[0]?.state).toBe('open');
+    } finally {
+      await asMigrator((m) => m`delete from document_requirements where id = ${requirement}`);
+    }
+
+    // The check of a later step, while the one before it is open.
+    const early = await makeProject();
+    const inspection = await submit(engineer, early);
+    await asMigrator(
+      (m) => m`update project_milestones set position = 3
+                where project_id = ${early} and key = ${STEP}`,
+    );
+    expect(await run<SignedOffQcDto>(signer, signoffQc, closing(inspection))).toMatchObject({
+      state: 'signed_off',
+      stepClosed: false,
+      stepNeeds: 'earlier_step',
+    });
+
+    const held = await makeProject();
+    const waiting = await submit(engineer, held);
+    await run(manager, holdProject, { entityId: E, projectId: held, reason: 'Heavy rain' });
+    expect(await run<SignedOffQcDto>(signer, signoffQc, closing(waiting))).toMatchObject({
+      state: 'signed_off',
+      stepClosed: false,
+      stepNeeds: 'project',
+    });
+  });
+
+  it('a signer who may not write the project signs off alone', async () => {
+    const projectId = await makeProject();
+    const inspection = await submit(engineer, projectId);
+    const onlySigns: Principal = {
+      ...signer,
+      permissions: signer.permissions.filter((g) => g.key !== 'projects.write'),
+    };
+    expect(await run<SignedOffQcDto>(onlySigns, signoffQc, closing(inspection))).toMatchObject({
+      state: 'signed_off',
+      stepClosed: false,
+      stepNeeds: 'permission',
+    });
+    expect((await milestones(projectId))[0]?.state).toBe('open');
+  });
+
+  it('the submitter, an engineer and another company are refused, and nothing is written', async () => {
+    const projectId = await makeProject();
+    const inspection = await submit(manager, projectId);
+    expect(await failure(manager, signoffQc, closing(inspection))).toMatchObject({
+      code: 'forbidden',
+      reason: 'qc_signer_is_submitter',
+    });
+    expect(await failure(engineer, signoffQc, closing(inspection))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(otherManager, signoffQc, closing(inspection))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(
+      await failure(otherManager, signoffQc, { ...closing(inspection), entityId: OTHER }),
+    ).toMatchObject({ code: 'not_found', reason: 'qc_inspection_missing' });
+    expect((await milestones(projectId))[0]?.state).toBe('open');
+  });
+
+  it('a step that cannot be closed after all leaves the check unsigned', async () => {
+    const projectId = await makeProject();
+    const inspection = await submit(engineer, projectId);
+    // The step's own command fails: its update is refused by the database.
+    await asMigrator((m) =>
+      m.unsafe(`
+        create function public.jsix_refuse() returns trigger language plpgsql as
+          $f$ begin raise exception 'refused' using errcode = '23514'; end $f$;
+        create trigger jsix_refuse before update on public.project_milestones for each row
+          when (new.project_id = '${projectId}' and new.state = 'done')
+          execute function public.jsix_refuse();`),
+    );
+    try {
+      expect((await failure(signer, signoffQc, closing(inspection))).code).toBeDefined();
+    } finally {
+      await asMigrator((m) => m.unsafe('drop function public.jsix_refuse() cascade'));
+    }
+    const qc = await asPrincipal(manager, (ctx) => getProjectQc(ctx, { entityId: E, projectId }));
+    expect(qc.steps[0]?.inspections[0]).toMatchObject({ state: 'submitted', decidedBy: null });
+    expect((await auditOf(inspection.id)).map((a) => a.command)).toEqual(['projects.qc.submit']);
+    expect((await milestones(projectId))[0]?.state).toBe('open');
   });
 });
 

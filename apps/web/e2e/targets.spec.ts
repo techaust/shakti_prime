@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -21,38 +22,216 @@ import { SNAPSHOT_TEAM, TEAM_DAY_JOURNEY } from './support/users';
 
 const DAILY_TARGET = '40';
 
+/**
+ * The box of a person's or a team's target. Where the measures stand under the name (a phone, a
+ * tablet), one with no target waits behind "Add a target", which is pressed first.
+ */
+async function box(page: Page, name: string, metric: string): Promise<Locator> {
+  const input = page.locator(`input[aria-label="${name}, ${metric}: target"]`);
+  // The grid comes after the page and is hidden until it is whole, so its boxes are there before
+  // anybody sees them.
+  await expect(page.getByRole('list', { name: 'Targets for each person and team' })).toBeVisible();
+  await input.waitFor({ state: 'attached' });
+  if (!(await input.isVisible())) {
+    await (
+      await hydrated(page.getByRole('button', { name: `Add a target for ${name}`, exact: true }))
+    ).click();
+  }
+  await hydrated(input);
+  await expect(input).toBeVisible();
+  return input;
+}
+
+/** The page's Save, which says how many boxes are changed. */
+const save = (page: Page, count: number) =>
+  page.getByRole('button', {
+    name: count === 1 ? 'Save 1 change' : `Save ${String(count)} changes`,
+  });
+
+/**
+ * What in the grid has no room of its own: words that lie under a box or on each other, that are
+ * broken inside a word, or that leave the page.
+ */
+const crowded = (page: Page) =>
+  page.getByRole('list', { name: 'Targets for each person and team' }).evaluate((grid) => {
+    const shown = (el: HTMLElement) => el.offsetParent !== null && el.closest('.sr-only') === null;
+    const meet = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+    const boxes = [...grid.querySelectorAll('input')]
+      .filter(shown)
+      .map((el) => el.getBoundingClientRect());
+    const lines: { text: string; at: DOMRect }[] = [];
+    const wrong: string[] = [];
+    const nodes = document.createTreeWalker(grid, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      const text = node.textContent?.trim() ?? '';
+      if (text === '' || node.parentElement === null || !shown(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const own = [...range.getClientRects()].filter((at) => at.width > 0);
+      if (own.length > text.split(/\s+/).length) wrong.push(`broken: ${text}`);
+      lines.push(...own.map((at) => ({ text, at })));
+    }
+    boxes.forEach((a, i) => {
+      if (boxes.some((b, j) => j > i && meet(a, b))) wrong.push('a box on another');
+    });
+    lines.forEach(({ text, at }, i) => {
+      if (boxes.some((b) => meet(at, b))) wrong.push(`under a box: ${text}`);
+      if (lines.some((other, j) => j > i && other.text !== text && meet(at, other.at))) {
+        wrong.push(`under other words: ${text}`);
+      }
+      if (at.right > document.documentElement.clientWidth + 1) wrong.push(`off the page: ${text}`);
+    });
+    return wrong;
+  });
+
+/** Takes away every target of a person on the open page, so a run begins and ends with none. */
+async function clear(page: Page, person: string): Promise<void> {
+  let changed = 0;
+  for (const metric of ['Calls', 'Leads qualified', 'Orders confirmed', 'kW sold']) {
+    const input = await box(page, person, metric);
+    if ((await input.inputValue()) === '') continue;
+    await input.fill('');
+    changed += 1;
+  }
+  if (changed === 0) return;
+  await save(page, changed).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Take away' }).click();
+  await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+}
+
 test.describe('a team lead sets a caller’s target and the caller sees the progress', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.describe('as the team lead', () => {
     test.use(signedInAs('teamLead'));
 
-    test('sets the daily call target of the tele-caller', async ({ page }) => {
-      await page.goto('/targets');
+    test('sets the daily call target of the tele-caller in its box', async ({ page }) => {
+      await page.goto('/targets?company=1&each=day');
       await expect(page.getByRole('heading', { name: 'Targets', level: 1 })).toBeVisible();
-      const form = page.getByRole('region', { name: 'Set a target' });
-      await expect(form).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Each day' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expectNoAxeViolations(page);
+      const calls = await box(page, 'Neha Saini', 'Calls');
+      // On a database another project has used the target stands already.
+      if ((await calls.inputValue()) !== DAILY_TARGET) {
+        await calls.fill(DAILY_TARGET);
+        await save(page, 1).click();
+        await expect(page.getByText('The target is saved.')).toBeVisible();
+      }
+      await expect(calls).toHaveValue(DAILY_TARGET);
+      await expect(calls).toHaveAccessibleDescription(/\d+ so far/);
+      // Nothing is left to save.
+      await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      // Targets is compared as a picture for the snapshot company's own team, below.
+    });
+
+    test('saves the boxes it can, keeps the one it cannot, and asks before one is taken away', async ({
+      page,
+    }) => {
+      // A person of this project's own, whose targets no other journey reads.
+      const person = `E2E team leaver ${projectName()}`;
+      await page.goto('/targets?company=1');
+      await clear(page, person);
+      const qualified = await box(page, person, 'Leads qualified');
+      const kw = await box(page, person, 'kW sold');
+      const orders = await box(page, person, 'Orders confirmed');
+      await qualified.fill('60');
+      await kw.fill('12.5');
+      await orders.fill('many');
+      await expect(page.getByText('3 changes not saved').filter({ visible: true })).toBeVisible();
+      await expectNoAxeViolations(page);
+      await save(page, 3).click();
+      await expect(
+        page.getByText('2 targets are saved. 1 box is not, and says why.'),
+      ).toBeVisible();
+      await expect(orders).toHaveValue('many');
+      await expect(orders).toBeFocused();
+      await expect(orders).toHaveAccessibleDescription(
+        /^Enter a number with at most two decimals, such as 40 or 12\.5\./,
+      );
+      await expect(save(page, 1)).toBeVisible();
       await expectNoAxeViolations(page);
 
-      // Nothing is asked of a figure the client has not given: an empty target is refused.
-      await form.getByLabel('For', { exact: true }).selectOption({ label: 'Neha Saini' });
-      await form.getByRole('button', { name: 'Save target' }).click();
-      await expect(form.getByText('Enter a number with at most two decimals')).toBeVisible();
+      // Leaving with a box not saved asks first; staying keeps it.
+      const eachWeek = page.getByRole('link', { name: 'Each week' });
+      await eachWeek.click();
+      const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      // The question gives the focus back a moment after it closes; a key pressed before that would
+      // go to the link.
+      await expect(eachWeek).toBeFocused();
+      await expect(orders).toHaveValue('many');
+      await orders.fill('');
+      await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
 
-      await form.getByLabel('What to count').selectOption({ label: 'Calls' });
-      await form.getByLabel('Every', { exact: true }).selectOption({ label: 'Day' });
-      await form.getByLabel('Target', { exact: true }).fill(DAILY_TARGET);
-      await form.getByRole('button', { name: 'Save target' }).click();
+      // The saved ones are there after a new start, among the newest changes with what they replaced.
+      await page.reload();
+      // On a phone the new target stands at the right of the name, before what it replaced.
+      let changed = rowOf(
+        tableOrCards(page, 'Targets changed lately, newest first'),
+        `${person}, kW sold`,
+      );
+      for (const words of ['Each month', 'No target', '12.5', 'Rakesh Choudhary']) {
+        changed = changed.filter({ hasText: words });
+      }
+      await expect(changed.first()).toBeVisible();
+      // An emptied box asks first.
+      await expect(await box(page, person, 'kW sold')).toHaveValue('12.5');
+      await (await box(page, person, 'kW sold')).fill('');
+      await save(page, 1).click();
+      const away = page.getByRole('alertdialog', { name: 'Take away this target?' });
+      await expect(away).toContainText(`${person}, kW sold`);
+      await expectNoAxeViolations(page);
+      await away.getByRole('button', { name: 'Keep them' }).click();
+      await expect(save(page, 1)).toBeVisible();
+      await save(page, 1).click();
+      await away.getByRole('button', { name: 'Take away' }).click();
+      await expect(page.getByText('The target is saved.')).toBeVisible();
+      await page.reload();
+      await expect(await box(page, person, 'kW sold')).toHaveValue('');
+      await expect(await box(page, person, 'Leads qualified')).toHaveValue('60');
+      await clear(page, person);
+    });
+
+    test('copies the targets that stood before, and saves nothing by itself', async ({ page }) => {
+      const person = `E2E team leaver ${projectName()}`;
+      await page.goto('/targets?company=1');
+      await clear(page, person);
+      await (await box(page, person, 'Calls')).fill('800');
+      await save(page, 1).click();
       await expect(page.getByText('The target is saved.')).toBeVisible();
 
-      const now = tableOrCards(page, 'Targets in force today');
-      await expect(rowOf(now, /Neha Saini.*Calls.*Day.*40/)).toBeVisible();
-      const history = tableOrCards(page, 'Targets set, newest first');
-      await expect(rowOf(history, /Neha Saini.*Calls.*Day.*40/).first()).toBeVisible();
+      // Another one from next month on.
+      await (await hydrated(page.getByText('Next month', { exact: true }))).click();
+      await expect(page).toHaveURL(/when=next/);
+      const calls = await box(page, person, 'Calls');
+      await calls.fill('900');
+      await save(page, 1).click();
+      await expect(save(page, 1)).toHaveCount(0);
+      await expect(calls).toHaveValue('900');
+
+      await page.getByRole('button', { name: 'Copy this month' }).click();
+      const copy = page.getByRole('alertdialog');
+      await expect(copy).toContainText('Nothing changes for the team until you save.');
       await expectNoAxeViolations(page);
-      // The saved notice gone, and the starting date (today's) masked, so the picture holds every day.
-      await expect(page.getByText('The target is saved.')).toBeHidden();
-      // Targets is compared as a picture for the snapshot company's own team, below.
+      await copy.getByRole('button', { name: 'Fill the boxes' }).click();
+      await expect(calls).toHaveValue('800');
+      await expect(page.getByText(/^Was 900$/)).toBeVisible();
+      await expect(page.getByText(/changes? not saved$/).filter({ visible: true })).toBeVisible();
+      // Nothing was saved: a new start shows the target that stands.
+      page.once('dialog', (dialog) => void dialog.accept());
+      await page.reload();
+      await expect(await box(page, person, 'Calls')).toHaveValue('900');
+      await clear(page, person);
+      await page.goto('/targets?company=1');
+      await clear(page, person);
     });
 
     test('sees the team on the home page: its targets, the leaderboard and the queues', async ({
@@ -255,29 +434,12 @@ test.describe('the General Manager’s home', () => {
   test('may set the targets of any team and caller of the company', async ({ page }) => {
     await page.goto('/targets');
     await expect(page.getByRole('heading', { name: 'Targets', level: 1 })).toBeVisible();
-    const form = page.getByRole('region', { name: 'Set a target' });
-    await expect(form.getByLabel('For', { exact: true })).toContainText('Neha Saini');
-    await expectNoAxeViolations(page);
-  });
-});
-
-test.describe('Accounts’ home', () => {
-  test.use(signedInAs('accounts'));
-
-  test('shows the dealer credit counts and the way to the dealers', async ({ page }) => {
-    await page.goto('/home');
-    const heading = page.getByRole('heading', { name: 'Dealer credit', level: 2 });
-    await expect(heading).toBeVisible();
-    for (const label of [
-      'Orders held for credit',
-      'Dealers over their limit',
-      'Dealers with an overdue invoice',
-    ]) {
-      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    const grid = page.getByRole('list', { name: 'Targets for each person and team' });
+    for (const name of ['Tele-calling team', 'Neha Saini']) {
+      await expect(grid.getByRole('heading', { name, level: 2, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('link', { name: 'Open dealer credit' })).toBeVisible();
+    await expect(await box(page, 'Tele-calling team', 'Calls')).toBeEditable();
     await expectNoAxeViolations(page);
-    await snap(page, 'home-accounts', { mask: [page.locator('main dl'), page.locator('time')] });
   });
 });
 
@@ -312,21 +474,111 @@ test.describe('the Executive’s home', () => {
 test.describe('the snapshot company’s team lead sets targets', () => {
   test.use(signedInAs('snapshotLead'));
 
-  test('Targets shows the caller’s target and the targets set', async ({ page }) => {
-    await page.goto('/targets');
+  test('Targets shows the caller’s target, what was done and the targets set', async ({ page }) => {
+    await page.goto('/targets?each=day');
     await expect(page.getByRole('heading', { name: 'Targets', level: 1 })).toBeVisible();
-    const now = tableOrCards(page, 'Targets in force today');
-    await expect(
-      rowOf(
-        now,
-        new RegExp(`Snapshot Tracked Caller.*Calls.*Day.*${String(SNAPSHOT_TEAM.dailyCallTarget)}`),
-      ),
-    ).toBeVisible();
+    const calls = await box(page, 'Snapshot Tracked Caller', 'Calls');
+    await expect(calls).toHaveValue(String(SNAPSHOT_TEAM.dailyCallTarget));
+    await expect(calls).toHaveAccessibleDescription(
+      new RegExp(`^${String(SNAPSHOT_TEAM.callsToday)} so far`),
+    );
     await expectNoAxeViolations(page);
-    // The form's starting day is today's, a date that changes every day.
+    // The day under the title is today's, a date that changes every day.
     await snap(page, 'targets', {
-      mask: [page.getByLabel('Starting'), page.getByText(/\b20\d\d\b/), page.locator('time')],
+      mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
     });
+  });
+
+  test('every box and word has its room on a tablet, in half a window and with large text', async ({
+    page,
+  }) => {
+    await page.goto('/targets?each=day');
+    const calls = await box(page, 'Snapshot Tracked Caller', 'Calls');
+    for (const width of [320, 400, 768, 820, 900, 960, 1024, 1280, 1360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(calls).toBeVisible();
+      await expect.poll(() => crowded(page), `${String(width)} px`).toEqual([]);
+    }
+    // At 820 px beside the menu the measures stand under the name.
+    await page.setViewportSize({ width: 820, height: 900 });
+    await expectNoAxeViolations(page);
+    if (projectName() !== 'phone') {
+      await snap(page, 'targets-tablet', {
+        mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
+      });
+    }
+    // One line parts the title from the grid, the tabs' own; the header has its line once rows pass
+    // under it.
+    const line = () =>
+      page
+        .locator('[data-form-page] > div')
+        .first()
+        .evaluate((header) => getComputedStyle(header).borderBottomColor);
+    const none = 'rgba(0, 0, 0, 0)';
+    await expect.poll(line).toBe(none);
+    await page.evaluate(() => {
+      window.scrollTo(0, 200);
+    });
+    await expect.poll(line).not.toBe(none);
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    // The text at twice its size, as a browser's own setting makes it.
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const width of [400, 820, 1024, 1280, 1360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => crowded(page), `${String(width)} px, large text`).toEqual([]);
+    }
+  });
+});
+
+test.describe('the Executive with changes to save', () => {
+  test.use(signedInAs('snapshotExecutive'));
+
+  test('has the header’s buttons and its title whole at each width, with large text too', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'desktop-light', 'The widths are set here, whatever the project.');
+    await page.goto('/targets?each=day');
+    const calls = await box(page, 'Snapshot Tracked Caller', 'Calls');
+    await calls.fill('77');
+    const save = page.getByRole('button', { name: 'Save 1 change' });
+    await expect(save).toBeVisible();
+    const title = page.getByRole('heading', { name: 'Targets', level: 1 });
+    // Each width with the size of text at which the buttons ran out of the page, or the title broke.
+    for (const [width, text] of [
+      [768, 100],
+      [768, 150],
+      [820, 200],
+      [1024, 200],
+      [1280, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${String(size)}%`;
+      }, text);
+      const said = `${String(width)} px, text at ${String(text)} %`;
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const main = document.querySelector('main')?.getBoundingClientRect().right ?? 0;
+              return [...document.querySelectorAll('[data-action-bar] button')]
+                .filter((button) => button.getBoundingClientRect().right > main)
+                .map((button) => button.textContent);
+            }),
+          said,
+        )
+        .toEqual([]);
+      expect(
+        await title.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+        }),
+        said,
+      ).toBe(1);
+    }
   });
 });
 

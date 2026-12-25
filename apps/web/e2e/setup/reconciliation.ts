@@ -22,19 +22,19 @@ const DEALERS: Record<ProjectName, { name: string; gstin: string; soNo: string; 
   {
     'desktop-light': {
       name: 'Sambhar Solar Agency',
-      gstin: '08TCRLA9111F1Z1',
+      gstin: '08TCRLA9111F1ZF',
       soNo: 'SS/SO/2026-27/9121',
       voucher: 'RCT/9111',
     },
     'desktop-dark': {
       name: 'Kuchaman Pump Traders',
-      gstin: '08TCRLB9112F1Z2',
+      gstin: '08TCRLB9112F1ZD',
       soNo: 'SS/SO/2026-27/9122',
       voucher: 'RCT/9112',
     },
     phone: {
       name: 'Didwana Solar Store',
-      gstin: '08TCRLC9113F1Z3',
+      gstin: '08TCRLC9113F1ZB',
       soNo: 'SS/SO/2026-27/9123',
       voucher: 'RCT/9113',
     },

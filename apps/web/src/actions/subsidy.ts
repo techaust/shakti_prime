@@ -1,16 +1,15 @@
 'use server';
 
 import {
+  ApproveSubsidyGateInput,
   CancelSubsidyInput,
   CreditSubsidyInput,
   GetSubsidyFlowInput,
   RejectSubsidyGateInput,
   SubsidyGateInput,
   SubsidyProjectInput,
-  SubsidyQueueInput,
   UpdateSubsidyApplicationInput,
   type SubsidyFlowDto,
-  type SubsidyQueueDto,
   type SubsidyViewDto,
 } from '@shakti/contracts';
 import {
@@ -25,7 +24,6 @@ import {
   executeCommand,
   executeQuery,
   getSubsidyFlow as getSubsidyFlowQuery,
-  listSubsidyQueue as listSubsidyQueueQuery,
   openSubsidy as openSubsidyCommand,
   rejectSubsidyGate as rejectSubsidyGateCommand,
   resubmitSubsidyGate as resubmitSubsidyGateCommand,
@@ -38,7 +36,7 @@ import {
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
 
-// Thin wrappers (docs/06-api.md §4) for J4's Subsidy tab and `/projects/subsidy`: parse → request
+// Thin wrappers (docs/06-api.md §4) for J4's subsidy steps: parse → request
 // context → command or query → DTO, each in a request narrowed to the company the input names.
 
 async function companyCommand(
@@ -73,21 +71,6 @@ export async function getSubsidyFlow(rawInput: unknown): Promise<ActionResult<Su
       { entityIds: [input.entityId], requestId },
       (context) => getSubsidyFlowQuery(context, input),
       { name: 'getSubsidyFlow' },
-    );
-  });
-}
-
-/** `/projects/subsidy`: one company's flows per stage and the gates waiting. */
-export async function listSubsidyQueue(rawInput: unknown): Promise<ActionResult<SubsidyQueueDto>> {
-  return toResult('listSubsidyQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(SubsidyQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listSubsidyQueueQuery(context, input),
-      { name: 'listSubsidyQueue' },
     );
   });
 }
@@ -267,7 +250,7 @@ export async function approveSubsidyGate(
 ): Promise<ActionResult<SubsidyFlowDto>> {
   return companyCommand(
     'approveSubsidyGate',
-    SubsidyGateInput,
+    ApproveSubsidyGateInput,
     approveSubsidyGateCommand,
     rawInput,
     idempotencyKey,

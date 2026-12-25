@@ -1,6 +1,7 @@
 import { MY_EXPENSES_LIMIT, MyExpensesDto, type ExpenseCategory } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { onStaffSql } from '../../hr/on-staff';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -20,7 +21,7 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
     .where(
       and(
         eq(e.userId, ctx.principal.id),
-        eq(e.active, true),
+        onStaffSql(e.leftOn),
         inArray(e.entityId, [...ctx.entityIds]),
       ),
     );

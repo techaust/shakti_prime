@@ -456,12 +456,14 @@ describe('files.file.recheck', () => {
       stored: { size: 2048, sha256: SHA },
     });
     const pending = await begin();
-    // Only the first has waited more than ten minutes; the triggers that stamp the time are
-    // held off for this one write.
+    // Only the first has waited more than ten minutes, and longest of all: a hundred or so are sent
+    // back at a time, and other files' uploads wait too. The triggers that stamp the time are held
+    // off for this one write.
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
-        await tx`update files set updated_at = now() - interval '11 minutes'
+        await tx`update files
+                    set updated_at = (select min(updated_at) from files) - interval '11 minutes'
                   where id in ${tx([waiting.fileId, pending.fileId])}`;
       }),
     );

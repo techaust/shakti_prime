@@ -31,6 +31,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
     poNo: 'SS/PO/2026-27/0007',
     vendorId: ID,
     vendorName: 'Mewar Cables',
+    vendorArchived: false,
     deliverToWarehouseId: ID,
     hubName: 'Jaipur hub',
     state,

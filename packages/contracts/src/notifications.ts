@@ -8,7 +8,9 @@ import {
 } from './crm/enums';
 import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
-import { AgentRoleKeySchema } from './roles';
+import { hasGrant, type PermissionGrant, type PermissionKey, type Scope } from './permissions';
+import { AgentRoleKeySchema, type RoleKey, type StaffRoleKey } from './roles';
+import { CalendarDateSchema } from './tax/engine';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -27,7 +29,8 @@ const Count = z.number().int().min(0);
  * - `quote_expiring`: a quote on your lead lapses within a day;
  * - `first_call_late`: a new lead of your company was not called within its first-contact limit
  *   (to the company's General Manager, criterion 2);
- * - `enquiry_routed`: an enquiry for a customer you look after was passed to you;
+ * - `enquiry_routed`: an enquiry was passed to you: one of a customer you look after, or a new one
+ *   with no caller present, so its sentence claims no customer of yours;
  * - `order_credit_held`: a dealer's order was held by the credit check, for the Executive who may
  *   release it and the person who made the order (SAL-07);
  * - `whatsapp_reply_waiting`: a WhatsApp chat handed to people has waited 10 minutes in calling
@@ -43,6 +46,9 @@ const Count = z.number().int().min(0);
  *   WhatsApp (no chat, no consent, a STOP, the company's template not approved, the message not
  *   taken or not delivered by WhatsApp, or too late), so whoever cancelled it calls them; the
  *   project's people when the platform did, or whoever did may get no notice.
+ * - `visit_time_not_told`: a visit was booked or moved and its customer was not told on WhatsApp, so
+ *   whoever booked or moved it calls them; the project's people when that person may get no notice.
+ * - `visit_person_away`: leave was approved for somebody who is on a visit of your project then.
  * - `missed_call`: a customer gave your lead a missed call, and a callback is due for you
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
@@ -56,6 +62,9 @@ const Count = z.number().int().min(0);
  *   docs/03-roadmap-appendix/phase3.md §7.1).
  * - `project_order_cancelled`: the order of a project you run was cancelled after work on it was
  *   recorded, so the project was left for you to close (J1; its Project Managers when nobody runs
+ *   it).
+ * - `project_site_missing`: someone checked in at a project you run whose site is not entered, so
+ *   the office cannot tell how far they were; once a project (its Project Managers when nobody runs
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
@@ -83,6 +92,9 @@ const Count = z.number().int().min(0);
  * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
  *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
  *   there is something to finish (fu-erase-own).
+ * - `left_can_sign_in`: a person HR marked as left can still sign in after the night that closes such
+ *   sign-ins, an Executive or somebody another company still has at work, for every Executive of a
+ *   company where they still hold a role but the person themselves, once a last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -107,6 +119,8 @@ export const NOTICE_TYPES = [
   'reservation_expiring',
   // J1: a project kept for a cancelled order.
   'project_order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'project_site_missing',
   // FN1: the platform could not plan a confirmed order's payments.
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
@@ -135,9 +149,115 @@ export const NOTICE_TYPES = [
   'visit_cancel_not_told',
   // fu-erase-own: an erasure that waited for an order can be finished.
   'erasure_ready',
+  // A person who left and can still sign in.
+  'left_can_sign_in',
+  // A visit booked or moved whose customer WhatsApp could not tell.
+  'visit_time_not_told',
+  // Leave approved for a person who is on a visit in those days.
+  'visit_person_away',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
+
+/** One way to be told of a kind: the role the notify worker asks for, the grants, or both. */
+export interface NoticeReach {
+  role?: StaffRoleKey;
+  grants?: readonly (readonly [PermissionKey, Scope])[];
+}
+
+const holds = (key: PermissionKey, scope: Scope = 'own'): NoticeReach => ({
+  grants: [[key, scope]],
+});
+/** The owner of a lead, a task on it or its customer's chat. */
+const LEADS = holds('crm.lead.write');
+/** Whoever works on projects: their owner, an engineer, a member of a crew. */
+const PROJECT_WORK = holds('projects.write');
+/** What the morning briefing is made of; its definer asks for all five (AG3). */
+const BRIEFING: NoticeReach['grants'] = [
+  ['reports.read', 'entity'],
+  ['crm.lead.read', 'entity'],
+  ['crm.account.read', 'entity'],
+  ['projects.read', 'entity'],
+  ['inventory.stock.read', 'entity'],
+];
+
+/**
+ * Who is told of each kind, one of the ways being enough: what the notify worker's definers ask
+ * for (`app.notice_…_people()`), or what the command asks for that puts a person in the place
+ * they are told by (the owner of a lead writes leads). A few definers choose by the role's key,
+ * and so does this table for their kinds. It decides which kinds the notification settings show,
+ * never who is told, and a suite on real Postgres holds it against the definers. Anyone of a
+ * company may be put on a project or a crew, whatever their role: the settings show such a person
+ * those kinds because they reached them (`loadNoticeTypesReached()`), not because of this table.
+ */
+export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> = {
+  lead_assigned: [LEADS],
+  duplicate_found: [LEADS],
+  call_due: [LEADS],
+  quote_expiring: [LEADS],
+  first_call_late: [{ role: 'general_manager' }],
+  enquiry_routed: [LEADS],
+  order_credit_held: [holds('sales.credit.release'), holds('sales.order.create')],
+  whatsapp_reply_waiting: [LEADS],
+  quote_accepted: [LEADS],
+  whatsapp_quote_expired: [LEADS],
+  whatsapp_quote_not_sent: [holds('sales.quote.send')],
+  missed_call: [LEADS],
+  enquiry_attached: [LEADS],
+  reorder_drafted: [holds('procurement.po.write')],
+  po_mail_not_sent: [holds('procurement.po.write')],
+  reservation_expiring: [{ role: 'inventory_manager' }, holds('sales.order.create'), LEADS],
+  project_order_cancelled: [PROJECT_WORK],
+  project_site_missing: [PROJECT_WORK],
+  payments_not_planned: [holds('finance.payment.write', 'entity')],
+  loan_rejected: [LEADS],
+  feedback_received: [holds('help.feedback.read')],
+  agent_acted: [LEADS, PROJECT_WORK],
+  agent_demoted: [{ role: 'executive' }],
+  eway_bill_lapsing: [{ role: 'inventory_manager' }, holds('inventory.dispatch.write')],
+  eway_bill_lapsed: [{ role: 'inventory_manager' }, holds('inventory.dispatch.write')],
+  chief_briefing: [
+    { role: 'executive', grants: BRIEFING },
+    { role: 'general_manager', grants: BRIEFING },
+  ],
+  project_step_late: [{ role: 'general_manager' }, PROJECT_WORK],
+  cmc_year_due: [{ role: 'general_manager' }, { role: 'executive' }],
+  cmc_ending: [{ role: 'general_manager' }, { role: 'executive' }],
+  visit_assigned: [PROJECT_WORK],
+  visit_cancelled: [PROJECT_WORK],
+  // Whoever cancelled the visit, else the project's people.
+  visit_cancel_not_told: [holds('projects.schedule.write'), PROJECT_WORK],
+  // Whoever booked or moved it, else the project's people.
+  visit_time_not_told: [holds('projects.schedule.write'), PROJECT_WORK],
+  visit_person_away: [PROJECT_WORK],
+  qc_rejected: [PROJECT_WORK],
+  material_dispatched: [PROJECT_WORK],
+  erasure_ready: [holds('privacy.write')],
+  left_can_sign_in: [{ role: 'executive' }],
+};
+
+/** A person's role and grants in one company. */
+export interface NoticeRole {
+  roleKey: RoleKey;
+  grants: readonly PermissionGrant[];
+}
+
+/**
+ * The kinds a person can be told of, from their role in each company given, in the order of
+ * `NOTICE_TYPES`. The settings belong to the person and not to a company, so they ask for every
+ * company the person has a role in, each with its own grants, never the grants held in all.
+ */
+export function noticeTypesFor(roles: readonly NoticeRole[]): NoticeType[] {
+  return NOTICE_TYPES.filter((type) =>
+    NOTICE_REACH[type].some((way) =>
+      roles.some(
+        (held) =>
+          (way.role === undefined || way.role === held.roleKey) &&
+          (way.grants ?? []).every(([key, scope]) => hasGrant(held.grants, key, scope)),
+      ),
+    ),
+  );
+}
 
 /**
  * F5: the kinds that also reach a person's phones, each about a project the field app can open;
@@ -180,6 +300,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'project_sla_alert',
   // fu-erase-own: a privacy case.
   'privacy_request',
+  // A person who left.
+  'user',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -229,6 +351,11 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /** The number of the dispatch the notice is about, when the reader may read it (D2). */
+    dispatchNo: z.number().int().nullable(),
+    /** The purchase order it is about and its vendor, each when the reader may read it (U2). */
+    poNo: z.string().nullable(),
+    vendorName: z.string().nullable(),
     /**
      * HP1: for feedback, the screen it is about (a menu item's id, or `general`), what the person
      * wrote and their name, when the reader may read feedback; null otherwise.
@@ -245,12 +372,30 @@ export const NoticeDto = z
     actionType: AgentActionTypeSchema.nullable(),
     companyName: z.string().nullable(),
     /**
-     * AG2 `project_step_late`: the project, its number when the reader reads it, and whether the
-     * alert still stands (null on every other notice), so the centre offers Not needed.
+     * AG2 `project_step_late`: the project, and whether the alert still stands (null on every
+     * other notice), so the centre asks about it. `projectNo` is the number of the project any
+     * notice is about, when the reader may read the project.
      */
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
+    /**
+     * `left_can_sign_in`: the person, their last day where a company of the reader has one on its
+     * staff list, whether they are only somebody whose sign-in was taken off a record that ended
+     * (`takenOff`), and whether they can still sign in now, read as the notice is, so it never says
+     * so once the sign-in is closed. Null on every other notice, for a reader who may not read the
+     * person, and once they are back on the staff list.
+     */
+    left: z
+      .object({
+        userId: IdSchema,
+        name: z.string(),
+        leftOn: CalendarDateSchema.nullable(),
+        takenOff: z.boolean(),
+        canSignIn: z.boolean(),
+      })
+      .strict()
+      .nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -277,8 +422,22 @@ export type NoticeCountDto = z.infer<typeof NoticeCountDto>;
 export const MarkNoticesReadInput = z.object({ ids: z.array(IdSchema).min(1).max(50) }).strict();
 export type MarkNoticesReadInput = z.infer<typeof MarkNoticesReadInput>;
 
-/** `notifications.notice.read_all`: every unread notice of the caller in the request's companies. */
-export const MarkAllNoticesReadInput = z.object({}).strict();
+/** The most notices a panel names as shown: of a longer list the newest, with `more`. */
+export const NOTICES_SHOWN_MAX = 500;
+
+/**
+ * `notifications.notice.read_all`: the unread notices of the caller in the request's companies that
+ * the panel showed (`seenNotices`): those it drew, by id, and with `more`, when it says that older
+ * ones follow, those older than all of them. One that came since stays unread, also when it is dated
+ * before one on the panel, as a notice is by the moment its work began.
+ */
+export const MarkAllNoticesReadInput = z
+  .object({
+    seenNotices: z
+      .object({ ids: z.array(IdSchema).min(1).max(NOTICES_SHOWN_MAX), more: z.boolean() })
+      .strict(),
+  })
+  .strict();
 export type MarkAllNoticesReadInput = z.infer<typeof MarkAllNoticesReadInput>;
 
 export const NoticesReadDto = z.object({ read: Count }).strict();
@@ -419,6 +578,8 @@ export const NOTICE_EVENT_TYPES = [
   'inventory.reservation.expiring',
   // J1: a project kept for a cancelled order.
   'projects.project.order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'projects.project.site_missing',
   // FN1: an order's payments the platform could not plan.
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
@@ -439,8 +600,12 @@ export const NOTICE_EVENT_TYPES = [
   // F5: a visit confirmed, moved or cancelled; a quality check turned down; material dispatched.
   'projects.visit.booked',
   'projects.visit.cancelled',
+  'projects.visit.people_changed',
+  'projects.visit.person_away',
   'projects.qc.rejected',
   'inventory.dispatch.departed',
+  // HR marked a person as left: the Executives are told while the person can still sign in.
+  'hr.employee.left',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -609,6 +774,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       projectId: IdSchema,
     })
     .strict(),
+  // A check-in at a project with no site: whoever runs the project is told, once a project.
+  z
+    .object({
+      event: z.literal('projects.project.site_missing'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
   // J2: a loan turned down: the owner of the order's lead, or of the customer where the order has
   // no lead, is told so another route can be offered, unless they recorded it themselves.
   z
@@ -628,6 +802,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       entityId: EntityIdSchema,
       eventId: IdSchema,
       feedbackId: IdSchema,
+    })
+    .strict(),
+  // A person was marked as left: the company's Executives are told if they can still sign in.
+  z
+    .object({
+      event: z.literal('hr.employee.left'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      employeeId: IdSchema,
     })
     .strict(),
   // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
@@ -699,6 +882,44 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       cancelledBy: IdSchema.nullable(),
     })
     .strict(),
+  // A visit booked or moved whose customer was not told on WhatsApp: whoever changed it last is
+  // told, or the project's people when that person may get no notice, once for each time of the
+  // visit; nobody once the customer was erased. The milestone worker asks for it itself.
+  z
+    .object({
+      event: z.literal('projects.visit.time_not_told'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+      slotId: IdSchema,
+      startsAt: z.iso.datetime(),
+      changedBy: IdSchema.nullable(),
+    })
+    .strict(),
+  // A confirmed visit taken from people, or joined by them with their crew: each of them, once.
+  z
+    .object({
+      event: z.literal('projects.visit.people_changed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      startsAt: z.iso.datetime(),
+      left: z.array(IdSchema).max(100),
+      joined: z.array(IdSchema).max(100),
+    })
+    .strict(),
+  // Leave approved over a visit to come: the project's owner, or its managers.
+  z
+    .object({
+      event: z.literal('projects.visit.person_away'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      awayId: IdSchema,
+    })
+    .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.
   z
     .object({
@@ -740,7 +961,10 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
 ]);
 export type NotifyEventInput = z.infer<typeof NotifyEventInput>;
 
-/** `notifications.due.scan`: one company's due calls, lapsing quotes and late first calls. */
+/**
+ * `notifications.due.scan`: one company's due calls, lapsing quotes, late first calls, waiting chats
+ * and people who left and can still sign in.
+ */
 export const ScanNoticesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScanNoticesInput = z.infer<typeof ScanNoticesInput>;
 

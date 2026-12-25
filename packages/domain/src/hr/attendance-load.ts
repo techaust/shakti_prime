@@ -171,6 +171,7 @@ export async function loadAttendanceDays(
       lat: ev.lat,
       attendanceSiteId: ev.attendanceSiteId,
       projectId: ev.projectId,
+      customerSiteId: ev.customerSiteId,
       distanceM: ev.distanceM,
       review: rv.decision,
     })
@@ -193,6 +194,7 @@ export async function loadAttendanceDays(
       needsReview: r.needsReview,
       withinGeofence: r.withinGeofence,
       noPlace: r.lat === null,
+      noJobSite: r.projectId !== null && r.customerSiteId === null,
       review: (r.review ?? null) as CheckInReviewDecision | null,
       attendanceSiteId: r.attendanceSiteId,
       projectId: r.projectId,

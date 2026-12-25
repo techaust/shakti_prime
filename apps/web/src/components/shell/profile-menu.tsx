@@ -22,6 +22,7 @@ import { signOut } from '../../actions/auth';
 import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
 import { useSayError } from '../../i18n/use-error-words';
+import { forgetKeptWords } from '../screens/kept-words';
 import { connectionDropped } from '../screens/settle';
 import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 import type { CompanyOption } from './menu-triggers';
@@ -159,8 +160,10 @@ export function ProfileItems({
             unstable_rethrow(error);
           } catch (signedOut) {
             // The answer to a sign-out is the way to the sign-in page, which arrives as an error.
-            // The next person at a shared desk starts from the device's own theme.
+            // The next person at a shared desk starts from the device's own theme, with nothing
+            // the last one typed.
             forgetTheme();
+            forgetKeptWords();
             throw signedOut;
           }
           toast.error(sayError(connectionDropped(error) ? 'connection_lost' : 'internal'));

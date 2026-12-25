@@ -50,6 +50,25 @@ export const DOCUMENT_REQUIREMENT_KEYS = [
 export const DocumentRequirementKeySchema = z.enum(DOCUMENT_REQUIREMENT_KEYS);
 export type DocumentRequirementKey = z.infer<typeof DocumentRequirementKeySchema>;
 
+/** Who gives a paper: the customer, the electricity company, or our own team at the site. */
+export type PaperGiver = 'customer' | 'authority' | 'team';
+
+/**
+ * Who gives each paper a step asks for. A customer is asked for the customer's own only
+ * (`documents.request.create`); the others are filed by whoever may file them.
+ */
+export const PAPER_GIVERS: Readonly<Record<DocumentRequirementKey, PaperGiver>> = {
+  electricity_bill: 'customer',
+  identity_proof: 'customer',
+  property_papers: 'customer',
+  site_photos: 'team',
+  sanctioned_load_letter: 'authority',
+  agreement: 'customer',
+  commissioning_report: 'team',
+  net_meter_certificate: 'authority',
+  bank_proof: 'customer',
+};
+
 /** A project's flow (phase4 §5): the standard install flow or PM Surya Ghar. */
 export const DOCUMENT_FLOWS = ['standard', 'surya_ghar'] as const;
 export const DocumentFlowSchema = z.enum(DOCUMENT_FLOWS);
@@ -124,34 +143,61 @@ export const ViewDocumentInput = z
   .strict();
 export type ViewDocumentInput = z.infer<typeof ViewDocumentInput>;
 
-/** What `documents.requirement.set` is asked to do: add a requirement, or change one there is. */
-export const DOCUMENT_REQUIREMENT_MODES = ['add', 'change'] as const;
+/** Where a requirement stands. */
+const RequirementPlace = {
+  entityId: EntityIdSchema,
+  flow: DocumentFlowSchema,
+  stepKey: DocumentStepKeySchema,
+  requirementKey: DocumentRequirementKeySchema,
+};
+
+/** What a requirement asks: its rule, without its place in the step. */
+const RequirementRule = {
+  mandatory: z.boolean(),
+  acceptedKinds: z
+    .array(DocumentKindSchema)
+    .min(1)
+    .max(DOCUMENT_KINDS.length)
+    .refine((kinds) => new Set(kinds).size === kinds.length, {
+      error: 'a kind is listed twice',
+    }),
+  active: z.boolean(),
+};
 
 /**
- * `documents.requirement.set` (an Executive): one requirement of a flow's step in a company,
- * added or changed, as `mode` says, so an Add never writes over a requirement the step already
- * has. A requirement is turned off rather than removed, so the seed never brings back one an
- * Executive took away.
+ * `documents.requirement.set` (an Executive): one requirement of a flow's step in a company, and
+ * one of three things asked of it. A requirement is turned off rather than removed, so the seed
+ * never brings back one an Executive took away.
+ * - `add`: a requirement the step does not have, which goes last. It never writes over one there is.
+ * - `change`: the rule of one there is. `opened` is the rule the person was looking at. Its place
+ *   is not part of it.
+ * - `move`: one place up or down. `opened` is the step's order the person was looking at. No rule is
+ *   part of it, so a move never puts back a rule somebody else changed.
  */
 export const SetDocumentRequirementInput = z
-  .object({
-    entityId: EntityIdSchema,
-    mode: z.enum(DOCUMENT_REQUIREMENT_MODES),
-    flow: DocumentFlowSchema,
-    stepKey: DocumentStepKeySchema,
-    requirementKey: DocumentRequirementKeySchema,
-    mandatory: z.boolean(),
-    acceptedKinds: z
-      .array(DocumentKindSchema)
-      .min(1)
-      .max(DOCUMENT_KINDS.length)
-      .refine((kinds) => new Set(kinds).size === kinds.length, {
-        error: 'a kind is listed twice',
-      }),
-    position: z.number().int().min(1).max(99),
-    active: z.boolean(),
-  })
-  .strict()
+  .discriminatedUnion('mode', [
+    z.object({ mode: z.literal('add'), ...RequirementPlace, ...RequirementRule }).strict(),
+    z
+      .object({
+        mode: z.literal('change'),
+        ...RequirementPlace,
+        opened: z.object(RequirementRule).strict(),
+        ...RequirementRule,
+      })
+      .strict(),
+    z
+      .object({
+        mode: z.literal('move'),
+        ...RequirementPlace,
+        opened: z
+          .array(DocumentRequirementKeySchema)
+          .min(1)
+          .max(DOCUMENT_REQUIREMENT_KEYS.length)
+          .refine((keys) => new Set(keys).size === keys.length, { error: 'each paper once' }),
+        by: z.enum(['up', 'down']),
+      })
+      .strict(),
+  ])
   .refine((v) => (DOCUMENT_STEP_KEYS[v.flow] as readonly string[]).includes(v.stepKey), {
     error: 'the step is not one of the flow',
     path: ['stepKey'],
@@ -335,7 +381,7 @@ export const ListCustomerDocumentsInput = z
   .strict();
 export type ListCustomerDocumentsInput = z.infer<typeof ListCustomerDocumentsInput>;
 
-/** One company's requirements, for Settings › Document requirements. */
+/** One company's requirements, for Settings › Papers to collect. */
 export const ListDocumentRequirementsInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ListDocumentRequirementsInput = z.infer<typeof ListDocumentRequirementsInput>;
 

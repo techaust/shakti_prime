@@ -45,6 +45,10 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readOrderMilestones, readOrderProformas } from '../../src/queries/finance/finance-dto';
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
 import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
+import { executeCommand } from '../../src/command/execute';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1, §13): numbering
 // with no gaps under concurrency, snapshots never recomputed, milestone amounts summing to the
@@ -1104,5 +1108,136 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
     );
     expect(told.map((r) => r.user_id)).toContain(person.id);
     expect(told.map((r) => r.user_id)).not.toContain(other.id);
+  });
+});
+
+describe('what the page showed of payments and terms (AGENTS.md §5)', () => {
+  const step = (key: string, percent: string, dueRule: string) => ({
+    key,
+    label: `Payment ${key}`,
+    percent,
+    amount: null,
+    dueRule,
+    dueDays: null,
+    loanGate: 'none',
+  });
+  const halves = [
+    step('first', '50.00', 'on_confirmation'),
+    step('rest', '50.00', 'before_dispatch'),
+  ];
+  const most = [
+    step('first', '90.00', 'on_confirmation'),
+    step('rest', '10.00', 'before_dispatch'),
+  ];
+  const whole = [step('all', '100.00', 'on_confirmation')];
+  const termsOf = (segment: string) => async (ctx: Parameters<typeof listPaymentTerms>[0]) => {
+    const { templates } = await listPaymentTerms(ctx, { entityId: E });
+    return { steps: templates.find((t) => t.segment === segment)?.steps ?? null };
+  };
+  type Terms = Awaited<ReturnType<ReturnType<typeof termsOf>>>;
+
+  it('a payment part paid meanwhile is not waived as the whole of it', async () => {
+    const orderId = await order();
+    const { milestones } = await run<PlannedMilestonesDto>(accounts, planMilestonesByHand, {
+      entityId: E,
+      orderId,
+    });
+    const milestoneId = milestones.find((m) => m.key === 'balance')?.id ?? '';
+    const page = async () => {
+      const shown = await asPrincipal(exec, (ctx) =>
+        readOrderPayments(ctx, { entityId: E, orderId }),
+      );
+      const m = shown.milestones.find((x) => x.id === milestoneId);
+      if (m === undefined) throw new Error('no milestone');
+      return { state: m.state, amount: m.amount, paidAmount: m.paidAmount };
+    };
+    const seen = await page();
+    // As the match of a payment writes it, which leaves \`updated_by\` as it was.
+    await asMigrator(
+      (m) => m`update payment_milestones set state = 'part_paid', paid_amount = 30000
+                where id = ${milestoneId}`,
+    );
+    const press = (shown: typeof seen) =>
+      executeCommand(exec, {}, waiveMilestone, {
+        entityId: E,
+        milestoneId,
+        reason: 'Settled in person',
+        seen: shown,
+      });
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['state', 'paidAmount'],
+      now: { state: 'part_paid', amount: seen.amount, paidAmount: '30000.00' },
+      by: null,
+      at: null,
+    });
+    expect(await page()).toEqual(told.now);
+    expect(await press(told.now as typeof seen)).toMatchObject({ state: 'waived' });
+  });
+
+  it('a payment being waived by a colleague is waited for, and then told', async () => {
+    const orderId = await order();
+    const { milestones } = await run<PlannedMilestonesDto>(accounts, planMilestonesByHand, {
+      entityId: E,
+      orderId,
+    });
+    const m = milestones.find((x) => x.key === 'balance');
+    if (m === undefined) throw new Error('no milestone');
+    const input = { entityId: E, milestoneId: m.id, reason: 'Settled in person' };
+    const met = await meets(await heldCommand(exec, waiveMilestone, input), () =>
+      executeCommand(exec, {}, waiveMilestone, {
+        ...input,
+        seen: { state: m.state, amount: m.amount, paidAmount: m.paidAmount },
+      }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+
+  it('terms published meanwhile are not replaced unread, the first ones included', async () => {
+    onTestFinished(removeTerms);
+    const other = await createTestPrincipal('executive');
+    const terms = { entityId: E, segment: 'farmer_pumps' as const };
+    const publish = (steps: unknown) => ({
+      by: other,
+      command: publishPaymentTerms,
+      input: { ...terms, steps },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: termsOf('farmer_pumps'),
+      first: publish(halves),
+      second: publish(most),
+      press: (shown: Terms) =>
+        executeCommand(exec, {}, publishPaymentTerms, {
+          ...terms,
+          steps: whole as never,
+          seen: shown,
+        }),
+      record: () =>
+        asMigrator((m) => m`select * from payment_milestone_templates where entity_id = ${E}`),
+    });
+    expect(seen.steps).toBeNull();
+    expect(told).toMatchObject({ changed: ['steps'], by: { kind: 'person' } });
+    expect(answer.version).toBe(3);
+  });
+
+  it('payments are not planned from terms published since the page was read', async () => {
+    onTestFinished(removeTerms);
+    const other = await createTestPrincipal('executive');
+    const orderId = await order();
+    const seen = await readBefore(exec, termsOf('dealer_wholesale'), {
+      by: other,
+      command: publishPaymentTerms,
+      input: { entityId: E, segment: 'dealer_wholesale', steps: most },
+    });
+    const press = (shown: Terms) =>
+      executeCommand(accounts, {}, planMilestonesByHand, { entityId: E, orderId, seen: shown });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({ changed: ['steps'], by: null });
+    expect(await asPrincipal(accounts, (ctx) => readOrderMilestones(ctx, E, orderId))).toEqual([]);
+    expect((await press(told.now as Terms)).milestones.map((m) => m.percent)).toEqual([
+      '90.00',
+      '10.00',
+    ]);
   });
 });

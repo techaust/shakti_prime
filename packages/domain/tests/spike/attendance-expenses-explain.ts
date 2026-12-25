@@ -5,7 +5,9 @@
 // claims, 80,000 lines, 40,000 check-ins and files), then prints `EXPLAIN (ANALYZE, BUFFERS)`
 // under the policies of: one person's My expenses (`getMyExpenses`' claims and lines), their
 // expense_claims, attendance_sites and attendance_events sync collections (membership and a full
-// page), the names of 20 colleagues, their own check-ins newest first, HR reading one person's check-ins, and the selfies' sweep
+// page), the names of 20 colleagues, their own check-ins newest first, HR reading one person's check-ins, a
+// person's open check-in at a project they were at 20 times and the insert of the check-out it
+// allows them off the job, with the policy's own reads, and the selfies' sweep
 // (`app.attendance_selfies_due()`) as the worker, for selfies over 90 days old. Removes what it
 // made at the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import { SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
@@ -103,6 +105,17 @@ async function seed(hr: string): Promise<string> {
                f.id, e.user_id, f.created_at
           from files f join employees e on f.key like 'efx/' || e.id || '/%'
          where f.key like 'efx/%'`;
+      // Each person's check-ins at one project: in and out in turn, the newest an in. They are
+      // append-only, so the trigger is set aside for the rows made here.
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        update attendance_events ev
+           set project_id = p.id, customer_site_id = p.site_id,
+               type = case when n.k % 2 = 1 then 'site_in' else 'site_out' end
+          from (select id, row_number() over (partition by employee_id order by occurred_at desc) as k
+                  from attendance_events) n,
+               (select id, site_id from projects where entity_id = 1 order by id limit 1) p
+         where ev.id = n.id and ev.employee_id in (select id from employees where name like ${`${NAME}%`})`;
       const [one] = await tx<{ id: string }[]>`
         select user_id as id from employees where name = ${`${NAME}1000`}`;
       if (one === undefined) throw new Error('no plan person');
@@ -184,6 +197,35 @@ async function main(): Promise<void> {
     sql`select ev.* from attendance_events ev
          where ev.employee_id = (select e.id from employees e where e.user_id = ${personId})
          order by ev.occurred_at desc, ev.id desc limit 50`,
+  );
+  const [job] = await asMigrator(
+    (m) => m<{ id: string; site_id: string | null; employee_id: string; selfie: string }[]>`
+      select p.id, p.site_id, e.id as employee_id, app.uuid_v7() as selfie
+        from employees e, (select id, site_id from projects where entity_id = 1 order by id limit 1) p
+       where e.user_id = ${personId}`,
+  );
+  if (job === undefined) throw new Error('no project in company 1: seed the journeys first');
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                status, created_by)
+      values (${job.selfie}, 1, 'attendance_selfie', 'efx', ${`efx/${job.selfie}`}, 'selfie.jpg',
+              'image/jpeg', 1, ${'a'.repeat(64)}, 'ready', ${personId})`,
+  );
+  await explain(
+    'a check-out off the job: the person’s open check-in there',
+    person,
+    sql`select * from app.attendance_open_visit(1::smallint, ${job.id}::uuid, now())`,
+  );
+  await explain(
+    'a check-out off the job: the insert, with every read of its policy',
+    person,
+    sql`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng,
+                                       accuracy_m, distance_m, within_geofence, needs_review,
+                                       project_id, customer_site_id, selfie_file_id, created_by)
+        values (app.uuid_v7(), 1, ${job.employee_id}, 'site_out', now(), 26.5, 75.5, 10, null, false,
+                true, ${job.id}, ${job.site_id}, ${job.selfie}, ${personId})`,
   );
   await explain(
     'the selfies’ sweep: those stored more than 90 days ago',

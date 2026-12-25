@@ -18,7 +18,7 @@ export function HelpBlocks({
   onNavigate?: () => void;
 }) {
   return (
-    <div className="text-text flex flex-col gap-3 text-sm leading-6">
+    <div className="text-text flex flex-col gap-3 text-body leading-6">
       {blocks.map((block, i) => (
         <Block key={i} block={block} onNavigate={onNavigate} />
       ))}
@@ -32,7 +32,7 @@ function Block({ block, onNavigate }: { block: HelpBlock; onNavigate: (() => voi
       return block.level === 3 ? (
         <h4 className="font-medium">{runs(block.content, onNavigate)}</h4>
       ) : (
-        <h3 className="pt-1 text-base font-semibold">{runs(block.content, onNavigate)}</h3>
+        <h3 className="pt-1 text-h3">{runs(block.content, onNavigate)}</h3>
       );
     case 'paragraph':
       return <p>{runs(block.content, onNavigate)}</p>;

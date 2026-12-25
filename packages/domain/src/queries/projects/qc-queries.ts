@@ -9,7 +9,7 @@ import {
   type ChecklistDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
@@ -95,7 +95,7 @@ export async function getProjectQc(ctx: QcReadContext, rawInput: unknown): Promi
 /**
  * Settings › Checklists: for each segment, the steps of the company's current flow template (else
  * the default steps) and any step a checklist was published for, each with its current checklist
- * and how many versions it had.
+ * and the number of its newest version, an empty one too.
  */
 export async function listChecklists(
   ctx: QcReadContext,
@@ -106,11 +106,10 @@ export async function listChecklists(
   requireCompany(ctx, input.entityId);
   const t = schema.projectFlowTemplates;
   const c = schema.checklists;
-  const counts = await ctx.tx
-    .select({ segment: c.segment, stepKey: c.stepKey, versions: count() })
+  const published = await ctx.tx
+    .selectDistinct({ segment: c.segment, stepKey: c.stepKey })
     .from(c)
-    .where(eq(c.entityId, input.entityId))
-    .groupBy(c.segment, c.stepKey);
+    .where(eq(c.entityId, input.entityId));
   const segments = await Promise.all(
     ProjectSegmentSchema.options.map(async (segment) => {
       const [template] = await ctx.tx
@@ -123,7 +122,7 @@ export async function listChecklists(
         template === undefined
           ? WORKSHOP_DEFAULTS.projects.standardSteps.map((key) => ({ key, title: null }))
           : ProjectStepsSchema.parse(template.steps).map((s) => ({ key: s.key, title: s.title }));
-      const extra = counts
+      const extra = published
         .filter((n) => n.segment === segment && !planned.some((s) => s.key === n.stepKey))
         .map((n) => ({ key: n.stepKey, title: null }));
       const steps = await Promise.all(
@@ -138,8 +137,8 @@ export async function listChecklists(
             key: step.key,
             title: step.title,
             current: current !== null && current.items.length > 0 ? current : null,
-            versions:
-              counts.find((n) => n.segment === segment && n.stepKey === step.key)?.versions ?? 0,
+            // Of the same read, since a form sends it back as the version it was opened on.
+            versions: current?.version ?? 0,
           };
         }),
       );

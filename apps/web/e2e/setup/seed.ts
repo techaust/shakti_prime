@@ -1,7 +1,12 @@
 // Prepares the database for the journeys, on the host: migrates and seeds, then makes the people
 // of `e2e/support/users.ts` idempotently and writes what the specs need to `e2e/.auth/users.json`.
 // Run by `pnpm --filter web e2e:seed` (and so by `e2e` and `e2e:snap`) before the Playwright runner.
-import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  PlaybookWordsAsRead,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import {
   asMigrator,
@@ -56,6 +61,8 @@ import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
+import { ensureFullLeads } from './full-leads';
+import { ensureUnownedLeads } from './unowned-leads';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
 import { ensureTeamDayJourney, LONG_AGO } from './team-day';
@@ -65,6 +72,7 @@ import { ensureIncentiveJourneys } from './incentives';
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
+import { ensureDealerCreditJourneys } from './dealer-credit';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
@@ -95,6 +103,8 @@ import { ensurePrivacyJourneys } from './privacy';
 import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
+import { ensurePersonLeavesJourney } from './person-leaves';
+import { ensureHomeWorkJourney } from './home-work';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -153,8 +163,10 @@ import {
   E2E_PASSWORD,
   emailFor,
   HOME_JOURNEY,
+  HOME_WORK_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
+  PERSON_LEAVES_JOURNEY,
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
@@ -175,6 +187,7 @@ import {
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  DOCUMENT_COLLECTION_JOURNEY,
   PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
@@ -515,6 +528,7 @@ async function ensureReferralPartner(executiveId: string): Promise<void> {
   });
   await executeCommand(executive, {}, setReferralPartner, {
     accountId: lead.account.id,
+    opened: null,
     code: REFERRAL_PARTNER.code,
     isActive: true,
   });
@@ -791,6 +805,7 @@ async function ensureSnapshotPlaybook(executiveId: string): Promise<void> {
   await executeCommand(executive, { entityIds: [company] }, approvePlaybookDirective, {
     entityId: company,
     directiveId: first.id,
+    seen: PlaybookWordsAsRead.parse(first),
   });
   const second = await draft(SNAPSHOT_PLAYBOOK.draft);
   await check(second.id, JSON.stringify({ label: 'overlap', reason: SNAPSHOT_PLAYBOOK.reason }));
@@ -923,9 +938,22 @@ await ensureTeamLeadAcross({
   callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
 });
 
+progress('the people whose sign-in the night closed');
+const closedAtNight = {} as Record<ProjectName, string>;
+for (const project of PROJECTS) {
+  closedAtNight[project] = await ensureUser(
+    emailFor(`closed-at-night-${project}`),
+    PERSON_LEAVES_JOURNEY.closed[project],
+    // Not the role whose holders a picture counts (roles.spec.ts).
+    'accounts',
+    [PERSON_LEAVES_JOURNEY.company.entityId, PERSON_LEAVES_JOURNEY.other.entityId],
+  );
+}
+await ensurePersonLeavesJourney(closedAtNight, ids.executive ?? '');
+
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
-// (the Move all leads journey moves them away), so the Team members list always has one to move.
+// (the Move all leads journey moves them away), so People always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
 for (const project of PROJECTS) {
@@ -1000,6 +1028,12 @@ await ensureLead(
   secondCompanyLead,
   secondCompanyPhone,
 );
+
+progress('a full page of leads');
+await ensureFullLeads(ids.fullListCaller ?? '');
+
+progress('the leads nobody has');
+await ensureUnownedLeads(ids.executive ?? '');
 
 progress('the tele-caller’s calls today');
 // Two calls the tele-caller logged today on her lead: the home page's progress counts them
@@ -1078,7 +1112,8 @@ progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
-const orders = await ensureOrderJourneys(ids.executive ?? '');
+const orders = await ensureOrderJourneys(ids.executive ?? '', ids.storeManager ?? '');
+await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');
@@ -1172,7 +1207,15 @@ progress('the WhatsApp document journeys');
 await ensureDocumentCollectionJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+  engineer: await ensureUser(
+    emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key),
+    DOCUMENT_COLLECTION_JOURNEY.engineer.name,
+    'field_engineer',
+    [1],
+  ),
 });
+// The engineer signs in to see the papers of their own projects, and no others.
+await setPassword(emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
 
 // J1 projects
 progress('the project journeys');
@@ -1311,7 +1354,7 @@ const voiceCommands = await ensureVoiceCommandJourneys({
   executive: ids.executive ?? '',
   gm: ids.gm ?? '',
 });
-// F1: the phones of Team members › Phones, one owner per project in company 1.
+// F1: the phones of People, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;
 for (const project of PROJECTS) {
@@ -1448,7 +1491,7 @@ for (const [n, entityId] of [1, 2, 3].entries()) {
 await asMigrator(
   (m) => m`delete from agent_configs
             where (agent is null or agent = 'agent:copilot')
-              and ((entity_id is null and not enabled)
+              and (((entity_id is null or agent is null) and not enabled)
                 or (action_type is not null and entity_id in (1, 2, 3)))`,
 );
 // Earlier runs' open suggestions are taken away, so every inbox starts from this run's.
@@ -1461,7 +1504,8 @@ const inThreeDays = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOSt
 const caller = { id: ids.teleCaller ?? '', entity: 1 };
 const callerLead = await leadId(caller.id, caller.entity, 'Kavita Saini');
 for (const project of PROJECTS) {
-  for (const title of [INBOX_SUGGESTIONS[project].approve, INBOX_SUGGESTIONS[project].edit]) {
+  const { approve, edit, leave } = INBOX_SUGGESTIONS[project];
+  for (const title of [approve, edit, leave]) {
     await suggestFollowUp({
       entityId: caller.entity,
       opportunityId: callerLead,
@@ -1564,6 +1608,23 @@ const homeAt = await ensureHomeJourney({
     HOME_JOURNEY.entityId,
   ]),
   third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
+const { engineers } = HOME_WORK_JOURNEY.projects;
+await ensureHomeWorkJourney(homeAt, {
+  store: ids.homeStore ?? '',
+  stores: ids.homeStores ?? '',
+  projects: ids.homeProjects ?? '',
+  engineer: ids.homeEngineer ?? '',
+  accounts: ids.homeAccounts ?? '',
+  hr: ids.homeHr ?? '',
+  executive: ids.homeExecutive ?? '',
+  second: await ensureUser(emailFor('home-engineer-2'), engineers.second, 'field_engineer', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-engineer-3'), engineers.third, 'field_engineer', [
     HOME_JOURNEY.entityId,
   ]),
 });

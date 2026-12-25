@@ -481,6 +481,9 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // The platform's writing of approved leave on the visit schedule; no person's role holds it
   // (SECURITY §3.3).
   'projects.unavailability.process': {},
+  // The platform's closing of the sign-in of a person who left; no person's role holds it
+  // (SECURITY §3.3).
+  'hr.signins.close': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

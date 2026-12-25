@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -16,8 +17,18 @@ import { solidPng } from './support/png';
 // (`e2e/setup/expenses.ts`): she starts a claim, is told of everything it lacks before it can be
 // sent, adds the receipt and sends it, then opens it to read it; a claim saved twice keeps the last
 // change, under an address of its own; leaving a claim with something unsaved asks first, with no
-// signal too; and one left while it is being saved is in the list. Each run's amount is its own,
-// so the claim is found by its total on a database earlier runs used.
+// signal too; one left while it is being saved is in the list; and one changed elsewhere while it was
+// open is shown before anything is saved over it. Each run's amount is its own, so the claim is
+// found by its total on a database earlier runs used.
+
+/**
+ * An amount no other project of the run has, nor any run of the last eight hours: drawn from 800,
+ * two projects had the same one about once in 270 runs, and the list then holds two such claims.
+ */
+function ownRupees(): number {
+  const project = { 'desktop-light': 0, 'desktop-dark': 1, phone: 2 }[projectName()];
+  return 10_000 + (Math.floor(Date.now() / 1000) % 29_000) * 3 + project;
+}
 
 const CLAIMS = 'Your claims, newest first';
 
@@ -27,7 +38,7 @@ test.describe('your claims', () => {
   test('an office person sends a claim for approval once every spend has its receipt', async ({
     page,
   }) => {
-    const rupees = 100 + Math.floor(Math.random() * 800);
+    const rupees = ownRupees();
     const amount = `${String(rupees)}.50`;
     // The address of before leads here.
     await page.goto('/expenses');
@@ -53,6 +64,11 @@ test.describe('your claims', () => {
 
     await page.getByText('Fuel', { exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Fuel' })).toBeChecked();
+    // A comma typed for the point is asked for again, never read as a hundred times the amount.
+    await page.getByLabel('Amount in rupees').fill('640,50');
+    await send.click();
+    await expect(page.getByText('Write 640.50, with a point.')).toBeVisible();
+    await expect(page.getByLabel('Amount in rupees')).toHaveValue('640,50');
     await page.getByLabel('Amount in rupees').fill(amount);
     await page.getByLabel('What did you buy or pay for?').fill('Diesel for the office generator');
     await send.click();
@@ -71,7 +87,7 @@ test.describe('your claims', () => {
     await expect(page.getByText('Claim sent for approval.')).toBeVisible();
     await expect(page).toHaveURL(/\/my-work\/claims$/);
 
-    const row = rowOf(dataGrid(page, CLAIMS), `₹${amount}`);
+    const row = rowOf(dataGrid(page, CLAIMS), `₹${rupees.toLocaleString('en-IN')}.50`);
     await expect(row).toContainText('Your manager has it since');
     await expectNoAxeViolations(page);
 
@@ -89,7 +105,7 @@ test.describe('your claims', () => {
   test('a claim saved twice keeps the last change, and opens again from its address', async ({
     page,
   }) => {
-    const rupees = 1000 + Math.floor(Math.random() * 8000);
+    const rupees = ownRupees();
     await page.goto('/my-work/claims/new');
     await (
       await hydrated(page.getByLabel('What did you buy or pay for?'))
@@ -108,6 +124,54 @@ test.describe('your claims', () => {
     await page.getByRole('link', { name: 'Your claims' }).click();
     const row = rowOf(dataGrid(page, CLAIMS), `₹${rupees.toLocaleString('en-IN')}.00`);
     await expect(row).toContainText('Not sent yet');
+  });
+
+  test('a claim changed elsewhere while it was open is shown, and never saved over unread', async ({
+    page,
+    context,
+  }) => {
+    const what = 'What did you buy or pay for?';
+    const save = 'Save for later';
+    await page.goto('/my-work/claims/new');
+    await (await hydrated(page.getByLabel(what))).fill('Paper for the office printer');
+    await page.getByLabel('Amount in rupees').fill('90');
+    await page.getByRole('button', { name: save }).click();
+    await expect(page).toHaveURL(/\/my-work\/claims\/[0-9a-f-]{36}$/);
+
+    // The same person on another page, as their phone would.
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await (await hydrated(other.getByRole('button', { name: 'Add a spend' }))).click();
+    await other.getByLabel(what).last().fill('Toll to Chomu');
+    await other.getByLabel('Amount in rupees').last().fill('45');
+    await other.getByRole('button', { name: save }).click();
+    await expect(other.getByText('Claim saved. You can finish it later.')).toBeVisible();
+    await other.close();
+
+    await page.getByLabel('Amount in rupees').fill('120');
+    await page.getByRole('button', { name: save }).click();
+    const notice = page.getByRole('group', {
+      name: 'This changed while it was open on your screen',
+    });
+    await expect(notice).toBeFocused();
+    await expect(notice).toContainText('Toll to Chomu');
+    await expect(page.getByLabel('Amount in rupees')).toHaveValue('120');
+    await expectNoAxeViolations(page);
+
+    await notice.getByRole('button', { name: 'Use what is there now' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByLabel(what).last()).toHaveValue('Toll to Chomu');
+    await expect(page.getByLabel('Amount in rupees').first()).toHaveValue(/^90/);
+    await page.getByLabel('Amount in rupees').first().fill('95');
+    // The words of the first save may still stand, so the mark of what is unsaved tells this one.
+    const unsaved = page.getByText('1 change not saved').filter({ visible: true });
+    await expect(unsaved).toBeVisible();
+    await page.getByRole('button', { name: save }).click();
+    await expect(unsaved).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByLabel(what)).toHaveCount(2);
+    await expect(page.getByText('₹140.00')).toBeVisible();
   });
 
   test('leaving a claim with something unsaved asks first', async ({ page }) => {
@@ -202,7 +266,8 @@ test.describe('your claims', () => {
   test('left while it is being saved, the claim is saved and the person goes on', async ({
     page,
   }) => {
-    const rupees = 10_000 + Math.floor(Math.random() * 80_000);
+    // Paise of its own, since the claim saved twice above may take its sum in the same second.
+    const rupees = ownRupees();
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -214,7 +279,7 @@ test.describe('your claims', () => {
     });
     const spent = page.getByLabel('What did you buy or pay for?');
     await (await hydrated(spent)).fill('Paper for the office printer');
-    await page.getByLabel('Amount in rupees').fill(String(rupees));
+    await page.getByLabel('Amount in rupees').fill(`${String(rupees)}.25`);
     await page.getByRole('button', { name: 'Save for later' }).click();
     await page.getByRole('link', { name: 'Your claims' }).click();
     await page
@@ -226,7 +291,7 @@ test.describe('your claims', () => {
     await expect(page.getByRole('heading', { name: 'My work', level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/my-work\/claims$/);
     await expect(
-      rowOf(dataGrid(page, CLAIMS), `₹${rupees.toLocaleString('en-IN')}.00`),
+      rowOf(dataGrid(page, CLAIMS), `₹${rupees.toLocaleString('en-IN')}.25`),
     ).toContainText('Not sent yet');
   });
 

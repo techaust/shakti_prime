@@ -33,7 +33,23 @@ export interface UnsavedPart {
 /** The parts with unsaved changes now; `useLeaveGuard` adds and takes off its own. */
 export const unsavedParts = new Set<UnsavedPart>();
 
-/** Runs `go`, which leaves the page, once nothing unsaved is lost by it or the person agrees. */
+/** What a page holds back for a moment, or has sent without an answer yet (`held-action.ts`). */
+export interface HeldPresses {
+  /**
+   * Sends what is held and runs `leave` once every answer has come and said yes; otherwise the
+   * page asks the person, and `leave` runs when they go all the same.
+   */
+  sendFirst: (leave: () => void) => void;
+}
+
+/** The parts of the page with a press that waits or is on its way. */
+export const heldPresses = new Set<HeldPresses>();
+
+/**
+ * Runs `go`, which leaves the page, once nothing unsaved is lost by it or the person agrees, and
+ * once what the page holds back has been sent and answered: after a sign-out or in another
+ * company the same press would be refused.
+ */
 export function askBeforeLeaving(go: (stayed: () => void) => void): void {
   const mark = (givenUp: boolean) => {
     for (const part of unsavedParts) part.givenUp = givenUp;
@@ -46,8 +62,17 @@ export function askBeforeLeaving(go: (stayed: () => void) => void): void {
   };
   // One question for the page, however many of its parts hold changes.
   const asker = [...unsavedParts].find((part) => !part.givenUp);
-  if (asker) asker.ask(leave);
-  else leave();
+  const sendThenLeave = () => {
+    const first = [...heldPresses].reduceRight<() => void>(
+      (next, held) => () => {
+        held.sendFirst(next);
+      },
+      leave,
+    );
+    first();
+  };
+  if (asker) asker.ask(sendThenLeave);
+  else sendThenLeave();
 }
 
 /** Whether the person has said to leave what is unsaved and the page is about to go. */

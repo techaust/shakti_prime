@@ -1,59 +1,31 @@
-'use client';
-
 import type { ScheduleConflictDto } from '@shakti/contracts';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
+import { useConflictWords, type Names } from './use-conflict-words';
 
-/** One key for each sentence shown: a person's leave that meets two visits of a crew is said once. */
-const keyOf = (c: ScheduleConflictDto) =>
-  [c.kind, c.personId, c.slotId ?? c.unavailabilityKind, c.neededMin, c.gapMin].join(':');
-
-/**
- * The conflicts of a visit, or of the people joining a crew with its visits to come (`of`), each
- * named once in a sentence: who, and what it clashes with, as `findScheduleConflicts()` found them
- * (question 6 (a)).
- */
+/** The clashes of a time, or of the people who join a crew, each in a sentence. */
 export function ConflictList({
   conflicts,
-  nameOf,
+  before,
+  names,
   of = 'visit',
 }: {
   conflicts: readonly ScheduleConflictDto[];
-  /** A person's name by id. */
-  nameOf: (personId: string) => string;
+  /** Those shown before the save was refused: any other is said to be new. */
+  before?: readonly ScheduleConflictDto[] | undefined;
+  names: Names;
   of?: 'visit' | 'crew';
 }) {
-  const t = useTranslations('schedule.conflicts');
+  const t = useTranslations(of === 'crew' ? 'schedule.crews.clashes' : 'schedule.conflicts');
+  const said = useConflictWords(names, of)(conflicts, before);
   if (conflicts.length === 0) return null;
-  const crew = of === 'crew';
-  const named = new Map(conflicts.map((c) => [keyOf(c), c]));
-  const sentence = (c: ScheduleConflictDto): string => {
-    const person = nameOf(c.personId);
-    if (c.kind === 'double_booking') {
-      // The server names another visit's project for the request's companies only.
-      const { projectNo } = c;
-      return projectNo === null
-        ? t(crew ? 'crew.doubleBooking' : 'doubleBooking', { person })
-        : t(crew ? 'crew.doubleBookingProject' : 'doubleBookingProject', { person, projectNo });
-    }
-    if (c.kind === 'unavailable') {
-      return c.unavailabilityKind === null
-        ? t(crew ? 'crew.awayNoKind' : 'awayNoKind', { person })
-        : t(crew ? 'crew.away' : 'away', { person, kind: t(`kinds.${c.unavailabilityKind}`) });
-    }
-    return t(crew ? 'crew.travel' : 'travel', {
-      person,
-      needed: c.neededMin ?? 0,
-      gap: c.gapMin ?? 0,
-    });
-  };
+  // Nobody is booked twice: it is only that somebody left, or cannot sign in yet.
+  const going = conflicts.every(({ kind }) => kind === 'cannot_go' || kind === 'no_sign_in');
   return (
-    <div role="alert" className="border-warning bg-warning-soft rounded-md border p-3 text-sm">
-      <p className="font-medium">{t(crew ? 'crew.heading' : 'heading', { count: named.size })}</p>
-      <ul className="mt-1 list-disc pl-5">
-        {[...named].map(([key, c]) => (
-          <li key={key}>{sentence(c)}</li>
-        ))}
-      </ul>
-    </div>
+    <NoticeBand
+      tone="failed"
+      title={going ? t('notGoing') : t('title', { count: said.length })}
+      detail={said.join(' ')}
+    />
   );
 }

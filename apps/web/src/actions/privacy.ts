@@ -2,6 +2,7 @@
 
 import {
   AnswerPrivacyRequestInput,
+  ChoosePrivacyCopyChatInput,
   ChoosePrivacyItemInput,
   ErasePrivacyRequestInput,
   FindPrivacySubjectsInput,
@@ -10,6 +11,7 @@ import {
   GetPrivacyRequestInput,
   ListPrivacyIncidentsInput,
   ListPrivacyItemsInput,
+  PrivacyLeftOutInput,
   ListPrivacyRequestsInput,
   LogPrivacyRequestInput,
   NotePrivacyIncidentInput,
@@ -24,8 +26,10 @@ import {
   type PrivacyIncidentChangedDto,
   type PrivacyIncidentDto,
   type PrivacyIncidentPageDto,
+  type PrivacyCopyChatChosenDto,
   type PrivacyItemChosenDto,
   type PrivacyItemsDto,
+  type PrivacyLeftOutDto,
   type PrivacyRequestChangedDto,
   type PrivacyRequestDto,
   type PrivacyRequestPageDto,
@@ -33,6 +37,7 @@ import {
 } from '@shakti/contracts';
 import {
   answerPrivacyRequest as answerCommand,
+  choosePrivacyCopyChat as chooseCopyChatCommand,
   choosePrivacyItem as chooseCommand,
   closePrivacyIncident as closeIncidentCommand,
   erasePrivacyRequest as eraseCommand,
@@ -45,6 +50,7 @@ import {
   getPrivacyRequest as getRequestQuery,
   listPrivacyIncidents as listIncidentsQuery,
   listPrivacyItems as listItemsQuery,
+  listPrivacyLeftOut as listLeftOutQuery,
   listPrivacyRequests as listRequestsQuery,
   logPrivacyRequest as logCommand,
   notePrivacyIncident as noteIncidentCommand,
@@ -191,6 +197,20 @@ export async function choosePrivacyItem(
   });
 }
 
+/** Whether a chat with no customer is the person's, for the copy of an access case. */
+export async function choosePrivacyCopyChat(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PrivacyCopyChatChosenDto>> {
+  return companyCommand(
+    'choosePrivacyCopyChat',
+    ChoosePrivacyCopyChatInput,
+    chooseCopyChatCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
 /** Record a privacy incident as it was found. */
 export async function recordPrivacyIncident(
   rawInput: unknown,
@@ -308,6 +328,23 @@ export async function listPrivacyItems(rawInput: unknown): Promise<ActionResult<
       { entityIds: principal.entityIds, requestId },
       (context) => listItemsQuery(context, input),
       { name: 'listPrivacyItems' },
+    );
+  });
+}
+
+/** The chats an access case's copy leaves out until somebody says whose they are. */
+export async function listPrivacyLeftOut(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyLeftOutDto>> {
+  return toResult('listPrivacyLeftOut', async () => {
+    const principal = await signedIn();
+    const input = parseInput(PrivacyLeftOutInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listLeftOutQuery(context, input),
+      { name: 'listPrivacyLeftOut' },
     );
   });
 }

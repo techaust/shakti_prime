@@ -785,7 +785,9 @@ describe('a person’s own notices', () => {
     expect(
       await run<{ read: number }>(callerB, markNoticesRead, { ids: [notice?.id ?? newId()] }),
     ).toEqual({ read: 1 });
-    await run(callerB, markAllNoticesRead, {});
+    await run(callerB, markAllNoticesRead, {
+      seenNotices: { ids: page.items.map((n) => n.id), more: true },
+    });
     expect(await asPrincipal(callerB, (context) => countNotices(context))).toEqual({ unread: 0 });
     // A page further on starts after the last one.
     if (page.nextCursor !== null) {
@@ -796,11 +798,71 @@ describe('a person’s own notices', () => {
     }
   });
 
+  it('leaves unread what came after the panel was opened (AGENTS.md §5)', async () => {
+    const tell = async () => {
+      const lead = await newLead(callerA);
+      await run(teamLead, assignOpportunity, {
+        entityId: 1,
+        opportunityId: lead.id,
+        ownerId: callerB.id,
+      });
+      await notify({
+        event: 'crm.opportunity.assigned',
+        entityId: 1,
+        eventId: newId(),
+        opportunityId: lead.id,
+        ownerId: callerB.id,
+        assignedById: teamLead.id,
+      });
+      return lead.id;
+    };
+    const already = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
+    await run(callerB, markAllNoticesRead, {
+      seenNotices: { ids: already.items.map((n) => n.id), more: true },
+    });
+    const [older, newer] = [await tell(), await tell()];
+    const panel = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
+    expect(panel.items.slice(0, 2).map((n) => n.subjectId)).toEqual([newer, older]);
+    const since = await tell();
+    const press = (ids: string[], more = false, who = callerB) =>
+      run<{ read: number }>(who, markAllNoticesRead, { seenNotices: { ids, more } });
+    const shown = panel.items.slice(0, 2).map((n) => n.id);
+    // Another person's notice, or one that is not there, marks nothing.
+    expect(await press(shown, true, callerA)).toEqual({ read: 0 });
+    expect(await press([newId()], true)).toEqual({ read: 0 });
+    // One whose work began before the newest shown, and was done after the panel was read.
+    const late = await tell();
+    const date = (subject: string, before: string) =>
+      asMigrator(
+        (m) => m`update notifications n
+                    set created_at = (select x.created_at - interval '1 millisecond'
+                                        from notifications x where x.id = ${before})
+                  where n.user_id = ${callerB.id} and n.subject_id = ${subject}`,
+      );
+    await date(late, shown[0] ?? '');
+    expect(await press(shown)).toEqual({ read: 2 });
+    const unread = async () => {
+      const page = await asPrincipal(callerB, (context) => listNotices(context, { limit: 9 }));
+      return page.items.filter((n) => n.readAt === null).map((n) => n.subjectId);
+    };
+    expect(await unread()).toEqual([since, late]);
+
+    // Of a panel that says more follow, those older than all it drew are marked too.
+    const [first, second] = [await tell(), await tell()];
+    const next = await asPrincipal(callerB, (context) => listNotices(context, { limit: 2 }));
+    expect(next.items.map((n) => n.subjectId)).toEqual([second, first]);
+    const between = await tell();
+    await date(between, next.items[0]?.id ?? '');
+    const drawn = next.items.map((n) => n.id);
+    expect(await press(drawn, next.nextCursor !== null)).toEqual({ read: 4 });
+    expect(await unread()).toEqual([between]);
+  });
+
   it('keeps the people-only commands from agents, and the person’s commands from a company outside', async () => {
     const agent = principalFor('agent:copilot', [1], { id: callerA.id });
     for (const [command, input] of [
       [markNoticesRead, { ids: [newId()] }],
-      [markAllNoticesRead, {}],
+      [markAllNoticesRead, { seenNotices: { ids: [newId()], more: false } }],
       [setNotificationSettings, { types: [], quietFrom: null, quietTo: null }],
       [
         subscribePush,

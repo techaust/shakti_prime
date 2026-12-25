@@ -74,9 +74,10 @@ export const opportunities = pgTable(
     qualifiedAt: timestamp('qualified_at', { withTimezone: true }),
     /**
      * When, and why (`LEAD_RETENTION_KEPT_REASONS`), the retention job found this lead kept, so its
-     * window passes it by (`app.anonymise_stale_leads()`). A reason that can lapse (`dealer`,
-     * `merge`) is cleared by the change that ends it; the others stand. A change of these alone is
-     * not an edit of the lead: `updated_at` stays.
+     * window passes it by (`app.anonymise_stale_leads()`). `dealer` is cleared when the customer
+     * stops being one; a join and its undoing clear every reason but `won` and `qualified`, since
+     * both change what is asked about. A change of these alone is not an edit of the lead:
+     * `updated_at` stays.
      */
     retentionKeptAt: timestamp('retention_kept_at', { withTimezone: true }),
     retentionKeptReason: text('retention_kept_reason'),
@@ -95,7 +96,7 @@ export const opportunities = pgTable(
     check('opportunities_score_check', sql`${t.score} between 0 and 100`),
     check(
       'opportunities_retention_kept_reason_check',
-      sql`${t.retentionKeptReason} is null or ${t.retentionKeptReason} in ('won', 'qualified', 'quote', 'order', 'commission', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer', 'merge')`,
+      sql`${t.retentionKeptReason} is null or ${t.retentionKeptReason} in ('won', 'qualified', 'quote', 'order', 'commission', 'product', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer')`,
     ),
     // A kept mark always carries its reason.
     check(
@@ -148,5 +149,10 @@ export const opportunities = pgTable(
     index('opportunities_open_created_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.state} = 'open' and ${t.archivedAt} is null`),
+    // The leads that are worked on or put off, the one longest unchanged first: the customers with
+    // open work start from it (`workFrontSql()`).
+    index('opportunities_live_updated_idx')
+      .on(t.entityId, t.updatedAt)
+      .where(sql`${t.state} in ('open', 'nurture') and ${t.archivedAt} is null`),
   ],
 );

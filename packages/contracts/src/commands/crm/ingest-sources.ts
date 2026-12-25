@@ -65,12 +65,23 @@ export const SourceExternalIdSchema = z
  * `crm.source.set`: connects a form, Page or site to a company (no `sourceId`), or changes a
  * connection (`sourceId`; its provider and external id stay as they are). `pageToken` is the Meta
  * Page's access token, sealed before it is stored and never shown again; left out, the stored one
- * stays. `consent: null` takes the consent question away.
+ * stays. `consent: null` takes the consent question away. A change sends in `opened` the settings the
+ * person was looking at, so what somebody else changed meanwhile is never put back.
  */
 export const SetIngestSourceInput = z
   .object({
     entityId: EntityIdSchema,
     sourceId: IdSchema.optional(),
+    opened: z
+      .object({
+        name: z.string().max(200),
+        pipelineId: IdSchema,
+        fieldMap: z.record(z.string(), IngestFieldTargetSchema),
+        consent: IngestSourceConsentSchema.nullable(),
+        pageTokenSet: z.boolean(),
+      })
+      .strict()
+      .optional(),
     provider: IngestSourceProviderSchema,
     // A website's address is kept in lower case.
     externalId: SourceExternalIdSchema,
@@ -85,6 +96,10 @@ export const SetIngestSourceInput = z
       .optional(),
   })
   .strict()
+  .refine((v) => (v.sourceId === undefined) === (v.opened === undefined), {
+    error: 'a change says what it was opened on',
+    path: ['opened'],
+  })
   .refine((v) => v.pageToken === undefined || v.provider === 'meta_leadgen', {
     error: 'only a Lead Ads form has a Page token',
     path: ['pageToken'],
@@ -121,6 +136,45 @@ export const IngestSourceDto = z
   })
   .strict();
 export type IngestSourceDto = z.infer<typeof IngestSourceDto>;
+
+/**
+ * `crm.source.set`'s answer: the source, and the messages of its form that had been set aside and
+ * the same transaction put back to be read (oldest first), which the caller then has read. Empty for
+ * a website, and when nothing waited or the change mends nothing that held them up.
+ */
+export const SavedIngestSourceDto = IngestSourceDto.extend({
+  readAgain: z.array(IdSchema).max(1000),
+}).strict();
+export type SavedIngestSourceDto = z.infer<typeof SavedIngestSourceDto>;
+
+/** Why a lead form's message still waits for a person: what the form's connection lacks. */
+export const WAITING_LEAD_CAUSES = ['form_not_matched', 'page_access', 'other'] as const;
+export type WaitingLeadCause = (typeof WAITING_LEAD_CAUSES)[number];
+
+/** `crm.source.waiting.read`: what became of the messages a save put back to be read. */
+export const ReadWaitingLeadsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    sourceId: IdSchema,
+    inboxIds: z.array(IdSchema).min(1).max(1000),
+  })
+  .strict();
+export type ReadWaitingLeadsInput = z.infer<typeof ReadWaitingLeadsInput>;
+
+export const WaitingLeadsDto = z
+  .object({
+    /** Made or joined a lead. */
+    cameIn: z.number().int().min(0),
+    /** A provider's trial leads, which make none. */
+    tests: z.number().int().min(0),
+    /** Still set aside, and for what. */
+    setAside: z.number().int().min(0),
+    causes: z.array(z.enum(WAITING_LEAD_CAUSES)),
+    /** Not read yet: they come in by themselves. */
+    waiting: z.number().int().min(0),
+  })
+  .strict();
+export type WaitingLeadsDto = z.infer<typeof WaitingLeadsDto>;
 
 /** A website key's SHA-256, as `ingest_keys.key_hash` keeps it. */
 export const IngestKeyHashSchema = z.string().regex(/^[0-9a-f]{64}$/);

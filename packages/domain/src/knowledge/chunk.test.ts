@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkText, KNOWLEDGE_CHUNKING, normaliseText } from './chunk';
+import { chunkText, KNOWLEDGE_CHUNKING, normaliseText, ownTexts } from './chunk';
 
 // Synthetic text only: the vault's real documents are the client's.
 
@@ -121,5 +121,44 @@ describe('chunkText', () => {
       // With the overlaps taken off, the passages hold the text's words exactly, in order.
       expect(words(bodies(chunks, options.overlapChars).join(' '))).toEqual(words(text));
     }
+  });
+});
+
+describe('ownTexts', () => {
+  /** What a file's passages say once: every word of the text, in order. */
+  const whole = (texts: readonly string[]) => words(texts.join(' '));
+
+  it('takes off what each passage repeats, so the parts say every word once', () => {
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const text = document(seed, 1 + (seed % 30));
+      expect({ seed, words: whole(ownTexts(chunkText(text))) }).toEqual({
+        seed,
+        words: words(normaliseText(text)),
+      });
+    }
+  });
+
+  it('is not misled by a text that says the same words again and again', () => {
+    for (const word of ['pump', 'pump pump. ', 'a', 'of the of']) {
+      const text = `${word} `.repeat(900);
+      expect(whole(ownTexts(chunkText(text)))).toEqual(words(text));
+    }
+  });
+
+  it('takes a short passage’s words off the next one whole', () => {
+    const long = `${'valve '.repeat(215)}end.`;
+    const text = `${long}\n\nShort line one.\n\n${long}\n\nShort line two.`;
+    const chunks = chunkText(text);
+    expect(chunks.some((c, i) => c.startsWith('Short line one. ') && i > 0)).toBe(true);
+    expect(whole(ownTexts(chunks))).toEqual(words(text));
+  });
+
+  it('keeps every word where a passage does not start as expected', () => {
+    // Numbers masked after the cut can leave the end of one passage unlike the start of the next.
+    expect(ownTexts([`${'pump '.repeat(100)}98765`, 'XXXXX next words'])).toEqual([
+      `${'pump '.repeat(100)}98765`,
+      'XXXXX next words',
+    ]);
+    expect(ownTexts([])).toEqual([]);
   });
 });

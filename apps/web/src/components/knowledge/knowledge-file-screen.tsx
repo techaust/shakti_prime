@@ -1,379 +1,385 @@
 'use client';
 
-import type { KnowledgeFileDetailDto } from '@shakti/contracts';
-import { Button, Field, StatusBadge, Textarea, type StatusTone } from '@shakti/ui';
+import type {
+  KnowledgeFileDto,
+  KnowledgeFileFactsDto,
+  KnowledgeFileTextDto,
+  RulesFromFileDto,
+} from '@shakti/contracts';
+import { Button, toast } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { ChangeIcon, CloseIcon, DownloadIcon, LookIcon, TryAgainIcon } from '@shakti/ui/icons';
+import type { MoreItem } from '@shakti/ui/more-menu';
+import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import {
-  correctKnowledgeTranscript,
+  archiveKnowledgeFile,
   openKnowledgeFile,
-  playKnowledgeRecording,
   recheckKnowledgeFile,
+  recheckKnowledgeFileText,
+  reindexKnowledgeFile,
 } from '../../actions/knowledge';
-import { useOpenFile } from '../files/use-open-file';
-import { settle } from '../screens/settle';
 import { formatDate } from '../../screens/format';
-import { ErrorFact, FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { filesHref } from '../../screens/knowledge';
+import { apart } from '../assistants/apart';
+import { useEarly } from '../assistants/early';
+import { useOpenFile } from '../files/use-open-file';
+import { FailureMessage } from '../screens/failure';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { askBeforeLeaving } from '../screens/unsaved';
+import { Page } from '../shell/page';
+import { FileText } from './file-text';
+import { CORRECT_FORM } from './parts';
+
+// Only who may change the vault corrects a recording, and seldom.
+const loadCorrect = () => import('./correct-words');
+const CorrectWords = dynamic(() => loadCorrect().then((m) => m.CorrectWords));
+const RecordingPlayer = dynamic(() => import('./recording-player').then((m) => m.RecordingPlayer));
+const loadStanding = () => import('./file-standing');
+const FileStanding = dynamic(() => loadStanding().then((m) => m.FileStanding));
+const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
+// Only for who may change the vault: the menu, and the question before a file is archived.
+const loadMore = () => import('../shell/page-more');
+const loadQuestion = () => import('@shakti/ui/question');
+const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
+const Question = dynamic(() => loadQuestion().then((m) => m.Question));
+/** What a press opens, fetched once the page stands; a reader's page opens nothing. */
+const KEEPERS = [loadCorrect, loadMore, loadQuestion];
+const NOTHING: typeof KEEPERS = [];
+const RulesOfFile = dynamic(() => import('./rules-of-file').then((m) => m.RulesOfFile));
 
 /** How often the file is read again while it is being transcribed and read. */
 const REFRESH_MS = 4_000;
-/**
- * How old a player's signed address may be before the page signs it again when it reads the file:
- * under the store's 15 minutes (`PRESIGN_SECONDS`).
- */
-const RESIGN_AFTER_MS = 10 * 60 * 1000;
-/**
- * A player that fails sooner than this after its address was signed is not signed again: the
- * address was good, so the browser cannot play the file.
- */
-const RESIGN_MIN_MS = 5_000;
 
-/** The longest transcript a person may save (`KNOWLEDGE_TRANSCRIPT_MAX_CHARS`). */
-const TRANSCRIPT_MAX = 100_000;
-
-const STATE_TONE: Readonly<Record<KnowledgeFileDetailDto['state'], StatusTone>> = {
-  waiting: 'info',
-  indexed: 'success',
-  failed: 'danger',
-  unavailable: 'warning',
-  archived: 'neutral',
-};
-
-/** The states in which a recording's transcript may be corrected: never while it is being read. */
-const CORRECTABLE: ReadonlySet<KnowledgeFileDetailDto['state']> = new Set([
+/** The states in which a recording's words may be corrected: never while it is being read. */
+const CORRECTABLE: ReadonlySet<KnowledgeFileDto['state']> = new Set([
   'indexed',
   'failed',
   'unavailable',
 ]);
 
+const WORDS_ID = 'knowledge-file-said';
+
+/** What an Executive or a General Manager may do with the file (`knowledge.vault.write`). */
+export interface FileKeeper {
+  /** The company the request acts for: the file's own, or any one viewed for a group's file. */
+  entityId: number;
+  /** How long a file may wait before it can be read again by hand. */
+  waitingStaleSeconds: number;
+}
+
 /**
- * A vault file's page (K3): its company, who can find it, its kind and where it stands, with the
- * reason a file could not be read; for a recording, the player beside its transcript, which a
- * holder of `knowledge.vault.write` corrects and saves, reading the file again from it. The file is
- * read again while it is being transcribed and read.
+ * A vault file's page (K3): its text, in order and open at the place that was found, beside what
+ * is known about it and the rules that came from it; for a recording, its player and its words.
+ * Reading it again, correcting its words and archiving it are under More, for whoever may change
+ * the vault. The file is read again while it is being transcribed and read.
  */
 export function KnowledgeFileScreen({
   initial,
+  text: initialText,
+  textFailure,
   company,
-  entityId,
-  canCorrect,
-  audioUrl,
-  audioArchived = false,
+  keeper,
+  rules,
+  rulesFailure,
+  part,
+  find = '',
+  audio,
 }: {
-  initial: KnowledgeFileDetailDto;
+  initial: KnowledgeFileFactsDto;
+  text: KnowledgeFileTextDto;
+  /** Why its text could not be read. */
+  textFailure?: CommandFailure | undefined;
   /** The company's name; undefined for a file of every company. */
   company: string | undefined;
-  /** The company the request acts for when the transcript is saved. */
-  entityId: number;
-  canCorrect: boolean;
-  /** The recording's short-lived address; undefined when it cannot be played here. */
-  audioUrl?: string;
-  /** Whether that is because it is archived and kept under a company outside the request. */
-  audioArchived?: boolean;
+  keeper?: FileKeeper | undefined;
+  /** The rules made from it, for a person who may write rules. */
+  rules?: RulesFromFileDto | undefined;
+  /** Why those rules could not be read. */
+  rulesFailure?: CommandFailure | undefined;
+  /** The part the address opens, counted from 1. */
+  part?: number | undefined;
+  /** The words the file was found by. */
+  find?: string;
+  /** A recording's short-lived address, or why there is none. */
+  audio?: { url?: string; archived?: boolean };
 }) {
   const t = useTranslations('knowledge');
+  const router = useRouter();
+  useEarly(keeper === undefined ? NOTHING : KEEPERS);
   const [file, setFile] = useState(initial);
-  const read = useQuery<KnowledgeFileDetailDto>();
-  const reload = read.load;
+  const [text, setText] = useState(initialText);
+  const [readAt, setReadAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const [correcting, setCorrecting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const said = useRef<HTMLDivElement>(null);
+  const opener = useOpenFile(openKnowledgeFile);
+  const again = useCommand(reindexKnowledgeFile);
+  const archive = useCommand(archiveKnowledgeFile);
+  const { load: reload } = useQuery<KnowledgeFileFactsDto>();
+  const { load: reloadText } = useQuery<KnowledgeFileTextDto>();
+
+  const recording = file.sourceType === 'audio';
   const waiting = file.state === 'waiting';
-  // As the server answers (`openVaultFile()`): an archived file's contents, a recording's player and
-  // transcript included, are only for who may add files; an upload its checks refused does not open.
-  const readable = file.state !== 'archived' || canCorrect;
-  const opens =
-    readable && file.sourceType !== 'audio' && file.errorReason !== 'knowledge_file_rejected';
-
-  // The player's address lapses after 15 minutes: it is signed again when the player fails on it,
-  // or when the page reads the file and the address is getting old, and resumes where it was. A
-  // failure is signed again once: a fresh address that fails, or a second failure before the
-  // recording loaded, is a file this browser cannot play, which the page then says, with a
-  // download in its place (K3 re-check N2).
-  const [playUrl, setPlayUrl] = useState(audioUrl);
-  const [unplayable, setUnplayable] = useState(false);
-  const signedAt = useRef(0);
-  const signedAgainForFailure = useRef(false);
-  const resumeAt = useRef<number | undefined>(undefined);
-  const player = useRef<HTMLAudioElement>(null);
-  useEffect(() => {
-    signedAt.current = Date.now();
-  }, []);
-  const signAgain = useCallback(() => {
-    if (Date.now() - signedAt.current < RESIGN_MIN_MS) return;
-    signedAt.current = Date.now();
-    resumeAt.current = player.current?.currentTime;
-    void settle(() => playKnowledgeRecording(file.id)).then((result) => {
-      if (result.ok) setPlayUrl(result.data.url);
-    });
-  }, [file.id]);
-
-  const onPlayerError = useCallback(() => {
-    if (signedAgainForFailure.current || Date.now() - signedAt.current < RESIGN_MIN_MS) {
-      setUnplayable(true);
-      return;
-    }
-    signedAgainForFailure.current = true;
-    signAgain();
-  }, [signAgain]);
-
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      setReadAt((n) => n + 1);
       reload(
-        () => recheckKnowledgeFile(file.id),
+        () => recheckKnowledgeFile(initial.id),
         (fresh) => {
           setFile(fresh);
-          if (playUrl !== undefined && Date.now() - signedAt.current > RESIGN_AFTER_MS) {
-            signAgain();
+          // Read at last: its text is there now.
+          if (fresh.state === 'indexed') {
+            reloadText(() => recheckKnowledgeFileText({ knowledgeFileId: fresh.id }), setText);
           }
         },
       );
     }, REFRESH_MS);
     return () => {
-      clearInterval(timer);
+      window.clearInterval(timer);
     };
-  }, [waiting, reload, file.id, playUrl, signAgain]);
+  }, [waiting, reload, reloadText, initial.id]);
 
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <section
-        aria-labelledby="knowledge-file-about"
-        className="border-border bg-surface flex flex-col gap-3 rounded-md border p-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="knowledge-file-about" className="text-h3">
-            {t('file.about')}
-          </h2>
-          <span aria-live="polite">
-            <StatusBadge tone={STATE_TONE[file.state]}>{t(`state.${file.state}`)}</StatusBadge>
-          </span>
-        </div>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-text-muted">{t('files.for')}</dt>
-            <dd>{company ?? t('files.everyCompany')}</dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">{t('files.findBy')}</dt>
-            <dd>{t(`sensitivity.${file.sensitivity}`)}</dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">{t('files.kind')}</dt>
-            <dd>
-              {t(`source.${file.sourceType}`)}
-              {file.state === 'indexed' ? `, ${t('files.passages', { count: file.chunks })}` : ''}
-            </dd>
-          </div>
-        </dl>
-        {file.errorReason === null ? null : (
-          <p className="text-sm">
-            <ErrorFact reason={file.errorReason} />
-          </p>
-        )}
-        {opens ? <VaultFileOpener file={file} /> : null}
-        <FailureMessage failure={read.failure} />
-      </section>
-      {file.sourceType === 'audio' && readable ? (
-        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <section
-            aria-labelledby="knowledge-file-recording"
-            className="flex min-w-0 flex-col gap-3"
-          >
-            <h2 id="knowledge-file-recording" className="text-h3">
-              {t('file.recording')}
-            </h2>
-            {playUrl === undefined ? (
-              <p className="text-text-muted text-sm">
-                {audioArchived ? (
-                  <ErrorFact reason="knowledge_file_archived" />
-                ) : (
-                  t('file.cannotPlay')
-                )}
-              </p>
-            ) : unplayable ? (
-              <RecordingDownload id={file.id} />
-            ) : (
-              // A spoken recording has no captions; its transcript beside it is its text
-              // alternative (WCAG 1.2.1), named to the player by `aria-describedby`.
-              <audio
-                ref={player}
-                controls
-                preload="metadata"
-                src={playUrl}
-                onError={onPlayerError}
-                onLoadedMetadata={(event) => {
-                  // The address played: a later lapse may be signed again.
-                  signedAgainForFailure.current = false;
-                  const at = resumeAt.current;
-                  resumeAt.current = undefined;
-                  if (at !== undefined && at > 0) event.currentTarget.currentTime = at;
-                }}
-                aria-label={t('file.player', { title: file.title })}
-                aria-describedby="knowledge-file-transcript"
-                className="w-full"
-              />
-            )}
-          </section>
-          <TranscriptPanel
-            file={file}
-            entityId={entityId}
-            canCorrect={canCorrect}
-            onSaved={setFile}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * A recording's transcript: being made while the file is first read; shown as it is to a reader;
- * corrected and saved by a holder of `knowledge.vault.write` once the file is not being read.
- */
-function TranscriptPanel({
-  file,
-  entityId,
-  canCorrect,
-  onSaved,
-}: {
-  file: KnowledgeFileDetailDto;
-  entityId: number;
-  canCorrect: boolean;
-  onSaved: (file: KnowledgeFileDetailDto) => void;
-}) {
-  const t = useTranslations('knowledge');
-  const [text, setText] = useState(file.transcript ?? '');
-  const [problem, setProblem] = useState<string | undefined>();
-  const [notice, setNotice] = useState('');
-  const correct = useCommand(correctKnowledgeTranscript, `transcript-${file.id}`);
-  const editable = canCorrect && CORRECTABLE.has(file.state);
-
-  // A transcript that arrives while the page is open (the first reading) fills the box.
-  const [shown, setShown] = useState(file.transcript);
-  if (file.transcript !== shown) {
-    setShown(file.transcript);
-    setText(file.transcript ?? '');
-  }
-
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (text.trim() === '') {
-      setProblem(t('file.transcriptMissing'));
-      return;
-    }
-    setProblem(undefined);
-    correct.run({ entityId, knowledgeFileId: file.id, transcript: text }, (updated) => {
-      setNotice(t('file.savedNotice'));
-      // The transcript as kept, its numbers covered, shown at once.
-      onSaved(updated);
-    });
-  }
-
-  const corrected =
-    file.transcriptCorrectedAt === null ? null : (
-      <p className="text-text-subtle text-xs">
-        {t('file.correctedOn')}{' '}
-        <time dateTime={file.transcriptCorrectedAt}>{formatDate(file.transcriptCorrectedAt)}</time>
-      </p>
-    );
-
-  return (
-    <section
-      aria-labelledby="knowledge-file-transcript-heading"
-      className="flex min-w-0 flex-col gap-3"
-    >
-      <h2 id="knowledge-file-transcript-heading" className="text-h3">
-        {t('file.transcript')}
-      </h2>
-      <p role="status" className="text-text-muted text-sm">
-        {notice}
-      </p>
-      {editable ? (
-        <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-          <Field
-            id="knowledge-file-transcript"
-            label={t('file.transcriptLabel')}
-            helper={t('file.transcriptHint')}
-            error={problem}
-          >
-            <Textarea
-              value={text}
-              rows={14}
-              maxLength={TRANSCRIPT_MAX}
-              spellCheck={false}
-              onChange={(e) => {
-                setText(e.target.value);
-                setNotice('');
-              }}
-            />
-          </Field>
-          {corrected}
-          <FailureMessage failure={correct.failure} />
-          <Button type="submit" className="self-start" pending={correct.pending}>
-            {t('file.save')}
-          </Button>
-        </form>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p id="knowledge-file-transcript" className="break-words whitespace-pre-line">
-            {file.transcript ??
-              (file.state === 'waiting' ? t('file.transcribing') : t('file.noTranscript'))}
-          </p>
-          {file.transcript !== null && file.state === 'waiting' ? (
-            <p className="text-text-muted text-sm">{t('file.readingAgain')}</p>
-          ) : null}
-          {corrected}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** A recording this browser cannot play: said, with a download to play it on the device. */
-function RecordingDownload({ id }: { id: string }) {
-  const t = useTranslations('knowledge');
-  const { save, opening, failure } = useOpenFile(openKnowledgeFile);
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <p className="text-text-muted text-sm" role="status">
-        {t('file.notPlayable')}
-      </p>
-      <Button
-        variant="secondary"
-        size="sm"
-        pending={opening}
-        onClick={() => {
-          save(id);
-        }}
-      >
-        {t('file.downloadRecording')}
-      </Button>
-      <FailureMessage failure={failure} />
-    </div>
-  );
-}
-
-/**
- * The file itself: a PDF or a photo opens in a new tab, and a Word document or a workbook, which a
- * browser cannot show, is downloaded.
- */
-function VaultFileOpener({ file }: { file: KnowledgeFileDetailDto }) {
-  const t = useTranslations('knowledge');
-  const { open, save, opening, failure } = useOpenFile(openKnowledgeFile);
+  // As the server answers (`openVaultFile()`): an archived file opens only for who may change the
+  // vault, and an upload its checks refused does not open.
+  const readable = file.state !== 'archived' || keeper !== undefined;
+  const opens = readable && file.errorReason !== 'knowledge_file_rejected';
   const shown = file.sourceType === 'pdf' || file.sourceType === 'photo';
-  return (
-    <div className="flex flex-col items-start gap-2">
-      <Button
-        variant="secondary"
-        size="sm"
-        pending={opening}
-        onClick={() => {
-          if (shown) open(file.id);
-          else save(file.id);
-        }}
-      >
-        {shown ? t('file.open') : t('file.download')}
-      </Button>
-      <FailureMessage failure={failure} />
-    </div>
+  const beingRead =
+    waiting && now - Date.parse(file.updatedAt) < (keeper?.waitingStaleSeconds ?? 0) * 1000;
+
+  const stopCorrecting = () => {
+    setCorrecting(false);
+    setSaving(false);
+    // The box has gone with the keyboard's place in it.
+    requestAnimationFrame(() => said.current?.focus());
+  };
+
+  const more: MoreItem[] =
+    keeper === undefined || file.state === 'archived'
+      ? []
+      : [
+          ...(recording
+            ? [
+                {
+                  id: 'correct',
+                  label: t('file.correct'),
+                  icon: <ChangeIcon aria-hidden />,
+                  ...(CORRECTABLE.has(file.state)
+                    ? {}
+                    : { unavailableBecause: t('file.correctWait') }),
+                  onSelect: () => {
+                    setCorrecting(true);
+                  },
+                },
+              ]
+            : []),
+          {
+            id: 'read-again',
+            label: t('file.readAgain'),
+            icon: <TryAgainIcon aria-hidden />,
+            ...(beingRead ? { unavailableBecause: t('file.readAgainWait') } : {}),
+            onSelect: () => {
+              again.run(
+                { entityId: keeper.entityId, knowledgeFileId: file.id },
+                (updated: KnowledgeFileDto) => {
+                  setFile((was) => ({ ...was, ...updated }));
+                  toast(t('file.readAgainNotice'));
+                },
+              );
+            },
+          },
+          {
+            id: 'archive',
+            label: t('file.archive.archiveButton'),
+            icon: <CloseIcon aria-hidden />,
+            serious: true,
+            onSelect: () => {
+              setArchiving(true);
+            },
+          },
+        ];
+
+  const openButton = (
+    <Button
+      variant="secondary"
+      pending={opener.opening}
+      onClick={() => {
+        // A PDF or a photo opens in a new tab; a browser cannot show the others.
+        if (shown) opener.open(file.id);
+        else opener.save(file.id);
+      }}
+    >
+      {shown ? <LookIcon aria-hidden /> : <DownloadIcon aria-hidden />}
+      {t(recording ? 'file.downloadRecording' : shown ? 'file.openButton' : 'file.download')}
+    </Button>
   );
+
+  return (
+    <Page
+      title={file.title}
+      width="detail"
+      back={{
+        href: filesHref(find),
+        label: t(find === '' ? 'title' : 'file.backFound'),
+      }}
+      {...(file.state === 'indexed'
+        ? {}
+        : {
+            badge: <FileBadge state={file.state} />,
+          })}
+      {...(correcting
+        ? {
+            primary: (
+              <Button type="submit" form={CORRECT_FORM} pending={saving}>
+                {t('correcting.saveButton')}
+              </Button>
+            ),
+            secondary: (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  askBeforeLeaving(stopCorrecting);
+                }}
+              >
+                {t('correcting.cancel')}
+              </Button>
+            ),
+          }
+        : {
+            ...(opens ? { secondary: openButton } : {}),
+            ...(more.length === 0
+              ? {}
+              : { more: <PageMore label={t('file.more', { title: file.title })} items={more} /> }),
+          })}
+    >
+      <FailureMessage failure={opener.failure ?? again.failure} />
+      {/* Read out when it changes: the page reads the file again by itself. */}
+      <div role="status" className="empty:hidden">
+        {file.state === 'indexed' ? null : <FileStanding file={file} />}
+      </div>
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-8">
+          {recording && readable ? (
+            <Section title={t('file.recording')}>
+              <RecordingPlayer
+                id={file.id}
+                title={file.title}
+                url={audio?.url}
+                archived={audio?.archived === true}
+                readAt={readAt}
+                textId={WORDS_ID}
+              />
+            </Section>
+          ) : null}
+          {readable ? (
+            <Section
+              title={t(correcting ? 'file.correct' : recording ? 'file.said' : 'file.text')}
+              {...(recording || text.total === 0 ? {} : { note: t('file.textNote') })}
+            >
+              <div ref={said} id={WORDS_ID} tabIndex={-1} className="min-w-0 outline-none">
+                {correcting && keeper !== undefined ? (
+                  <CorrectWords
+                    file={file}
+                    entityId={keeper.entityId}
+                    onPending={setSaving}
+                    onReread={setFile}
+                    onSaved={(updated) => {
+                      setFile((was) => ({ ...was, ...updated }));
+                      stopCorrecting();
+                      toast(t('correcting.saved'));
+                    }}
+                  />
+                ) : recording && (text.total === 0 || waiting) ? (
+                  // Not read yet, or just corrected: the words as they are kept.
+                  <p className="break-words whitespace-pre-line">
+                    {file.transcript ?? t(waiting ? 'file.transcribing' : 'file.noTranscript')}
+                  </p>
+                ) : textFailure !== undefined && text === initialText ? (
+                  // Never "no text" for one that was not read; what the page reads later stands.
+                  <FailureMessage failure={textFailure} />
+                ) : (
+                  <FileText initial={text} opened={part} find={find} />
+                )}
+              </div>
+            </Section>
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <Section title={t('file.about')}>
+            <Facts items={factsOf(file)} />
+          </Section>
+          {rules === undefined && rulesFailure === undefined ? null : (
+            <Section title={t('file.rules.title')}>
+              <FailureMessage failure={rulesFailure} />
+              {rules === undefined ? null : <RulesOfFile rules={rules} />}
+            </Section>
+          )}
+        </div>
+      </div>
+      {keeper !== undefined ? (
+        <Question
+          open={archiving}
+          onOpenChange={setArchiving}
+          title={t('file.archive.title')}
+          detail={t.rich('file.archive.detail', { title: file.title, ...apart })}
+          confirmLabel={t('file.archive.archiveButton')}
+          keepLabel={t('file.archive.keepIt')}
+          serious
+          pending={archive.pending}
+          error={
+            archive.failure === undefined ? undefined : <FailureMessage failure={archive.failure} />
+          }
+          failed={t('file.archive.failed')}
+          onConfirm={() => {
+            archive.run({ entityId: keeper.entityId, knowledgeFileId: file.id }, () => {
+              toast(t('file.archive.done'));
+              router.push(filesHref());
+            });
+          }}
+        />
+      ) : null}
+    </Page>
+  );
+
+  function factsOf(of: KnowledgeFileFactsDto) {
+    return [
+      { id: 'for', label: t('list.for'), value: company ?? t('list.everyCompany') },
+      // Who can find a file is said to those who may change it.
+      ...(keeper === undefined
+        ? []
+        : [{ id: 'who', label: t('list.whoFinds'), value: t(`sensitivity.${of.sensitivity}`) }]),
+      { id: 'kind', label: t('file.kind'), value: t(`source.${of.sourceType}`) },
+      {
+        id: 'added',
+        label: t('list.added'),
+        numeric: true,
+        value: <time dateTime={of.createdAt}>{formatDate(of.createdAt)}</time>,
+      },
+      ...(of.addedByName === null
+        ? []
+        : [{ id: 'by', label: t('file.addedBy'), value: of.addedByName }]),
+      ...(of.transcriptCorrectedAt === null
+        ? []
+        : [
+            {
+              id: 'corrected',
+              label: t('file.correctedOn'),
+              numeric: true,
+              value: (
+                <time dateTime={of.transcriptCorrectedAt}>
+                  {formatDate(of.transcriptCorrectedAt)}
+                </time>
+              ),
+            },
+          ]),
+    ];
+  }
 }

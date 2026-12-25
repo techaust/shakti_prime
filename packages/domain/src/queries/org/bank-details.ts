@@ -3,11 +3,13 @@ import {
   DomainError,
   hasGrant,
   type BankDetails,
+  type BankSeen,
   type EntityBankDetailsDto,
   type Principal,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { markOf } from '../../command/as-read';
 import {
   FieldCipherError,
   FieldEnvelopeSchema,
@@ -50,9 +52,16 @@ export async function openBankDetails(
   return details.data;
 }
 
-/** The last four digits of an account number, as the audit and the screens show it. */
-export function accountEnding(accountNumber: string): string {
-  return `****${accountNumber.slice(-4)}`;
+/** What a form shows of an account, as the press sends it back (`BankSeenSchema`). */
+export function bankFacts(details: BankDetails | null): BankSeen {
+  const mark = (part: keyof BankDetails) =>
+    details === null ? null : markOf({ [part]: details[part] });
+  return {
+    bankName: mark('bankName'),
+    accountNumber: mark('accountNumber'),
+    ifsc: mark('ifsc'),
+    branch: mark('branch'),
+  };
 }
 
 /** Who may read a company's bank account in clear: an Executive, or the render worker. */
@@ -109,9 +118,10 @@ export async function readEntityBankDetails(
     throw new DomainError('not_found', 'entity not visible in this scope', { entityId });
   }
   const sealed = await readSealedBankDetails(ctx, entityId);
-  if (sealed === null) return { entityId, bankDetails: null };
+  if (sealed === null) return { entityId, bankDetails: null, seen: bankFacts(null) };
   try {
-    return { entityId, bankDetails: await openBankDetails(cipher, entityId, sealed) };
+    const bankDetails = await openBankDetails(cipher, entityId, sealed);
+    return { entityId, bankDetails, seen: bankFacts(bankDetails) };
   } catch (error) {
     // The key service is away, or the value is not this company's: nothing is shown.
     throw new DomainError(

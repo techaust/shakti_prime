@@ -1,11 +1,11 @@
-import type { TeamQueueDto } from '@shakti/contracts';
+import type { ConverterDto, TeamQueueDto } from '@shakti/contracts';
 import { createTranslator } from 'next-intl';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../messages/en.json';
 
 // Calling and Converting opened on one person of the team, as a team lead of two companies: what
-// the page asks for, and whose leads its heading says these are. The access and the actions are
+// the page asks for, and whose leads its list says these are. The access and the actions are
 // stand-ins; what they answer on real Postgres is in `tests/team-lead-across.test.ts`.
 
 const [LEAD, CALLER] = ['e001', 'e002'].map((n) => `01990000-0000-7000-8000-00000000${n}`) as [
@@ -43,12 +43,21 @@ vi.mock('../actions/calling', () => ({
     const data = rows.filter((r) => input.entityId === undefined || r.entityId === input.entityId);
     return Promise.resolve({ ok: true, data });
   },
-  loadCallLead: vi.fn(),
 }));
+vi.mock('../actions/leads-page', () => ({ loadLeadPage: vi.fn() }));
 vi.mock('../actions/converting', () => ({
   loadConvertingBoard: (input: unknown) => {
     asked.leads.push(input);
     return Promise.resolve({ ok: true, data: { leads: [], actions: [] } });
+  },
+  loadConvertingTeam: (input: { entityId?: number }) => {
+    asked.team.push(input);
+    const people = [1, 2].flatMap((entityId) => [
+      { userId: CALLER, name: 'Manju Kanwar', entityId },
+      { userId: LEAD, name: 'Sunita Shekhawat', entityId },
+    ]) as ConverterDto[];
+    const data = { people: people.filter((p) => p.entityId === (input.entityId ?? p.entityId)) };
+    return Promise.resolve({ ok: true, data });
   },
 }));
 vi.mock('../components/calling/calling-screen', () => ({ CallingScreen: () => null }));
@@ -64,22 +73,22 @@ beforeEach(() => {
 });
 
 const PAGES = [
-  { name: 'Calling', Page: CallingPage, person: 'caller', own: 'Calling', word: 'queue' },
-  { name: 'Converting', Page: ConvertingPage, person: 'owner', own: 'Converting', word: 'leads' },
+  { name: 'Calling', Page: CallingPage, person: 'caller', told: 'callerName' },
+  { name: 'Converting', Page: ConvertingPage, person: 'owner', told: 'ownerName' },
 ] as const;
 
-describe.each(PAGES)('$name, one person of the team', ({ Page, person, own, word }) => {
-  /** The page's heading, for the person and the company of an address. */
-  const heading = async (id: string | undefined, company?: string) => {
+describe.each(PAGES)('$name, one person of the team', ({ Page, person, told }) => {
+  /** Whose leads the screen's list says these are, for the person and the company of an address. */
+  const whose = async (id: string | undefined, company?: string) => {
     const page = (await Page({
       searchParams: Promise.resolve({ [person]: id, company }),
-    })) as ReactElement<{ title: string }>;
-    return page.props.title;
+    })) as ReactElement<Record<string, unknown>>;
+    return page.props[told];
   };
 
-  it('names the company in the heading, and asks for that company’s team alone', async () => {
-    expect(await heading(CALLER, '2')).toBe(`Manju Kanwar's ${word} in Shakti Motor Pumps`);
-    expect(await heading(CALLER, '1')).toBe(`Manju Kanwar's ${word} in Shakti Supreme`);
+  it('names the company with the person, and asks for that company’s team alone', async () => {
+    expect(await whose(CALLER, '2')).toBe('Manju Kanwar in Shakti Motor Pumps');
+    expect(await whose(CALLER, '1')).toBe('Manju Kanwar in Shakti Supreme');
     expect(asked.team).toEqual([{ entityId: 2 }, { entityId: 1 }]);
     expect(asked.leads).toEqual([
       expect.objectContaining({ entityId: 2 }),
@@ -88,12 +97,17 @@ describe.each(PAGES)('$name, one person of the team', ({ Page, person, own, word
   });
 
   it('keeps the company of one’s own row of the team', async () => {
-    expect(await heading(LEAD, '1')).toBe(`Sunita Shekhawat's ${word} in Shakti Supreme`);
+    expect(await whose(LEAD, '1')).toBe('Sunita Shekhawat in Shakti Supreme');
     expect(asked.leads).toEqual([expect.objectContaining({ entityId: 1 })]);
     // One's own screen is of every company viewed, and asks nobody's name.
     asked.team = [];
-    expect(await heading(undefined)).toBe(own);
-    expect(await heading(LEAD)).toBe(own);
+    const own = async (query: Record<string, string>) =>
+      (await Page({ searchParams: Promise.resolve(query) })) as ReactElement<
+        Record<string, unknown>
+      >;
+    for (const query of [{ view: 'mine' }, { [person]: LEAD }]) {
+      expect((await own(query)).props[told]).toBeUndefined();
+    }
     expect(asked.team).toEqual([]);
     expect(asked.leads.slice(1)).toEqual([
       expect.not.objectContaining({ entityId: 1 }),
@@ -103,6 +117,6 @@ describe.each(PAGES)('$name, one person of the team', ({ Page, person, own, word
 
   it('names no company while one is viewed', async () => {
     view.entityIds = [2];
-    expect(await heading(CALLER, '2')).toBe(`Manju Kanwar's ${word}`);
+    expect(await whose(CALLER, '2')).toBe('Manju Kanwar');
   });
 });

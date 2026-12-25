@@ -1,27 +1,18 @@
 'use client';
 
-import type { ItemDto, VendorContactDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  toast,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import type { VendorContactDto } from '@shakti/contracts';
+import { Button, Field, Input } from '@shakti/ui';
+import { CheckField } from '@shakti/ui/checkbox';
+import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { setItemVendor, setVendorContacts } from '../../actions/procurement';
 import { formatPhone } from '../../screens/format';
-import { ItemPicker } from '../catalogue/item-picker';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { FormDialog, type OpenedForm } from './form-dialog';
+import { ItemSearch, type FoundItem } from './item-search';
 
 /** The most people a vendor keeps (`VENDOR_CONTACTS_MAX`). */
 const MAX_PEOPLE = 20;
@@ -50,21 +41,17 @@ export function ContactsDialog({
   vendorId,
   vendorName,
   contacts,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
+  onDone,
+  ...opened
+}: OpenedForm & {
   vendorId: string;
   vendorName: string;
   contacts: readonly VendorContactDto[];
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: () => void;
 }) {
   const t = useTranslations('procurement.peopleForm');
-  const common = useTranslations('common');
   const { run, pending, failure } = useCommand(setVendorContacts);
-  const [people, setPeople] = useState<PersonDraft[]>(() => contacts.map(draftOf));
+  const [start] = useState(() => contacts.map(draftOf));
+  const [people, setPeople] = useState<PersonDraft[]>(start);
   const [nameMissing, setNameMissing] = useState(false);
 
   function change(key: string, field: keyof Omit<PersonDraft, 'key'>, value: string) {
@@ -98,122 +85,106 @@ export function ContactsDialog({
         })),
       },
       () => {
-        toast.success(t('saved', { name: vendorName }));
-        onSaved();
+        onDone(t('saved', { name: vendorName }));
       },
     );
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <FormDialog
+      {...opened}
+      title={t('title', { name: vendorName })}
+      intro={t('intro')}
+      submitLabel={t('submit')}
+      pending={pending}
+      changed={people.length !== start.length || people.some((p, at) => p.key !== start[at]?.key)}
+      onSubmit={submit}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('title', { name: vendorName })}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          {people.length === 0 ? <p className="text-text-muted">{t('none')}</p> : null}
-          {people.map((p, index) => (
-            <fieldset
-              key={p.key}
-              className="border-border flex flex-col gap-3 rounded-md border p-3"
+      {people.length === 0 ? <p className="text-text-muted">{t('none')}</p> : null}
+      {people.map((p, index) => (
+        <fieldset key={p.key} className="border-border flex flex-col gap-3 rounded-md border p-3">
+          <legend className="px-1 font-medium">{t('person', { number: index + 1 })}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              id={`person-name-${p.key}`}
+              label={t('name')}
+              error={nameMissing && p.name.trim() === '' ? t('nameMissing') : undefined}
             >
-              <legend className="px-1 font-medium">{t('person', { number: index + 1 })}</legend>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  id={`person-name-${p.key}`}
-                  label={t('name')}
-                  error={nameMissing && p.name.trim() === '' ? t('nameMissing') : undefined}
-                >
-                  <Input
-                    value={p.name}
-                    maxLength={120}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      change(p.key, 'name', e.currentTarget.value);
-                    }}
-                  />
-                </Field>
-                <Field id={`person-role-${p.key}`} label={t('role')}>
-                  <Input
-                    value={p.role}
-                    maxLength={80}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      change(p.key, 'role', e.currentTarget.value);
-                    }}
-                  />
-                </Field>
-                <Field id={`person-phone-${p.key}`} label={t('phone')}>
-                  <Input
-                    value={p.phone}
-                    type="tel"
-                    inputMode="tel"
-                    maxLength={20}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      change(p.key, 'phone', e.currentTarget.value);
-                    }}
-                  />
-                </Field>
-                <Field id={`person-email-${p.key}`} label={t('email')}>
-                  <Input
-                    value={p.email}
-                    type="email"
-                    maxLength={254}
-                    autoComplete="off"
-                    onChange={(e) => {
-                      change(p.key, 'email', e.currentTarget.value);
-                    }}
-                  />
-                </Field>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="self-start"
-                aria-label={t('removeFor', { number: index + 1 })}
-                onClick={() => {
-                  setPeople((all) => all.filter((x) => x.key !== p.key));
+              <Input
+                value={p.name}
+                maxLength={120}
+                autoComplete="off"
+                onChange={(e) => {
+                  change(p.key, 'name', e.currentTarget.value);
                 }}
-              >
-                {t('remove')}
-              </Button>
-            </fieldset>
-          ))}
-          {people.length < MAX_PEOPLE ? (
-            <Button
-              variant="secondary"
-              className="self-start"
-              onClick={() => {
-                setPeople((all) => [
-                  ...all,
-                  { key: crypto.randomUUID(), name: '', role: '', phone: '', email: '' },
-                ]);
-              }}
-            >
-              {t('add')}
-            </Button>
-          ) : (
-            <p className="text-text-muted">{t('most', { most: MAX_PEOPLE })}</p>
-          )}
-          <FailureMessage failure={failure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('notNow')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              />
+            </Field>
+            <Field id={`person-role-${p.key}`} label={t('role')}>
+              <Input
+                value={p.role}
+                maxLength={80}
+                autoComplete="off"
+                onChange={(e) => {
+                  change(p.key, 'role', e.currentTarget.value);
+                }}
+              />
+            </Field>
+            <Field id={`person-phone-${p.key}`} label={t('phone')}>
+              <Input
+                value={p.phone}
+                type="tel"
+                inputMode="tel"
+                maxLength={20}
+                autoComplete="off"
+                onChange={(e) => {
+                  change(p.key, 'phone', e.currentTarget.value);
+                }}
+              />
+            </Field>
+            <Field id={`person-email-${p.key}`} label={t('email')}>
+              <Input
+                value={p.email}
+                type="email"
+                maxLength={254}
+                autoComplete="off"
+                onChange={(e) => {
+                  change(p.key, 'email', e.currentTarget.value);
+                }}
+              />
+            </Field>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            aria-label={t('removeFor', { number: index + 1 })}
+            onClick={() => {
+              setPeople((all) => all.filter((x) => x.key !== p.key));
+            }}
+          >
+            {t('remove')}
+          </Button>
+        </fieldset>
+      ))}
+      {people.length < MAX_PEOPLE ? (
+        <Button
+          variant="secondary"
+          className="self-start"
+          onClick={() => {
+            setPeople((all) => [
+              ...all,
+              { key: crypto.randomUUID(), name: '', role: '', phone: '', email: '' },
+            ]);
+          }}
+        >
+          <AddIcon aria-hidden />
+          {t('add')}
+        </Button>
+      ) : (
+        <p className="text-text-muted">{t('most', { most: MAX_PEOPLE })}</p>
+      )}
+      <FailureMessage failure={failure} />
+    </FormDialog>
   );
 }
 
@@ -225,21 +196,16 @@ export function ItemLinkDialog({
   vendorId,
   vendorName,
   exclude,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
+  onDone,
+  ...opened
+}: OpenedForm & {
   vendorId: string;
   vendorName: string;
   exclude: readonly string[];
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: () => void;
 }) {
   const t = useTranslations('procurement.itemForm');
-  const common = useTranslations('common');
   const { run, pending, failure } = useCommand(setItemVendor);
-  const [item, setItem] = useState<ItemDto | undefined>();
+  const [item, setItem] = useState<FoundItem | undefined>();
   const [itemMissing, setItemMissing] = useState(false);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -259,77 +225,33 @@ export function ItemLinkDialog({
         isPreferred: data.get('isPreferred') === 'on',
       },
       () => {
-        toast.success(t('saved', { item: item.name, name: vendorName }));
-        onSaved();
+        onDone(t('saved', { item: item.name, name: vendorName }));
       },
     );
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <FormDialog
+      {...opened}
+      title={t('title', { name: vendorName })}
+      intro={t('intro')}
+      submitLabel={t('submit')}
+      pending={pending}
+      changed={item !== undefined}
+      onSubmit={submit}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('title', { name: vendorName })}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          {item === undefined ? (
-            <>
-              <ItemPicker
-                id="vendor-item-search"
-                label={t('item')}
-                helper={t('itemHelper')}
-                noneFound={t('noneFound')}
-                chooseLabel={t('choose')}
-                chooseFor={(i) => t('chooseFor', { item: i.name })}
-                exclude={exclude}
-                error={itemMissing ? t('itemMissing') : undefined}
-                onChoose={(i) => {
-                  setItem(i);
-                  setItemMissing(false);
-                }}
-              />
-            </>
-          ) : (
-            <div className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
-              <p>
-                <span className="font-medium">{item.name}</span>{' '}
-                <span className="text-text-muted">{item.sku}</span>
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setItem(undefined);
-                }}
-              >
-                {t('change')}
-              </Button>
-            </div>
-          )}
-          <Field id="vendor-item-code" label={t('code')} helper={t('codeHelper')}>
-            <Input name="vendorItemCode" maxLength={60} autoComplete="off" />
-          </Field>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="isPreferred" className="accent-accent size-4" />
-            {t('preferred')}
-          </label>
-          <FailureMessage failure={failure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('notNow')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <ItemSearch
+        id="vendor-item-search"
+        item={item}
+        exclude={exclude}
+        error={itemMissing && item === undefined ? t('itemMissing') : undefined}
+        onItemChange={setItem}
+      />
+      <Field id="vendor-item-code" label={t('code')} helper={t('codeHelper')}>
+        <Input name="vendorItemCode" maxLength={60} autoComplete="off" />
+      </Field>
+      <CheckField name="isPreferred" label={t('preferred')} />
+      <FailureMessage failure={failure} />
+    </FormDialog>
   );
 }

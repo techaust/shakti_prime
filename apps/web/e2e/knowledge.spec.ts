@@ -2,14 +2,17 @@ import { wordDocument } from './support/docx';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
 import { SNAPSHOT_VAULT, storageStatePath } from './support/users';
 
-// The Knowledge Vault (docs/03-roadmap-appendix/phase1.md §8.4, PRD AI-01). The journeys' app runs with the
+// Files, the Knowledge Vault (docs/03-roadmap-appendix/phase1.md §8.4, PRD AI-01). The journeys' app runs with the
 // fake AI transport (`AI_TRANSPORT=fake`, playwright.config.ts): a Word file is read by the app's
 // own Word reader, its passages are embedded by the stand-in, which puts texts that share words
 // close together, and the search finds them. Every text is synthetic.
@@ -26,19 +29,12 @@ test.describe('as an Executive', () => {
     const word = `drip${projectName().replace(/[^a-z]/g, '')}${Date.now().toString(36)}`;
     const title = `Irrigation notes ${word}`;
     await page.goto('/knowledge');
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole('button', { name: 'Add a file' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(
-      dialog.getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
-    ).toBeVisible();
-    await dialog.getByLabel('Title').fill(title);
-    // For one company, so the snapshot company's screen never lists it.
-    await dialog.getByLabel('For').selectOption({ label: 'Shakti Supreme' });
-    await expect(dialog.getByLabel('Who can find it')).toHaveValue('staff_ai_ok');
-    await expectNoAxeViolations(page);
+    await (await hydrated(page.getByRole('button', { name: 'Add a file' }))).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a file' });
+    // The file comes first, and its name fills the box until the person writes another.
     await dialog.locator('input[type="file"]').setInputFiles({
       name: 'Irrigation notes.docx',
       mimeType: WORD,
@@ -48,35 +44,50 @@ test.describe('as an Executive', () => {
         'Flush the filters once a month.',
       ]),
     });
-    // The checks run in the app itself on this machine (no queue), then the uploader says so.
-    await expect(dialog.getByText('Uploaded and checked. Add it to the vault.')).toBeVisible({
+    await expect(dialog.getByText('To be added: Irrigation notes.docx')).toBeVisible({
       timeout: 45_000,
     });
-    await dialog.getByRole('button', { name: 'Add to the vault' }).click();
-    await expect(dialog).toBeHidden({ timeout: 45_000 });
-    await expect(page.getByText('Added. The file is being read for search.')).toBeVisible();
-
-    // The app reads it at once on this machine; the list is read again until it is ready.
-    const card = page.getByRole('listitem').filter({ hasText: title });
-    await expect(card.getByText('Ready to search')).toBeVisible({ timeout: 45_000 });
-    await expect(card.getByText('Shakti Supreme')).toBeVisible();
-    await expect(card.getByText('All staff')).toBeVisible();
-
-    await page.getByLabel('What do you want to know?').fill(`when to run the ${word} line`);
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const hit = page.getByRole('listitem').filter({ hasText: `From ${title}` });
-    await expect(hit).toBeVisible({ timeout: 45_000 });
-    await expect(
-      hit.getByText(`Run the ${word} line for twenty minutes at sunrise.`),
-    ).toBeVisible();
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Irrigation notes');
+    await dialog.getByLabel('Name', { exact: true }).fill(title);
+    // For one company, so the snapshot company's page never lists it.
+    await dialog.getByLabel('For', { exact: true }).selectOption({ label: 'Shakti Supreme' });
+    await expect(dialog.getByRole('radio', { name: 'All staff' })).toBeChecked();
     await expectNoAxeViolations(page);
+    // The checks run in the app itself on this machine (no queue).
+    await dialog.getByRole('button', { name: 'Add the file' }).click();
+    await expect(dialog).toBeHidden({ timeout: 45_000 });
+    await expect(
+      page.getByText('The file is added. It can be searched in a few minutes.'),
+    ).toBeVisible();
+
+    // The app reads it at once on this machine; the list is read again until it is ready, and
+    // then has nothing to say of it.
+    const row = rowOf(tableOrCards(page, 'Files'), title);
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('Shakti Supreme');
+    await expect(row.getByText('Being read')).toHaveCount(0, { timeout: 45_000 });
+
+    // The words found inside it lead to their place in the file.
+    await page.getByLabel('Find files or words').fill(`run the ${word} line`);
+    const inside = page.getByRole('region', { name: 'Words inside files' });
+    const hit = inside.getByRole('listitem').filter({ hasText: title });
+    await expect(hit).toBeVisible({ timeout: 45_000 });
+    await expect(hit).toContainText(`Run the ${word} line for twenty minutes at sunrise.`);
+    await expectNoAxeViolations(page);
+    await hit.getByRole('link').click();
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/knowledge\/files\/[0-9a-f-]{36}\?part=\d+&find=/);
+    const place = page.getByRole('region', { name: /The place you opened$/ });
+    await expect(place.locator('mark', { hasText: word })).toBeVisible();
+    await expectNoAxeViolations(page);
+    // Back goes to the same words, still in the box.
+    await page.getByRole('link', { name: 'Files with these words' }).click();
+    await expect(page.getByLabel('Find files or words')).toHaveValue(`run the ${word} line`);
+    await page.goBack();
 
     // The file itself, from its page: a Word document is saved, under the name it was added with.
-    await page.getByRole('link', { name: title }).first().click();
-    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-    await expectNoAxeViolations(page);
     const saved = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Download file' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Download file' }))).click();
     const download = await saved;
     expect(download.suggestedFilename()).toBe('Irrigation notes.docx');
     expect(await download.failure()).toBeNull();
@@ -90,24 +101,27 @@ test.describe('as an Executive', () => {
     // For management, so no staff screen of another journey ever lists it.
     const title = `Group notes ${projectName().replace(/[^a-z]/g, '')}${Date.now().toString(36)}`;
     await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'Add a file' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Title').fill(title);
-    await dialog.getByLabel('For').selectOption({ label: 'Every company' });
-    await dialog.getByLabel('Who can find it').selectOption('management');
+    await (await hydrated(page.getByRole('button', { name: 'Add a file' }))).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a file' });
+    await dialog.getByLabel('Name', { exact: true }).fill(title);
+    await dialog.getByLabel('For', { exact: true }).selectOption({ label: 'Every company' });
+    await dialog.getByRole('radio', { name: 'Management and Accounts' }).check();
     await dialog.locator('input[type="file"]').setInputFiles({
       name: 'Group notes.docx',
       mimeType: WORD,
       buffer: wordDocument(['Group notes', 'The yearly plan of every company.']),
     });
-    await expect(dialog.getByText('Uploaded and checked. Add it to the vault.')).toBeVisible({
+    await expect(dialog.getByText('To be added: Group notes.docx')).toBeVisible({
       timeout: 45_000,
     });
-    await dialog.getByRole('button', { name: 'Add to the vault' }).click();
+    // The name typed before the file came is kept.
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue(title);
+    await dialog.getByRole('button', { name: 'Add the file' }).click();
     await expect(dialog).toBeHidden({ timeout: 45_000 });
-    const card = page.getByRole('listitem').filter({ hasText: title });
-    await expect(card.getByText('Ready to search')).toBeVisible({ timeout: 45_000 });
-    const address = await card.getByRole('link', { name: title }).getAttribute('href');
+    const row = rowOf(tableOrCards(page, 'Files'), title);
+    await expect(row).toBeVisible();
+    await expect(row.getByText('Being read')).toHaveCount(0, { timeout: 45_000 });
+    const address = await row.getByRole('link', { name: title }).getAttribute('href');
     if (address === null) throw new Error('the file links to its page');
 
     // An Executive of the snapshot company alone, where the upload is not stored.
@@ -130,40 +144,53 @@ test.describe('as an Executive', () => {
     await expect(refused.getByText(title)).toHaveCount(0);
     await staff.close();
 
-    await card.getByRole('button', { name: 'Archive' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Archive' }).click();
-    await expect(page.getByText('Archived. The file no longer appears in search.')).toBeVisible();
+    // It is archived from its own page, which asks first and goes back to the list.
+    await row.getByRole('link', { name: title }).click();
+    await page.getByRole('button', { name: `More actions for ${title}` }).click();
+    await page.getByRole('menuitem', { name: 'Archive the file' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Archive this file?' });
+    await expect(question).toContainText('This cannot be undone.');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Archive the file' }).click();
+    await expect(page.getByText('The file is archived.')).toBeVisible();
+    await expect(page).toHaveURL(/\/knowledge$/);
+    await expect(row).toHaveCount(0);
   });
 });
 
 test.describe('as a tele-caller of the snapshot company', () => {
   test.use(signedInAs('snapshotCaller'));
 
-  test('searches the staff knowledge and cannot change the vault', async ({ page }) => {
+  test('finds a file and a place inside it, and cannot change anything', async ({ page }) => {
     await page.goto('/knowledge');
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
-    const card = page.getByRole('listitem').filter({ hasText: SNAPSHOT_VAULT.title });
-    await expect(card.getByText('Ready to search')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible();
+    await expect(rowOf(tableOrCards(page, 'Files'), SNAPSHOT_VAULT.title)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Archive' })).toHaveCount(0);
 
-    await page.getByLabel('What do you want to know?').fill(SNAPSHOT_VAULT.question);
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const hit = page.getByRole('listitem').filter({ hasText: `From ${SNAPSHOT_VAULT.title}` });
-    await expect(hit.first()).toBeVisible();
-    await expect(
-      hit.first().getByText('Clean the solar panels every two weeks', { exact: false }),
-    ).toBeVisible();
+    const box = await hydrated(page.getByLabel('Find files or words'));
+    await box.fill(SNAPSHOT_VAULT.question);
+    const inside = page.getByRole('region', { name: 'Words inside files' });
+    const hit = inside.getByRole('listitem').filter({ hasText: SNAPSHOT_VAULT.title }).first();
+    await expect(hit).toContainText('Clean the solar panels every two weeks');
     await expectNoAxeViolations(page);
     await snap(page, 'knowledge');
 
-    // Words no file holds: the search says so, and offers no passage in their place.
-    await page.getByLabel('What do you want to know?').fill('xqzv blorptang wibblefrotz');
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    await expect(
-      page.getByText('Nothing in the files you can read matches this. Try other words.'),
-    ).toBeVisible();
-    await expect(hit).toHaveCount(0);
+    // The file opens at that place, its words marked.
+    await hit.getByRole('link').click();
+    await expect(page.getByRole('heading', { name: SNAPSHOT_VAULT.title, level: 1 })).toBeVisible();
+    const place = page.getByRole('region', { name: /The place you opened$/ });
+    await expect(place).toContainText('Clean the solar panels every two weeks');
+    await expect(place.locator('mark').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More actions for/ })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await snap(page, 'knowledge-file', { mask: [page.locator('main time')] });
+    await page.goBack();
+
+    // Words no file holds: the page says so, and offers no place in their stead.
+    await (await hydrated(box)).fill('xqzv blorptang wibblefrotz');
+    await expect(inside.getByText('No file is close to these words.')).toBeVisible();
+    await expect(inside.getByRole('listitem')).toHaveCount(0);
+    await expect(page.getByText('No file has these words in its name.')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

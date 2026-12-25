@@ -1,6 +1,7 @@
 import {
   DomainError,
   ImportJobDto,
+  ImportMappingAsRead,
   importMappingSchemaFor,
   MapImportJobInput,
   newId,
@@ -8,6 +9,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, ne } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { assertImportJobMove, notAtThisStep } from '../../imports/job-state';
 import {
@@ -30,7 +32,8 @@ import {
  * given now or a saved template of the same kind, and saves a new mapping as a template when
  * asked. A mapping that does not give what the kind needs (a lead's name, phone and pipeline; a
  * customer's name and phone; an office's PIN, name and district) is refused. A job may be mapped
- * again until its first row is added; its rows then wait for a fresh preview.
+ * again until its first row is added; its rows then wait for a fresh preview. The form sends the
+ * match it opened with (`seen`).
  */
 export const mapImportJob = defineCommand({
   name: 'imports.job.map',
@@ -54,6 +57,15 @@ export const mapImportJob = defineCommand({
     if (kind === 'vendors') assertVendorImport(ctx.principal);
     if (kind === 'items') await assertItemImport(ctx);
     if (kind === 'installed_base') assertInstalledBaseImport(ctx.principal);
+    if (input.seen !== undefined) {
+      const { mappingJson } = loaded.job;
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { mapping: mappingJson === null ? null : parseStoredMapping(mappingJson) },
+        dto: ImportMappingAsRead,
+        by: lastChangeOf([loaded.job]),
+      });
+    }
 
     let mapping: ImportMapping;
     let templateId: string | null = null;

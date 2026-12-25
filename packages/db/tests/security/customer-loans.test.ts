@@ -139,7 +139,7 @@ beforeAll(async () => {
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id,
                    place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total,
                    round_off, grand_total, state, cancel_reason, created_by)
-          values (${orderId}, ${entity}, ${`J2S/2098-99/${inLetters(orderId.slice(-4))}`}, '2098-99', ${account},
+          values (${orderId}, ${entity}, ${`J2S/2098-99/${inLetters(orderId.slice(-8))}`}, '2098-99', ${account},
                   ${tierId('dealer')}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${state},
                   ${state === 'cancelled' ? 'loans suite cancel' : null}, ${OWNER})`;
       }

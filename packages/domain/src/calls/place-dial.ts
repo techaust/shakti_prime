@@ -5,7 +5,7 @@ import {
   type ProviderCallDto,
 } from '@shakti/contracts';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import { dialCall } from '../commands/calls/dial-call';
+import { assertNumberAsRead, dialCall } from '../commands/calls/dial-call';
 import { recordProviderCall } from '../commands/calls/provider-calls';
 import { recordPhoneDnd } from '../commands/crm/record-phone-dnd';
 import {
@@ -60,9 +60,19 @@ export async function placeDial(
   const logger = deps.logger ?? jsonLogger();
   const now = deps.now ?? new Date();
   const scope = { entityIds: [input.entityId], requestId: deps.requestId };
-  const facts = await executeQuery(principal, scope, (context) => dialFacts(context, input), {
-    name: 'calls.call.dial.facts',
-  });
+  const { seen, ...called } = input;
+  const facts = await executeQuery(
+    principal,
+    scope,
+    async (context) => {
+      const found = await dialFacts(context, called);
+      // Before the calling rules, which would speak of a number the page never showed. Unlike any
+      // other refused press it leaves no `failed` row in the audit trail: no command has run yet.
+      await assertNumberAsRead(context, seen, found);
+      return found;
+    },
+    { name: 'calls.call.dial.facts' },
+  );
   const plan = await prepareDial(facts, now, {
     registry: deps.registry,
     record: async (answer) => {
@@ -92,7 +102,7 @@ export async function placeDial(
     principal,
     scope,
     dialCall,
-    { ...input, contactPhoneId: facts.contactPhoneId },
+    { ...called, seen, contactPhoneId: facts.contactPhoneId },
     { ...deps.options, hosted: deps.hosted, now },
   );
   const call = dialled.call;

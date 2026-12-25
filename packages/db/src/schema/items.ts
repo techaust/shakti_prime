@@ -101,6 +101,8 @@ export const items = pgTable(
     check('items_specs_object_check', sql`jsonb_typeof(${t.specsJson}) = 'object'`),
     index('items_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
     index('items_category_idx').on(t.category),
+    // A list of stock by name reads its page in order and stops (Stock › All items).
+    index('items_name_id_idx').on(t.name, t.id),
   ],
 );
 

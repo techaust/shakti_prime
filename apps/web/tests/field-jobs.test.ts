@@ -27,11 +27,9 @@ import {
   bookVisit,
   deliverDispatch,
   executeCommand,
-  executeQuery,
   memoryFileStore,
   memoryKeyValue,
   memoryLogger,
-  syncPull,
 } from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,6 +40,8 @@ import { signMobileAccessToken } from '../src/auth/mobile-tokens';
 import { completeUploadFor, presignUpload } from '../src/files/uploads';
 import type { Env } from '../src/realtime/keys';
 import { syncPullRoute, syncPushRoute, type SyncRouteDeps } from '../src/sync/routes';
+import { wholePull } from './support/field-fixture';
+import { stepShown } from './support/visit-shown';
 
 // F3 field jobs through the real sync routes on Postgres (docs/03-roadmap-appendix/phase4.md
 // §8.4, §13; docs/runs/phase4/f3-field-jobs.md point 13): each new collection's pull answers the
@@ -523,19 +523,12 @@ describe('the pull of the F3 collections', () => {
       }
     }
     // Both pools answer the same.
-    const read = (pool: 'reader' | 'app_user') =>
-      executeQuery(
-        engineer.principal,
-        { requestId: newId(), entityIds: [E] },
-        syncPull({ limit: 1000, cursorKey: new Uint8Array(32) }),
-        { name: 'fieldJobsPull', pool },
-      );
-    const [reader, user] = await Promise.all([read('reader'), read('app_user')]);
-    if (reader.kind !== 'changes' || user.kind !== 'changes') throw new Error('no changes');
+    const [reader, user] = await Promise.all([
+      wholePull(engineer.principal, E, 'reader'),
+      wholePull(engineer.principal, E, 'app_user'),
+    ]);
     for (const collection of F3_COLLECTIONS) {
-      expect(ids(reader.response.changes, collection)).toEqual(
-        ids(user.response.changes, collection),
-      );
+      expect(ids(reader, collection)).toEqual(ids(user, collection));
     }
     // Another person's cursor is refused as expired.
     const { status, body } = await pullOnce(colleague, cursor);
@@ -557,6 +550,7 @@ describe('the pull of the F3 collections', () => {
       engineerId: engineer.principal.id,
       startsAt: new Date(start).toISOString(),
       endsAt: new Date(start + 3_600_000).toISOString(),
+      seen: await stepShown(job.id, 'survey'),
     });
 
     const { changes } = await pullAll(engineer);
@@ -623,6 +617,7 @@ describe('the pull of the F3 collections', () => {
           ...who,
           startsAt: new Date(start).toISOString(),
           endsAt: new Date(start + 3_600_000).toISOString(),
+          seen: await stepShown(job.id, job === rooftop ? 'survey' : (job.steps.survey ?? '')),
         });
         return slot.id;
       };

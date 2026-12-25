@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeQuery } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   cancelStockCount,
@@ -33,8 +33,11 @@ import {
 import { stockMove } from '../../src/stock/move';
 import { transition } from '../../src/state-machines/define-machine';
 import { serialMachine } from '../../src/state-machines/machines/serial';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { countSeen } from '../fixtures/seen';
 import { onHand, serialOf } from '../stock/stock-fixture';
+import { expectHeldToPage } from '../held-to-page';
 
 /**
  * H3's commands (docs/03-roadmap-appendix/phase3.md §7.3): a count started by the Inventory
@@ -433,6 +436,54 @@ describe('a counter counts blind', () => {
   });
 });
 
+describe('what a counter saves', () => {
+  it('is what they typed, and never a part of a piece', async () => {
+    const f = await countFixture();
+    const bolt = newId();
+    await asMigrator(
+      (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
+        values (${bolt}, ${`CB-${f.tag}`}, ${`Count bolt ${f.tag}`}, 'other', '7318', 'set', false)`,
+    );
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const at = { countId: count.id, binId: f.binA };
+    await expect(
+      run(counter, recordStockCount, { ...at, itemId: bolt, qty: '7.5' }),
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'stock_qty_whole', field: 'qty' },
+    });
+    await run(counter, recordStockCount, { ...at, itemId: bolt, qty: '7' });
+    await run(counter, recordStockCount, { ...at, itemId: f.cable, qty: '7.5' });
+    const rows = (await sheet(counter, count.id)).rows;
+    expect(rows.find((r) => r.itemId === bolt)?.countedQty).toBe('7.000');
+    expect(rows.find((r) => r.itemId === f.cable)?.countedQty).toBe('7.500');
+  });
+
+  it('says when it takes the place of another person’s count, never what that one was', async () => {
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '10' });
+    const [no] = serialNos(f, 1);
+    await gain(f.binA, f.pump, { serialNos: [no ?? ''] });
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const cable = { countId: count.id, binId: f.binA, itemId: f.cable };
+    const pump = { countId: count.id, binId: f.binA, itemId: f.pump };
+    const save = (who: Principal, input: unknown) =>
+      run<{ replacedAnother: boolean }>(who, recordStockCount, input);
+    // Nobody had; then the same person again; then another one.
+    expect((await save(counter, { ...cable, qty: '10' })).replacedAnother).toBe(false);
+    expect((await save(counter, { ...cable, qty: '9' })).replacedAnother).toBe(false);
+    const second = await save(blindCounter, { ...cable, qty: '8' });
+    expect(second.replacedAnother).toBe(true);
+    expect(keysOf(second)).not.toContain('countedQty');
+    expect((await save(blindCounter, { ...pump, serialNos: [no] })).replacedAnother).toBe(false);
+    expect((await save(counter, { ...pump, serialNos: [] })).replacedAnother).toBe(true);
+    // Asked for again, it is a count of its own: the first one stays beside it.
+    await run(manager, recountStockCount, cable);
+    expect((await save(counter, { ...cable, qty: '8' })).replacedAnother).toBe(false);
+    expect((await save(blindCounter, { ...cable, qty: '10' })).replacedAnother).toBe(true);
+  });
+});
+
 describe('blind counting (owner, question B)', () => {
   it('lets the Store Manager count, with no stock of the counted bin to read until it posts', async () => {
     const f = await countFixture();
@@ -493,6 +544,64 @@ describe('blind counting (owner, question B)', () => {
     expect(after.onHand).toBe('43.000');
     expect(after.hidden.card).toBe(false);
     expect(after.bins.sort()).toEqual([f.binA, f.binB].sort());
+  });
+});
+
+describe('what the review of a count showed (AGENTS.md §5)', () => {
+  it('a line counted again meanwhile is not posted under what was read of it', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '100' });
+    const { id: countId } = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'hub',
+    });
+    const line = { countId, binId: f.binA, itemId: f.cable };
+    await run(counter, recordStockCount, { ...line, qty: '98' });
+    await run(counter, submitStockCount, { countId });
+
+    // Read as two metres short, asked again as it is read, then counted as 10 and sent once more.
+    const page = await readBefore(manager, (ctx) => getStockCountReview(ctx, { countId }), {
+      by: other,
+      command: recountStockCount,
+      input: line,
+    });
+    await run(counter, recordStockCount, { ...line, qty: '10' });
+    const sending = await heldCommand(other, submitStockCount, { countId });
+    const seen = {
+      changes: page.lines
+        .filter((l) => Number(l.variance ?? 0) !== 0)
+        .map((l) => ({ lineId: l.lineId, counted: l.counted ?? '', variance: l.variance ?? '' })),
+    };
+    expect(seen.changes).toMatchObject([{ counted: '98.000', variance: '-2.000' }]);
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, postStockCount, {
+        countId,
+        // Still one line: the number alone lets it through.
+        seenChanges: 1,
+        seen: shown as typeof seen,
+        note: 'Two metres short',
+      });
+
+    // Pressed while the new review is being sent: it is waited for, and then told.
+    expect(await meets(sending, () => press(seen))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['changes'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { changes: [{ counted: '10.000', variance: '-90.000' }] },
+    });
+    expect(await onHand(1, f.binA, f.cable)).toBe('100.000');
+    expect((await review(manager, countId)).count.state).toBe('review');
+
+    // A movement after the count changes nothing that posts, so it is no news.
+    await gain(f.binA, f.cable, { qty: '5' });
+    expect(await press(told.now)).toMatchObject({ count: { state: 'posted' } });
+    expect(await onHand(1, f.binA, f.cable)).toBe('15.000');
   });
 });
 
@@ -1143,5 +1252,47 @@ describe('a posted count', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+  });
+});
+
+describe('what the page of a count showed when it is cancelled (AGENTS.md §5)', () => {
+  it('lines counted meanwhile are not lost unread', async () => {
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '100' });
+    await gain(f.binB, f.cable, { qty: '10' });
+    const { id: countId } = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'hub',
+    });
+    const counts = (binId: string) => ({
+      by: counter,
+      command: recordStockCount,
+      input: { countId, binId, itemId: f.cable, qty: '9' },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const { count, progress } = await getStockCountReview(ctx, { countId });
+        return { state: count.state, toCount: progress.toCount };
+      },
+      first: counts(f.binA),
+      second: counts(f.binB),
+      press: (shown) =>
+        executeCommand(manager, {}, cancelStockCount, {
+          countId,
+          cancelReason: 'Started for the wrong hub',
+          seen: shown,
+        }),
+      record: () => asMigrator((m) => m`select * from stock_counts where id = ${countId}`),
+    });
+    expect(seen).toEqual({ state: 'open', toCount: 2 });
+    expect(told).toEqual({
+      changed: ['state', 'toCount'],
+      now: { state: 'counting', toCount: 1 },
+      by: null,
+      at: null,
+    });
+    expect(answer.state).toBe('cancelled');
   });
 });

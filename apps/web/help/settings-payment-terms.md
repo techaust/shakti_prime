@@ -6,8 +6,9 @@ How each company's orders are paid: the advance, the balance and when each is du
 
 - Set the payments of each kind of order: how much, and when each falls due.
 - Hold a payment until a customer's loan is sanctioned or paid out.
-- Publish the terms as a new version.
+- Press **Change terms** and publish them as a new version. The earlier ones stay listed.
 
 ## Good to know
 
+- The percentages must add up to 100, and the last payment is always a percentage: it takes what is left.
 - Orders confirmed from then on follow the new version. Orders already planned keep theirs.

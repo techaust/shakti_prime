@@ -1,10 +1,11 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { hasGrant, newId, type Principal } from '@shakti/contracts';
+import { hasGrant, newId, STAFF_ROLE_KEYS, type Principal } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
   asOutboxPublisher,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -95,7 +96,6 @@ const {
   leadFormOptions,
   listBoardLeads,
   listLeadAssignees,
-  listLeads,
   loadAccount360,
   loseOpportunity,
   nurtureOpportunity,
@@ -103,18 +103,23 @@ const {
   reopenOpportunity,
   winOpportunity,
 } = await import('../src/actions/crm');
-const { listEntities, updateEntity } = await import('../src/actions/org');
+const { listLeadRows } = await import('../src/actions/leads-list');
+const { listEntities, loadCompanyNumbers, updateEntity } = await import('../src/actions/org');
 const {
   listAccountThreads,
   loadThread,
   takeOverThread: takeOver,
 } = await import('../src/actions/messaging');
-const { listOrders } = await import('../src/actions/orders');
-const { listQuotes } = await import('../src/actions/quotes');
+const { listOrderView } = await import('../src/actions/orders');
+const { listQuoteView } = await import('../src/actions/quotes');
+const { registerTallyConnector, revokeTallyConnector, rotateTallyConnectorKey } =
+  await import('../src/actions/tally');
+const { tallyComputers } = await import('../src/actions/tally-computers');
+const { resetFieldCipher } = await import('../src/crypto/kms-cipher');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
-const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
+const { readPriceLists, readPriceSheet, setPrice } = await import('../src/actions/pricing');
 const {
   clearSignInLock,
   getRoleGrants,
@@ -141,7 +146,8 @@ const {
   loadTeams,
   renameTeam,
 } = await import('../src/actions/teams');
-const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
+const { setCompositeRule, setTaxRate, takeBackCompositeRule, takeBackTaxRate } =
+  await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
 const { auditChanges } = await import('../src/screens/audit');
@@ -206,7 +212,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
       await setUserRoles(
@@ -401,7 +407,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('reset a lost authenticator app, drop the cached principal and tell the user once', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
       name: 'Meena',
@@ -430,7 +436,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('keep a reset when the notice email fails', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
     });
@@ -450,7 +456,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,
@@ -525,7 +531,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const bad = { ...lead(1), contact: { name: 'Field check customer', phone: '12' } };
     await expect(createLead(bad)).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
+      error: 'phone_invalid',
       field: 'contact.phone',
     });
   });
@@ -670,10 +676,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('tele_caller_cc', [3]);
     const a = ok(await createLead(lead(3)));
     const b = ok(await createLead(lead(3)));
-    const first = ok(await listLeads({ limit: 1 }));
+    const first = ok(await listLeadRows({ view: 'open', limit: 1 }));
     expect(first.items.map((l) => l.id)).toEqual([b.id]);
     expect(first.nextCursor).not.toBeNull();
-    const second = ok(await listLeads({ limit: 1, cursor: first.nextCursor ?? '' }));
+    const second = ok(
+      await listLeadRows({ view: 'open', limit: 1, cursor: first.nextCursor ?? '' }),
+    );
     expect(second.items.map((l) => l.id)).toEqual([a.id]);
     const options = ok(await leadFormOptions());
     expect(options.pipelines.map((p) => p.key)).toContain('farmer_pumps');
@@ -697,10 +705,10 @@ describe('command and query actions answer a result, never a thrown error (revie
         { entityId: 2, teamId: team2 },
       ],
     });
-    const { items } = ok(await listLeads({ limit: 50 }));
+    const { items } = ok(await listLeadRows({ view: 'open', limit: 50 }));
     expect(items.map((l) => l.id)).toEqual([...made].reverse());
     // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
-    await expectCustomersOpen(items.map((l) => ({ ...l, accountId: l.account.id })));
+    await expectCustomersOpen(items);
     const boards: string[] = [];
     for (const entityId of [1, 2]) {
       const board = await listBoardLeads({
@@ -756,13 +764,15 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
       entityTeams: teams,
     });
-    const quoteRows = ok(await listQuotes({ limit: 50 })).items;
-    const orderRows = ok(await listOrders({ limit: 50 })).items;
+    const quoteRows = ok(await listQuoteView({ view: 'all', limit: 50 })).items;
+    const orderRows = ok(await listOrderView({ view: 'all', limit: 50 })).items;
     expect(quoteRows.map((q) => q.id)).toEqual(quotes);
     expect(orderRows.map((o) => o.id)).toEqual(orders);
     // Each quote and order names its customer, whose page opens and shows it.
     await expectCustomersOpen(quoteRows);
-    const pages = await expectCustomersOpen(orderRows);
+    // An order of the list carries no customer's id; it is made from the quote beside it.
+    expect(orderRows.map((o) => o.customerName)).toEqual(quoteRows.map((q) => q.customerName));
+    const pages = await expectCustomersOpen(quoteRows);
     expect(pages.map((c) => c.orders.map((o) => o.id))).toEqual(orders.map((id) => [id]));
     expect(pages.map((c) => c.quotes.map((q) => q.id))).toEqual(quotes.map((id) => [id]));
   });
@@ -928,7 +938,26 @@ describe('command and query actions answer a result, never a thrown error (revie
       vendors: [],
       serials: [],
       people: [],
+      staff: [],
     });
+    // An HR Admin finds a colleague's page by their name, and nothing of a customer (P2).
+    const employee = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, office, joined_on, created_by)
+               values (${employee}, 1, ${`Kamla ${tag} colleague`}, 'Jaipur', '2026-04-01',
+                       ${request.principal?.id ?? ''})`,
+    );
+    try {
+      const colleague = ok(await searchPalette({ q: tag }));
+      expect(colleague.found.staff.map((s) => s.id)).toEqual([employee]);
+      expect(colleague.words[`staff-${employee}`]).toEqual({
+        label: `Kamla ${tag} colleague`,
+        hint: 'Staff, Jaipur',
+      });
+      expect(colleague.found.customers).toEqual([]);
+    } finally {
+      await asMigrator((m) => m`delete from employees where id = ${employee}`);
+    }
   });
 
   it('search the palette with All companies chosen: a Sales Team Lead finds their teams’ customers', async () => {
@@ -966,7 +995,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
     // `crm.account.read`, every customer of the company and orders by number, the rows `/customers`
     // and `/orders` already show; quotes and team members stay behind their own grants.
-    const tag = `IHPAL${testTag(12)}`.toUpperCase();
+    // Drawn whole: with a beginning of its own it would be like the names of this test's earlier
+    // runs, whose people stay.
+    const tag = testTag(16).toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
     const person = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
       name: `Person ${tag}`,
@@ -1045,9 +1076,11 @@ describe('command and query actions answer a result, never a thrown error (revie
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     request.principal = exec;
-    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      password: true,
+    });
     const suspended = ok(await suspendUser({ userId: target.id }, crypto.randomUUID()));
     expect(suspended.status).toBe('suspended');
     const back = ok(await reactivateUser({ userId: target.id }, crypto.randomUUID()));
@@ -1119,6 +1152,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(inviteUser({ ...invite, email: active.email })).resolves.toEqual({
       ok: false,
       error: 'invite_email_taken',
+      field: 'email',
     });
   });
 
@@ -1132,7 +1166,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
     await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
 
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const team = ok(await createTeam(wanted, crypto.randomUUID()));
     await expect(
       createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),
@@ -1197,41 +1231,197 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('executive');
     await expect(updateEntity({ entityId: 1, upiId: 'not a upi' })).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
+      error: 'upi_id_invalid',
       field: 'upiId',
     });
     // Entity 1 is registered in state 08: a GSTIN of another state is named under the GSTIN.
     await expect(
-      updateEntity({ entityId: 1, gstin: '27ABCDE1234F1Z5' }, crypto.randomUUID()),
+      updateEntity({ entityId: 1, gstin: '27ABCDE1234F1Z0' }, crypto.randomUUID()),
     ).resolves.toEqual({ ok: false, error: 'gstin_state_mismatch', field: 'gstin' });
-    await expect(updateEntity({ entityId: 1, pin: '12345' })).resolves.toEqual({
+  });
+
+  it('say of each value of a company, a bank account and an invitation what is wrong (M4)', async () => {
+    request.principal = await createTestPrincipal('executive');
+    const bank = {
+      bankName: 'State Bank of India',
+      accountNumber: '301872645',
+      ifsc: 'SBIN0011528',
+      branch: 'Vaishali Nagar',
+    };
+    // As its form shows it where no account is recorded yet.
+    const seen = { bankName: null, accountNumber: null, ifsc: null, branch: null };
+    const wrong: [Record<string, unknown>, string, string][] = [
+      [{ brandName: 'S' }, 'brandName', 'brand_name_invalid'],
+      [{ gstin: '08ABCDE1234F1Z5' }, 'gstin', 'gstin_invalid'],
+      [{ stateCode: '39' }, 'stateCode', 'gst_state_invalid'],
+      [{ addressLine1: 'P' }, 'addressLine1', 'address_line_invalid'],
+      [{ city: 'J' }, 'city', 'city_invalid'],
+      [{ pin: '12' }, 'pin', 'pin_invalid'],
+      [{ phone: '12345' }, 'phone', 'phone_invalid'],
+      [{ email: 'office at shakti' }, 'email', 'email_invalid'],
+      [{ website: 'shakti supreme' }, 'website', 'website_invalid'],
+      [
+        { seen, bankDetails: { ...bank, bankName: 'S' } },
+        'bankDetails.bankName',
+        'bank_name_invalid',
+      ],
+      [
+        { seen, bankDetails: { ...bank, accountNumber: '3018x' } },
+        'bankDetails.accountNumber',
+        'account_number_invalid',
+      ],
+      [{ seen, bankDetails: { ...bank, ifsc: 'SBIN1' } }, 'bankDetails.ifsc', 'ifsc_invalid'],
+      [
+        { seen, bankDetails: { ...bank, branch: 'V' } },
+        'bankDetails.branch',
+        'bank_branch_invalid',
+      ],
+    ];
+    for (const [value, field, error] of wrong) {
+      await expect(updateEntity({ entityId: 1, ...value }), field).resolves.toEqual({
+        ok: false,
+        error,
+        field,
+      });
+    }
+    // Two at once: the first, and the other beside it (N3).
+    const both = { seen, bankDetails: { ...bank, accountNumber: '3018x', ifsc: 'SBIN1' } };
+    await expect(updateEntity({ entityId: 1, ...both })).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
-      field: 'pin',
+      error: 'account_number_invalid',
+      field: 'bankDetails.accountNumber',
+      others: [{ field: 'bankDetails.ifsc', error: 'ifsc_invalid' }],
     });
+    const invitation = {
+      email: 'new.person@shakti.test',
+      displayName: 'New Person',
+      entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
+    };
+    await expect(inviteUser({ ...invitation, email: 'new.person' })).resolves.toEqual({
+      ok: false,
+      error: 'email_invalid',
+      field: 'email',
+    });
+    await expect(inviteUser({ ...invitation, displayName: 'N' })).resolves.toEqual({
+      ok: false,
+      error: 'person_name_invalid',
+      field: 'displayName',
+    });
+  });
+
+  it('give a company’s numbers to who may change them, and to no other role (D9)', async () => {
+    request.principal = await createTestPrincipal('executive', [1]);
+    expect(ok(await loadCompanyNumbers({ entityId: 1 }))).toHaveProperty('outOfUse');
+    for (const role of STAFF_ROLE_KEYS.filter((r) => r !== 'executive')) {
+      request.principal = await createTestPrincipal(role, [1]);
+      await expect(loadCompanyNumbers({ entityId: 1 }), role).resolves.toEqual({
+        ok: false,
+        error: 'forbidden',
+      });
+    }
+  });
+
+  // A list typed down sends each changed price on its own, by the one command that sets a price.
+  it('save twenty prices one by one: a refused one saves none of itself and stops no other', async () => {
+    const executive = await createTestPrincipal('executive');
+    const tag = testTag(8).toLowerCase();
+    const tier = newId();
+    const list = newId();
+    const typed = Array.from({ length: 20 }, (_, n) => ({
+      itemId: newId(),
+      price: `${String(100 + n)}.50`,
+      key: crypto.randomUUID(),
+    }));
+    const refused = typed[9]?.itemId;
+    await asMigrator(async (m) => {
+      await m`insert into price_tiers (id, code, name) values (${tier}, ${`twenty_${tag}`}, ${`Twenty ${tag}`})`;
+      await m`insert into price_lists (id, tier_id, entity_id, version, effective_from)
+              values (${list}, ${tier}, 1, 1, '2090-01-01')`;
+      for (const [n, { itemId }] of typed.entries()) {
+        // The tenth stopped being sold while the page was open.
+        await m`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json, is_active)
+                values (${itemId}, ${`TW-${tag}-${String(n)}`}, ${`Twenty ${tag} ${String(n)}`}, 'other', '8413', 'nos',
+                        false, '{}'::jsonb, ${itemId !== refused})`;
+      }
+    });
+    try {
+      request.principal = executive;
+      const saveAll = async () => {
+        const answers = [];
+        for (const { itemId, price, key } of typed) {
+          const seen = { state: 'draft', price: null } as const;
+          answers.push(await setPrice({ priceListId: list, itemId, price, seen }, key));
+        }
+        return answers;
+      };
+      const stored = () =>
+        asMigrator(async (m) => ({
+          prices: await m<{ item_id: string; price: string }[]>`
+            select item_id, price from price_list_items where price_list_id = ${list} order by price`,
+          changes: await m<{ n: number }[]>`
+            select count(*)::int as n from price_change_log c join price_list_items p on p.id = c.price_list_item_id
+             where p.price_list_id = ${list}`,
+        }));
+      const saved = typed
+        .filter((t) => t.itemId !== refused)
+        .map(({ itemId, price }) => ({ item_id: itemId, price }));
+      // Sent again with the same keys, as after a lost answer: the same answers, and no second change.
+      for (const answers of [await saveAll(), await saveAll()]) {
+        for (const [n, answer] of answers.entries()) {
+          if (typed[n]?.itemId === refused) {
+            expect(answer).toEqual({ ok: false, error: 'price_item_missing' });
+          } else {
+            expect(ok(answer)).toMatchObject({ itemId: typed[n]?.itemId, price: typed[n]?.price });
+          }
+        }
+        const { prices, changes } = await stored();
+        expect(prices).toEqual(saved);
+        expect(changes[0]?.n).toBe(19);
+      }
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update price_lists set archived_at = now() where id = ${list}`;
+        await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier}`;
+        await m`update items set is_active = false, archived_at = now() where sku like ${`TW-${tag}-%`}`;
+      });
+    }
   });
 
   it('read price lists and prices, and keep price changes to an Executive', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    const lists = ok(await listPriceLists());
+    const { lists } = ok(await readPriceLists({}));
     const list = lists[0];
     if (list !== undefined) {
-      const page = ok(await listPrices({ priceListId: list.id, limit: 2 }));
+      const page = ok(
+        await readPriceSheet({ priceListId: list.id, view: 'all', category: 'pump', limit: 2 }),
+      );
       expect(page.items.length).toBeLessThanOrEqual(2);
       for (const row of page.items) expect(row).not.toHaveProperty('cost');
       if (page.nextCursor !== null) {
-        const next = ok(await listPrices({ priceListId: list.id, cursor: page.nextCursor }));
-        const seen = new Set(page.items.map((r) => r.itemId));
-        for (const row of next.items) expect(seen.has(row.itemId)).toBe(false);
+        const next = ok(
+          await readPriceSheet({
+            priceListId: list.id,
+            view: 'all',
+            category: 'pump',
+            cursor: page.nextCursor,
+          }),
+        );
+        const seen = new Set(page.items.map((r) => r.id));
+        for (const row of next.items) expect(seen.has(row.id)).toBe(false);
       }
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.itemId, price: '100.00' }),
+          setPrice({
+            priceListId: list.id,
+            itemId: item.id,
+            price: '100.00',
+            seen: { state: page.list.state, price: item.price },
+          }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }
-    await expect(listPrices({ priceListId: 'nope' })).resolves.toMatchObject({
+    await expect(readPriceSheet({ priceListId: 'nope' })).resolves.toMatchObject({
       ok: false,
       error: 'validation_failed',
     });
@@ -1262,7 +1452,7 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
       await setTaxRate({ hsn: code, ratePct: '12.00', effectiveFrom: farDay(0) }, newId()),
     );
     created.rates.push(rate.id);
-    expect(rate).toMatchObject({ hsn: code, ratePct: '12.00', effectiveTo: null });
+    expect(rate).toMatchObject({ hsn: code, ratePct: '12.00', lastDay: null });
     await expect(
       setTaxRate({ hsn: code, itemId: newId(), ratePct: '12.00', effectiveFrom: farDay(1) }),
     ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
@@ -1283,6 +1473,42 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
     ).resolves.toEqual({ ok: false, error: 'unauthorized' });
   });
 
+  it('takes back a rate and a split nobody has used, and says what a wrong date is (D2, M4)', async () => {
+    request.principal = await createTestPrincipal('accounts');
+    const code = hsn();
+    const first = ok(
+      await setTaxRate({ hsn: code, ratePct: '12.00', effectiveFrom: farDay(0) }, newId()),
+    );
+    const mistyped = ok(
+      await setTaxRate({ hsn: code, ratePct: '81.00', effectiveFrom: farDay(5) }, newId()),
+    );
+    created.rates.push(first.id, mistyped.id);
+    const taken = { taxRateId: mistyped.id, reason: 'Typed 81 for 18' };
+    await expect(takeBackTaxRate({ ...taken, reason: ' ' })).resolves.toEqual({
+      ok: false,
+      error: 'reason_too_short',
+      field: 'reason',
+    });
+    request.principal = await createTestPrincipal('general_manager', [1]);
+    await expect(takeBackTaxRate(taken)).resolves.toEqual({ ok: false, error: 'forbidden' });
+    request.principal = await createTestPrincipal('accounts');
+    const key = newId();
+    const answer = { ok: true, data: { id: mistyped.id, goesOnId: first.id } };
+    await expect(takeBackTaxRate(taken, key)).resolves.toEqual(answer);
+    // The same press again is answered from its key.
+    await expect(takeBackTaxRate(taken, key)).resolves.toEqual(answer);
+    await expect(takeBackTaxRate(taken)).resolves.toEqual({ ok: false, error: 'tax_row_gone' });
+    await expect(
+      takeBackCompositeRule({ compositeRuleId: newId(), reason: 'Not there' }),
+    ).resolves.toEqual({ ok: false, error: 'tax_row_gone' });
+    await expect(
+      setTaxRate({ hsn: code, ratePct: '5.00', effectiveFrom: farDay(9), lastDay: farDay(8) }),
+    ).resolves.toEqual({ ok: false, error: 'last_day_too_soon', field: 'lastDay' });
+    await expect(
+      setTaxRate({ hsn: '12', ratePct: '5.00', effectiveFrom: farDay(9) }),
+    ).resolves.toEqual({ ok: false, error: 'hsn_invalid', field: 'hsn' });
+  });
+
   it('setCompositeRule records a split for Accounts and refuses shares that miss 100', async () => {
     request.principal = await createTestPrincipal('accounts');
     const split = {
@@ -1293,20 +1519,17 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
       servicesRatePct: '18.00',
     };
     const rule = ok(
-      await setCompositeRule(
-        { ...split, effectiveFrom: farDay(10), effectiveTo: farDay(20) },
-        newId(),
-      ),
+      await setCompositeRule({ ...split, effectiveFrom: farDay(10), lastDay: farDay(19) }, newId()),
     );
     created.rules.push(rule.id);
-    expect(rule).toMatchObject({ goodsSharePct: '70.00', effectiveTo: farDay(20) });
+    expect(rule).toMatchObject({ goodsSharePct: '70.00', lastDay: farDay(19) });
     await expect(
       setCompositeRule({ ...split, servicesSharePct: '20.00', effectiveFrom: farDay(30) }),
-    ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
+    ).resolves.toEqual({ ok: false, error: 'shares_not_whole', field: 'servicesSharePct' });
 
     request.principal = await createTestPrincipal('general_manager', [1]);
     await expect(
-      setCompositeRule({ ...split, effectiveFrom: farDay(40), effectiveTo: farDay(50) }),
+      setCompositeRule({ ...split, effectiveFrom: farDay(40), lastDay: farDay(49) }),
     ).resolves.toEqual({ ok: false, error: 'forbidden' });
   });
 
@@ -1488,6 +1711,39 @@ describe('Admin › Roles actions (docs/03-roadmap-appendix/phase1.md §6.2)', (
         (m) => m`update roles set customised_at = null where id = ${roleId('field_engineer')}`,
       );
       await runSeeds();
+    }
+  });
+});
+
+describe('a new key for a Tally connector (AGENTS.md §5)', () => {
+  it('is made only beside the keys its page showed: the action hands them on', async () => {
+    vi.stubEnv('FIELD_ENCRYPTION_KEY', Buffer.alloc(32, 13).toString('base64'));
+    resetFieldCipher();
+    request.principal = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const { connector } = ok(await registerTallyConnector({ name: `Actions suite ${testTag(6)}` }));
+    const connectorId = connector.id;
+    const shown = async () => {
+      const found = ok(await tallyComputers()).computers.find(
+        (c) => c.connector.id === connectorId,
+      );
+      if (found === undefined) throw new Error('the connector is not listed');
+      const { keyHint, nextKeyHint } = found.connector;
+      return { keyHint, nextKeyHint };
+    };
+    try {
+      const seen = await shown();
+      const made = ok(await rotateTallyConnectorKey({ connectorId, seen })).connector;
+      // The page still shows no new key, and the one made since may be being typed in.
+      expect(await rotateTallyConnectorKey({ connectorId, seen })).toMatchObject({
+        ok: false,
+        error: 'changed_since_read',
+        asRead: { changed: ['nextKeyHint'], now: { nextKeyHint: made.nextKeyHint } },
+      });
+      expect(await shown()).toEqual({ ...seen, nextKeyHint: made.nextKeyHint });
+    } finally {
+      ok(await revokeTallyConnector({ connectorId }));
+      vi.unstubAllEnvs();
+      resetFieldCipher();
     }
   });
 });

@@ -6,14 +6,14 @@ import {
   type DialPlanDto,
   ListCallQueueInput,
   ListTeamQueuesInput,
-  LoadCallLeadInput,
   LogCallInput,
   SearchCallLeadsInput,
-  type CallLeadDto,
+  type CallingTeamDto,
   type CallQueuePageDto,
   type DialNumberDto,
   type LeadSearchHitDto,
   type LogCallResultDto,
+  type Principal,
   type TeamQueueDto,
 } from '@shakti/contracts';
 import {
@@ -27,7 +27,7 @@ import {
   executeQuery,
   listCallQueue as listCallQueueQuery,
   listTeamQueuesAcross,
-  loadCallLead as loadCallLeadQuery,
+  loadCallingTeamAcross,
   logCall as logCallCommand,
   searchLeadsAcross,
 } from '@shakti/domain';
@@ -41,6 +41,7 @@ import {
   requestMeta,
   signedIn,
   signedInIn,
+  signedInQuietly,
   testNow,
 } from './support';
 
@@ -49,38 +50,29 @@ const SEARCH_HITS = 8;
 
 /**
  * The Cold Caller workspace (`/calling`, docs/03-roadmap-appendix/phase1.md §7.2): thin wrappers (docs/06-api.md
- * §4) over the calling queries and `calls.log`. A read or a call of one lead is narrowed to the
+ * §4) over the calling queries and `calls.log`. A call of one lead is narrowed to the
  * lead's company, so the caller acts with their team there (AUDIT M24).
  */
 
 /** A caller's queue, or a team member's for a team lead, a page at a time. */
 export async function listCallQueue(rawInput: unknown): Promise<ActionResult<CallQueuePageDto>> {
-  return toResult('listCallQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListCallQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listCallQueueQuery(context, input),
-      { name: 'listCallQueue' },
-    );
-  });
+  return toResult('listCallQueue', async () => queuePage(await signedIn(), rawInput));
 }
 
-/** The lead open in the workspace. */
-export async function loadCallLead(rawInput: unknown): Promise<ActionResult<CallLeadDto>> {
-  return toResult('loadCallLead', async () => {
-    const principal = await signedIn();
-    const input = parseInput(LoadCallLeadInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => loadCallLeadQuery(context, input),
-      { name: 'loadCallLead' },
-    );
-  });
+/** The same queue read again while the page is in sight, which never extends the session (WEB-8). */
+export async function recheckCallQueue(rawInput: unknown): Promise<ActionResult<CallQueuePageDto>> {
+  return toResult('recheckCallQueue', async () => queuePage(await signedInQuietly(), rawInput));
+}
+
+async function queuePage(principal: Principal, rawInput: unknown): Promise<CallQueuePageDto> {
+  const input = parseInput(ListCallQueueInput, rawInput);
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+    (context) => listCallQueueQuery(context, input),
+    { name: 'listCallQueue' },
+  );
 }
 
 /** The number to dial (`D`), only inside calling hours. */
@@ -129,7 +121,7 @@ export async function planCall(rawInput: unknown): Promise<ActionResult<DialPlan
         );
       },
     });
-    return toDialPlanDto(facts.contactPhoneId, plan);
+    return toDialPlanDto(facts.contactPhoneId, plan, now);
   });
 }
 
@@ -159,6 +151,25 @@ export async function listTeamQueues(rawInput: unknown): Promise<ActionResult<Te
       principal,
       companyRead(principal, requestId, 'listTeamQueues'),
       input,
+    );
+  });
+}
+
+/**
+ * Calling's team as its lead opens it: each caller with what they are behind on, and the leads
+ * nobody has. Read once for each company the person leads a team in, as their leads list is.
+ */
+export async function loadCallingTeam(rawInput: unknown): Promise<ActionResult<CallingTeamDto>> {
+  return toResult('loadCallingTeam', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListTeamQueuesInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return loadCallingTeamAcross(
+      principal,
+      companyRead(principal, requestId, 'loadCallingTeam'),
+      input,
+      now,
     );
   });
 }

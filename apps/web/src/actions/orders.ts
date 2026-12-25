@@ -2,27 +2,43 @@
 
 import {
   AcceptQuoteInput,
+  CancelSalesOrderInput,
   CreateSalesOrderInput,
   DealerCreditHistoryInput,
+  DealerOrderCreditInput,
   ListDealerCreditInput,
-  ListSalesOrdersInput,
+  ListOrderDealersInput,
+  ListOrderViewInput,
   RecordDealerOutstandingInput,
+  ReleaseCreditInput,
   SalesOrderBuilderInput,
-  SalesOrderReasonInput,
+  SalesOrderDraftInput,
   SalesOrderRefInput,
+  SearchOrderItemsInput,
   SetDealerTermsInput,
   type ConfirmSalesOrderDto,
   type DealerCreditHistoryDto,
   type DealerCreditPageDto,
+  type DealerOrderCreditDto,
   type DealerOutstandingDto,
   type DealerTermsDto,
+  type OrderCancelEndsDto,
   type OrderWithoutPricesDto,
-  type OrderWithoutPricesPageDto,
+  type OrderDealersDto,
+  type OrderHistoryDto,
+  type OrderPaidDto,
+  type OrderContactDto,
+  type OrderPapersDto,
+  type OrderViewSizesDto,
+  type OrderViewPageDto,
+  type OrderViewPageWithoutPricesDto,
+  type OrderWaitDto,
   type QuoteDto,
+  type PricedSearchDto,
   type SalesOrderBuilderDto,
   type SalesOrderDto,
-  type SalesOrderPageDto,
   type SalesOrderPreviewDto,
+  type SalespersonDto,
 } from '@shakti/contracts';
 import {
   acceptQuote as acceptQuoteCommand,
@@ -35,12 +51,24 @@ import {
   getOrderWithoutPrices as getOrderWithoutPricesQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
-  listOrdersWithoutPrices as listOrdersWithoutPricesQuery,
-  listSalesOrdersAcross,
-  loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
+  listOrderDealers as listOrderDealersAcross,
+  listOrderView as listOrderViewAcross,
+  listOrderViewWithoutPrices as listOrderViewWithoutPricesQuery,
+  listSalespeople as listSalespeopleQuery,
+  loadSalesOrderForm as loadSalesOrderFormQuery,
   previewSalesOrder as previewSalesOrderQuery,
+  readDealerOrderCredit,
+  readOrderCancelEnds,
+  readOrderHistory,
+  readOrderHistoryWithoutPrices,
+  readOrderPaid,
+  readOrderContact,
+  readOrderPapers,
+  readOrderViewSizes,
+  readOrderWait,
   recordDealerOutstanding as recordDealerOutstandingCommand,
   releaseCredit as releaseCreditCommand,
+  searchOrderItems as searchOrderItemsQuery,
   setDealerTerms as setDealerTermsCommand,
   type AnyCommand,
 } from '@shakti/domain';
@@ -83,19 +111,70 @@ export async function acceptQuote(
   );
 }
 
+/** Who a dealer's order may be for: the dealers the person may order for. */
+export async function listOrderDealers(rawInput: unknown): Promise<ActionResult<OrderDealersDto>> {
+  return toResult('listOrderDealers', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListOrderDealersInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listOrderDealersAcross(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderDealers' }),
+      input,
+    );
+  });
+}
+
 /** What the dealer's order form opens with (docs/03-roadmap-appendix/phase1.md §8.3). */
-export async function loadOrderBuilder(
+export async function loadOrderForm(
   rawInput: unknown,
 ): Promise<ActionResult<SalesOrderBuilderDto>> {
-  return toResult('loadOrderBuilder', async () => {
+  return toResult('loadOrderForm', async () => {
     const principal = await signedIn();
     const input = parseInput(SalesOrderBuilderInput, rawInput);
+    const { requestId } = await requestMeta();
+    // Where orders are written: a copy a moment behind would not name the one just made.
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadSalesOrderFormQuery(context, input),
+      { name: 'loadOrderForm', pool: 'app_user' },
+    );
+  });
+}
+
+/** The first items of the dealer's price list whose name or code holds the words. */
+export async function searchOrderItems(rawInput: unknown): Promise<ActionResult<PricedSearchDto>> {
+  return toResult('searchOrderItems', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SearchOrderItemsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => loadSalesOrderBuilderQuery(context, input),
-      { name: 'loadOrderBuilder' },
+      (context) => searchOrderItemsQuery(context, input),
+      { name: 'searchOrderItems' },
+    );
+  });
+}
+
+/**
+ * The dealer's credit before a line is typed, or with a draft order counted (`orderId`), for whoever
+ * may make the dealer's order; null when there is none to show.
+ */
+export async function dealerOrderCredit(
+  rawInput: unknown,
+): Promise<ActionResult<DealerOrderCreditDto | null>> {
+  return toResult('dealerOrderCredit', async () => {
+    const principal = await signedIn();
+    const input = parseInput(DealerOrderCreditInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readDealerOrderCredit(context, input),
+      { name: 'dealerOrderCredit' },
     );
   });
 }
@@ -104,7 +183,7 @@ export async function loadOrderBuilder(
 export async function previewOrder(rawInput: unknown): Promise<ActionResult<SalesOrderPreviewDto>> {
   return toResult('previewOrder', async () => {
     const principal = await signedIn();
-    const input = parseInput(CreateSalesOrderInput, rawInput);
+    const input = parseInput(SalesOrderDraftInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
@@ -144,18 +223,153 @@ export async function getOrder(rawInput: unknown): Promise<ActionResult<SalesOrd
   });
 }
 
-/** A page of `/orders`, newest first, in the companies being viewed. */
-export async function listOrders(rawInput: unknown): Promise<ActionResult<SalesOrderPageDto>> {
-  return toResult('listOrders', async () => {
+/** What one order waits for and since when, as the lists say it. */
+export async function orderWait(rawInput: unknown): Promise<ActionResult<OrderWaitDto>> {
+  return toResult('orderWait', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListSalesOrdersInput, rawInput);
+    const input = parseInput(SalesOrderRefInput, rawInput);
     const { requestId } = await requestMeta();
-    return listSalesOrdersAcross(
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderWait(context, input),
+      { name: 'orderWait' },
+    );
+  });
+}
+
+/** What happened to one order, by its own rows. */
+export async function orderHistory(rawInput: unknown): Promise<ActionResult<OrderHistoryDto>> {
+  return toResult('orderHistory', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderHistory(context, input),
+      { name: 'orderHistory' },
+    );
+  });
+}
+
+/** The same for whoever sends its goods, without the reasons people typed. */
+export async function orderHistoryWithoutPrices(
+  rawInput: unknown,
+): Promise<ActionResult<OrderHistoryDto>> {
+  return toResult('orderHistoryWithoutPrices', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderHistoryWithoutPrices(context, input),
+      { name: 'orderHistoryWithoutPrices' },
+    );
+  });
+}
+
+/** What is paid of one order and still to pay, for whoever reads its payments. */
+export async function orderPaid(rawInput: unknown): Promise<ActionResult<OrderPaidDto>> {
+  return toResult('orderPaid', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderPaid(context, input),
+      { name: 'orderPaid' },
+    );
+  });
+}
+
+/** The papers one order has, of those the caller may open. */
+export async function orderPapers(rawInput: unknown): Promise<ActionResult<OrderPapersDto>> {
+  return toResult('orderPapers', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderPapers(context, input),
+      { name: 'orderPapers' },
+    );
+  });
+}
+
+/** The customer's main contact, for calling about the order; null for who does not read them. */
+export async function orderContact(rawInput: unknown): Promise<ActionResult<OrderContactDto>> {
+  return toResult('orderContact', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderContact(context, input),
+      { name: 'orderContact' },
+    );
+  });
+}
+
+/** What ends with an order when it is cancelled, for the question before it. */
+export async function orderCancelEnds(
+  rawInput: unknown,
+): Promise<ActionResult<OrderCancelEndsDto>> {
+  return toResult('orderCancelEnds', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderCancelEnds(context, input),
+      { name: 'orderCancelEnds' },
+    );
+  });
+}
+
+/** The counts beside the views of one order. */
+export async function orderViewSizes(rawInput: unknown): Promise<ActionResult<OrderViewSizesDto>> {
+  return toResult('orderViewSizes', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderViewSizes(context, input),
+      { name: 'orderViewSizes' },
+    );
+  });
+}
+
+/** A page of a view of `/orders`, with the views' counts beside the first, in the companies viewed. */
+export async function listOrderView(rawInput: unknown): Promise<ActionResult<OrderViewPageDto>> {
+  return toResult('listOrderView', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListOrderViewInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listOrderViewAcross(
       principal,
       (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrders' }),
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderView' }),
       input,
     );
+  });
+}
+
+/** Whose quotes and orders the lists may be kept to, for a reader of more than their own. */
+export async function listSalespeople(): Promise<ActionResult<SalespersonDto[]>> {
+  return toResult('listSalespeople', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, listSalespeopleQuery, {
+      name: 'listSalespeople',
+    });
   });
 }
 
@@ -176,19 +390,19 @@ export async function getOrderWithoutPrices(
   });
 }
 
-/** A page of `/orders` without a price (`seesOrdersWithoutPrices()`), in the companies being viewed. */
-export async function listOrdersWithoutPrices(
+/** The same views without a price (`seesOrdersWithoutPrices()`), in the companies being viewed. */
+export async function listOrderViewWithoutPrices(
   rawInput: unknown,
-): Promise<ActionResult<OrderWithoutPricesPageDto>> {
-  return toResult('listOrdersWithoutPrices', async () => {
+): Promise<ActionResult<OrderViewPageWithoutPricesDto>> {
+  return toResult('listOrderViewWithoutPrices', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListSalesOrdersInput, rawInput);
+    const input = parseInput(ListOrderViewInput.omit({ madeBy: true }), rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { requestId },
-      (context) => listOrdersWithoutPricesQuery(context, input),
-      { name: 'listOrdersWithoutPrices' },
+      (context) => listOrderViewWithoutPricesQuery(context, input),
+      { name: 'listOrderViewWithoutPrices' },
     );
   });
 }
@@ -207,28 +421,28 @@ export async function confirmOrder(
   );
 }
 
-/** The Executive releases an order's credit hold, with the reason. */
+/** The Executive releases an order's credit hold, with the reason, at the figures the question said. */
 export async function releaseOrderCredit(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'releaseOrderCredit',
-    SalesOrderReasonInput,
+    ReleaseCreditInput,
     releaseCreditCommand,
     rawInput,
     idempotencyKey,
   );
 }
 
-/** Cancels an order, with the reason. */
+/** Cancels an order that stands where the person read it, with the reason. */
 export async function cancelOrder(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'cancelOrder',
-    SalesOrderReasonInput,
+    CancelSalesOrderInput,
     cancelSalesOrderCommand,
     rawInput,
     idempotencyKey,

@@ -1,12 +1,14 @@
 import { DomainError, ProjectStateSchema } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import type { ChangedBy } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import type { Actor } from '../../state-machines/define-machine';
 import type {
   MilestoneFact,
   ProjectStandardRecord,
 } from '../../state-machines/machines/project-standard';
+import { peopleOfCompanies } from '../../queries/projects/project-people';
 import { requireEntity } from '../crm/opportunity-shared';
 
 export type ProjectRow = typeof schema.projects.$inferSelect;
@@ -90,4 +92,28 @@ export async function writeProject(
   if (done.length !== 1) {
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
+}
+
+/**
+ * Who changed these fields of a project's people or of its portal and bill details, for the refusal
+ * of a page that shows others (`assertAsRead()`), from `app.project_changed_by()`, since a Project
+ * Manager does not read the audit trail. Nobody where none of them changed, where more than one
+ * person changed them (the trail's answer has no order), and where whoever did has no role in a
+ * company of the request.
+ */
+export async function projectChangedBy(
+  ctx: CommandContext,
+  projectId: string,
+  what: 'people' | 'details',
+  fields: readonly string[],
+): Promise<ChangedBy> {
+  if (fields.length === 0) return {};
+  const rows = (await ctx.tx.execute(
+    sql`select person from app.project_changed_by(
+          ${projectId}::uuid, ${what}, ${`{${fields.join(',')}}`}::text[]) as c(person)`,
+  )) as unknown as { person: string }[];
+  const [who, ...others] = rows.map((row) => row.person);
+  if (who === undefined || others.length > 0) return {};
+  if (who !== ctx.principal.id && !(await peopleOfCompanies(ctx, [who])).has(who)) return {};
+  return { id: who };
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
+import { AttendanceDecisionKindSchema } from '../hr/people-reads';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
 
@@ -46,6 +47,19 @@ export const HOME_WAITING_KINDS = [
   'people_not_in',
   'leave_to_decide',
   'claims_to_check',
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  'dispatches_to_send',
+  'counts_to_check',
+  'claims_at_supplier',
+  'visits_to_book',
+  'checks_to_sign',
+  'approvals_to_send',
+  'papers_to_file',
+  'tally_records_unmatched',
+  'tally_checks_held',
+  'claims_to_pay',
+  'dealers_over_limit',
+  'attendance_to_decide',
 ] as const;
 export const HomeWaitingKindSchema = z.enum(HOME_WAITING_KINDS);
 export type HomeWaitingKind = z.infer<typeof HomeWaitingKindSchema>;
@@ -92,7 +106,9 @@ export type HomeStepDto = z.infer<typeof HomeStepDto>;
 /**
  * One record of a waiting line and the words that name it. `id` is the record the row opens: a
  * lead (callbacks, first calls, leads), a chat, a quote, an order, a customer, a project, a
- * dispatch, a purchase order, a price list, an employee, a leave or a claim, as the kind says. A
+ * dispatch, a purchase order, a price list, an employee, a leave, a claim, a stock count, a
+ * warranty claim, a paper, a record or a check of Tally, a check-in or a correction, as the kind
+ * says. An approval, a quality check and a step without a visit open their project, `projectId`. A
  * field a kind does not have, or the reader may not see, is null.
  */
 export const HomeWaitingRowDto = z
@@ -111,10 +127,17 @@ export const HomeWaitingRowDto = z
     days: count.nullable().default(null),
     /** What the record is worth or owes; a purchase order's only with `procurement.rate.read`. */
     amount: MoneySchema.nullable().default(null),
-    /** Why an order is held for credit; of a team's late call, which call it is. */
+    /**
+     * Why an order is held for credit today, for whoever may read the dealer's credit or release it,
+     * or an approver may not approve a purchase order; of a team's late call, which call it is; and
+     * of goods to be collected, the first thing that keeps them, or that Accounts sees to one the
+     * reader may not know (`DispatchHoldSchema`).
+     */
     reason: z.string().nullable().default(null),
-    /** How far a held order takes its dealer over the limit; only for who decides on credit. */
+    /** How far a held order takes its dealer over the limit today, for the same people. */
     overBy: MoneySchema.nullable().default(null),
+    /** A held order whose credit is in order by now: it can be confirmed, and nobody decides. */
+    ready: z.boolean().default(false),
     /** Whether the reader may decide this very record, where the record itself settles it. */
     mayDecide: z.boolean().nullable().default(null),
     /** How many items and kits of a price list have no price. */
@@ -122,7 +145,15 @@ export const HomeWaitingRowDto = z
     step: HomeStepDto.nullable().default(null),
     /** The customer of a lead, whose page opens it. */
     accountId: IdSchema.nullable().default(null),
-    /** The first and the last day a leave asks for. */
+    /** The project of an approval, a quality check or a step without a visit, whose page opens it. */
+    projectId: IdSchema.nullable().default(null),
+    /** How many items differ in a count that waits for its check; only for who may correct stock. */
+    differ: count.nullable().default(null),
+    /** The credit limit of a dealer who is over it. */
+    creditLimit: MoneySchema.nullable().default(null),
+    /** Which page decides an attendance's row: the check-in's or the correction's. */
+    decision: AttendanceDecisionKindSchema.nullable().default(null),
+    /** The first and the last day a leave asks for, or the one day a check-in or correction is of. */
     from: CalendarDateSchema.nullable().default(null),
     to: CalendarDateSchema.nullable().default(null),
   })
@@ -144,6 +175,8 @@ export const HomeWaitingDto = z
     limitSet: z.boolean().nullable().default(null),
     /** How many of them are past that limit, for a kind that also holds those that are not. */
     late: count.nullable().default(null),
+    /** How many goods to be collected cannot leave yet; null for a kind nothing holds back. */
+    held: count.nullable().default(null),
     /** How many of them are the whole group's, so that every company answers the same ones. */
     shared: count.default(0),
     rows: z.array(HomeWaitingRowDto).max(HOME_WAITING_PAGE_MAX),
@@ -296,7 +329,13 @@ export type HomeVisitsDto = z.infer<typeof HomeVisitsDto>;
 
 /** The person's own visits: today's, and the next ones after today. */
 export const HomeOwnVisitsDto = z
-  .object({ entityId: EntityIdSchema, lane: HomeLaneDto, next: z.array(HomeMarkDto) })
+  .object({
+    entityId: EntityIdSchema,
+    lane: HomeLaneDto,
+    next: z.array(HomeMarkDto),
+    /** The visits after today beyond those of `next`. */
+    moreNext: count,
+  })
   .strict();
 export type HomeOwnVisitsDto = z.infer<typeof HomeOwnVisitsDto>;
 

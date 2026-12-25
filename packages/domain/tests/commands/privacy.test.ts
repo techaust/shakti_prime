@@ -19,6 +19,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { setPrivacyContact } from '../../src/commands/privacy/contact';
@@ -47,6 +48,10 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { getPrivacyContact } from '../../src/queries/privacy/privacy';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
 import { seenNow, onePerson } from './erasure-support';
 
 afterAll(closeDb);
@@ -180,7 +185,13 @@ describe('every privacy command', () => {
     [
       'privacy.contact.set',
       setPrivacyContact,
-      { entityId: 1, name: 'Officer', email: 'officer@shakti.test', phone: '9800000001' },
+      {
+        entityId: 1,
+        name: 'Officer',
+        email: 'officer@shakti.test',
+        phone: '9800000001',
+        seen: { name: null, email: null, phone: null },
+      },
     ],
   ])(
     '%s is refused to the General Manager, and to an Executive acting for another company',
@@ -1176,12 +1187,16 @@ describe('privacy.request.erase', () => {
 });
 
 describe('privacy.contact.set', () => {
+  /** The form of a company that has named no one. */
+  const NOBODY = { name: null, email: null, phone: null };
+
   it('sets and changes the company’s grievance officer, by the Executive alone', async () => {
     const input = {
       entityId: 3,
       name: 'Grievance officer',
       email: `g-${tag.toLowerCase()}@shakti.test`,
       phone: '98000 00003',
+      seen: NOBODY,
     };
     expect(
       await failure(run(principalFor('general_manager', [3]), setPrivacyContact, input)),
@@ -1198,10 +1213,71 @@ describe('privacy.contact.set', () => {
     const changed = await run<{ name: string }>(exec, setPrivacyContact, {
       ...input,
       name: 'New officer',
+      seen: { name: input.name, email: input.email, phone: '+919800000003' },
     });
     expect(changed.name).toBe('New officer');
     await asMigrator(
       (m) => m`delete from privacy_contacts where entity_id = 3 and email = ${input.email}`,
     );
+  });
+
+  it('writes over no contact that a colleague named since the form was opened', async () => {
+    const other = await createTestPrincipal('executive', [3]);
+    const of = { entityId: 3, phone: '+919800000003' };
+    const contact = (name: string) => ({
+      ...of,
+      name,
+      email: `o-${tag.toLowerCase()}@shakti.test`,
+    });
+    const asRead = (name: string) => ({ name, email: contact(name).email, phone: of.phone });
+    const none = () => asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
+    await none();
+    // The first contact named by two at once: there is no row to wait for, and still they take turns.
+    const naming = await heldCommand(other, setPrivacyContact, {
+      ...contact('First officer'),
+      seen: NOBODY,
+    });
+    const met = await meets(naming, () =>
+      toldOf(
+        executeCommand(exec, {}, setPrivacyContact, {
+          ...contact('My officer'),
+          seen: NOBODY,
+        }),
+      ),
+    );
+    expect(met).toMatchObject({ waited: true, other: { now: { name: 'First officer' } } });
+    await none();
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const shown = await getPrivacyContact(ctx, { entityId: 3 });
+        return {
+          name: shown?.name ?? null,
+          email: shown?.email ?? null,
+          phone: shown?.phone ?? null,
+        };
+      },
+      first: {
+        by: other,
+        command: setPrivacyContact,
+        input: { ...contact('First officer'), seen: NOBODY },
+      },
+      second: {
+        by: other,
+        command: setPrivacyContact,
+        input: { ...contact('Second officer'), seen: asRead('First officer') },
+      },
+      press: (shown) =>
+        executeCommand(exec, {}, setPrivacyContact, { ...contact('My officer'), seen: shown }),
+      record: () => asMigrator((m) => m`select * from privacy_contacts where entity_id = 3`),
+    });
+    expect(seen).toEqual({ name: null, email: null, phone: null });
+    expect(told).toMatchObject({
+      changed: ['name', 'email', 'phone'],
+      by: { kind: 'person' },
+      now: { name: 'First officer', phone: '+919800000003' },
+    });
+    expect(answer.name).toBe('My officer');
+    await none();
   });
 });

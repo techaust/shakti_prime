@@ -193,7 +193,7 @@ test.describe('the wrong-password email’s button', () => {
     await page.waitForURL(
       (url) => url.pathname === '/settings/profile' && url.hash === '#change-password',
     );
-    await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Password', exact: true })).toBeVisible();
     // Signed in already, the same button goes straight there.
     await page.goto(`${pathname}${search}`);
     await page.waitForURL(

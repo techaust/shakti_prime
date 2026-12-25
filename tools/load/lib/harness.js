@@ -6,7 +6,7 @@
 
 /** Every server action the scenarios call, by scenario; `harness.test.mjs` reads them from the code. */
 export const SCENARIO_ACTIONS = {
-  callers: ['listCallQueue', 'loadCallLead', 'logCall', 'searchCallLeads'],
+  callers: ['listCallQueue', 'loadLeadPage', 'logCall', 'searchCallLeads'],
   sales: ['previewQuote', 'createQuote', 'previewOrder', 'createOrder'],
   import: [
     'startUpload',

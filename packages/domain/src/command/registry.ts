@@ -1,6 +1,6 @@
 import { DomainError } from '@shakti/contracts';
 import { clearSignInLock } from '../commands/admin/clear-sign-in-lock';
-import { setAgentConfig, setKillSwitch } from '../commands/agents/config';
+import { saveAgentSettings, setAgentConfig, setKillSwitch } from '../commands/agents/config';
 import {
   approveInboxItem,
   completeInboxItem,
@@ -59,6 +59,7 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
+import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -72,6 +73,7 @@ import { dismissDuplicate, scanDuplicates, suggestDuplicate } from '../commands/
 import { mergeCustomers, mergeLeads, unmergeCustomers } from '../commands/crm/merges';
 import { reopenOpportunity } from '../commands/crm/reopen-opportunity';
 import { recordConsent, withdrawConsent } from '../commands/crm/consent';
+import { addContact } from '../commands/crm/add-contact';
 import { addNote, updateAccount, updateContact, upsertSite } from '../commands/crm/customer';
 import { archiveTag, createTag, tagLead, untagLead } from '../commands/crm/tags';
 import { cancelTask, completeTask, createTask, rescheduleTask } from '../commands/crm/tasks';
@@ -123,6 +125,7 @@ import { draftPlaybookFromFile } from '../commands/knowledge/playbook-from-file'
 import { deleteAskConversation, recordAsk } from '../commands/knowledge/ask';
 import { commitImportBatch, commitImportJob } from '../commands/imports/commit-job';
 import { createImportJob } from '../commands/imports/create-job';
+import { discardImportJob } from '../commands/imports/discard';
 import { failImportJob } from '../commands/imports/fail-job';
 import { mapImportJob } from '../commands/imports/map-job';
 import { previewImportJob } from '../commands/imports/preview-job';
@@ -198,6 +201,7 @@ import { adjustStock, reverseStock, transferStock } from '../commands/inventory/
 // DP1 privacy rights requests, incidents and the grievance contact
 import {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -319,18 +323,16 @@ import { setContrast } from '../commands/profile/set-contrast';
 // SR1 hardening: a person's own sign-ins
 import { endOwnSession, signOutOwnPhone } from '../commands/profile/sign-ins';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
+import { takeBackCompositeRule } from '../commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../commands/tax/take-back-tax-rate';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
 // U1 vendors and supplier quotes.
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
+import { setDocumentRequirement } from '../commands/documents/requirements';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
@@ -378,7 +380,13 @@ import {
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
 // HR1 people and leave.
-import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from '../commands/hr/employees';
 import {
   adjustLeave,
   approveLeave,
@@ -513,6 +521,7 @@ import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeLeftSignIns } from '../commands/hr/close-left-sign-ins';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
 import {
   cancelOrderIncentives,
@@ -520,14 +529,18 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../commands/hr/incentives-moves';
-import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from '../commands/hr/incentives-rules';
 // HR4 the monthly sheet for the CA.
 import {
   downloadSalarySheet,
   issueSalarySheet,
   recordSalarySheetFile,
 } from '../commands/hr/salary-sheets';
-import type { AnyCommand } from './define-command';
+import type { AnyCommand, RegisteredCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
 /** Frozen: no command can be added, replaced or removed at run time (audit ARCH-1). */
@@ -586,6 +599,7 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
+  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,
@@ -610,6 +624,7 @@ export const commands = Object.freeze({
   [untagLead.name]: untagLead,
   [updateAccount.name]: updateAccount,
   [updateContact.name]: updateContact,
+  [addContact.name]: addContact,
   [upsertSite.name]: upsertSite,
   [addNote.name]: addNote,
   [recordConsent.name]: recordConsent,
@@ -702,6 +717,8 @@ export const commands = Object.freeze({
   [setPumpCurve.name]: setPumpCurve,
   [setTaxRate.name]: setTaxRate,
   [setCompositeRule.name]: setCompositeRule,
+  [takeBackTaxRate.name]: takeBackTaxRate,
+  [takeBackCompositeRule.name]: takeBackCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
   [createTeam.name]: createTeam,
@@ -729,6 +746,7 @@ export const commands = Object.freeze({
   [commitImportJob.name]: commitImportJob,
   [commitImportBatch.name]: commitImportBatch,
   [rollbackImportJob.name]: rollbackImportJob,
+  [discardImportJob.name]: discardImportJob,
   [failImportJob.name]: failImportJob,
   [maskImportIdentity.name]: maskImportIdentity,
   [recordImportPurgeFailure.name]: recordImportPurgeFailure,
@@ -782,6 +800,7 @@ export const commands = Object.freeze({
   [editInboxItem.name]: editInboxItem,
   [rejectInboxItem.name]: rejectInboxItem,
   [dismissInboxItem.name]: dismissInboxItem,
+  [saveAgentSettings.name]: saveAgentSettings,
   [setAgentConfig.name]: setAgentConfig,
   [setKillSwitch.name]: setKillSwitch,
   [addKnowledgeFile.name]: addKnowledgeFile,
@@ -867,6 +886,9 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [cancelLeaving.name]: cancelLeaving,
+  [reinstateEmployee.name]: reinstateEmployee,
+  [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,
   [setHoliday.name]: setHoliday,
   [setLeaveType.name]: setLeaveType,
@@ -968,6 +990,7 @@ export const commands = Object.freeze({
   [exportPrivacyRequest.name]: exportPrivacyRequest,
   [erasePrivacyRequest.name]: erasePrivacyRequest,
   [choosePrivacyItem.name]: choosePrivacyItem,
+  [choosePrivacyCopyChat.name]: choosePrivacyCopyChat,
   [recordPrivacyExport.name]: recordPrivacyExport,
   [expirePrivacyExports.name]: expirePrivacyExports,
   [purgeErasedFiles.name]: purgeErasedFiles,
@@ -1028,6 +1051,7 @@ export const commands = Object.freeze({
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [resumeIncentiveRule.name]: resumeIncentiveRule,
   [closeIncentiveMonth.name]: closeIncentiveMonth,
   [releaseOrderIncentives.name]: releaseOrderIncentives,
   [withdrawOrderIncentives.name]: withdrawOrderIncentives,
@@ -1039,7 +1063,7 @@ export const commands = Object.freeze({
   [issueSalarySheet.name]: issueSalarySheet,
   [recordSalarySheetFile.name]: recordSalarySheetFile,
   [downloadSalarySheet.name]: downloadSalarySheet,
-} as const satisfies Record<string, AnyCommand>);
+} as const satisfies Record<string, RegisteredCommand>);
 
 /**
  * Commands a test defines to exercise the runner itself (an event that fails after it is stored,

@@ -3,37 +3,77 @@ import {
   CheckVisitInput,
   CrewsDto,
   DomainError,
+  FindVisitProjectsInput,
+  hasGrant,
   ScheduleBoardDto,
   ScheduleBoardInput,
   ScheduleCompanyInput,
+  ScheduleCountsDto,
   ScheduleQueueDto,
   ScheduleQueueInput,
+  ScheduleVisitDto,
+  ScheduleVisitInput,
   SlotSuggestionsDto,
   SUBSIDY_VISIT_STAGES,
   SubsidyVisitStageSchema,
   SuggestSlotsInput,
   UnavailabilityListDto,
   VisitCheckDto,
+  VISIT_MOVE_DAYS,
+  type BoardAwayDto,
   type BoardSlotDto,
+  type ScheduleConflictDto,
+  VisitProjectsDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { namedHolidaysBetween } from '../../hr/calendar';
+import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
   busyFacts,
   leaveUnderWay,
   nameConflictProjects,
+  peopleNotGoing,
+  projectCustomers,
   sitePoints,
+  subsidyVisitOpen,
   visitPeople,
+  type ScheduledAway,
 } from '../../commands/projects/schedule-shared';
 import {
+  addDays,
   findScheduleConflicts,
+  firstFreeTime,
+  istDay,
   istMidnight,
   suggestSlots,
+  whoCannotGo,
+  type GeoPoint,
   type VisitFact,
 } from '../../projects/schedule';
+import { istDaysBetween } from '../../projects/sla';
+import { DISPATCH_STEP } from '../../projects/waiting';
+import { NAME_SIMILARITY } from '../name-match';
 import { parseQueryInput } from '../parse-input';
+import { matchesBySimilarity } from '../search-text';
+import { BOARD_SEARCH_LIMIT } from './project-facts';
 
 /**
  * The reads of `/projects/schedule` (J5, docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04),
@@ -45,7 +85,9 @@ import { parseQueryInput } from '../parse-input';
 
 type ScheduleReadContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+const QUARTER_MS = 15 * MINUTE_MS;
+const HOUR_MS = 4 * QUARTER_MS;
 const DAY_MS = 24 * HOUR_MS;
 /** The longest visit (`SCHEDULE_SLOT_MAX_HOURS`): a visit seen in a window starts at most this early. */
 export const LONGEST_VISIT_MS = 12 * HOUR_MS;
@@ -65,29 +107,19 @@ function requireScheduler(ctx: ScheduleReadContext, entityId: number): void {
   }
 }
 
+/** The next quarter of an hour: no free time is offered at 14:07 and 32 seconds. */
+const nextQuarter = (at: Date) => new Date(Math.ceil(at.getTime() / QUARTER_MS) * QUARTER_MS);
+
 const uuidList = (ids: readonly string[]) => `{${[...new Set(ids)].join(',')}}`;
 
-/** The customer's name and the village of the projects named (`app.project_customers()`). */
-async function projectCustomers(
-  tx: ScheduleReadContext['tx'],
-  ids: readonly string[],
-): Promise<Map<string, { customerName: string | null; village: string | null }>> {
-  const found = new Map<string, { customerName: string | null; village: string | null }>();
-  if (ids.length === 0) return found;
-  const rows = (await tx.execute(
-    sql`select project_id::text as project_id, account_name, village
-          from app.project_customers(${uuidList(ids)}::uuid[])`,
-  )) as unknown as { project_id: string; account_name: string | null; village: string | null }[];
-  for (const r of rows)
-    found.set(r.project_id, { customerName: r.account_name, village: r.village });
-  return found;
-}
-
-/** The company's engineers: its people whose role there is Field Engineer, by name. */
-function engineersQuery(ctx: ScheduleReadContext, entityId: number) {
+/** The company's Field Engineers who can go on a visit now, by name. */
+async function engineersOf(
+  ctx: ScheduleReadContext,
+  entityId: number,
+): Promise<{ id: string; name: string }[]> {
   const r = schema.userEntityRoles;
   const who = schema.principals;
-  return ctx.tx
+  const engineers = await ctx.tx
     .selectDistinct({ id: who.id, name: who.displayName })
     .from(r)
     .innerJoin(schema.roles, eq(schema.roles.id, r.roleId))
@@ -95,7 +127,33 @@ function engineersQuery(ctx: ScheduleReadContext, entityId: number) {
     .where(and(eq(r.entityId, entityId), eq(schema.roles.key, ENGINEER_ROLE)))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(200);
+  const gone = await peopleNotGoing(
+    ctx.tx,
+    entityId,
+    engineers.map((e) => e.id),
+  );
+  return engineers.filter((e) => !gone.has(e.id));
 }
+
+/** What every read of a visit selects, joined with its project and its step. */
+const VISIT_COLUMNS = {
+  id: schema.scheduleSlots.id,
+  projectId: schema.scheduleSlots.projectId,
+  milestoneId: schema.scheduleSlots.milestoneId,
+  subsidyStage: schema.scheduleSlots.subsidyStage,
+  projectNo: schema.projects.projectNo,
+  // One of the two is always there (`schedule_slots_purpose_check`).
+  stepKey: sql<string>`coalesce(${schema.projectMilestones.key}, ${schema.scheduleSlots.subsidyStage})`,
+  stepTitle: schema.projectMilestones.title,
+  engineerId: schema.scheduleSlots.engineerId,
+  crewId: schema.scheduleSlots.crewId,
+  startsAt: schema.scheduleSlots.startsAt,
+  endsAt: schema.scheduleSlots.endsAt,
+  state: schema.scheduleSlots.state,
+  travelMin: schema.scheduleSlots.travelMin,
+  overrideReason: schema.scheduleSlots.overrideReason,
+  proposedBy: schema.scheduleSlots.proposedBy,
+};
 
 /** The board's visits not cancelled that overlap `[from, to)`, by start (`schedule_slots_entity_starts_idx`). */
 export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from: Date, to: Date) {
@@ -103,24 +161,7 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
   const p = schema.projects;
   const m = schema.projectMilestones;
   return ctx.tx
-    .select({
-      id: s.id,
-      projectId: s.projectId,
-      milestoneId: s.milestoneId,
-      subsidyStage: s.subsidyStage,
-      projectNo: p.projectNo,
-      // One of the two is always there (`schedule_slots_purpose_check`).
-      stepKey: sql<string>`coalesce(${m.key}, ${s.subsidyStage})`,
-      stepTitle: m.title,
-      engineerId: s.engineerId,
-      crewId: s.crewId,
-      startsAt: s.startsAt,
-      endsAt: s.endsAt,
-      state: s.state,
-      travelMin: s.travelMin,
-      overrideReason: s.overrideReason,
-      proposedBy: s.proposedBy,
-    })
+    .select(VISIT_COLUMNS)
     .from(s)
     .innerJoin(p, eq(p.id, s.projectId))
     .leftJoin(m, eq(m.id, s.milestoneId))
@@ -135,6 +176,42 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
     )
     .orderBy(asc(s.startsAt), asc(s.id))
     .limit(BOARD_SLOTS_MAX);
+}
+
+/** A person's time away as the board and a visit's page show it. */
+const boardAway = (a: ScheduledAway, entityId: number): BoardAwayDto => ({
+  id: a.id,
+  personId: a.personId,
+  startsAt: a.startsAt.toISOString(),
+  endsAt: a.endsAt.toISOString(),
+  kind: a.kind,
+  ownCompany: a.entityId === entityId,
+});
+
+type VisitRow = Awaited<ReturnType<typeof boardSlotsQuery>>[number];
+
+/** A visit as the board and its own page show it. */
+function boardSlot(
+  s: VisitRow,
+  customer: { customerName: string | null; village: string | null } | undefined,
+  point: GeoPoint | null,
+  conflicts: ScheduleConflictDto[],
+): BoardSlotDto {
+  const { proposedBy, ...shown } = s;
+  return {
+    ...shown,
+    subsidyStage: SubsidyVisitStageSchema.nullable().parse(shown.subsidyStage),
+    byAssistant: proposedBy === AGENT_PRINCIPAL_IDS['agent:concierge'],
+    byOrchestrator: proposedBy === AGENT_PRINCIPAL_IDS['agent:orchestrator'],
+    state: s.state as BoardSlotDto['state'],
+    startsAt: s.startsAt.toISOString(),
+    endsAt: s.endsAt.toISOString(),
+    customerName: customer?.customerName ?? null,
+    village: customer?.village ?? null,
+    conflicts,
+    lat: point?.lat ?? null,
+    lng: point?.lng ?? null,
+  };
 }
 
 /** The company's crews still on the board, with their members. */
@@ -191,14 +268,21 @@ async function namesOf(
     .orderBy(asc(who.displayName), asc(who.id));
 }
 
+/** Whether a visit is still to take place, so that somebody has to be able to go on it. */
+const toCome = (visit: { state: string; endsAt: Date }, now: Date) =>
+  (visit.state === 'proposed' || visit.state === 'confirmed') && visit.endsAt > now;
+
 /**
  * The board: one day or a week of one company, its rows (each Field Engineer of the company and
- * anyone else with a visit then, or each crew), the visits with their project, step, customer
- * and place, each with its conflicts as they stand now, and the people's time away.
+ * anyone else with a visit then, their crew's too, or each crew; those with a visit first, then by
+ * name), the visits with their project, step, customer and place, each with its conflicts as they
+ * stand now, the people's time away, the hours they are on a visit of another company, which are
+ * told alone, and the company's holidays.
  */
 export async function scheduleBoard(
   ctx: ScheduleReadContext,
   rawInput: unknown,
+  now: Date = new Date(),
 ): Promise<ScheduleBoardDto> {
   const input = parseQueryInput(ScheduleBoardInput, rawInput, 'projects.schedule.board');
   requireScheduler(ctx, input.entityId);
@@ -211,15 +295,24 @@ export async function scheduleBoard(
     slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId])),
   );
   const crewMembers = new Map(crews.map((c) => [c.id, c.memberIds]));
-  const engineers = await engineersQuery(ctx, input.entityId);
+  const engineers = await engineersOf(ctx, input.entityId);
   const visitEngineers = slots.flatMap((s) => (s.engineerId === null ? [] : [s.engineerId]));
+  const goes = slots.flatMap((s) =>
+    s.engineerId === null ? (crewMembers.get(s.crewId ?? '') ?? []) : [s.engineerId],
+  );
   const known = new Set(engineers.map((e) => e.id));
   const extra = await namesOf(
     ctx,
-    visitEngineers.filter((id) => !known.has(id)),
+    goes.filter((id) => !known.has(id)),
   );
-  const engineerRows = [...engineers, ...extra];
-  const rows =
+  const engineerRows = [...engineers, ...extra].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+  );
+  const visited = new Set([
+    ...goes,
+    ...slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId])),
+  ]);
+  const byName =
     input.view === 'engineer'
       ? engineerRows.map((e) => ({
           id: e.id,
@@ -233,6 +326,11 @@ export async function scheduleBoard(
           name: c.name,
           memberIds: c.memberIds,
         }));
+  // Whoever goes anywhere comes first, so that the day is read from the top.
+  const rows = [
+    ...byName.filter((row) => visited.has(row.id)),
+    ...byName.filter((row) => !visited.has(row.id)),
+  ];
   const peopleOf = (s: { engineerId: string | null; crewId: string | null }) =>
     s.engineerId !== null ? [s.engineerId] : (crewMembers.get(s.crewId ?? '') ?? []);
   const allPeople = [
@@ -251,9 +349,16 @@ export async function scheduleBoard(
     new Date(to.getTime() + DAY_MS),
   );
   const projectIds = [...new Set(slots.map((s) => s.projectId))];
-  const [points, customers] = await Promise.all([
+  const [points, customers, gone, holidays] = await Promise.all([
     sitePoints(ctx.tx, projectIds),
     projectCustomers(ctx.tx, projectIds),
+    peopleNotGoing(ctx.tx, input.entityId, slots.filter((s) => toCome(s, now)).flatMap(peopleOf)),
+    namedHolidaysBetween(
+      ctx.tx,
+      input.entityId,
+      input.firstDay,
+      addDays(input.firstDay, input.days - 1),
+    ),
   ]);
   const boardSlots: BoardSlotDto[] = slots.map((s) => {
     const point = points.get(s.projectId) ?? null;
@@ -264,22 +369,10 @@ export async function scheduleBoard(
       endsAt: s.endsAt,
       point,
     };
-    const customer = customers.get(s.projectId);
-    const { proposedBy, ...shown } = s;
-    return {
-      ...shown,
-      subsidyStage: SubsidyVisitStageSchema.nullable().parse(shown.subsidyStage),
-      byAssistant: proposedBy === AGENT_PRINCIPAL_IDS['agent:concierge'],
-      byOrchestrator: proposedBy === AGENT_PRINCIPAL_IDS['agent:orchestrator'],
-      state: s.state as BoardSlotDto['state'],
-      startsAt: s.startsAt.toISOString(),
-      endsAt: s.endsAt.toISOString(),
-      customerName: customer?.customerName ?? null,
-      village: customer?.village ?? null,
-      conflicts: findScheduleConflicts(visit, facts.visits, facts.away),
-      lat: point?.lat ?? null,
-      lng: point?.lng ?? null,
-    };
+    return boardSlot(s, customers.get(s.projectId), point, [
+      ...(toCome(s, now) ? whoCannotGo(visit.personIds, gone) : []),
+      ...findScheduleConflicts(visit, facts.visits, facts.away),
+    ]);
   });
   // Each clash names the other visit's project, in one read for the whole board.
   const named = await nameConflictProjects(
@@ -300,55 +393,159 @@ export async function scheduleBoard(
     slots: boardSlots,
     away: facts.away
       .filter((a) => a.startsAt.getTime() < to.getTime() && a.endsAt.getTime() > from.getTime())
-      .map((a) => ({
-        id: a.id,
-        personId: a.personId,
-        startsAt: a.startsAt.toISOString(),
-        endsAt: a.endsAt.toISOString(),
-        kind: a.kind,
-        ownCompany: a.entityId === input.entityId,
-      })),
+      .map((a) => boardAway(a, input.entityId)),
+    busy: facts.visits
+      .filter((v) => v.entityId !== input.entityId && v.startsAt < to && v.endsAt > from)
+      .flatMap((v) =>
+        v.personIds.map((personId) => ({
+          personId,
+          startsAt: v.startsAt.toISOString(),
+          endsAt: v.endsAt.toISOString(),
+        })),
+      ),
+    holidays,
     people,
-    crewMembers: crews.map((c) => ({ crewId: c.id, memberIds: c.memberIds })),
+    crewMembers: crews.map((c) => ({ crewId: c.id, name: c.name, memberIds: c.memberIds })),
     truncated: slots.length >= BOARD_SLOTS_MAX || peopleCount > BOARD_PEOPLE_MAX,
   });
 }
 
 /**
- * The steps waiting for a visit: for each project of the company in progress, its current step
- * (the first open one) when no visit to it is booked or proposed; and each PM Surya Ghar project
- * at a stage with work at the site when no visit for that stage is. The longest unchanged first.
+ * The steps waiting for a visit, as the one rule of what a project waits for says
+ * (`projects/waiting.ts`): for each project in progress, its current step (the first open one, unless
+ * it is the dispatch, which waits for the goods) with no visit to it; and each PM Surya Ghar project
+ * at a stage with work at the site with no visit for that stage. A visit is one done or confirmed, or
+ * a time kept that has not gone by. Since when: the step's own clock (`stepClock()`), or the day the
+ * stage was reached.
  */
-export function scheduleQueueQuery(entityId: number) {
+function waitingSteps(entityIds: readonly number[]): SQL {
+  const companies = sql`any(${`{${entityIds.join(',')}}`}::smallint[])`;
+  const stands = sql`s.state <> 'cancelled' and not (s.state = 'proposed' and s.ends_at <= now())`;
   return sql`
-    select p.id::text as project_id, p.project_no, p.updated_at as waiting_since,
+    select p.entity_id, p.id::text as project_id, p.project_no,
+           greatest(p.created_at, p.state_changed_at, m.last_done_at) as waiting_since,
            m.id::text as milestone_id, null::text as subsidy_stage, m.key, m.title
       from projects p
-      join lateral (select pm.id, pm.key, pm.title from project_milestones pm
+      join lateral (select pm.id, pm.key, pm.title,
+                           (select max(d.done_at) from project_milestones d
+                             where d.project_id = p.id and d.state = 'done') as last_done_at
+                      from project_milestones pm
                      where pm.project_id = p.id and pm.state = 'open'
-                     order by pm.position limit 1) m on true
-     where p.entity_id = ${entityId} and p.state = 'active'
-       and not exists (select 1 from schedule_slots s
-                        where s.milestone_id = m.id and s.state <> 'cancelled')
+                     order by pm.position limit 1) m on m.key <> ${DISPATCH_STEP}
+     where p.entity_id = ${companies} and p.state = 'active'
+       and not exists (select 1 from schedule_slots s where s.milestone_id = m.id and ${stands})
     union all
-    select p.id::text, p.project_no, a.state_changed_at, null, a.state, a.state, null
+    select p.entity_id, p.id::text, p.project_no, a.state_changed_at, null, a.state, a.state, null
       from subsidy_applications a
       join projects p on p.id = a.project_id
-     where a.entity_id = ${entityId} and p.state = 'active'
+     where a.entity_id = ${companies} and p.state = 'active'
        and a.state in (${sql.join(
          SUBSIDY_VISIT_STAGES.map((stage) => sql`${stage}`),
          sql`, `,
        )})
        and not exists (select 1 from schedule_slots s
-                        where s.project_id = p.id and s.subsidy_stage = a.state
-                          and s.state <> 'cancelled')
-     order by waiting_since, project_id
-     limit 100`;
+                        where s.project_id = p.id and s.subsidy_stage = a.state and ${stands})`;
+}
+
+/** The steps waiting for a visit in one company, the longest waiting first. */
+export function scheduleQueueQuery(entityId: number): SQL {
+  return sql`${waitingSteps([entityId])} order by waiting_since, project_id limit 100`;
+}
+
+/** The most projects the finder of a booking offers; a longer list is narrowed by typing more. */
+const FOUND_PROJECTS_MAX = 8;
+
+/** The projects going on in one company that match the typed text, the best match first. */
+export function visitProjectsQuery(entityId: number, q: string): SQL {
+  const similarity = matchesBySimilarity(q) ? NAME_SIMILARITY : null;
+  return sql`
+    select p.id::text as id, p.project_no
+      from app.project_search_ids(${q}::text, ${similarity}::real, ${BOARD_SEARCH_LIMIT}::integer)
+             with ordinality as found(id, n)
+      join projects p on p.id = found.id
+     where p.entity_id = ${entityId} and p.state = 'active'
+     order by found.n
+     limit ${FOUND_PROJECTS_MAX}`;
+}
+
+/** Whom a visit can be booked for, by the customer, the village or the project's number. */
+export async function findVisitProjects(
+  ctx: ScheduleReadContext,
+  rawInput: unknown,
+): Promise<VisitProjectsDto> {
+  const input = parseQueryInput(FindVisitProjectsInput, rawInput, 'projects.schedule.find');
+  requireScheduler(ctx, input.entityId);
+  // As the list of what waits: row security shows a project only to whoever reads it.
+  if (!hasGrant(ctx.principal.permissions, 'projects.read', 'own')) {
+    return { projects: [] };
+  }
+  const rows = (await ctx.tx.execute(visitProjectsQuery(input.entityId, input.q))) as unknown as {
+    id: string;
+    project_no: string;
+  }[];
+  const customers = await projectCustomers(
+    ctx.tx,
+    rows.map((r) => r.id),
+  );
+  return VisitProjectsDto.parse({
+    projects: rows.map((r) => ({
+      id: r.id,
+      projectNo: r.project_no,
+      customerName: customers.get(r.id)?.customerName ?? null,
+      village: customers.get(r.id)?.village ?? null,
+    })),
+  });
+}
+
+/**
+ * How much waits in each company of the request: the same steps counted, the times away not over
+ * yet, approved leave under way among them, and the crews on the board. Unexecuted, so its plan can be read.
+ */
+export function scheduleCountsQuery(entityIds: readonly number[]): SQL {
+  return sql`
+    with waits as (select w.entity_id, count(*)::int as n from (${waitingSteps(entityIds)}) w
+                    group by w.entity_id)
+    select e.id as entity_id,
+           coalesce((select w.n from waits w where w.entity_id = e.id), 0) as waiting,
+           (select count(*)::int from unavailability u
+             where u.entity_id = e.id and u.ends_at > now()
+               -- The longest time away is 90 days, so the index by start finds it.
+               and u.starts_at > now() - interval '91 days'
+               -- Leave is counted from today on, as listUnavailability() lists it.
+               and (u.leave_request_id is null or u.starts_at >= app.start_of_today()))
+             + (select count(*)::int from app.leave_under_way(e.id)) as away,
+           (select count(*)::int from crews c
+             where c.entity_id = e.id and c.archived_at is null) as crews
+      from unnest(${`{${entityIds.join(',')}}`}::smallint[]) as e(id)
+     order by e.id`;
+}
+
+/**
+ * The counts of the row that picks a company, for whoever books its visits: every company of the
+ * request, those with nothing waiting among them.
+ */
+export async function scheduleCounts(ctx: ScheduleReadContext): Promise<ScheduleCountsDto> {
+  checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
+  const rows = (await ctx.tx.execute(scheduleCountsQuery(ctx.entityIds))) as unknown as {
+    entity_id: number;
+    waiting: number;
+    away: number;
+    crews: number;
+  }[];
+  return ScheduleCountsDto.parse({
+    companies: rows.map((r) => ({
+      entityId: r.entity_id,
+      waiting: r.waiting,
+      away: r.away,
+      crews: r.crews,
+    })),
+  });
 }
 
 export async function scheduleQueue(
   ctx: ScheduleReadContext,
   rawInput: unknown,
+  now = new Date(),
 ): Promise<ScheduleQueueDto> {
   const input = parseQueryInput(ScheduleQueueInput, rawInput, 'projects.schedule.queue');
   requireScheduler(ctx, input.entityId);
@@ -365,6 +562,7 @@ export async function scheduleQueue(
     ctx.tx,
     rows.map((r) => r.project_id),
   );
+  const daysWaited = (since: Date | string) => Math.max(0, istDaysBetween(new Date(since), now));
   return ScheduleQueueDto.parse({
     items: rows.map((r) => ({
       projectId: r.project_id,
@@ -376,15 +574,100 @@ export async function scheduleQueue(
       customerName: customers.get(r.project_id)?.customerName ?? null,
       village: customers.get(r.project_id)?.village ?? null,
       waitingSince: new Date(r.waiting_since).toISOString(),
+      daysWaited: daysWaited(r.waiting_since),
+      late:
+        r.milestone_id !== null &&
+        daysWaited(r.waiting_since) > AGENT_DEFAULTS.orchestrator.stepSlaDays,
     })),
   });
 }
 
-/** The company's crews still on the board, by name. */
+/** The visits of these crews kept or confirmed and not over yet. */
+const crewVisitsToCome = (entityId: number, crewIds: readonly string[]) => {
+  const s = schema.scheduleSlots;
+  return and(
+    eq(s.entityId, entityId),
+    sql`${s.crewId} = any(${uuidList(crewIds)}::uuid[])`,
+    // Said beside the states, so that the partial index of visits not cancelled is used.
+    ne(s.state, 'cancelled'),
+    inArray(s.state, ['proposed', 'confirmed']),
+    sql`${s.startsAt} > now() - interval '12 hours'`,
+    sql`${s.endsAt} > now()`,
+  );
+};
+
+/**
+ * Each crew's next visit kept or confirmed and not over yet (`schedule_slots_crew_starts_idx`; a
+ * visit lasts at most 12 hours). Unexecuted, so its plan can be read.
+ */
+export function crewNextVisitsQuery(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  crewIds: readonly string[],
+) {
+  const s = schema.scheduleSlots;
+  const p = schema.projects;
+  return ctx.tx
+    .selectDistinctOn([s.crewId], {
+      id: s.id,
+      crewId: s.crewId,
+      projectId: s.projectId,
+      projectNo: p.projectNo,
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+      state: s.state,
+    })
+    .from(s)
+    .innerJoin(p, eq(p.id, s.projectId))
+    .where(crewVisitsToCome(entityId, crewIds))
+    .orderBy(asc(s.crewId), asc(s.startsAt), asc(s.id));
+}
+
+/** How many visits kept or confirmed and not over yet each crew has, by the same index. */
+export function crewVisitCountsQuery(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  crewIds: readonly string[],
+) {
+  const s = schema.scheduleSlots;
+  return ctx.tx
+    .select({ crewId: s.crewId, visits: sql<number>`count(*)::int` })
+    .from(s)
+    .where(crewVisitsToCome(entityId, crewIds))
+    .groupBy(s.crewId);
+}
+
+/** The company's crews still on the board, by name, each with its next visit. */
 export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Promise<CrewsDto> {
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.crews.list');
   requireScheduler(ctx, input.entityId);
   const crews = await crewsOf(ctx, input.entityId);
+  const crewIds = crews.map((c) => c.id);
+  const visits = crews.length === 0 ? [] : await crewNextVisitsQuery(ctx, input.entityId, crewIds);
+  const counted =
+    visits.length === 0 ? [] : await crewVisitCountsQuery(ctx, input.entityId, crewIds);
+  const counts = new Map(counted.map((c) => [c.crewId, c.visits]));
+  const memberIds = [...new Set(crews.flatMap((c) => c.memberIds))];
+  const names = new Map((await namesOf(ctx, memberIds)).map((p) => [p.id, p.name]));
+  const gone = await peopleNotGoing(ctx.tx, input.entityId, memberIds);
+  const customers = await projectCustomers(
+    ctx.tx,
+    visits.map((v) => v.projectId),
+  );
+  const next = new Map(
+    visits.map((v) => [
+      v.crewId,
+      {
+        id: v.id,
+        startsAt: v.startsAt.toISOString(),
+        endsAt: v.endsAt.toISOString(),
+        state: v.state,
+        projectNo: v.projectNo,
+        customerName: customers.get(v.projectId)?.customerName ?? null,
+        village: customers.get(v.projectId)?.village ?? null,
+      },
+    ]),
+  );
   return CrewsDto.parse({
     crews: crews.map((c) => ({
       id: c.id,
@@ -393,14 +676,49 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
       leadId: c.leadId,
       memberIds: c.memberIds,
       archivedAt: c.archivedAt?.toISOString() ?? null,
+      members: c.memberIds.map((id) => ({
+        id,
+        name: names.get(id) ?? '',
+        standing: gone.get(id) ?? 'goes',
+      })),
+      visitsToCome: counts.get(c.id) ?? 0,
+      nextVisit: next.get(c.id) ?? null,
     })),
   });
+}
+
+/** The approved leave these people are on today, by person: what the reader may read of it. */
+async function leaveTodayOf(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  personIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (personIds.length === 0) return new Map();
+  const e = schema.employees;
+  const l = schema.leaveRequests;
+  const today = istDay(new Date());
+  const rows = await ctx.tx
+    .select({ personId: e.userId, id: l.id })
+    .from(l)
+    .innerJoin(e, and(eq(e.id, l.employeeId), eq(e.entityId, l.entityId)))
+    .where(
+      and(
+        eq(l.entityId, entityId),
+        eq(l.state, 'approved'),
+        lte(l.fromDate, today),
+        gte(l.toDate, today),
+        inArray(e.userId, [...new Set(personIds)]),
+      ),
+    );
+  return new Map(rows.flatMap((r) => (r.personId === null ? [] : [[r.personId, r.id] as const])));
 }
 
 /**
  * The company's time away not yet over, soonest first. Whoever books visits is told approved leave
  * from today on, never the days of it gone by: row security shows them no row of leave that began
- * before today, and `leaveUnderWay()` answers it as if it began today.
+ * before today, and `leaveUnderWay()` answers it as if it began today. The leave a line came from is
+ * named to whoever may read that leave, by its own policy (HR, the person's own team lead); for
+ * anybody else the line only says that it came from approved leave.
  */
 export async function listUnavailability(
   ctx: ScheduleReadContext,
@@ -409,10 +727,21 @@ export async function listUnavailability(
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.unavailability.list');
   requireScheduler(ctx, input.entityId);
   const underWay = await leaveUnderWay(ctx.tx, input.entityId);
+  const readable = await leaveTodayOf(
+    ctx,
+    input.entityId,
+    underWay.map((line) => line.personId),
+  );
+  const away = underWay.map((line) => ({
+    ...line,
+    leaveRequestId: readable.get(line.personId) ?? null,
+  }));
   const u = schema.unavailability;
+  const l = schema.leaveRequests;
   const rows = await ctx.tx
-    .select()
+    .select({ ...getTableColumns(u), readableLeaveId: l.id })
     .from(u)
+    .leftJoin(l, and(eq(l.id, u.leaveRequestId), eq(l.entityId, u.entityId)))
     .where(
       and(
         eq(u.entityId, input.entityId),
@@ -432,13 +761,179 @@ export async function listUnavailability(
     kind: r.kind,
     note: r.note,
     approvedLeave: r.leaveRequestId !== null,
+    leaveRequestId: r.readableLeaveId,
     createdBy: r.createdBy,
     createdAt: r.createdAt.toISOString(),
   }));
   return UnavailabilityListDto.parse({
-    items: [...underWay, ...recorded]
+    items: [...away, ...recorded]
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
       .slice(0, TIME_AWAY_MAX),
+  });
+}
+
+/** The visit asked for, whatever its state, with what says whether it can still be moved. */
+export function oneVisitQuery(ctx: ScheduleReadContext, entityId: number, slotId: string) {
+  const s = schema.scheduleSlots;
+  const p = schema.projects;
+  const m = schema.projectMilestones;
+  const a = schema.subsidyApplications;
+  return ctx.tx
+    .select({
+      ...VISIT_COLUMNS,
+      confirmedAt: s.confirmedAt,
+      doneAt: s.doneAt,
+      doneNote: s.doneNote,
+      cancelReason: s.cancelReason,
+      projectState: p.state,
+      stepState: m.state,
+      stage: a.state,
+    })
+    .from(s)
+    .innerJoin(p, eq(p.id, s.projectId))
+    .leftJoin(m, eq(m.id, s.milestoneId))
+    .leftJoin(a, eq(a.projectId, s.projectId))
+    .where(and(eq(s.id, slotId), eq(s.entityId, entityId)))
+    .limit(1);
+}
+
+/** The visits named that the caller reads; another company's is not among them. */
+function visitsByIdQuery(ctx: ScheduleReadContext, ids: readonly string[]) {
+  const s = schema.scheduleSlots;
+  const m = schema.projectMilestones;
+  return ctx.tx
+    .select(VISIT_COLUMNS)
+    .from(s)
+    .innerJoin(schema.projects, eq(schema.projects.id, s.projectId))
+    .leftJoin(m, eq(m.id, s.milestoneId))
+    .where(inArray(s.id, [...ids]));
+}
+
+/**
+ * One visit for its own page (docs/runs/phase7/vs-visits.md, point 8): its facts, the clashes as they
+ * stand, the day of the people on it around it, and, for a clash, the first time they are all free.
+ */
+export async function scheduleVisit(
+  ctx: ScheduleReadContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<ScheduleVisitDto> {
+  const input = parseQueryInput(ScheduleVisitInput, rawInput, 'projects.slot.get');
+  requireScheduler(ctx, input.entityId);
+  const [row] = await oneVisitQuery(ctx, input.entityId, input.slotId);
+  if (!row) throw new DomainError('not_found', 'visit not found', { reason: 'slot_missing' });
+  const { confirmedAt, doneAt, doneNote, cancelReason, projectState, stepState, stage, ...slot } =
+    row;
+  const crew =
+    slot.crewId === null
+      ? undefined
+      : (await crewsOf(ctx, input.entityId, [slot.crewId])).find((c) => c.id === slot.crewId);
+  const personIds = slot.engineerId === null ? (crew?.memberIds ?? []) : [slot.engineerId];
+  const waits = slot.state === 'proposed' || slot.state === 'confirmed';
+  const passed = waits && slot.endsAt <= now;
+  const purpose = SubsidyVisitStageSchema.nullable().parse(slot.subsidyStage);
+  const movable =
+    waits &&
+    !passed &&
+    projectState === 'active' &&
+    (purpose === null ? stepState === 'open' : stage !== null && subsidyVisitOpen(stage, purpose));
+
+  const from = istMidnight(istDay(slot.startsAt));
+  const to = new Date(from.getTime() + DAY_MS);
+  const firstDay = istDay(slot.startsAt > now ? slot.startsAt : now);
+  const until = movable
+    ? new Date(istMidnight(firstDay).getTime() + (VISIT_MOVE_DAYS + 1) * DAY_MS)
+    : new Date(Math.max(to.getTime(), slot.endsAt.getTime()) + DAY_MS);
+  const [facts, points] = await Promise.all([
+    busyFacts(ctx.tx, personIds, new Date(from.getTime() - DAY_MS), until),
+    sitePoints(ctx.tx, [slot.projectId]),
+  ]);
+  const others = facts.visits.filter((v) => v.id !== slot.id);
+  const point = points.get(slot.projectId) ?? null;
+  const gone = toCome(slot, now)
+    ? whoCannotGo(personIds, await peopleNotGoing(ctx.tx, input.entityId, personIds))
+    : [];
+  const conflicts =
+    slot.state === 'cancelled'
+      ? []
+      : await nameConflictProjects(ctx.tx, [
+          ...gone,
+          ...findScheduleConflicts(
+            { id: slot.id, personIds, startsAt: slot.startsAt, endsAt: slot.endsAt, point },
+            others,
+            facts.away,
+          ),
+        ]);
+  const free =
+    // Another time does not help a visit whose person can go at none.
+    movable && conflicts.length > 0 && gone.length === 0
+      ? firstFreeTime(
+          { point, durationMin: (slot.endsAt.getTime() - slot.startsAt.getTime()) / MINUTE_MS },
+          { firstDay, days: VISIT_MOVE_DAYS },
+          personIds,
+          { visits: others, away: facts.away },
+          { notBefore: nextQuarter(now) },
+        )
+      : undefined;
+
+  const thatDay = <T extends { startsAt: Date; endsAt: Date }>(times: readonly T[]) =>
+    times
+      .filter((t) => t.startsAt < to && t.endsAt > from)
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const around = thatDay(others);
+  const named =
+    around.length === 0
+      ? []
+      : await visitsByIdQuery(
+          ctx,
+          around.map((v) => v.id),
+        );
+  const known = new Map(named.map((v) => [v.id, v]));
+  const customers = await projectCustomers(ctx.tx, [
+    slot.projectId,
+    ...named.map((v) => v.projectId),
+  ]);
+  const people = await namesOf(ctx, personIds);
+  return ScheduleVisitDto.parse({
+    visit: boardSlot(slot, customers.get(slot.projectId), point, conflicts),
+    who: crew?.name ?? people[0]?.name ?? '',
+    people,
+    projectState,
+    passed,
+    confirmedAt: confirmedAt?.toISOString() ?? null,
+    doneAt: doneAt?.toISOString() ?? null,
+    doneNote,
+    cancelReason,
+    day: around.map((v) => {
+      const visit = known.get(v.id);
+      return {
+        startsAt: v.startsAt.toISOString(),
+        endsAt: v.endsAt.toISOString(),
+        personIds: [...v.personIds],
+        visit:
+          visit === undefined
+            ? null
+            : {
+                id: visit.id,
+                projectId: visit.projectId,
+                projectNo: visit.projectNo,
+                stepKey: visit.stepKey,
+                stepTitle: visit.stepTitle,
+                customerName: customers.get(visit.projectId)?.customerName ?? null,
+                village: customers.get(visit.projectId)?.village ?? null,
+                state: visit.state,
+              },
+      };
+    }),
+    away: thatDay(facts.away).map((a) => boardAway(a, input.entityId)),
+    moveTo:
+      free === undefined
+        ? null
+        : {
+            startsAt: free.startsAt.toISOString(),
+            endsAt: free.endsAt.toISOString(),
+            travelMin: free.travelMin,
+          },
   });
 }
 
@@ -465,7 +960,9 @@ export async function checkScheduleVisit(
 
 /**
  * Free times for a project's visit from the slot finder (`suggestSlots()`), for the company's
- * Field Engineers, from now on, over up to a week.
+ * Field Engineers, from the next quarter of an hour, over up to a week. A visit being moved
+ * (`slotId`) is left out of their visits, so its own time counts as free; one that is not of the
+ * project named is not found.
  */
 export async function suggestScheduleSlots(
   ctx: ScheduleReadContext,
@@ -474,10 +971,10 @@ export async function suggestScheduleSlots(
 ): Promise<SlotSuggestionsDto> {
   const input = parseQueryInput(SuggestSlotsInput, rawInput, 'projects.slot.suggest');
   requireScheduler(ctx, input.entityId);
-  const engineers = (await engineersQuery(ctx, input.entityId)).map((e) => e.id);
+  const engineers = (await engineersOf(ctx, input.entityId)).map((e) => e.id);
   const from = istMidnight(input.firstDay);
   const to = new Date(from.getTime() + input.days * DAY_MS);
-  const [facts, points] = await Promise.all([
+  const [facts, points, holidays] = await Promise.all([
     busyFacts(
       ctx.tx,
       engineers,
@@ -485,16 +982,28 @@ export async function suggestScheduleSlots(
       new Date(to.getTime() + DAY_MS),
     ),
     sitePoints(ctx.tx, [input.projectId]),
+    namedHolidaysBetween(
+      ctx.tx,
+      input.entityId,
+      input.firstDay,
+      addDays(input.firstDay, input.days - 1),
+    ),
   ]);
   if (!points.has(input.projectId)) {
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  if (input.slotId !== null) {
+    const [moved] = await oneVisitQuery(ctx, input.entityId, input.slotId);
+    if (moved?.projectId !== input.projectId) {
+      throw new DomainError('not_found', 'visit not found', { reason: 'slot_missing' });
+    }
   }
   const found = suggestSlots(
     { point: points.get(input.projectId) ?? null, durationMin: input.durationMin },
     { firstDay: input.firstDay, days: input.days },
     engineers,
-    facts,
-    { notBefore: now, limit: 10 },
+    { visits: facts.visits.filter((v) => v.id !== input.slotId), away: facts.away },
+    { notBefore: nextQuarter(now), limit: 10 },
   );
   return SlotSuggestionsDto.parse({
     suggestions: found.map((f) => ({
@@ -503,5 +1012,6 @@ export async function suggestScheduleSlots(
       endsAt: f.endsAt.toISOString(),
       travelMin: f.travelMin,
     })),
+    holidays,
   });
 }

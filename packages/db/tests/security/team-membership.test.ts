@@ -352,7 +352,12 @@ describe('every team and "no team" add up to what each person did', () => {
     asMigrator(async (m) => {
       const found = await m<(Figures & { whole: string; parts: string })[]>`
         with people as (select distinct user_id from team_membership_changes where entity_id = ${entity}),
-        kinds as (select distinct team_id from team_membership_changes where entity_id = ${entity}),
+        w as materialized (
+          select * from app.target_actuals_figures(${entity}::smallint, ${from}::timestamptz, ${to}::timestamptz,
+                                                   (select array_agg(user_id) from people))),
+        -- The teams, and no team, of the people compared: the suites leave thousands without a figure.
+        kinds as (select distinct team_id from team_membership_changes
+                   where entity_id = ${entity} and user_id in (select subject_id from w)),
         parts as (
           select f.subject_id, sum(f.calls_n)::int as calls_n, sum(f.qualified_n)::int as qualified_n,
                  sum(f.orders_n)::int as orders_n, round(sum(f.kw_n), 2) as kw_n
@@ -363,27 +368,32 @@ describe('every team and "no team" add up to what each person did', () => {
         select w.subject_id, w.calls_n, w.qualified_n, w.orders_n, w.kw_n::text as kw,
                jsonb_build_array(w.calls_n, w.qualified_n, w.orders_n, w.kw_n)::text as whole,
                jsonb_build_array(p.calls_n, p.qualified_n, p.orders_n, p.kw_n)::text as parts
-          from app.target_actuals_figures(${entity}::smallint, ${from}::timestamptz, ${to}::timestamptz,
-                                          (select array_agg(user_id) from people)) w
+          from w
           left join parts p on p.subject_id = w.subject_id`;
       return { all: found, off: found.filter((r) => r.whole !== r.parts) };
     });
 
-  it('for the day of a change, a month with several, and a year, in both companies', async () => {
-    for (const [entity, from, to] of [
-      [E, june(10, '00:00:00'), june(11, '00:00:00')],
-      [E, FROM, TO],
-      [E, '2032-01-01T00:00:00+05:30', '2033-01-01T00:00:00+05:30'],
-      // Everything the database holds, whichever suite made it.
-      [E, '2020-01-01T00:00:00+05:30', '2040-01-01T00:00:00+05:30'],
-      [OTHER, FROM, TO],
-      [OTHER, '2020-01-01T00:00:00+05:30', '2040-01-01T00:00:00+05:30'],
-    ] as const) {
-      const { all, off } = await compared(entity, from, to);
-      expect(all.length).toBeGreaterThan(0);
-      expect({ entity, from, off }).toEqual({ entity, from, off: [] });
-    }
-    // The control: the month holds the work this file wrote.
+  // One test for each stretch of time: the last of each company grows with the database.
+  it.each([
+    ['the day of a change', E, june(10, '00:00:00'), june(11, '00:00:00')],
+    ['a month with several', E, FROM, TO],
+    ['a year', E, '2032-01-01T00:00:00+05:30', '2033-01-01T00:00:00+05:30'],
+    // Everything the database holds, whichever suite made it.
+    ['all time', E, '2020-01-01T00:00:00+05:30', '2040-01-01T00:00:00+05:30'],
+    ['a month in the other company', OTHER, FROM, TO],
+    [
+      'all time in the other company',
+      OTHER,
+      '2020-01-01T00:00:00+05:30',
+      '2040-01-01T00:00:00+05:30',
+    ],
+  ] as const)('for %s', async (_, entity, from, to) => {
+    const { all, off } = await compared(entity, from, to);
+    expect(all.length).toBeGreaterThan(0);
+    expect({ entity, from, off }).toEqual({ entity, from, off: [] });
+  });
+
+  it('and the month holds the work this file wrote', async () => {
     const { all } = await compared(E, FROM, TO);
     const own = (who: Principal) => all.find((r) => r.subject_id === who.id);
     expect(own(mover)).toMatchObject({ calls_n: 3, qualified_n: 2, orders_n: 3, kw: '4.69' });

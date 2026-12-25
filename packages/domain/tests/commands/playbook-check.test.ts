@@ -36,6 +36,7 @@ import { checkPlaybook, directiveText } from '../../src/knowledge/playbook-check
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { asJustRead } from '../as-just-read';
 
 // The Playbook's conflict check on real Postgres (docs/03-roadmap-appendix/phase2.md §5.4): the
 // candidates are found by type, company and the fake embeddings' distance (texts that share words
@@ -60,12 +61,16 @@ const workers = (entityId: number): Principal => ({
   permissions: [...SYSTEM_MATRIX['system:workers']],
 });
 
-const run = <I extends ZodType, O extends ZodType>(
+const run = async <I extends ZodType, O extends ZodType>(
   principal: Principal,
   command: Command<I, O>,
   input: unknown,
-): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+): Promise<output<O>> => {
+  const pressed = await asJustRead(command.name, input);
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, pressed),
+  );
+};
 
 /** Words no other test or run writes. */
 const words = (n = 6): string => Array.from({ length: n }, () => `w${testTag(8)}`).join(' ');
@@ -425,7 +430,7 @@ describe('the conflict check', () => {
       const done = await runCommand(
         approvePlaybookDirective,
         { context, audit, outbox },
-        { entityId: 1, directiveId: y.id },
+        await asJustRead(approvePlaybookDirective.name, { entityId: 1, directiveId: y.id }),
       );
       await signal;
       return done;

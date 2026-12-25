@@ -291,9 +291,30 @@ describe('app.hold_call_summary', () => {
     await hold(workers(), id, second, 0);
     expect(await hold(workers(), id, second)).toBe('busy');
     await hold(workers(), id, first, 0);
-    expect(await hold(workers(), id, second, 1)).toBe('held');
+    // Held for the seconds asked for, by the database's clock.
+    const at = async () =>
+      (
+        await asMigrator(
+          (m) => m<{ at: number }[]>`
+        select extract(epoch from clock_timestamp())::float8 as at`,
+        )
+      )[0]?.at ?? 0;
+    const before = await at();
+    expect(await hold(workers(), id, second, 90)).toBe('held');
+    const after = await at();
+    const [claim] = await asMigrator(
+      (m) => m<{ until: number }[]>`
+        select extract(epoch from summary_claimed_until)::float8 as until
+          from provider_calls where id = ${id}`,
+    );
+    expect(claim?.until).toBeGreaterThanOrEqual(before + 90);
+    expect(claim?.until).toBeLessThanOrEqual(after + 90);
     expect(await hold(workers(), id, first)).toBe('busy');
-    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    // Its time runs out: set here, since a second waited for could run out before the line above.
+    await asMigrator(
+      (m) =>
+        m`update provider_calls set summary_claimed_until = clock_timestamp() where id = ${id}`,
+    );
     expect(await hold(workers(), id, first)).toBe('held');
   });
 

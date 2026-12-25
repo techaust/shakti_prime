@@ -12,7 +12,7 @@ import { startVoiceSession } from '../../src/commands/voice/sessions';
 import { setVoiceStop } from '../../src/commands/voice/stop';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { readAgentSpend } from '../../src/queries/agents/spend';
-import { readVoiceStopped } from '../../src/queries/voice/stop';
+import { readVoiceStopped, readVoiceStoppedAt } from '../../src/queries/voice/stop';
 
 // Talk to Shakti's stop switch and its spend (docs/runs/phase7/fu-voice-fallbacks.md): an Executive
 // stops every new talk in the group, audited; a start is refused while it is on, whatever the
@@ -69,6 +69,9 @@ describe('voice.stop.set', () => {
     const stopping = newId();
     expect(await stop(exec, true, GROUP, stopping)).toMatchObject({ stopped: true });
     expect(await asPrincipal(exec, readVoiceStopped)).toBe(true);
+    // Since when, for Is everything working?.
+    const since = await asPrincipal(exec, readVoiceStoppedAt);
+    expect(Math.abs(Date.now() - Date.parse(since ?? ''))).toBeLessThan(60_000);
     expect([...(await audited(stopping))]).toEqual([
       {
         command: 'voice.stop.set',

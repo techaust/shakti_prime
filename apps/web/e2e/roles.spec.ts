@@ -1,6 +1,7 @@
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   signedInAs,
   showCompany,
   snap,
@@ -22,25 +23,49 @@ test.describe('as an Executive, acting for every company', () => {
     // desktop, a line of each card on a phone); the names and grants do not change.
     await snap(page, 'roles', { mask: [page.getByText(/^(\d+ (person|people)|No one)$/)] });
 
-    await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Permissions of Store Manager', level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByText('No changes yet.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await page.getByRole('link', { name: 'Store Manager', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Store Manager', level: 1 })).toBeVisible();
     // The Co-pilot's notes are an agent's alone: the editor never offers them to a staff role.
-    await expect(page.getByLabel('See leads')).toBeVisible();
+    const seeLeads = await hydrated(page.getByLabel('See leads'));
     await expect(page.getByLabel('Write call briefs and call summaries')).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await snap(page, 'role');
 
-    const seeLeads = page.getByLabel('See leads');
+    // Changed, it stays where it is, says what it was and is counted; undone, nothing is left.
+    const unsaved = page.getByText('1 change not saved').filter({ visible: true });
+    const undo = page.getByRole('button', { name: 'Undo changes' });
+    const save = page.getByRole('button', { name: 'Save changes' });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
     const before = await seeLeads.inputValue();
-    await seeLeads.selectOption(before === 'none' ? 'own' : 'none');
-    await expect(page.getByText('No changes yet.')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled();
-    await page.getByRole('button', { name: 'Undo changes' }).click();
+    await seeLeads.selectOption('none');
+    await expect(unsaved).toBeVisible();
+    await expect(page.getByText('Was Own', { exact: true })).toBeVisible();
+    await expect(save).not.toHaveAttribute('aria-disabled');
+    await expectNoAxeViolations(page);
+    await snap(page, 'role-changed');
+
+    // Save asks with the list of changes; nobody presses it here.
+    await save.click();
+    const question = page.getByRole('dialog', { name: 'Save what Store Manager can do?' });
+    await expect(question.getByRole('listitem')).toContainText(['See leads: Not given']);
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(save).toBeFocused();
+    await undo.click();
     await expect(seeLeads).toHaveValue(before);
-    await expect(page.getByText('No changes yet.')).toBeVisible();
+    await expect(unsaved).toHaveCount(0);
+
+    // What it is not given, and what only other roles can have, with why; found by part of a name.
+    await page.getByRole('link', { name: /^Other roles only/ }).click();
+    await expect(page.getByText('Only the Executive role can have this.').first()).toBeVisible();
+    await page.getByRole('link', { name: /^Not given/ }).click();
+    await page.getByRole('searchbox', { name: 'Find a permission' }).fill('adjust');
+    await expect(
+      page.getByRole('main').getByRole('listitem').filter({ hasText: 'stock' }),
+    ).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await page.getByRole('searchbox', { name: 'Find a permission' }).fill('zzz');
+    await expect(page.getByText('No permission has that name. Try another word.')).toBeVisible();
   });
 });
 

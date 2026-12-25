@@ -1,9 +1,12 @@
+import { nothingInHand, pageKept } from './in-hand';
+
 /**
  * Where the screen-pop may open a page by itself (docs/03-roadmap-appendix/phase2.md §7.4): only
- * on a page that is no form (home, the customer and lead lists, a customer's Account 360), and only
- * while the person has typed nothing into a field there. Anywhere else the card shows the call
- * with its Open buttons, so a call never moves away from, or fills into, what the person is
- * entering (the app has no unsaved-changes guard to ask first).
+ * on a page that is no form (home, the customer and lead lists, a customer's Account 360, a lead's
+ * own page), and only while the person has typed nothing into a field there, no question or dialog
+ * is open and the page holds nothing that would go with it (`keepPage`). Anywhere else the card
+ * shows the call with its Open buttons, so a call never moves away from, or fills into, what the
+ * person is doing.
  */
 
 const QUIET_PAGES: readonly RegExp[] = [
@@ -13,11 +16,13 @@ const QUIET_PAGES: readonly RegExp[] = [
   /^\/customers\/[^/]+$/,
   /^\/leads$/,
   /^\/leads\/board$/,
+  // A lead's own page, `/leads/<company>/<lead>`.
+  /^\/leads\/[^/]+\/[^/]+$/,
 ];
 
 /** Whether the call may open its page on arrival, from this page in this state. */
 export function opensOnArrival(pathname: string, typedHere: boolean): boolean {
-  if (typedHere) return false;
+  if (typedHere || pageKept() || !nothingInHand()) return false;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return QUIET_PAGES.some((page) => page.test(path));
 }

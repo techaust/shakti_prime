@@ -1,5 +1,7 @@
 import {
   newId,
+  PlaybookDirectiveAsRead,
+  PlaybookWordsAsRead,
   type PlaybookAudience,
   type PlaybookDirectiveDto,
   type PlaybookDirectiveType,
@@ -14,11 +16,13 @@ import {
   principalFor,
   testTag,
 } from '@shakti/db/testing';
-import { sql } from 'drizzle-orm';
+import { schema, type RequestContext } from '@shakti/db';
+import { eq, sql } from 'drizzle-orm';
 import type { output, ZodType } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { Command } from '../../src/command/define-command';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   approvePlaybookDirective,
@@ -28,6 +32,10 @@ import {
   retirePlaybookDirective,
 } from '../../src/commands/knowledge/playbook';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
+import { asJustRead } from '../as-just-read';
 
 // The Playbook's commands on real Postgres (docs/03-roadmap-appendix/phase2.md §5.4, PRD AI-01).
 // The conflict check is the platform's job; here its outcome is written as the table owner, as
@@ -52,12 +60,16 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [1]);
 });
 
-const run = <I extends ZodType, O extends ZodType>(
+const run = async <I extends ZodType, O extends ZodType>(
   principal: Principal,
   command: Command<I, O>,
   input: unknown,
-): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+): Promise<output<O>> => {
+  const pressed = await asJustRead(command.name, input);
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, pressed),
+  );
+};
 
 /** One principal acting in fewer companies than it holds. */
 const actingIn = (principal: Principal, entityIds: number[]): Principal => ({
@@ -448,6 +460,216 @@ describe('knowledge.playbook.resolve_conflict', () => {
     expect(gone).toEqual({ state: 'retired', retired_reason: 'synthetic note' });
     expect((await eventsOf(row.id)).at(-1)?.payload_json).toMatchObject({
       change: 'conflict_resolved',
+    });
+  });
+});
+
+describe('a rule worded anew since it was read (AGENTS.md §5)', () => {
+  /** A checked draft, and what the Playbook's page shows of it. */
+  async function read() {
+    const { id, title } = await draft(executive);
+    await checked(id);
+    const ref = { entityId: 1, directiveId: id };
+    const words = (text: string) => ({ ...ref, type: 'faq', audience: 'staff', title, text });
+    const d = schema.playbookDirectives;
+    return {
+      id,
+      ref,
+      words,
+      page: async (ctx: Pick<RequestContext, 'tx'>) => {
+        const [shown] = await ctx.tx
+          .select({ type: d.type, audience: d.audience, title: d.title, text: d.text })
+          .from(d)
+          .where(eq(d.id, id));
+        if (!shown) throw new Error('the rule is not on the page');
+        return PlaybookWordsAsRead.parse(shown);
+      },
+      record: () => asMigrator((m) => m`select * from playbook_directives where id = ${id}`),
+      worded: (text: string) => ({ by: gm, command: editPlaybookDirective, input: words(text) }),
+    };
+  }
+
+  it('is not approved in words nobody read', async () => {
+    const { id, ref, page, record, worded } = await read();
+    const { told, answer } = await expectHeldToPage({
+      reader: executive,
+      page,
+      first: worded('Give every customer a receipt.'),
+      second: worded('Give no customer a receipt.'),
+      press: (seen) => executeCommand(executive, {}, approvePlaybookDirective, { ...ref, seen }),
+      ready: () => checked(id),
+      record,
+    });
+    expect(told).toMatchObject({
+      changed: ['text'],
+      by: { kind: 'person' },
+      at: null,
+      now: { text: 'Give every customer a receipt.' },
+    });
+    expect(answer).toMatchObject({ state: 'approved', text: 'Give no customer a receipt.' });
+    const [press] = await asMigrator(
+      (m) => m<{ input_json: object }[]>`select input_json from audit_logs
+        where command = 'knowledge.playbook.approve' and aggregate_id = ${id}`,
+    );
+    expect(press?.input_json).toEqual(ref);
+  });
+
+  it('is not worded back by a form opened before', async () => {
+    const { ref, page, record, worded } = await read();
+    const { told, answer } = await expectHeldToPage({
+      reader: executive,
+      page,
+      first: worded('Visit within two days.'),
+      second: worded('Visit within three days.'),
+      press: (seen) =>
+        executeCommand(executive, {}, editPlaybookDirective, {
+          ...ref,
+          ...seen,
+          title: `Visits ${RUN}`,
+          seen,
+        }),
+      record,
+    });
+    expect(told).toMatchObject({ changed: ['text'], now: { text: 'Visit within two days.' } });
+    expect(answer).toMatchObject({ title: `Visits ${RUN}`, text: 'Visit within three days.' });
+  });
+
+  it('is not retired as a draft once it is a rule that staff follow', async () => {
+    const { id, ref, page, record, worded } = await read();
+    const { told, answer } = await expectHeldToPage({
+      reader: executive,
+      page: async (ctx) => {
+        const [row] = await ctx.tx
+          .select({ state: schema.playbookDirectives.state })
+          .from(schema.playbookDirectives)
+          .where(eq(schema.playbookDirectives.id, id));
+        return PlaybookDirectiveAsRead.parse({ ...(await page(ctx)), ...row });
+      },
+      first: worded('Call back the same day.'),
+      second: async () => {
+        await checked(id);
+        const other = await createTestPrincipal('executive');
+        return { by: other, command: approvePlaybookDirective, input: ref };
+      },
+      press: (seen) =>
+        executeCommand(executive, {}, retirePlaybookDirective, {
+          ...ref,
+          reason: 'No longer needed',
+          seen,
+        }),
+      record,
+    });
+    expect(told).toMatchObject({ changed: ['text'], now: { state: 'draft' } });
+    expect(answer).toMatchObject({ state: 'retired' });
+  });
+
+  it('puts a wording that comes second away: the words approved are the ones that were read', async () => {
+    const { ref, words, page, record } = await read();
+    const seen = await executeQuery(executive, {}, page);
+    const held = await heldCommand(executive, approvePlaybookDirective, { ...ref, seen });
+    const met = await meets(held, () =>
+      executeCommand(gm, {}, editPlaybookDirective, { ...words('Too late.'), seen }),
+    );
+    expect(met.waited).toBe(true);
+    expect(met.refused).toBe('playbook_directive_transition_not_allowed');
+    expect(await record()).toMatchObject([{ state: 'approved', text: seen.text }]);
+  });
+
+  describe('and a clash settled over two rules', () => {
+    async function pair() {
+      const other = await approved({ type: 'sop' });
+      const row = await draft(gm, { type: 'sop' });
+      const [checkId] = await checked(row.id, [{ otherId: other.id, label: 'conflict' }]);
+      if (checkId === undefined) throw new Error('no pair written');
+      const seen = {
+        type: row.type,
+        audience: row.audience,
+        title: row.title,
+        text: row.text,
+        otherType: other.type,
+        otherAudience: other.audience,
+        otherTitle: other.title,
+        otherText: other.text,
+        otherState: 'approved' as const,
+      };
+      const settle = (read: typeof seen) =>
+        executeCommand(executive, {}, resolvePlaybookConflict, {
+          entityId: 1,
+          checkId,
+          resolution: 'other_retired',
+          note: 'The new rule says it better.',
+          seen: read,
+        });
+      const states = async () =>
+        Object.fromEntries(
+          (
+            await asMigrator(
+              (m) => m<{ id: string; state: string }[]>`
+                select id::text, state from playbook_directives where id = any(${[row.id, other.id]})`,
+            )
+          ).map((r) => [r.id === row.id ? 'draft' : 'other', r.state]),
+        );
+      return { other, row, checkId, seen, settle, states };
+    }
+    const wording = (row: { id: string; title: string }, text: string) => ({
+      entityId: 1,
+      directiveId: row.id,
+      type: 'sop',
+      audience: 'staff',
+      title: row.title,
+      text,
+    });
+
+    it('retires no rule for a draft that a colleague is wording anew', async () => {
+      const { row, seen, settle, states } = await pair();
+      const held = await heldCommand(gm, editPlaybookDirective, wording(row, 'Another thing.'));
+      const met = await meets(held, () => toldOf(settle(seen)));
+      expect(met).toMatchObject({
+        waited: true,
+        refused: undefined,
+        other: { changed: ['text'], now: { text: 'Another thing.' }, by: null },
+      });
+      expect(await states()).toEqual({ draft: 'draft', other: 'approved' });
+    });
+
+    it('is settled for the words that were read, and a wording that waits comes after it', async () => {
+      const { row, checkId, seen, states } = await pair();
+      const held = await heldCommand(executive, resolvePlaybookConflict, {
+        entityId: 1,
+        checkId,
+        resolution: 'other_retired',
+        note: 'The new rule says it better.',
+        seen,
+      });
+      const met = await meets(held, () =>
+        executeCommand(gm, {}, editPlaybookDirective, {
+          ...wording(row, 'Worded after it.'),
+          seen: PlaybookWordsAsRead.parse(seen),
+        }),
+      );
+      expect(met).toMatchObject({ waited: true, refused: undefined });
+      expect(await states()).toEqual({ draft: 'draft', other: 'retired' });
+    });
+
+    it('is told that it is settled when a colleague retires the other rule first', async () => {
+      const { other, seen, settle } = await pair();
+      const held = await heldCommand(executive, retirePlaybookDirective, {
+        entityId: 1,
+        directiveId: other.id,
+        reason: 'Replaced.',
+      });
+      const met = await meets(held, () => settle(seen));
+      expect(met.refused).toBe('playbook_conflict_resolved');
+    });
+
+    it('holds the press to the other rule’s words too', async () => {
+      const { seen, settle, states } = await pair();
+      expect(
+        await toldOf(settle({ ...seen, otherText: 'What an old page showed.' })),
+      ).toMatchObject({
+        changed: ['otherText'],
+      });
+      expect(await states()).toEqual({ draft: 'draft', other: 'approved' });
     });
   });
 });

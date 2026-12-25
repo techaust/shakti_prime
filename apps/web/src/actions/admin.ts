@@ -1,6 +1,6 @@
 'use server';
 
-// The Team members, sessions and Activity log screens call these actions, except
+// The People, sessions and Activity log screens call these actions, except
 // `replayDeadLetter`: its screen, the Integration Health page, comes in Phase 1
 // (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.4).
 
@@ -11,6 +11,7 @@ import {
   DomainError,
   IntegrationReplayRequest,
   type IntegrationReplayResponse,
+  type InvitedUserDto,
   InviteUserInput,
   ReactivateUserInput,
   ResetTwoFactorInput,
@@ -23,6 +24,8 @@ import {
   SuspendUserInput,
   type RevokedSessionsDto,
   type SessionListDto,
+  type PersonDto,
+  type UserCountsDto,
   type UserDto,
   type UserPageDto,
 } from '@shakti/contracts';
@@ -37,6 +40,8 @@ import {
   listRoles as listRolesQuery,
   listUserSessions as listUserSessionsQuery,
   listUsers as listUsersQuery,
+  countUsers as countUsersQuery,
+  readUser as readUserQuery,
   queryAudit,
   reactivateUser as reactivateUserCommand,
   replayDeadLetter as replayDeadLetterCommand,
@@ -57,7 +62,14 @@ import { defaultAuthDeps } from '../auth/deps';
 import { twoFactorResetMail } from '../auth/mail-copy';
 import { logger } from '../log';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, openedCompanies, parseInput, requestMeta, signedIn } from './support';
+import {
+  commandOptions,
+  openedCompanies,
+  parseInput,
+  requestMeta,
+  signedIn,
+  testNow,
+} from './support';
 
 /**
  * Thin wrappers (docs/06-api.md §4): session → parse → request context → command → DTO. Each
@@ -67,7 +79,7 @@ import { commandOptions, openedCompanies, parseInput, requestMeta, signedIn } fr
 export async function inviteUser(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<UserDto>> {
+): Promise<ActionResult<InvitedUserDto>> {
   return toResult('inviteUser', async () => {
     const principal = await signedIn();
     const input = parseInput(InviteUserInput, rawInput);
@@ -342,14 +354,48 @@ export async function clearSignInLock(
   });
 }
 
-/** Admin › Team members: staff with a role in the companies being viewed, a page at a time. */
+/** Admin › People: how many people each view holds under the filter given. */
+export async function countUsers(rawInput: unknown): Promise<ActionResult<UserCountsDto>> {
+  return toResult('countUsers', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => countUsersQuery(context, rawInput, now),
+      { name: 'countUsers' },
+    );
+  });
+}
+
+/** Admin › People, one person: what they can do, what they need and their open leads. */
+export async function readUser(rawInput: unknown): Promise<ActionResult<PersonDto>> {
+  return toResult('readUser', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readUserQuery(context, rawInput, now),
+      { name: 'readUser' },
+    );
+  });
+}
+
+/** Admin › People: staff with a role in the companies being viewed, a page at a time. */
 export async function listUsers(rawInput: unknown): Promise<ActionResult<UserPageDto>> {
   return toResult('listUsers', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listUsersQuery(context, rawInput), {
-      name: 'listUsers',
-    });
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listUsersQuery(context, rawInput, now),
+      { name: 'listUsers' },
+    );
   });
 }
 

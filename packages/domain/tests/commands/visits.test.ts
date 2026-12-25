@@ -83,6 +83,7 @@ import { visitMilestoneValues, visitOfferLine } from '../../src/projects/visits'
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // J9 visit booking and the customer's messages (docs/03-roadmap-appendix/phase4.md §8.2, §13, PRD
 // PRJ-04 and WA-01) on real Postgres: a person books a visit through J5's propose and confirm; the
@@ -115,9 +116,15 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 const concierge = (): Principal => agentPrincipal('agent:concierge', E);
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /** A command as an agent whose run is bound to one chat, as the Concierge's runs are. */
@@ -259,13 +266,13 @@ async function projectOf(customer: WhatsAppCustomerFixture): Promise<ProjectFact
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${E}, ${`SS/Q/2097-98/${quote.slice(-4)}`}, '2097-98', ${lead}, ${customer.accountId},
+        values (${quote}, ${E}, ${`SS/Q/2097-98/${quote.slice(-8)}`}, '2097-98', ${lead}, ${customer.accountId},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`SS/SO/2097-98/${order.slice(-4)}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${E}, ${`SS/SO/2097-98/${order.slice(-8)}`}, '2097-98', ${quote}, ${lead},
                 ${customer.accountId}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -863,6 +870,8 @@ describe('the visit messages', () => {
       'projects.visit.booked',
       'projects.visit.booked',
       'projects.visit.booked',
+      // And the engineer it was taken from (docs/runs/phase7/vs-visits.md, M5).
+      'projects.visit.people_changed',
     ]);
     const told = await sendBooked(project.projectId, slot.id);
     expect(told).toMatchObject({ outcome: 'queued' });
