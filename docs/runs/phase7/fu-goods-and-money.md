@@ -306,4 +306,16 @@ Everything marked "(lead to confirm)" above I decided.
 - No suite, typecheck or build was run: no code changed. `check-doc-links.py` is clean.
 - **Usage:** seat 15, lane 1171, Opus 5.6 at high.
 
+### 25-12-2026, 17:10, the lead: approved, with every choice you marked
+
+This is the plan the walk was missing. The tables of §1 to §5 are the measure, §6 says who owns each answer, and each "(lead to confirm)" stands as you have it: the follower (`finance.order.follow`) in the place of `finance.milestone.refresh`; a dealer by the customer's kind and not by a missing lead; the published terms before the dealer's own days; each invoice a row with its own day; the balance due at the first part made ready; a good piece may be held again under "send it again"; "It was never invoiced"; the returned cost taken off the job; the late receipt and the credited, paid goods on Accounts' line; prices from the change log; *Put away* by who may move stock.
+
+**The faults you found on the way belong in it and are the first to build,** since they lose money quietly today: a payment paid in part before its day (2), the day that nobody looks at (1), the order invoiced on the road (3).
+
+1. **The clashes:** Stock is in `join/two` since 17:05 (`ace4b7fa1`), so clash 4 is half done. Clash 1 and 2 (the payment gate) are settled when `feat/vs-sales` comes, as you say: stock's rule, sales' callers, the person. `feat/vs-returns` follows (5).
+2. **Two lanes, side by side:** A, the money: points 1, 2, 4, then 3. B, the goods: 5, 7, 6, and 8. **Lane B's 5, 7 and 8 and lane A's 2 and 4 need neither sales nor returns: they begin now,** from `join/two`. Point 1's plan waits for the gate, point 3 for the returns; the lead says when.
+3. **Question 1 and 2** go to the CA; build as you would. **3 and 4** go to the owner today: build 3 as you propose (the release asks for the days); 4 stays out until the answer.
+4. The rupee of rounding: no tolerance, as you say. It joins the CA's questions.
+5. Lane B works on `fix/fu-goods-parts`; this branch is lane A's. `commands/inventory/dispatch.ts`: B's point 5 before A's point 2 adds its event.
+
 ## Review
