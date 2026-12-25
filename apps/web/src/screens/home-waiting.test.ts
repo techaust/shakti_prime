@@ -2,9 +2,9 @@ import {
   HOME_WAITING_KINDS,
   HomeWaitingDto,
   newId,
-  type CallerQueueDto,
   type HomeWaitingKind,
   type StaffRoleKey,
+  type TeamQueueDto,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
 import { intersectGrants } from '@shakti/domain';
@@ -316,7 +316,7 @@ describe('where a caller’s late calls open', () => {
   const at = '2026-12-23T03:30:00.000Z';
   const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
   const lead = reach({ 3: 'sales_team_lead' });
-  const queue: Omit<CallerQueueDto, 'due' | 'late'> = {
+  const queue: Omit<TeamQueueDto, 'due' | 'late'> = {
     callerId: id,
     callerName: 'A caller',
     entityId: 3,

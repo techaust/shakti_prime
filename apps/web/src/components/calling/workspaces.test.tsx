@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
 import { leadFixture } from '../leads/lead-fixture';
+import { askBeforeLeaving } from '../screens/unsaved';
 
 // The two calling workspaces in a page of their own (jsdom), with the server's answers held and
 // given by hand: what a caller sees and sends when an answer is slow, refused or lost. The reads a
@@ -730,6 +731,39 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(asked()).toBeNull();
     expect(calls('dialCall')).toHaveLength(0);
     expect(heading()).toContain(NAMES.a);
+  });
+
+  it('saves a held result before a sign-out, and asks when it did not go through', async () => {
+    const go = vi.fn();
+    const signOut = () =>
+      act(async () => {
+        askBeforeLeaving(go);
+        await settled();
+      });
+    const wayOut = () => document.querySelector('[role="dialog"], [role="alertdialog"]');
+    await start();
+    await toOutcomes();
+    await pick();
+    await signOut();
+    // It goes at once, and the person waits for its answer.
+    expect(text()).toContain(en.calling.leaving.waiting);
+    await last('logCall').refuse('outside_calling_hours');
+    expect(go).not.toHaveBeenCalled();
+    expect(wayOut()?.textContent).toContain(en.calling.leaving.title);
+    expect(wayOut()?.textContent).toContain(`your call with ${NAMES.a} has not gone through`);
+    const inQuestion = (words: string) =>
+      [...(wayOut()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === words) ??
+      host;
+    await click(inQuestion(en.unsaved.keep));
+    expect(wayOut()).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+    await open('b');
+    await toOutcomes();
+    await pick();
+    await signOut();
+    await last('logCall').ok(SAVED);
+    expect(go).toHaveBeenCalledOnce();
+    expect(wayOut()).toBeNull();
   });
 
   it('names the customer whose call was not saved until it is saved', async () => {
