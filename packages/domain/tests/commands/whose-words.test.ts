@@ -146,10 +146,7 @@ describe('"Who asked?" after a form nobody could name', () => {
     ],
     [
       'somebody new under another name',
-      (f: Awaited<ReturnType<typeof fatherAndSon>>) => {
-        void f;
-        return Promise.resolve({ who: undefined, person: someoneNew(nameOf('Mahesh'), number()) });
-      },
+      () => Promise.resolve({ who: undefined, person: someoneNew(nameOf('Mahesh'), number()) }),
     ],
   ] as const;
 
@@ -272,30 +269,49 @@ describe('"Who asked?" after a form nobody could name', () => {
     }
   });
 
-  it.each(['before', 'after'])(
-    'keeps them the stranger’s when the press comes %s the father’s erasure',
-    async (order) => {
-      const f = await fatherAndSon();
-      const sitaName = nameOf('Sita');
-      const sita = await addPerson(f.account, sitaName, number());
-      if (order === 'before') await whoAsked(f.lead, theOne(sita));
-      const done = await erase(contact(f.person), (i) =>
-        i.text === f.son || i.text === f.sons.message || i.kind === 'lead' ? 'keep' : 'erase',
+  it.each(
+    (['the person already there', 'another one of theirs', '"Add a number"'] as const).flatMap(
+      (press) => (['before', 'after'] as const).map((order) => [press, order] as const),
+    ),
+  )(
+    'keeps them the stranger’s when the press, with %s, comes %s an erasure',
+    async (press, order) => {
+      const phone = number();
+      const [mohan, sitaName, son] = [nameOf('Mohan'), nameOf('Sita'), nameOf('Vikas')];
+      const k = await known([{ name: mohan, phone }]);
+      const father = k.people[0] ?? '';
+      const adds = press === '"Add a number"';
+      const sita = await addPerson(k.account, sitaName, adds ? undefined : number());
+      // On her own lead, but for the press that gives it to her.
+      const hers = press !== 'another one of theirs';
+      const lead = (await forKnown(k.account, { contactId: hers ? sita : father })).id;
+      const own = await noted(k.account, lead, 'Pump for the lower well');
+      const sons = brought();
+      await arrives('website', { name: son, phone }, sons);
+      const values = [son, sons.message, sons.qualification.discomConsumerNo];
+      const pressed = () => whoAsked(lead, theOne(sita, adds ? number() : undefined));
+
+      if (order === 'before') await pressed();
+      const done = await erase(contact(father), (i) =>
+        i.kind === 'lead' || i.kind === 'answers' || i.text === son || i.text === sons.message
+          ? 'keep'
+          : 'erase',
       );
-      if (order === 'after') await whoAsked(f.lead, theOne(sita));
-      // Gone with him: his name, his number and his own words.
-      expect(await placesOf([f.father, f.phone.slice(-10), f.own])).toEqual([]);
-      expect(done.asked.map((i) => i.text)).toEqual(
-        expect.arrayContaining([f.son, f.sons.message]),
-      );
-      // Left: the stranger's words, on a lead that names Sita, and in no copy of hers.
-      expect(await placesOf([f.sons.message])).toContain('activities.body');
-      expect(await leadState(f.lead)).toEqual({ erased: false, person: sita });
+      if (order === 'after') await pressed();
+      expect(done.asked.map((i) => i.text)).toEqual(expect.arrayContaining([son, sons.message]));
+      // Gone with him: his name, his number, and what was his on the lead.
+      expect(await placesOf([mohan, phone.slice(-10)])).toEqual([]);
+      if (!hers) expect(await placesOf([own])).toEqual([]);
+      // Left: the lead, hers, with the stranger's words on it, which are in no copy of hers.
+      expect(await leadState(lead)).toEqual({ erased: false, person: sita });
+      expect(await placesOf([sons.message])).toContain('activities.body');
+      expect((await bar(lead)).anotherAsked).toEqual({ name: son });
       const copy = await copyOf(sita);
-      holdsNone(copy, [...f.values, '7431']);
+      holdsNone(copy, [...values, '7431']);
+      if (hers) expect(JSON.stringify(copy)).toContain(own);
       expect(copy.askedByOthers).toBe(true);
       expect(await asked(await inHand('erasure', contact(sita)))).toEqual(
-        expect.arrayContaining([`note: ${f.sons.message}`]),
+        expect.arrayContaining([`note: ${son}`, `note: ${sons.message}`]),
       );
     },
   );
