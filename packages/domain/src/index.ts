@@ -483,6 +483,9 @@ export {
   refreshVoiceToken,
   startVoiceSession,
 } from './commands/voice/sessions';
+export { setVoiceStop } from './commands/voice/stop';
+export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
   liveVoiceSessionFacts,
@@ -1042,6 +1045,10 @@ export {
 } from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
+export { holdCallSummary } from './commands/calls/summary-hold';
+export { recordTranscriptFailure } from './commands/calls/transcript-failure';
+export { retryCallTranscript } from './commands/calls/transcript-retry';
+export { callTranscriptStates } from './queries/calls/transcript-states';
 export {
   approveInboxItem,
   completeInboxItem,

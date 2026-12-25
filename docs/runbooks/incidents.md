@@ -205,29 +205,31 @@ Exotel places the calls made from the screen, brings in calls to each company's 
 - **When it is back:** **Call** works again; reload any lead whose call bar still shows an open call. Place one call from the screen and check that it rings and its outcome saves. On **Integration health**, **Call updates** count again, **Waiting** is 0 with no **Waiting since**, and nothing new is under **Messages that failed**.
 
 ## 16. LiveKit is down: type instead of talking
-Talk to Shakti (`/voice`, for Executives and General Managers) runs in a LiveKit room ([phase 2 design §7.5](../03-roadmap-appendix/phase2.md#75-v2-live-voice-teach-and-ask)). Its push-to-talk button and its text box also run inside that room, so while LiveKit is down none of the three works; the written way is **Ask the Business** (`/ask`), which answers the same questions from the same records.
+Talk to Shakti (`/voice`, for Executives and General Managers) runs in a LiveKit room ([phase 2 design §7.5](../03-roadmap-appendix/phase2.md#75-v2-live-voice-teach-and-ask)). Its push-to-talk button and its text box also run inside that room, so while LiveKit is down none of the three works; when a talk cannot start or breaks off, the screen itself offers **Type your question instead**, which **Ask the Business** (`/ask`) answers from the same records.
 - **What it looks like:**
-  - Starting a talk says "Talking to Shakti is not set up yet. Type your question in Ask the Business for now." (the room could not be made; Sentry and the environment's runtime log get `voice.room_failed`), or "Shakti could not join the talk. Check your network, then start again."
+  - Starting a talk says "Talking to Shakti is not working right now. Try again later." (the room could not be made; Sentry and the environment's runtime log get `voice.room_failed`), or "Shakti could not join the talk. Check your network, then start again."
   - During a talk: "The connection dropped. Joining the talk again…", then "The connection was lost, so this talk ended. Start again when your network is back."
   - **Admin › Integration health** › **Messages from other systems**: **Voice sessions** stops counting new messages. LiveKit's status page shows the outage. No alert names LiveKit.
 - **Who acts:** the Executive or General Manager using it; the developer follows the outage in LiveKit Cloud.
-1. Ask in writing on **Ask the Business**. Teach waits: meanwhile a rule for the Playbook can be written with **New rule** on **Knowledge › Playbook**.
+1. Ask in writing under **Type your question instead** on the same screen, or on **Ask the Business**. Teach waits: meanwhile a rule for the Playbook can be written with **New rule** on **Knowledge › Playbook**.
 2. Do not start talk after talk: a person may start 10 talks in 5 minutes, and more are refused until the 5 minutes pass. A start whose room could not be made ends at once, so it takes next to nothing from the day's minutes.
-3. The developer checks LiveKit Cloud's status page and the project's dashboard. There is no switch that turns Talk to Shakti off; it stays as it is and is tried again later.
+3. The developer checks LiveKit Cloud's status page and the project's dashboard. An Executive can stop every new talk while the outage lasts: **Admin › Agents**, viewing all companies, **Talk to Shakti** › **Stop new talks**. A talk under way ends at its own limit, and typed questions still work.
 - **Meanwhile:** customers are not affected; voice is for staff only.
 - **When it is back:** a new talk starts, **What Shakti is doing** reads **Listening** and **What was said** follows the talk. On **Integration health**, **Voice sessions** counts again and nothing is under **Messages that failed**; the minutes of a talk, recorded from LiveKit's messages, show in the minutes left today on `/voice` after it ends.
 
 ## 17. The speech service is down
 Sarvam AI turns speech into text and text into speech; no second speech service is connected yet ([voice §6](../04-architecture-appendix/voice.md#6-speech-vendors)). It serves Talk to Shakti, recordings filed in the Knowledge Vault (when `KNOWLEDGE_TRANSCRIBE=on`) and the Co-pilot's call transcripts (when `CALL_TRANSCRIBE=on`, off today).
 - **What it looks like:**
-  - In a talk, Shakti says "Network kamzor hai. Button dabakar boliye, ya screen par likh dijiye." and the screen shows "The connection is weak. Hold the button to speak, or type below." The words blame the network, but the cause can be the speech service. While it is down, holding the button does nothing either, since push-to-talk uses the same service; typing works. When only speaking back fails, answers go on as captions, with no message.
+  - In a talk, the screen shows "Shakti cannot hear speech right now. The problem is on our side, not your connection." and offers the button and the text box; Shakti says nothing aloud about it. While the service is down, holding the button does nothing either, since push-to-talk uses the same service; typing works. When only speaking back fails, answers go on as captions, with "Shakti cannot speak right now, so read the answers here."
+  - A weak connection is told apart: the screen shows "Your connection has been weak in this talk." and Shakti says "Network kamzor hai. Button dabakar boliye, ya screen par likh dijiye." That is the person's network, not Sarvam.
+  - On a customer's timeline, a call whose recording could not be turned into text says so with its reason, such as "No transcript yet: the speech service did not answer."
   - The voice worker's log, where it runs: `voice.stt_open_failed`, `voice.stt_failed`, `voice.tts_open_failed`, `voice.tts_failed`.
   - On **Knowledge**, an audio file stays **Being read** with "The recording is being turned into text. The transcript shows here when it is ready."; after its tries run out, the update is listed under **Admin › Integration health** › **Held-back updates**.
   - Sarvam AI's status page.
 - **Who acts:** the Executive or General Manager in a talk; whoever filed the recording; the Executive for **Send again**; the developer follows the outage with Sarvam.
-1. In a talk, type in **Type instead**, or ask on **Ask the Business**.
+1. In a talk, type in **Type instead**, or ask on **Ask the Business**. An Executive can stop new talks while the outage lasts (§16 step 3).
 2. Recordings in the Knowledge Vault wait and are tried again by themselves. Once the service is back, press **Read again** on a file still **Being read** (it shows after six minutes), or the Executive presses **Send again** on its held-back update. A recording read again part way through is paid for again.
-3. Call transcripts: calls are saved as usual; a transcript and the Co-pilot's summary of it come late, and an update held back after its tries is sent again the same way. No screen marks a transcript that failed.
+3. Call transcripts: calls are saved as usual; a transcript and the Co-pilot's summary of it come late, and an update held back after its tries is sent again the same way. Whoever reads the call can also press **Try again** beside the reason on the customer's timeline, once the service is back.
 - **Meanwhile:** customers are not affected.
 - **When it is back:** a new talk reads **Listening** and shows what is said under **What was said**; an audio file filed in the Knowledge Vault reaches its transcript; **Held-back updates** shows none of these updates.
 
@@ -239,7 +241,7 @@ When Anthropic's service fails (§8 for the signs on Admin › Agents), every ag
   - No new suggestions reach the **Agent Inbox**, and the Concierge's drafts stop appearing in the chats.
   - The Co-pilot panel stays on "No brief for this lead yet."; **Ask for a brief** comes back after about a minute with no brief.
   - **Ask the Business** says "Something went wrong on our side. Please try again in a minute." or "The service took too long to answer. Try again in a few minutes."
-  - Talk to Shakti answers "Abhi jawab nahi mil paya. Thodi der baad dobara poochiye."
+  - Talk to Shakti answers "Abhi jawab nahi mil paya. Thodi der baad dobara poochiye." and shows "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes." Typed questions there use the same service, so they fail too.
   - Anthropic's status page shows the outage.
 - **Who acts:** an Executive or a General Manager stops the Concierge; everyone who answers WhatsApp takes the chats; the sales team lead tells the callers.
 1. Confirm the outage on Anthropic's status page.

@@ -863,6 +863,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
+      // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
+      'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

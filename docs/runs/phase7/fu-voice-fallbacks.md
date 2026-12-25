@@ -1,0 +1,206 @@
+# Talk to Shakti and call transcripts when a service is down (follow-ups)
+
+| | |
+|---|---|
+| Branch | `fix/fu-voice-fallbacks` on GitHub, from `main` `59924ec2a` (last migration 0413) |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
+| State | done: points 1, 3 and 4, and point 2 without one spoken line (see the report) |
+| Next step | review, then prep (the two pictures named in the report) |
+
+## Brief
+When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
+
+1. **A text box when live voice is down.** When the voice session cannot start (`apps/web/src/voice/handlers.ts`), Talk to Shakti shows a sentence and a text box that uses the Ask route, under the person's own permissions and Ask's own limits.
+2. **The right sentence for the right fault.** `apps/voice-agent/src/session.ts` always reports `voice_network_weak`. Tell a speech or reply service's failure apart from a weak connection, each with its own plain sentence.
+3. **Voice spend is seen and can be stopped.** Show the day's and month's voice spend on Integration health and in the assistants' spend. Add a group-wide stop switch an Executive sets, checked before a session starts and audited; a running session ends at its normal limit. **No group cap:** its amount is the owner's and it would sit in an agent's defaults.
+4. **A failed transcription says so.** `provider-calls` holds only `transcript_file_id`. Record a failed state with its reason and show it on the call, with a try-again for people who may read the call. `CALL_TRANSCRIBE` stays off by default.
+
+**Early check:** points 3 and 4's commands, migration and tests.
+
+**Files owned:** `apps/web/src/components/voice`, `apps/web/src/voice`, `apps/voice-agent/src/session.ts` and its tests, `packages/domain/src/queries/agents/spend.ts`, the voice part of `apps/web/src/observability/integration-health.ts`, `packages/db/src/schema/provider-calls.ts` and the transcription worker; INCIDENTS §17 and §18's lines.
+
+**Do not touch:** `agent-defaults.ts`, any prompt, `command-sets.ts`, `responders.ts`, `apps/voice-agent/scripts`; the Ask pipeline's own rules; the per-person caps.
+
+**Review checklist:** typed questions pass every check a spoken one does, and VC1's commands cannot be reached by typing; the stop switch is read on the server at each start and fails closed; spend is read only by those who read assistants' spend today; no transcript text or vendor message reaches a log or a person.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-voice-fallbacks <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-voice-fallbacks blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+### 23-12-2026, seat 15: done (lane 536)
+Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to the early check below and settles its first two "Uncertain" items.
+
+**What point 2 leaves out**
+- **Left out:** when the speech service fails, Shakti says nothing aloud. The page says it instead.
+- **Why:** a spoken line is a voice prompt, and the brief says to touch no prompt. The only existing line, `voice_network_weak`, blames the network.
+- **The change it needs:** a new file `packages/contracts/src/templates/voice/voice-speech-failed.json`, its entry `voice_speech_failed` in `TALK_PROMPTS` (`voice-prompts.ts`), and one line in `fallBack()` of `apps/voice-agent/src/session.ts` that says it when the cause is `speech`. Proposed words, for approval: "Abhi aapki awaaz sun nahi pa rahi hoon. Dikkat hamari taraf hai. Screen par likh dijiye." ("I cannot hear you right now. The problem is on our side. Please type on the screen.")
+
+**First, the claim and the wrong label**
+- One summary run at a time holds a call: `provider_calls.summary_claim_id` and `summary_claimed_until`, `app.hold_call_summary()` and `calls.summary.hold` (the platform's). The hold lasts 90 seconds and ends by itself. A run that finds the call held is delivered again later, and that wait is not recorded as a failure.
+- Tested with a redelivery and a try-again at the same moment on two connections: one paid. A dead worker's hold expires.
+- An error before the call was read, or on a call outside the coverage, no longer marks it as failed, unless a person had asked.
+
+**Point 1, typed questions** (`components/voice/typed-question.tsx`)
+- `/voice` shows a text box when a talk cannot start or breaks off, when talks are stopped or not set up, and when the day's minutes are used. Only holders of Ask's permission get it.
+- It sends the question and its conversation to `POST /api/v1/ask` and nothing else, whatever mode was chosen, so it cannot reach Command. The journey fails a Command start and checks what was sent.
+- The reading of Ask's stream and the answer view moved out of `ask-screen.tsx` into `ask-question.ts` and `ask-turn.tsx`, used by both screens.
+
+**Point 2, the right sentence**
+- The worker sends the faults standing now: `speech`, `voice`, `reply` or `network`. The page shows one sentence for each. Only a weak connection is spoken as one.
+- The page tells the worker when LiveKit has called the person's own connection poor for 10 seconds (`WEAK_AFTER_MS`, my choice).
+
+**Point 3:** voice spend shows under AI spend on Integration health and in its own section on Admin › Agents, outside the agents' totals. The stop switch is there too, for an Executive viewing all companies; a General Manager reads its state. `/voice` says when talks are stopped.
+
+**Point 4:** a call on the timeline says why it has no transcript, with Try again where that can help. The state goes as flat fields in the row's payload.
+
+**Documents:** INCIDENTS §17 and §18, and the lines of §16 and of phase2 §7.5 that this made untrue; DATABASE and SECURITY for the claim.
+
+**Migrations:** 0414 and 0415 were generated again in this lane, so the claim is in them. 0415 redefines `app.voice_session_open()` and `app.attach_call_transcript()`: check both against `main`'s latest when renumbering.
+
+**Tests added in this lane:** the two-connection claim, its expiry, the wrong label and the timeline in `copilot-runs.test.ts`; 3 cases for the hold in `transcript-failures.test.ts`; the worker's faults in `session.test.ts`; `ask-question.test.ts` (3), `call-transcript.test.tsx` (3), `voice-spend-section.test.tsx` (2), and cases in `livekit-room.test.ts` and `voice-screen.test.tsx`. Journeys: `call-transcript.spec.ts` (new), a General Manager's typed question and the fault sentences in `voice.spec.ts`, the stop switch in `agents.spec.ts`, and voice spend in `integrations.spec.ts`.
+
+**Checks**
+- `pnpm test:security` in full on a fresh database: db 3,568, domain 2,759, web 750 passed and 3 skipped (the three this slice does not touch, as at the early check).
+- An earlier full run, on the database the journeys had used, stopped at `alert-counts.test.ts`: the journeys' seed had left the Co-pilot setting that the test adds. The test is unchanged.
+- **Journeys** (`voice`, `voice-command`, `agents`, `integrations`, `call-transcript`, `copilot`, `ask`, `click-to-dial`, all three projects) with pictures ignored: 105 passed, 4 skipped. The 4 are the two stop-switch journeys, which only `desktop-light` runs.
+- Unit tests: contracts 377, domain 4,252, db 208, web 1,759 passed and 1 skipped, voice-agent 66.
+- `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint`: passed. `pnpm db:docs` and `machines:docs` changed nothing. After them only `apps/voice-agent/src/session.ts` changed; its workspace's typecheck and unit tests, and Prettier on the file, passed again.
+- `pnpm build` and `pnpm --filter web js-budget`: passed on the final web code (137 pages within budget).
+- `pnpm lint`: the whole-repository run had one finding, in `apps/voice-agent/src/session.ts`. It is fixed and that folder's lint is clean since; the whole run was not repeated.
+- `check-doc-links.py`: one finding, below.
+- **Found and fixed on the way:** the timeline first carried the transcript state as a nested value, which its contract refuses, so the timeline of a customer with a failed transcript would not have loaded. The new timeline test caught it.
+
+**Plan** (`EXPLAIN (ANALYZE, BUFFERS)`, local, in a transaction rolled back): the transcript states of 200 calls, read by the owner of the tables, with 50,000 calls added: bitmap scan on `provider_calls_pkey`, 0.74 ms. The policy's own cost is not in it.
+
+**For the prep lane**
+- **Make again:** `admin-agents.png` (`agents.spec.ts`) and `integration-health.png` (`integrations.spec.ts`), each in `desktop-light`, `desktop-dark` and `phone`. Both pages are taller.
+- **Not compared:** I ran outside the Playwright image, where every picture differs by 1 to 2 % of its pixels, which I take to be fonts. A journey stops at its first differing picture, so `voice-live.png` was never compared; I expect no change to it.
+- **New seed rows:** three leads of the tele-caller in company 1, each with a logged call (`e2e/setup/copilot.ts`). I did not check the pictures of specs I did not run.
+- **`/voice` is at 205.9 kB of its 206 kB budget.** The next merge with `main` could push it over. I did not raise the budget; the answer view already loads only with the first question.
+
+**Found outside this slice, not changed**
+- **The Agent Inbox can approve the wrong suggestion.** In one of six runs of its journey (`agents.spec.ts`, "a Suggest item opens the customer…"), pressing `A` with a Suggest card in focus sent `approveSuggestion`, and the server approved a suggestion. `onKeyDown` in `inbox-screen.tsx` acts on `items[active]`, not on the card that has the focus. I think the focus came before the page was ready, but I did not reproduce it. The file is unchanged by this slice. It deserves its own fix.
+- **A Command talk's cards may not appear live.** `readMessage()` in `livekit-room.ts` has no case for the worker's `command` message, so a real LiveKit room would drop it; the journeys use a fake room and miss this. Read in the code, not tested.
+
+**Assumptions**
+- Used-up minutes count as "cannot start", so the text box shows then too.
+- INCIDENTS §16 is outside the lines the brief names, but its statement that no switch exists had become untrue, so I changed it.
+- `calls.summary.hold` writes no audit row: it is a short lock, not a business change.
+
+**Left for the lead:** `check-doc-links.py` still names this run file as linked from nowhere.
+
+**Skills loaded:** `add-command`, `vercel-react-best-practices` and `web-design-guidelines`. The last one fetches its rules from a site this slice may not reach, so I followed `docs/08-design-system.md` instead.
+
+### 22-12-2026, seat 15: early check (lanes 455 and 502)
+Built: the schema, migrations, commands, queries and worker of points 3 and 4, with their tests. Nothing on a screen yet except labels in the Activity log.
+
+**The points against the code as it was:** neither was built already. No switch stopped voice (only the per-person caps), voice cost was only on `voice_sessions`, and a skipped or failed transcription left no trace on the call.
+
+**Point 3, voice spend and the stop switch**
+- `voice.stop.set` (`packages/domain/src/commands/voice/stop.ts`; `admin.flags.write`, for people only, in a request for every company) sets the group's `feature_flags` row `voice.stopped`, and is audited once as itself.
+- `app.voice_session_open()` reads the switch in each start's own transaction, before it writes or ends anything, and answers `stopped`; `voice.session.start` refuses with `voice_stopped`. A running talk is untouched. If the switch cannot be read, the statement fails and nothing starts.
+- `app.voice_spend()` gives sums only, to the holders of either agent control. `readVoiceSpend` feeds `readAgentSpend` (`aiSpend.voice` in Integration health's data) and `loadAgentSettings` (`voice`, with `stopped`).
+
+**Point 4, a failed transcription**
+- `provider_calls` has `transcript_failure`, `transcript_failed_at` and `transcript_requested_at`. The failure is one of eight codes, never the vendor's words.
+- `calls.transcript.record_failure` (the platform's) is written by the summary worker (`summarise-call.ts`); attaching a transcript clears it.
+- `calls.transcript.retry` (`crm.lead.read` over the call's lead, for people only) clears the failure and emits `calls.transcript.requested`, which the same worker handles under the same switch, coverage and caps. It is refused when the recording itself is the cause (`too_long`, `not_wav`, `recording_gone`).
+- `callTranscriptStates` reads the state for a page of calls. It is not wired to the timeline yet.
+- `CALL_TRANSCRIBE` is unchanged: off by default.
+
+**Migrations:** `0414_fu_voice_fallbacks` (generated) and `0415_fu_voice_fallbacks_rls` (custom). The second redefines `app.voice_session_open()` and `app.attach_call_transcript()`; check both against `main`'s latest when renumbering.
+
+**Tests added:** `voice-stop-spend.test.ts` (4) and `transcript-failures.test.ts` (7) in db; `voice-stop.test.ts` (4) in domain, a block of 8 in `copilot-runs.test.ts` (failures and the retry), entries (one with its reason, `voice.stop.set` in the reviewed list of `refusal-coverage.test.ts`: the switch names no company) in the reader-parity, refusal, grants, enum, Phase 4 sweep and privacy lists; one case in web's `voice/handlers.test.ts`, and lines in the copilot worker and Integration health tests.
+
+**Checks**
+- `pnpm test:security` in full on a fresh database: db 3,565, domain 2,754, web 750 passed and 3 skipped (in `phase4-identity.test.ts` and `customer-documents.test.ts`, which this slice does not touch).
+- Unit tests: contracts 377, domain 4,252, db 208, web 1,748 passed and 1 skipped.
+- `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: passed on the final code. `pnpm db:docs` and `machines:docs` are current.
+- `pnpm build` and `pnpm --filter web js-budget` passed (137 pages within budget) before the last code edit outside tests, one more reason in `API_ERROR_REASONS`; I did not run them again after it.
+- `check-doc-links.py`: one finding, below. No journey was run: no screen changed.
+- Failures on the way, each fixed: the new columns, check and definer were missing from the enum, privacy and Phase 4 sweep lists; the API document named a reason the contracts did not; `refusal-coverage.test.ts` found no wrong-company case for the new commands; the data dictionary was stale. `fail-closed.test.ts` failed only on a used database, where test runs had left agent principals; it passes on a fresh one.
+
+**Plans** (`EXPLAIN (ANALYZE, BUFFERS)`, local, the definer's query as its owner)
+- Voice spend, with 8,000 sessions added in a transaction rolled back: index scan on `voice_sessions_started_idx`, 660 rows of the month, 0.63 ms.
+- The switch: sequential scan of `feature_flags` (9 rows), 0.02 ms.
+- Transcript states, 200 calls of a 214-row table: sequential scan, 0.75 ms. This shows nothing about a large table; the read is by primary key and I have not measured it at size.
+
+**Assumptions**
+- The switch reuses `feature_flags` instead of a new table. Never set means not stopped. The generic `admin.flag.set` can set the same key, under the same permission; the field app's `/me` lists the flag with the others.
+- Only Executives hold `admin.flags.write`, so a General Manager sees the switch and cannot set it.
+- Voice spend stands beside the agents' totals, not in them. A talk across several companies is left out when the viewer is narrowed to one.
+- With the speech switch or the Co-pilot off, an ordinary call records no failure; a person's try-again always records what stopped it.
+- An error that the queue delivers again shows as failed until a delivery succeeds.
+
+**Uncertain**
+- Nothing claims the call while a transcription runs, so an automatic redelivery and a person's try-again at the same moment could each pay for one; only one transcript is kept. The try-again itself works once per failure.
+- A database error while the worker first reads a call could mark a call outside the coverage as failed (`service_unavailable`). I did not test this.
+- `calls.transcript.requested` needs its QStash URL group (`evt-calls.transcript.requested`) once hosting exists; the publisher makes it on first use.
+
+**Left for the lead:** `check-doc-links.py` names this run file as linked from nowhere (`docs/runs/phase7/readme.md` on the branch predates `main`'s line for the push). I did not change that file.
+
+**Skills loaded:** `add-command`.
+
+**Not started:** points 1 and 2; the screens and server actions of 3 and 4; the journeys; INCIDENTS §17 and §18. Point 2 may meet a stop trigger, because the voice agent's sentences live in files this slice may not touch.
+
+## Review
+
+### 23-12-2026, seat 5 (lane 590): unfinished, handed to seat 13
+Opus 5.6 at high. Reviewed `ff920719e` against `origin/main` `5500b49a2`. No code changed. One finding blocks the merge (H1). "Run" means I ran it on this slot; "read" means I read the code only.
+
+**A Command talk's cards in a real LiveKit room: the builder's finding is confirmed (run).** I sent every message type of `VoiceRoomMessage` through the real adapter `liveKitVoiceRoom()` on a stand-in for LiveKit's room. `command` passes the contract and is dropped; every valid message of the other types I sent was handed over. The gap is on `main` too. It is H1.
+
+| # | Severity | Where | What is wrong, and the case in which it fails | Smallest fix | Run or read |
+|---|---|---|---|---|---|
+| H1 | high | `apps/web/src/components/voice/livekit-room.ts:191` (`readMessage()`) | No case for `command`, so `default` drops it. A person asks for a callback in a Command talk; the worker files the proposal and sends its group; the page shows no card to confirm. The card appears only if the page is loaded again while the proposal is open (15 minutes). The journeys use a fake room and miss it. | `case 'command': return isText(value.groupId) ? { type: 'command', groupId: value.groupId } : undefined;`, and a case in `livekit-room.test.ts` that sends one message of every type in the contract | Run |
+| M1 | medium | `packages/domain/src/ai/copilot/summarise-call.ts:453`, `:595` | A call can now have two events (the ended dial's and the try-again's), and only a kept note tells the second that the work is done. The speech service is down, the person presses Try again, and both events come one after the other. If the output filter refuses the note (it held a phone number), the second run asks the model again and files the same suggestion again: speech 1, model 2, two items in the Agent Inbox. No race is needed. With a kept note: model 1, one item. | Key the summary by the call: `eventId: job.providerCallId` in the `runCopilot()` call at 595, and `copilotAnswerKey(job.providerCallId)` at 453. Tried and taken back: model 1, one item, and `copilot-runs.test.ts` stays green (43) | Run |
+| M2 | medium, for the lead to decide | `apps/voice-agent/src/session.ts:355`, `voice-screen.tsx:566` | A typed question does reach Command inside a Command talk. After `weak_connection` or a speech fault the talk shows **Type instead**, and its text goes to `commandResponder`, which filed an assignment in my run. The brief's checklist says Command cannot be reached by typing; PRD AI-03 asks for a text fallback in Command. The path is on `main`; this slice opens it in one more case, a weak connection. Nothing runs without the person's Confirm. The new box outside a talk (`TypedQuestion`) sends to `/api/v1/ask` only (read). | Decide which document holds. If the brief: hide the text form when `live.mode === 'command'`, and refuse `text` in the worker for that mode | Run (the worker with `commandResponder` and a stand-in model) |
+| L1 | low | `packages/db/migrations/0415_fu_voice_fallbacks_rls.sql:184`, `packages/domain/src/queries/calls/transcript-states.ts:38` | "Asked for again" has no end. If the try-again's worker dies on every delivery, or its last delivery finds the call held, no failure is recorded. The call then says "The transcript is being made again" with no Try again, and the command answers `call_transcript_not_failed` (seen with a request three days old). Only Send again on Integration health moves it. | Treat a request older than an hour, still without a transcript, as failed in the definer and in the query | Run for the state; read for the deliveries |
+| L2 | low | `summarise-call.ts:581` | A run whose hold has expired does not notice. I ended the hold by hand during a transcription: paid twice (speech 2, model 2), one transcript and one note kept, and the slow run did not release the next run's hold. A delivery's work is bounded at 50 seconds and the hold is 90, so this needs a service that ignores its time limit. | After `other_file`, answer `recent` when `summaryRecorded(job)` | Run |
+| L3 | low | `livekit-room.ts:268` | LiveKit has a quality `lost`, worse than `poor`, and the code treats it as recovery. Changing between the two every 8 seconds for 96 seconds never told the worker the connection is weak. | `if (quality !== 'poor' && quality !== 'lost')` | Run |
+| L4 | low | `apps/web/messages/en.json:6996`, `tools/copy-lint/copy-lint.config.json` | The new button key `letRun` is not in the list of button keys, so its length is never checked (it is 16 characters now). | Add `letRun` to the list | Read |
+
+**The claim on a call's summary (run, on Postgres 54332)**
+- 24 requests at once over 10 connections, three rounds (a fresh call, then an expired hold twice): one `held` and 23 `busy` each time.
+- A holder whose transaction rolls back lets the waiting one in.
+- Six deliveries at once, dial events and try-agains mixed: speech 1, model 1. The five refused, delivered again, paid for nothing more.
+- A late failure of the first delivery, after a try-again was asked: the call shows failed again while the try-again is still to come. Nothing is lost.
+- With the claim taken out of `holdingCall()`, two of the builder's tests fail, so they do hold it. Restored.
+
+**The two redefined definers (run):** I compared the last body on `origin/main` (0194 and 0211) with this branch's by script. `app.voice_session_open()` differs only by the stop switch, `app.attach_call_transcript()` only by clearing the failure.
+
+**Voice spend and the stop switch (read, and the slice's tests run)**
+- Spend is read with either agent control, the same as `agent_runs_read`: Executives and General Managers in the seed, sums only.
+- `voice.stop.set` needs `admin.flags.write` (Executives), is for people only, needs every company, and is audited once.
+- The switch is read in the start's own transaction before anything is written, and no room is made when it refuses.
+
+**Suites run on this branch, all passed**
+- db, 5 files: 507. Domain, 10 files (the Co-pilot runs, voice, reader parity and the security folder): 288. Web on Postgres, 3 files: 23.
+- Unit tests: web 463 (voice, ask, agents, calling and screens folders), voice-agent 66, contracts 377.
+- `pnpm typecheck` with no cache: 12 of 12. `pnpm copy-lint`: clean.
+
+**For the prep lane:** `main` now has its own 0414 (`0414_sr1_second_factor_at`). A trial merge conflicts in `0414_snapshot.json`, `_journal.json`, `data-dictionary.md` and `erd.md` only.
+
+**The last queued run (run5)** measured M1 under Needs approval, with and without the proposed fix. It had finished before the hand-over; its numbers are in M1.
+
+**Not checked or not finished**
+- No journey was run: this session cannot sign in to them. I read the changes to `voice`, `voice-command`, `agents`, `integrations` and `call-transcript` only.
+- Not run: the full `pnpm test:security`, lint, `format:check`, the build, the JavaScript budget (the builder has `/voice` at 205.9 of 206 kB), `db:docs`, `machines:docs`, the link check and the secret scan.
+- No screenshot was looked at, so layout, themes and phone width are unchecked. `EXPLAIN` was not repeated.
+- DATABASE, API, SECURITY and INCIDENTS were read in the diff, not compared line by line with the code.
+- No vendor was called. The bound on a slow run rests on the speech adapter stopping when told to, which I did not test.
+- The wrong-suggestion fault the builder found in the Agent Inbox was not looked at.

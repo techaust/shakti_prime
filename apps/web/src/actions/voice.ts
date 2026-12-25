@@ -2,9 +2,11 @@
 
 import {
   ListVoiceCommandsInput,
+  SetVoiceStopInput,
   VoiceCommandDecisionInput,
   type VoiceCommandDecisionDto,
   type VoiceCommandDto,
+  type VoiceStopDto,
 } from '@shakti/contracts';
 import {
   confirmVoiceCommand as confirmCommand,
@@ -12,22 +14,52 @@ import {
   executeCommand,
   executeQuery,
   listVoiceCommands,
+  readVoiceStopped,
+  setVoiceStop as setVoiceStopCommand,
   voiceToday,
   type VoiceToday,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
-/** `/voice`: the person's minutes left today, as the screen shows them before a session. */
-export async function readVoiceToday(): Promise<ActionResult<VoiceToday>> {
+/**
+ * `/voice`: the person's minutes left today, and whether an Executive has stopped every new talk,
+ * as the screen shows them before a session. The start itself checks both again.
+ */
+export async function readVoiceToday(): Promise<ActionResult<VoiceToday & { stopped: boolean }>> {
   return toResult('readVoiceToday', async () => {
     const principal = await signedIn();
     const meta = await requestMeta();
     return executeQuery(
       principal,
       { requestId: meta.requestId },
-      (context) => voiceToday(context, new Date()),
+      async (context) => ({
+        ...(await voiceToday(context, new Date())),
+        stopped: await readVoiceStopped(context),
+      }),
       { name: 'readVoiceToday' },
+    );
+  });
+}
+
+/**
+ * Admin › Agents: stops every new talk with Shakti in the group, or lets them start again
+ * (`voice.stop.set`). It is the whole group's, so the request keeps every company the caller views.
+ */
+export async function setVoiceStop(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<VoiceStopDto>> {
+  return toResult('setVoiceStop', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SetVoiceStopInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { requestId: meta.requestId },
+      setVoiceStopCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
     );
   });
 }

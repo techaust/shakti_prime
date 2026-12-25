@@ -18,11 +18,14 @@ function render(
   setUp: boolean,
   minutesLeft = 30,
   openCommands: readonly VoiceCommandDto[] = [],
+  more: { stopped?: boolean; canAsk?: boolean } = {},
 ): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
       <VoiceScreen
         setUp={setUp}
+        stopped={more.stopped ?? false}
+        canAsk={more.canAsk ?? true}
         minutesLeft={minutesLeft}
         sessionMaxMinutes={Math.min(15, minutesLeft)}
         companies={[{ id: 1, name: 'Shakti Supreme' }]}
@@ -37,6 +40,19 @@ describe('/voice before a talk', () => {
     const html = render(false);
     expect(html).toContain(en.voice.notSetUp);
     expect(html).not.toContain(en.voice.start.startButton);
+    // A typed question to Ask instead, for whoever may ask.
+    expect(html).toContain(en.voice.typed.heading);
+    expect(render(false, 30, [], { canAsk: false })).not.toContain(en.voice.typed.heading);
+  });
+
+  it('offers no start while talks are stopped for everyone, and a typed question instead', () => {
+    const html = render(true, 30, [], { stopped: true });
+    expect(html).toContain(en.voice.stopped);
+    expect(html).not.toContain(en.voice.start.startButton);
+    expect(html).toContain(en.voice.typed.heading);
+    // With the day's minutes used, typing helps too; with talks to be had, the form is alone.
+    expect(render(true, 0)).toContain(en.voice.typed.heading);
+    expect(render(true)).not.toContain(en.voice.typed.heading);
   });
 
   it('asks the recording question, with no answer chosen and the start held until there is one', () => {

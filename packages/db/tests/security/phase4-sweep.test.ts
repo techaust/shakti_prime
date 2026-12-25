@@ -806,6 +806,17 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J9',
     control: { by: 'system:workers' },
   },
+  // Talk to Shakti's start reads the stop switch from `feature_flags` alone, no record of a project.
+  // Its control reaches the check of the limits, past the grant, the person and the companies.
+  'app.voice_session_open(uuid,smallint[],text,boolean,integer,integer,integer)': {
+    of: 'V2, with the stop switch',
+    people: true,
+    control: {
+      by: 'owner:executive',
+      refused: { code: '23514', message: /a session, its mode, the recording answer/ },
+    },
+    args: () => ({ 1: sql`'{1}'::smallint[]`, 2: sql`'ask'`, 6: sql`0` }),
+  },
   'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': {
     of: 'S3, J9, J11',
     control: { by: 'system:workers' },

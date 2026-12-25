@@ -37,6 +37,7 @@ async function fakeRoom(page: Page): Promise<void> {
           window.voiceCommandEmit = handler;
         },
         onConnection: () => undefined,
+        onWeakConnection: () => undefined,
         onSoundBlocked: () => undefined,
         startSound: () => Promise.resolve(),
         send: (message: VoicePageMessage) => {

@@ -60,7 +60,9 @@ export async function handleBriefEvent(
  * `calls.process`) reads the call, transcribes its recording when the company's coverage takes it,
  * masks the transcript and keeps it as the call's file; then the Co-pilot writes the summary, the
  * facts it heard and the outcome to pre-select. Without the speech switch (`CALL_TRANSCRIBE`) no
- * recording leaves the BOS and no summary is written.
+ * recording leaves the BOS and no summary is written. On `calls.transcript.requested`, a person's
+ * retry of a failed transcript, the same runs again. A transcription that fails is recorded on the
+ * call, and why.
  */
 export async function handleCallSummaryEvent(
   event: DeliveredEvent,
@@ -68,7 +70,12 @@ export async function handleCallSummaryEvent(
   deps?: SummariseDeps,
 ): Promise<SummariseResult> {
   return summariseCall(
-    { eventId: event.id, entityId: event.entityId, providerCallId: event.aggregateId },
+    {
+      eventId: event.id,
+      entityId: event.entityId,
+      providerCallId: event.aggregateId,
+      retry: event.type === 'calls.transcript.requested',
+    },
     deps ?? {
       provider: aiProvider(),
       keyValue: ctx.keyValue,

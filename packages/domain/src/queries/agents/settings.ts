@@ -13,6 +13,8 @@ import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { promotionDecisions, promotionFigures, promotionWindow } from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { readVoiceSpend } from '../voice/spend';
+import { readVoiceStopped } from '../voice/stop';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -33,7 +35,8 @@ const NO_ACTION_TYPE = '';
  * autonomy, the autonomy that applies and where it comes from, and what the empty choice would
  * inherit; its daily spend cap and, at a company, the group's cap, which applies as well; what it
  * spent today (from its runs); and for each action type the same autonomies and the decisions the
- * promotion rule counts in its window. Opens with either agent control.
+ * promotion rule counts in its window. Beside them, Talk to Shakti's spend at the level and whether
+ * the group's stop switch for it is on. Opens with either agent control.
  */
 export async function loadAgentSettings(
   ctx: Ctx,
@@ -86,6 +89,9 @@ export async function loadAgentSettings(
     entityIds: level === null ? ctx.entityIds : [level],
     ...promotionWindow(options.now ?? new Date()),
   });
+
+  const voice = await readVoiceSpend(ctx, options.now ?? new Date());
+  const voiceStopped = await readVoiceStopped(ctx);
 
   const resolveAt = level ?? GROUP_LEVEL;
   /** What applies with, and without, the row at this level for the agent and action type. */
@@ -155,5 +161,6 @@ export async function loadAgentSettings(
           }),
       };
     }),
+    voice: { ...voice, stopped: voiceStopped },
   });
 }

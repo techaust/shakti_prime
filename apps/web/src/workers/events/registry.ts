@@ -166,6 +166,13 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleCallSummaryEvent(event, ctx);
     },
   },
+  // A failed call transcript a person asked for again: the same work as an ended dial's.
+  'calls.transcript.requested': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleCallSummaryEvent(event, ctx);
+    },
+  },
   'crm.lead.created': {
     ordering: 'every',
     handle: async (event, ctx) => {

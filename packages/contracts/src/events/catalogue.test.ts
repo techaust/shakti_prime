@@ -62,6 +62,8 @@ describe('the event catalogue', () => {
         'agents.brief.requested',
         'calls.dial.completed',
         'calls.missed.recorded',
+        // A failed call transcript, asked for again by a person.
+        'calls.transcript.requested',
         'crm.duplicate.found',
         'crm.enquiry.routed',
         // An enquiry that joined a nurtured lead, told to its owner (p2-fixes).

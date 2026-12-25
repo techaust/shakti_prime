@@ -92,6 +92,7 @@ import type {
   CommissionBasis,
   ConsentChannel,
   DialPurpose,
+  CallTranscriptFailure,
   ProviderCallStatus,
   InboundCallSeries,
   ConsentPurpose,
@@ -305,6 +306,18 @@ export const TEMPLATE_OCCASION_VALUES = [
   'nurture',
   'quote_expiry',
 ] as const satisfies readonly CopilotTemplateOccasion[];
+
+/** Why a call has no transcript (`CALL_TRANSCRIPT_FAILURES`). */
+export const CALL_TRANSCRIPT_FAILURE_VALUES = [
+  'service_unavailable',
+  'timed_out',
+  'unreadable',
+  'day_limit',
+  'switched_off',
+  'too_long',
+  'not_wav',
+  'recording_gone',
+] as const satisfies readonly CallTranscriptFailure[];
 
 /** Where a click-to-dial call stands (`PROVIDER_CALL_STATUSES`), first to last. */
 export const PROVIDER_CALL_STATUS_VALUES = [

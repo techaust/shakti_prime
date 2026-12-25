@@ -1,6 +1,7 @@
 import type {
   AskSourceKind,
   VOICE_DATA_TOPIC,
+  VoiceFault,
   VoiceRoomMessage,
   VoiceState,
 } from '@shakti/contracts';
@@ -20,6 +21,14 @@ export const VOICE_STATE_VALUES = [
   'speaking',
   'push_to_talk',
 ] as const satisfies readonly VoiceState[];
+
+/** What is wrong in a talk that goes on (`VOICE_FAULTS`). */
+export const VOICE_FAULT_VALUES = [
+  'speech',
+  'voice',
+  'reply',
+  'network',
+] as const satisfies readonly VoiceFault[];
 
 /** Why the voice worker ended a talk (`VOICE_END_REASONS`). */
 export const VOICE_END_REASON_VALUES = [

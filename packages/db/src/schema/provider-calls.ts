@@ -68,6 +68,20 @@ export const providerCalls = pgTable(
     durationS: integer('duration_s'),
     recordingFileId: uuid('recording_file_id'),
     transcriptFileId: uuid('transcript_file_id'),
+    /**
+     * Why the recording has no transcript, as a code, and since when; cleared when one is attached
+     * or a person asks for it again (`transcript_requested_at`). Written only by the definers.
+     */
+    transcriptFailure: text('transcript_failure'),
+    transcriptFailedAt: timestamp('transcript_failed_at', { withTimezone: true }),
+    transcriptRequestedAt: timestamp('transcript_requested_at', { withTimezone: true }),
+    /**
+     * The summary run that holds the call, and until when: one run at a time pays for its
+     * transcription and summary, and a run that stopped holds it no longer than this
+     * (`app.hold_call_summary()`).
+     */
+    summaryClaimId: uuid('summary_claim_id'),
+    summaryClaimedUntil: timestamp('summary_claimed_until', { withTimezone: true }),
     /** The person's log of this call, set once when they log it. */
     callId: uuid('call_id').references(() => calls.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -108,6 +122,21 @@ export const providerCalls = pgTable(
     check(
       'provider_calls_duration_check',
       sql`${t.durationS} is null or ${t.durationS} between 0 and 14400`,
+    ),
+    check(
+      'provider_calls_transcript_failure_check',
+      sql`${t.transcriptFailure} is null or ${t.transcriptFailure} in ('service_unavailable', 'timed_out', 'unreadable', 'day_limit', 'switched_off', 'too_long', 'not_wav', 'recording_gone')`,
+    ),
+    // A failure has its time, and only a completed call without a transcript has one; so a dial
+    // is never inserted with either.
+    check(
+      'provider_calls_transcript_failed_check',
+      sql`(${t.transcriptFailure} is null) = (${t.transcriptFailedAt} is null) and (${t.transcriptFailure} is null or (${t.status} = 'completed' and ${t.transcriptFileId} is null)) and (${t.transcriptRequestedAt} is null or ${t.status} = 'completed')`,
+    ),
+    // Only a completed call is held for its summary, so a dial is never inserted held.
+    check(
+      'provider_calls_summary_claim_check',
+      sql`(${t.summaryClaimId} is null) = (${t.summaryClaimedUntil} is null) and (${t.summaryClaimId} is null or ${t.status} = 'completed')`,
     ),
     // The call belongs to its lead's company, and its files to the same company.
     foreignKey({

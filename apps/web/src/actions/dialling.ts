@@ -9,11 +9,13 @@ import {
   normaliseIndianPhone,
   PlayCallRecordingInput,
   ProviderCallRefInput,
+  RetryCallTranscriptInput,
   SetDialPhoneInput,
   type DialPhoneDto,
   type DialReadinessDto,
   type ProviderCallDto,
   type RecordingAddressDto,
+  type RetryCallTranscriptDto,
 } from '@shakti/contracts';
 import {
   dialReadiness as dialReadinessQuery,
@@ -23,6 +25,7 @@ import {
   ownProviderCall,
   placeDial,
   playCallRecording,
+  retryCallTranscript as retryCallTranscriptCommand,
   setDialPhone,
   toDialReadiness,
 } from '@shakti/domain';
@@ -158,6 +161,28 @@ export async function playRecording(rawInput: unknown): Promise<ActionResult<Rec
       disposition: 'inline',
     });
     return { url: get.url, expiresAt: get.expiresAt.toISOString() };
+  });
+}
+
+/**
+ * `calls.transcript.retry`: asks again for the text of a call whose transcript failed, for a person
+ * who reads the call's lead. The command refuses a second press until it fails again.
+ */
+export async function retryCallTranscript(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<RetryCallTranscriptDto>> {
+  return toResult('retryCallTranscript', async () => {
+    const principal = await signedIn();
+    const input = parseInput(RetryCallTranscriptInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      retryCallTranscriptCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
   });
 }
 

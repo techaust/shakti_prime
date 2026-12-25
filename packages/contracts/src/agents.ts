@@ -3,6 +3,7 @@ import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
 import { DocumentRequirementKeySchema } from './documents/index';
+import { VoiceSpend } from './voice-spend';
 
 // The agent runtime and the Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1, BLUEPRINT §9.3, SECURITY §6).
 
@@ -567,6 +568,8 @@ export const AgentSettingsDto = z
       .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
       .strict(),
     agents: z.array(AgentSettingDto),
+    /** Talk to Shakti: what it cost at this level, and whether the group's stop switch is on. */
+    voice: VoiceSpend.extend({ stopped: z.boolean() }).strict(),
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
