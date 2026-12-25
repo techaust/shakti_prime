@@ -362,9 +362,9 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 ### Where it stands (25-12-2026, seat 18, lane 1198; kept true with every push)
 
-**The next step, in one line:** read the domain suite's result (it was running on 54331 when this was written; if it is not named under *Checks*, run it: `pnpm --filter @shakti/domain exec vitest run --config vitest.security.config.ts`), then the plans at volume, the web suite, and the journey `goods-and-money.spec.ts`, which has never run.
+**The next step, in one line:** the journeys that this slice changes, in the light theme first (54333), then the whole security suite on a fresh database (54332), then dark and phone; what of it has run is under *Checks*.
 
-**Merged into this branch:** `join/two` at `2bdef4d1f` (by `ac56b4bd8`; it holds the returns, `b1c09515e`) and the lead's note (`f0d5cd1fb`). `join/two` has moved since (`77cb18299`, tests of load only) and is not taken in. Not in `join/two` and not here: `fix/fu-goods-parts` (`e0f5d77ba`, lane B) and `fix/fu-seller-sees` (`app.goods_with_customer()`; nothing here needs it so far).
+**Merged into this branch:** `join/two` at `b80598ef2` (by `8601a2209`), with the lead's note (`f0d5cd1fb`). `join/two` had not moved at 17:55. Not in `join/two` and not here: `fix/fu-goods-parts` (`041495935`, lane B), whose change of `app.dispatch_ready()` divides the value of a dispatch before this slice's event of it; and `fix/fu-seller-sees` (nothing here needs its `app.goods_with_customer()`).
 
 **The slice's migrations:** 0526 to 0533, after `join/two`'s 0525, in pairs (schema, then policies and functions): payments and follower (0526, 0527), money to give back (0528, 0529), the dealer's days and *Let go* (0530, 0531), the returns (0532, 0533). No function of theirs is redefined by the migrations that came with `join/two`. None cites its number in code.
 
@@ -373,17 +373,13 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 | The three faults (the day itself, part paid before its day, invoiced on the road) | done | `order-follow.test.ts`, `reconcile.test.ts`: green |
 | 2, due when ready | done | `order-follow.test.ts`, `dispatch.test.ts`: green |
 | 4, money to give back, and a receipt larger than the order owes | done, with its tab, its place on the order and Accounts' Home line | `give-back.test.ts`: green |
-| 1, the dealer's own days, *Let go*, the release that asks for days | done, with its screens; the dealers' cases of `five-buyers.test.ts` rewritten | `dealer-days.test.ts` (18), `five-buyers.test.ts`: green; `dealerSteps` has no unit test yet |
-| 3, send it again, or credited: tables, functions, commands, queries, events | done | `goods-credited.test.ts` (19 cases, 5 of them races from both sides with counts): green |
+| 1, the dealer's own days, *Let go*, the release that asks for days | done, with its screens; the dealers' cases of `five-buyers.test.ts` rewritten | `dealer-days.test.ts` (18), `five-buyers.test.ts`: green; `dealerSteps` in `plan-milestones.test.ts` |
+| 3, send it again, or credited: tables, functions, commands, queries, events | done | `goods-credited.test.ts` (20 cases, 5 of them races from both sides with counts, and the dealer's story of the brief in rupees): green |
 | 3, the old tests it changes (`returns`, `return-work`, `dispatch`) | done | green |
-| 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | done | the web's unit tests whole: 6,077 green; not walked in a browser yet |
+| 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | done | the web's unit tests whole: 6,077 green |
 | 3, the security lists of the new table, view and functions | done | `packages/db` whole suite: 125 of 130 files green on `3fd5f02b0`'s text; the five were mended after and are green |
 
-**Written, never run:**
-- the journey of stories 2 and 3, `apps/web/e2e/goods-and-money.spec.ts`, with `goods-and-money-fixtures.ts` and `setup/goods-and-money.ts` (called by `setup/seed.ts`): the seed itself has not run with it. `e2e/returns.spec.ts` still presses *Take them in* without the new question's answer in two places (its helper `dialogDo` for *Take it in*, and the order wholly returned), so it fails until it answers *It is sent again* there.
-- the plans at volume, `packages/domain/tests/spike/goods-money-explain.ts` (`pnpm --filter @shakti/domain exec tsx tests/spike/goods-money-explain.ts [part of a name]`): 30,000 orders; it cleans up after itself.
-
-**Missing:** the pictures (the lead's, on Linux); the whole lint, the whole build with the js budget, the web's security suite, the journeys.
+**Missing:** the pictures (the lead's, on Linux); what *Checks* names as not run.
 
 **Documents:** done (04, 05, 06, 07, phase3 §9.1, phase5 §6.1 and §7.1, `docs/data`, `docs/state-machines`, the help of Tally work and Returns, Accounts' guide).
 
@@ -391,16 +387,33 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 | Check | Result |
 |---|---|
-| Typecheck of contracts, db, ui, domain and web | clean after the merge (`8601a2209`) |
+| Typecheck of contracts, db, ui, domain and web | clean (`4647de107`) |
+| Unit tests of `packages/domain`, `db` and `contracts` | 5,018, 259 and 408 green (`9083009d2`) |
 | The web's unit tests | 6,077 green before the merge (`5d323dec5`); not run whole since |
-| `packages/db`, the whole suite, on 54331 | on `8601a2209`: 4,125 green, 3 red, all three the privacy register asking after `stock_return_lines.answer`; named in `coverage.ts` since, that file not run again |
-| `packages/domain`, the whole suite, on 54331 | running since `8601a2209`, not finished |
-| Unit tests of `packages/domain/src/finance` | one red (a closed order's credit note in `chooseMatch`), mended since; the whole unit run is on its way |
-| eslint | clean on `packages/db`, `packages/domain`, the web's `components`, `i18n` and the new e2e files; not whole |
+| `packages/db`, the whole suite, on 54331 | on `8601a2209`: 4,125 green, 3 red, all three the privacy register asking after `stock_return_lines.answer`; named since, and that file is green (8) |
+| `packages/domain`, the whole suite, on 54331 | on `8601a2209`: 5,696 green, 4 red: three tests that did not yet say what the slice asks (the days with a release, `noteRoom`, a list longer than a page on an aged database), mended since; and the tie of "dealers over their limit" |
+| `apps/web`, the security suite, on 54331 | running |
+| The journeys, light, on 54333 | running |
+| eslint | clean on `packages/db`, `packages/domain`, the web's `components`, `i18n` and `e2e`; not whole |
 | copy-lint, prettier on what was touched | clean |
 | `check-doc-links.py` | two bad links, both of `join/two` (`fu-label-files.md`, `vs-customers.md`) |
 
-**Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
+**The plans at volume** (`packages/domain/tests/spike/goods-money-explain.ts`, 54331, 30,284 orders of one company, 38,617 matches, 1,237 orders with money to give back, 450 credit notes to write; 100 runs each on the reader pool, while unit tests ran beside them):
+
+| Read | p50 | p95 |
+|---|---|---|
+| Money to give back: first page, searched, counted | 139, 162, 188 ms | 212, 242, 234 ms |
+| Credit notes to write: first page, counted | 162, 131 ms | 220, 178 ms |
+| Tally work's counts, all tabs | 223 ms | 332 ms |
+| Accounts' Home | 216 ms | 247 ms |
+| One order's money, credited goods, payments | 27, 29, 35 ms | 32, 40, 46 ms |
+| The orders a record may name | 81 ms | 111 ms |
+| The dealers, judged at once | 72 ms | 101 ms |
+| The platform's morning list (once a day, no person waits) | 630 ms | 746 ms |
+
+No function is called row by row in the lists: `EXPLAIN (ANALYZE)` shows index scans of the matches, and the cost is the row rule of `reconciliation_links` and `payments`, which reads the company's orders once for each branch of the sum (about 25 ms each at this size). An order's own reads execute in under 1 ms; the rest is planning. Only the counts of Tally work pass 300 ms at their 95th percentile.
+
+**Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54333 is seeded for the light journeys. 54332, 54334 and 54335 are empty: the whole suite, dark and phone.
 
 **Decided here, beyond the plan:**
 - *Dealers:* they follow the published dealers' terms whatever the lead's line of business; a customer without a lead who is no dealer follows the standard terms. The release always asks for days when the dealer has none. Only a payment due before dispatch can be let go. The oldest unpaid invoice is judged by its own share.
