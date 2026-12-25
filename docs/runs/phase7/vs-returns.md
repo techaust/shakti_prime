@@ -5,9 +5,9 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high; the fixes built by seat 10 (lane 903), Opus 5.6 at high |
-| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the reads with no screen are gone; the review's fifteen findings, the rulings and the owner's 15 days are built, on vs-stock's fixes |
-| Next step | the same reviewer's look at the mends, then the pictures in the Linux image; it merges after vs-stock |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high; the fixes built by seat 10 (lane 903), Opus 5.6 at high; the last mends built by seat 10 (lane 1090), Opus 5.6 at high |
+| State | built to its end on 25-12-2026: the reads, two command changes, one policy, the screens and the journeys; the review's fifteen findings, the rulings and the owner's 15 days; and the last mends A, B, D and E with the quantity that cannot be read |
+| Next step | the lead calls the merge of `main`, with which C comes; then the pictures in the Linux image; it merges after vs-stock |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -491,6 +491,61 @@ Found by seat 19: the return's form skips a line whose quantity it cannot read a
 **A, B and E** as the check proposes, each test seen to fail with its rule taken out. **C:** the rule of the comma for the whole product comes with `feat/vs-stock` (`packages/ui/src/commas.ts`, `typed-money.ts`); this branch takes it when that is on `main`, with a case for the credit note's amount and for the return's form (the entry of 25-12-2026 above). **D:** as the claim's own page does: `app.dispatch_order_facts()` names the customer to whoever may read that company's claims, in the list and in the search, with a case for a person of two roles.
 
 Do A, B, D and E now. Then lint, types, the unit tests, the suites and the journeys of the area, and `report: vs-returns ready`; C comes with the merge of `main`, which the lead calls. No further review.
+
+### 25-12-2026, seat 10 (lane 1090), in the cloud: the last mends
+
+A, B, D, E and the quantity that cannot be read are built, each with a test seen red without its rule. One migration goes after the last (`0485_vs_returns_claims_and_drafts_rls`); `main` and vs-stock were not taken in. No skill of the brief's list applied to the change. C waits for the merge of `main`.
+
+#### The points
+| No. | What changed | Where | Test |
+|---|---|---|---|
+| A | nothing in the code: the lock is held by a test now. A write-off's transaction is kept open, the claim's end is started, seen to wait in `pg_stat_activity`, and refused as *not free* once the write-off is saved | `app.warranty_product_came()`, as it was | `packages/domain/tests/commands/warranty-product-came.test.ts:487` |
+| B | **a draft return locks its serial numbers** before it reads them, in making it and in changing it, so a claim's end, a write-off and another order's draft wait for it or are seen by it | `app.stock_return_set_lines()`, which `app.stock_return_create()` and `app.stock_return_update()` both call; the new migration, line 51 | the same file, `:498` and `:509`; `packages/domain/tests/commands/returns.test.ts:1398`, four cases |
+| D | **a claim names its customer to whoever reads that company's claims,** in the list and by the search | `app.warranty_claim_customers()` and `app.warranty_claims_of_customer()`; `packages/domain/src/queries/inventory/claim-work.ts:70` and `:112`, `warranty.ts:91` | `packages/domain/tests/queries/claims-two-roles.test.ts`, 7 cases; `claim-work.test.ts`; `record-search-candidates.test.ts`, 5 |
+| E | nothing in the code: the direct write tries another company's product too | the condition on the company, as it was | `warranty-product-came.test.ts:288` |
+| The quantity | **the return's form names the item and what to write:** *Write the quantity of Pipe 2 inch in digits, with a point for a part, like 2.5, or leave it empty.* Nothing is saved, the box keeps what was typed and the keyboard goes to it | `apps/web/src/components/returns/source-form.tsx:224`, `returns.form.noNumber` in `en.json` | `apps/web/src/components/returns/number-boxes.test.tsx:195`, for a customer's return, one to a vendor and leftovers |
+
+**Seen red with the rule taken out,** in a scratch database, 47 cases each time, then put back and all green:
+
+| Taken out | Red |
+|---|---|
+| A: `for share` | 3: the write-off that came first, the draft that came first, and the other two after the claim |
+| E: the company's condition | 1: the row's own policy refuses it then, and not the rule that names why |
+| B: the lock of the draft's numbers | 4, among them two on the return itself |
+
+The form's three cases and the cases of D were red on the code as it was.
+
+#### Decided here
+- **B, the order of the locks.** The order, then the return, then the numbers in the order of their ids: as every movement takes them after its balances, so nobody waits in a ring. The claim's end holds its claim and one number and then waits for nothing. Tried: the claim's end against a draft and against a write-off, and a write-off against a draft, each in both orders with one transaction held open; and a draft and a write-off that name the same three products the other way round, six times at once.
+- **B closes a little more than was asked.** A draft that came while a write-off was being saved took the written-off product, and so did a changed draft what another order's draft had just taken. Both are refused now (*return_serial_invalid*). Two new drafts of a company already waited for each other, on the return's number.
+- **D, not `app.dispatch_order_facts()` itself.** It answers by dispatch, and a claim need not know its product, nor so a dispatch. Two functions beside it answer by claim, with the same rule: a person, the claims' own read rights, the companies asked for. `app.dispatch_order_facts()` is as on `main`, so nothing that reads it changed.
+- **D opens this much and no more:** the customer's name and the site's village, to who reads the claim. **A Store Manager therefore reads whose claim it is,** where *Name not shown to you* stood down the whole list; the returns and the dispatches told them already. Two cases that held the old rule were turned round for it. Without the claims' right in a company, or of another company, no name comes; an agent, a voice session and the platform are refused, on both pools.
+- **The claim's own page says the same as the list,** or a Store Manager would read the name in the list and lose it on the page. *Open the customer* there stays for who reads the company's customers.
+- **Six readers in the tests** were made up without a row among the people; the function asks for one, as D2's does. They are real test people now (`warranty.test.ts`, `inventory-home.test.ts`).
+- **The other three number boxes** (decide, write off, use a leftover) ask about one item, named above the box, and keep their sentence.
+
+#### Plans at volume
+The volumes of the early check, 100 runs on both pools under the viewer's policies, on the code of c89e314ff; the rows are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
+
+| Read | Who | p95 (`app_user`, `app_reader`) | Before |
+|---|---|---|---|
+| Finished claims, first page | an Inventory Manager | 11 ms, 14 ms | 14 ms, 13 ms |
+| Finished claims, a word 2,000 customers have | an Inventory Manager | 82 ms, 69 ms | 93 ms, 110 ms |
+| the same, while hubs are counted | a Store Manager; one who counts in one company of four | 150 ms, 127 ms; 92 ms, 80 ms | |
+| Finished claims, nothing found, counted | a Store Manager | 166 ms, 163 ms | 187 ms, 168 ms |
+| One claim | an Inventory Manager | 9 ms, 8 ms | |
+
+The lock of a draft's 15 numbers takes 0.7 ms, by `serials_entity_item_idx` and then the key. No plan asked for an index.
+
+#### Checks
+@@CHECKS@@
+
+#### Open
+- **For the merge of `main`:** C, the whole product's rule of the comma, with a case for the credit note's amount and one for the return's form: its sentence says *with a point for a part*, which stays right only if the rule refuses "1,5" as well. And `fix/fu-read-then-done`: nothing here sends what a person last read (`seen`), as said on 24-12-2026.
+- **`checks-ok`, the owner's:** `apps/web/js-budget.json` has one new line, `/inventory/warranty/new` at 200 kB. No limit was raised.
+- **The lead's prep, the Linux pictures** of both specs in the three projects: `return-form`, `return-to-decide`, `return-send-dialog`, `returns-list`, `leftovers-list`, `warranty-list`, `warranty-start`, `warranty-replace-dialog`, `warranty-send-dialog`, `warranty-answer-dialog`, `warranty-raise-dialog` and `warranty-claim-closed-gm`. This round changed none of them.
+- **For the lead to know:** a Store Manager reading a claim's customer is the consequence of the ruling on D; say so if it was meant for people of two roles alone, which the database cannot tell apart from a Store Manager over *All companies*.
+- *Usage:* Opus 5.6 at high, seat 10 (lane 1090).
 
 ## Review
 
