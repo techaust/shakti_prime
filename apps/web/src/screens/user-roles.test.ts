@@ -4,6 +4,7 @@ import {
   entityRolesFrom,
   needsEveryCompany,
   roleChoicesOf,
+  shownStatus,
   teamNote,
   userActions,
   type RoleChoice,
@@ -142,6 +143,7 @@ describe('row actions', () => {
     lastLoginAt: null,
     entityRoles: [],
     canChangeAccess: true,
+    left: false,
     updatedAt: '2026-09-27T00:00:00.000Z',
     ...over,
   });
@@ -209,5 +211,15 @@ describe('row actions', () => {
     expect(again({ status: 'active' })).toBe(false);
     expect(again({ status: 'suspended' })).toBe(false);
     expect(again({ status: 'invited', canChangeAccess: false })).toBe(false);
+  });
+});
+
+describe('how a sign-in stands, as Team members says it', () => {
+  it('is Left only while no staff list has the person back', () => {
+    expect(shownStatus({ status: 'offboarded', left: true })).toBe('offboarded');
+    expect(shownStatus({ status: 'offboarded', left: false })).toBe('suspended');
+    for (const status of ['active', 'invited', 'suspended'] as const) {
+      expect(shownStatus({ status, left: false })).toBe(status);
+    }
   });
 });

@@ -33,6 +33,7 @@ export function LeftQuestion({
   facts: { leaving, closesItself, standing },
   companies,
   returnFocusTo,
+  linking = false,
   onLinkSignIn,
   onClose,
   onDone,
@@ -44,8 +45,10 @@ export function LeftQuestion({
   facts: LeavingFacts;
   companies: Readonly<Record<number, string>>;
   returnFocusTo: ReturnFocusTo;
-  /** Opens the person's details, where their sign-in is linked. */
-  onLinkSignIn: () => void;
+  /** Their details are being fetched. */
+  linking?: boolean;
+  /** Opens the person's details, where their sign-in is linked; it is given the button pressed. */
+  onLinkSignIn: (button: HTMLButtonElement) => void;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -75,7 +78,14 @@ export function LeftQuestion({
                 : t(signIn === 'none' ? 'signInNone' : 'signInClosed')}
           </span>
           {signIn === 'none' ? (
-            <Button variant="link" className="mt-1" onClick={onLinkSignIn}>
+            <Button
+              variant="link"
+              className="mt-1"
+              pending={linking}
+              onClick={(event) => {
+                onLinkSignIn(event.currentTarget);
+              }}
+            >
               {t('linkSignIn')}
             </Button>
           ) : null}

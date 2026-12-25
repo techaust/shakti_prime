@@ -28,8 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * anyone else meets the not-found screen. Invitations and role changes cover the companies being
  * viewed, as the commands require. `?invite=1` (the ⌘K palette's "Invite a person") opens the
  * invite dialog straight away; `?person=` (the Teams page's people, or a team member the palette
- * found) shows them alone. Above the list, whoever left and can still sign in, and whose sign-in the
- * last night closed; for one person who left, what still stands in their name.
+ * found) shows them alone. Above the list, whoever left and can still sign in, and whose sign-in
+ * the night closed; for one person who left, what still stands in their name.
  */
 export default async function TeamMembersPage({
   searchParams,
@@ -56,9 +56,7 @@ export default async function TeamMembersPage({
   // What stands in the name of somebody at work is theirs to do.
   const leaves =
     shown !== undefined &&
-    (shown.status === 'offboarded' ||
-      shown.status === 'suspended' ||
-      (leftShown?.people.length ?? 0) > 0);
+    (shown.left || shown.status === 'suspended' || (leftShown?.people.length ?? 0) > 0);
   const viewed = access.entities
     .filter((e) => principal.entityIds.includes(e.entityId))
     .map((e) => ({ id: e.entityId, name: e.entityName }));

@@ -1867,7 +1867,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack days decidedAt
       decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName leaveTypes
-      name note own requests state toDate toDecide withdrawReason withdrawnAt`),
+      left name note own requests state toDate toDecide withdrawReason withdrawnAt`),
   },
   LeaveWithdrawalDto: {
     slice: 'HR1',

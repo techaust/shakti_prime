@@ -12,7 +12,7 @@ export function LeftSignIns(props: ComponentProps<typeof NamedLeft>) {
   return props.left.people.length === 0 ? null : <NamedLeft {...props} />;
 }
 
-/** Whose sign-in the last night closed (`closed-last-night.tsx`), when there is anybody. */
+/** Whose sign-in the night closed (`closed-last-night.tsx`), when there is anybody. */
 export function ClosedLastNight(props: ComponentProps<typeof NamedClosed>) {
   return props.closed.length === 0 ? null : <NamedClosed {...props} />;
 }

@@ -18,7 +18,8 @@ import { storageStatePath, type SignedInRole } from './support/users';
 // record are made through the screens alone, in RCREF, where no journey counts people and no
 // picture of Home is taken. HR gives a last day still to come, which leaves them at work, gives it
 // another day and takes it back with one press; then one that has passed. The Executive reads on
-// Home who can still sign in and closes it there, and HR puts the person back on the staff list.
+// Home who can still sign in and closes it there, and HR puts the person back on the staff list. On
+// the way each question is asked with no signal once, and Home is read before HR changes its mind.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -45,6 +46,29 @@ const question = (page: Page, title: string): Locator =>
 
 /** Axe on the open question alone. Each is on the page first, since axe waits only for what is there. */
 const QUESTION_ONLY = { include: '[role="alertdialog"]' };
+
+/** A finger's room on a phone (docs/08-design-system.md §2, rule 5). */
+async function touchable(target: Locator): Promise<void> {
+  if (projectName() !== 'phone') return;
+  expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+}
+
+/**
+ * Presses with no signal: the part does not open and says so, and the page is still there with the
+ * button on it. The next press, with signal, opens it.
+ */
+async function pressedWithoutSignal(page: Page, button: Locator, opens: Locator): Promise<void> {
+  await hydrated(button);
+  await page.context().setOffline(true);
+  await button.click();
+  await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
+  await expect(button).toBeVisible();
+  await expect(opens).toHaveCount(0);
+  await page.context().setOffline(false);
+  await savedMessagesGone(page);
+  await button.click();
+  await expect(opens).toBeVisible();
+}
 
 /** Opens a person's page from the staff list, those who left included when asked. */
 async function openPerson(page: Page, left = false): Promise<void> {
@@ -91,9 +115,15 @@ test.describe('HR and an Executive', () => {
     await openPerson(page);
     await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
 
+    // Their details, and the question, asked with no signal first.
+    const details = page.getByRole('dialog', { name: `Change ${name}'s details` });
+    await pressedWithoutSignal(page, page.getByRole('button', { name: 'Change details' }), details);
+    await details.getByRole('button', { name: 'Cancel' }).click();
+    await expect(details).toHaveCount(0);
+
     // A last day a month from now: they are at work until it is over.
-    await (await hydrated(page.getByRole('button', { name: 'Mark as left' }))).click();
     const leave = question(page, `Mark ${name} as left?`);
+    await pressedWithoutSignal(page, page.getByRole('button', { name: 'Mark as left' }), leave);
     await expect(leave).toContainText('Until their last day is over they work as before.');
     await expect(leave).toContainText('This does not close their sign-in.');
     await expectNoAxeViolations(page, QUESTION_ONLY);
@@ -123,13 +153,21 @@ test.describe('HR and an Executive', () => {
     await (await hydrated(page.getByRole('button', { name: 'Take it back' }))).click();
     await expect(page.getByText(`${name} stays on the staff list.`)).toBeVisible();
     await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    // The band went with its button: the focus is at the top of the page, on the name.
+    await expect(page.locator('h1 :focus')).toHaveText(name);
 
     // Yesterday was the last one: off the list, and their sign-in is still open.
-    await page.getByRole('button', { name: 'Mark as left' }).click();
-    await leave.getByLabel('Last day on the staff').fill(day(-1));
-    await leave.getByRole('button', { name: 'Mark as left' }).click();
-    await expect(page.getByText(`Left on ${day(-1)}`)).toBeVisible();
+    const leftYesterday = async () => {
+      await page.getByRole('button', { name: 'Mark as left' }).click();
+      await leave.getByLabel('Last day on the staff').fill(day(-1));
+      await leave.getByRole('button', { name: 'Mark as left' }).click();
+      await expect(page.getByText(`Left on ${day(-1)}`)).toBeVisible();
+    };
+    const putBack = page.getByRole('button', { name: 'Put back on the list' });
+    await leftYesterday();
     await expect(page.getByRole('button', { name: 'Ask for leave' })).toHaveCount(0);
+    // The pressed button is gone: the focus is on what undoes it.
+    await expect(putBack).toBeFocused();
 
     // Home names them to the Executive, who closes it from there.
     await exec.goto('/home');
@@ -142,18 +180,69 @@ test.describe('HR and an Executive', () => {
     expect(theirs).toContain('/admin/users?person=');
     // The name and the day are this run's.
     await snap(exec, 'home-left-sign-in', { element: line, mask: [line.getByRole('link')] });
-    await (await hydrated(line.getByRole('button', { name: `Suspend ${name}` }))).click();
+    await touchable(line.getByRole('link'));
     const close = question(exec, `Suspend ${name}`);
+    const suspend = line.getByRole('button', { name: `Suspend ${name}` });
+    await pressedWithoutSignal(exec, suspend, close);
     // The question is fetched when it is asked, so axe would find the page still before it fades in.
     await expect(close).toBeVisible();
     await expectNoAxeViolations(exec, QUESTION_ONLY);
+
+    // HR has them back while the question is open: the press is refused in plain words, and the
+    // person can still sign in.
+    const back = question(page, `Put ${name} back on the staff list?`);
+    await pressedWithoutSignal(page, putBack, back);
+    await back.getByLabel('Back on the staff list from').fill(day(0));
+    await back.getByLabel('Reason').fill('Marked as left by mistake');
+    await back.getByRole('button', { name: 'Put back' }).click();
+    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await close.getByRole('button', { name: 'Suspend', exact: true }).click();
+    await expect(close).toContainText('This changed while it was open on your screen');
+    await expect(close).toContainText('They are on it again');
+    await expectNoAxeViolations(exec, QUESTION_ONLY);
+    await close.getByRole('button', { name: 'Cancel' }).click();
+    await exec.goto('/home');
+    await expect(exec.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(line).toHaveCount(0);
+
+    // They leave after all, and the Executive closes it.
+    await savedMessagesGone(page);
+    await leftYesterday();
+    await exec.goto('/home');
+    await (await hydrated(suspend)).click();
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(exec.getByText(`${name} is suspended.`)).toBeVisible();
     await expect(line).toHaveCount(0);
     // Their name led to them alone in Team members.
     await exec.goto(theirs);
     await expect(rowOf(dataGrid(exec, 'Team members'), name)).toContainText('Left');
+    const menu = exec.getByRole('button', { name: `Actions for ${name}` });
+    const gone = 'If they are back at work, ask HR to put them back on the staff list too.';
+    const reactivate = async (says: boolean) => {
+      await (await hydrated(menu.filter({ visible: true }))).click();
+      await exec.getByRole('menuitem', { name: 'Reactivate' }).click();
+      const asked = exec.getByRole('dialog', { name: `Reactivate ${name}` });
+      await expect(asked).toBeVisible();
+      await expect(asked.getByText(gone)).toHaveCount(says ? 1 : 0);
+      await asked.getByRole('button', { name: 'Cancel' }).click();
+      await expect(asked).toHaveCount(0);
+    };
+    await reactivate(true);
+    // Back on the list: their sign-in is closed still, and nothing says that they have left.
+    await savedMessagesGone(page);
+    await putBack.click();
+    await back.getByLabel('Back on the staff list from').fill(day(0));
+    await back.getByLabel('Reason').fill('Marked as left by mistake');
+    await back.getByRole('button', { name: 'Put back' }).click();
+    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await exec.goto(theirs);
+    await expect(rowOf(dataGrid(exec, 'Team members'), name)).toContainText('Suspended');
+    await expect(rowOf(dataGrid(exec, 'Team members'), name)).not.toContainText('Left');
+    await reactivate(false);
     await exec.context().close();
+    // For the journey after this one.
+    await savedMessagesGone(page);
+    await leftYesterday();
   });
 
   test('HR puts the person back on the staff list, with the day and why', async ({ page }) => {

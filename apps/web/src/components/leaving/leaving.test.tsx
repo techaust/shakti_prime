@@ -53,6 +53,8 @@ const person = (over: Partial<LeftSignInDto> = {}): LeftSignInDto => ({
   canChangeAccess: true,
   ...over,
 });
+/** The words alone: a date is held together in a mark of its own. */
+const words = (html: string) => html.replace(/<[^>]+>/g, '');
 const list = (...people: LeftSignInDto[]) =>
   render(<LeftSignIns left={{ people, more: false }} companies={COMPANIES} />);
 const button = (label: string) => new RegExp(`<button[^>]*aria-label="${label}"`);
@@ -60,7 +62,10 @@ const button = (label: string) => new RegExp(`<button[^>]*aria-label="${label}"`
 describe('who left and can still sign in', () => {
   it('names them with the day, the way to them, and Suspend beside it', () => {
     const html = list(person());
-    expect(html).toContain('Mohan Lal left on 30-11-2026');
+    expect(words(html)).toContain('Mohan Lal left on 30-11-2026');
+    // Neither the date nor the area to press breaks on a phone.
+    expect(html).toContain('<span class="whitespace-nowrap">30-11-2026</span>');
+    expect(html).toMatch(/<a class="[^"]*max-md:min-h-control-phone/);
     expect(html).toContain(`href="/admin/users?person=${USER}"`);
     expect(html).toMatch(button('Suspend Mohan Lal'));
   });
@@ -81,7 +86,7 @@ describe('who left and can still sign in', () => {
   it('never says of a sign-in taken off a record that its person left', () => {
     const html = list(person({ takenOff: true }));
     expect(html).toContain('Mohan Lal may have left');
-    expect(html).not.toContain('Mohan Lal left on');
+    expect(words(html)).not.toContain('Mohan Lal left on');
     expect(html).toMatch(button('Suspend Mohan Lal'));
   });
 
@@ -109,10 +114,12 @@ describe('whose sign-in the night closed', () => {
         canOpen={canOpen}
       />,
     );
-  const putBack = button('Put back Mohan Lal on the staff list');
+  const putBack = new RegExp(
+    `<a[^>]*aria-label="Put back Mohan Lal on the staff list"[^>]*href="/hr/people/${RECORD}"`,
+  );
   const open = button('Reactivate Mohan Lal');
 
-  it('lets HR put them back, never open their sign-in', () => {
+  it('leads HR to their page to put them back, and never opens their sign-in', () => {
     expect(show([row()], true, false)).toMatch(putBack);
     const back = show([row({ backOnStaff: true })], true, false);
     expect(back).not.toMatch(open);
@@ -124,8 +131,14 @@ describe('whose sign-in the night closed', () => {
     expect(show([row({ backOnStaff: true })], true, true)).toMatch(open);
   });
 
+  it('says so where an Executive opened the sign-in and the staff list still says they left', () => {
+    const html = show([row({ stillClosed: false })], true, false);
+    expect(html).toContain('Marked as left in First. Their sign-in is open again.');
+    expect(html).toMatch(putBack);
+  });
+
   it('offers nothing on a record the reader may not change, and is nothing on most mornings', () => {
-    expect(show([row({ employeeId: null })], true, true)).not.toContain('<button');
+    expect(show([row({ employeeId: null })], true, true)).not.toMatch(/<button|<a /);
     expect(show([], true, true)).toBe('');
   });
 });
@@ -251,6 +264,7 @@ describe('what stands in the name of a person who left', () => {
     });
     expect(html).toContain('1 open lead');
     expect(html).toContain('Move their leads');
+    expect(html).toMatch(/<a class="[^"]*inline-flex[^"]*"[^>]*>Move their leads/);
     expect(html).toContain('2 visits to come');
     expect(html).not.toContain('Open the schedule');
     expect(show(nothing)).toBe('');

@@ -406,6 +406,7 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const waitingBalances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
+    left: own.length > 0 && entities.length === 0,
     leaveTypes,
     balances,
     requests,

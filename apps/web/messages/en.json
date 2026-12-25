@@ -837,7 +837,7 @@
     "autonomy_automatic_by_signoff": "An agent acts on its own only after an Executive signs off its record for that kind of action. Choose Shadow, Suggest or Needs approval here.",
     "promotion_rule_not_met": "This agent has not earned the right to act on its own here yet. It needs at least 200 decisions on this kind of action in the last 90 days, with 95 in 100 approved without changes.",
     "agent_action_not_automatic": "This kind of action always waits for a person, so the agent cannot do it on its own.",
-    "own_employee_missing": "You are not on this company's staff list yet, so this can't be recorded. Ask HR to add you.",
+    "own_employee_missing": "You are not on this company's staff list, so this can't be recorded. If you work here, ask HR to add you.",
     "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
     "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
     "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
@@ -11892,6 +11892,7 @@
       "reject": "Turn down",
       "askTitle": "Ask for leave",
       "noRecord": "You are not on the staff list yet, so you cannot ask for leave here. Ask HR to add you.",
+      "hasLeft": "Your last day is over, so you cannot ask for leave here. If you still work here, ask HR to put you back on the staff list.",
       "noLeaveTypes": "No leave types are set up yet. Ask HR to add them.",
       "mineTitle": "Your leave",
       "balances": "Your balance",
@@ -14218,7 +14219,7 @@
     "mineTitle": "Your claims",
     "mineCaption": "Your expense claims, newest first",
     "newClaim": "New claim",
-    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
+    "notOnStaff": "You are not on the staff list of these companies, so you cannot claim expenses here. If you work here, ask HR to add you.",
     "noClaims": "You have not made a claim yet.",
     "columns": {
       "started": "Started",
@@ -15832,9 +15833,10 @@
       "more": "The first {count} people."
     },
     "closed": {
-      "heading": "Sign-ins closed last night",
-      "note": "These people left. If one still works here, put them back.",
+      "heading": "Sign-ins closed because they left",
+      "note": "In the last 7 days. If one still works here, put them back.",
       "left": "Marked as left in {company}. Their sign-in is closed.",
+      "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
       "returned": "Back on the staff list. Their sign-in is still closed.",
       "returnedAsk": "Back on the staff list. Ask an Executive to open their sign-in.",
       "putBack": "Put back",
@@ -15848,7 +15850,10 @@
       "reason": "Reason",
       "reasonHelper": "Optional. Kept in the activity log.",
       "submit": "Suspend",
-      "done": "{name} is suspended."
+      "done": "{name} is suspended.",
+      "staffList": "The staff list",
+      "offStaffList": "They are not on it",
+      "onStaffList": "They are on it again"
     },
     "reactivate": {
       "title": "Reactivate {name}",

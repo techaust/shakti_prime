@@ -26,7 +26,7 @@ import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { needsEveryCompany, roleNeed, userActions } from '../../screens/user-roles';
+import { needsEveryCompany, roleNeed, shownStatus, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -192,7 +192,9 @@ export function UsersScreen({
       id: 'status',
       header: t('columns.status'),
       cell: (u) => (
-        <StatusBadge tone={STATUS_TONE[u.status]}>{t(`status.${u.status}`)}</StatusBadge>
+        <StatusBadge tone={STATUS_TONE[shownStatus(u)]}>
+          {t(`status.${shownStatus(u)}`)}
+        </StatusBadge>
       ),
     },
     {

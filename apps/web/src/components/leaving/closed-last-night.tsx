@@ -6,23 +6,20 @@ import { GoodToKnowIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { nightClosedLines } from '../../screens/leaving';
+import { useDialogPart } from '../screens/use-dialog-part';
 
-const ReactivateQuestion = dynamic(() =>
-  import('./reactivate-question').then((m) => m.ReactivateQuestion),
-);
-
-const ReinstateQuestion = dynamic(() =>
-  import('./reinstate-question').then((m) => m.ReinstateQuestion),
-);
+const loadReactivate = () => import('./reactivate-question').then((m) => m.ReactivateQuestion);
 
 /**
- * Whose sign-in the platform closed last night because they left, for the Executives and HR in the
- * morning (docs/03-roadmap-appendix/phase5.md §6.4), so that a slip is put right before the person
- * rings: HR puts them back on the staff list, and then an Executive opens their sign-in.
+ * Whose sign-in the platform closed at night because they left, for the Executives and HR for a week
+ * (docs/03-roadmap-appendix/phase5.md §6.4), so that a slip is put right before the person rings: HR
+ * puts them back on the staff list, on their own page, where their last day and the leave that does
+ * not come back are read; then an Executive opens their sign-in.
  */
 export function ClosedLastNight({
   closed,
@@ -40,6 +37,8 @@ export function ClosedLastNight({
   const t = useTranslations('leaving.closed');
   const router = useRouter();
   const [asking, setAsking] = useState<NightClosedDto>();
+  const { Part: ReactivateQuestion, pending, ask } = useDialogPart(loadReactivate);
+  const [pressed, setPressed] = useState<NightClosedDto>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const place = useRef<HTMLDivElement>(null);
   const lines = nightClosedLines(closed);
@@ -53,8 +52,40 @@ export function ClosedLastNight({
     router.refresh();
   };
   const returnFocusTo = () => [opener.current, place.current];
-  const canAct = (row: NightClosedDto) =>
-    row.backOnStaff ? canOpen : canPutBack && row.employeeId !== null;
+  const action = (row: NightClosedDto) => {
+    if (!row.backOnStaff) {
+      return canPutBack && row.employeeId !== null ? (
+        <Button asChild variant="secondary">
+          <Link
+            href={`/hr/people/${row.employeeId}` as Route}
+            aria-label={t('putBackLabel', { name: row.name })}
+          >
+            {t('putBack')}
+          </Link>
+        </Button>
+      ) : undefined;
+    }
+    return canOpen ? (
+      <Button
+        variant="secondary"
+        aria-label={t('openLabel', { name: row.name })}
+        pending={pending && pressed === row}
+        onClick={({ currentTarget: button }) => {
+          setPressed(row);
+          ask(button, () => {
+            opener.current = button;
+            setAsking(row);
+          });
+        }}
+      >
+        {t('open')}
+      </Button>
+    ) : undefined;
+  };
+  const detail = (row: NightClosedDto) => {
+    if (row.backOnStaff) return t(canOpen ? 'returned' : 'returnedAsk');
+    return t(row.stillClosed ? 'left' : 'leftOpen', { company: companies[row.entityId] ?? '' });
+  };
   return (
     <div ref={place} tabIndex={-1} className="outline-none">
       <Section title={t('heading')} note={t('note')}>
@@ -64,42 +95,15 @@ export function ClosedLastNight({
               key={`${row.userId}:${String(row.entityId)}`}
               icon={<GoodToKnowIcon />}
               title={row.name}
-              detail={
-                row.backOnStaff
-                  ? t(canOpen ? 'returned' : 'returnedAsk')
-                  : t('left', { company: companies[row.entityId] ?? '' })
-              }
-              action={
-                canAct(row) ? (
-                  <Button
-                    variant="secondary"
-                    aria-label={t(row.backOnStaff ? 'openLabel' : 'putBackLabel', {
-                      name: row.name,
-                    })}
-                    onClick={(event) => {
-                      opener.current = event.currentTarget;
-                      setAsking(row);
-                    }}
-                  >
-                    {t(row.backOnStaff ? 'open' : 'putBack')}
-                  </Button>
-                ) : undefined
-              }
+              detail={detail(row)}
+              action={action(row)}
             />
           ))}
         </TodoList>
       </Section>
-      {asking === undefined ? null : asking.backOnStaff || asking.employeeId === null ? (
+      {asking === undefined || ReactivateQuestion === undefined ? null : (
         <ReactivateQuestion
           userId={asking.userId}
-          name={asking.name}
-          returnFocusTo={returnFocusTo}
-          onClose={close}
-          onDone={done}
-        />
-      ) : (
-        <ReinstateQuestion
-          employeeId={asking.employeeId}
           name={asking.name}
           returnFocusTo={returnFocusTo}
           onClose={close}

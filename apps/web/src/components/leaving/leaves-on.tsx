@@ -3,7 +3,6 @@
 import { Button, toast } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { cancelLeaving } from '../../actions/hr';
 import { formatDate } from '../../screens/format';
 import { useAct } from './use-act';
@@ -16,13 +15,15 @@ export function LeavesOn({
   employeeId,
   name,
   leftOn,
+  onDone,
 }: {
   employeeId: string;
   name: string;
   leftOn: string;
+  /** The day is taken back, and this goes once the page has read itself again. */
+  onDone: () => void;
 }) {
   const t = useTranslations('leaving.leavesOn');
-  const router = useRouter();
   const { run, pending, refusal } = useAct(cancelLeaving);
   return (
     <div className="flex flex-col gap-2">
@@ -38,7 +39,7 @@ export function LeavesOn({
               if (pending) return;
               run({ id: employeeId }, () => {
                 toast.success(t('done', { name }));
-                router.refresh();
+                onDone();
               });
             }}
           >

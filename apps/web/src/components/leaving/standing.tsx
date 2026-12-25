@@ -38,7 +38,7 @@ export function StandingSection({
                 href === undefined ? undefined : (
                   <Link
                     href={href}
-                    className="text-accent-text font-medium underline-offset-4 hover:underline"
+                    className="text-accent-text inline-flex items-center font-medium underline-offset-4 hover:underline"
                   >
                     {t(`link.${line.kind}`)}
                   </Link>

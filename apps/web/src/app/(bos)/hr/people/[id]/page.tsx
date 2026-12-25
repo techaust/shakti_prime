@@ -9,7 +9,7 @@ import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
-import { standingLinks } from '../../../../../screens/leaving';
+import { PERSON_HEADING, standingLinks } from '../../../../../screens/leaving';
 import { visibleNav } from '../../../../../screens/menu-access';
 import { firstFailure } from '../../../../../screens/result';
 import { requestCompanies } from '../../companies';
@@ -44,7 +44,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   ]);
   return (
     <Page
-      title={sheet.ok ? sheet.data.employee.name : t('title')}
+      title={
+        sheet.ok ? (
+          <span id={PERSON_HEADING} tabIndex={-1} className="outline-none">
+            {sheet.data.employee.name}
+          </span>
+        ) : (
+          t('title')
+        )
+      }
       description={t('intro')}
       width="detail"
     >

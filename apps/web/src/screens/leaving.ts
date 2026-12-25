@@ -10,6 +10,9 @@ import { personHref } from './user-roles';
 
 // What the screens say when a person leaves (docs/03-roadmap-appendix/phase5.md §6.4).
 
+/** The id of the name above a person's page, which takes the focus when the pressed button goes. */
+export const PERSON_HEADING = 'person-name';
+
 export type StandingKind = keyof PersonStandingDto;
 
 export interface StandingLine {

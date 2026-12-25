@@ -1,4 +1,4 @@
-import type { EntityRoleDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
+import type { EntityRoleDto, TeamOptionsDto, UserDto, UserStatus } from '@shakti/contracts';
 import type { Route } from 'next';
 
 /** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
@@ -99,6 +99,14 @@ export function teamNote(
 /** The address that opens Team members narrowed to one person. */
 export function personHref(userId: string): Route {
   return `/admin/users?person=${userId}` as Route;
+}
+
+/**
+ * How a person's sign-in stands, as Team members says it: Left only while no staff list has them.
+ * Back on one, their closed sign-in reads Suspended, which *Reactivate* opens.
+ */
+export function shownStatus(user: Pick<UserDto, 'status' | 'left'>): UserStatus {
+  return user.status === 'offboarded' && !user.left ? 'suspended' : user.status;
 }
 
 /** Whether a row's changes wait for every company to be viewed, which the screen then says. */

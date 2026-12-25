@@ -333,7 +333,7 @@ export function ReactivateForm(props: {
       action={reactivateUser}
       title={t('title', { name: props.user.displayName })}
       intro={t('intro')}
-      {...(props.user.status === 'offboarded' ? { more: t('left') } : {})}
+      {...(props.user.left ? { more: t('left') } : {})}
       submit={t('submit')}
     />
   );

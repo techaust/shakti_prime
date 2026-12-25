@@ -135,6 +135,8 @@ export const LEAVE_SCREEN_ROWS = 100;
 export const LeaveScreenDto = z
   .object({
     own: z.array(OwnEmployeeDto),
+    /** With no record of their own in use: whether one ended, so that they have left. */
+    left: z.boolean(),
     leaveTypes: z.array(LeaveTypeChoiceDto),
     balances: z.array(LeaveBalanceDto.extend({ employeeId: IdSchema }).strict()),
     requests: z.array(LeaveRequestRowDto),

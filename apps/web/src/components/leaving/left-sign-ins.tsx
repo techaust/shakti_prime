@@ -3,18 +3,19 @@
 import type { LeftSignInDto, LeftSignInsDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { NeedsYouIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatDate } from '../../screens/format';
 import { leftFacts, leftStep } from '../../screens/leaving';
 import { personHref } from '../../screens/user-roles';
+import { useDialogPart } from '../screens/use-dialog-part';
 
-const SuspendQuestion = dynamic(() => import('./suspend-question').then((m) => m.SuspendQuestion));
+const loadSuspend = () => import('./suspend-question').then((m) => m.SuspendQuestion);
 
 /**
  * Who left and can still sign in (docs/03-roadmap-appendix/phase5.md §6.4), at the top of Home and
@@ -32,6 +33,8 @@ export function LeftSignIns({
   const t = useTranslations('leaving.signIns');
   const router = useRouter();
   const [asking, setAsking] = useState<LeftSignInDto>();
+  const { Part: SuspendQuestion, pending, ask } = useDialogPart(loadSuspend);
+  const [pressed, setPressed] = useState<string>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const place = useRef<HTMLDivElement>(null);
   if (left.people.length === 0) return null;
@@ -56,9 +59,13 @@ export function LeftSignIns({
           <Button
             variant="secondary"
             aria-label={t('suspendLabel', { name: person.name })}
-            onClick={(event) => {
-              opener.current = event.currentTarget;
-              setAsking(person);
+            pending={pending && pressed === person.userId}
+            onClick={({ currentTarget: button }) => {
+              setPressed(person.userId);
+              ask(button, () => {
+                opener.current = button;
+                setAsking(person);
+              });
             }}
           >
             {t('suspend')}
@@ -101,9 +108,10 @@ export function LeftSignIns({
               title={
                 <Link
                   href={personHref(person.userId)}
-                  className="underline-offset-4 hover:underline"
+                  // On a phone it can be pressed 44 px high, over one line or more.
+                  className="max-md:min-h-control-phone underline-offset-4 hover:underline max-md:inline-block max-md:content-center"
                 >
-                  {title(person)}
+                  {keepDates(title(person))}
                 </Link>
               }
               detail={detail(person)}
@@ -112,10 +120,11 @@ export function LeftSignIns({
           ))}
         </TodoList>
       </Section>
-      {asking === undefined ? null : (
+      {asking === undefined || SuspendQuestion === undefined ? null : (
         <SuspendQuestion
           userId={asking.userId}
           name={asking.name}
+          onStaffElsewhere={asking.onStaffElsewhere}
           // The button goes with its line once the person is suspended.
           returnFocusTo={() => [opener.current, place.current]}
           onClose={() => {
