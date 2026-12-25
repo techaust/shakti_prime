@@ -854,7 +854,8 @@ describe('what Home opens', () => {
 });
 
 describe('and n more of the goods to leave', () => {
-  const READY = `/inventory/dispatch?company=${String(ONE)}&view=ready`;
+  // Dispatch's own address of today, which no longer leads on to another.
+  const READY = `/inventory/dispatch?company=${String(ONE)}&view=to_do&kind=ready`;
 
   it.each(['general_manager', 'executive'] as const)(
     'opens for a %s the list of what is marked ready in that company',
@@ -883,7 +884,7 @@ describe('and n more of the goods to leave', () => {
 
   it('has no link where two companies have goods to leave', async () => {
     as([ONE, 'executive'], [TWO, 'executive']);
-    expect(addresses(await html()).filter((href) => href.includes('view=ready'))).toEqual([]);
+    expect(addresses(await html()).filter((href) => href.includes('kind=ready'))).toEqual([]);
   });
 });
 
