@@ -513,6 +513,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
@@ -1044,6 +1045,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readVisitsTold: (ctx) =>
     readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
+  // vs-visits: whom the worker asks to call a customer WhatsApp did not tell of a visit.
+  readVisitBookedBy: (ctx) =>
+    readVisitBookedBy(ctx, { entityId: 1, slotId: newId(), startsAt: '2099-01-05T04:00:00.000Z' }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),

@@ -1,5 +1,6 @@
 import {
   DomainError,
+  PROJECT_ENDED_VISIT_REASONS,
   ScheduleSlotDto,
   SUBSIDY_STAGES,
   type ScheduleConflictDto,
@@ -65,9 +66,12 @@ export function slotState(row: SlotRow): ScheduleSlotMachineState {
   return state;
 }
 
+const ENDED_WITH_PROJECT: ReadonlySet<string> = new Set(Object.values(PROJECT_ENDED_VISIT_REASONS));
+
 /**
  * The visit, locked for this transaction, as the caller reads it: one of another company or one
- * the caller cannot read is not found. Writing it is then the update policy's call.
+ * the caller cannot read is not found, and one that its project's end cancelled says so. Writing it
+ * is then the update policy's call.
  */
 export async function lockSlot(
   ctx: CommandContext,
@@ -83,6 +87,12 @@ export async function lockSlot(
     .limit(1)
     .for('update');
   if (!row) throw new DomainError('not_found', 'visit not found', { reason: 'slot_missing' });
+  // Said before what else changed of it: the end of its project is why it can go nowhere.
+  if (row.state === 'cancelled' && ENDED_WITH_PROJECT.has(row.cancelReason ?? '')) {
+    throw new DomainError('conflict', 'the visit was cancelled when its project ended', {
+      reason: 'slot_ended_with_project',
+    });
+  }
   return row;
 }
 

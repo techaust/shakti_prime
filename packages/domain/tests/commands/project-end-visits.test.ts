@@ -714,14 +714,10 @@ describe('a visit saved at the same moment as the project ends is never left beh
     const held = await heldCommand(...end);
     const met = await meets(held, () => run(manager, ...save));
     expect(met.waited).toBe(true);
-    // A visit that was there is cancelled with the project, which whoever moves it is told, since
-    // their page showed it standing; a new one finds the project ended.
+    // A visit that was there was cancelled with its project, and that is what the person is told,
+    // whatever else of it their page no longer shows; a new one finds the project ended.
     expect(met.refused).toBe(
-      pair.existing === null
-        ? 'slot_project_not_active'
-        : save[0] === moveSlot
-          ? 'changed_since_read'
-          : 'schedule_slot_transition_not_allowed',
+      pair.existing === null ? 'slot_project_not_active' : 'slot_ended_with_project',
     );
     expect(await projectState(project)).toBe('cancelled');
     expect(await liveVisits(project)).toEqual([]);

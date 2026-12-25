@@ -748,6 +748,7 @@
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
+    "slot_ended_with_project": "This visit was cancelled when its project ended, so nothing was saved. Open the project to see why it ended.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
     "slot_not_started": "A visit can be marked done only once it has started.",

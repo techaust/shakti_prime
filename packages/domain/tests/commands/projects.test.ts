@@ -1017,14 +1017,17 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       const role = new Map(all.map((p) => [p.id, p.roleKey]));
       expect(role.get(manager.id)).toBe('project_manager');
       const named = await people(books);
-      // Names, and who goes on visits; no other role, and nothing else of a person.
+      // Names, who goes on visits, and whether each can be sent on one now (`standing`: a save refuses
+      // the others, so the forms offer them to nobody); no other role, and nothing else of a person.
       expect(named).toEqual(
-        all.map(({ id, name, roleKey }) => ({
+        all.map(({ id, name, roleKey, standing }) => ({
           id,
           name,
           roleKey: roleKey === 'field_engineer' ? roleKey : null,
+          standing,
         })),
       );
+      expect(named.find((p) => p.id === engineer.id)?.standing).toBe('goes');
       expect(named.find((p) => p.id === engineer.id)?.roleKey).toBe('field_engineer');
       expect(named.find((p) => p.id === manager.id)).toMatchObject({ roleKey: null });
 
