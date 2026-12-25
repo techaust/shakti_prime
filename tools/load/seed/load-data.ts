@@ -23,12 +23,7 @@
 // below, and the database asked what it holds (its mark), before anything is written.
 import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
 import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
-import {
-  DemoTargetRefused,
-  madeUpDataTarget,
-  type DemoTarget,
-} from '../../../apps/web/scripts/demo-data-target';
-import { checkTarget, FILES_BUCKET, TargetRefused } from '../lib/target';
+import type { DemoTarget } from '../../../apps/web/scripts/demo-data-target';
 import { actor, loadAuth } from './auth';
 import { drainLocalOutbox } from './drain';
 import { prepareCatalogue, prepareConverters } from './fixtures';
@@ -38,6 +33,7 @@ import { readState, writeState } from './state';
 import { STOP_SIGNALS, StopRequested, stopSignal, withTriagePaused } from './guard';
 import { pauseTriage, resumeTriage } from './triage';
 import { importVolume, ingestVolume } from './volume';
+import { refusedTarget, whereTheLoadGoes } from './where';
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -67,32 +63,14 @@ if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
   process.exit(1);
 }
 
-// Where the data may go: the demo data loader's rule for the database (one on this machine that the
-// group does not work in, or the project named with --pre-launch-ref, whose database is asked for
-// the owner's mark each time), and
-// the k6 scripts' rule for the site the sessions are for (BETTER_AUTH_URL).
 let target: DemoTarget;
 let origin: string;
-
 try {
-  target = await madeUpDataTarget(process.env, arg('pre-launch-ref'), log);
-  const site = checkTarget(process.env.BETTER_AUTH_URL);
-  if (site.kind !== target.kind) {
-    throw new TargetRefused('BETTER_AUTH_URL and the database are not the same environment.');
-  }
-  origin = site.origin;
-  // The files bucket is the site's, the one the scripts may upload to (review finding 7).
-  if (target.kind === 'hosted' && process.env.FILES_BUCKET !== FILES_BUCKET) {
-    throw new TargetRefused(
-      `FILES_BUCKET must be the site's bucket, ${FILES_BUCKET}, so the import's list goes there.`,
-    );
-  }
+  ({ target, origin } = await whereTheLoadGoes(process.env, arg('pre-launch-ref'), log));
 } catch (error) {
-  if (error instanceof DemoTargetRefused || error instanceof TargetRefused) {
-    console.error(`refused: ${error.message}`);
-    process.exit(1);
-  }
-  throw error;
+  if (!refusedTarget(error)) throw error;
+  console.error(`refused: ${error.message}`);
+  process.exit(1);
 }
 const { kind } = target;
 console.log(`site: ${origin}`);

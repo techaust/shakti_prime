@@ -29,7 +29,7 @@ describe('the file of error sentences', () => {
     expect(await response.text()).toBe('');
   });
 
-  it('is served at the address the pages name, with or without a session', () => {
+  it('is served at the address the pages name, with or without a session', async () => {
     expect(decodeURIComponent(new URL('./route.ts', import.meta.url).pathname)).toMatch(
       new RegExp(`/app${ERROR_WORDS_PATH}/\\[file\\]/route\\.ts$`),
     );
@@ -38,7 +38,7 @@ describe('the file of error sentences', () => {
       const asked = new NextRequest(new URL(errorWordsHref(), 'https://bos.shakti.test'), {
         headers,
       });
-      expect(proxy(asked).headers.get('location')).toBeNull();
+      expect((await proxy(asked)).headers.get('location')).toBeNull();
     }
   });
 

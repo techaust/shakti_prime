@@ -13,7 +13,7 @@ describe('the menu icon sprite route', () => {
     expect(await response.text()).toBe(menuIconSprite());
   });
 
-  it('is served at the address the shell draws from, with or without a session', () => {
+  it('is served at the address the shell draws from, with or without a session', async () => {
     expect(new URL('./route.ts', import.meta.url).pathname).toMatch(
       new RegExp(`/app${MENU_ICONS_PATH}/route\\.ts$`),
     );
@@ -22,7 +22,7 @@ describe('the menu icon sprite route', () => {
       const asked = new NextRequest(new URL(`${MENU_ICONS_PATH}?v=0`, 'https://bos.shakti.test'), {
         headers,
       });
-      expect(proxy(asked).headers.get('location')).toBeNull();
+      expect((await proxy(asked)).headers.get('location')).toBeNull();
     }
   });
 });

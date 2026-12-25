@@ -111,7 +111,8 @@ const STRAY = '93d9ceaf0a1b2c3d4e5f60718293a4b5c6d7e8f9';
  * the comparison holds, such as the number of files changed; a `.status` filter gets the status
  * alone), the git tree of `packages/db/migrations` at a commit (`FAKE_TREES`, "<commit> <tree>"
  * lines; for a commit not listed, GitHub's error body on stdout and a failure, as `gh` gives) and
- * the release tags' commits (`FAKE_TAGS`). `curl` prints `FAKE_SERVED`; `jq` passes it on.
+ * the release tags' commits (`FAKE_TAGS`). `curl` prints `FAKE_SERVED`, with
+ * the HTTP status `FAKE_STATUS`; the ready address answers `FAKE_READY`; `jq` passes it on.
  */
 const FAKES = [
   'gh() {',
@@ -136,13 +137,82 @@ const FAKES = [
   '    *) return 1 ;;',
   '  esac',
   '}',
-  `curl() { printf '%s' "$FAKE_SERVED"; }`,
+  // As curl does: an answer of 400 or more is thrown away, and fails, only when `-f` asks for it.
+  'curl() {',
+  '  case "$*" in */health/ready*) [ "${FAKE_READY:-200}" -lt 400 ] || return 22; return 0 ;; esac',
+  '  if [ "${FAKE_STATUS:-200}" -ge 400 ]; then case "$1" in -*f*) return 22 ;; esac; fi',
+  `  printf '%s' "$FAKE_SERVED"`,
+  '}',
   'jq() { cat; }',
   'sleep() { :; }',
 ].join('\n');
 
 /** A step's script with the stand-ins ahead of it. */
 const faked = (text: string, name: string): string => `${FAKES}\n${script(text, name)}`;
+
+/** A workflow's text without its comments. */
+const uncommented = (text: string): string =>
+  text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
+
+/** The events that start a workflow: the names under its `on:`. */
+function startedBy(workflow: string): string[] {
+  const lines = uncommented(workflow).split('\n');
+  const from = lines.findIndex((line) => line.startsWith('on:'));
+  // `on: push` and `on: [push]` name them on the line itself.
+  const found = [lines[from]?.slice('on:'.length).trim() ?? ''].filter((rest) => rest !== '');
+  for (const line of lines.slice(from + 1)) {
+    if (/^\S/.test(line)) break;
+    const name = /^ {2}(\S+):/.exec(line)?.[1];
+    if (name !== undefined) found.push(name);
+  }
+  return found;
+}
+
+/** Every `permissions:` of a workflow, its own and its jobs', each with what it grants. */
+const rights = (workflow: string): string[] =>
+  [...uncommented(workflow).matchAll(/^( *)permissions:(.*(?:\n\1 {2}.*)*)/gm)].map((found) =>
+    (found[2] ?? '').trim().replace(/\s*\n\s*/g, ', '),
+  );
+
+/** Every action a workflow uses that is not the repository's own and not pinned by its commit. */
+const unpinned = (workflow: string): string[] =>
+  [...uncommented(workflow).matchAll(/uses: (.+)$/gm)]
+    .map((found) => found[1] ?? '')
+    .filter(
+      (used) =>
+        !used.startsWith('./') &&
+        !/^[\w.-]+(?:\/[\w.-]+)+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(used),
+    );
+
+describe('the workflows that reach production', () => {
+  it.each([
+    ['migrate.yml', ['contents: read']],
+    ['load-test.yml', ['contents: read']],
+    [
+      'release.yml',
+      [
+        '{}',
+        'actions: read, contents: read',
+        'contents: read, id-token: write',
+        'contents: read',
+        'contents: write, id-token: write',
+      ],
+    ],
+  ])('%s is started by hand alone, holds no more rights and pins its actions', (name, held) => {
+    const workflow = read(`.github/workflows/${name}`);
+    expect(startedBy(workflow)).toEqual(['workflow_dispatch']);
+    expect(rights(workflow)).toEqual(held);
+    expect(workflow).toContain('uses: actions/checkout@');
+    expect(unpinned(workflow)).toEqual([]);
+  });
+
+  it('the migration action they run pins its own', () => {
+    expect(unpinned(ACTION)).toEqual([]);
+  });
+});
 
 describe('the migrate workflow', () => {
   it('offers no environment: production is the one hosted database there is', () => {
@@ -339,7 +409,29 @@ describe('the copy before a release', () => {
     expect(job(RELEASE, 'check')).toContain(NAME);
     expect(step(RELEASE, NAME)).toContain('BACKUP: ${{ inputs.backup }}');
     expect(check).not.toContain('${{');
-    expect(RELEASE.split('inputs.backup').length - 1).toBe(1);
+    expect(RELEASE.split('inputs.backup').length - 1).toBe(2);
+  });
+
+  // The approval of the migration can come a day after the first look, and so can the failed job
+  // run again: the copy, kept about a day, may be gone by then.
+  it('is looked at again just before the migration, by the same script', () => {
+    const AGAIN = 'The copy is still from just before this release';
+    const build = job(RELEASE, 'build');
+    expect(script(build, AGAIN).trimEnd()).toBe(script(RELEASE, NAME).trimEnd());
+    expect(step(build, AGAIN)).toContain('BACKUP: ${{ inputs.backup }}');
+    const steps = build.split('\n').filter((text) => /^ {6}- /.test(text));
+    expect(steps.slice(-2)).toEqual([
+      `      - name: ${AGAIN}`,
+      '      - uses: ./.github/actions/migrate-database',
+    ]);
+    // What the first look took is refused by the second when the approval came too late.
+    const typed = line(0);
+    const later = faked(build, AGAIN).replaceAll('date -u +%s', 'date -u -d "+3 hours" +%s');
+    expect(bash(faked(RELEASE, NAME), given(typed))).toBe(0);
+    expect(bash(faked(build, AGAIN), given(typed))).toBe(0);
+    const late = run(later, given(typed));
+    expect(late.status).toBe(1);
+    expect(late.stdout).toContain('make a new one and start the release again');
   });
 
   it('takes the last line of a copy made within two hours, and writes it down', () => {
@@ -485,6 +577,7 @@ describe('the release workflow', () => {
       '- name: Build',
       '- name: Pack the build',
       '- name: Keep the build for the deploy',
+      '- name: The copy is still from just before this release',
       'uses: ./.github/actions/migrate-database',
     ]);
     // The migration is the build job's last step.
@@ -825,6 +918,16 @@ describe('the release workflow', () => {
       expect(written()).toContain(`BEFORE=${STRAY}\n`);
       expect(stray.stdout).toContain(`::warning::Production serves ${STRAY}, which no release`);
 
+      // A shut site answers 503 and names its commit: one nobody released is still seen.
+      const shut = run(step, {
+        ...given,
+        FAKE_SERVED: STRAY,
+        FAKE_STATUS: '503',
+        FAKE_TAGS: EARLIER,
+      });
+      expect(written().endsWith(`BEFORE=${STRAY}\n`)).toBe(true);
+      expect(shut.stdout).toContain('::warning::Production serves');
+
       const first = run(step, { ...given, FAKE_SERVED: '', FAKE_TAGS: '' });
       expect(first.status).toBe(0);
       expect(written().endsWith('BEFORE=\n')).toBe(true);
@@ -868,9 +971,24 @@ describe('the release workflow', () => {
     expect(missed.status).toBe(1);
     expect(missed.stdout).toContain(`Production does not serve ${SHA} after 20 minutes`);
     expect(missed.stdout).not.toContain('no release approved');
+    // Shut, the site names its commit with 503: the release is seen at once, and not after the wait.
+    expect(bash(step, { SHA, BEFORE: EARLIER, FAKE_SERVED: SHA, FAKE_STATUS: '503' })).toBe(0);
     // The full waits start a shell per try: slow on Windows, and over 90 seconds on a freshly
     // installed PC's first run.
   }, 300_000);
+
+  it('ends when production is ready, or says that it is shut and waits for nothing', () => {
+    const step = faked(RELEASE, 'Production is ready');
+    const ready = run(step, { FAKE_SERVED: 'ok' });
+    expect(ready.status).toBe(0);
+    expect(ready.stdout).toBe('Production is ready.\n');
+    const shut = run(step, { FAKE_READY: '503', FAKE_STATUS: '503', FAKE_SERVED: 'closed' });
+    expect(shut.status).toBe(0);
+    expect(shut.stdout).toMatch(/^::warning::Production serves the release and is shut/);
+    const broken = run(step, { FAKE_READY: '503', FAKE_SERVED: 'ok' });
+    expect(broken.status).toBe(1);
+    expect(broken.stdout).toContain('serves the release but is not ready');
+  });
 });
 
 describe('the load test workflow', () => {
