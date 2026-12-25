@@ -804,12 +804,19 @@ export const scanNotices = defineCommand({
           sql`select * from app.notice_whatsapp_waiting(${entity}::smallint, ${waitedBefore}::timestamptz, ${NOTICE_SCAN_LIMIT})`,
         )) as unknown as WaitingRow[])
       : [];
- * for a reply (for the person who looks after the customer, once per customer message), erasures
- * whose waited order has closed (for whoever may finish them, `privacy.write`, once each time there
- * is something to finish), and the people whose last day has come and who can still sign in (for the
- * company's Executives, once a last day; between 09:00 and 21:00 in India, so nobody is told at
- * midnight). Of an erasure the case itself says so from here on, with the day it is due by counted
- * anew. Each find comes with the
+    const ready = (await ctx.tx.execute(
+      sql`select request_id, due_on::text as due_on, user_ids, dedupe_key
+            from app.notice_erasures_ready(${entity}::smallint, ${privacyRequestDueOn(istCalendarDate(ctx.now))}::date)`,
+    )) as unknown as ReadyRow[];
+    for (const r of ready) {
+      ctx.audit({
+        aggregateType: 'privacy_request',
+        aggregateId: r.request_id,
+        entityId: entity,
+        after: { dueOn: r.due_on },
+      });
+    }
+    const left = withinCallingHours(ctx.now) ? await leftSignInDrafts(ctx, entity, null) : [];
     const drafts: NoticeDraft[] = [
       ...calls.map((r) => ({
         userId: r.user_id,
