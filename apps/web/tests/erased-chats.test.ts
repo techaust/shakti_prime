@@ -382,7 +382,8 @@ describe('the ids WhatsApp gave the messages of an erased person', () => {
       ingestThroughCommand({ input: lead as never, idempotencyKey: newId() }),
     ).rejects.toThrow();
     expect(await placesOf(id)).toEqual([]);
-    expect(await placesOf(providerIdDigest(id))).toEqual(['audit_logs.input_json']);
+    // By its first letters: the trail covers any long run of figures in it.
+    expect(await placesOf(providerIdDigest(id).slice(0, 14))).toEqual(['audit_logs.input_json']);
   });
 });
 

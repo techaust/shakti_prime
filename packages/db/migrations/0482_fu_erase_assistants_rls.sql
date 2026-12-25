@@ -1377,9 +1377,10 @@ begin
                            where not (a = any (v_renamed || v_law_customers || v_own || v_full)));
   v_renamed_gstins := array(select a.gstin from public.accounts a
                              where a.id = any (v_renamed || v_own) and a.gstin is not null);
-  -- The chats of the customers erased whole, and those written down above as the asker's or chosen to
-  -- be erased. By what was written down: a number entered for somebody else since would make its
-  -- chat nobody's to tell, after the question was answered. They are held in id order before
+  -- The chats of the customers erased whole, those written down above as the asker's or chosen to be
+  -- erased, and any the asker's number shows as theirs by now. What was written down stands: a number
+  -- entered for somebody else since would make its chat nobody's to tell, after the question was
+  -- answered. They are held in id order before
   -- anything on them is erased, so a message or a paper the WhatsApp path adds at the same time waits
   -- (DP1b, review 8), and looked at again until they are the ones held: one that staff tied to
   -- somebody else meanwhile is that person's.
@@ -1391,7 +1392,13 @@ begin
   loop
     v_threads := array(select x.id from public.whatsapp_threads x
                         where x.account_id = any (v_full) or x.id = any (v_shared.chats)
-                           or (x.id = any (v_told_chats)
+                           or ((x.id = any (v_told_chats)
+                                or (not (x.id = any (v_kept_by_choice))
+                                    and ((x.contact_phone_id = any (v_phone_ids)
+                                          and not (coalesce(x.account_id = any (v_person_only), false))
+                                          and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts))
+                                         or x.id in (select u.id from app.privacy_unmatched_chats(v_contacts) u
+                                                      where u.whose = 'asker'))))
                                and (x.account_id is null or x.contact_phone_id = any (v_phone_ids)))
                         order by x.id);
     exit when v_threads = v_held;
@@ -1423,7 +1430,10 @@ begin
                           where pc.opportunity_id = any (v_full_leads) or pc.id = any (v_shared.calls)
                              or (pc.contact_phone_id = any (v_phone_ids)
                                  and not (o.account_id = any (v_person_only))
-                                 and app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+                                 and (app.privacy_number_of(pc.contact_phone_id, null, v_contacts)
+                                      or exists (select 1 from pg_catalog.jsonb_array_elements(v_told_all) t
+                                                  where t.value ->> 'kind' = 'call' and t.value ->> 'whose' = 'asker'
+                                                    and t.value ->> 'record_id' = pc.id::text))));
   -- Held before what was recorded of them is read, after the chats: a transcript being attached, or
   -- a summary being filed, is waited for and goes too, and one that comes later finds them erased.
   perform 1 from public.provider_calls pc where pc.id = any (v_person_calls) order by pc.id for update;
