@@ -740,16 +740,71 @@ Each through the lock. The code is that of `775be0597`; only this file changed a
 
 ### Review of fu-as-read-a (seat 17, lane 1081)
 
-25-12-2026, Opus 5.6 at high. The code read is that of `775be0597`. **Draft: the faults put in and the last trials still run.**
+25-12-2026, Opus 5.6 at high. The code read is that of `775be0597`, against `main` at `23547e136`. **Verdict: it may merge.** No critical and no high finding, and nothing has to change first. One medium, which Buying takes with its form; the low ones of one line (3 and 4) can go in before the pull request.
 
-#### Findings so far
-No critical and no high one.
+#### Findings
+Paths are under `packages/domain/src/commands/`.
 
 | # | Severity | Where | What, and when it goes wrong | Mend |
 |---|---|---|---|---|
-| 1 | Medium, confirmed | `procurement/vendor-links.ts`, `setItemVendor` | Making a vendor an item's preferred one takes the mark from another vendor, and `seen` holds the pair alone. A colleague makes vendor B preferred while this person's form of vendor A is open: the press passes and B's mark is gone without a word, which is the case the command's own comment names | one more fact in `ItemVendorAsRead`, the vendor that has the mark now, and the same on Buying's form |
-| 2 | Low, confirmed | `tax/set-tax-rate.ts`, `set-composite-rule.ts` | A colleague's rate that starts later than the day typed leaves `now` empty: the answer says that no rate applies, by nobody, while one does; the agreed press then ends in `tax_rate_overlap`. No wrong rate is written | `now` from `cut` of `planPeriod()`, at the join with `feat/vs-settings` |
-| 3 | Low, confirmed | `procurement/vendors.ts`, `updateVendor` | The vendor's old note and address in `seen` stay in the trail of a press that passes; AGENTS §5 step 6 keeps people's own words out, as the return's reason is | `auditInput` without `seen`, one line |
+| 1 | Medium, confirmed | `procurement/vendor-links.ts:135`, `:158` | Marking a vendor as an item's preferred one takes the mark from another vendor, and `seen` holds this pair alone. A colleague marks vendor B while this person's form of vendor A is open: the press passes, B's mark is gone, and nobody is told. That is the case which the command's own comment names, and an effect whose fact is missing (AGENTS §5, step 1). The form does not show who has the mark either | one more fact in `ItemVendorAsRead`, the vendor that has the mark now, shown on Buying's form. The links are locked already |
+| 2 | Low, confirmed | `tax/set-tax-rate.ts:65`, `tax/set-composite-rule.ts:65` | A page shows 12 % with no last day; a colleague sets 18 % from June; the press sets 5 % from March. `now` is then empty: the answer says that no rate applies, and names nobody, while 12 % does. The press agreed to that ends in `tax_rate_overlap`. No wrong rate is written | `now` from `cut` of `planPeriod()` when `feat/vs-settings` joins, as the builder's note 3 says, with this case in the test |
+| 3 | Low, confirmed | `procurement/vendors.ts:143` | The vendor's note and address that the form opened with stay in the trail of a press that passes (numbers in them masked). Step 6 keeps people's own words out, and the return's reason is kept out | `auditInput: (input) => ({ ...input, seen: undefined })` |
+| 4 | Low, confirmed | `inventory/returns.ts:150`, `:256`, `:442` | `seen.lines.serialNos` is not in `unmaskedFields`, as step 6 asks for a serial. A serial that reads as an identity number would be masked in `seen` alone, and the press be refused for good, with the same list as what changed. No way in keeps such a serial whole today (typed ones and imported ones are masked), so nobody meets it: I had to write one by hand | the path in the three lists |
+| 5 | Low, confirmed | `inventory/returns.ts:160`, `imports/commit-job.ts:210` | Two lines no test holds: the return's reason kept out of the trail, and the rows already added taken off `readyRows` in an import that was added in part. Both are right today | one assertion each |
+| 6 | Low, confirmed | *Who calls them*, above | The list of callers without a page leaves some out: `tools/load/seed` (`people.ts`: invite, caller profile; `fixtures.ts`: tax rate; `volume.ts`: map and commit) and `apps/web/e2e/setup` (channels, templates, message settings, payments planned). None sends `seen`, and all work now; each stops where an area makes `seen` required | the area that makes it required gives them the facts |
+| 7 | Low, confirmed, as on `main` | `procurement/orders.ts:301` | Somebody who may write an order and not read rates sends its lines: every rate of the draft goes, and the trail says nothing of it. No role as seeded is one | with Buying, or never |
+| 8 | Low, plausible | `org/channels.ts:107` | Two reads find a number that was replaced once. With two replacements waiting ahead of this one, the second read finds nothing either, and the answer says that there is no number. Nothing is written over | a lock by name, as for the terms |
 
-#### Run
-The full `pnpm test:security`, here first and alone on a new empty database (GitHub has no run of this branch), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84 with 3 skipped.
+#### Every command, by one script
+Real Postgres, two connections. "Open" is the colleague's change done and not yet committed when this person presses. For each: open and rolled back; open and committed; the older reading once more; no `seen`; a second change by a colleague, both ways; the press with what was told, with a key; the same key again. After a refusal the record is read from its table, and every table of `public` but the audit trail is compared by its count and the sum of its rows (movements, numbers used, outbox and idempotency among them).
+
+**In every row:** the press waits for the open change; rolled back, it goes through; the older reading is refused, nothing is written, and the record is as the colleague left it; without `seen` it goes through as on `main`; what is told equals the page read again; the press agreed to goes through; the same key answers the same and writes nothing.
+
+**Where the trial had to differ:** `inventory.count.post`, `imports.job.commit`, `inventory.dispatch.cancel` and `finance.milestone.waive` take one change by a colleague, not two. A count whose review is open again is refused by its state when the change is rolled back; a waived payment can only be refused after; `finance.milestone.plan` was tried with the terms published before the press.
+
+| Command | Told after the open change is committed | Named |
+|---|---|---|
+| `procurement.po.update`, with rates | the lines, a rate alone too | who, when |
+| `procurement.po.update`, without | the lines by quantity, never a rate | who, when |
+| `procurement.po.cancel` | the state | who, when |
+| `procurement.vendor.update` | the days to pay, then the address | who, when |
+| `procurement.vendor.contact.set` | the people | who, when |
+| `procurement.item_vendor.set` | the code, then the mark taken away | who, when |
+| `procurement.reorder_rule.set` | level and quantity. Two first rules at once: `reorder_rule_exists`, a plain sentence, nothing replaced | who, when |
+| `imports.job.map`, `imports.job.commit` | the match. A match still open: `import_job_state` | who, when |
+| `inventory.count.post` | the line counted again | who sent it for review, when |
+| `inventory.count.cancel` | the state and the lines to count | nobody |
+| `inventory.dispatch.ready` | the pieces picked; no challan number used | nobody |
+| `inventory.dispatch.cancel` | the state | nobody |
+| `inventory.stock.adjust` | what the bin held: loss against loss, gain against loss, damage against gain, serials, a move to another bin | who, when |
+| `inventory.hub.update`, `inventory.bin.update` | the address; the kind, then the code | who, when |
+| `inventory.return.update`, `.receive`, `.send` | the lines, by quantity and by serial | who, when |
+| `inventory.surplus.unhold` | the quantity held | nobody |
+| `finance.milestone.waive` | a part payment: state and amount paid; a waiver by another: the state | nobody |
+| `finance.milestone.plan` | the terms published since. It does not wait for terms being published: it plans what was read | nobody |
+| `finance.terms.publish` | the steps | who, when |
+| `org.channel.set` | the number, its reference, checked or not | who, when |
+| `crm.caller_profile.set` | the limit, languages, converter; presence is no news | nobody |
+| `messaging.template.register` | the parameters, then the label | nobody |
+| `messaging.milestone.set` | on or off, then the template | who, when |
+| `tax.rate.set`, `tax.composite.set` | the rate or split and its first day | who, when |
+| `projects.slot.confirm` | who goes, then when | who, when |
+
+**The three with a mend of their own:** `procurement.po.send` to a person taken off the vendor is refused in a sentence that is true, and one kept under the same name and address keeps the id; `imports.job.rollback` is written down as failed; a second `admin.user.invite` answers `alreadyInvited` with the first name and role unchanged. `admin.user.two_factor.reset` is open, as the builder says.
+
+#### The lead's questions
+- **Who is told what:** each command was tried as every one of the eleven roles, as an assistant and the workers, as a person without the rates, costs and credit permissions, as one without any read, and from another company. Only the roles that may press are told anything, and only what their page shows. The one restricted fact here is the purchase rate; it leaves both sides, a wrong rate sent by somebody who may not read it passes without a hint, and a form opened before the permission came is asked to refresh. Who may not read stock, returns or terms is told nothing.
+- **Who and when:** right in every row. A vendor changed by an import names who added the import (read in the code: the command runs as that person). Where a worker or a function of the database writes the row, nobody is named.
+- **Locks:** the row, or the name, is locked before the facts are read; for the four that only a definer may lock, they are read after it and the refusal takes all of it back. Many presses at once, in both orders (vendors, their people and items 95; stock moved both ways 60; messages 40; rates of two codes 20; dispatches 30; returns 27; terms and plans 24): no deadlock by Postgres' own count.
+- **Callers that are no page:** no `/api/v1` route, field app, connector, voice agent, worker, webhook or assistant runs one of these commands (an assistant proposes a visit, and only a person confirms it). Vendor imports, their undo and `projects.visit.book` send no `seen` and work as before. So nothing is wrongly refused, and no versioned contract needs `seen`. Finding 6 is the rest.
+- **The other branches:** no command is compared in two of them but `projects.slot.confirm`, by the same lines on half b. `feat/vs-buying` holds the goods receipt under the same lock of the order; `feat/vs-sales` holds releases and cancellations under its own. The rules agree. No open branch writes these facts past the locks named here, and `feat/vs-settings` uses the same name for the rates. Two things for the joins: `sales.order.cancel` still names the last writer (the builder's note 4), and where a message may have no template on `feat/vs-settings`, the second read of `messaging.milestone.set` has to be a left join.
+
+#### The tests' own strength
+44 faults put in, one at a time and each taken out again: 16 comparisons, 15 locks or second reads, 13 of masking, names and order, over 26 commands. The branch's own tests catch 42; the two others are finding 5.
+
+#### Run, and not run
+- The full `pnpm test:security`, first and alone on a new empty database (GitHub has no run of this branch), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84 with 3 skipped.
+- Green too: typecheck of contracts, domain and web; the unit tests of the runner, the audit and the web's answers (348); `copy-lint`. The new sentence and the two names of the trail are plain and true.
+- The trials ran on databases of their own, made by the branch's migrations and seeds and dropped again. `pg_cron` works in one database of a server alone, so a stand-in took its place there.
+- Not run: the whole lint, the build, `js-budget` and the journeys (the builder ran the first three; no screen changes); this branch merged with any other.
