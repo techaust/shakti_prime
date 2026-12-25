@@ -434,3 +434,61 @@ describe('a message that waits on a number whose WhatsApp id was taken away', ()
     expect(await notTold(project)).toEqual([manager.id]);
   });
 });
+
+describe('told that nobody comes, and somebody does after all', () => {
+  /** The farmer heard of a visit and that it is cancelled; his son wrote last. */
+  async function heardNobodyComes() {
+    const c = await customer();
+    const project = await projectOf(c);
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    await sender().send((await cancellations(project))[0]?.id);
+    return { c, project, first };
+  }
+
+  it('told to another person alone: the office calls, once', async () => {
+    const { c, project, first } = await heardNobodyComes();
+    const son = await relativeOf(c);
+    const again = await visitOf(project, first.startsAt, 'proposed');
+    await confirmVisit(again);
+    const message = await tellAgain(project, again);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    expect(await sender().send(message)).toMatchObject({ status: 'sent' });
+    await deliver(await bookings(again), 2);
+    await sweep();
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    expect((await messagesOf(project)).map((m) => [m.milestone, m.thread_id])).toEqual([
+      ['visit_booked', c.threadId],
+      ['visit_cancelled', c.threadId],
+      ['visit_booked', son.threadId],
+    ]);
+  });
+
+  it('told to the same person: nobody calls, unless that message does not arrive', async () => {
+    const { project, first } = await heardNobodyComes();
+    const again = await visitOf(project, first.startsAt, 'proposed');
+    await confirmVisit(again);
+    const message = await tellAgain(project, again);
+    await deliver(await bookings(again));
+    expect(await timeNotTold(project)).toEqual([]);
+    await refused.send(message);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+  });
+
+  it('and whoever was called about it hears of its next change as well', async () => {
+    const { c, project, first } = await heardNobodyComes();
+    const son = await relativeOf(c);
+    const again = await toldVisit(project, first.startsAt);
+    const later = daysLater(first.startsAt, 1);
+    await moveVisit(again, later);
+    await deliver((await bookings(again)).slice(-1), 2);
+    const said = (await messagesOf(project)).slice(3);
+    expect(said.map((m) => m.template_params[1])).toEqual([
+      visitTimeWords(later),
+      visitTimeWords(later),
+    ]);
+    expect(said.map((m) => m.thread_id).sort()).toEqual([c.threadId, son.threadId].sort());
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+  });
+});
