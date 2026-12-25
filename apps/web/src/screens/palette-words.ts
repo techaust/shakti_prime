@@ -70,7 +70,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'hr-people':
     'hr, employee, staff, staff list, manager, worker, new employee, add employee, new staff, add staff, joining, new joining, resign, resignation, people who left, colleague, user, joinee, exit',
   'hr-phones':
-    'lost phone, stolen phone, sign out a phone, empty a phone, mobile, shakti field, field app',
+    'staff phone, lost phone, stolen phone, sign out a phone, empty a phone, mobile, shakti field, field app',
   'hr-leave':
     'leave to decide, approve leave, leave request, leave approval, who is away, hr, absence, holiday, day off',
   'my-work': 'my day, to do, overview, mine',
