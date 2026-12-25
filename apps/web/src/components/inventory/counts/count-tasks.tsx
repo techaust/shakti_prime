@@ -1,9 +1,8 @@
 'use client';
 
 import type { StockCountState } from '@shakti/contracts';
-import { toast, useDeferredPart } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
 import { createContext, use, useState, type ReactNode } from 'react';
+import { usePartOnPress } from '../../screens/use-part-on-press';
 
 // Fetched when somebody first cancels a count, with the reading that comes before it.
 const loadCancel = () => import('./cancel-count');
@@ -32,11 +31,7 @@ export function CountTasks({
   state,
   children,
 }: CountKey & { state: StockCountState; children: ReactNode }) {
-  const common = useTranslations('common');
-  const part = useDeferredPart(loadCancel);
-  const [open, setOpen] = useState<
-    ({ button: HTMLElement } & Awaited<ReturnType<typeof loadCancel>>) | undefined
-  >();
+  const { opened, open, close } = usePartOnPress(loadCancel);
   const [failure, setFailure] = useState<ReactNode>();
   return (
     <CountTasksContext
@@ -44,30 +39,20 @@ export function CountTasks({
         count: { entityId, countId },
         cancel: (button) => {
           setFailure(undefined);
-          part.request(
-            [button],
-            (loaded) => {
-              setOpen({ button, ...loaded });
-            },
-            () => {
-              toast.error(common('openFailed'));
-            },
-          );
+          open(button);
         },
         failure,
       }}
     >
       {children}
-      {open === undefined ? null : (
-        <open.CancelCount
+      {opened === undefined ? null : (
+        <opened.part.CancelCount
           entityId={entityId}
           countId={countId}
           state={state}
-          returnFocusTo={() => [open.button]}
+          returnFocusTo={() => [opened.button]}
           onFailed={setFailure}
-          onClose={() => {
-            setOpen(undefined);
-          }}
+          onClose={close}
         />
       )}
     </CountTasksContext>

@@ -386,6 +386,6 @@ describe('the scanning', () => {
     const found = document.querySelector<HTMLElement>('[aria-label="Count Panel 550 W"]');
     if (found === null) throw new Error('the panel was not found');
     await click(found);
-    expect((await serialBox(words.save)).value).toBe('');
+    expect((await serialBox(words.saveNext)).value).toBe('');
   });
 });

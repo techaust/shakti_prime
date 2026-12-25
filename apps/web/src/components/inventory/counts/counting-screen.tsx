@@ -1,16 +1,7 @@
 'use client';
 
 import type { StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
-import {
-  Button,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  StatusBadge,
-  toast,
-  useDeferredPart,
-} from '@shakti/ui';
+import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
 import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
 import { roomForButtons } from '@shakti/ui/join';
 import { useTranslations } from 'next-intl';
@@ -35,6 +26,7 @@ import { partOfPiece } from '../../../screens/whole-pieces';
 import { useFieldFailure } from '../../screens/failure';
 import { SaveFailure } from '../../screens/save-failure';
 import { useCommaWords } from '../../screens/use-comma-words';
+import { usePartOnPress } from '../../screens/use-part-on-press';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountMore } from './count-more';
@@ -98,16 +90,11 @@ export function CountingScreen({
 }) {
   const t = useTranslations('inventory.counts.sheet');
   const list = useTranslations('inventory.counts');
-  const common = useTranslations('common');
   const router = useRouter();
   const { count, rows, progress } = sheet;
   const [chosen, setChosen] = useState<Row | undefined>();
-  const [adding, setAdding] = useState(false);
-  const [sending, setSending] = useState(false);
-  const unlisted = useDeferredPart(loadUnlisted);
-  const [added, setAdded] = useState<Awaited<ReturnType<typeof loadUnlisted>>>();
-  const question = useDeferredPart(loadSendQuestion);
-  const [asked, setAsked] = useState<Awaited<ReturnType<typeof loadSendQuestion>>>();
+  const unlisted = usePartOnPress(loadUnlisted);
+  const question = usePartOnPress(loadSendQuestion);
   const card = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
@@ -153,9 +140,6 @@ export function CountingScreen({
   useEffect(() => {
     if (canSend) loadSendQuestion().catch(() => undefined);
   }, [canSend]);
-  const notOpened = () => {
-    toast.error(common('openFailed'));
-  };
 
   const saved = () => {
     setChosen(undefined);
@@ -191,14 +175,7 @@ export function CountingScreen({
       ref={sendButton}
       pending={question.pending}
       onClick={(e) => {
-        question.request(
-          [e.currentTarget],
-          (part) => {
-            setAsked(part);
-            setSending(true);
-          },
-          notOpened,
-        );
+        question.open(e.currentTarget);
       }}
     >
       <SendIcon aria-hidden />
@@ -213,14 +190,7 @@ export function CountingScreen({
         variant={rows.length === 0 ? 'secondary' : 'ghost'}
         pending={unlisted.pending}
         onClick={(e) => {
-          unlisted.request(
-            [e.currentTarget],
-            (parts) => {
-              setAdded(parts);
-              setAdding(true);
-            },
-            notOpened,
-          );
+          unlisted.open(e.currentTarget);
         }}
       >
         <AddIcon aria-hidden />
@@ -375,30 +345,26 @@ export function CountingScreen({
             }
           : {})}
       />
-      {adding && added !== undefined ? (
-        <added.UnlistedItemDialog
+      {unlisted.opened === undefined ? null : (
+        <unlisted.opened.part.UnlistedItemDialog
           bins={bins}
           bin={shownBin ?? current?.binId ?? bins[0]?.id ?? ''}
           returnFocusTo={() => [card.current, addButton.current]}
-          onClose={() => {
-            setAdding(false);
-          }}
+          onClose={unlisted.close}
           onChoose={(found) => {
-            setAdding(false);
+            unlisted.close();
             setChosen(rows.find((row) => keyOf(row) === keyOf(found)) ?? found);
           }}
         />
-      ) : null}
-      {sending && asked !== undefined ? (
-        <asked.SendCountQuestion
+      )}
+      {question.opened === undefined ? null : (
+        <question.opened.part.SendCountQuestion
           entityId={count.entityId}
           countId={count.id}
           hubName={count.hubName}
-          onClose={() => {
-            setSending(false);
-          }}
+          onClose={question.close}
         />
-      ) : null}
+      )}
     </Page>
   );
 }

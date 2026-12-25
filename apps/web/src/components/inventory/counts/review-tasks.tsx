@@ -1,8 +1,7 @@
 'use client';
 
-import { toast, useDeferredPart } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
-import { createContext, useState, type ComponentProps } from 'react';
+import { createContext, type ComponentProps } from 'react';
+import { usePartOnPress } from '../../screens/use-part-on-press';
 import { CountTasks } from './count-tasks';
 import type { MissingSerial } from './post-count-dialog';
 
@@ -30,41 +29,20 @@ export function ReviewTasks({
   /** The serial numbers it did not find, each with a reason to give. */
   missing: readonly MissingSerial[];
 }) {
-  const common = useTranslations('common');
-  const part = useDeferredPart(loadPost);
-  const [open, setOpen] = useState<
-    ({ button: HTMLElement } & Awaited<ReturnType<typeof loadPost>>) | undefined
-  >();
+  const { pending, opened, open, close } = usePartOnPress(loadPost);
   return (
     <CountTasks {...count}>
-      <PostTaskContext
-        value={{
-          post: (button) => {
-            part.request(
-              [button],
-              (loaded) => {
-                setOpen({ button, ...loaded });
-              },
-              () => {
-                toast.error(common('openFailed'));
-              },
-            );
-          },
-          posting: part.pending,
-        }}
-      >
+      <PostTaskContext value={{ post: open, posting: pending }}>
         {children}
-        {open === undefined ? null : (
-          <open.PostCountDialog
+        {opened === undefined ? null : (
+          <opened.part.PostCountDialog
             entityId={count.entityId}
             countId={count.countId}
             changes={changes}
             itemsDiffer={itemsDiffer}
             missing={missing}
-            returnFocusTo={() => [open.button]}
-            onClose={() => {
-              setOpen(undefined);
-            }}
+            returnFocusTo={() => [opened.button]}
+            onClose={close}
           />
         )}
       </PostTaskContext>
