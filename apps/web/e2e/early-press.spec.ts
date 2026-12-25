@@ -773,7 +773,6 @@ test.describe('the profile on a slow line', () => {
     const section = page.locator('#dial-phone');
     const number = section.getByLabel('Your phone number');
     const save = section.getByRole('button', { name: 'Save' });
-    await number.fill(own('192'));
     parts.shell();
     await hydrated(page.locator('[data-shell] header'));
     expect(await isReady(save)).toBe(false);
@@ -881,28 +880,32 @@ test.describe('a question that closes', () => {
       }
     });
 
-  test('comes alone: another one asked with the keyboard meanwhile is left out', async ({
-    page,
-  }) => {
-    // Two questions of one page that know nothing of each other.
-    await page.goto('/knowledge');
-    const first = await hydrated(page.getByRole('button', { name: 'Add a file' }));
-    const second = await hydrated(page.getByRole('button', { name: 'Archive' }).first());
-    await page.waitForLoadState('networkidle');
-    const letThrough = await holdScripts(page);
-    await first.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('The question is opening')).toHaveCount(1);
-    await second.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('The question is opening')).toHaveCount(1);
-    letThrough();
-    const dialog = page.getByRole('dialog', { includeHidden: true });
-    await expect(dialog).toHaveCount(1);
-    await page.waitForTimeout(500);
-    await expect(dialog).toHaveCount(1);
-    await expect(
-      page.getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
-    ).toBeVisible();
+  test.describe('of a company whose vault holds a file', () => {
+    test.use(signedInAs('snapshotExecutive'));
+
+    test('comes alone: another one asked with the keyboard meanwhile is left out', async ({
+      page,
+    }) => {
+      // Two questions of one page that know nothing of each other.
+      await page.goto('/knowledge');
+      const first = await hydrated(page.getByRole('button', { name: 'Add a file' }));
+      const second = await hydrated(page.getByRole('button', { name: 'Archive' }).first());
+      await page.waitForLoadState('networkidle');
+      const letThrough = await holdScripts(page);
+      await first.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('The question is opening')).toHaveCount(1);
+      await second.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('The question is opening')).toHaveCount(1);
+      letThrough();
+      const dialog = page.getByRole('dialog', { includeHidden: true });
+      await expect(dialog).toHaveCount(1);
+      await page.waitForTimeout(500);
+      await expect(dialog).toHaveCount(1);
+      await expect(
+        page.getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
+      ).toBeVisible();
+    });
   });
 });
