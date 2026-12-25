@@ -18,10 +18,16 @@ export const UnavailabilityKindSchema = z.enum(['leave', 'training', 'other']);
 export type UnavailabilityKind = z.infer<typeof UnavailabilityKindSchema>;
 
 /**
- * What `findScheduleConflicts()` names: a person on two visits at once, a person away, or too
- * little time to travel between two visits of one person (question 6 (a)).
+ * What stands in a visit's way: a person on two visits at once, a person away, or too little time to
+ * travel between two visits of one person (question 6 (a), `findScheduleConflicts()`); or a person
+ * who can go on no visit any more, since they left the company or may not sign in (`cannot_go`).
  */
-export const ScheduleConflictKindSchema = z.enum(['double_booking', 'unavailable', 'travel_time']);
+export const ScheduleConflictKindSchema = z.enum([
+  'double_booking',
+  'unavailable',
+  'travel_time',
+  'cannot_go',
+]);
 export type ScheduleConflictKind = z.infer<typeof ScheduleConflictKindSchema>;
 
 /** The longest one visit lasts, in hours; a visit may cross midnight. */
@@ -49,6 +55,8 @@ export const ScheduleConflictDto = z
      * away and for another company's visit, which shows by its time alone.
      */
     projectNo: z.string().nullable(),
+    /** That visit's customer, for a reader who may see the name; never in the audit trail. */
+    customerName: z.string().nullable().default(null),
     /** The time away (`unavailable`); null otherwise. */
     unavailabilityId: IdSchema.nullable(),
     unavailabilityKind: UnavailabilityKindSchema.nullable(),
@@ -78,25 +86,31 @@ const purpose = {
 const when = { startsAt: z.iso.datetime(), endsAt: z.iso.datetime() };
 
 /**
- * One person's time away as the form named it before the reason was given: who, and its kind, null
- * for another company's, whose kind is not shown.
+ * One clash as the form named it before the reason was given: whose, with which visit and by how
+ * much, or the kind of the time away, null for another company's, whose kind is not shown.
  */
-export const SeenAwaySchema = z
-  .object({ personId: IdSchema, kind: UnavailabilityKindSchema.nullable() })
-  .strict();
-export type SeenAway = z.infer<typeof SeenAwaySchema>;
+export const SeenClashSchema = ScheduleConflictDto.pick({
+  kind: true,
+  personId: true,
+  slotId: true,
+  unavailabilityKind: true,
+  neededMin: true,
+  gapMin: true,
+}).strict();
+export type SeenClash = z.infer<typeof SeenClashSchema>;
+
+/** The most clashes one form shows: a crew's joining people against its visits to come. */
+export const SEEN_CLASHES_MAX = 1000;
 
 const override = {
   /** Why a visit is saved over its conflicts, in the person's words; null when there are none. */
   overrideReason: ReasonSchema.nullable().default(null),
   /**
-   * The time away the reason was given for, as the form showed it. A save that finds any other is
-   * refused and names it, reason or not: nobody is booked over leave the scheduler was not told of.
+   * The clashes the reason was given for, as the form showed them. A save that finds any other is
+   * refused and names it, reason or not: nobody is booked over a visit or a leave the scheduler was
+   * not told of.
    */
-  seenAway: z
-    .array(SeenAwaySchema)
-    .max(CREW_MEMBERS_MAX * (UnavailabilityKindSchema.options.length + 1))
-    .default([]),
+  seenClashes: z.array(SeenClashSchema).max(SEEN_CLASHES_MAX).default([]),
 };
 
 function checkVisit(
@@ -111,6 +125,27 @@ function checkVisit(
     ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'slot_time_invalid' });
   }
 }
+
+/** The most visits of one step that its form shows. */
+export const STEP_VISITS_MAX = 200;
+
+/**
+ * What the form that books a visit showed of its step or stage: the visits that stand there already,
+ * whatever became of them but cancelled, by their start (`stepVisits()`).
+ */
+export const StepVisitsAsRead = z.object({
+  visits: z
+    .array(
+      z.object({
+        id: IdSchema,
+        startsAt: z.iso.datetime(),
+        engineerId: IdSchema.nullable(),
+        crewId: IdSchema.nullable(),
+      }),
+    )
+    .max(STEP_VISITS_MAX),
+});
+export type StepVisitsAsRead = z.infer<typeof StepVisitsAsRead>;
 
 /**
  * `projects.slot.propose`: a visit to a project's step or stage, by an engineer or a crew. A person
@@ -127,6 +162,8 @@ export const ProposeSlotInput = z
     ...when,
     ...override,
     agentActionId: IdSchema.nullable().default(null),
+    /** The visits the form showed for the step: another one booked meanwhile is told, not doubled. */
+    seen: StepVisitsAsRead.strict().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -137,22 +174,53 @@ export const ProposeSlotInput = z
   });
 export type ProposeSlotInput = z.input<typeof ProposeSlotInput>;
 
+/** What the board showed of a visit whoever confirms it: when it is and who goes. */
+export const SlotAsRead = z.object({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  engineerId: IdSchema.nullable(),
+  crewId: IdSchema.nullable(),
+});
+export type SlotAsRead = z.infer<typeof SlotAsRead>;
+
 /** `projects.slot.confirm`: a proposed visit, checked again for conflicts as it is confirmed. */
 export const ConfirmSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, ...override })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    ...override,
+    seen: SlotAsRead.strict().optional(),
+  })
   .strict();
 export type ConfirmSlotInput = z.input<typeof ConfirmSlotInput>;
 
+/** What it showed whoever moves or cancels one: whether it was booked, and so told, as well. */
+export const PlannedSlotAsRead = SlotAsRead.extend({ state: ScheduleSlotStateSchema });
+export type PlannedSlotAsRead = z.infer<typeof PlannedSlotAsRead>;
+
 /** `projects.slot.move`: a visit to another time, engineer or crew (drag and drop, or the keys). */
 export const MoveSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, ...assignee, ...when, ...override })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    ...assignee,
+    ...when,
+    ...override,
+    /** The visit as the board showed it before it was moved. */
+    seen: PlannedSlotAsRead.strict().optional(),
+  })
   .strict()
   .superRefine(checkVisit);
 export type MoveSlotInput = z.input<typeof MoveSlotInput>;
 
 /** `projects.slot.cancel`: a visit not done, and why. */
 export const CancelSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, reason: ReasonSchema })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    reason: ReasonSchema,
+    seen: PlannedSlotAsRead.strict().optional(),
+  })
   .strict();
 export type CancelSlotInput = z.input<typeof CancelSlotInput>;
 
@@ -199,6 +267,15 @@ export const ScheduleSlotDto = z
   .strict();
 export type ScheduleSlotDto = z.infer<typeof ScheduleSlotDto>;
 
+/** A crew as its form was opened on it. Its people have no order. */
+export const CrewAsRead = z.object({
+  name: z.string(),
+  leadId: IdSchema,
+  memberIds: z.array(IdSchema).transform((ids) => [...ids].sort()),
+  archived: z.boolean(),
+});
+export type CrewAsRead = z.input<typeof CrewAsRead>;
+
 /**
  * `projects.crew.save`: a new crew (`crewId` null) or a change to one: its name, its lead and its
  * members, each a person of the company, the lead among them; `archived` takes it off the board.
@@ -217,9 +294,14 @@ export const SaveCrewInput = z
     archived: z.boolean().default(false),
     /** Why the people joining are added over a clash with the crew's visits to come. */
     ...override,
+    /** Of a change: the crew as its form was opened on it. */
+    seen: CrewAsRead.strict().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.crewId === null && v.seen !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['seen'], message: 'a new crew was never read' });
+    }
     if (!v.memberIds.includes(v.leadId)) {
       ctx.addIssue({ code: 'custom', path: ['leadId'], message: 'crew_lead_not_member' });
     }
@@ -407,6 +489,16 @@ export const BoardAwayDto = z
   .strict();
 export type BoardAwayDto = z.infer<typeof BoardAwayDto>;
 
+/** The hours a person is on a visit of another company, and nothing else of it. */
+export const BusyElsewhereDto = z
+  .object({ personId: IdSchema, startsAt: z.iso.datetime(), endsAt: z.iso.datetime() })
+  .strict();
+export type BusyElsewhereDto = z.infer<typeof BusyElsewhereDto>;
+
+/** A public holiday of the company (or of every company): a visit may still be booked on it. */
+export const ScheduleHolidayDto = z.object({ day: ScheduleDaySchema, name: z.string() }).strict();
+export type ScheduleHolidayDto = z.infer<typeof ScheduleHolidayDto>;
+
 export const ScheduleBoardDto = z
   .object({
     firstDay: ScheduleDaySchema,
@@ -415,10 +507,19 @@ export const ScheduleBoardDto = z
     rows: z.array(ScheduleRowDto),
     slots: z.array(BoardSlotDto),
     away: z.array(BoardAwayDto),
+    /** When a person of the board is on a visit of another company: the hours alone. */
+    busy: z.array(BusyElsewhereDto),
+    /** The company's public holidays among the days. */
+    holidays: z.array(ScheduleHolidayDto),
     /** Names of the people the board mentions (crew members, engineers of visits), by id. */
     people: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
-    /** The members of each crew the board shows or that has a visit then, so a member's row shows its visits. */
-    crewMembers: z.array(z.object({ crewId: IdSchema, memberIds: z.array(IdSchema) }).strict()),
+    /**
+     * The name and the members of each crew the board shows or that has a visit then, one archived
+     * since among them, so a member's row shows its visits.
+     */
+    crewMembers: z.array(
+      z.object({ crewId: IdSchema, name: z.string(), memberIds: z.array(IdSchema) }).strict(),
+    ),
     /** The board reached its most visits or people, so some may be left out. */
     truncated: z.boolean(),
   })
@@ -489,8 +590,20 @@ export type VisitProjectsDto = z.infer<typeof VisitProjectsDto>;
 export const ScheduleCompanyInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScheduleCompanyInput = z.input<typeof ScheduleCompanyInput>;
 
-/** A crew of the list, with its next visit kept or confirmed. */
+/** A crew of the list, with its people by name and its next visit kept or confirmed. */
 export const CrewListItemDto = CrewDto.extend({
+  members: z.array(
+    z
+      .object({
+        id: IdSchema,
+        name: z.string(),
+        /** False for somebody who left the company or may not sign in: a save takes them off. */
+        goes: z.boolean(),
+      })
+      .strict(),
+  ),
+  /** Its visits kept or confirmed and not over yet: while there are any, it is not archived. */
+  visitsToCome: z.number().int().min(0),
   nextVisit: z
     .object({
       id: IdSchema,
@@ -547,6 +660,34 @@ export const VisitCheckDto = z
   .strict();
 export type VisitCheckDto = z.infer<typeof VisitCheckDto>;
 
+/** The step or the stage a visit is booked for, whose visits the form shows. */
+export const StepVisitsInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema, ...purpose })
+  .strict()
+  .refine((v) => (v.milestoneId === null) !== (v.subsidyStage === null), {
+    error: 'a step or a stage',
+    path: ['milestoneId'],
+  });
+export type StepVisitsInput = z.input<typeof StepVisitsInput>;
+
+/** The visits that stand for a step or a stage, by their start: what `StepVisitsAsRead` holds. */
+export const StepVisitsDto = z
+  .object({
+    visits: z.array(
+      z
+        .object({
+          id: IdSchema,
+          startsAt: z.iso.datetime(),
+          engineerId: IdSchema.nullable(),
+          crewId: IdSchema.nullable(),
+          state: ScheduleSlotStateSchema,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type StepVisitsDto = z.infer<typeof StepVisitsDto>;
+
 /** Free times for a project's visit, from the slot finder, over up to a week. */
 export const SuggestSlotsInput = z
   .object({
@@ -577,6 +718,8 @@ export const SlotSuggestionsDto = z
         })
         .strict(),
     ),
+    /** The company's public holidays among the days looked in. */
+    holidays: z.array(ScheduleHolidayDto),
   })
   .strict();
 export type SlotSuggestionsDto = z.infer<typeof SlotSuggestionsDto>;

@@ -162,6 +162,43 @@ export type ThreadVisitOfferDto = z.infer<typeof ThreadVisitOfferDto>;
 export const ThreadVisitOffersDto = z.object({ offers: z.array(ThreadVisitOfferDto) }).strict();
 export type ThreadVisitOffersDto = z.infer<typeof ThreadVisitOffersDto>;
 
+/** The project a visit is about to be booked or moved for. */
+export const VisitBookedCheckInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type VisitBookedCheckInput = z.input<typeof VisitBookedCheckInput>;
+
+/**
+ * Whether the customer would be told on WhatsApp of a visit of the project booked or moved now, as
+ * the queue would answer (`app.visit_booked_check()`): `queued`, or why not, and nothing else of
+ * them. What the form says before it is saved.
+ */
+export const VisitBookedAnswerSchema = WhatsAppMilestoneOutcomeSchema.extract([
+  'queued',
+  'not_mapped',
+  'held',
+  'no_chat',
+  'opted_out',
+  'no_consent',
+]);
+export type VisitBookedAnswer = z.infer<typeof VisitBookedAnswerSchema>;
+export const VisitBookedCheckDto = z.object({ answer: VisitBookedAnswerSchema }).strict();
+export type VisitBookedCheckDto = z.infer<typeof VisitBookedCheckDto>;
+
+/**
+ * What `projects.visit.people_changed` carries: whom a confirmed visit was taken from, each once,
+ * and who joined it with their crew. Ids and the time only.
+ */
+export const VisitPeopleChangedPayload = z
+  .object({
+    projectId: IdSchema,
+    startsAt: z.iso.datetime(),
+    left: z.array(IdSchema).max(100),
+    joined: z.array(IdSchema).max(100),
+  })
+  .strict();
+export type VisitPeopleChangedPayload = z.infer<typeof VisitPeopleChangedPayload>;
+
 /**
  * What `projects.visit.cancelled` carries: who cancelled the confirmed visit (null for the
  * platform, whose project ended with its order) and, on the last event of the act, every confirmed

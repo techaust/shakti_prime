@@ -97,6 +97,8 @@ export const ProjectPeopleDto = z
       ProjectPersonDto.extend({
         /** Null for a reader who only books visits, except of a Field Engineer, who goes on them. */
         roleKey: z.string().nullable(),
+        /** False for somebody who may not sign in now, whom no new visit is given to. */
+        goes: z.boolean(),
       }).strict(),
     ),
   })

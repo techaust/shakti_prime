@@ -5,11 +5,15 @@ import {
   DoneSlotInput,
   MoveSlotInput,
   newId,
+  PlannedSlotAsRead,
   ProposeSlotInput,
   ScheduleSlotDto,
+  SlotAsRead,
+  StepVisitsAsRead,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { isAgent } from '../../command/run-command';
@@ -23,8 +27,10 @@ import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot
 import { recordReversal } from '../agents/demotion';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
+  auditClashes,
   checkVisit,
   holdVisitProject,
+  lockCrews,
   lockSlot,
   lockSlotOfHeldProject,
   overrideFor,
@@ -35,7 +41,10 @@ import {
   slotDto,
   slotState,
   stepHasVisit,
+  stepVisits,
+  visitHolders,
   writeSlot,
+  type SlotRow,
 } from './schedule-shared';
 import { lockVisitPicks } from './visit-shared';
 
@@ -54,7 +63,7 @@ import { lockVisitPicks } from './visit-shared';
  * and its dispatch through the one `own` predicate. Nobody is taken off. The project's audit row
  * records its whole set of people before and after, as J1's assign does.
  */
-async function assignVisitPeople(
+export async function assignVisitPeople(
   ctx: CommandContext,
   slot: { id: string; entityId: number; projectId: string; state: string },
 ): Promise<void> {
@@ -82,9 +91,11 @@ async function assignVisitPeople(
  *
  * An agent proposes no visit for a step that has one, also when a person approves its suggestion
  * later (the approval names the agent's action, `agentActionId`), since a visit may have been
- * booked or picked by the customer in between. A person may: some work takes two days. The
- * project's picks are held first (`lockVisitPicks()`), so a proposal and a customer's pick at the
- * same moment are read one after the other.
+ * booked or picked by the customer in between. A person may: some work takes two days. The form
+ * sends the visits it showed for the step (`seen`), and one booked, moved or cancelled meanwhile is
+ * told instead of a second one being booked unknowingly. The project's picks are held first
+ * (`lockVisitPicks()`), so two bookings, or a booking and a customer's pick, at the same moment are
+ * read one after the other.
  */
 export const proposeSlot = defineCommand({
   name: 'projects.slot.propose',
@@ -108,6 +119,16 @@ export const proposeSlot = defineCommand({
     const fromAgent = isAgent(ctx.principal) || input.agentActionId !== null;
     if (fromAgent && (await stepHasVisit(ctx.tx, input.entityId, input.projectId, input))) {
       throw new DomainError('conflict', 'the step has a visit', { reason: 'slot_step_has_visit' });
+    }
+    if (input.seen !== undefined) {
+      // Read under the hold on the project's picks, so two bookings of one step are told in turn.
+      const visits = await stepVisits(ctx.tx, input.entityId, input.projectId, input);
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { visits: visits.map((v) => ({ ...v, startsAt: v.startsAt.toISOString() })) },
+        dto: StepVisitsAsRead,
+        by: lastChangeOf(visits),
+      });
     }
     const id = newId();
     const { conflicts, travelMin } = await checkVisit(ctx, {
@@ -159,7 +180,8 @@ export const proposeSlot = defineCommand({
 
 /**
  * `projects.slot.confirm`: a person books a proposed visit, its conflicts checked again as they
- * stand now (another visit may have been booked since it was proposed). People only (PRJ-04).
+ * stand now (another visit may have been booked since it was proposed). The board sends the time and
+ * the people it showed (`seen`), since the customer is told of them at once. People only (PRJ-04).
  */
 export const confirmSlot = defineCommand({
   name: 'projects.slot.confirm',
@@ -171,6 +193,14 @@ export const confirmSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
+        dto: SlotAsRead,
+        by: lastChangeOf([row]),
+      });
+    }
     const moved = transition(
       scheduleSlotMachine,
       { state: slotState(row), startsAt: row.startsAt },
@@ -203,16 +233,34 @@ export const confirmSlot = defineCommand({
       before: { slotState: row.state },
       after: {
         slotState: written.state,
-        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
+        ...(conflicts.length === 0
+          ? {}
+          : { overrideReason, conflicts: auditClashes(conflicts) }),
       },
     });
     return slotDto(written, conflicts);
   },
 });
 
+/** Holds a move or a cancellation to the visit its board showed: whether booked, when and by whom. */
+async function assertPlanAsRead(
+  ctx: CommandContext,
+  seen: PlannedSlotAsRead | undefined,
+  row: SlotRow,
+): Promise<void> {
+  if (seen === undefined) return;
+  await assertAsRead(ctx, {
+    seen,
+    now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
+    dto: PlannedSlotAsRead,
+    by: lastChangeOf([row]),
+  });
+}
+
 /**
  * `projects.slot.move`: a proposed or confirmed visit to another time, engineer or crew, as the
- * board's drag and drop or its keyboard moves it. It keeps its state. People only.
+ * board's drag and drop or its keyboard moves it. It keeps its state, and one that a colleague
+ * moved or booked since the board was read (`seen`) is not moved by it. People only.
  */
 export const moveSlot = defineCommand({
   name: 'projects.slot.move',
@@ -224,6 +272,7 @@ export const moveSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
+    await assertPlanAsRead(ctx, input.seen, row);
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
     const moved = transition(
@@ -233,6 +282,8 @@ export const moveSlot = defineCommand({
       { actor: slotActor(ctx), now: ctx.now, params: { startsAt } },
     );
     await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
+    // The crew it is taken from is held too, since its people are told.
+    await lockCrews(ctx.tx, [row.crewId, input.crewId]);
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: row.id,
       entityId: row.entityId,
@@ -249,6 +300,10 @@ export const moveSlot = defineCommand({
       input.engineerId !== row.engineerId ||
       input.crewId !== row.crewId;
     const peopleBefore = changed ? await peopleOfVisitsAlone(ctx, row.entityId, [row.id]) : null;
+    const [peopleHad, peopleNow] = await Promise.all([
+      visitHolders(ctx.tx, row),
+      visitHolders(ctx.tx, input),
+    ]);
     const written = await writeSlot(ctx, row, {
       state: moved.to,
       engineerId: input.engineerId,
@@ -272,6 +327,23 @@ export const moveSlot = defineCommand({
         aggregateType: 'schedule_slot',
         aggregateId: written.id,
         payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+      });
+    }
+    // Whoever a booked visit was taken from is told it is theirs no more, in place of a visit they
+    // still expect; whoever it was given to is told of the booking.
+    const left = peopleHad.filter((id) => !peopleNow.includes(id));
+    if (written.state === 'confirmed' && left.length > 0) {
+      ctx.emit({
+        type: 'projects.visit.people_changed',
+        entityId: written.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: written.id,
+        payload: {
+          projectId: written.projectId,
+          startsAt: row.startsAt.toISOString(),
+          left,
+          joined: [],
+        },
       });
     }
     ctx.audit({
@@ -308,6 +380,7 @@ export const cancelSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS],
   async handler(ctx, input) {
     const row = await lockSlot(ctx, input.entityId, input.slotId);
+    await assertPlanAsRead(ctx, input.seen, row);
     const moved = transition(
       scheduleSlotMachine,
       { state: slotState(row), startsAt: row.startsAt },

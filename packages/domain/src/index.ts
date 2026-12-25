@@ -1665,8 +1665,10 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitBookedCheck,
   visitCancelCheck,
   visitContact,
+  visitsOfStep,
   visitsToCome,
 } from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).

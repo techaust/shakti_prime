@@ -111,7 +111,7 @@ function nextOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact[] {
   return after.filter((v) => v.startsAt.getTime() === earliest);
 }
 
-const KIND_ORDER = { double_booking: 0, unavailable: 1, travel_time: 2 } as const;
+const KIND_ORDER = { cannot_go: 0, double_booking: 1, unavailable: 2, travel_time: 3 } as const;
 
 function conflict(
   kind: ScheduleConflict['kind'],
@@ -124,12 +124,27 @@ function conflict(
     slotId: null,
     // Named by the reader after the check (`nameConflictProjects()`): the pure check knows no projects.
     projectNo: null,
+    customerName: null,
     unavailabilityId: null,
     unavailabilityKind: null,
     neededMin: null,
     gapMin: null,
     ...fields,
   };
+}
+
+/**
+ * The people on a visit who can go on none: they left the company or may not sign in. A visit they
+ * were given before keeps them, marked with this until somebody else is chosen.
+ */
+export function whoCannotGo(
+  personIds: readonly string[],
+  gone: ReadonlySet<string>,
+): ScheduleConflict[] {
+  return [...new Set(personIds)]
+    .filter((id) => gone.has(id))
+    .sort()
+    .map((id) => conflict('cannot_go', id, {}));
 }
 
 /**

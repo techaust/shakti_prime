@@ -16,6 +16,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, isPerson } from '../../command/run-command';
+import { peopleNotGoing } from '../../commands/projects/schedule-shared';
 import { parseQueryInput } from '../parse-input';
 import { readProject } from './project-dto';
 
@@ -303,7 +304,8 @@ export async function listProjectTemplates(
 
 /**
  * The people with a role in one company, by name: whom a Project Manager may name on a project, and
- * whom a person who books visits may send, put on a crew or record as away. Whoever only books
+ * whom a person who books visits may send, put on a crew or record as away, with who of them may not
+ * sign in now, whom no new visit is given to. Whoever only books
  * visits is given the names, and which of them are Field Engineers, as the schedule itself shows.
  * For people only: an agent's right to write projects is for its own commands.
  */
@@ -331,9 +333,16 @@ export async function listProjectPeople(
     .where(eq(r.entityId, input.entityId))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(300);
+  const gone = await peopleNotGoing(
+    ctx.tx,
+    input.entityId,
+    people.map((p) => p.id),
+  );
   return ProjectPeopleDto.parse({
-    people: writes
-      ? people
-      : people.map((p) => ({ ...p, roleKey: p.roleKey === 'field_engineer' ? p.roleKey : null })),
+    people: people.map((p) => ({
+      ...p,
+      roleKey: writes || p.roleKey === 'field_engineer' ? p.roleKey : null,
+      goes: !gone.has(p.id),
+    })),
   });
 }

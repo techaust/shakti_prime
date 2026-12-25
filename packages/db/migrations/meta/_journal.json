@@ -3361,6 +3361,20 @@
       "when": 1798112188813,
       "tag": "0479_vs_projects_fix_round",
       "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1798158600984,
+      "tag": "0480_vs_visits_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1798158642134,
+      "tag": "0481_vs_visits_rls",
+      "breakpoints": true
     }
   ]
 }
