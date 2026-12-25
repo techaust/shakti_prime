@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 25-12-2026 02:24 UTC
+updated: 25-12-2026 03:43 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1085
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-insight.md
 wait_for: none
 done_when: review: vs-insight check
 note: As soon as a place is free. Your twelve points by the ways you found them, and your scores.
+
+lane: 1108
+role: review
+branch: fix/fu-seen-areas
+run_file: docs/runs/phase7/fu-seen-areas.md
+wait_for: report: fu-seen-areas done
+done_when: review: fu-seen-areas done
+note: You reviewed part one: the same script over these commands, each as every role, two people on two connections.
