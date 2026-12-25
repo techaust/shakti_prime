@@ -22,7 +22,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ComponentType, type ComponentProps } from 'react';
 import { deleteView, listSavedViews, saveView } from '../../actions/profile';
 import type { ActionResult } from '../../actions/result';
-import { FailureMessage } from './failure';
+import { FailureLater } from './failure-later';
 import { useQuery } from './use-command';
 import type { ViewsDialogs } from './views-dialogs';
 
@@ -138,7 +138,7 @@ export function ViewsMenu({
                 </div>
               ) : (
                 <div className="px-2 py-1.5 text-sm">
-                  <FailureMessage failure={failure} />
+                  <FailureLater failure={failure} />
                 </div>
               )
             ) : views.length === 0 ? (

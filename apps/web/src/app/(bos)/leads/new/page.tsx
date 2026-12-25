@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { leadFormOptions } from '../../../../actions/crm';
 import { loadCustomerHeader } from '../../../../actions/customers';
 import { NewLeadForm } from '../../../../components/leads/new-lead-form';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { FailureLater } from '../../../../components/screens/failure-later';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -65,7 +65,7 @@ export default async function NewLeadPage({
       tabs={<></>}
     >
       {!options.ok || customer?.ok === false ? (
-        <FailureMessage
+        <FailureLater
           failure={customer?.ok === false ? firstFailure(customer) : firstFailure(options)}
         />
       ) : offered.length === 0 ? (

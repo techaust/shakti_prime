@@ -35,7 +35,7 @@ import {
   PeopleView,
 } from '../../../../components/customers/views';
 import { AccountProjects } from '../../../../components/projects/account-projects';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { FailureLater } from '../../../../components/screens/failure-later';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -96,7 +96,7 @@ export default async function CustomerPage({
     const t = await getTranslations('customers');
     return (
       <Page title={t('title')} back={{ href: '/customers', label: t('title') }}>
-        <FailureMessage failure={firstFailure(header)} />
+        <FailureLater failure={firstFailure(header)} />
       </Page>
     );
   }
@@ -154,7 +154,7 @@ async function Open({
     listTimeline({ ...here(header), limit: LAST_ROWS }),
     listAccountDuplicates(here(header)),
   ]);
-  if (!open.ok) return <FailureMessage failure={firstFailure(open)} />;
+  if (!open.ok) return <FailureLater failure={firstFailure(open)} />;
   const [pair] = pairs.ok ? pairs.data.candidates : [];
   const other = pair?.first.accountId === header.accountId ? pair.second : pair?.first;
   return (
@@ -196,7 +196,7 @@ async function Sales({
     listAccountLoans(here(header)),
     readsProjects ? accountProjects(here(header)) : undefined,
   ]);
-  if (!sales.ok) return <FailureMessage failure={firstFailure(sales)} />;
+  if (!sales.ok) return <FailureLater failure={firstFailure(sales)} />;
   return (
     <SalesView
       header={header}
@@ -226,7 +226,7 @@ async function Papers({
     loadCustomerDocuments(here(header)),
     readsProjects ? accountProjects(here(header)) : undefined,
   ]);
-  if (!papers.ok) return <FailureMessage failure={firstFailure(papers)} />;
+  if (!papers.ok) return <FailureLater failure={firstFailure(papers)} />;
   const live = projects?.ok === true ? projects.data.filter(isLive) : [];
   const asks = await Promise.all(
     (mayAsk ? live.slice(0, PROJECTS_ASKED) : []).map(({ entityId, id }) =>
@@ -278,7 +278,7 @@ async function People({
     loadCustomerPeople(here(header)),
     listAccountDuplicates(here(header)),
   ]);
-  if (!people.ok) return <FailureMessage failure={firstFailure(people)} />;
+  if (!people.ok) return <FailureLater failure={firstFailure(people)} />;
   return (
     <PeopleView
       header={header}
@@ -325,7 +325,7 @@ async function History({
       {page.ok ? (
         <HistoryView initial={page.data} input={input} chats={header.readsLeads} />
       ) : (
-        <FailureMessage failure={firstFailure(page)} />
+        <FailureLater failure={firstFailure(page)} />
       )}
     </>
   );

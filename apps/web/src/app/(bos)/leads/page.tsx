@@ -11,7 +11,7 @@ import { leadsHeaderActions } from '../../../components/leads/header-actions';
 import { LeadsList } from '../../../components/leads/leads-list';
 import { CountedLeadsTabs, LeadsTabs } from '../../../components/leads/leads-tabs';
 import { LeadsViewSwitch } from '../../../components/leads/view-switch';
-import { FailureMessage } from '../../../components/screens/failure';
+import { FailureLater } from '../../../components/screens/failure-later';
 import { SavedFilters } from '../../../components/screens/saved-filters';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
@@ -131,7 +131,7 @@ export default async function LeadsPage({
           />
         </>
       ) : (
-        <FailureMessage failure={firstFailure(page)} />
+        <FailureLater failure={firstFailure(page)} />
       )}
     </Page>
   );

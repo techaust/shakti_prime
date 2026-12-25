@@ -31,7 +31,7 @@ import {
 } from '../../screens/lead-form';
 import { leadPageHref } from '../../screens/lead-page';
 import { SignalPlace } from '../calling/signal-place';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureLater, useFieldFailureLater } from '../screens/failure-later';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
@@ -122,7 +122,7 @@ export function NewLeadForm({
   const router = useRouter();
   const known = customer !== undefined;
   const { run, pending, failure } = useCommand(takeEnquiry);
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
+  const { fieldError, formFailure } = useFieldFailureLater(failure, FIELDS);
   const [entityId, setEntityId] = useState(
     companies.length === 1 ? companies[0]?.id : companies.find((c) => c.id === initialEntityId)?.id,
   );
@@ -475,7 +475,7 @@ export function NewLeadForm({
             error={fieldError('consent')}
           />
         )}
-        <FailureMessage failure={formFailure} />
+        <FailureLater failure={formFailure} />
         <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end">
           <Button variant="secondary" asChild>
             <Link href={cancelHref}>{t('cancel')}</Link>

@@ -13,7 +13,7 @@ import { listLeadHolders } from '../../../actions/leads-list';
 import { CustomersList } from '../../../components/customers/customers-list';
 import { CountedCustomersTabs, CustomersTabs } from '../../../components/customers/customers-tabs';
 import { PairsPart } from '../../../components/duplicates/pairs-part';
-import { FailureMessage } from '../../../components/screens/failure';
+import { FailureLater } from '../../../components/screens/failure-later';
 import { SavedFilters } from '../../../components/screens/saved-filters';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
@@ -166,7 +166,7 @@ async function Customers({
           />
         </>
       ) : (
-        <FailureMessage failure={firstFailure(page)} />
+        <FailureLater failure={firstFailure(page)} />
       )}
     </>
   );
@@ -177,6 +177,6 @@ async function Pairs({ companies }: { companies: Record<number, string> | undefi
   return page.ok ? (
     <PairsPart initial={page.data} companies={companies} />
   ) : (
-    <FailureMessage failure={firstFailure(page)} />
+    <FailureLater failure={firstFailure(page)} />
   );
 }

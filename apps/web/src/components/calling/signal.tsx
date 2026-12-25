@@ -1,23 +1,12 @@
 'use client';
 
-import { lazy, Suspense, use, useEffect, useId, useRef } from 'react';
+import { use, useEffect, useId, useRef } from 'react';
+import { FailureLater } from '../screens/failure-later';
 import { answerLost } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
-import { useLoadedAhead } from './loaded-ahead';
 import { SignalContext } from './signal-place';
-import { whenHere } from './when-here';
 
 export { SignalPlace } from './signal-place';
-
-const loadMessage = whenHere(() =>
-  import('../screens/failure').then((m) => ({ default: m.FailureMessage })),
-);
-/**
- * Its code comes beside the page's own, and before it is needed where the signal may go. React's own
- * `lazy`: `next/dynamic` weighs 2 kB on a page that has no other use for it.
- */
-const FailureMessage = lazy(loadMessage);
-const OPENS_LATER = [loadMessage];
 
 /** The answer never came, so nobody knows what became of what was asked. */
 export function neverAnswered(failure: CommandFailure | undefined): boolean {
@@ -36,7 +25,6 @@ export function PartFailure({
   /** Reads the part again. */
   onRetry?: () => void;
 }) {
-  useLoadedAhead(OPENS_LATER);
   const id = useId();
   const signal = use(SignalContext);
   const said = signal !== undefined && neverAnswered(failure);
@@ -50,9 +38,6 @@ export function PartFailure({
     if (!said || waits === undefined) return undefined;
     return waits(id, canRetry ? () => latest.current?.() : undefined);
   }, [said, waits, id, canRetry]);
-  return said || failure === undefined ? null : (
-    <Suspense fallback={null}>
-      <FailureMessage failure={failure} />
-    </Suspense>
-  );
+  // Always here, so that its words come before they are needed.
+  return <FailureLater failure={said ? undefined : failure} />;
 }

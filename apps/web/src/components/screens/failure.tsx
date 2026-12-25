@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
-import { FormError } from '../form';
+import { FormError } from '../form-error';
+import { failedField } from './failed-field';
 import type { CommandFailure } from './use-command';
 
 /**
@@ -51,15 +52,18 @@ function FieldFailureSentence({ sentence }: { sentence: string }) {
   );
 }
 
+/** The same line for a form that loads its words after the page (`failure-later.tsx`). */
+export function FieldFailureLine({ failure }: { failure: CommandFailure }) {
+  const sentence = useFailureSentence(failure);
+  return sentence === undefined ? null : <FieldFailureSentence sentence={sentence} />;
+}
+
 /**
  * Where a form shows a failure: under the field it is about, when the form has that field, or
  * as one alert under the form. `fieldError(name)` is the sentence for the field, if it is the one.
  */
 export function useFieldFailure(failure: CommandFailure | undefined, fields: readonly string[]) {
-  const owner =
-    failure?.field === undefined
-      ? undefined
-      : fields.find((f) => failure.field === f || failure.field?.startsWith(`${f}.`) === true);
+  const owner = failedField(failure, fields);
   const unsaid = owner !== undefined && failure?.sentence === undefined;
   const words = useErrorWords(unsaid ? failure?.error : undefined);
   const sentence =

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { leadFormOptions } from '../../../../actions/crm';
 import { NewLeadForm } from '../../../../components/leads/new-lead-form';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { FailureLater } from '../../../../components/screens/failure-later';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -38,7 +38,7 @@ export default async function WalkInPage() {
       tabs={<></>}
     >
       {!options.ok ? (
-        <FailureMessage failure={firstFailure(options)} />
+        <FailureLater failure={firstFailure(options)} />
       ) : companies.length === 0 ? (
         <EmptyState message={t('noCompany')} />
       ) : (

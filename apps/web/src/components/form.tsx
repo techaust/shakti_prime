@@ -11,11 +11,12 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useErrorWords } from '../i18n/use-error-words';
 
 // The button lives in a module of its own, so the root error screen takes it without the forms'
 // translated parts (WEB-1).
 export { Button } from './form-button';
+// So does a failure's sentence, which every staff page shows without the public pages' boxes.
+export { FormError } from './form-error';
 
 /**
  * Form primitives on the docs/08-design-system.md §6 rules for the public sign-in screens, the error screen and
@@ -127,58 +128,6 @@ export function blockWhilePending(pending: boolean) {
   return (e: SyntheticEvent<HTMLFormElement>) => {
     if (pending) e.preventDefault();
   };
-}
-
-/**
- * A catalogue error under `errors.*`, or nothing. An unexpected failure also shows the reference
- * the person reads to support (docs/08-design-system.md §11). `attempt` remounts the alert, so a screen reader
- * announces the same sentence again after another failed try (AUDIT M50). `sentence` is the
- * failure's own, when the server's page brought it.
- */
-export function FormError({
-  errorKey,
-  attempt = 0,
-  ...alert
-}: {
-  errorKey: string | undefined;
-  sentence?: string | undefined;
-  reference?: string | undefined;
-  id: string;
-  attempt?: number;
-}) {
-  if (errorKey === undefined) return null;
-  return <ErrorAlert key={`${String(attempt)} ${errorKey}`} errorKey={errorKey} {...alert} />;
-}
-
-/**
- * One failure said once: nothing until its sentence is here, then the alert, which keeps the words
- * it was first read out with even when the file of sentences comes later.
- */
-function ErrorAlert({
-  errorKey,
-  sentence,
-  reference,
-  id,
-}: {
-  errorKey: string;
-  sentence?: string | undefined;
-  reference?: string | undefined;
-  id: string;
-}) {
-  const app = useTranslations('app');
-  const words = useErrorWords(sentence === undefined ? errorKey : undefined);
-  const now = sentence ?? words(errorKey, { reference });
-  const [said, setSaid] = useState(now);
-  if (said === undefined && now !== undefined) setSaid(now);
-  if (said === undefined) return null;
-  return (
-    <p id={id} role="alert" className="text-danger text-sm">
-      {said}
-      {reference === undefined ? null : (
-        <span className="block">{app('reference', { reference })}</span>
-      )}
-    </p>
-  );
 }
 
 export function Card({
