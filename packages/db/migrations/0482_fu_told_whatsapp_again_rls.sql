@@ -49,10 +49,41 @@ create or replace function app.visit_time_taken(p_project uuid, p_slots uuid[], 
 $$;
 --> statement-breakpoint
 
+--    app.visit_nobody_told(project, start, until): the people of the project's customer whose last
+--    word of that start, taken by WhatsApp until then, is that nobody comes: by a cancellation that
+--    may have been read, with no booking for the time that was sent after it. Nobody erased since.
+create or replace function app.visit_nobody_told(p_project uuid, p_at timestamptz, p_until timestamptz)
+  returns table (thread_id uuid, phone text, sent_at timestamptz)
+  language sql stable set search_path = '' as $$
+  with word as materialized (
+    select s.milestone, s.thread_id, app.whatsapp_chat_phone(s.thread_id) as phone, m.status,
+           m.send_attempted_at as sent_at,
+           app.whatsapp_answer_unknown(m.status, m.send_attempted_at, m.error_code,
+                                       m.provider_message_id) as doubted
+      from public.whatsapp_milestone_sends s
+      join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
+      join public.whatsapp_threads t on t.id = s.thread_id and t.wa_id is not null
+     where s.milestone in ('visit_booked', 'visit_reminder', 'visit_cancelled')
+       and s.subject_kind = 'project' and s.subject_id in (select app.visit_customer_projects(p_project))
+       and p_at = any (s.visit_times) and m.send_attempted_at <= p_until)
+  select distinct on (c.phone) c.thread_id, c.phone, c.sent_at from word c
+   where c.milestone = 'visit_cancelled'
+     and (c.doubted or c.status in ('queued', 'sent', 'delivered', 'read'))
+     and not exists (select 1 from word b
+                      where b.milestone <> 'visit_cancelled' and b.phone = c.phone
+                        and b.status in ('sent', 'delivered', 'read') and b.sent_at > c.sent_at)
+   order by c.phone, c.sent_at desc
+$$;
+--> statement-breakpoint
+revoke execute on function app.visit_nobody_told(uuid, timestamptz, timestamptz)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
 --    app.visits_told(project, visits): a row for each visit, person and start they may know it by:
 --    the last booking or reminder of theirs that WhatsApp took, and each later one it was handed and
 --    never answered for, since nobody knows whether that was read, or that the office was asked to
---    give them by phone, since nobody knows whether it did. `last_word`: the rows of the person
+--    give them by phone, since nobody knows whether it did: whoever was told of the visit, or that
+--    nobody comes then. A chat whose number was removed is nobody's any more, so it tells of no one. `last_word`: the rows of the person
 --    WhatsApp told last of the visit. Every other line stays.
 create or replace function app.visits_told(p_project uuid, p_visits uuid[])
   returns table (visit_id uuid, told_at timestamptz, thread_id uuid, sent_at timestamptz,
@@ -68,6 +99,7 @@ create or replace function app.visits_told(p_project uuid, p_visits uuid[])
         on s.milestone in ('visit_booked', 'visit_reminder') and s.subject_kind = 'project'
        and s.subject_id = p_project and s.occasion like v.id::text || '@%'
       join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
+      join public.whatsapp_threads c on c.id = s.thread_id and c.wa_id is not null
      where m.send_attempted_at is not null
   ), heard as materialized (
     select * from said w
@@ -78,13 +110,18 @@ create or replace function app.visits_told(p_project uuid, p_visits uuid[])
       from heard h
      union all
     select x.visit_id, x.id, x.told_at, x.thread_id, x.phone, x.created_at, true, true
-      from (select distinct on (n.id, h.visit_id, h.phone) h.visit_id, n.id, h.thread_id, h.phone,
+      from (select distinct on (n.id, v.id, k.phone) v.id as visit_id, n.id, k.thread_id, k.phone,
                    (n.payload_json ->> 'startsAt')::timestamptz as told_at, n.created_at
-              from heard h
-              join public.notifications n
-                on n.type = 'visit_time_not_told' and n.subject_id = p_project
-               and n.payload_json -> 'visitIds' ? h.visit_id::text
-             order by n.id, h.visit_id, h.phone, h.sent_at desc) x
+              from public.notifications n
+              join pg_catalog.unnest(p_visits) v(id) on n.payload_json -> 'visitIds' ? v.id::text
+             cross join lateral (
+               select h.thread_id, h.phone, h.sent_at from heard h where h.visit_id = v.id
+                union all
+               select e.thread_id, e.phone, e.sent_at
+                 from app.visit_nobody_told(p_project, (n.payload_json ->> 'startsAt')::timestamptz,
+                                            n.created_at) e) k
+             where n.type = 'visit_time_not_told' and n.subject_id = p_project
+             order by n.id, v.id, k.phone, k.sent_at desc) x
   ), sure as (
     select distinct on (w.visit_id, w.phone) w.visit_id, w.phone, w.sent_at, w.send_id
       from went w where not w.doubted order by w.visit_id, w.phone, w.sent_at desc, w.send_id desc
@@ -343,47 +380,46 @@ revoke execute on function app.visits_waited_for(uuid, uuid[], timestamptz)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
---    app.visit_untold(project, visit): the start of a confirmed visit still to come, and who last
---    changed it, when somebody of the customer may expect otherwise: they were last told another
+--    app.visit_untold(project, visit, message): the start of a confirmed visit still to come, and who
+--    last changed it, when somebody of the customer may expect otherwise: they were last told another
 --    start of it, or that nobody comes at this one, as far as anybody knows: that word counts once
---    WhatsApp has it, a later booking only once it was sent. No row while no earlier word is untrue.
-create or replace function app.visit_untold(p_project uuid, p_visit uuid)
+--    WhatsApp has it, a later booking only once it was sent. Nobody does to whom a message still goes
+--    that says otherwise, since that one asks by itself should it not arrive; `message` is one that
+--    did not. No row while no earlier word is untrue.
+create or replace function app.visit_untold(p_project uuid, p_visit uuid, p_message uuid default null)
   returns table (starts_at timestamptz, changed_by uuid)
   language sql stable set search_path = '' as $$
   select v.starts_at, v.updated_by
     from public.schedule_slots v
    where v.id = p_visit and v.project_id = p_project and v.state = 'confirmed'
      and v.starts_at > pg_catalog.now()
-     and (exists (select 1 from app.visits_told(p_project, array[p_visit]) t
-                   where t.told_at <> v.starts_at)
-          or exists (
-            select 1 from public.whatsapp_milestone_sends c
-              join public.whatsapp_messages cm on cm.id = c.message_id and cm.entity_id = c.entity_id
-             where c.milestone = 'visit_cancelled' and c.subject_kind = 'project'
-               and c.subject_id in (select app.visit_customer_projects(p_project))
-               and v.starts_at = any (c.visit_times)
-               and cm.send_attempted_at is not null
-               and (cm.status in ('queued', 'sent', 'delivered', 'read')
-                    or app.whatsapp_answer_unknown(cm.status, cm.send_attempted_at, cm.error_code,
-                                                   cm.provider_message_id))
-               and not exists (
-                 select 1 from public.whatsapp_milestone_sends b
-                   join public.whatsapp_messages bm on bm.id = b.message_id and bm.entity_id = b.entity_id
-                  where b.milestone in ('visit_booked', 'visit_reminder') and b.subject_kind = 'project'
-                    and b.subject_id in (select app.visit_customer_projects(p_project))
-                    and v.starts_at = any (b.visit_times)
-                    and app.whatsapp_chat_phone(b.thread_id) = app.whatsapp_chat_phone(c.thread_id)
-                    and bm.status in ('sent', 'delivered', 'read')
-                    and bm.send_attempted_at > cm.send_attempted_at)))
+     and exists (
+       select 1 from (
+         select app.whatsapp_chat_phone(t.thread_id) as phone, true as of_visit
+           from app.visits_told(p_project, array[p_visit]) t where t.told_at <> v.starts_at
+          union all
+         select n.phone, false from app.visit_nobody_told(p_project, v.starts_at, 'infinity') n) w
+        where not exists (
+          select 1 from public.schedule_slots o
+            join public.whatsapp_milestone_sends b
+              on b.milestone = 'visit_booked' and b.subject_kind = 'project'
+             and b.subject_id = o.project_id and b.occasion like o.id::text || '@%'
+             and b.visit_times[1] = o.starts_at
+            join public.whatsapp_messages m on m.id = b.message_id and m.entity_id = b.entity_id
+           where o.project_id in (select app.visit_customer_projects(p_project))
+             and o.state = 'confirmed' and o.starts_at = v.starts_at
+             and (o.id = p_visit or not w.of_visit)
+             and m.status = 'queued' and m.id is distinct from p_message
+             and app.whatsapp_chat_phone(b.thread_id) = w.phone))
 $$;
 --> statement-breakpoint
-revoke execute on function app.visit_untold(uuid, uuid)
+revoke execute on function app.visit_untold(uuid, uuid, uuid)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 --    app.visit_booked_occasion(): for the person of `p_thread` when one is named, since a move goes to
 --    each chat told of the visit; a message refused because the visit had changed told nobody, so a
---    move back is told anew; and not again while one that says the same still waits. Every other line
---    stays.
+--    move back is told anew; not again while one that says the same still waits; nor to a person the
+--    office was asked to give this time by phone. Every other line stays.
 drop function app.visit_booked_occasion(uuid, uuid, timestamptz, text);
 --> statement-breakpoint
 create or replace function app.visit_booked_occasion(p_project uuid, p_slot uuid,
@@ -416,6 +452,15 @@ begin
    where w.waits is not true or pg_catalog.split_part(w.occasion, '#', 1) = v_now
    order by w.waits is true desc, w.at desc, w.id desc limit 1;
   if v_last is not null and pg_catalog.split_part(v_last, '#', 1) = v_now then
+    return null;
+  end if;
+  -- The office was asked to give them this time, and no message of the visit went to them since.
+  if v_last is null and p_thread is not null
+     and p_starts = (select (n.payload_json ->> 'startsAt')::timestamptz
+                       from public.notifications n
+                      where n.type = 'visit_time_not_told' and n.subject_id = p_project
+                        and n.payload_json -> 'visitIds' ? p_slot::text
+                      order by n.created_at desc, n.id desc limit 1) then
     return null;
   end if;
   select count(*) into v_count from public.whatsapp_milestone_sends s
@@ -809,8 +854,8 @@ revoke execute on function app.visit_projects_waiting(smallint, uuid, integer) f
 grant execute on function app.visit_projects_waiting(smallint, uuid, integer) to app_user, app_reader;
 --> statement-breakpoint
 
---    app.visit_booking_untold(company, project, visit): app.visit_untold() for the visit worker, when
---    a booking or a move could not be queued.
+--    app.visit_booking_untold(company, project, visit): app.visit_untold() for the visit worker, once
+--    it told of a booking or a move whom it could.
 create or replace function app.visit_booking_untold(p_entity smallint, p_project uuid, p_visit uuid)
   returns table (starts_at timestamptz, changed_by uuid)
   language plpgsql stable security definer set search_path = '' as $$
@@ -908,7 +953,7 @@ begin
       left join public.principals e on e.id = v.engineer_id
       left join public.crews c on c.id = v.crew_id
       -- Not once the visit is another person's or at another time: that change has its own message.
-      left join lateral app.visit_untold(s.subject_id, v.id) u
+      left join lateral app.visit_untold(s.subject_id, v.id, m.id) u
         on s.milestone = 'visit_booked' and v.starts_at = s.visit_times[1]
        and m.template_params ->> 0 = coalesce(e.display_name, c.name)
      where m.id = p_message and m.direction = 'outbound'
@@ -1182,7 +1227,7 @@ begin
                                 else s.id = p_visit end);
   -- A message for each person told of a visit still ahead that nobody else comes for, the last one
   -- told first; a visit nobody was told of goes with that one, or alone to the customer's latest
-  -- chat. Whoever waits for a visit cancelled before is told with them, once these are gone too.
+  -- chat, and counts with whoever writes there. Whoever waits for a visit cancelled before is told with them, once these are gone too.
   with visit as (
     select t.thread_id, t.sent_at, coalesce(t.told_at, s.starts_at) as at,
            app.visit_time_taken(p_project, v_visits, coalesce(t.told_at, s.starts_at)) as taken
@@ -1192,7 +1237,9 @@ begin
     select coalesce(v.thread_id, (select l.thread_id from visit l
                                    where l.at > pg_catalog.now() and not l.taken
                                      and l.thread_id is not null
-                                   order by l.sent_at desc limit 1)) as chat,
+                                   order by l.sent_at desc limit 1),
+                    (select r.thread_id
+                       from app.whatsapp_customer_chat(p_entity, v_account, null, false) r)) as chat,
            v.sent_at, v.taken, false as lost
       from visit v where v.at > pg_catalog.now()
      union all
@@ -1244,10 +1291,11 @@ $$;
 --    app.notice_visit_cancel_people(), whose rules for who may be told and for an erased customer stay.
 --    A visit has one notice for one reason, whoever caused it and whoever is asked: the project's are
 --    asked one after another, and each notice keeps the visits it is about.
---    `start` null, cancelled visits: `visit_ids`, those nobody was asked to call about yet; no row
---    when there are none. A start, a visit booked or moved to it: no row when the last notice about
---    the visit names that start and no word of another went since. `told_before`: how many notices
---    about the visit there are, so a start it comes back to has one of its own.
+--    `start` null, cancelled visits: `visit_ids`, those nobody was asked to call about yet, and any
+--    other cancelled one of the same hour that the same people wait for; no row when there are none. A start, a visit booked or moved to it: no row when the last notice about
+--    the visit names that start and no word went since of another, or that nobody comes at this one.
+--    `told_before`: how many notices about the visit there are, so a start it comes back to has one of
+--    its own.
 drop function app.notice_visit_cancel_people(smallint, uuid, uuid);
 --> statement-breakpoint
 create or replace function app.notice_visit_call_people(p_entity smallint, p_project uuid, p_who uuid,
@@ -1281,6 +1329,25 @@ begin
   if pg_catalog.cardinality(v_visits) = 0 then
     return;
   end if;
+  if p_starts is null then
+    -- One call for one hour: with them the other cancelled visits of the project that the same people
+    -- wait for at the same time, but none that anybody else waits for, whom nothing would tell then.
+    v_visits := array(
+      with waits as materialized (
+        select w.visit_id,
+               exists (select 1 from app.visits_told(p_project, v_visits) t
+                         join public.schedule_slots v on v.id = t.visit_id
+                        where coalesce(t.told_at, v.starts_at) = w.told_at
+                          and (t.thread_id is null
+                               or app.whatsapp_chat_phone(t.thread_id)
+                                  = app.whatsapp_chat_phone(w.thread_id))) as same
+          from app.visits_waited_for(p_project, '{}'::uuid[], '-infinity') w
+         where w.project_id = p_project)
+      select n.id from pg_catalog.unnest(v_visits) n(id)
+       union
+      select w.visit_id from waits w group by w.visit_id having pg_catalog.bool_and(w.same)
+       order by 1);
+  end if;
   if p_starts is not null then
     select pg_catalog.count(*)::integer into v_before from public.notifications n
      where n.type = 'visit_time_not_told' and n.subject_id = p_project
@@ -1298,7 +1365,10 @@ begin
             and s.visit_times[1] <> p_starts and m.send_attempted_at > v_last.created_at
             and (m.status in ('sent', 'delivered', 'read')
                  or app.whatsapp_answer_unknown(m.status, m.send_attempted_at, m.error_code,
-                                                m.provider_message_id))) then
+                                                m.provider_message_id)))
+       and not exists (
+         select 1 from app.visit_nobody_told(p_project, p_starts, 'infinity') c
+          where c.sent_at > v_last.created_at) then
       return;
     end if;
   end if;

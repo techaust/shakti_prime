@@ -322,14 +322,14 @@ The rest of that one case of `e2e/notifications.spec.ts` was run afterwards (nex
 Seat 4's own seeds could not be run again, since its script is deleted: F1 is shown by the cases above, and by lives of my own on the joined code, still to be made.
 
 #### Where it stands
-16:25 UTC, on this branch's own code, before the join.
-- **Done:** F1 `7f8c2211d`, F2 `995ff53fa`, F3 `da4c93948`, F4 `55f26297c`, F6 `ef3dd839f`, F5 and F8 in the two commits after it. Each was run on 54331 with `visit-left-waiting`, `visit-told-again` and `visit-cancelled` (135 cases, all passed, at `ef3dd839f`).
-- **The seven interim migrations, `0483_fu_told_mend_1` to `0489_fu_told_mend_7`,** hold the changed functions whole, one after another, because the migrator refuses an applied file that was edited. They have no snapshots and stand on no other branch. **They have to be folded before the branch goes anywhere:** put the last text of each function into `0482_fu_told_whatsapp_again_rls.sql` in place of its old one (`app.visit_nobody_told()` before `app.visits_told()`; `app.visit_untold()` takes a third value, so its `revoke` names `(uuid, uuid, uuid)`), delete the seven files and their seven journal lines, and compare every `app` function of a database made with the seven against one made with the folded file, `search_path` and grants with it.
+16:35 UTC, on this branch's own code, before the join.
+- **Done:** F1 `7f8c2211d`, F2 `995ff53fa`, F3 `da4c93948`, F4 `55f26297c`, F6 `ef3dd839f`, F5 `a72cf5197`, F8 `4c7b48d97`. Run on 54331 with `visit-left-waiting`, `visit-told-again` and `visit-cancelled` (135 cases, all passed, at `ef3dd839f`; the first file with its last case, 28, at `a72cf5197`).
+- **The seven interim migrations are folded** into `0482_fu_told_whatsapp_again_rls.sql` and gone. Compared by running the folded text over what the seven had left, rolled back: all 764 functions of the schema `app` have the same text, `search_path` and grants. The grants of a database made from nothing are still to be compared, once there is one.
 - **Open:** the join as the lead writes it above, one merge of `origin/join/two` at `082b53011` or later (`fix/fu-erase-assistants` is in it now); what follows it: the lives, the whole suites, unit tests, typecheck, lint, build, journeys, the table of notices and the table of functions.
-- **Not run on the mends:** the db and domain suites, `whatsapp-out-of-use`, the whole web suite, unit tests but the new one, typecheck, lint of `packages/domain`, build, journeys; `pnpm db:docs` was not run again and `docs/05-database.md` does not yet name the new function.
-- **Not on GitHub:** nothing of the code. The database of 54331 holds the seven migrations and test rows, and is not true any more after the join.
+- **Not run on the mends:** the db and domain suites, `whatsapp-out-of-use`, the whole web suite, unit tests but the new one, typecheck, lint, build, journeys.
+- **Not on GitHub:** nothing of the code. The database of 54331 was made with the seven files, so the migrator refuses this branch on it: a fresh one is needed after the join.
 - **Failed last:** nothing.
-- **Next step:** fold the seven migrations, compare, then merge `origin/join/two`.
+- **Next step:** merge `origin/join/two`.
 
 ## Review
 
