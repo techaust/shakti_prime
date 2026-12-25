@@ -86,6 +86,17 @@ export function carriedOver<T extends { kind: string; value: unknown }>(draft: T
   return { ...draft, kind: claimKind(claim.id), value };
 }
 
+/**
+ * The record a draft holds of work the person had handed over, and not only begun: a check-in the
+ * phone still finds the place of, and a claim the office refused, opened again.
+ */
+export function handedOverBefore({ kind, value }: { kind: string; value: unknown }) {
+  const [form] = kind.split(':');
+  if (form === 'check-in') return (value as CheckInDraft).id;
+  const { claim, refused } = form === 'claim' ? (value as ClaimWork) : {};
+  return refused === undefined ? undefined : claim?.id;
+}
+
 /** The survey's fields answered by a choice, with their values. */
 export const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
   pumpType: ['submersible', 'surface'],

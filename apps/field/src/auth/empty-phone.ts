@@ -1,10 +1,11 @@
 import { Q, type Database } from '@nozbe/watermelondb';
-import { forgetAllDrafts } from '../capture/drafts';
+import { forgetAllDrafts, handedOverInDrafts } from '../capture/drafts';
 import { forgetLook } from '../look-store';
 import { reportNotEmptied } from '../observability/sentry';
 import { takePendingAlert } from '../push/alert-taps';
 import { clearShownAlerts, dropAlertToken } from '../push/alerts';
 import type { StoreInside } from '../sync/native-database';
+import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { endWorkUnderWay } from '../sync/store-emptied';
 import { forgetAppUploader } from '../uploads/app-uploader';
@@ -29,8 +30,9 @@ export interface Unsent {
 
 export interface PhoneStores {
   /**
-   * Everyone's: every change the office has not taken, those to check too, and every photo. What
-   * is under way ends here: nothing is kept after the count that would go without being in it.
+   * Everyone's: every change the office has not taken, those to check too, one that was handed over
+   * and stands in a draft, and every photo; a form only begun is not counted. What is under way
+   * ends here: nothing is kept after the count that would go without being in it.
    */
   unsent(): Promise<Unsent>;
   /** Removes everything outside the secure store; whether it then found nothing. */
@@ -49,17 +51,20 @@ async function unsentIn(database: Database): Promise<Unsent> {
   endWorkUnderWay(database);
   // After every write that had begun, which still lands, and is counted.
   return database.read(async () => {
+    const waiting = database
+      .get<OutboxModel>(SYNC_TABLES.outbox)
+      .query(Q.where('status', Q.notEq('sent')));
+    const inDrafts = await handedOverInDrafts(database);
+    // The app can be closed between a draft and the command that takes its place: they are one.
+    if (inDrafts.size > 0) for (const row of await waiting.fetch()) inDrafts.delete(row.recordId);
     const [changes, photos] = await Promise.all([
-      database
-        .get(SYNC_TABLES.outbox)
-        .query(Q.where('status', Q.notEq('sent')))
-        .fetchCount(),
+      waiting.fetchCount(),
       database
         .get(SYNC_TABLES.photos)
         .query(Q.where('file_id', null), Q.where('last_reason', Q.notEq(PHOTO_MISSING)))
         .fetchCount(),
     ]);
-    return { changes, photos };
+    return { changes: changes + inDrafts.size, photos };
   });
 }
 

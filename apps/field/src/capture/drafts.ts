@@ -4,9 +4,16 @@ import { AppState } from 'react-native';
 import type { SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
-import { carriedOver, leftUnsaved } from './draft-kinds';
+import { carriedOver, handedOverBefore, leftUnsaved } from './draft-kinds';
 import { writesUntilEmptied } from '../sync/store-emptied';
-import { draftsKey, dropLeftDrafts, idsIn, idsInWork, noteDraftsOf } from './draft-people';
+import {
+  draftsKey,
+  dropLeftDrafts,
+  everyDraft,
+  idsIn,
+  idsInWork,
+  noteDraftsOf,
+} from './draft-people';
 
 /**
  * What the person has typed and not saved yet, kept on the phone under the job it was typed for
@@ -284,6 +291,13 @@ export async function idsStillNamed(database: Database): Promise<Set<string>> {
     for (const id of drafts.ids()) ids.add(id);
   }
   return ids;
+}
+
+/** The records of work handed over that a draft holds (`handedOverBefore`), those in memory too. */
+export async function handedOverInDrafts(database: Database): Promise<Set<string>> {
+  const inMemory = [...(open.get(database)?.values() ?? [])].flatMap((drafts) => drafts.list());
+  const drafts = [...inMemory, ...(await everyDraft(database))];
+  return new Set(drafts.flatMap((draft) => handedOverBefore(draft) ?? []));
 }
 
 /** What the person has typed and not saved, whatever screen is open. */

@@ -848,35 +848,38 @@ describe('work under way as the phone empties itself', () => {
   it.each([
     ['opened again', openRefusedClaim],
     ['given up', giveUpRefused],
-  ])('counts a refused claim being %s as it empties itself, and leaves none of it', async (_, act) => {
-    const phone = await working();
-    const { row, database, engine, empty } = phone;
-    const claimId = await refusedClaimOn(phone);
-    const { until, go } = held();
-    const counting = held();
-    const store = countingOf(database);
-    const count = store.count.bind(store);
-    const slow = jest
-      .spyOn(store, 'count')
-      .mockImplementation((query: unknown, answer: Counted) => {
-        count(query, (rows) => {
-          counting.go();
-          void until.then(() => {
-            answer(rows);
+  ])(
+    'counts a refused claim being %s as it empties itself, and leaves none of it',
+    async (_, act) => {
+      const phone = await working();
+      const { row, database, engine, empty } = phone;
+      const claimId = await refusedClaimOn(phone);
+      const { until, go } = held();
+      const counting = held();
+      const store = countingOf(database);
+      const count = store.count.bind(store);
+      const slow = jest
+        .spyOn(store, 'count')
+        .mockImplementation((query: unknown, answer: Counted) => {
+          count(query, (rows) => {
+            counting.go();
+            void until.then(() => {
+              answer(rows);
+            });
           });
         });
-      });
-    const emptying = empty();
-    await counting.until;
-    const refused = expect(act(engine, claimId)).rejects.toThrow(StoreEmptiedError);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    go();
-    await refused;
-    await emptying;
-    slow.mockRestore();
-    expect(row.emptied).toMatchObject([{ changes: 1, photos: 1 }]);
-    await nothing(database);
-  });
+      const emptying = empty();
+      await counting.until;
+      const refused = expect(act(engine, claimId)).rejects.toThrow(StoreEmptiedError);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      go();
+      await refused;
+      await emptying;
+      slow.mockRestore();
+      expect(row.emptied).toMatchObject([{ changes: 1, photos: 1 }]);
+      await nothing(database);
+    },
+  );
 
   it('keeps no photo whose file was being copied, nor its file', async () => {
     const { database, engine, empty } = await working();

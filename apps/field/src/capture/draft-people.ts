@@ -53,6 +53,18 @@ export async function idsInWork(database: Database): Promise<Set<string>> {
   return ids;
 }
 
+/** Every draft on the phone as it is written down, whoever's. */
+export async function everyDraft(
+  database: Database,
+): Promise<readonly { kind: string; value: unknown }[]> {
+  const all = await Promise.all(
+    Object.keys(await peopleOf(database)).map((owner) =>
+      database.localStorage.get<Record<string, { kind: string; value: unknown }>>(draftsKey(owner)),
+    ),
+  );
+  return all.flatMap((drafts) => Object.values(drafts ?? {}));
+}
+
 export interface LeftDrafts {
   database: Database;
   now: () => number;
