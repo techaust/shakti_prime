@@ -671,7 +671,7 @@ Then lint, types, the unit tests, the suites and the journeys of the area, and `
 
 ### 25-12-2026, seat 16 (lane 1082): the last points, ready for `main`
 
-**N1 to N7 are in, as the lead's list has them.** Each has a test that failed first. `origin/main` was still `23547e136` at the end, so nothing more was taken in; no migration changed.
+**N1 to N7 are in, as the lead's list has them.** Each has a test that failed first. `main` moved at 02:18 UTC to `7044118d4` (#493, the new Home) and is taken in by a merge commit: one conflict, in `en.json`, where the new Home drops its old words; compared key by key, every change of both sides is there. It has no migration and no line of `js-budget.json`; ours stay 0477 to 0480.
 
 **For the lead, first**
 - **What stays open is with other slices:** the rest of H2 and of M1 (`fix/fu-read-then-done`, `fix/fu-person-leaves`), as you ruled. The other open points stand in the entry of lane 1051.
@@ -704,6 +704,8 @@ Then lint, types, the unit tests, the suites and the journeys of the area, and `
 - **Journeys, pictures ignored, on 54332:** 22 files on three projects, 720 passed, 46 skipped, 1 failed: `channels.spec.ts` counted "Not checked yet" over the whole region, and a suite (`visit-cancelled.test.ts`) had left RCREF a WhatsApp number in this shared database. It reads its own number's row now, and passed when run again.
 - **One suite's input was mended:** `actions.test.ts` sent a bank account without what its form showed (`seen`), which now comes back as a second wrong field. It sends it, as the form does, and has a case with two wrong boxes.
 - **Not run:** the db suite, the rest of the domain's and the other journeys, which GitHub runs. No picture was made.
+
+**With `main` at `7044118d4` in,** run again and passed: typecheck 12 of 12, whole lint, `format:check`, `copy-lint`, build, `js-budget` (142 pages, `/admin/teams` 209.1 of 210 kB); unit web 3,810 (1 skipped), domain 4,568, contracts 395; on Postgres the new Home's reads, `reader-parity` and `several-company-reads` (113) and web's `home-day` and `actions` (75). **Not run with it: any journey,** so that GitHub's run is the first of the journeys with the new Home; the journeys above ran before the merge.
 
 ## Review
 
