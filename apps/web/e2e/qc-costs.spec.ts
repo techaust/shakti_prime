@@ -298,7 +298,9 @@ test.describe('as the Executive, Settings › Checklists', () => {
     await page.getByLabel('Lowest number for item 1').fill('90');
     await page.getByLabel('Highest number for item 1').fill('10');
     await page.getByRole('button', { name: 'Use this checklist' }).click();
-    await expect(page.getByText('Enter numbers, the lowest not above the highest.')).toBeVisible();
+    await expect(
+      page.getByText('Enter numbers such as 5 or 5.5, the lowest not above the highest.'),
+    ).toBeVisible();
     await expect(page.getByLabel('Lowest number for item 1')).toBeFocused();
     await expectNoAxeViolations(page);
     await snap(page, 'checklists-edit');
