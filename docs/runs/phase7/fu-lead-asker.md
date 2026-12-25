@@ -932,6 +932,8 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 | R3 | **Medium** (run) | `app.unmerge_customers()`, and the `lead_created` entry | **A lead made while two were joined still hands over the other's words.** Ruling 4 mends the enquiry added to Asha's lead. The one Bhanu made himself stays with her after the undoing and names nobody, and nothing on it says it was his: her copy held "Bhanu second", and his erasure did not ask about it. That it stays was agreed; that it is in her copy was not said | The `lead_created` entry of a known customer carries `contactId`, as `enquiry_repeated` does; `asked` reads that kind already |
 | R4 | Low (run) | `app.erase_privacy_subject()`, what is kept on a customer erased whole | A father alone on his customer is erased and his son's enquiry kept: the lead stays open in the list and in Calling with no customer name, nobody named and no number, so a caller gets a line with nobody to call | Archive the lead that is kept there, or say it in the question |
 
+**R1 reopens finding 2 of the first review (the son's words and bill given to his father), and no other. The test that should have caught it is `set-lead-person.test.ts`, "answers an enquiry nobody could name, which is then no longer told as another's":** it names a new person of the very name given, never the person the lead has already nor another, and reads the call bar but not the copy. The copies of `asked-by-another.test.ts` are never read after "Who asked?".
+
 #### My findings of lane 979, by the way each was found
 | # | Now | Seen by the rows |
 |---|---|---|
