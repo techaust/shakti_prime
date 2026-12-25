@@ -100,7 +100,7 @@ describe('the erasure asked for and the clean-up', () => {
       expect(sqlUse(bodyOf(name)).calls.filter((c) => c === ONE_PLACE)).toHaveLength(1);
       const found = emptiedBy(name, bodies);
       for (const table of ONE_PLACE_TABLES) {
-        const by = [...found].filter(([what]) => what.startsWith(`${table}`));
+        const by = [...found].filter(([what]) => what.startsWith(table));
         expect(by.length).toBeGreaterThan(1);
         expect([...new Set(by.flatMap(([, functions]) => functions))]).toEqual([ONE_PLACE]);
       }

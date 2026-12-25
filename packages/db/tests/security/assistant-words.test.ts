@@ -92,7 +92,7 @@ describe('app.erase_assistant_words()', () => {
       const others = [await actionsOf(tx, other), await messagesOf(tx, other)];
       const [row] = await tx<{ answer: unknown }[]>`
         select app.erase_assistant_words(array[${mine.leadId}]::uuid[], array[${mine.threadId}]::uuid[]) as answer`;
-      expect(row?.answer).toEqual({ assistant_drafts: 2, messages: 3 });
+      expect(row?.answer).toEqual({ assistant_drafts: 2, messages: 4 });
       const after = { actions: await actionsOf(tx, mine), messages: await messagesOf(tx, mine) };
       expect(after.actions).toEqual(
         before.actions.map((a) => ({

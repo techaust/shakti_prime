@@ -130,7 +130,7 @@ begin
     return new;
   end if;
   if old.media_summary is not null and new.media_summary is distinct from old.media_summary
-     and not (new.media_summary = old.media_summary - 'name'
+     and not (new.media_summary is not distinct from old.media_summary - 'name'
               and app.in_lead_anonymise_scope(old.thread_id::text)) then
     raise exception 'a media summary stays as it was written' using errcode = 'check_violation';
   end if;

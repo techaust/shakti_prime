@@ -125,9 +125,9 @@ async function suggestion(s: {
     s.state === 'shadowed' ? 'shadow' : s.state === 'executed' ? 'automatic' : 'needs_approval';
   await asMigrator((m) =>
     m.begin(async (tx) => {
-      const input = tx.json(s.input as Parameters<typeof tx.json>[0]);
+      const input = tx.json(s.input);
       const changed =
-        s.state === 'edited' ? tx.json((s.decided ?? {}) as Parameters<typeof tx.json>[0]) : null;
+        s.state === 'edited' ? tx.json((s.decided ?? {})) : null;
       await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
         values (${made.run}, 1, ${s.agent}, ${by}, 'assistants suite', ${s.type}, 'proposed', ${made.run})`;
       await tx`insert into agent_run_traces (id, entity_id, run_id, agent, subject_type, subject_id, thread_id, calls_json)
@@ -154,14 +154,14 @@ async function suggestion(s: {
         await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command, aggregate_type,
                                          aggregate_id, outcome, input_json)
           values (${newId()}, 1, ${by}, 'agent', 'agents.run.record', ${type}, ${id}, 'ok',
-                  ${tx.json({ entityId: 1, agent: s.agent, proposal: { input: s.input } } as Parameters<typeof tx.json>[0])})`;
+                  ${tx.json({ entityId: 1, agent: s.agent, proposal: { input: s.input } })})`;
       }
       if (s.state === 'edited') {
         for (const [type, id] of rows.slice(1)) {
           await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command, aggregate_type,
                                            aggregate_id, outcome, input_json)
             values (${newId()}, 1, ${exec.id}, 'user', 'agents.inbox.edit', ${type}, ${id}, 'ok',
-                    ${tx.json({ entityId: 1, itemId: made.item, changes: { body: s.decided?.body ?? '' } } as Parameters<typeof tx.json>[0])})`;
+                    ${tx.json({ entityId: 1, itemId: made.item, changes: { body: s.decided?.body ?? '' } })})`;
         }
       }
     }),
@@ -698,7 +698,7 @@ describe('the person’s copy', () => {
     const records = await asPrincipal(workers, ({ tx }) =>
       privacyExportRecords({ tx }, 1, requestId, fileId),
     );
-    const sent = (records?.messages ?? []) as Record<string, unknown>[];
+    const sent = (records?.messages ?? []);
     expect(sent.find((m) => m.kind === 'template')).toMatchObject({
       direction: 'outbound',
       text: null,

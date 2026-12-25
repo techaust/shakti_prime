@@ -1043,6 +1043,12 @@ describe('what goes with them, as in an erasure', () => {
     await erase({ kind: 'lead', id: asks.lead });
     await age(idle.account);
     expect(await clean(idle.lead)).toEqual([idle.lead]);
+    // An erasure leaves the last digits of the one deleted before to the next sweep, which the
+    // clean-up takes itself: only the files' job may change what the checks found.
+    await swept(...askedFiles.slice(0, 1));
+    expect(await checksOf(...askedFiles.slice(0, 1))).toEqual(
+      await checksOf(...idleFiles.slice(0, 1)),
+    );
     const after = await left(idle, idleFiles);
     expect(after).toEqual(await left(asks, askedFiles));
     expect(after).toEqual([

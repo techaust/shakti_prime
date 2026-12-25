@@ -11,7 +11,7 @@ import { AGENT_ACTION_TYPES } from '../ai/action-types';
 // What an assistant's suggestion says about a person in words, and goes with their records: every
 // key of every kind of action has its place, so a new one cannot be forgotten by an erasure.
 
-type JsonSchema = {
+interface JsonSchema {
   properties?: Record<string, JsonSchema>;
   items?: JsonSchema;
   anyOf?: JsonSchema[];
@@ -21,7 +21,7 @@ type JsonSchema = {
   format?: string;
   enum?: unknown[];
   const?: unknown;
-};
+}
 
 const jsonOf = (input: z.ZodType) =>
   z.toJSONSchema(input, { unrepresentable: 'any', io: 'input' }) as JsonSchema;
