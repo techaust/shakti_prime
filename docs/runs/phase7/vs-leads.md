@@ -548,7 +548,7 @@ In a first whole run two cases of `workspaces.test.tsx` failed while another lan
 
 ### Room on Calling, 25-12-2026, seat 19 (lane 1089)
 
-In work: the parts are built and pushed, and their checks wait in the shared VM's queue. Before the change, on `36d8685c6`: Calling 198,911 bytes, Converting 201,318, a customer's page 192,537.
+In work: the three pages have their room (Calling 197,720 bytes, Converting 199,606, a customer's page 191,509; before, on `36d8685c6`: 198,911, 201,318, 192,537). The journeys and the whole-repository checks wait in the shared VM's queue.
 
 ## Review
 
