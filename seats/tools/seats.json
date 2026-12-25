@@ -360,15 +360,6 @@
  ],
  "19": [
   {
-   "lane": 1207,
-   "role": "fix",
-   "branch": "fix/fu-web-types",
-   "run_file": "docs/runs/phase7/fu-web-types.md",
-   "done_when": "report: fu-web-types the weight",
-   "note": "Two passes of the types first, as a commit of its own, then the seven pages' weight: the lead's last words at the end of the report.",
-   "wait_for": "none"
-  },
-  {
    "lane": 1203,
    "role": "fix",
    "branch": "fix/fu-sign-in-closes",
