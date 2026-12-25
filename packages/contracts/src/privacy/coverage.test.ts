@@ -105,6 +105,7 @@ describe('PRIVACY_COVERAGE', () => {
     expect([...PRIVACY_KEPT_REASONS].filter((r) => !reasons.has(r))).toEqual([
       'other_people',
       'may_be_others',
+      'others_asked',
     ]);
   });
 

@@ -400,7 +400,7 @@ describe('an enquiry of somebody who stays, on which another asked', () => {
     });
   });
 
-  it('takes an answer the staff wrote down since from the audit trail with it', async () => {
+  it('takes what the staff wrote down since from the audit trail with it', async () => {
     const f = await fatherAndSon();
     const [first, last] = [f.sons.qualification.discomConsumerNo, `9${testTag(9)}`];
     await run(exec, setLeadQualification, {
@@ -408,11 +408,13 @@ describe('an enquiry of somebody who stays, on which another asked', () => {
       opportunityId: f.lead,
       facts: { discomConsumerNo: last },
     });
+    const call = await noted(f.account, f.lead, 'The son wants it before the rains');
     expect(await placesOf([last])).toContain('audit_logs.after_json');
+    expect(await placesOf([call])).toContain('audit_logs.input_json');
     // The son, by his father's number, on a customer of his own.
     const son = (await known([{ name: f.son, phone: f.phone }])).people[0];
     await erase(contact(son), 'erase');
-    expect(await placesOf([first, last, f.sons.message, f.son])).toEqual([]);
+    expect(await placesOf([first, last, call, f.sons.message, f.son])).toEqual([]);
     expect(await leadState(f.lead)).toEqual({ erased: false, person: f.person });
     expect(await placesOf([f.own])).toContain('activities.body');
   });
@@ -545,8 +547,9 @@ describe('a lead made while two customers were joined', () => {
       { name: nameOf('Bhanu'), phone: number() },
     ];
     const [a, b] = [await known([asha]), await known([bhanu])];
-    const merged = await join(a.account, b.account);
+    // Hers from before the two were joined, and made nobody's by the undoing.
     const lead = (await forKnown(a.account)).id;
+    const merged = await join(a.account, b.account);
     await whoAsked(lead, theOne(b.people[0]));
     const his = await noted(a.account, lead, 'He wants two panels more');
     await undo(merged.id);
