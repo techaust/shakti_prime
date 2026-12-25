@@ -465,12 +465,18 @@ describe('a claim changed on the phone while the page was open', () => {
   });
 
   it('shows what stands beside what was read, keeps what was typed, and goes on a second press', async () => {
+    const seen: string[] = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      seen.push(this.textContent);
+    });
     await typed();
     await save();
     await update.answer(0, refused(now));
     await settled();
     const told = notice();
     expect(document.activeElement).toBe(told);
+    // It can be longer than a phone's screen, so it is shown from its first line.
+    expect(seen).toEqual([C.heading]);
     expect(told?.textContent).toContain('Last changed 22-12-2026 16:50 by you.');
     const [was, stands] = [...(told?.querySelectorAll('dd') ?? [])].map((d) => d.textContent);
     // Each spend that differs, whole; another photo is said, since it looks the same.

@@ -333,6 +333,9 @@ describe('one check-in or correction', () => {
     expect(page).toContain('No place is set for this job, so there is no distance to show.');
     expect(page).toContain(', at a job. No place is set for this job.');
     expect(page).not.toContain(', at the site');
+    // Nothing was measured, so nothing is named as what it was measured from.
+    expect(page).not.toContain('Measured from');
+    expect(page).not.toContain('The site of a visit');
   });
 
   it('puts the day now beside the day as it would be', async () => {

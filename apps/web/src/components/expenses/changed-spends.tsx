@@ -6,7 +6,8 @@ import { typedTotal, type OfficeLines } from './claim-lines';
 
 /**
  * A claim's spends as the notice says them beside another version of the claim: each one that is
- * not the same in both, whole, then how many are, and the sum of them all.
+ * not the same in both, whole, then how many are, and the sum of them all. They are sentences, so
+ * they begin where their heading does, not at the far side as the notice's short values stand.
  */
 export function ChangedSpends({
   lines,
@@ -31,7 +32,7 @@ export function ChangedSpends({
   const others = lines.filter((line) => !same.has(line.id));
   const unchanged = lines.length - others.length;
   return (
-    <span className="flex flex-col gap-1">
+    <span className="flex flex-col gap-1 text-start">
       {others.map((line) => (
         <span key={line.id}>
           {words('spend', {
