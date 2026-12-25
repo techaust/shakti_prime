@@ -162,7 +162,7 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 | The whole statement, an Executive's full name | 67, and 24 to plan | |
 
 ## The leads and customers lists by view
-The lists of the visual build (`docs/runs/phase7/vs-customers.md`, R8 to R10) on 24-12-2026, in process as `app_user` under the policies, on a cloud VM (4 processors, Postgres 17 beside it, another builder's work on the same machine). `pnpm --filter @shakti/domain exec tsx tests/spike/customers-area-explain.ts` fills 50,000 made-up customers in four companies with one lead each (40 % open, 10 % to follow up later, one open lead in 80 with nobody), 15,000 calls that are set of which a tenth are late, 70,000 calls made, 10,000 orders, 2,000 projects and 2,000 open pairs, and adds the plans with `--plans`. While it runs, Farmer Pumps has a limit of 30 minutes for the first call, so that part of Needs attention is measured. Each figure is the middle and the longest of 20 runs in ms, for the whole read with its rows, not the statement alone.
+The lists of the visual build (`docs/runs/phase7/vs-customers.md`, R8 to R10) on 24-12-2026, and the board and the customers' rows again on 25-12-2026, in process as `app_user` under the policies, on a cloud VM (4 processors, Postgres 17 beside it, another builder's work on the same machine). `pnpm --filter @shakti/domain exec tsx tests/spike/customers-area-explain.ts` fills 50,000 made-up customers in four companies with one lead each (40 % open, 10 % to follow up later, one open lead in 80 with nobody), 15,000 calls that are set of which a tenth are late, 70,000 calls made, 10,000 orders, 2,000 projects and 2,000 open pairs, and adds the plans with `--plans`. While it runs, Farmer Pumps has a limit of 30 minutes for the first call, so that part of Needs attention is measured. Each figure is the middle and the longest of 20 runs in ms, for the whole read with its rows, not the statement alone.
 
 | Read | Executive, 4 companies | General Manager, 1 company | Team lead, 1 company | Team lead, 2 companies | Tele-caller |
 |---|---|---|---|---|---|
@@ -173,17 +173,18 @@ The lists of the visual build (`docs/runs/phase7/vs-customers.md`, R8 to R10) on
 | Leads, Closed | 26 / 32 | 26 / 30 | 27 / 30 | 29 / 34 | 29 / 34 |
 | Leads, the dearest view with a village searched | 64 / 68 | 57 / 61 | 54 / 60 | 56 / 62 | 25 / 26 |
 | The counts of the leads' views | 50 / 75 | 26 / 29 | 20 / 23 | 22 / 26 | 8 / 12 |
-| The board of Farmer Pumps, 400 cards | 121 / 149 | 90 / 95 | 90 / 93 | 106 / 142 | 6 / 7 (no card) |
+| The board of Farmer Pumps, 400 cards | 126 / 138 | 115 / 124 | 116 / 139 | 136 / 160 | 5 / 6 (no card) |
 | The counts of the board's kinds of work | 12 / 14 | 7 / 9 | 7 / 8 | 6 / 8 | 4 / 6 |
-| Customers with open work, 50 rows | 207 / 213 | 115 / 128 | 103 / 108 | 105 / 118 | 104 / 115 |
+| Customers with open work, 50 rows | 83 / 95 | 76 / 81 | 79 / 96 | 87 / 96 | 92 / 101 |
 | The same with a village searched | 107 / 112 | 93 / 98 | 92 / 94 | 92 / 102 | 27 / 34 |
-| Customers, All | 103 / 112 | 85 / 95 | 96 / 102 | 104 / 121 | 90 / 96 |
-| Customers, Dealers | 80 / 86 | 73 / 99 | 75 / 78 | 89 / 95 | 10 / 13 (none) |
-| The counts of the customers' views | 247 / 252 | 100 / 103 | 83 / 86 | 111 / 119 | 37 / 40 |
+| Customers, All | 73 / 83 | 58 / 66 | 71 / 79 | 86 / 96 | 71 / 78 |
+| Customers, Dealers | 57 / 61 | 47 / 53 | 52 / 58 | 68 / 77 | 7 / 9 (none) |
+| The counts of the customers' views | 71 / 85 | 44 / 49 | 61 / 68 | 91 / 96 | 39 / 46 |
 
 - **Needs attention** starts from the open calls that are due (`tasks_open_calls_due_idx`), then the leads with nobody (`opportunities_entity_owner_idx`) and the first calls past their limit (`opportunities_open_created_idx` with `opportunities_pipeline_stage_idx`); its statement takes 39 ms for an Executive. The other views walk an index in their order and stop at the page, under 2 ms.
-- **With open work** reads what is open (leads, orders, projects) and never starts from the customers, since what waits longest first is known only once each customer's most pressing thing is: 160 ms of statement for an Executive over 25,400 open leads. A search narrows it to the customers found before that (423 ms before it did).
-- **The counts of the customers' views are the dearest read of the area** for an Executive: 61 ms for those with open work, which needs no call looked up, 151 ms to count 50,000 customers under their policy, and 60 ms for the pairs. They grow with the customers, so the screen shows the list first and its counts as they come.
+- **With open work** starts from the front of what is open (`workFrontSql()`): of each kind the 120 things that wait longest, each through an index in its own order (`opportunities_open_created_idx`, `opportunities_live_updated_idx`, `tasks_open_calls_due_idx`, `sales_orders_open_waiting_idx`), then what presses most with the customers those name. Where that gives no page (one customer with very many things, or many things since the same moment) it takes 960 of each kind, and then everything, which was 160 ms of statement for an Executive over 25,400 open leads. A search or a filter that 2,000 customers or fewer meet starts from those customers. `customers-with-work-front.test.ts` holds it to the plain read of everything, row for row and page for page, over data drawn at random.
+- **The counts of the customers' views** stop at 1,000 and say "1,000+", as the closed leads do, so they no longer grow with the customers; the pairs are counted all.
+- **More rows** (200,000 leads, one customer in five with a second company; the middle and the longest of 12 runs, in ms): with open work 92 / 98 for an Executive, 82 / 90 for a team lead, 107 / 116 for a tele-caller; the counts 199 / 221, 42 / 45 and 79 / 89; the board 143 / 168, 118 / 126 and 89 / 97.
 
 ## Not covered
 - The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.
