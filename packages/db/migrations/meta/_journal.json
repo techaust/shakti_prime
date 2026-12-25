@@ -3354,6 +3354,13 @@
       "when": 1798133708996,
       "tag": "0478_fu_person_leaves_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1798156698088,
+      "tag": "0479_fu_person_leaves_check",
+      "breakpoints": true
     }
   ]
 }
