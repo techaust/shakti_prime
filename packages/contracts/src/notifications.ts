@@ -209,6 +209,7 @@ export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> 
   visit_cancel_not_told: [holds('projects.schedule.write'), PROJECT_WORK],
   qc_rejected: [PROJECT_WORK],
   material_dispatched: [PROJECT_WORK],
+  erasure_ready: [holds('privacy.write')],
 };
 
 /** A person's role and grants in one company. */

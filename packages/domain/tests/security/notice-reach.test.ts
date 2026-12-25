@@ -292,6 +292,7 @@ describe('the kinds of notice a role is shown, against who is told', () => {
       'procurement.po.write': ['po_mail_not_sent'],
       'inventory.dispatch.write': ['eway_bill_lapsing', 'eway_bill_lapsed'],
       'projects.schedule.write': ['visit_cancel_not_told'],
+      'privacy.write': ['erasure_ready'],
       'projects.write': [
         'project_step_late',
         'visit_assigned',
