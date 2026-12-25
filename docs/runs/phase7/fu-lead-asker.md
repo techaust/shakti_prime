@@ -955,6 +955,10 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 - The other functions of `main` it redefines stand on `main`'s latest too: `ensure_account_entity()` 0016, `unmerge_customers()` 0451, `ingest_lead_write()` 0457, and `whatsapp_customer_chat()`, `whatsapp_queue_milestone()` and `visit_cancel_check()` 0473. The two checks of 0481 lose no value of `main`'s and add one each (`person_set`, `person_changed`).
 - **The numbers do not clash today:** `main` ends at 0478 and this slice's are 0479 to 0482. They will once `feat/vs-leads` is on `main`: it has a 0477 of its own that has to move past 0478.
 - **A merge today** has one conflict, `tools/copy-lint/copy-lint.config.json`: both sides' button words stay.
+- **What a merge has to keep, whatever moves:** this slice's four after the erasure's two and after any later migration that writes one of these functions or checks; the old `whatsapp_customer_chat()` of four arguments dropped with its revoke said again for five; `app.ingest_lead_write()` dropped and granted anew, since it answers one column more; and no second `privacy_shared_records()`.
+
+#### Would the tests notice each mend taken out
+Nineteen faults for the database's functions and three for the code are written, each planted alone and put back. They wait for the machine's lock, which the other lane has held since 07:49. Without any fault the files they use are green (`whatsapp-quotes`, `lead-person-told`, `queries/lead-person`: 61; `phase4-sweep`: 71). R1 is one that no test notices, as said above.
 
 25-12-2026, Opus 5.6 at high. The code judged is the fix round's at `08c7e3ed7`. Under way. The four migrations ran on the empty database, and the build is made.
 
