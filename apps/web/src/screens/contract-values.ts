@@ -383,3 +383,6 @@ export {
   PURCHASE_ORDER_REPORT_VIEWS,
   INVENTORY_EXPORT_ROWS_MAX,
 } from './contract-values-by-area/stock-reports';
+
+// Home's day.
+export { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values-by-area/home';
