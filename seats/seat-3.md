@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 07:56 UTC
+updated: 25-12-2026 09:06 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1128
@@ -10,6 +10,14 @@ run_file: docs/runs/phase7/vs-settings-systems.md
 wait_for: none
 done_when: report: vs-settings-systems ready
 note: New to you: seats 18 and 19 built it, seat 16 checked it twice. Read its check of 25-12-2026 whole, then the lead's ruling at the end of the report: A to K, then take in origin/join/two.
+
+lane: 1152
+role: review
+branch: fix/fu-early-press
+run_file: docs/runs/phase7/fu-early-press.md
+wait_for: report: fu-early-press fixes
+done_when: review: fu-early-press check
+note: Your findings by the ways you found them, then ten minutes of your own on a slow line with one thumb.
 
 lane: 1143
 role: review
