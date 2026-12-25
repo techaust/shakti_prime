@@ -112,8 +112,8 @@ export const SWEEP_RECORDS = {
   /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
   awayUnderWay: at(0x69),
   /** A site photo no record names, long since taken, and one the sweep refused for it. */
-  unnamedPhoto: at(0x6a),
-  droppedPhoto: at(0x6b),
+  unnamedPhoto: at(0x7b),
+  droppedPhoto: at(0x7c),
   /** Leave of the person over their visit of tomorrow, for whoever looks after the project. */
   awayOverVisit: at(0x7a),
   /** The fixture owner is in at the order's project, which has no site: the photo and the check-in. */
