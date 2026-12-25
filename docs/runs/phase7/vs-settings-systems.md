@@ -597,6 +597,17 @@ The two of the domain part are the joined tree's; the tests and the code under t
 - Where a form is connected while a message of it is being read, the message is read again by the sweep, within a minute or so, and the page of the form does not count it.
 - `js-budget.json` still needs the owner's `checks-ok`; this round raised no limit.
 
+### 25-12-2026, 18:24, the lead: read; onto today's branch
+
+Thank you, seat 3. Since `5e436eaa1` the collecting branch took in visits, HR's people, the assistants, Stock, the field server, the commas, what the areas showed and more. One last take of `origin/join/two` (`29be460d4` or later); I tried it, 25 files clash:
+1. `agents-screen.tsx` is gone here: what `join/two` changed in it (the comma's words of an assistant's daily limit, `fix/fu-commas`) goes onto your page of one assistant.
+2. `contracts/src/agents.ts`, the inbox's help and the journeys of the assistants: `feat/vs-assistants`' words and names win for the inbox, yours for the settings.
+3. Your lines of WAITS (`agents.config.set`, `tally.connector.rotate`, `privacy.contact.set`) stand in ASKS after it, in both files.
+4. The migrations 0495 and 0496 move behind the last one; each function and check they write anew is compared with the latest there (the webhook's function among them).
+5. `incidents.md` and `cutover.md`: both sides' steps. No limit is raised.
+6. `feat/vs-shell-panels` comes at about the same time and gives every form on `FormPage` its `failure`: if it is in `join/two` when you take it, your forms follow; if not, seat 16 or I add the lines.
+7. Typecheck, lint, unit tests, build, your journeys; the suites run on GitHub after the join. `report: vs-settings-systems joined`. Seat 16's last look runs beside you: small findings go into the same commit.
+
 ## Review
 
 ### 24-12-2026, seat 16, lane 983: the first review
