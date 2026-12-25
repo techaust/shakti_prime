@@ -918,4 +918,6 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 
 ### Check of the fixes, people (seat 4, lane 1003)
 
-25-12-2026, Opus 5.6 at high. The code judged is the fix round's at `08c7e3ed7`. Under way: the round's diff is read; the build waits for the machine's lock.
+25-12-2026, Opus 5.6 at high. The code judged is the fix round's at `08c7e3ed7`. Under way. The four migrations ran on the empty database, and the build is made.
+
+**Found so far, tried on Calling:** after "Who asked?" is saved, a number already shown stays: Mukesh's "+91 … 2102" under "Hariram Farmer, Phone ending 2101"; and "How this call would go out" keeps "Can call" for a person on the do-not-disturb list (the server still refuses). The call on the line, its outcome and the queue are right.
