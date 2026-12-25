@@ -9,7 +9,7 @@ import {
   type StatusTone,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { comesIn, readingOf, type Reading } from '../../screens/tally-standing';
 import { DateTime, momentValues } from '../date-time';
 

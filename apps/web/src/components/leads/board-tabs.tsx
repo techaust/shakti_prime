@@ -2,7 +2,7 @@ import type { BoardKindsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { boardHref } from '../../screens/lead-board';
 
 /** The kinds of work as the board's views, each with how many leads it holds under the filters. */

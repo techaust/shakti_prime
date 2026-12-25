@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { getImportReadyFile, startImport } from '../../actions/imports';
 import { sizeParts } from '../../screens/files';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import {
   IMPORT_CONTENT_TYPES,
   importContentType,

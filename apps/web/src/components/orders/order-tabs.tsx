@@ -1,7 +1,7 @@
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { orderViewHref, type OrderPageView } from '../../screens/order-record';
 
 /** The views of one order, each at its own address, with a count where the page knows it. */

@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 import { listImportRows } from '../../actions/imports';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { jobHref } from '../../screens/import-file';
 import {
   ROW_NAMING,

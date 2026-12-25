@@ -8,7 +8,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { TallyComputers } from '../../actions/tally-computers';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { computerStanding, readingOf, type ComputerStanding } from '../../screens/tally-standing';
 import { DateTime, momentValues } from '../date-time';
 import { ComputerMore, LinkMore } from './tally-asks';

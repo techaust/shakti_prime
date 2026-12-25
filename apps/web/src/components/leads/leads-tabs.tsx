@@ -2,7 +2,7 @@ import type { LeadView, LeadViewCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { leadsHref } from '../../screens/leads-list';
 
 type Query = Parameters<typeof leadsHref>[0];

@@ -30,7 +30,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { searchPalette, type PaletteAnswer } from '../../actions/search';
 import { dialledPhone, handOverPhone } from '../../calls/new-lead-phone';
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../screens/contract-values';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import {
   actionEntries,
   listedCount,
