@@ -4,13 +4,12 @@ import type { LeadSourceDto, PipelineDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { Fold } from '@shakti/ui/fold';
-import { CallingIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { takeEnquiry } from '../../actions/crm';
 import {
   ACCOUNT_TYPES,
@@ -107,6 +106,7 @@ export function NewLeadForm({
   consent,
   customer,
   cancelHref,
+  callIcon,
 }: {
   companies: readonly LeadFormCompany[];
   pipelines: readonly PipelineDto[];
@@ -119,6 +119,8 @@ export function NewLeadForm({
   customer?: { id: string; name: string } | undefined;
   /** Where Cancel goes: the page the form was opened from. */
   cancelHref: Route;
+  /** Drawn by the server, so that no page carries its lines as code. */
+  callIcon?: ReactNode;
 }) {
   const t = useTranslations('leadNew');
   const leads = useTranslations('leads');
@@ -507,7 +509,7 @@ export function NewLeadForm({
             <Link href={cancelHref}>{t('cancel')}</Link>
           </Button>
           <Button type="submit" pending={pending}>
-            {mayCall ? <CallingIcon aria-hidden /> : null}
+            {mayCall ? callIcon : null}
             {t(mayCall ? 'submitCall' : 'submit')}
           </Button>
           <BarRoom />

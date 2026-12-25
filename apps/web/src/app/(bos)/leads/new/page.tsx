@@ -1,4 +1,5 @@
 import { EmptyState } from '@shakti/ui';
+import { CallingIcon } from '@shakti/ui/icons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -79,6 +80,7 @@ export default async function NewLeadPage({
           initialEntityId={asked}
           customer={known === undefined ? undefined : { id: known.accountId, name: known.name }}
           cancelHref={back.href}
+          callIcon={<CallingIcon aria-hidden />}
         />
       )}
     </Page>
