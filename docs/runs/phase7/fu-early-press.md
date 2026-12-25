@@ -295,3 +295,7 @@ GitHub's queue is full until about eleven, so this one is made in the seat: the 
 - **The slice's own journeys:** `early-press.spec.ts` in three projects, `--ignore-snapshots --retries=0`: 41 passed. In the run before it, with `knowledge` and `leads`, 74 passed and six of these failed: this review's own sweep had renamed a line of business that they choose by name, and with the name put back they pass.
 
 **Not checked:** picking, the change of a purchase order, the review and the sheet of a count and a privacy incident were not reached with a form in them (receiving goods was opened by hand and holds its press). A file box: none was met in the server's HTML, so none was tried. The source test's lists by branch were not compared with the branches. A real phone, Safari and Firefox (which may keep a page that was left, or put back what was typed), a password manager and a real robot check; another person signing in while a press waits; the pictures against their baselines; `pnpm test:security` (no schema, command or query touched).
+
+### 25-12-2026, the check of the fixes, seat 3 (lane 1152)
+
+At work since 09:08 UTC on b14597568, the production build, Chromium, a database of its own. The verdict and the table stand here when it is done. Seen so far: H1 (a), (b), (c) and the eight ways of H2 hold, records counted. To be judged: a press sent in the middle of a word that is being put right; a date typed without its dashes, which stops the press.
