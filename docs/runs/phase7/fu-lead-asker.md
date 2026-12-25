@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lead-asker` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026; the fix round on seat 8, Opus 5.6 at high, 24-12-2026 |
-| State | the fix round is reported: both reviews' findings are built, on the erasure's last text |
-| Next step | seat 4 looks at its own points again; then `main` with `feat/vs-leads` comes in as a step of its own (the lead's word of 25-12-2026), and the prep |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026; the fix round on seat 8, Opus 5.6 at high, 24-12-2026; the data mends on seat 10 (lane 1167), Opus 5.6 at high, 25-12-2026 |
+| State | step 1 of the last round (the data mends) is reported; step 2 (the join with the leads, and the pages) waits for the lead's word |
+| Next step | seat 11 looks at the data mends once more; then step 2 |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -811,6 +811,163 @@ Two thorough checks, thank you, seats 11 and 4. **R1 and P12 block the merge.** 
 4. `report: fu-lead-asker joined`.
 
 P18 (a person taken off a customer) is a topic of its own, after the customers' pages.
+
+### 25-12-2026, seat 10 (lane 1167): the data mends
+
+Step 1 of the lead's word of 15:55, its six points; nothing of step 2. By Opus 5.6 at high in the cloud VM, on 54331; no skill was loaded, since no table and no command was added. `0480`, `0482` and `0483` below are this branch's own migrations; lines are those of the last code commit, `2d628b02b`.
+
+**For seat 11, first:**
+- **One function says who asked on an enquiry: `app.lead_asked(leads)`** (`0480`:815). Nothing else in the database or the code reads those facts of an entry, and a test holds it (below).
+- **An enquiry nobody could name is answered in two cases only**, decided in `app.set_lead_person()` (`0482`:92 to 118) and written on the `person_set` as `answers`: a form under the very name of the person now named, unless another of the customer's people has that name too; and the entry that made a lead which named nobody, since a lead names who made it. All else stays somebody else's.
+- **A `person_set` of the old form answers nothing.**
+- **A new kind of record is asked about at an erasure, `answers`:** the consumer number, the bill and the sizings written on somebody else's enquiry since the person asked there. It stands in the place of that enquiry, which is never offered.
+
+#### The points
+| Point | What was done | Where | Its test (`packages/domain/tests/commands/whose-words.test.ts` where no file is named) |
+|---|---|---|---|
+| R1 | As above. The press with the person already there, "Add a number", another of theirs, or somebody new under another name leaves the form's name, words, number and bill in nobody's copy, asked about at every erasure, and said on the lead's page still | `0480`:815, `0482`:92; the entry: `set-lead-person.ts` (`answers`) | "gives its words to nobody when it names …" (4), "keeps them the stranger's when the press, with …, comes … an erasure" (6: three presses, both orders), "gives a number to a person on their own lead", "gives a lead nobody was known for … up to the stranger's form" (seat 11's c), "gives them to the one it was", "answers every form under that name", "answers nothing when two … have that name", "is answered by no entry that does not say so" (the old form) |
+| R2 | A lead that names somebody who stays is not offered at another's erasure, on a shared customer or on another's. Offered are the notes, tasks, notes to a colleague and the site since, and `answers`. The lead, its person, its campaign and what was answered before stay | `app.privacy_lead_of_other()` `0480`:853, `app.privacy_facts_since()` :864, `app.privacy_erasure_items()` :1285, the erasure :1656 on | "an enquiry of somebody who stays, on which another asked" (7 of its 8); `asked-by-another.test.ts`, `shared-erasure.test.ts`, `set-lead-person.test.ts`: their older cases say it so now |
+| R3 | The `lead_created` entry of a customer known before carries `contactId`, by the form and by an integration; where nobody could be told it says `asker: unknown`, as a repeated enquiry does. A lead only *said* to be somebody's while two were joined is told by the `person_set` | `0480`:331, `create-lead.ts` `leadCreatedActivity()` | "a lead made while two customers were joined" (4), "the entry of a lead typed in …" |
+| R4 | A lead kept on a customer erased whole is archived with it, its words kept as chosen. The record's own row says so before the choice, and the last question counts them | the erasure `0480`:2155, `archives` :1285; `erasure-choices.tsx`:134, `privacy-dialogs.tsx` | "an enquiry kept on a customer whose last person is erased" (2); `erasure-choices.test.tsx`, `erase-points.test.tsx` |
+| P4, the rest | A kept lead that named the person is told with the reason `others_asked` ("someone else asked on them too, so we keep what that person told us"), not "we could not tell". The case's introduction no longer says that we can't tell. A name a form gave is headed "Name given with an enquiry" | `0480`:2291, `PRIVACY_KEPT_REASONS`, `en.json` | "goes with the one it names …"; `erasure-choices.test.tsx`, "never says that it could not be told …" |
+| P15 | Nobody named and nobody standing in: "We don't know who asked. Choose who, to see their number.", with "Who asked?" | `calling-parts.tsx`:91 | `who-asked.test.tsx`, "never says that a person has no number …" |
+| P17 | A number that is none: the lead form's sentence, at its field. A number of a colleague's customer: "This number belongs to a customer a colleague looks after. Leave the number out and save the name." One name twice passes when both have a number and the numbers differ | `actions/lead-person.ts`:51, `lead_person_number_held`, `0482`:58 | `actions/lead-person.test.ts` (6), `set-lead-person.test.ts`, "one name twice on a customer" |
+| P20 | Both halves. A note written in one step with the person's own entry is in their copy, whoever the lead names. The Read me then says "You also asked on an enquiry that is in another person's name …"; the other sentence says "by somebody else, or we could not tell who made them" | `0480`:2636 (`v_mine`), `askedOnOthers` :2669, `export-event.ts` | "gives the one who asked on it his own words"; `export-note.test.ts` |
+| P14, the data | `quotes.message_stopped_at` and `message_stopped_for` (`person_changed`), columns of the quote, so whoever reads the quote reads them and nobody else; no request role may write them. Set where a message on its way is stopped and where one is stopped as it would go. `QuoteDto.messageStopped` carries it; no page shows it yet | `0482`:139, `0480`:3194, `quote-dto.ts`:240 | `whatsapp-quotes.test.ts`, "is nobody when another person is named …" (both ways, a second role, another company) |
+| Seat 11's three | A sizing since; an order since; `app.privacy_copy_left_out()` called past its read | | "gives up a sizing made since", "leaves an order made since out …", "tells what a copy leaves out only to whoever answers such cases" |
+
+**Found on the way and mended with R2,** because the lead's own audit rows are no longer blanked whole there:
+- What `crm.lead.ingest` and `crm.lead.qualification.set` wrote into the audit trail since the person asked holds the consumer number. It is blanked with `answers` (`0480`:1956), and so is the row of a site that goes.
+- A note the staff typed on a lead of a customer the person is not on left its words in the audit trail. It is found now by its moment and words, as on a shared customer (`0480`:1945).
+
+#### Who gets which words
+*Son*: he filled in the form from his father's phone. *Before* is `9af770640`.
+
+| After the form and then … | In the father's copy | In the copy of the one named | In the son's copy | At the father's or the named one's erasure | At the son's own erasure |
+|---|---|---|---|---|---|
+| nothing pressed | before and now: nothing of the son's | | nothing; the Read me says so | asked: the lead, his name, his words | before: the lead whole and the words; **now:** the words and the answers, never the father's lead |
+| the person already there | before: **all of the son's**; now: nothing | the same person | as above | before: **nothing asked**; now: as with nothing pressed | before: not found; now: as above |
+| "Add a number" for the person already there | the same | before: all of it; now: nothing | as above | the same | as above |
+| another of theirs (Sita) | nothing | before: held back as far as another was named before, else **all of it** (seat 11's c); now: nothing | as above | before: as far as another was named before; now: asked, the name and the words | as above |
+| the son by the name he gave | nothing | he is the one named | before: nothing, since the lead named his father before; now: his own words, and nothing else of that time | asked, at either's | asked |
+| the son, by a `person_set` of the old form | nothing | the same | nothing | asked, at either's | asked |
+
+| The erasure and the press | What is gone | What remains |
+|---|---|---|
+| The press first, then the father erased, the son's words kept | The father's name and number; his own note where the lead was his | The lead, naming Sita; the son's words, in no copy of hers, asked about at her erasure |
+| The father erased first, then the press | the same | the same |
+| Asha stays, Bhanu asked on her lead, Bhanu erased with everything chosen to go | Bhanu's name, number, words, his bill and number on the lead, and those in the audit trail | Her lead open and hers, her own consumer number from before, her note, her copy whole. **Before: her lead was blanked and archived** |
+| The other order: Asha erased, the enquiry and Bhanu's words kept | Her name, number and note | The lead, naming nobody, open while Bhanu is on the customer; Bhanu's copy holds his words |
+| Bhanu's own lead made while joined, then undone; erased at his or at hers | The lead, his words, consumer number and village | The other of the two, whole. **Before: at hers nothing was asked, and her copy held it** |
+| A father alone, erased, the son's enquiry kept | The father | The lead with the son's words, archived. Before: open, with nobody to call |
+
+#### The readers of the one function
+`app.lead_asked()` answers, for each thing an enquiry's history says, who (`asked`, `answered`, `other`, `unknown`, `named`, `before`), the number, when, and from when their words may stand on it. It is no definer: it reads as its caller reads, so what is out of sight answers nothing; `search_path = ''`, closed to `public` and `readonly_reporter`, read on both pools, empty for another company ("tells who asked as far as the caller reads the history").
+
+| Reader | Where |
+|---|---|
+| `app.privacy_shared_records()`, and through it the case, the erasure and the copy | `0480`:1045 |
+| `app.privacy_asked_elsewhere()` | `0480`:928 |
+| The case's `ASKED` | `queries/privacy/items.ts`:64 |
+| `anotherAsked()`, the lead's page | `queries/calls/call-queue.ts`:360 |
+| `app.set_lead_person()`, to decide what is answered | `0482`:98 |
+| `app.privacy_export_records()`, for a person's own words and the note's sentence | `0480`:2637, :2665 |
+| `app.privacy_item_said()`, so that a choice about `answers` is asked again when somebody else has asked since | `0480`:1268 |
+
+**No fifth reader keeps a rule of its own:** `privacy-shared.test.ts`, "goes by one function for who asked on an enquiry, wherever that is read", looks through every function of `app` and the source of `domain` and `web` for a read of `asker`, `askedOn`, `personBefore` or `answers`. It finds `lead_asked` and `whatsapp_queue_milestone`, which looks only for a change of person since a quote was sent. The history on a page (`timeline-row.tsx`) prints an entry as it was written and decides nothing.
+
+#### The migrations
+- **0480 and 0482 were changed where they stand, and 0483 added.** The rule forbids editing an applied migration, and the builder's file one that is on `main`. This branch's are on neither `main` nor `join/two`, and nothing hosted exists. A fifth holding the bodies would have written four of the longest functions whole a second time. 0483 is drizzle's own (the kind `answers`, the two columns of `quotes` with their check, both checks `NOT VALID`).
+- **For step 2: five files move now, not four.** 0483 has to come after the erasure's own check of the kinds; the functions name its columns when they run, not when they are made.
+- `db:generate` finds nothing; `db:docs` and `machines:docs` are written.
+- The bodies, by the lines, each against its latest text on this branch (0478 for the two that this branch had not written before):
+
+| Function | Lines | |
+|---|---|---|
+| `lead_asked`, `lead_facts_held`, `privacy_lead_of_other`, `privacy_facts_since`, `privacy_answered_since` | new | the first, second and fourth for `app_user` and `app_reader`, no definers; the other two for no request role |
+| `ingest_lead_write` | +10 −3 | `contactId` for a known customer; `factsBefore` |
+| `privacy_asked_elsewhere` | +34 −21 | by the one function; `asked_since`, `answers`, the site, the notes to a colleague |
+| `privacy_shared_records` | +12 −21 | by the one function; `answers` |
+| `privacy_asked_kinds`, `privacy_item_said` (0478) | +1 −1, +8 −0 | `answers` |
+| `privacy_erasure_items` | +11 −5 | R2, `archives`; one column more, so dropped and granted anew as it was |
+| `erase_privacy_subject` | +76 −8 | `answers`, the trail, R4, `others_asked` |
+| `privacy_export_records` | +30 −7 | P20 |
+| `whatsapp_queue_milestone` | +4 −0 | P14 |
+| `set_lead_person` | +46 −9 | R1, P14, P17; one column more |
+| `privacy_copy_left_out` | +1 −1 | `asked_since` |
+
+- **No name, number or word of a person is in an entry's payload, an audit row or an event of this change:** `answers` holds ids, `factsBefore` the names of two fields. A list of ids now passes the payload's check (`activity.ts`, with a test); words beside them do not.
+- **Speed:** `app.lead_asked()` on 60,945 entries, 300 on each of 200 leads: 1.2 ms for one lead, 8.7 ms for 200, by `activities (opportunity_id, created_at, id)` in each month.
+
+#### Each mend taken out
+Planted one at a time in the function on 54331, the cases run, the function put back and compared with what it was.
+
+| Taken out | Cases that fail | One of them |
+|---|---|---|
+| R1: a person_set answers whatever was asked before it (the old rule) | 8 | "gives its words to nobody when it names another one of theirs" |
+| R1: the same, also when it names the person already there | 10 | "gives its words to nobody when it names the person already there" |
+| R1: the name given is not looked at | 6 | "gives its words to nobody when it names another one of theirs" |
+| R1: two people of that name | 1 | "answers nothing when two of the customer’s people have that name" |
+| R1: the maker of a lead nobody was known for is not answered | 2 | "gives a lead nobody was known for to the one named, up to the stranger’s form" |
+| R2: a lead of somebody who stays is offered whole | 5 | "is never offered whole: only what stands on it since, with what was answered since" |
+| R2: what stood before is not known | 1 | "is never offered whole: only what stands on it since, with what was answered since" |
+| R2: sizings since stay | 1 | "gives up a sizing made since, and nothing made before" |
+| R2: the trail of an answer stays | 1 | "takes what the staff wrote down since from the audit trail with it" |
+| R3: the entry of a known customer names nobody | 3 | "is in the copy of the one who made it as far as he wrote it, and in no other" |
+| R3: only said to be his | 1 | "is not hers either when it was only said to be his" |
+| R3: its village is not asked about | 1 | "is asked about at his, with its village, and goes" |
+| the trail of a note on a customer they are not on stays | 1 | "takes what the staff wrote down since from the audit trail with it" |
+| R4: the kept lead stays in work | 1 | "is archived, since nobody is left to call, and the question says so" |
+| R4: the question does not say so | 1 | "is archived, since nobody is left to call, and the question says so" |
+| P4: a lead that names him is told as maybe another’s | 1 | "goes with the one it names, but for what is chosen to stay, and the other keeps his" |
+| P20: his own words are left out | 2 | "goes with the one it names, but for what is chosen to stay, and the other keeps his" |
+| P20: he is told that others asked | 1 | "gives the one who asked on it his own words, and tells him so" |
+| seat 11: the copy keeps the sizings since | 1 | "gives up a sizing made since, and nothing made before" |
+| seat 11: an order since is told by the lead’s person | 1 | "leaves an order made since out of the copy of the one it names" |
+| seat 11: privacy_copy_left_out without its check | 1 | "tells what a copy leaves out only to whoever answers such cases in the company" |
+| P14: a message stopped on its way | 1 | "is nobody when another person is named before it is on its way, and then the sender is told" |
+| P14: one stopped as it would go | 1 | "is nobody when another person is named before it is on its way, and then the sender is told" |
+| P17: one name twice | 1 | "is two people when their numbers differ, else one to be chosen from the list" |
+| P15: the sentence names the customer again | 1 | "never says that a person has no number where nobody is named and nobody stands in" |
+| P17: a number that is none goes on as it was | 3 | "says of "12345" what a number looks like" |
+| P4: the introduction says that we can't tell | 1 | "never says that it could not be told whose a record is that names the person" |
+| R4: the row does not say it is archived | 1 | "says that an enquiry kept with nobody left to call is archived, and of no other" |
+| R4: the last question does not count them | 1 | "says how many enquiries that stay are archived, since nobody is left to call" |
+| P20: the Read me does not say it | 1 | "says to the one who asked on another’s enquiry that it is that, and not that others did" |
+
+All 30 are caught (the first five were run on `1a533b19`, before the cases of both orders were made six); the last six were planted in the source of `web` and put back.
+
+#### Checks
+| Check | On | Result |
+|---|---|---|
+| Typecheck of contracts, db, domain and web; `format:check`; copy-lint; `db:generate` (nothing to do) | `1a533b19f`, domain again on `2d628b02b` | clean |
+| ESLint by its own exit code, folder by folder: contracts `src`; db `src`, `tests`; domain `src/commands`, `src/queries`, `src/crm`, `src/privacy`, `src/activities`, `tests/commands`, `tests/security`; web `components/privacy`, `components/calling`, `actions`, `workers/privacy`, `screens` | the same; `tests/commands` on `2d628b02b` | each 0 |
+| Unit tests | `1a533b19f` | contracts 392, db 249, domain 4,553, web 3,750 (1 skipped); none failed |
+| The production build and the page weights | `1a533b19f` | clean; every page within its limit: Calling 198.9 of 199 kB as before, the privacy case 187.4 of 189, the quote 205.8 of 208 |
+| db: enum-sync, privacy, grants, shared-writes, phase4-sweep, lead-makers, the role matrix | 54331, `f7c9c41ce` | 778 passed |
+| domain: whose-words, asked-by-another, set-lead-person, lead-person, shared- and joined-erasure, privacy, import, quotes, agent refusals, errors, the reads of several companies | 54331, by `1a533b19f` | all passed; `whose-words` once more on `2d628b02b`, 34 |
+| The whole security suite and `db:verify`, on a database of its own (54340) | `a6e8fe275`, whose code is `2d628b02b`'s | running as this is written |
+
+#### Decisions taken
+1. **A lead's maker is who it names.** So "Who asked?" on a lead that named nobody answers the entry that made it, and never a later enquiry under another name or none.
+2. **A later enquiry from a family's phone with no name is answered by no press.** Nothing says which was meant. Nothing is lost by it: whoever is named after another is held back from the start anyway.
+3. **"Vikas Kumar" is not "Vikas".** Only the same name answers. The words then stay asked about and in no copy, and Calling goes on saying that another person asked. Step 2 can offer "Is this who asked as Vikas?", if the lead wants it.
+4. **What a field held before is known by its name, not by who wrote it.** A consumer number that stood there and was written over since the other asked counts as the lead's person's and stays. On an entry written before this change, which does not say what stood before, all the answers are asked about, with their values shown.
+5. **The person's own words in a copy are the note of their own entry.** The consumer number and the bill of the same form are not given, and the Read me says that the rest is not there.
+6. At a person's own erasure their words on another's lead are still asked about, not taken unasked.
+7. The village given with a lead made while two were joined is asked about at its maker's erasure, unless other work stands at that place.
+
+#### What step 2 must know
+- `QuoteDto.messageStopped` is there for P14's page. **A stopped quote cannot be sent again by any command today:** the quote stands as `sent`, and where the message had been queued its milestone row stands too, so *Send it to …* needs a small command of its own, which also empties the two columns.
+- `CallLeadDto` is unchanged. `PrivacyItemDto` has `answers` and `archives`; `QuoteDto` has `messageStopped`.
+- `vs-leads` draws the number's part anew: P15's sentence is the condition `!lead.contactName` (`calling-parts.tsx`:91) and `calling.lead.nobodyNamed`.
+- On `join/two`, any function that reads who asked from the history has to ask `app.lead_asked()`; the test above fails until it does.
+- The pictures of the erasure case and of Calling without a number change in their words.
+
+#### Open
+- **A son whose words were kept at his father's erasure, on another customer than his own:** the number's row goes with the father, so at the son's own erasure the enquiry is no longer found by it. That is decision 8 of the fix round, unchanged; it needs the number itself kept on the entry, sealed or as a digest, which is the lead's to decide.
+- An erasure's row of a note on another's lead names the customer and the day, and not who else asked, now that the lead has no row there; the row of `answers` does, when there is one.
+- **Not run:** the journeys and pictures, and Lighthouse. No screen was opened in a browser: the words were read in the tests of the components.
 
 ## Review
 
