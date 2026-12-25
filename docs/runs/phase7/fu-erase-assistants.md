@@ -487,6 +487,22 @@ The erased chat's sentences (words and files erased, no "stopped messages") were
 
 **Next, on an empty database:** the whole suite, first and alone (`pnpm exec turbo run test:security --concurrency=1 --continue=always`); then, on a seeded one, the journeys `privacy`, `messages`, the inbox and `customers`.
 
+### 25-12-2026, seat 7: the whole suite on the joined tree (lane 1182)
+
+Cloud, 54331, empty before it. One run, alone (14:18 to 15:06 UTC), on `b821af7ca`, whose code is `0e1b8bee0`. The tree is frozen there: `join/two` from `48dc4ad91` on is not in.
+
+| Suite | Files | Tests |
+|---|---|---|
+| db | 132 passed | 4,088 passed |
+| domain | 256 passed, 2 failed | 5,157 passed, **2 failed** |
+| web | 93 passed | 1,127 passed, 3 skipped |
+
+**The run is not green.** The two:
+1. `joined-retention.test.ts`, "writes one audit row for each…": **mine, in the test alone.** `retention-contact.test.ts` leaves a chat of company 1 on no customer, dated 2001. The clean-up counts it as due, rightly; my count said none was. Seen to fail again with those two files in that order. The test now lets the chats that are due go first (`bc5aa305c`), and passes in the same order, and once more after it.
+2. `reader-parity.test.ts`, "refuses loadCustomerHolder on the reader pool…": **not this slice's.** The refusal is right (`permission denied for function enquiry_holder`); the test expects the code `42501`. `join/two` mends the sentence in `ae6dfae50`, which this tree does not hold, so it fails here until the lead joins. Left as it is.
+
+After the mend `retention-contact` (69) and `joined-retention` (49) pass by file; no second whole run, and no journey yet.
+
 ## Review
 
 ### Review 1, places and people (seat 7)
