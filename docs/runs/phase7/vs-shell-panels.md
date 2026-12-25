@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
 | State | done: points 10 to 14 and the lead's notes, with `feat/vs-kit-rows` in |
-| Next step | the fix round (seat 7, lane 1083), then seats 16 and 11 look at their own points again |
+| Next step | the whole security suite on an empty database, then seats 16 and 11 look at their own points again |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -280,6 +280,89 @@ Read by the code of `5d6a656d1` against the lead's answers; no test was run for 
 ### 25-12-2026, the lead: one more point of the top bar
 
 Seat 16 measured it: at 320 px with twice the text, the bell's count with two digits stands 10 px over the edge of the window, on every page. The bar keeps within 320 px with a count of any length ("9+" is the drawing's), and the journey that measures it sets the count to two digits.
+
+### 25-12-2026, seat 7, lane 1083: fixes (cloud worktree)
+
+**For the lead, first:**
+1. **An empty database, then `pnpm test:security` whole: not run.** This round changed queries and `sla-alerts.ts`; the eight touched files passed (below), on the journeys' database.
+2. **`js-budget.json` needs the owner's `checks-ok` at the merge:** four limits come down (`/calling` 199 to 196, `/converting` 202 to 200, a quote 208 to 207, an order 212 to 208). None goes up.
+3. **`FormPage` now asks for `failure` (P7), so 39 forms on 15 area branches stop at their typecheck when they take this in,** each with one line to add: `failure={…}`, and its own sentence at the form's foot taken away. It is asked for on purpose, so that none can be forgotten. To decide: keep it so (my advice), or make it optional and go through the forms in one slice later. The files: `assistant-form`, `approvals/paper-form`, `item-form`, `kit-form`, `company-details-form`, `documents/paper-form`, `claim-editor`, `month-stock-form`, `terms-editor`, `employee-form`, `setting-parts`, `match-step`, `upload-form`, `new-claim-form`, `lead-sources/source-form`, `ask-leave-form`, `outcomes-form`, `pipeline-form`, `score-form`, `procurement/order-form`, `receive-screen`, `answer-form`, `checklist-form`, `details-form`, `people-form`, `send-form`, `steps-form`, `returns/source-form`, `role-editor`, `sales-builder`, `away-form`, `crew-form`, `visit-form`, `computer-setup`, `tally-releases`, `targets-grid`, `invite-form`, `roles-form`, `message-form`.
+4. **Two area branches hold a `ListFilters` of their own and will conflict:** `vs-returns` (a `hint`, and a box that grows on a phone) and `vs-settings-systems` (`wraps`). Keep this one and add what they need; the row here already makes the box as wide as its hint. `vs-home` and `vs-people` each made another `components/screens/read-failed.tsx` of the same name.
+5. **Seats 16 and 11 look at their points again.** The pictures are the prep's.
+
+**What the round holds now,** beside the table of this morning:
+
+| Point | Done | Proof |
+|---|---|---|
+| No signal in a list's search and filters | The page, the words and the filters stay, the row says so, and the list changes by itself when an answer comes back. Held in `ListFilters` alone (`no-signal-hold.ts`). It believes an answer (`/api/v1/health`) and not the browser. Where the phone says that it is online and nothing arrives, the router's own way out of the page is stopped | `list-filters.test.tsx` (6), `no-signal.spec.ts` (3, Customers among them) |
+| A long question | opens at its title, with the focus where it was (`preventScroll`), for the button and for the field | `design.spec.ts`: 320 px, 320 px and 1280 px with twice the text |
+| *Set targets* in its button | the row of the bar wraps when the words need more than their half | `design.spec.ts`, four sizes |
+| A caller's row | as high as the others when a value in it can be pressed | `design.spec.ts`, phone |
+| The sign of an order | stands at its words, on one line or two | `design.spec.ts`, `more-parts.test.tsx` |
+| The bell's count (the lead's last point) | a count too wide for its place moves over the icon, never past the window | `shell.spec.ts`: 7, 36 and 99+ on three pages at 320 px, as it is and doubled |
+| P2 to P4, the words | the review's numbers of records joined the table, and about 80 words past it, each with its role; "qoute", "my leads" and "set target" are understood; two letters that changed places too. What a role may not open is asked for as well, and finds nothing | `palette.test.ts` (431), `search-words.spec.ts` (every word in the box, by six roles) |
+| P7, newer forms | no form on `main` stands in a shared layout but the notices' settings; see 3 above | the type |
+| `main` | in by a merge commit; `main`'s new notice kind has its permission, group and icon; its new help line is held to the schedulers' permission | `notice-reach.test.ts`, `registry.test.ts` |
+| W5 | **not built:** the panels say that they failed with words the page has, so they would need a request or a copy of the catalogue in their script, for about 0.8 kB of HTML. Not as small as it looked | |
+
+**Three faults that I found on the way and mended:**
+- **An order's page did not open for those who see its payments** (since W1 of this round): the reminders are drawn by the server, and the order's client file loaded them. They come straight from the page again. A new check in `first-load.test.ts` follows every part that loads later, and fails on the old code.
+- **The ring of the keyboard was cut at the first filter of every list** by the fade of the row (`mask-clip`). The journey fails without the mend.
+- **On a phone the hint of the search box was cut** once "Clear" stood beside the row (P14). The box may be wider than its row, which slides.
+
+**Looked at on real lists:** the branch, `vs-home` and `vs-settings-people` merged in my worktree for the trial only, never pushed. Five lists of two areas (Payments due, Expenses, Job costs, Leave, Team attendance) and Holidays kept their page, words and choice both ways of losing the signal, and changed by themselves after. Home of a team lead and an Executive, and Targets, were measured at 1280, 400 and 320 px, light, dark and doubled: no word past its button, no page wider than the window. I looked at four of those pictures by eye. The no-signal journeys ran on `/design` and Customers, as no other page of this branch has the row yet.
+
+**Weight,** all 139 pages, `main` at `23547e136` against this branch, first load in kB:
+
+| Page | `main` | Now | Limit |
+|---|---|---|---|
+| An order | 211.7 | 207.7 | 208 |
+| `/calling` | 198.6 | 195.8 | 196 |
+| `/converting` | 201.0 | 199.1 | 200 |
+| `/settings/profile` | 188.7 | 187.8 | 191 |
+| A quote | 206.0 | 205.3 | 207 |
+| `/settings/notifications` | 183.7 | 187.8 | 188 |
+| `/design` | 234.5 | 235.4 | 243 |
+| the 132 others | | 0.0 to 0.6 more, most 0.3 to 0.4 | all inside |
+
+So the slice as a whole still adds about 0.3 kB to a common page; how much of that is this round's was not measured apart. Tightest: `/settings/payment-terms` 0.1 kB, `/calling`, `/settings/lead-sources` and `/settings/notifications` 0.2, an order 0.3.
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12; `web` again with the last build |
+| `pnpm lint`, whole | two errors, both mended; the folders touched since pass, not the whole again |
+| `format:check`, `copy-lint` | pass |
+| Unit tests | web 3,951 passed, 1 skipped (as on `main`); domain 4,554; contracts 393; ui 279; db 249; tokens 218; tally-connector 151, 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| `db:docs`, `machines:docs` | nothing changed |
+| `check-doc-links.py` | one line, `fu-label-files.md` naming a branch: on `main` as well |
+| Build, js-budget | pass, 139 pages inside |
+| Security files | domain `search-records`, `notice-records`, `notice-reach`, `orchestrator`, `promotion-path`, `reader-parity`: 116 passed; web `actions`, `notice-settings`: 54 passed |
+| Journeys, pictures not compared | desktop light and phone: 402 passed (shell, shell-panels, no-signal, design, calling, messages, inbox, quotes, projects, inventory-home, price-master, reports, walk-in, catalogue, admin, schedule); 155 passed (notifications, help, profile, orders, customers, leads, targets, finance, hr); 48 passed (orders-without-prices, loans, reservations, finance again); search and search-words passed. Desktop dark: 82 passed (shell-panels, no-signal, design) |
+
+In the last of these *issues a proforma* failed twice: the seed's order had its proforma from the run before, where it passed. It needs a fresh seed.
+
+**Pictures that change** (none made): `design-parts`, `design-more`, `design-rows`, `design-form`, `notification-centre`, `notification-settings`, `help-panel`, `profile`, `phone-bar`, `search-empty`, `targets` and the eight `home-*`, for the parts they show; every list of a data grid on a phone is worth the prep's look for the height of its rows.
+
+**Not run:** the whole security suite; the other 80 or so journey files; Lighthouse; a real phone or screen reader; the pictures.
+
+**Assumptions:** after a line that only looked online, the list opens anew by the browser, since the router had given the page up: the words stay, the keyboard's place does not. Next's own `useOffline` was not taken: it would also send a command again by itself. While the list waits it asks every 3 seconds. The question's button has the focus while it may stand below the edge, as ruled.
+
+**Skills loaded:** none; the brief names none.
+
+| Point | Search | Notices | Settings | Help | The person's page | Lists, questions, bars |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 The one layout | 10 | 9 | 10 | 10 | 10 | 10 |
+| 3 One place for actions | 10 | 9 | 10 | 10 | 9 | 10 |
+| 4 The way in and back | 10 | 10 | 10 | 10 | 10 | 9 |
+| 5 Words and states | 9 | 9 | 10 | 10 | 10 | 10 |
+| 6 Accessibility | 10 | 10 | 10 | 10 | 10 | 9 |
+| 7 Weight | 9 | 9 | 8 | 9 | 10 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 9 | 9 | 9 | 9 |
+
+What keeps them from 10: the pictures (8); P6, what to do in a notice, which was not asked for; the settings' 4.1 kB over `main`; the reload after a false "online"; and that I looked at the panels themselves through their journeys more than by eye.
 
 ## Review
 
