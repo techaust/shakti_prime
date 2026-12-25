@@ -18,12 +18,12 @@
 
 ## Report
 
-### Report, 25-12-2026, seat 5's cloud VM (work in progress: the journeys are still to come)
+### Report, 25-12-2026, seat 5's cloud VM (the last whole-repository lint is running)
 **Where the rule stands, and why.** The rule is `withoutCommas()` and `commaProblem()`, as they were. It stands in `packages/contracts/src/commas.ts`, which the domain and the phone already depend on, and its equal copy stays in `packages/ui/src/commas.ts` for the browser.
 - `packages/ui` does not take it from the contracts because two things stop it. The fence `shakti/browser-contract-types` lets browser code, `packages/ui/src` included, take only types from `@shakti/contracts`, since every module of it is held to load Zod (AGENTS §3). And `packages/ui` does not depend on the contracts, so an import would need a new dependency and a changed lockfile, which the brief rules out.
 - A test compares the two files as text and tries both over the same spellings, so one cannot change alone. The same pattern holds the browser's copies of contract values (`contract-values.test.ts`).
 
-**Built**
+**Built** (skills loaded: none; no new command or table)
 - Website: every box that took commas out reads by the rule, keeps what was typed and says how to write it (`useCommaWords()`; `useSentCommas()`, new, for a form whose boxes keep their own text). The six inputs of `type="number"` are text boxes, since Chromium drops the comma as it is typed.
 - Files: `packages/domain/src/imports/number-cell.ts` reads the numbers of opening stock, items and vendors; the finding `comma_unclear` names the row and the field, and the check and the download of rows to correct say what to write.
 - Phone: `apps/field/src/typed-number.ts`, one rule with the website.
@@ -41,14 +41,39 @@
 3. The lower and upper ends that `type="number"` carried on the boxes are gone. They refused nothing (the forms are `noValidate`); the server's limits stand. `SIZING_INPUT_LIMITS` is now read by its test alone.
 4. The readers of the website are the lines `feat/vs-stock` already has, taken word for word to keep the join small.
 
-**For whoever joins the branches**
-- `stock-counts.ts` is allowed by `LEAVING` in the guard; take that out once `feat/vs-stock` is in.
-- `feat/vs-leads` and `feat/vs-customers` have reworked the lead facts, the sizing and the converters and still hold `type="number"` there: the guard fails until those lines go.
+**Checks** (Postgres on 54331, 25-12-2026)
 
-**Failures that are not this slice's**
-- `document-collection.test.ts`, "asks for the papers the page showed": fails on the code before this slice (`20bedf812`) with the same answer (`[]` for `['identity_proof']`), so it is `join/two`'s.
-- `undone-records.test.tsx` failed once beside a typecheck. Its `press()` waits 40 ms by the clock for a dialog whose code is loaded as it is asked, and the waiting screen already holds the title the test looks for, so on a busy machine the second press meets the page's own button. No file of it or of what it tests is changed here; not mended.
-- `check-doc-links.py`: `vs-buying.md` links to `vs-stock.md`, which is not on this branch.
+| Check | Result |
+|---|---|
+| Security suites | db 128 files, 4,044 passed; domain 240 files, 4,638 passed and 2 failed, neither this slice's (below); web 89 files, 1,073 passed, 3 skipped |
+| Unit tests | contracts 398, ui 307, domain 4,861, phone 719, web 4,639 with 1 skipped: all passed |
+| Journeys of the 19 specs whose boxes changed | 402 passed, 10 skipped, on the three screens, run with `--ignore-snapshots --retries=0` |
+| Typecheck (web, domain, contracts, ui, phone), `pnpm lint`, `format:check`, copy lint | clean |
+| `pnpm build` | passes |
+| `js-budget` | one page over, not raised (below) |
+| `check-doc-links.py` | fails on `vs-buying.md` naming `vs-stock.md`, which is not on this branch |
+
+**Tests added.** Unit: the rule and the guard (34), the readers (34), the four forms that had `type="number"` (4), an amount of a claim (1), the sentences of a file's rows (3), a file's numbers and a workbook's own (18), a website's lead (1), the phone (18). On Postgres: opening stock by a file, to `stock_movements` and its cost (1); a price, a dealer's dues and an expense from the box to the row (6). Journeys: a comma step in each of `customers`, `lead-sources`, `handover`, `dealer-credit`, `expenses` and `price-master`. No list or search changed, so there is no `EXPLAIN`.
+
+**Pictures.** I expect none to change, but could not compare them here, outside the Playwright image. No picture holds one of the new sentences. The one that shows boxes which had `type="number"` is `customer-sizing` (`customers.spec.ts`, three screens): look at it first.
+
+**The page over its limit.** `/procurement/orders/[id]/edit` weighs 188.05 kB against 188. Of its 17 files, 15 are byte for byte those of a build of `20bedf812`; the other two are under 0.5 kB each and, as far as read, hold the names of parts loaded later. So this slice has no kilobyte to give back there, and no limit was raised. `join/two` already carries the trim (`b42f09345`, 1.4 kB less on both forms); the check stays red on this branch until the two are joined.
+
+**Failures that stand without this slice**
+- `tests/commands/document-collection.test.ts`, "asks for the papers the page showed, not for one taken off since": the same failure on `20bedf812` (`[]` for `['identity_proof']`). `join/two` has changed that test since, in `ef4df357a`; not run here.
+- `tests/queries/order-views.test.ts`, "count as many as they list": past its 20 seconds on a used database, here and on `20bedf812` alike; 7 seconds on a fresh one. The read of the orders' views slows as rows gather: for the lead.
+- `undone-records.test.tsx` failed once beside a typecheck and passed three times alone. Its `press()` waits 40 ms by the clock for a dialog whose code is loaded as it is asked, and the waiting screen already holds the title the test looks for, so on a busy machine the second press can meet the page's own button. That is read from the code, not reproduced. Nothing of it is changed here; not mended.
+
+**For whoever joins the branches** (tried with `git merge-tree` against `origin/join/two` of 25-12-2026, which has `feat/vs-stock` in it)
+- Conflicts: `en.json`, `item-form.tsx`, `credit-forms.tsx`, `claim-editor.tsx`, `terms-editor.tsx`. `join/two` has a `comma-boxes.test.tsx` of its own; this slice's is now `comma-kept.test.tsx`, and both stay.
+- `LEAVING` in `comma-rule.test.ts` allows `stock-counts.ts`; take it out, since `feat/vs-stock` has put that file right.
+- `feat/vs-leads` and `feat/vs-customers` rework the lead facts, the sizing, the converters, the score rules and more, and still hold `type="number"`. The guard names each line until it goes.
+
+**What a reviewer should try first**
+1. Type "7,5" into Sanctioned load in a lead's sizing, and "1,25,000" into a price: the first stays and is asked for as 7.5, the second is saved as 1,25,000.
+2. Bring an opening stock file with "7,5" as a quantity, once as CSV and once as a workbook with a real 7.5 in the cell: the first is a row to correct, the second is 7.5.
+3. On the phone, "1,200" in a survey is 1200, and "6,5" is asked for as 6.5. Then open the app over a draft an older version kept.
+4. Plant `typed.replace(/[,\s]/g, '')` in any source file: `comma-rule.test.ts` fails and names it.
 
 ### Every number a person can type or bring (written first, 25-12-2026, cloud seat)
 What each does today was run, not guessed: the functions themselves over the seven spellings and the edges, and an `<input type="number">` in the journeys' own Chromium, typed and pasted, in four languages. Each place does one of these; the edge column holds what differs most.
