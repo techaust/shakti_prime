@@ -14,7 +14,6 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
-  principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHIEF_BRIEFING_PURPOSE, runChiefBriefing } from '../../src/ai/chief/run-chief';
