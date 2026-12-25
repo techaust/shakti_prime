@@ -153,8 +153,8 @@ describe('the photos and signatures no record names', () => {
         return store.delete(key);
       },
     };
-    // Two thirds of six seconds are the photos': two of them, of two copies each.
-    const run = await sweep({ store: slow, budgetMs: 6_000, now: () => new Date(clock) });
+    // Four seconds are enough for two of them, of two copies each.
+    const run = await sweep({ store: slow, budgetMs: 4_000, now: () => new Date(clock) });
     expect(run).toMatchObject({ deleted: 2, waiting: 1 });
 
     state.fails = (name, entityId) => entityId === 1 && name === 'files.unused.record_deleted';

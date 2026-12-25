@@ -15,6 +15,7 @@ export type TakenPurpose = (typeof TAKEN_FOR_A_RECORD_PURPOSES)[number];
 export const FILE_COLUMNS: Readonly<Record<string, readonly FilePurpose[]>> = {
   'attendance_events.selfie_file_id': ['attendance_selfie'],
   'consents.evidence_file_id': ['consent_evidence'],
+  'delivery_challans.cancelled_pdf_file_id': ['challan_pdf'],
   'delivery_challans.pdf_file_id': ['challan_pdf'],
   'discom_packs.file_id': ['discom_pack_pdf'],
   'dispatches.arrival_photo_file_id': ['arrival_photo'],
