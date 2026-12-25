@@ -1,0 +1,428 @@
+{
+ "1": [
+  {
+   "lane": 1145,
+   "role": "build",
+   "branch": "fix/fu-first-morning",
+   "run_file": "docs/runs/phase7/fu-first-morning.md",
+   "done_when": "report: fu-first-morning done",
+   "note": "Your walk was the best hour of this week; now build what story 7 asks for. The list and its words first ('report: fu-first-morning early check'), then go on without waiting. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1189,
+   "role": "review",
+   "branch": "fix/fu-files-certain",
+   "run_file": "docs/runs/phase7/fu-files-certain.md",
+   "done_when": "review: fu-files-certain, a database put back",
+   "note": "Your findings 1, 3 and 4 by the ways you found them. Only that; seat 5 looks at its own.",
+   "wait_for": "report: fu-files-certain fixes"
+  }
+ ],
+ "2": [
+  {
+   "lane": 1150,
+   "role": "fix",
+   "branch": "fix/fu-phone-keeps",
+   "run_file": "docs/runs/phase7/fu-phone-keeps.md",
+   "done_when": "report: fu-phone-keeps ready",
+   "note": "You found them with a phone's real store on your desk: now mend them, by the lead's ruling of 25-12-2026 at the end of the report. H2 first. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1136,
+   "role": "review",
+   "branch": "fix/fu-chat-readers",
+   "run_file": "docs/runs/phase7/fu-chat-readers.md",
+   "done_when": "review: fu-chat-readers, the people",
+   "note": "Tier A, the other: each person who loses a chat, on every page where they met it: is what they get in its place true, enough for their work, and does nothing of the words come through by another way (a notice, a search, a file's address, the inbox, an export, the activity log).",
+   "wait_for": "report: fu-chat-readers done"
+  },
+  {
+   "lane": 1179,
+   "role": "review",
+   "branch": "fix/fu-seen-buying",
+   "run_file": "docs/runs/phase7/fu-seen-buying.md",
+   "done_when": "review: fu-seen-buying, rates and rights",
+   "note": "Tier A, one of two, at 364d311fa: app.po_lines_replace() by every role, on both pools and in two companies; can anybody learn from an answer, a sentence, the trail or the timing that a rate stands, or which; the rates after every kind of change of the lines (an item twice, another pack, the order's place meanwhile); the whole answers searched for a rate.",
+   "wait_for": "none"
+  }
+ ],
+ "3": [
+  {
+   "lane": 1143,
+   "role": "review",
+   "branch": "fix/fu-other-person",
+   "run_file": "docs/runs/phase7/fu-other-person.md",
+   "done_when": "review: fu-other-person, the second look",
+   "note": "Tier A, the second of two, without reading seat 13's first: what is written, read, counted, paid or shown in the wrong person's name, when two people share one computer; and does the person at the screen understand what happened and lose nothing.",
+   "wait_for": "report: fu-other-person done"
+  },
+  {
+   "lane": 1159,
+   "role": "review",
+   "branch": "fix/fu-booked-and-away",
+   "run_file": "docs/runs/phase7/fu-booked-and-away.md",
+   "done_when": "review: fu-booked-and-away, the people",
+   "note": "Tier A, the other: as the engineer, the Project Manager, HR, the General Manager and the Executive, story 5 of docs/runs/phase7/joined-walk.md, on a computer and a phone: does each understand at once what is so and what to do.",
+   "wait_for": "report: fu-booked-and-away done"
+  },
+  {
+   "lane": 1177,
+   "role": "fix",
+   "branch": "fix/fu-early-press",
+   "run_file": "docs/runs/phase7/fu-early-press.md",
+   "done_when": "report: fu-early-press joined",
+   "note": "Your own five findings, then the join: the lead's word at the end of the report. After lane 1128, or beside it. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  }
+ ],
+ "4": [
+  {
+   "lane": 1175,
+   "role": "build",
+   "branch": "fix/fu-goods-parts",
+   "run_file": "docs/runs/phase7/fu-goods-parts.md",
+   "done_when": "report: fu-goods-parts done",
+   "note": "Lane B, the goods. The brief points to seat 15's plan; point 5 first, as a commit of its own. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  }
+ ],
+ "5": [
+  {
+   "lane": 1135,
+   "role": "review",
+   "branch": "fix/fu-chat-readers",
+   "run_file": "docs/runs/phase7/fu-chat-readers.md",
+   "done_when": "review: fu-chat-readers, the matrix and the cost",
+   "note": "Tier A, one of two: every role and company, two companies with two roles, changed roles, every agent, both pools, no context; every read of the early check's table before and after; the plans at 50,000 customers and 500,000 messages.",
+   "wait_for": "report: fu-chat-readers done"
+  },
+  {
+   "lane": 1184,
+   "role": "review",
+   "branch": "fix/fu-files-certain",
+   "run_file": "docs/runs/phase7/fu-files-certain.md",
+   "done_when": "review: fu-files-certain check",
+   "note": "Your findings 1 to 4 by the ways you found them, and that a database put back can delete nothing. Only that.",
+   "wait_for": "report: fu-files-certain fixes"
+  }
+ ],
+ "6": [
+  {
+   "lane": 1157,
+   "role": "build",
+   "branch": "fix/fu-booked-and-away",
+   "run_file": "docs/runs/phase7/fu-booked-and-away.md",
+   "done_when": "report: fu-booked-and-away done",
+   "note": "You know both sides of it now. The table first ('report: fu-booked-and-away early check'), then go on without waiting. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1205,
+   "role": "review",
+   "branch": "fix/fu-erase-assistants",
+   "run_file": "docs/runs/phase7/fu-erase-assistants.md",
+   "done_when": "review: fu-erase-assistants, last look",
+   "note": "It is in join/two already (0522, 0523): look at it there. R2-1, R2-2, R2-3 and R2-8 by the ways you found them, on the joined branch.",
+   "wait_for": "none"
+  }
+ ],
+ "7": [
+  {
+   "lane": 1197,
+   "role": "review",
+   "branch": "fix/fu-lead-asker",
+   "run_file": "docs/runs/phase7/fu-lead-asker.md",
+   "done_when": "review: fu-lead-asker data mends",
+   "note": "Moved from seat 11, which stands still. R1 to R4 are described in the check of lane 995 with the way each was found. Your R1 to R4 by the ways you found them, and the new tests with the mends taken out; the copies read after every kind of answer to 'Who asked?'. Only that.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1211,
+   "role": "review",
+   "branch": "fix/fu-stop-kept",
+   "run_file": "docs/runs/phase7/fu-stop-kept.md",
+   "wait_for": "report: fu-stop-kept done",
+   "done_when": "review: fu-stop-kept done",
+   "note": "You named what it needs: hold it against your list and against the erasure you built."
+  }
+ ],
+ "8": [
+  {
+   "lane": 1206,
+   "role": "fix",
+   "branch": "feat/vs-customers",
+   "run_file": "docs/runs/phase7/vs-customers.md",
+   "done_when": "report: vs-customers after the join",
+   "note": "It is in join/two: only what your own runs still show. The lead's last word is at the end of the report.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1199,
+   "role": "fix",
+   "branch": "fix/fu-commas",
+   "run_file": "docs/runs/phase7/fu-commas.md",
+   "done_when": "report: fu-commas mends",
+   "note": "Your own findings: the lead's ruling at the end of the review. The customers' join goes first; beside it if a place is free.",
+   "wait_for": "none"
+  }
+ ],
+ "9": [
+  {
+   "lane": 1195,
+   "role": "fix",
+   "branch": "fix/fu-phone-empty",
+   "run_file": "docs/runs/phase7/fu-phone-empty.md",
+   "done_when": "report: fu-phone-empty joined",
+   "note": "Taken over from seat 14: the lead's last word at the end of the report is the list. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1200,
+   "role": "fix",
+   "branch": "fix/fu-systems-last",
+   "run_file": "docs/runs/phase7/fu-systems-last.md",
+   "done_when": "report: fu-systems-last done",
+   "note": "Small. The last look (git show origin/feat/vs-settings-systems:docs/runs/phase7/vs-settings-systems.md, lane 1129) is the brief. Beside the phone's join. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  }
+ ],
+ "10": [
+  {
+   "lane": 1181,
+   "role": "fix",
+   "branch": "feat/vs-assistants",
+   "run_file": "docs/runs/phase7/vs-assistants.md",
+   "done_when": "report: vs-assistants joined",
+   "note": "The suites are joined, thank you. What is left: the scores of every screen on the joined build, light, dark and phone, and what they show. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1192,
+   "role": "fix",
+   "branch": "fix/fu-lead-asker",
+   "run_file": "docs/runs/phase7/fu-lead-asker.md",
+   "done_when": "report: fu-lead-asker joined",
+   "note": "Step 2 of the lead's word of 25-12-2026, 15:55: the join and the pages, P12 first. The leads are in join/two.",
+   "wait_for": "review: fu-lead-asker data mends"
+  },
+  {
+   "lane": 1196,
+   "role": "fix",
+   "branch": "fix/fu-told-whatsapp",
+   "run_file": "docs/runs/phase7/fu-told-whatsapp.md",
+   "done_when": "report: fu-told-whatsapp joined",
+   "note": "Moved from seat 4, which stands still; nothing had begun. The lead's word at the end of the report, seat 4's check above it. Your own small findings and the join: the lead's word at the end of the report. Beside lane 1175, two agents at most. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.",
+   "wait_for": "none"
+  }
+ ],
+ "11": [
+  {
+   "lane": 1209,
+   "role": "fix",
+   "branch": "fix/fu-two-tabs",
+   "run_file": "docs/runs/phase7/fu-two-tabs.md",
+   "done_when": "report: fu-two-tabs joined",
+   "note": "The join with join/two, all screens in it: the lead's last word at the end of the report. Start now, do not wait for seat 14's look."
+  },
+  {
+   "lane": 1180,
+   "role": "review",
+   "branch": "fix/fu-seen-buying",
+   "run_file": "docs/runs/phase7/fu-seen-buying.md",
+   "done_when": "review: fu-seen-buying, two people",
+   "note": "Tier A, the other, at 364d311fa: as the Inventory Manager, the General Manager and the Executive on the built app: a draft, an item's vendors, an import's columns and rows, the cancel question, each changed by a colleague while it is open, on a computer and a phone; is anything typed lost, is anything written that nobody read.",
+   "wait_for": "none"
+  }
+ ],
+ "12": [
+  {
+   "lane": 1118,
+   "role": "build",
+   "branch": "fix/fu-other-person",
+   "run_file": "docs/runs/phase7/fu-other-person.md",
+   "done_when": "report: fu-other-person done",
+   "note": "The brief is on the branch, cut from fix/fu-two-tabs. Begin with the early check (what the page sends, where it is refused, the test over every command) and report it as 'report: fu-other-person early check'; go on without waiting for an answer. Take in fix/fu-two-tabs whenever seat 11's fixes come (lane 1092): the same files.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1137,
+   "role": "fix",
+   "branch": "feat/production-only",
+   "run_file": "docs/runs/phase7/production-only.md",
+   "done_when": "report: production-only, the second round of mends",
+   "note": "All of seat 18's and seat 14's findings by the lead's ruling of 25-12-2026: what empties, the look and the way back.",
+   "wait_for": "report: production-only, the first round of mends"
+  }
+ ],
+ "13": [
+  {
+   "lane": 1142,
+   "role": "review",
+   "branch": "fix/fu-other-person",
+   "run_file": "docs/runs/phase7/fu-other-person.md",
+   "done_when": "review: fu-other-person done",
+   "note": "Your eight findings by the ways you found them, then the frame: the cover, the question, A coming back, a page renewed under the hands, on a computer and a phone.",
+   "wait_for": "report: fu-other-person done"
+  }
+ ],
+ "14": [
+  {
+   "lane": 1093,
+   "role": "review",
+   "branch": "fix/fu-two-tabs",
+   "run_file": "docs/runs/phase7/fu-two-tabs.md",
+   "done_when": "review: fu-two-tabs check",
+   "note": "Your findings by the ways you found them, and the four mends no test noticed.",
+   "wait_for": "report: fu-two-tabs fixes"
+  },
+  {
+   "lane": 1138,
+   "role": "review",
+   "branch": "feat/production-only",
+   "run_file": "docs/runs/phase7/production-only.md",
+   "done_when": "review: production-only, last look of seat 14",
+   "note": "Your own findings by the ways you found them, on the mended code, and the whole way once more with the real tools and Windows' line ends.",
+   "wait_for": "report: production-only, the second round of mends"
+  }
+ ],
+ "15": [
+  {
+   "lane": 1158,
+   "role": "review",
+   "branch": "fix/fu-booked-and-away",
+   "run_file": "docs/runs/phase7/fu-booked-and-away.md",
+   "done_when": "review: fu-booked-and-away, rights and moments",
+   "note": "Tier A, one of two: every state of its table against every place, two at once in both orders, both pools, two companies; and the whole answers searched for a reason, a kind or the days of an absence.",
+   "wait_for": "report: fu-booked-and-away done"
+  },
+  {
+   "lane": 1183,
+   "role": "fix",
+   "branch": "fix/fu-files-certain",
+   "run_file": "docs/runs/phase7/fu-files-certain.md",
+   "done_when": "report: fu-files-certain fixes",
+   "note": "You built it: the lead's ruling at the end of the report, the first and the fourth point first. Beside lane 1173, two agents at most.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1212,
+   "role": "review",
+   "branch": "fix/fu-stop-kept",
+   "run_file": "docs/runs/phase7/fu-stop-kept.md",
+   "wait_for": "report: fu-stop-kept done",
+   "done_when": "review: fu-stop-kept second done",
+   "note": "The second review of a Tier A slice: the key and what a guess at a number gives; two at once; the ways in and out nobody listed."
+  }
+ ],
+ "16": [
+  {
+   "lane": 1208,
+   "role": "fix",
+   "branch": "feat/vs-shell-panels",
+   "run_file": "docs/runs/phase7/vs-shell-panels.md",
+   "done_when": "report: vs-shell-panels after the join",
+   "note": "It is in join/two: look once at the six places the lead decided (last word at the end of the report). Before lane 1172 goes on with its pages.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1172,
+   "role": "build",
+   "branch": "fix/fu-seller-sees",
+   "run_file": "docs/runs/phase7/fu-seller-sees.md",
+   "done_when": "report: fu-seller-sees done",
+   "note": "Moved from seat 5, not begun there. After lane 1141 or beside it, two agents at most. The table first ('report: fu-seller-sees early check'), then go on without waiting; the rights and reads before the page.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1201,
+   "role": "review",
+   "branch": "fix/fu-systems-last",
+   "run_file": "docs/runs/phase7/fu-systems-last.md",
+   "done_when": "review: fu-systems-last done",
+   "note": "Your L, M, N and O by the ways you found them, and the table of reasons. Only that.",
+   "wait_for": "report: fu-systems-last done"
+  }
+ ],
+ "17": [
+  {
+   "lane": 1178,
+   "role": "fix",
+   "branch": "fix/fu-seen-buying",
+   "run_file": "docs/runs/phase7/fu-seen-buying.md",
+   "done_when": "report: fu-seen-buying joined",
+   "note": "Your own slice comes onto the collecting branch: the lead's word at the end of the report.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1204,
+   "role": "fix",
+   "branch": "fix/fu-seen-areas",
+   "run_file": "docs/runs/phase7/fu-seen-areas.md",
+   "done_when": "report: fu-seen-areas mends",
+   "note": "Your own six findings, ruled at the end of the review. Beside the join of what buying showed.",
+   "wait_for": "none"
+  }
+ ],
+ "18": [
+  {
+   "lane": 1198,
+   "role": "build",
+   "branch": "fix/fu-goods-and-money",
+   "run_file": "docs/runs/phase7/fu-goods-and-money.md",
+   "done_when": "report: fu-goods-and-money done",
+   "note": "Taken over from seat 15, which stands still; what it pushed stands. Its plan is approved whole, the lead's words at the end of the report are the order: the three faults, 2, 4, then 1 (the dealer's days; sales is in join/two); 3 once the returns are in. First take in origin/join/two.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1139,
+   "role": "review",
+   "branch": "feat/production-only",
+   "run_file": "docs/runs/phase7/production-only.md",
+   "done_when": "review: production-only, last look of seat 18",
+   "note": "Your own findings by the ways you found them, the runbook walked word by word with nine new slips, and your verdict: may the owner press it.",
+   "wait_for": "report: production-only, the second round of mends"
+  }
+ ],
+ "19": [
+  {
+   "lane": 1207,
+   "role": "fix",
+   "branch": "fix/fu-web-types",
+   "run_file": "docs/runs/phase7/fu-web-types.md",
+   "done_when": "report: fu-web-types the weight",
+   "note": "Two passes of the types first, as a commit of its own, then the seven pages' weight: the lead's last words at the end of the report.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1203,
+   "role": "fix",
+   "branch": "fix/fu-sign-in-closes",
+   "run_file": "docs/runs/phase7/fu-sign-in-closes.md",
+   "done_when": "report: fu-sign-in-closes mends",
+   "note": "Your own SC1 to SC7, ruled at the end of the review. After lane 1202.",
+   "wait_for": "none"
+  }
+ ],
+ "20": [
+  {
+   "lane": 1149,
+   "role": "build",
+   "branch": "fix/fu-next-person",
+   "run_file": "docs/runs/phase7/fu-next-person.md",
+   "done_when": "report: fu-next-person, the mechanism",
+   "note": "The lead has approved your table and answered the questions (the word of 25-12-2026 at the end of the report). Build cut 1's mechanism and its corrections of what is told today; the new kinds follow in a lane of their own.",
+   "wait_for": "none"
+  },
+  {
+   "lane": 1210,
+   "role": "build",
+   "branch": "fix/fu-stop-kept",
+   "run_file": "docs/runs/phase7/fu-stop-kept.md",
+   "wait_for": "none",
+   "done_when": "report: fu-stop-kept done",
+   "note": "Beside lane 1149. The early check first ('report: fu-stop-kept early check'), then go on without waiting."
+  }
+ ]
+}

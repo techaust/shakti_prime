@@ -1,23 +1,7 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 16:15 UTC
+updated: 25-12-2026 16:17 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1143
-role: review
-branch: fix/fu-other-person
-run_file: docs/runs/phase7/fu-other-person.md
-wait_for: report: fu-other-person done
-done_when: review: fu-other-person, the second look
-note: Tier A, the second of two, without reading seat 13's first: what is written, read, counted, paid or shown in the wrong person's name, when two people share one computer; and does the person at the screen understand what happened and lose nothing.
-
-lane: 1159
-role: review
-branch: fix/fu-booked-and-away
-run_file: docs/runs/phase7/fu-booked-and-away.md
-wait_for: report: fu-booked-and-away done
-done_when: review: fu-booked-and-away, the people
-note: Tier A, the other: as the engineer, the Project Manager, HR, the General Manager and the Executive, story 5 of docs/runs/phase7/joined-walk.md, on a computer and a phone: does each understand at once what is so and what to do.
 
 lane: 1177
 role: fix
@@ -26,3 +10,11 @@ run_file: docs/runs/phase7/fu-early-press.md
 wait_for: none
 done_when: report: fu-early-press joined
 note: Your own five findings, then the join: the lead's word at the end of the report. After lane 1128, or beside it. While you stood still every screen area and the menu panels came into join/two (082b53011): take it once, before your last runs, not for each part.
+
+lane: 1215
+role: close
+branch: fix/fu-early-press
+run_file: docs/runs/phase7/fu-early-press.md
+wait_for: none
+done_when: close: seat 3
+note: For the seat session itself, no agent for it: seats/readme.md, 'The close of a day'. The week's limit of the accounts is near. FIRST, within minutes: tell each running agent (SendMessage) to commit and push what it has and to write 'Where it stands' at the end of its report. THEN let it go on to its lane's done_when, pushing after every part. Start no other lane. When your lanes are done, push this subject and end your turn: do not run wait.sh again until the owner starts the day.

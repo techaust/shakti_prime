@@ -91,3 +91,10 @@ delete a branch, force-push, install a package or touch a hosted service.
 - Every branch is pushed after every commit, at least every 10 minutes.
 - **No line may put a long text of letters and digits after a word like key, token, secret, password, auth, credential or api** (a made-up village name in a test, in a field called key, stopped every merge on 24-12-2026): the secret scan reads the history of every branch, so such a line stays found after it is changed. In a test, name the field something else or build the text from parts.
 - No reading of the usage bars is needed during this push. If your account's usage limit stops you, push what you have, with `report: <slug> blocked` and the words "usage limit" if you still can. When the session comes back, continue the loop: the seat files say what is left.
+
+## The close of a day
+A lane with the role `close` is for the seat session itself, not for an agent. It comes when the owner ends the day or an account's limit is near.
+1. **At once:** tell every running agent (SendMessage) to commit and push all it has, tidy or not, and to write *Where it stands* at the end of its report: what is done, what is not, what failed last, the next step in one line, and what the database or the worktree holds that is not on GitHub.
+2. **Then** each goes on to its own `done_when`, pushing after every part, so that a limit in the middle costs nothing. A long suite starts only when the part before it is pushed.
+3. Start no other lane, not even one that becomes ready.
+4. When the running lanes are done, or stopped by a limit, push `close: seat <n>` as an empty commit on the lane's branch, stop the slots' databases and end the turn. Do not run `wait.sh` again until the owner starts the next day.
