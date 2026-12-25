@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled`; built by seat 2, Opus 5.6 at high |
-| State | the review's round is built; the three security suites are green on GitHub's run of `a7448ba43`; one picture is to be made and one journey case is to be run past it |
-| Next step | `e2e/notifications.spec.ts` on a seeded database without comparing pictures, the picture `notification-settings` in light, dark and phone, then the report `fixes` |
+| State | the review's round is done by seat 7; the lead has five decisions to take, the first a customer nobody calls |
+| Next step | the lead's decisions; the picture `notification-settings` in light, dark and phone; the last look of the review |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -262,7 +262,35 @@ Every suite, each on an empty database of its own, the build, the page weights a
 
 `e2e/visits.spec.ts` and `e2e/project-visits.spec.ts` pass in light, dark and phone with their pictures compared, so no picture of theirs changed.
 
-**Not run:** the rest of that one case of `e2e/notifications.spec.ts`, with pictures not compared, on a seeded database here. No picture was made. Decision 1 above (a visit WhatsApp never told of) stays for the lead.
+The rest of that one case of `e2e/notifications.spec.ts` was run afterwards (next section). No picture was made. Decision 1 above (a visit WhatsApp never told of) stays for the lead.
+
+### 25-12-2026, seat 7: fixes
+
+**For the lead to decide** (each in full in "built, needs an empty database" above)
+1. **A visit WhatsApp never told of, cancelled while another visit stood at its time, is not looked at again when that one leaves.** M1 speaks of whoever was told. If the office gave that visit by phone, nobody is asked to call. Closing it needs a mark that a cancelled visit had been confirmed.
+2. After a move's message failed and the office was asked to call, a cancellation names both days. This changed what one existing test expected.
+3. L12's words are not changed: `queued_in_part` can be untrue; a sentence is proposed.
+4. L1 covers a visit's messages only, not quotes, orders, reminders to pay or requests for papers.
+5. L3 asks for a call only when the earlier word is untrue now.
+
+**Built:** M1, M2, L1 to L10 and "once for one visit and one reason", each with a test, within decisions 1, 4 and 5; the table is above. Of 40 breaks of the rules all are seen by a test; L7 was not broken by itself. Main is taken in up to `f89d5d880`; ours are migrations 0479 to 0482.
+
+**The random lives:** 400 with own seeds, compared before any event was given again, then 41 on the last functions; about the first 325 ran before the last function change. Three faults were found and fixed. The seeds left over, and why, are above.
+
+**The full security suite was not green here in one run.** On the empty 54331 at `7031d36e7` five tests failed that had not followed the round: one of db, four of domain. No code changed for them; one, domain `visits`, now sends its messages between the moves. They are fixed in `a7448ba43` and were run again by file only. **GitHub's run of `a7448ba43` (51750121312) passed all three suites, db, domain and web, each on an empty database.** Only this file has changed since.
+
+**Journeys**
+
+| Spec | Result |
+|---|---|
+| `e2e/visits.spec.ts`, `e2e/project-visits.spec.ts` | pass on GitHub in light, dark and phone, pictures compared |
+| `e2e/notifications.spec.ts` | passes here on the freshly seeded 54331 in light, dark and phone, **pictures not compared**: 44 passed with the sign-ins, 2 skipped ("marks every unread notice read" runs in light only) |
+
+**For whoever has the kit's question (the dialog that fades in):** on GitHub, dark only, `e2e/stock-counts.spec.ts`, "is cancelled from the list before anyone counts it", failed because the contrast check looked at "Cancel this count" while it was still fading in; the second try then met the count the first had left open. This slice touches no file of it, and it passes in light and on a phone.
+
+**The other checks:** whole-repository lint, typecheck, format, copy, unit tests, `db:generate`, the generated documents, the build and the page weights pass; the numbers are above. One bad document link is main's own, in `fu-label-files.md`.
+
+**Not run or not done:** the picture `notification-settings` has changed (one more kind of notice) and is not made, in light, dark and phone; until it is, GitHub's part 2 of the journeys fails on it. The whole suite was not run here a second time.
 
 ## Review
 
