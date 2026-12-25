@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ExpectedUpdatedAtSchema } from '../as-read';
 import { E164Schema, PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { VisitsAsRead } from '../projects/schedule';
+import { VisitsAsRead } from '../projects/visits-as-read';
 import { CalendarDateSchema } from '../tax/engine';
 import { IsoWeekdaySchema } from './enums';
 

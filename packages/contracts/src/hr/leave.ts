@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { VisitsAsRead } from '../projects/schedule';
+import { VisitsAsRead } from '../projects/visits-as-read';
 import { CalendarDateSchema } from '../tax/engine';
 import { LeaveAdjustKindSchema, LeaveMovementKindSchema, LeaveRequestStateSchema } from './enums';
 import { isHalfDayStep, LEAVE_DAYS_PER_YEAR_MAX } from './people';

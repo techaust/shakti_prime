@@ -3,7 +3,8 @@ import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
 import { LeftSignInFacts, PersonStandingDto } from '../../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../../ids';
-import { VisitsAsRead, VisitsInTheWayDto } from '../../projects/schedule';
+import { VisitsInTheWayDto } from '../../projects/schedule';
+import { VisitsAsRead } from '../../projects/visits-as-read';
 import { StaffRoleKeySchema } from '../../roles';
 
 /** One role per entity. A user without a row for an entity cannot see it at all. */

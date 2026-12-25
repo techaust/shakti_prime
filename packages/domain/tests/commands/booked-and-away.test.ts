@@ -190,7 +190,7 @@ beforeAll(async () => {
     name: TYPE,
     daysPerYear: 12,
     carriesForward: false,
-    isPaid: true,
+    paid: true,
   });
 });
 
@@ -409,8 +409,9 @@ describe('leave with visits in its days', () => {
       visits: named.visits.map((v) => ({ id: v.id, startsAt: v.startsAt })),
       others: 0,
     });
-    // HR's refusal names no visit.
-    const untold = await refusal(hr, approveLeave, { id });
+    // HR's refusal names no visit; another of them, since whoever typed a request approves none.
+    const colleague = await person('hr_admin', [...ALL_ENTITY_IDS]);
+    const untold = await refusal(colleague, approveLeave, { id });
     expect(untold.details?.asRead?.now).toEqual({ visits: [], others: 2 });
     expect(JSON.stringify(untold.details)).not.toContain(slot.id);
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectStateSchema } from './enums';
 import { SubsidyVisitStageSchema } from './subsidy';
+import { VISITS_IN_THE_WAY_MAX } from './visits-as-read';
 
 /**
  * The field scheduling board (J5, docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04): crews,
@@ -629,9 +630,6 @@ export const VisitsWithoutPersonDto = z
   .strict();
 export type VisitsWithoutPersonDto = z.infer<typeof VisitsWithoutPersonDto>;
 
-/** The most visits a question names; the rest are counted with those its reader may not read. */
-export const VISITS_IN_THE_WAY_MAX = 50;
-
 /**
  * The visits to come of a person that leave, a last day, another role or a project taken away would
  * leave without them, as the question before it says them (docs/runs/phase7/fu-booked-and-away.md):
@@ -667,15 +665,6 @@ export const ProjectLeaversVisitsInput = z
   })
   .strict();
 export type ProjectLeaversVisitsInput = z.input<typeof ProjectLeaversVisitsInput>;
-
-/** What such a question showed, sent back with its answer; not sent, it showed no visit. */
-export const VisitsAsRead = z.object({
-  visits: z
-    .array(z.object({ id: IdSchema, startsAt: z.iso.datetime() }))
-    .max(VISITS_IN_THE_WAY_MAX),
-  others: z.number().int().min(0),
-});
-export type VisitsAsRead = z.infer<typeof VisitsAsRead>;
 
 /** Whom a visit is for: a project going on, looked for by its customer, village or number. */
 export const FindVisitProjectsInput = z

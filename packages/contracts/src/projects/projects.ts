@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { SubsidySchemeSchema } from '../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { VisitsAsRead } from './schedule';
+import { VisitsAsRead } from './visits-as-read';
 import {
   DraftSkipReasonSchema,
   MilestoneStateSchema,
