@@ -311,13 +311,13 @@ describe('the views of the orders list', () => {
 
   it('are searched by the customer’s name or the number, and kept to one maker', async () => {
     const exec = await createTestPrincipal('executive');
-    const named = await view(exec, 'attention', { q: 'gopal' });
+    const named = await view(exec, 'attention', { q: 'views gopal' });
     expect(named.names).toEqual(['colleague', 'second']);
     expect(named.counts).toEqual({ attention: 2, on_the_way: 0, delivered: 0, all: 2 });
     expect(named.page.searchCapped).toBe(false);
     expect((await view(exec, 'all', { q: 'views/so/invoiced' })).names).toEqual(['invoiced']);
     expect((await view(exec, 'all', { q: 'inv_iced' })).names).toEqual([]);
-    expect((await view(maker, 'all', { q: 'gopal' })).names).toEqual([]);
+    expect((await view(maker, 'all', { q: 'views gopal' })).names).toEqual([]);
     expect((await view(maker, 'all', { q: 'views/so/colleague' })).names).toEqual([]);
     expect((await view(exec, 'attention', { madeBy: maker.id })).names).toEqual(ATTENTION);
     expect((await view(lead, 'attention', { entityId: 2 })).names).toEqual(['second']);
