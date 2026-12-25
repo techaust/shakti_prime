@@ -323,12 +323,18 @@ test.describe('as an Executive with a new price list', () => {
 test.describe('as two Executives on one price list', () => {
   test.use(signedInAs('executive'));
 
-  test('neither sets a price over one the other just set, unread', async ({ page, browser }) => {
+  test('neither sets a price over one the other just set, unread', async ({
+    page,
+    browser,
+  }, testInfo) => {
     test.slow();
+    // An attempt that failed may have left its list approved, and a new draft starts with the prices
+    // of the approved one before it: each later attempt, and project, takes an earlier day.
+    const day = `0${String(2 - Math.min(testInfo.retry, 1))}`;
     const starts = {
-      'desktop-light': '01-01-2094',
-      'desktop-dark': '01-01-2095',
-      phone: '01-01-2096',
+      'desktop-light': `${day}-01-2093`,
+      'desktop-dark': `${day}-01-2092`,
+      phone: `${day}-01-2091`,
     }[projectName()];
     const list = `Commercial, ${SEND_AGAIN_COMPANY.name}`;
     const panel = 'Solar module 540 Wp';
@@ -432,14 +438,13 @@ test.describe('as two Executives on one price list', () => {
     await expect(page.getByText(`${list} is approved.`)).toBeVisible();
     await box(other).fill('12000');
     await box(other).press('Enter');
-    await expect(
-      other
-        .getByText('the price list was approved meanwhile and is no longer a draft', {
-          exact: false,
-        })
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    const closed = other
+      .getByRole('alert')
+      .filter({ hasText: 'Arvind Mehta approved this list' })
+      .first();
+    await expect(closed).toBeFocused();
+    await expect(closed).toContainText('This price was not saved:');
+    await expect(closed).toContainText(`${panel}, 12000`);
     await theirs.close();
 
     await (await hydrated(page.getByRole('button', { name: /^More actions for/ }))).click();
