@@ -90,6 +90,9 @@ async function away(state: 'requested' | 'approved', hours: [string, string], by
                values (${one.leaveId}, ${E}, ${one.employeeId}, ${kindId}, ${DAY}, ${DAY}, 1, ${state},
                        ${REASON}, ${userId}, ${state === 'approved' ? by : null},
                        ${state === 'approved' ? new Date().toISOString() : null})`;
+      // On the project, as a visit booked by the command puts them.
+      await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+               values (${newId()}, ${E}, ${PROJECT}, ${userId}, ${by})`;
       await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
                  ends_at, state, confirmed_at, confirmed_by, proposed_by, created_by)
                values (${one.slotId}, ${E}, ${PROJECT}, ${STEP}, ${userId}, ${at(hours[0])}, ${at(hours[1])},
@@ -117,6 +120,8 @@ afterAll(async () => {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       await tx`delete from schedule_slots where id = any (${people.map((p) => p.slotId)})`;
+      await tx`delete from project_assignments
+                where project_id = ${PROJECT} and person_id = any (${people.map((p) => p.userId)})`;
       await tx`delete from leave_requests where id = any (${people.map((p) => p.leaveId)})`;
       await tx`delete from employees where id = any (${people.map((p) => p.employeeId)})`;
       await tx`update leave_types set archived_at = now() where id = ${kindId}`;
@@ -222,6 +227,9 @@ describe('why somebody is away', () => {
     // Approved leave the schedule does not hold yet is said by the visits it leaves.
     expect(said[0]).toEqual({ asked: true, kind: null });
     const without = await schedule.listVisitsWithoutPerson({ entityId: E });
-    expect(without).toMatchObject({ ok: true, data: { visits: [{ id: people[1]?.slotId }] } });
+    if (!without.ok) throw new Error(without.error);
+    const waiting = without.data.visits.map((visit) => visit.id);
+    expect(waiting).toContain(people[1]?.slotId);
+    expect(waiting).not.toContain(people[0]?.slotId);
   });
 });

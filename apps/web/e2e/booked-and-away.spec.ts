@@ -41,10 +41,17 @@ async function plannerOf(
   if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(context);
   const page = await context.newPage();
   const kept: Promise<string>[] = [];
-  page.on('response', (answer) => {
-    const kind = answer.headers()['content-type'] ?? '';
-    // Documents, the RSC payload and server actions' answers.
-    if (/html|x-component|json/.test(kind)) kept.push(answer.text().catch(() => ''));
+  // Documents, the RSC payload and server actions' answers, once whole: a page left while something
+  // was still on its way never gets the rest of it, and waiting for that would never end.
+  page.on('requestfinished', (request) => {
+    kept.push(
+      request.response().then(async (answer) => {
+        const kind = answer?.headers()['content-type'] ?? '';
+        // A redirect has no body to read.
+        const read = answer !== null && answer.status() < 300 && /html|x-component|json/.test(kind);
+        return read ? answer.text() : '';
+      }),
+    );
   });
   await signInThroughScreens(page, emailFor(J.planner.key));
   return { page, answers: async () => (await Promise.all(kept)).join('\n') };
@@ -53,7 +60,7 @@ async function plannerOf(
 /** Fills the visit's form for the journey's day, and presses `button`. */
 async function choose(page: Page, who: string, button: string): Promise<void> {
   const other = page.getByRole('radio', { name: 'Choose another time' });
-  await hydrated(page.getByLabel('Who goes'));
+  await hydrated(page.getByRole('button', { name: button }));
   if ((await other.count()) > 0) await other.check();
   await page.getByLabel('Who goes').selectOption({ label: who });
   await page.getByRole('textbox', { name: 'Day', exact: true }).fill(J.typedDay[projectName()]);
@@ -75,7 +82,7 @@ test.describe('somebody booked who is away', () => {
     page,
     browser,
   }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(180_000);
     const project = projectName();
     const [first, second] = [J.engineers[project].name, J.others[project].name];
     const day = J.typedDay[project];
@@ -128,7 +135,10 @@ test.describe('somebody booked who is away', () => {
     await expect(planner.getByText('This visit clashes with another booking')).toHaveCount(0);
     await expectNoAxeViolations(planner);
     await planner.goto(scheduleOf(J.entityId, J.day[project]));
-    await expect(planner.getByText('Asked to be away', { exact: false }).first()).toBeVisible();
+    // Said in the day's lists and in the grid, of which one shows at a width.
+    await expect(
+      planner.getByText('Asked to be away').filter({ visible: true }).first(),
+    ).toBeVisible();
     await expect(planner.getByText('need a look')).toHaveCount(0);
     await expectNoAxeViolations(planner);
 
@@ -200,7 +210,7 @@ test.describe('somebody booked who is away', () => {
     await planner.reload();
     await expect(planner.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
     await expect(waits).toHaveCount(0);
-    await page.goto('/admin/users');
+    await page.goto('/admin/users?view=all');
     await (await hydrated(page.getByRole('searchbox'))).fill(second);
     await rowOf(dataGrid(page, 'People'), second).getByRole('link', { name: second }).click();
     await expect(page.getByRole('heading', { name: second, level: 1 })).toBeVisible();
