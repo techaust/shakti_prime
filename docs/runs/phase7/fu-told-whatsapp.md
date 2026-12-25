@@ -412,26 +412,105 @@ Judged from the code, the queries' answers and `customer-told.test.tsx` (run her
 **For seat 4:** the database on 54332 is used. One function changed on purpose (`app.visit_cancel_told()`) was put back, and all 33 functions of 0480 and 0482 there match the files. The scripts are in `second/` of the lane's scratch folder: `go.sh`, `walk2.ts`, `mutate.py`.
 
 ### Check of the fixes (seat 4, lane 1153)
-Under way, 25-12-2026. Judged: the code of `c03e38a87`; only text and start marks came after it.
+25-12-2026, Opus 5.6 at high. **Verdict: yes, it may go to the prep.** Nothing critical, high or medium. M1, M2, L1 to L10 and "once for one visit and one reason" hold, in their own tests and in 480 lives of my own. Nothing has to be mended first; F1 and F3 are small and worth taking along if somebody opens these files anyway. The prep has work of its own, since `main` has moved (below).
 
-**So far**
-- `git diff a7448ba43 HEAD` touches this file alone, so GitHub's run of `a7448ba43` stands for the code as it is.
-- A dry merge with `origin/main` is clean: `main` holds nothing this branch has not taken in, and its last migration is still 0478.
-- On the empty 54331, before any walk filled it: db `phase4-sweep` and `grants` 495 passed; domain, the eight files the slice touches, 278 passed; web, the five files, 175 passed.
-- **M1 and M2 hold** (*run*, my own script): the four ways of the table; then every way out of a time (cancelled, moved, its project ended, the customers parted), the other visit told and untold, with one and with two people, the events in both orders, at one moment, and with the two commands on two connections at one moment, 48 cases. Nobody waited for a visit that does not come without a message or a call. "Done" is refused before the start (`slot_not_started`).
-- Two low findings so far, with their evidence below at the end: a time notice taken for an earlier one, and a later visit of a called-off time told to the other person alone.
-- **The branch is behind `main` again.** The dry merge above was with `main` as it stood at 09:30 UTC; #496 merged at 09:45 and brought its own 0479 to 0489. Now eleven files conflict: `docs/05-database.md`, the two generated documents, `packages/contracts/src/notifications.ts`, `packages/db/src/schema/notifications.ts`, `packages/domain/src/queries/notifications/notices.ts`, the migration journal and four snapshots. `main` redefines none of our functions, but its 0479 rewrites both checks on a notice's kind: ours go behind 0489 and must keep `main`'s kinds.
-- **300 lives of my own,** seeds 115300 to 115499 drawn freely and 215300 to 215399 that favour two visits at one time, each compared before anything was given twice: 645 messages, 190 notices. After the hour's sweep nobody waited for a cancelled visit unasked for, no visit had two notices of one cancellation, no message hung, and no log line held a phone number.
+Judged: the code of `c03e38a87`, on 54331, through the real commands, event workers, messaging worker, sweep and webhook worker, WhatsApp stood in for, people and numbers invented. *Run* means seen there, *read* means followed in the code.
 
-**The two low findings so far**
+**For the prep: `main` has moved since.** At 09:30 UTC a dry merge was clean. #496 merged at 09:45 with its own migrations 0479 to 0489. Against `e9314a9c3` eleven files conflict: `docs/05-database.md`, `docs/data/data-dictionary.md`, `docs/data/erd.md`, `packages/contracts/src/notifications.ts`, `packages/db/src/schema/notifications.ts`, `packages/domain/src/queries/notifications/notices.ts`, the migration journal and four snapshots.
+- Ours go behind 0489, with journal times after `main`'s.
+- `main` redefines none of our 33 functions. Its 0479 rewrites both checks on a notice's kind: ours must keep every kind of `main`, `left_can_sign_in` too.
+- After it: `db:docs`, the three database suites, and the pictures.
 
-*A. Told that nobody comes, and the visit that comes after all is told to somebody else alone* (*run*; on `main` too, by reading). A visit is told to the farmer and cancelled, "cancelled: day 1". A new visit for day 1 goes to whoever wrote last, the son. The farmer believes nobody comes, a team comes, and the office is not asked to call, since the message arrived. Lives 215340 and 215350, 2 of 300, and a small case of its own. The cause: a first booking goes to one chat (`milestones.ts`, `tellOfBooking()`, `told.size === 0 ? [null]`), and `app.visit_untold()` is asked only when a message did not go. Smallest mend: ask `readVisitUntold()` after every booking that goes to no chat already told of it, for a person other than the one it goes to, and ask for the call.
+#### New findings, all low
+| | Finding | What the customer reads, what the office believes | Smallest mend |
+|---|---|---|---|
+| F1, *run*; on `main` too (*read*) | **Told that nobody comes, and the visit that comes after all is told to somebody else alone.** A first booking goes to one chat, the newest (`apps/web/src/workers/messaging/milestones.ts`, `tellOfBooking()`), and `app.visit_untold()` is asked only when a message did not go. In 15 of 480 lives (215340, 215350, 315303, 315315, 315334, 315361, 315368, 315373, 315377, 315390, 315420, 315425, 315467, 315476, 315478) and in a case of its own | The farmer: "booked day 1", "cancelled: day 1". The new visit for day 1 is told to his son. A team comes. The office believes the customer knows, and is not asked to call | Ask `readVisitUntold()` after a booking for a person other than the one it went to, and ask for the call |
+| F2, *run* by a case made for it, in none of the lives; new with this round | **A time notice taken for an earlier one.** A stands on day 2, told. B, told day 1, is moved to day 2, its message fails, the office is asked to call. B is moved to day 3; while that message waits A is cancelled; B is moved back to day 2. Nothing is sent (`app.visit_booked_occasion()` takes the failed message for the same word) and nobody is asked again (`app.notice_visit_call_people()`, 0482, looks since its last notice only for a booking of another start) | Last word: "cancelled: day 2". B comes on day 2. The office was asked once, before that word | In that check count a cancellation too that names the start and went after the notice |
+| F3, *run*; new | **The question asks for a call that is not needed, and speaks of people who are not there.** One person: A's cancellation did not arrive, B stands at the time and was never told, and B is cancelled. `app.visit_cancel_check()` counts B's empty chat as a person beside the farmer | Question: "We gave this time to more than one person, and not all of them can be told on WhatsApp. Please call the customer." There is one, and the message then reaches him; no notice comes | Put a visit nobody was told of with the chat its message would take, before people are counted |
+| F4, *run* with the chat's number removed as the erasure removes it, not through the erasure itself; new | **An erased relative is still counted.** `app.whatsapp_chat_phone()` gives a chat without a number its own id | The son was told and is erased. The notice says "The customer and one more person knew of this visit. Make sure each of them hears": nobody can be asked for him, and nobody should be | Leave chats without a number out of the count (`visit_people`, `peopleTold`) |
+| F5, *run* | **One place of L7 has no test,** the count of a message that fails later (`packages/domain/src/queries/messaging/answers.ts`, `peopleTold`): set to 0, all 175 tests of the four web files pass. It works: three cases of mine say "one more person". The line in the notification panel has no test either (*read*) | none today | One test of each |
+| F6, *run*; seat 20's 42011 | **One hour, two calls.** Two visits of one time are cancelled, one word speaks for both and does not arrive: the call names one visit, and the hourly sweep sends the word again or asks for a second call. Lives 215397, 315359, 315365 | Called at once, and an hour later once more about the same hour. Nobody is missed | Name in the first notice every cancelled visit of that time the person waits for |
+| F7, *run*; on `main` too (*read*) | **Customers parted: whoever was told of a visit that is now the other customer's** hears nothing and nobody is asked. Life 315388 and a case of its own | The son of A waits for a team that goes to B | A follow-up, with the parting itself |
+| F8, *read* | `docs/runbooks/incidents.md:311` still says "another visit of the project" (it is any visit to the customer in the company), and does not name the notice "Call a customer about the time of a visit" | none | Two sentences |
 
-*B. A time notice taken for an earlier one* (*run*, by a case made for it; in none of the lives; new with this round). A stands on day 2, told. B, told day 1, is moved to day 2, its message fails, the office is asked to call. B is moved to day 3, and while that message waits A is cancelled: "cancelled: day 2" is read. B is moved back to day 2. Nothing is sent (`app.visit_booked_occasion()` takes the failed message for the same word) and nobody is asked again (`app.notice_visit_call_people()`, 0482, looks since its last notice for a booking of another start, not for "nobody comes"). The customer's last word for day 2 is that nobody comes, and B comes. Smallest mend: in that check also count a cancellation that names the start and went after the notice.
-- **60 long lives more** (315300 to 315359, 30 to 45 steps, 399 messages): the same, but for finding A in three of them (315303, 315315, 315334). Finding A is in 5 of 360 lives by now.
-- **The definers of 0480 and 0482** (*run*): every one has an empty `search_path`, none is open to `public` or `readonly_reporter`, the helpers are open to no login role. With no settings and without the permission each refuses; asked for another company each refuses; asked with one company for another's project each answers nothing.
-- **The sweep with many rows** (*run*, rolled back): 2,000 projects of one company, each with a cancelled visit told and still to come: `app.visit_projects_waiting()` takes 8.5 s in one query, about 4 ms a project, so its budget of 3 s cannot stop it. The other two lists take 2 ms. Such a company has a few dozen such visits, so nothing is to be done now.
-- **480 lives in all** (120 long ones more, 315360 to 315479; 1,807 messages, 462 notices). After the hour's sweep nobody waited for a cancelled visit unasked for. Finding A came up in 15 of them, decision 1 in 22.
-- **Decision 4 is real** (*run*; on `main` too): two customers joined, the order confirmation of the one waits on the other's chat, they are parted, and it goes out: the person reads another customer's order number and amount.
-- **Rules taken out:** M1 (three ways), M2 (three), L1, L2 and L3 (two ways): each is noticed by a test. L4 to L10 are under way.
-- **L4 to L10 with their rule taken out,** 13 more: twelve noticed by a test. L7 was broken in five places: the notice's count, a cancellation, a move and the push alert are each seen; **the count of a message that fails later is not** (`peopleTold` in `packages/domain/src/queries/messaging/answers.ts` set to 0: all 175 tests of the four web files pass). "Once" is still to be broken; the changed functions are put back and all 33 compared with the files.
+#### The random lives
+My own script, written afresh. Each life is compared with a truth kept beside the system, **before anything is given twice**, then after an hour and the sweep, then after every event came again.
+
+| Seeds | Lives | Messages |
+|---|---|---|
+| 115300 to 115499, drawn freely | 200 | 455 |
+| 215300 to 215399, two visits at one time favoured | 100 | 190 |
+| 315300 to 315479, long: 30 to 45 steps, three days, a son in most | 180 | 1,162 |
+
+462 notices. In them: bookings, moves, there and back, another engineer, cancellations, an ended project, visits done, two projects, two people, STOP, consent withdrawn and given again, paused templates, a number out of use, customers joined and parted, reminders, refusals, failures reported later, answers that never come, workers that stop, two connections at one moment.
+
+- **Left waiting for a visit that does not come, with nobody asked:** at first six lives. In five (215397, 315359, 315365, 315415, 315439) the hour's sweep settles it: a worker had stopped, or F6. The sixth, 215380, was my comparison's own mistake, corrected since. **After the sweep: none.**
+- **Told that nobody comes while somebody does:** in 33 lives the office was asked to call, in 15 it is F1.
+- **No visit had two notices of one cancellation,** none came twice for one start, no message hung after the sweep.
+- **One message was untrue as it was read** (115424): the visit was moved while WhatsApp had the message. The office was asked to call.
+- **The same words twice in a row,** 7 lives: another visit of a called-off time is cancelled as well. True, and the brief's N1.
+- **What an event given again says new** I read in nine lives: each time it spoke of a visit WhatsApp had never told of (decisions 1 and 5), and of nothing else.
+- **No phone number** in any log line of these runs, nor in the visits' events.
+
+#### The points one by one
+| Point | How | Result |
+|---|---|---|
+| M1 | *run* | The four ways of the table hold. 48 cases more: the other visit cancelled, moved, gone with its project, or another customer's after a parting; told and untold; one person and two; both orders, events at one moment, and both commands at one moment. Nobody waits without a message or a call. "Done" is refused before the start |
+| M2 | *run* | The farmer on the old number, the son on the new: the son reads nothing, of a move or a cancellation, the question says `no_chat`, one call each. If the farmer writes on the new number he is told there |
+| Once | *run* | Four workers at one moment for three different people: one notice. A failure given again after a STOP: one. Two people, two visits of one act: one notice when it is known at once, one for each visit when the failures come later; giving all again beside two sweeps adds none. The opposite fault: F2 |
+| L1 | *run* | mended for visits; the rest is decision 4 |
+| L2 | *run* | mended |
+| L3 | *run* | mended, but F1 and F2 |
+| L4 | *run* | mended |
+| L5 | *run* | mended; settled after the hour in every life |
+| L6 | *run* | mended; both days named in 3 lives |
+| L7 | *run* | mended; broken in five places, four seen by a test, F5 |
+| L8 | *run* | mended, both kinds |
+| L9 | *run* | mended for a cancellation |
+| L10 | *run* | its test fails with the rule out |
+
+**Rules taken out:** 25 breaks, M1 (3), M2 (3), L1, L2, L3 (2), L4 (2), L5, L6, L7 (5), L8 (2), L9, L10, "once" (2). 24 are seen by a test, the other is F5. All are put back; the 33 functions are compared with the files.
+
+**What the fixes brought with them**
+- *The definers (run):* every function has an empty `search_path`; none is open to `public` or `readonly_reporter`; the helpers are open to no login role. With no settings, without the permission, or for a company outside the request each refuses; another company's project under one's own company answers nothing.
+- *Their text (read):* compared line by line with `main`'s latest. Only the lines the rulings need differ.
+- *Locks (read):* chat, then message, then visits by id, shared where two could cross. No deadlock in the lives.
+- *The sweep with many rows (run, rolled back):* 2,000 projects of one company, each with a cancelled visit told and still to come, take `app.visit_projects_waiting()` 8.5 s in one query, about 4 ms a project; its budget of 3 s cannot stop it, and at some 7,000 the 30 s limit of the login would stop the whole files sweep. A company has a few dozen. Nothing to do now.
+
+#### The five decisions
+1. **A visit never told of, cancelled while another stood at its time: leave it, as the first follow-up.** In 22 of 480 lives. The customer, told by phone if at all, hears nothing. If the other visit is cancelled, the word or the call names the same hour, so the customer hears. Only when it is *moved* is nobody asked. The office read "Nothing is sent to the customer" when it cancelled. It needs the mark that a visit was once confirmed.
+2. **Both days named after a call was asked for: right.** 3 lives name two days. True, though the second may be new to them.
+3. **The sentence of `queued_in_part`: take the proposal.** It came up twice among 273 questions, and today's is untrue whenever each was given another day (*run*: an ended project). With F3 mended the new one is true in every case I met.
+4. **Quotes, orders, reminders, papers: a follow-up of its own, before the others.** Not in the lives. Tried once and it is real, on `main` too (*run*): two customers joined, the order confirmation of the one waits on the other's chat, they are parted, and it goes out. The person reads another customer's order number and amount, the office believes its customer was told. Rare, since a message seldom waits long, but it is somebody else's money.
+5. **A call only when the earlier word is untrue: right.** In 168 lives a visit stood that nobody was told of, most for want of a chat, consent or template; a notice for each would teach the office to skip them. F1 is the case where the earlier word is untrue and nobody is asked.
+
+#### The sentences
+True in every case I met, but for:
+- `queued_in_part`: F3 and decision 3.
+- `no_chat`, "they have no WhatsApp chat with this company": untrue where the farmer's chat is on the old number or his message did not arrive; since M2's mend it is said more often. The call is right. "We cannot reach them on WhatsApp" would do.
+- `time_taken`, "for the time we gave them": nobody gave one where neither message arrived (*run*). Harmless.
+- The two notices and their lines on more than one person: true but for F4.
+
+#### The browser
+Still to come.
+
+#### The checks
+| Check | Result |
+|---|---|
+| `git diff a7448ba43 HEAD` | this file alone, so GitHub's run of `a7448ba43` stands; the whole suites were not run again |
+| On the empty 54331, before any life | db `phase4-sweep`, `grants` 495; domain, eight files, 278; web, five files, 175: all passed |
+| Unit tests | contracts 392, db 249, domain 4,593, web 4,051 passed and 1 skipped |
+| Typecheck of the four packages | clean |
+| ESLint of the files the slice changed | still to come |
+| `format:check`, `copy-lint`, `db:generate`, `db:docs` | clean; no schema change; nothing written |
+| Build, page weights | pass; 153 pages within budget |
+| Document links | one bad path, in `fu-label-files.md`, on `main` too |
+
+#### Not checked
+- The three whole suites and the journeys on this VM, and nothing after a merge with today's `main`.
+- The erasure itself run beside a relative's chat (F4 stands on the chat as it leaves it), and a visit made by the assistant or picked by a customer.
+- Days going by: the time of a visit came only in one case; the lives let minutes and hours pass.
+- That F1, F7 and decision 4 stand on `main` was read, not run there.
+- Seat 7's `EXPLAIN` numbers, but for the sweep.
+
+The database on 54331 is used. My scripts are deleted, no server of mine runs, no picture is in the branch.
