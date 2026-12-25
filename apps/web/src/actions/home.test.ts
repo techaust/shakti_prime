@@ -12,7 +12,11 @@ interface State {
 }
 const state = vi.hoisted((): State => ({ principal: undefined, session: undefined, calls: [] }));
 
-vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+  // The journeys' clock is read from a cookie; none is set here.
+  cookies: () => Promise.resolve({ get: () => undefined }),
+}));
 vi.mock('../workers/outbox', () => ({ nudgeOutbox: () => undefined }));
 vi.mock('../auth/current-principal', () => ({
   currentPrincipal: () => Promise.resolve(state.principal),
@@ -61,7 +65,8 @@ describe('the home actions', () => {
     );
     const hostile = Array.from({ length: 500 }, () => 1);
     await (homeCaller as unknown as (...a: unknown[]) => Promise<unknown>)(hostile);
-    expect(state.calls.map((c) => c.entityIds)).toEqual([[1], [2]]);
+    // The calls to make are the Cold Caller's; a Lead Converter's day is Converting's next steps.
+    expect(state.calls.map((c) => c.entityIds)).toEqual([[1]]);
     state.calls = [];
     await (myProgress as unknown as (...a: unknown[]) => Promise<unknown>)(hostile);
     expect(state.calls.map((c) => c.entityIds)).toEqual([[1], [2]]);

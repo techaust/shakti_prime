@@ -102,6 +102,17 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
+      'apps/web/src/actions/home-day.ts': [
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeOrdersMonth homeOrdersByDay',
+        'homePastDues homePastDue',
+        'homePeopleToday homePeople',
+        'homeProjectsLate',
+        'homeSteps loadConvertingBoard',
+        'homeTeamQueues listTeamQueues',
+        'homeWaiting whereAllowed',
+        'homeWeeks homeWeek',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
