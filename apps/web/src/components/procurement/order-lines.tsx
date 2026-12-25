@@ -11,6 +11,7 @@ import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
 import { lineBox, shownRate, type DraftLine, type QuotedRate } from '../../screens/order-draft';
 import { FailureMessage } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import type { CommandFailure } from '../screens/use-command';
 import { ItemPicker } from './item-picker';
 import { useShown } from './use-shown';
@@ -113,6 +114,12 @@ function OrderLines({
   const t = useTranslations('procurement.orderForm');
   const many = useTranslations('procurement.units');
   const each = useTranslations('procurement.perUnit');
+  const commaWords = useCommaWords();
+  /** What is wrong in a line's box; of a comma that groups no thousands, what to write instead. */
+  const wrongHere = (kind: 'qty' | 'rate', itemId: string, typed = '') => {
+    const wrong = wrongIn(lineBox(kind, itemId));
+    return wrong === undefined ? undefined : (commaWords(typed) ?? wrong);
+  };
   return (
     <ul className="divide-border border-border flex flex-col divide-y border-b">
       {lines.map((line) => {
@@ -144,7 +151,7 @@ function OrderLines({
             <Field
               id={lineBox('qty', line.itemId)}
               label={t('qty')}
-              error={wrongIn(lineBox('qty', line.itemId))}
+              error={wrongHere('qty', line.itemId, line.qty)}
               actions={<span className="text-text-muted">{many(line.unit)}</span>}
             >
               <Input
@@ -160,7 +167,7 @@ function OrderLines({
               <Field
                 id={lineBox('rate', line.itemId)}
                 label={t('rate')}
-                error={wrongIn(lineBox('rate', line.itemId))}
+                error={wrongHere('rate', line.itemId, line.typedRate)}
                 helper={
                   quote !== undefined ? (
                     <>

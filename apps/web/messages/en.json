@@ -12797,7 +12797,8 @@
     "cameraQrOnly": "This browser’s camera reads QR codes only. For any other code, use a handheld scanner or type it.",
     "cameraDenied": "The camera could not be opened. Allow the camera for this site, or use a handheld scanner.",
     "cameraNone": "This device has no camera the browser can use. Use a handheld scanner, or type the code.",
-    "closeCamera": "Done"
+    "closeCamera": "Done",
+    "cameraNotOpened": "The camera did not open. Check your connection, then try again."
   },
   "schedule": {
     "title": "Visit schedule",
