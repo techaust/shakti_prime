@@ -986,14 +986,20 @@ describe('HR', () => {
     );
     expect(mine.total).toBe(people);
     expect(mine.atWork + mine.goneHome).toBe(byPresence.in + byPresence.late + byPresence.waiting);
-    // The findings the report names. The page's "not in" also holds who starts later or has no
-    // shift, and until the day is over whoever is on leave or has the day off and came nowhere.
-    const elsewhere = mine.onLeave + mine.dayOff + mine.startsLater + mine.noShift;
-    expect(mine.notIn.count + elsewhere).toBe(
-      byPresence.not_in + byPresence.away + byPresence.day_off,
-    );
-    expect(mine.onLeave).toBeGreaterThan(byPresence.away);
-    expect(mine.notIn.count).toBeLessThan(byPresence.not_in);
+    // Who is on leave, off, due later, without a shift or missing is the same on both, by day.
+    expect({
+      notIn: mine.notIn.count,
+      onLeave: mine.onLeave,
+      dayOff: mine.dayOff,
+      startsLater: mine.startsLater,
+      noShift: mine.noShift,
+    }).toEqual({
+      notIn: byPresence.not_in,
+      onLeave: byPresence.away,
+      dayOff: byPresence.day_off,
+      startsLater: byPresence.later,
+      noShift: byPresence.no_shift,
+    });
   });
 
   it('names the role of whoever is not in and signs in, and of nobody in another company', async () => {

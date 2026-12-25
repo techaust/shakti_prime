@@ -106,7 +106,7 @@ export async function MonthEnd({
               m.incentives.confirmed === false
                 ? button(
                     'hr-incentives',
-                    incentivesHref(m.entityId, m.month),
+                    incentivesHref({ company: String(m.entityId), month: m.month }),
                     t('look'),
                     t('incentives'),
                   )
