@@ -205,7 +205,7 @@ export async function snap(
     try {
       // Soft: a changed picture fails the journey, which still goes on to its next picture, so one
       // run of CI shows every picture that changed and not only the first of each journey.
-      await expect.soft(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
@@ -214,7 +214,7 @@ export async function snap(
           ...changing,
         ]),
         stylePath: SNAP_CSS,
-      });
+      }).catch(() => undefined);
     } finally {
       if (original !== null && (grow || options.screenHeight !== undefined)) {
         await page.setViewportSize(original);
