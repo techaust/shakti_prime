@@ -113,7 +113,7 @@ const KINDS: Record<
                    select dispatch_id from stock_returns where dispatch_id is not null
                    union select source_id from surplus_pool where source_kind = 'dispatch')) f
            where f.customer_name ilike ${pattern}`,
-    text: (e) => (e === undefined ? 'matrix account' : `matrix account ${String(e)}`),
+    text: (e) => `matrix account ${String(e)}`,
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
@@ -127,7 +127,7 @@ const KINDS: Record<
       sql`select w.claim_id as id
             from app.warranty_claim_customers(array(select c.id from warranty_claims c)) w
            where w.customer_name ilike ${pattern}`,
-    text: (e) => (e === undefined ? 'matrix account' : `matrix account ${String(e)}`),
+    text: (e) => `matrix account ${String(e)}`,
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.warranty.write', 'entity'),
