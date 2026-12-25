@@ -32,7 +32,7 @@ import {
 
 /** A record of the job the caller can no longer change stops the whole rollback. */
 function blocked(): DomainError {
-  return new DomainError('forbidden', 'a record of this import is out of reach', {
+  return new DomainError('conflict', 'a record of this import is out of reach', {
     reason: 'import_rollback_blocked',
   });
 }

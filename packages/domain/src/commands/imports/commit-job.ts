@@ -3,6 +3,7 @@ import {
   CommitImportJobInput,
   DomainError,
   hasGrant,
+  ImportCheckAsRead,
   ImportJobDto,
   type ImplementedImportKind,
   type ImportCreatedType,
@@ -10,6 +11,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand, type Requirement } from '../../command/define-command';
 import {
@@ -49,6 +51,7 @@ import {
   loadJob,
   lockAdding,
   parseMappingFor,
+  parseStoredMapping,
   toImportJobDto,
   updateJob,
   type LoadedJob,
@@ -146,7 +149,8 @@ const LEAD_WRITE = [
  * the new match on its row, for the person to see before they add it. A job its batches sent back
  * part way starts again the same way, with the rows that wait. The rows go in batch by batch
  * through `imports.job.commit_batch`, run by the import worker; asking again while the job commits
- * changes nothing, so the screen can ask the worker to carry on.
+ * changes nothing, so the screen can ask the worker to carry on. The page sends the check it showed
+ * (`seen`): another person may have matched the columns another way and checked the rows again.
  */
 export const commitImportJob = defineCommand({
   name: 'imports.job.commit',
@@ -169,7 +173,11 @@ export const commitImportJob = defineCommand({
     assertEntityInScope(ctx.entityIds, input.entityId);
     const loaded = await loadJob(ctx.tx, input.entityId, input.jobId, true);
     const before = jobState(loaded.job);
-    if (before === 'committing') return toImportJobDto(loaded);
+    if (before === 'committing') {
+      // Nothing is changed: the rows go in as whoever started them read them.
+      ctx.heldToPage?.();
+      return toImportJobDto(loaded);
+    }
     assertImportJobMove(before, 'committing');
     // Only a job left before adding is purged with nowhere to go; a finished one says its state.
     assertNotPurged(loaded.job);
@@ -192,6 +200,18 @@ export const commitImportJob = defineCommand({
     if (loaded.job.validRows <= loaded.job.committedRows) {
       throw new DomainError('validation_failed', 'no valid rows to import', {
         reason: 'import_nothing_to_commit',
+      });
+    }
+    if (input.seen !== undefined) {
+      const { validRows, committedRows, mappingJson } = loaded.job;
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          readyRows: validRows - committedRows,
+          mapping: mappingJson === null ? null : parseStoredMapping(mappingJson),
+        },
+        dto: ImportCheckAsRead,
+        by: lastChangeOf([loaded.job]),
       });
     }
     if ((await rowsMatchedSince(ctx.tx, loaded)).length > 0) {
