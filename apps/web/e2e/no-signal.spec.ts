@@ -68,4 +68,18 @@ test.describe('a list with no signal', () => {
     await expect(row(page).getByText(SAID)).toHaveCount(0);
     await expect(box).toHaveValue('pump sets');
   });
+
+  test('Customers, which searches in its own page, stays as well', async ({ page, context }) => {
+    test.skip(projectName() === 'desktop-dark', 'the look does not matter here');
+    await page.goto('/customers');
+    const box = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
+    await page.evaluate(() => {
+      document.body.dataset.stays = 'yes';
+    });
+    await context.setOffline(true);
+    await box.fill('hemraj');
+    await page.waitForTimeout(2500);
+    await stays(page);
+    await expect(box).toHaveValue('hemraj');
+  });
 });

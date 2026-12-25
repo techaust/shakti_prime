@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 
 /** What a person chose in a list's row, by the name each has in the address; an empty text takes it off. */
 export type Choice = Readonly<Record<string, string>>;
@@ -10,7 +10,7 @@ const TRY_AGAIN_MS = 3000;
 
 /** Whether the app can be reached: any answer will do. */
 const reached = () =>
-  fetch('/favicon.ico', { method: 'HEAD', cache: 'no-store' }).then(
+  fetch('/api/v1/health', { cache: 'no-store' }).then(
     () => true,
     () => false,
   );
@@ -28,7 +28,7 @@ interface Leaving extends Event {
  * tries first, and the page is kept as it is about to be left for the address in `asking`.
  */
 export function useNoSignalHold(
-  asking: Readonly<{ current: { choice: Choice; address: string } | undefined }>,
+  asking: RefObject<{ choice: Choice; address: string } | undefined>,
   /** Asks for a choice; `anew` when the router gave the page up and only the browser can open it. */
   send: (choice: Choice, anew: boolean) => void,
 ) {
@@ -36,23 +36,25 @@ export function useNoSignalHold(
   const anew = useRef(false);
   const isHeld = held !== undefined;
 
-  const keep = useEffectEvent((event: Event) => {
-    const { navigationType, destination } = event as Leaving;
-    const { current } = asking;
-    if (current === undefined || navigationType !== 'replace' || !event.cancelable) return;
-    if (destination.sameDocument) return;
-    if (destination.url !== new URL(current.address, window.location.href).href) return;
-    event.preventDefault();
-    anew.current = true;
-    setHeld(current.choice);
-  });
   useEffect(() => {
+    // The router leaves the page while React draws, where nothing may be set yet and no effect event
+    // may run.
+    const keep = (event: Event) => {
+      const { navigationType, destination } = event as Leaving;
+      const { current } = asking;
+      if (current === undefined || navigationType !== 'replace' || !event.cancelable) return;
+      if (destination.sameDocument) return;
+      if (destination.url !== new URL(current.address, window.location.href).href) return;
+      event.preventDefault();
+      anew.current = true;
+      window.setTimeout(setHeld, 0, current.choice);
+    };
     const { navigation } = window as { navigation?: EventTarget };
     navigation?.addEventListener('navigate', keep);
     return () => {
       navigation?.removeEventListener('navigate', keep);
     };
-  }, []);
+  }, [asking]);
 
   const letGo = useEffectEvent(() => {
     if (held === undefined) return;
