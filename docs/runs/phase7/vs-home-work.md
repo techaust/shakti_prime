@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
 | Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026; the screens on seat 1 (lane 952), then Opus 5.6 at high, seat 20 (lane 1099), 25-12-2026 |
-| State | the six homes stand on `main` at `7044118d4`, looked at and scored 9 or more; every check has passed but one journey on a phone, mended and not run again |
-| Next step | the browser, for the Project Manager's case on a phone and `home-work.spec.ts` on the new build; then `report: vs-home-work done`; the lead answers the three questions on *Not in yet* |
+| State | done on `main` at `7044118d4`: the six homes are looked at and scored 9 or more, and every check of this slice has passed; the pictures are to be made |
+| Next step | the lead answers the three questions on *Not in yet*; once Visits, Projects, Stock, Buying and Sales are on `main`, a lane takes `main` in and the placeholder migrations go; then the pictures and the review |
 
 ## Brief
 This is Part B of the brief of [vs-home](vs-home.md), moved here as it stood. It builds the homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR on that slice's frame. Its points keep their numbers, 13 to 19, and its reads theirs. Points 1 to 8 (the frame), the table of the reads that exist (E1 to E26), "Where a line opens", "What the drawing shows and the product cannot do", the shared rules and the review checklist are in `vs-home.md` and hold here too. Where this brief says otherwise, [the borders between the briefs](visual-borders.md) hold: section 3 there gives several of the reads below to another slice, and this one imports them.
@@ -281,9 +281,9 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 
 #493 is merged. Take `main` in first: `homeReach()` in `screens/menu-access.ts` decides every link of Home (a page opens only where the grant is held in every company viewed), `ScreenLink` is the small part for it, and `links.test.ts` walks every address: your six homes join both. `Columns` in `home/page.tsx` has the forms `own`, `steers` and `lead`; use them, and add one only where none fits.
 
-### 25-12-2026, seat 20 (lane 1099): the six homes looked at, mended and scored; one journey to run again
+### 25-12-2026, seat 20 (lane 1099): done, the six homes looked at, mended and scored
 
-`main` is in at `7044118d4` (`0094d87bc`). All six homes were looked at on the production build and stand at 9 or more. 666 journeys passed on the build of `8ba06fe6e`, the sign-ins counted, and one failed, the Project Manager's on a phone: three links too low for a finger, mended in `a398a90cf`. **That case is not yet seen to pass**, since the browser went back to the other builder.
+`main` is in at `7044118d4` (`0094d87bc`). All six homes were looked at on the production build and stand at 9 or more. 666 journeys passed on the build of `8ba06fe6e`, the sign-ins counted, and one failed, the Project Manager's on a phone: three links too low for a finger, mended in `a398a90cf`. On the build of that commit the journeys of the six homes pass on all three projects.
 
 **The scores,** mine, by the checklist of `visual-build.md`. Item 7 is held as far as `js-budget` goes: Lighthouse was not run. Item 8 is held but for the pictures, which are not made.
 
@@ -291,7 +291,7 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 |---|---|---|---|
 | Store Manager | 9.2 | On a phone the day line is a long list, nine things down the hours, before the goods | the kit's day line |
 | Inventory Manager | 9.1 | Goods with no e-way number stand on two lanes and in *Needs you*, as drawn | this slice, if the lead wants one gone |
-| Project Manager | 9.0 | The stages' bars say little where each has one project; its finger size is mended but not seen in a browser | this slice |
+| Project Manager | 9.1 | The stages' bars say little where each has one project. On a phone each stage can now be pressed 44 px high, and the list keeps its even rows | this slice |
 | Field Engineer | 9.3 | The customer's signature of the drawing is not there: Home has no read of it | this slice, later |
 | Accounts | 9.0 | *Over 90 days, ₹0* is a bar of nothing. The chart is the one the General Manager and the Executive have | Home on `main` |
 | HR | 9.2 | Somebody who does not sign in has *Does not sign in* where the role stands | People |
@@ -341,7 +341,9 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | 0483 and 0484, `vs_buying_import_discard`, `_rls` | Buying |
 | 0485 and 0486, `vs_stock_dispatch_find_rls`, `vs_stock_list_indexes` | Stock |
 
-**For the lane that takes the areas in:** `main` is at `dc077ccf3` since (#494, with 0477 and 0478 of its own), which by the lead's word is not taken in here. A trial merge conflicts in `en.json`, `serial-dcr.tsx`, `serial-screen.tsx`, `data-dictionary.md`, `erd.md`, the journal with the 0477 and 0478 snapshots, `machines.test.ts` and `copy-lint.config.json`. **No placeholder redefines a function, policy, trigger or constraint that #494 redefines:** the names each side creates, replaces, adds or drops were compared and none is on both. One thing to read again then: `app.erase_privacy_projects` and `app.privacy_export_records` of #494 read `subsidy_gates`, whose guard `vs_projects_reads` replaces and which gains the column `handed_in_on`.
+**Still missing on `main`,** by the lead's word: Visits, Projects, Stock, Buying and Sales. People merged with #492 (`f89d5d880`), after this slice took `main`, and is not taken in here: its attendance page is the one the three questions below are about.
+
+**For the lane that takes the areas in:** `main` went to `dc077ccf3` (#494, with 0477 and 0478 of its own), which by the lead's word is not taken in here. A trial merge conflicts in `en.json`, `serial-dcr.tsx`, `serial-screen.tsx`, `data-dictionary.md`, `erd.md`, the journal with the 0477 and 0478 snapshots, `machines.test.ts` and `copy-lint.config.json`. **No placeholder redefines a function, policy, trigger or constraint that #494 redefines:** the names each side creates, replaces, adds or drops were compared and none is on both. One thing to read again then: `app.erase_privacy_projects` and `app.privacy_export_records` of #494 read `subsidy_gates`, whose guard `vs_projects_reads` replaces and which gains the column `handed_in_on`.
 
 **What two branches said differently,** by branch, beside the four of the early check above, which stand
 - `vs-stock` and `main` (#489): the cancelled challan, as above.
@@ -371,15 +373,16 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | `format:check`; copy lint | `65c497f7f`; `0896f2dbf` | passed |
 | `check-doc-links.py` | `0896f2dbf` | one, `fu-label-files.md`, known and not of this slice |
 | `db:generate`, `db:docs`, `machines:docs` | `815f1dfe9` | nothing left to change |
-| `home.spec.ts`, `home-work.spec.ts` (and `inventory-home.spec.ts`), light, dark and phone, pictures not compared | `8ba06fe6e` | 99 passed, **1 failed**: the Project Manager's on a phone, mended in `a398a90cf`, not run again |
+| `home.spec.ts`, `home-work.spec.ts` (and `inventory-home.spec.ts`), light, dark and phone, pictures not compared | `8ba06fe6e` | 99 passed, **1 failed**: the Project Manager's on a phone, mended in `a398a90cf`, below |
 | The 21 files that open Home beside them, the same way | `8ba06fe6e` | 567 passed, 31 skipped by their own rule for a project, none failed |
 | **On the last code:** typecheck, whole lint, `format:check`, build; copy lint on its texts | `a398a90cf` | passed |
+| `home-work.spec.ts`, light, dark and phone, pictures not compared | `a398a90cf` | 18 of 18 passed, with the 34 sign-ins before them |
 | Unit tests of `web` | `a398a90cf` | 4,369 passed, 1 skipped |
 | `js-budget` | `a398a90cf` | `/home` 183.9 of 185 kB; the same five pages of the areas over |
 
 No file of the database, the domain or the contracts changed after `65c497f7f`, so the security suite was not run again.
 
-**Left for the browser:** the Project Manager's case on a phone, and `home-work.spec.ts` on the three projects on the new build.
+**Not run:** Lighthouse; the other journeys on `a398a90cf`, whose only change since `8ba06fe6e` is the height of the three links; the pictures.
 
 **Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens. The words of a visit under way may change `home-converter` and `home-lead` of `home.spec.ts` on a phone.
 
