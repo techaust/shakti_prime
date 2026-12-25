@@ -199,7 +199,9 @@ describe('a dialog of the customer’s page', () => {
     await show();
     await click(button(words.timeline.addNote));
     await dialog(words.dialogs.noteTitle);
-    await click(button(en.common.close));
+    const cross = document.querySelector<HTMLElement>(`[aria-label="${en.common.close}"]`);
+    if (cross === null) throw new Error('no cross on the dialog');
+    await click(cross);
     await until(() => {
       expect(dialogs()).toHaveLength(0);
       expect(document.activeElement).toBe(button(words.timeline.addNote));

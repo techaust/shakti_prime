@@ -97,14 +97,15 @@ function partOfPage<P extends object>(load: () => Promise<ComponentType<P>>) {
 }
 
 function NotHere({ onAgain }: { onAgain: () => void }) {
-  const t = useTranslations();
+  const common = useTranslations('common');
+  const signal = useTranslations('signal');
   return (
     <div className="flex flex-col items-start gap-3">
       <p role="alert" className="text-danger">
-        {t('common.openFailed')}
+        {common('openFailed')}
       </p>
       <Button variant="secondary" onClick={onAgain}>
-        {t('signal.retry')}
+        {signal('retry')}
       </Button>
     </div>
   );
