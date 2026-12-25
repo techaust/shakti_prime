@@ -5,9 +5,9 @@
 | Branch | `feat/vs-sales` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), both Opus 5.6 at high |
-| State | built: the early check, then the screens and the journeys (seat 18, lane 856). `report: vs-sales done`, 24-12-2026 |
-| Next step | the review; then the fix round, with the open points of the report; the pictures of the Linux image at integration |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high |
+| State | built, reviewed (seats 1 and 20) and mended (lane 1002). `report: vs-sales fixes`, 25-12-2026 |
+| Next step | seat 1 looks at the screens again, seat 20 at the data; then the prep, with finding 1, the open points of the fix round and the pictures of the Linux image |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -511,6 +511,132 @@ This and the data's findings make one round: `report: vs-sales fixes`. Seat 1 lo
 ### 25-12-2026, the lead: the comma is mended in the kit
 
 S4 and S7 (a comma typed as a point, "1,000" as a number) are one fault of the kit's `typedNumber()`, found in Stock as well. `feat/vs-stock` mends `packages/ui/src/number-value.ts` for the whole product: a comma counts only where it groups thousands, any other is refused in words. Do not mend that file here: build the builder's lines on it (what was typed stays in the box, is judged as typed, and nothing is rounded at the press), and take the file from `feat/vs-stock` once `report: vs-stock ready` stands there.
+
+### 25-12-2026, lane 1002: the fix round of part 1 (in the cloud, worktree `vs-sales`, Opus 5.6 at high)
+
+Both reviews are in: the data's findings 2 to 7 and the screens' S1 to S9 with the low ones, by the lead's words. Finding 1 is left for the merge and made no harder. `main` was taken in at 23547e136, since the shared helper of [fu-read-then-done](fu-read-then-done.md) had landed; the slice's migrations are now 0477 and 0478, unchanged. Neither function they redefine (`app.dealer_credit_position()`, `app.order_dispatch_payment_gate()`) has moved on `main` since. This round adds no migration.
+
+#### The data's findings
+| # | What was built | Test, and what it said on the old code |
+|---|---|---|
+| 2 | `sales.order.create` and `sales.quote.create` take `seen.grandTotal` and price in the same transaction; another total is refused with the new one (`src/sales/shown-total.ts`). The form keeps the lines, shows both totals and asks again | `sales-as-read.test.ts`: the reviewer's 67,200.00 and 84,000.00, a changed tax rate, an approval that commits while the press is under way |
+| 3 | `sales.credit.release` works the debt out again under the dealer's lock; a larger debt, other terms or another unpaid invoice are refused, a smaller debt passes | the same file: a second order confirmed since, and one still open on a second connection. With the dealer's lock taken out one case fails |
+| 4 | `sales.order.cancel` takes the state that was read | the same file, committed and still open |
+| 5 | The question says today's figure, the box's own; the band names the day it was held | `order-screen.test.tsx`; the journey of a held order |
+| 6 | Both company checks have a test | `order-views.test.ts`, `order-record.test.ts`; with each check taken out 2 and 1 fail |
+| 7 | Reason, limit, exposure, invoice and days of a hold are in the answer only for whoever reads the dealer's credit box or decides a release | `sales-as-read.test.ts` by role, with a voice session and an agent |
+
+With `assertAsRead()` made to do nothing and the filter of finding 7 off, 10 of the 11 cases failed.
+
+**Where the hold's figures go otherwise:** nowhere. No route of `/api/v1`, export, notice, print, event or read of an assistant carries them. It is the query that leaves them out, not the policy, and SECURITY §3 now says so.
+
+**Who calls the two commands of finding 2**
+
+| Caller | Shows a total | Rule |
+|---|---|---|
+| The form of an order, the form of a quote (also inside Converting, and "Change" on a suggestion) | yes | `seen` is required; a person's press without it is refused with `conflict` |
+| Approve on a suggestion in the Agent Inbox | only when the card sends it | `ApproveInboxItemInput.seen` is optional. Without it the runner marks the call `approvedAsProposed`, which one place sets |
+| The Sizing agent when it is Automatic | nobody reads one | an agent principal may leave it out |
+| Quote again | its question says that today's prices are used | `sales.quote.requote` prices by itself and takes no total |
+| An accepted quote, by a person or on WhatsApp | the quote's own | the order is copied from the quote's lines and priced no more |
+
+`/api/v1`, the field app, the voice agent, imports and the shop call neither command. The contract changes: `seen` is required in `CreateSalesOrderInput`, `ReleaseCreditInput` and `CancelSalesOrderInput`, optional in `CreateQuoteInput`, `ApproveInboxItemInput` and `EditInboxItemInput`; `CreditHoldDto.reason` may be null.
+
+#### The screens' findings
+| # | What was built |
+|---|---|
+| S1 | A lost answer is looked for by the press's own key: there, it opens; not there, the page says so and the next press uses the same key; no answer to that, "We don't know yet if the order was made" and *Look again* alone. The tab keeps the key, so a reload is led to the same. Orders, quotes, approving a suggestion, and every question on the two pages |
+| S2 | After each refusal and each lost answer the record is read again before a step is offered, and the page says what it is now, who changed it and when. The payments and the loan of an order are part of it |
+| S3 | "Looking at what it waits for" and "We could not read what this order waits for" stand where "Nothing stops this order" stood; neither has a main button |
+| S4, S7 | What is typed stays and is judged as typed. "2.5" pieces is refused in words, "1,000" and "1,00,000" are numbers, "2,5" is not. By the rule of the kit, below |
+| S5 | A line shows one price, the one its amount is of, and says when it moved since the item was added |
+| S6 | The lines are held while the document is made |
+| S8 | A view's count is of what its tab opens; `show` goes along only to the views that have it |
+| S9 | A kit starts as one job; *Try again* stands only under a lost answer |
+| Low | *Release* follows the credit of today; "The first 8 are shown"; minus, box and plus stay on one line at 320 px; a payment's amount leads its row on a phone; a scheme alone asks before it is lost; *Waive* names the amount; a lead with an unsent quote says so and offers it; a dealer's draft is cancelled in words of its own; the total comes first on a phone; size, day and price list on *Who a quote is for*; contact and *Call*; the three counts |
+
+**The hooks for the other areas,** all in `apps/web/src/components/screens`: `RecordWatch` with `RecordNotice` around a record's page and `useRecordCommand()` in place of `useCommand()` (`record-watch.tsx`); `usePress()` for a form that makes something (`use-press.ts`); `useFollowing()` for a record that is answered and read again (`use-following.ts`).
+
+**What the counts cost:** one statement by the order's own index for each page opened (`orderViewSizesQuery`). The counts of the lists' tabs cost a second one only while a filter is on.
+
+**The rules nothing held** each have a test that fails without them: *Load more* keeps the rows, the total that is worked out is dimmed and not read out, a late answer about a document is dropped, and what is paid is not asked for without `finance.read`. To test the first and the third they stand in hooks of their own (`use-paged-rows.ts`, `use-quote-document.ts`).
+
+#### What reaches every command
+Kept as small as they can be, each for one finding:
+- `idempotency/store.ts`, **S1:** a claim takes a shared advisory lock on its key. A query may only read, and a running call's row is invisible to it; without the lock "still running" would be told as "not made", which is the finding itself. A repeat still waits on the row, as before. `findIdempotentCall()` beside it is new.
+- `command/run-command.ts` and `context.ts`, **finding 2:** `approvedAsProposed`, passed as `inImportBatch` is. Nothing else in the runner differs from `main`; the rest of my copy of the helper is gone, and `as-read.ts`, `use-as-read.ts`, `question.tsx`, `changed-facts.tsx` and the masking are `main`'s, word for word.
+
+**The answers to the early check, looked up:** a payment awaited is told to the Store Manager and the cold caller as yes or no (`readOrderWait`, `PAYMENT_WAITS` in `queries/sales/order-views.ts`; the test "say that a payment is awaited to whoever reads the order, and never how much"). They are built.
+
+**S4 and S7 stand on the kit's own rule now.** `report: vs-stock ready` stands on `feat/vs-stock`, so from there came, word for word, `commas.ts`, `number-value.ts` with its test, `choices.test.tsx`, the two lines of the kit's `package.json` and the line of the design system. `number-stepper.tsx`, `controls-gallery.tsx`, `design.spec.ts` and the gallery's sentence came too. Theirs and mine differ in one class of the stepper: at 320 px the plus stays beside the box (`max-w-20 min-w-12 grow basis-12`), and at 200 % text it goes below, as before. The lines of a quote or an order read a number with `withoutCommas()`; my own rule for commas and the stepper's `typed` are gone. A western "123,456" is refused in words now. With the typed text dropped 1 test fails, with every comma dropped 4.
+
+#### Found by the journeys and mended
+- An early press on a quote whose total was refused said "Read the total first"; it now gives the refusal's own reason.
+- While nobody knew if the quote was made, the total was asked for again and put a second red line and *Try again* beside *Look again*. One thing to do is left.
+- An order changed meanwhile still said "Refresh the page" under the band that had just read it again.
+- Three reads were missing from the lists of the suites (the path of a suggestion's approval, both pools, several companies).
+- The stepper held on one line ran 36 px past a phone's edge at 200 % text; the kit's own journey found it.
+- On a phone a payment led with "₹0.00 Paid"; the amount leads now.
+- `salespeople.test.ts` failed on a database of earlier runs, since the choice stops at 200 people; its people now come first by name.
+
+#### Checks
+| Check | Result |
+|---|---|
+| `pnpm test:security` on `postgres`, made new and empty, before any seed, with every command and migration of the round | db 123 files, 3,982 passed. domain 3,755 passed, 3 failed: the three lists of reads above, mended. Turbo then stopped before web |
+| The same again at the end, on the `postgres` the first run had filled | domain 3,755 passed, 3 failed: `salespeople` (mended, passes there now), and `leave-withdrawal` and `inbox-rights`, which this branch does not touch and which pass on a fresh database |
+| The suites on a fresh copy of the 478 migrations, with the last domain code | domain 223 files, 3,758 passed; web 84 files, 1,004 passed, 3 skipped; db 3,981 of 3,982, the one that needs `pg_cron` passing on `postgres` |
+| Unit tests | web 353 files, 3,630 passed, 1 skipped; ui 306; contracts 392; domain 4,551 |
+| Typecheck of contracts, db, domain, ui, web; whole `pnpm lint`; `format:check`; `copy-lint` | typecheck, format and copy clean. The whole lint found one fault in the last new test; mended, and `apps/web/src/components`, `packages/ui` and the two changed journeys linted again, clean |
+| `pnpm build`; `js-budget` | passed; every page within its budget (139 pages), no limit moved |
+| `pnpm db:generate`, `db:docs` | no change |
+| `check-doc-links.py` | 1 bad path, in `fu-label-files.md`, another slice's |
+
+**Journeys, each project on a fresh database and seed:** 22 specs, desktop light 207 passed and 3 passed on the second try (the disk of the VM was full in that minute), desktop dark 183, phone 185, none failed. At 320 px light and dark and 400 px dark 50 each. After the kit's number rule came in, the seven specs that use it again: 105 in each project, and 35 at 320 px.
+
+**For the prep:** `main` has moved on by the merge of `vs-home` since it was taken in; Git shows one conflict, in `en.json`, and no migration of its own. `postgres` on 54332 is used up; the whole suite wants it made new. The disk of this VM stood between 0 and 3 GB free: a suite that ran on a full disk wrote half a log and still ended with code 0, so its run was thrown away and made again.
+
+**Plans, at volume** (`EXPLAIN (ANALYZE)`, the orders and the leads spikes; the slowest role of each):
+
+| Read | Time |
+|---|---|
+| Orders, the views: Needs attention, On the way, Delivered, All | 29.9, 180.7, 11.5, 12.8 ms |
+| The counts of the four views | 202.3 ms (Sales Team Lead), 142.8 (Executive), 122.0 without prices |
+| Orders held; 200 customers found | 12.7; 11.0 ms |
+| The counts beside an order's views (new) | 4.7 ms |
+| An order's history, paid sum, papers | 1.7, 0.2, 3.8 ms |
+| Who an order is for, 50 dealers | 7.0 ms |
+
+#### Looked at: computer, 400 and 320 px, light and dark
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Quotes | 9 | on a phone the second filter is partly out of sight |
+| Who a quote is for | 9 | the same filter; at 320 px a row is six short lines |
+| The builder of a quote | 9 | on a phone two notices stand before the first item; a refused total gives its reason twice, above and in the total's own box |
+| The form of a dealer's order | 9 | on a phone the credit box is below the lines, though the warning is above them |
+| A quote | 9 | on a phone the items begin under the fold |
+| Orders | 9 | on a phone the fourth view and the filters slide |
+| Who an order is for | 9 | *Make order* stands beside a dealer who has no list. No journey pictures this page; it was opened and looked at by hand |
+| An order | 9 | Payments, proformas, reminders and loan are one long view; a cancelled order that changed under the reader has two bands |
+| The questions | 8 | cancelling a confirmed order reads as one paragraph of all that could follow, sixteen lines at 320 px. The words are those of `fu-told-before` on `main` and were left; saying only what this order has needs its project and visits in the read |
+
+By the ten points: 1 Tokens and shared parts 9 (the phone's short rows are ours). 2 One layout 10. 3 Actions 9 (*Look again* has the main button's place). 4 Menu and way back 10. 5 Words and states 9 (a list that did not load has a test and no picture). 6 WCAG 9 (axe is clean in every journey; no voice reader was heard). 7 Weight 8 (an order's page 209.1 kB of 212, the payment terms 187.6 of 188; Lighthouse was not run). 8 Journeys 9 (pictures made outside the Linux image). 9 The drawing 9 (a phone's form has no Cancel beside its total). 10 The critique: the table above.
+
+**Linux pictures to make at integration,** each in the three projects:
+- New, of this round: `quote-builder-unsure`, `quote-builder-unsent`, `order-page-changed`, `order-release-question`, `order-cancel-question`.
+- New, of part 1: `quote-start`, `quote-builder-filled`, `-error`, `-refused`, `-offline`, `quote-page-sent`, `-withdrawn`, `-replaced`, `-ran-out`, `-accepted`, `quote-send-question`, `quote-accept-question`, `quotes-follow-up`, `quotes-follow-up-empty`, `order-builder-held`, `order-page-held`, `-items`, `-dispatch`, `-payments`, `-papers`, `-history`.
+- To remake: `quotes-list`, `quote-builder`, `quote-page`, `quote-send-dialog`, `orders-list`, `order-builder`, `order-page`, `order-without-prices`, `order-loan-paid-out`, `finance-order-payments-accounts`, `finance-order-payments-converter`, `collections-order-reminders`, `reservations-order-holds`, `reservations-converter-lines`, `sizing-suggestion-builder`, `sizing-suggestion-card`.
+
+#### Open, for the lead
+1. **Approve in the Agent Inbox** does not send the total its card shows. The card is `vs-insight`'s: `approveSuggestion` wants `seen: { grandTotal }`, which the contract takes already. Until then the runner's typed rule holds.
+2. **After a release** the next confirmation passes once, whatever the debt is by then. The release is of the debt that was read; the confirmation asks nothing. This is the rule on `main` and a decision, so it is left.
+3. **`sales.dealer_terms.set` and `sales.dealer_outstanding.record`** do not take the dealer's lock, so a limit changed in the same moment is not waited for. They are `vs-prices`'s.
+4. **Accounts read no figures** on the order's own page by finding 7, while the brief's checklist names whoever holds `sales.credit.write` as well: a question.
+5. **Not in this round,** of the rows of [fu-read-then-done](fu-read-then-done.md): `sales.quote.accept`, `.withdraw` and `.send`, `crm.loan.reject`, `crm.account.tier.set`.
+6. `readOrderContact` is close to the visit's contact read in `project-visits.ts`; one of the two could serve both.
+7. **The question that cancels a confirmed order** (the 8 above): shorten it to what the order has, or keep the words agreed with `fu-told-before`?
+8. The checks of a dispatch share a file with the certificate dialog, about 15 kB on each order's page: a cut for `vs-stock`.
+
+`SalesOrderReasonInput` is gone, since nothing used it. Skills loaded: none; the brief names none.
 
 ## Review
 
