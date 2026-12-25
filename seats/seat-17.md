@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 25-12-2026 12:36 UTC
+updated: 25-12-2026 12:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1178
@@ -17,4 +17,4 @@ branch: fix/fu-seen-areas
 run_file: docs/runs/phase7/fu-seen-areas.md
 wait_for: report: fu-seen-areas done
 done_when: review: fu-seen-areas done
-note: You reviewed part one: the same script over these commands, each as every role, two people on two connections.
+note: It is in join/two already: look at it there. You reviewed part one: the same script over these commands, each as every role, two people on two connections.
