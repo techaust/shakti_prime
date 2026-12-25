@@ -567,6 +567,12 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 
 The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. Picture and trace say the same: 50 is typed, the box is left, and 50 stands there over "From 1 to 20". No file of that box or of the design page is touched here.
 
+**The whole security suite**, on a second database that was empty before, one part after the other with nothing else writing to it.
+
+| Part | On | Result |
+|---|---|---|
+| `@shakti/db` | `322e2f046` | 4,058 passed (128 files) |
+
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
 **Pictures** to make anew at integration, each in the three layouts:
