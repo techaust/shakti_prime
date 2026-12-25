@@ -28,6 +28,7 @@ import { CustomerScreen } from '../../../../components/customers/customer-screen
 import { SalesView } from '../../../../components/customers/sales-view';
 import {
   CustomerDocuments,
+  HistoryFilters,
   HistoryView,
   OpenView,
   PapersWanted,
@@ -35,7 +36,6 @@ import {
 } from '../../../../components/customers/views';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
-import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -310,7 +310,7 @@ async function History({
   const page = await listTimeline(input);
   return (
     <>
-      <ListFilters
+      <HistoryFilters
         label={t('filters')}
         search={{ param: 'q', label: t('find'), least: SEARCH_MIN_CHARS }}
         filters={[

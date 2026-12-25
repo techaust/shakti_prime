@@ -8,13 +8,13 @@ import {
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { SEGMENTS } from './contract-values';
+import { leadProblems } from './lead-check';
 import {
   ACCOUNT_TYPES,
   asksPlace,
   buildLeadInput,
   CUSTOMER_LANGUAGES,
   IMPLIED_KINDS,
-  leadProblems,
   pipelinesFor,
   SITE_TYPES,
   type LeadFormFields,

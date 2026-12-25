@@ -1,6 +1,14 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import { lazy, Suspense, type ComponentProps } from 'react';
+
+const PairsList = lazy(() => import('./pairs-list').then((m) => ({ default: m.PairsList })));
 
 /** The pairs, fetched with the one view of the customers list that shows them. */
-export const PairsPart = dynamic(() => import('./pairs-list').then((m) => m.PairsList));
+export function PairsPart(props: ComponentProps<typeof PairsList>) {
+  return (
+    <Suspense fallback={null}>
+      <PairsList {...props} />
+    </Suspense>
+  );
+}

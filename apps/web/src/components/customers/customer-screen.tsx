@@ -17,7 +17,7 @@ import { leadPageHref } from '../../screens/lead-page';
 import { dealerOrderHref, orderHref } from '../../screens/orders';
 import { projectHref } from '../../screens/projects';
 import { quoteBuilderHref } from '../../screens/quotes';
-import { SignalPlace } from '../calling/signal';
+import { SignalPlace } from '../calling/signal-place';
 import { usePart } from '../screens/use-part';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { PageMore } from '../shell/page-more';

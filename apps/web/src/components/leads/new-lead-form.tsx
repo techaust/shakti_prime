@@ -21,16 +21,16 @@ import {
   chosenCompany,
   CUSTOMER_LANGUAGES,
   IMPLIED_KINDS,
-  leadProblems,
   pipelinesFor,
   SITE_TYPES,
   WALK_IN_SOURCE,
+  type BoxProblem,
   type CheckedBox,
   type LeadFormFields,
   type WalkInConsent,
 } from '../../screens/lead-form';
 import { leadPageHref } from '../../screens/lead-page';
-import { SignalPlace } from '../calling/signal';
+import { SignalPlace } from '../calling/signal-place';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -63,6 +63,9 @@ const FOLDED: readonly string[] = [
   'sourceCode',
   'referralCode',
 ];
+
+type Problems = Partial<Record<CheckedBox, BoxProblem>>;
+const loadCheck = () => import('../../screens/lead-check').then((m) => m.leadProblems);
 
 const BOX_ID: Record<Exclude<CheckedBox, 'pipelineKey'>, string> = {
   entityId: 'lead-company',
@@ -125,8 +128,10 @@ export function NewLeadForm({
   );
   const [pipelineKey, setPipelineKey] = useState<string>();
   const [siteType, setSiteType] = useState('');
-  const [problems, setProblems] = useState<ReturnType<typeof leadProblems>>({});
+  const [problems, setProblems] = useState<Problems>({});
   const formRef = useRef<HTMLFormElement>(null);
+  const check = useRef<Awaited<ReturnType<typeof loadCheck>>>(undefined);
+  const checking = useRef(false);
   const guard = useFormGuard(formRef);
   const { setPin, found } = usePinLookup();
 
@@ -138,6 +143,14 @@ export function NewLeadForm({
     setSiteType(formText(data, 'siteType'));
     setPin(formText(data, 'pin'));
   });
+  useEffect(() => {
+    loadCheck().then(
+      (loaded) => {
+        check.current = loaded;
+      },
+      () => undefined,
+    );
+  }, []);
   useEffect(() => {
     const form = formRef.current;
     if (form === null) return;
@@ -180,7 +193,7 @@ export function NewLeadForm({
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || checking.current) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const text = (name: string) => formText(data, name);
@@ -200,7 +213,23 @@ export function NewLeadForm({
       referralCode: text('referralCode'),
       consent: consent !== undefined && data.get('consent') === 'yes' ? consent : undefined,
     };
-    const wrong = leadProblems(fields, known);
+    if (check.current !== undefined) {
+      send(form, fields, check.current(fields, known));
+      return;
+    }
+    // Pressed before the checks are here. Where they cannot come, the command checks alone.
+    checking.current = true;
+    void loadCheck()
+      .then((ready) => ready(fields, known))
+      .catch((): Problems => ({}))
+      .then((wrong) => {
+        checking.current = false;
+        send(form, fields, wrong);
+      });
+  }
+
+  /** Sends the lead, or shows every box that is wrong and goes to the first. */
+  function send(form: HTMLFormElement, fields: LeadFormFields, wrong: Problems) {
     setProblems(wrong);
     const first = CHECKED_BOXES.find((box) => wrong[box] !== undefined);
     if (first !== undefined) {

@@ -17,7 +17,7 @@ import {
 } from '../../actions/duplicates';
 import { customerHref } from '../../screens/customers';
 import { addedFirst, movesNamed, openLeadOf, pairHref, PAIRS_HREF } from '../../screens/pairs';
-import { SignalPlace } from '../calling/signal';
+import { SignalPlace } from '../calling/signal-place';
 import { useFailureSentence } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';

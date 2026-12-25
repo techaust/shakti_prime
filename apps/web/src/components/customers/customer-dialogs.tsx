@@ -59,7 +59,7 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { phoneProblem } from '../../screens/lead-form';
+import { phoneProblem } from '../../screens/lead-check';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';

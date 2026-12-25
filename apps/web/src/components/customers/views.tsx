@@ -16,3 +16,7 @@ export const PapersWanted = dynamic(() =>
 export const AccountLoans = dynamic(() =>
   import('../loans/account-loans').then((m) => m.AccountLoans),
 );
+/** The row over the history; no other view of the page has one. */
+export const HistoryFilters = dynamic(() =>
+  import('../shell/list-filters').then((m) => m.ListFilters),
+);
