@@ -117,8 +117,8 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
   {
     rule: 'company',
     reason:
-      'A form belongs to one company, and only the messages that name it are read again (`app.ingest_source_release()`).',
-    commands: ['crm.source.set'],
+      'A form belongs to one company: only the messages that name it are read again (`app.ingest_source_release()`), and only its company’s own go back to nobody with it (`app.ingest_source_let_go()`).',
+    commands: ['crm.source.set', 'crm.source.archive'],
   },
   {
     rule: 'company',

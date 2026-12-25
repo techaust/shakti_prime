@@ -48,6 +48,9 @@ export const agentConfigs = pgTable(
     // later change of the same row (a daily limit) never passes for the stop.
     stoppedAt: timestamp('stopped_at', { withTimezone: true }),
     stoppedBy: uuid('stopped_by').references(() => principals.id),
+    // When its daily limit was last raised, or first given: a run refused for the limit before that
+    // says nothing of the limit there is now. Written by the same trigger.
+    limitRaisedAt: timestamp('limit_raised_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },

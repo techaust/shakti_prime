@@ -33,6 +33,7 @@ export const HEALTHY: IntegrationHealthResponse = {
       processed24h: 5,
       failed24h: 0,
       refused24h: 1,
+      refusedWrong24h: 1,
       waiting: 0,
       oldestWaitingAt: null,
       configured: true,
@@ -43,6 +44,7 @@ export const HEALTHY: IntegrationHealthResponse = {
       failures: [],
     })),
     failed: { total: 0, items: [] },
+    unknownNumber: { total: 0, items: [] },
   },
   deadLetters: { total: 0, items: [], nextCursor: null },
   connectors: [

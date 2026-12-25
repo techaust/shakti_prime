@@ -293,7 +293,9 @@ export const setIngestSource = defineCommand({
 
 /**
  * `crm.source.archive`: disconnects a form, Page or site; its leads keep their source, and a
- * delivery for the form afterwards is stored and reported as unmapped, never guessed.
+ * delivery for the form afterwards is stored and reported as unmapped, never guessed. The form is
+ * nobody's again, and so are its messages that still wait: they are filed under no company
+ * (`app.ingest_source_let_go()`), and whoever connects it next has them read.
  */
 export const archiveIngestSource = defineCommand({
   name: 'crm.source.archive',
@@ -311,6 +313,7 @@ export const archiveIngestSource = defineCommand({
       .where(and(eq(s.id, input.sourceId), eq(s.entityId, input.entityId), isNull(s.archivedAt)))
       .returning(SOURCE_COLUMNS);
     if (!row) throw sourceMissing();
+    await ctx.tx.execute(sql`select app.ingest_source_let_go(${row.id}::uuid)`);
     ctx.audit({
       aggregateType: 'ingest_source',
       aggregateId: row.id,

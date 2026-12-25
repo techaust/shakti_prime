@@ -8,8 +8,10 @@ import {
   asPrincipal,
   asWebhookReceiver,
   closeDb,
+  createTestPrincipal,
   PLATFORM_TABLES,
   principalFor,
+  testPhone,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -618,6 +620,105 @@ describe('Integration Health and Process again', () => {
       sql`select has_function_privilege('app_reader', 'app.webhook_health(integer)', 'execute') as ok`,
     );
     expect(reader?.ok).toBe(true);
+  });
+
+  it('counts the WhatsApp messages to a number of no company, whoever else’s went through', async () => {
+    const read = async () => {
+      const h = await asPrincipal(executive, async ({ tx }) => {
+        const [r] = (await tx.execute(sql`select app.webhook_health(50) as h`)) as unknown as {
+          h: {
+            providers: {
+              provider: string;
+              lastProcessedAt: string | null;
+              failures: { cause: string; count: number; oldestAt: string; again: string[] }[];
+            }[];
+            unknownNumber: { total: number; items: { inboxId: string; messages: number }[] };
+          };
+        }[];
+        if (r === undefined) throw new Error('no answer');
+        return r.h;
+      });
+      const whatsapp = h.providers.find((p) => p.provider === 'meta_whatsapp');
+      const cause = whatsapp?.failures.find((f) => f.cause === 'number_unknown');
+      return { h, last: whatsapp?.lastProcessedAt ?? null, cause, count: cause?.count ?? 0 };
+    };
+    /** A delivery with this many messages to each number, handled as the WhatsApp handler ends it. */
+    const handled = async (to: Record<string, number>, code: string | null, entity?: number) => {
+      const id = newId();
+      const payload = {
+        entry: Object.entries(to).map(([number, n]) => ({
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                metadata: { phone_number_id: number },
+                ...(n === 0
+                  ? { statuses: [{ id: newId() }] }
+                  : { messages: Array.from({ length: n }, () => ({ id: newId() })) }),
+              },
+            },
+          ],
+        })),
+      };
+      const stored = await storeWebhookDelivery('meta_whatsapp', id, payload, sha(id));
+      const [lease] = await claim(stored.inboxId);
+      expect(
+        await mark(stored.inboxId, lease?.lease ?? '', 'processed', code, entity ?? null),
+      ).toBe(true);
+      return stored.inboxId;
+    };
+    const CODE = 'whatsapp_number_unknown';
+    // A number a company has in use: its own where the database has one, or one made here.
+    const [inUse] = await asMigrator(
+      (m) => m<{ entity_id: number; ref: string }[]>`
+        select entity_id, provider_ref as ref from entity_channels
+         where channel = 'whatsapp' and is_active and provider_ref is not null limit 1`,
+    );
+    const company = inUse?.entity_id ?? 4;
+    const number = inUse?.ref ?? `N${newId()}`;
+    const made = newId();
+    if (inUse === undefined) {
+      const by = await createTestPrincipal('executive');
+      await asMigrator(
+        (m) => m`insert into entity_channels (id, entity_id, channel, number_e164, provider_ref,
+                                              is_active, created_by)
+                 values (${made}, ${company}, 'whatsapp', ${`+91${testPhone()}`}, ${number}, true,
+                         ${by.id})`,
+      );
+    }
+    try {
+      const before = await read();
+      const lost = await handled({ [`none-${newId()}`]: 12 }, CODE);
+      // Another company's message goes through after it, and hides nothing.
+      await handled({ [number]: 1 }, null, company);
+      const now = await read();
+      expect(now.count - before.count).toBe(12);
+      expect(now.cause?.again).toEqual([]);
+      expect(now.h.unknownNumber.total - before.h.unknownNumber.total).toBe(12);
+      expect(now.h.unknownNumber.items[0]).toMatchObject({ inboxId: lost, messages: 12 });
+      // Of a delivery that reached the company as well, only the messages to the other number; it
+      // did go through. Reports alone, to a number out of use, are no message anybody missed.
+      const mixed = await handled({ [number]: 5, [`none-${newId()}`]: 2 }, CODE, company);
+      await handled({ [`none-${newId()}`]: 0 }, CODE);
+      const later = await read();
+      expect(later.count - now.count).toBe(2);
+      expect(later.h.unknownNumber.items[0]).toMatchObject({ inboxId: mixed, messages: 2 });
+      expect(Date.parse(later.last ?? '')).toBeGreaterThan(Date.parse(now.last ?? ''));
+      // After a day it no longer asks for a person, and stays in the details.
+      const old = newId();
+      await asMigrator(
+        (m) => m`insert into webhook_inbox (id, provider, provider_event_id, payload_json,
+                                            payload_sha256, received_at, processed_at, error_code)
+                 values (${old}, 'meta_whatsapp', ${old},
+                         ${m.json({ entry: [{ changes: [{ value: { messages: [{ id: old }] } }] }] })},
+                         ${sha(old)}, now() - interval '25 hours', now(), ${CODE})`,
+      );
+      const next = await read();
+      expect(next.count).toBe(later.count);
+      expect(next.h.unknownNumber.total - later.h.unknownNumber.total).toBe(1);
+    } finally {
+      await asMigrator((m) => m`delete from entity_channels where id = ${made}`);
+    }
   });
 
   it('Process again needs every active company, or the company the delivery was filed under', async () => {

@@ -142,11 +142,13 @@ export async function readIntegrationHealth(
         return {
           ...p,
           configured: takesWebhooks(p.provider),
-          refused24h: turnedAway?.lastDay ?? 0,
+          refused24h: turnedAway?.lastDay.all ?? 0,
+          refusedWrong24h: turnedAway?.lastDay.wrong ?? 0,
           refusedAt: turnedAway?.at ?? [],
         };
       }),
       failed: stored.failed,
+      unknownNumber: stored.unknownNumber,
     },
     deadLetters: outbox.deadLetters,
     connectors: connectors.linked,

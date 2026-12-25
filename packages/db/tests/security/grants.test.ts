@@ -673,6 +673,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
+      // Whether the group's daily limit of an assistant is spent, yes or no.
+      'app.agent_group_limits_spent()',
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',

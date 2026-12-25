@@ -6,30 +6,17 @@ import type {
 } from '@shakti/contracts';
 import { PHASE2_ALERT_THRESHOLDS } from '../workers/phase2-alerts';
 import { PHASE5_ALERT_THRESHOLDS } from '../workers/phase5-alerts';
+import { LIMITS } from '../screens/connection-limits';
 
 // "Is everything working?" (docs/runs/phase7/vs-settings-systems.md point 1 and its fix round): the
 // one answer, the list of what to do and how each connection stands, worked out from Integration
 // health's own read. Yes is earned: `PROOFS` says per system what shows each answer, and a system
 // that shows none of them cannot be told. Pure; the health check's own states and the owner's alert
 // limits (`PHASE2_ALERT_THRESHOLDS`, `PHASE5_ALERT_THRESHOLDS`) are used as they are, and the limits
-// that are this page's own stand in `LIMITS`.
+// that are this page's own stand in `LIMITS`. What was lost is named too, though it works again: a line
+// that asks a person to fetch it changes no answer.
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-/** The page's own limits, each an assumption until the owner has seen it at work. */
-export const LIMITS = {
-  /** Messages turned away one after another, with none let in between: a wrong secret. */
-  turnedAwayInARow: 3,
-  /** How long each system may be silent and still be quiet rather than unknown. */
-  quietFor: { whatsapp: 3 * DAY, calls: 3 * DAY, forms: 14 * DAY, voice: 14 * DAY },
-  /** A shop closes Tally at night; closed for longer, somebody has to look. */
-  tallyClosedFor: DAY,
-  /** A sending round runs every minute; the publisher tries an update again within the hour. */
-  roundEvery: 15 * MINUTE,
-  updateWaits: HOUR,
-} as const;
 
 /** The connections the page lists, in its order. */
 export const CONNECTIONS = [
@@ -60,8 +47,14 @@ export const PROVIDERS_OF: Readonly<Partial<Record<Connection, readonly WebhookP
 
 /** What needs a person, by the key of its sentence and its button. */
 export type ConnectionProblem =
+  /** It worked, and the server no longer holds its settings. */
+  | 'settings_missing'
   /** Its last messages were turned away at their check: the secret does not match. */
   | 'turned_away'
+  /** Many were turned away in the last day, though one was let in since. */
+  | 'turned_away_today'
+  /** WhatsApp messages came to a number no company has here, so nobody saw them. */
+  | 'number_unknown'
   /** Leads wait: nobody connected their form, its questions are not matched, or Facebook refuses. */
   | 'form_not_connected'
   | 'form_not_matched'
@@ -175,6 +168,8 @@ export interface ConnectionsVerdict {
   /** The connections by how they stand, for the answer to name. */
   named: Record<ConnectionState, Connection[]>;
   tasks: ConnectionTask[];
+  /** Among the tasks is something that was lost at a connection that works again. */
+  lost: boolean;
   rows: ConnectionRow[];
 }
 
@@ -187,9 +182,12 @@ interface World {
   now: number;
 }
 
-/** A rule that asks a person to act, with everything it asks. */
+/**
+ * A rule that asks a person to act, with everything it asks. `needs_person` is the connection's
+ * answer as well; `was_lost` only names what has to be fetched, and leaves the answer to the others.
+ */
 interface NeedsPerson {
-  answer: 'needs_person';
+  answer: 'needs_person' | 'was_lost';
   id: ConnectionProblem;
   tasks: (world: World) => ConnectionTask[];
 }
@@ -236,7 +234,7 @@ const heard = (world: World, connection: Connection) =>
 const within = (world: World, at: string | null, limit: number) =>
   at !== null && age(world, at) < limit;
 
-/** The messages turned away since the last one was let in. */
+/** The messages turned away over a wrong secret since the last one was let in. */
 const turnedAway = (p: WebhookProviderHealth) => {
   const letIn = p.lastReceivedAt;
   return p.refusedAt.filter((t) => letIn === null || byTime(t, letIn) > 0);
@@ -269,18 +267,53 @@ function failedFor(
   };
 }
 
+/** Whether the last messages were turned away one after another, as over a secret that is wrong. */
+const refusing = (p: WebhookProviderHealth) => turnedAway(p).length >= LIMITS.turnedAwayInARow;
+
 /** What asks for a person at every system that sends messages. */
 const messagesAsk = (connection: Connection): Rule[] => [
   {
     answer: 'needs_person',
+    id: 'settings_missing',
+    tasks: (world) => {
+      // Something came in from it once, so it was set up, and its route is shut now.
+      const lost = senders(world, connection).filter(
+        (p) => !p.configured && p.lastReceivedAt !== null,
+      );
+      return lost.length === 0
+        ? []
+        : [
+            task(connection, 'settings_missing', {
+              since: latest(lost.map((p) => p.lastReceivedAt)),
+            }),
+          ];
+    },
+  },
+  {
+    answer: 'needs_person',
     id: 'turned_away',
     tasks: (world) => {
-      const runs = heard(world, connection)
-        .map(turnedAway)
-        .filter((run) => run.length >= LIMITS.turnedAwayInARow);
+      const runs = heard(world, connection).filter(refusing).map(turnedAway);
       return runs.length === 0
         ? []
         : [task(connection, 'turned_away', { since: earliest(runs.flat()) })];
+    },
+  },
+  {
+    answer: 'was_lost',
+    id: 'turned_away_today',
+    tasks: (world) => {
+      const some = heard(world, connection).filter(
+        (p) => p.refusedWrong24h >= LIMITS.turnedAwayInADay && !refusing(p),
+      );
+      return some.length === 0
+        ? []
+        : [
+            task(connection, 'turned_away_today', {
+              count: some.reduce((n, p) => n + p.refusedWrong24h, 0),
+              since: latest(some.flatMap((p) => p.refusedAt)),
+            }),
+          ];
     },
   },
   failedFor(connection, 'not_handled', 'other'),
@@ -349,7 +382,8 @@ const messagesShow = (
       const open = heard(world, connection).filter(
         (p) =>
           p.lastProcessedAt === null ||
-          (within(world, p.lastReceivedAt, DAY) && !within(world, p.lastProcessedAt, DAY)),
+          (within(world, p.lastReceivedAt, LIMITS.provenFor) &&
+            !within(world, p.lastProcessedAt, LIMITS.provenFor)),
       );
       return when(open.length > 0, latest(open.map((p) => p.lastReceivedAt)));
     },
@@ -369,7 +403,7 @@ const messagesShow = (
     id: 'message_handled',
     shows: (world) => {
       const last = latest(heard(world, connection).map((p) => p.lastProcessedAt));
-      return when(within(world, last, DAY), last);
+      return when(within(world, last, LIMITS.provenFor), last);
     },
   },
   {
@@ -662,12 +696,13 @@ const UPKEEP: Rule[] = [
 
 /**
  * What proves each answer, per system. The first rule that holds is the row's; every rule that asks
- * for a person puts its line on the list. Where none holds the answer is `cannot_tell`
+ * for a person, or names what was lost, puts its line on the list. Where none holds the answer is `cannot_tell`
  * (`no_proof`), so a state nobody thought of is never a Yes. `connections.test.ts` walks every rule.
  */
 export const PROOFS: Readonly<Record<Connection, readonly Rule[]>> = {
   whatsapp: [
     ...messagesAsk('whatsapp'),
+    failedFor('whatsapp', 'number_unknown', 'number_unknown'),
     {
       answer: 'needs_person',
       id: 'number_quality_low',
@@ -721,7 +756,10 @@ export const PROOFS: Readonly<Record<Connection, readonly Rule[]>> = {
         id: 'talks_unheard',
         shows: (world) => {
           const last = latest(heard(world, 'voice').map((p) => p.lastReceivedAt));
-          return when(world.health.aiSpend.voice.talksToday > 0 && !within(world, last, DAY), last);
+          return when(
+            world.health.aiSpend.voice.talksToday > 0 && !within(world, last, LIMITS.provenFor),
+            last,
+          );
         },
       },
     ]),
@@ -750,14 +788,17 @@ function judge(
 ): { row: ConnectionRow; tasks: ConnectionTask[] } {
   const last24h = lastDayOf(world, connection);
   const rules = PROOFS[connection];
-  const tasks = rules.flatMap((r) => (r.answer === 'needs_person' ? r.tasks(world) : []));
-  const [first] = tasks;
+  const asked = (answer: NeedsPerson['answer']) =>
+    rules.flatMap((r) => ('tasks' in r && r.answer === answer ? r.tasks(world) : []));
+  const needed = asked('needs_person');
+  const tasks = [...needed, ...asked('was_lost')];
+  const [first] = needed;
   if (first !== undefined) {
     const { problem: reason, since: at } = first;
     return { row: { connection, state: 'needs_person', reason, at, last24h }, tasks };
   }
   for (const rule of rules) {
-    if (rule.answer === 'needs_person') continue;
+    if ('tasks' in rule) continue;
     const shown = rule.shows(world);
     if (shown !== undefined) {
       const row = { connection, state: rule.answer, reason: rule.id, at: shown.at, last24h };
@@ -815,6 +856,7 @@ export function connectionsVerdict(health: Health | null): ConnectionsVerdict {
     checkedAt: health?.generatedAt ?? null,
     total: rows.length - named.not_set_up.length,
     named,
+    lost: all.some((t) => t.problem === 'turned_away_today'),
     tasks: [
       ...tally.filter(silent),
       ...tally.filter((t) => !silent(t)),

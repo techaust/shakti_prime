@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import type { ReactNode } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
 import type { ActionResult } from '../../../../actions/result';
 import { HEALTHY, minutesAgo } from '../../../../observability/connections.fixture';
@@ -90,6 +90,11 @@ const provider = (
 });
 
 describe('Is everything working?', () => {
+  // The page's modules are loaded once, before the first test's own time starts.
+  beforeAll(async () => {
+    await import('./page');
+  });
+
   it('says Yes when every connection is shown to work, and lists nothing to do', async () => {
     const page = await over();
     expect(answerOf(page)).toMatch(/^Yes\. All 8 connections that are set up work\./);
@@ -141,6 +146,48 @@ describe('Is everything working?', () => {
     );
     expect(answerOf(page)).toMatch(/^No\. WhatsApp needs a person\./);
     expect(page).toContain('WhatsApp: the last messages were turned away');
+  });
+
+  it('says No once the settings of a system that worked are gone, never "Not set up"', async () => {
+    // The reviewer's case: every setting of the five systems missing, 39 messages in today.
+    const page = await over({
+      webhooks: {
+        ...HEALTHY.webhooks,
+        providers: HEALTHY.webhooks.providers.map((p) => ({ ...p, configured: false })),
+      },
+    });
+    expect(answerOf(page)).toMatch(/^No\. WhatsApp, .* and Talk to Shakti need a person\./);
+    expect(page).not.toContain('Yes.');
+    expect(page).toContain('WhatsApp: one of its settings is missing');
+    expect(page).toContain('Tell the developer.');
+    expect(page).not.toContain('Not set up');
+  });
+
+  it('says No over messages to a number no company has, though another company’s go through', async () => {
+    const page = await over(
+      provider('meta_whatsapp', {
+        failures: [{ cause: 'number_unknown', count: 12, oldestAt: minutesAgo(50), again: [] }],
+      }),
+    );
+    expect(answerOf(page)).toMatch(/^No\. WhatsApp needs a person\./);
+    expect(page).toContain('12 WhatsApp messages came to a number no company has here');
+    expect(page).toContain('Tell the developer, who finds the number');
+    expect(page).toMatch(/href="\/admin\/integrations\/details#integrations-webhooks"/);
+  });
+
+  it('names what was turned away though it works again, and where to fetch it', async () => {
+    const page = await over(
+      provider('google_leadform', {
+        refused24h: 30,
+        refusedWrong24h: 30,
+        refusedAt: [minutesAgo(30), minutesAgo(31), minutesAgo(32)],
+      }),
+    );
+    expect(answerOf(page)).toMatch(
+      /^Yes\. All 8 connections that are set up work\. Some messages were turned away in the last 24 hours\. See What to do\./,
+    );
+    expect(page).toContain('Google forms: 30 messages were turned away');
+    expect(page).toContain('Look for the leads in Google Ads, under the form');
   });
 
   it('never says Yes when a connection could not be checked', async () => {

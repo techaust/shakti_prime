@@ -6272,6 +6272,7 @@
       "failed": "Failed",
       "refused": "Turned away",
       "receivedAt": "Received at",
+      "messages": "Messages",
       "failedAt": "Failed at",
       "lastHandled": "Last handled"
     },
@@ -6377,6 +6378,11 @@
       "processAgain": "Process again",
       "describe": "{source}, received at {at}",
       "processing": "The message is handled again within a minute.",
+      "settingMissing": "One of its settings is missing",
+      "unknownHeading": "Messages to a number no company has here",
+      "unknownIntro": "Customers wrote on WhatsApp to a number that is not set up here, and nobody saw it. They stay on this list for 30 days.",
+      "unknownCaption": "WhatsApp messages to a number no company has here, newest first",
+      "unknownTotal": "{count, plural, one {# message} other {# messages}}",
       "reasons": {
         "payload_unreadable": "We could not read it",
         "handler_failed": "The step that handles it failed",
@@ -16014,6 +16020,7 @@
         "yesQuiet": "Yes. {works, number} of {total, number} connections work. {names} {count, plural, one {is} other {are}} quiet, which can be right.",
         "no": "No. {names} {count, plural, one {needs} other {need}} a person.",
         "unknown": "Nothing shows yet whether {names} {count, plural, one {works} other {work}}.",
+        "lost": "Some messages were turned away in the last 24 hours. See What to do.",
         "none": "No other system is connected yet.",
         "notRead": "The connections could not be checked.",
         "checked": "Checked at <time>{when}</time>."
@@ -16067,7 +16074,10 @@
         "task_not_run": "{count, plural, one {# nightly task did not run} other {# nightly tasks did not run}}",
         "not_handled": "{count, plural, one {# message that came in was not handled} other {# messages that came in were not handled}}",
         "waited_too_long": "{count, plural, one {# message has waited too long} other {# messages have waited too long}}",
+        "settings_missing": "{connection}: one of its settings is missing",
         "turned_away": "{connection}: the last messages were turned away",
+        "turned_away_today": "{connection}: {count, plural, one {# message was turned away} other {# messages were turned away}}",
+        "number_unknown": "{count, plural, one {# WhatsApp message} other {# WhatsApp messages}} came to a number no company has here",
         "form_not_connected": "{count, plural, one {# lead waits for a form nobody connected} other {# leads wait for a form nobody connected}}",
         "form_not_matched": "{count, plural, one {# lead waits for its form’s questions} other {# leads wait for their form’s questions}}",
         "page_access": "{count, plural, one {Facebook did not give # lead} other {Facebook did not give # leads}}",
@@ -16089,7 +16099,10 @@
         "task_not_run": "Tasks that keep the records in order. Tell the developer which one.",
         "not_handled": "{connection}. Handle them again once the cause is gone. Each is handled only once.",
         "waited_too_long": "{connection}. They came in, and nothing handled them yet.",
-        "turned_away": "What it sends does not carry the secret kept here, so nothing it sends comes in. Tell the developer to compare the two.",
+        "settings_missing": "It worked before. Until the setting is back, what it sends does not come in. Tell the developer.",
+        "turned_away": "They did not carry the secret kept here, so they did not come in. Tell the developer to compare the two.",
+        "turned_away_today": "In the last 24 hours, though one came in since. What they held may be missing here. {system, select, whatsapp {Look for the chats in the WhatsApp Business app, if the number is used there too.} facebook_forms {Look for the leads on Facebook, under the form, and add those that are missing here.} google_forms {Look for the leads in Google Ads, under the form, and add those that are missing here.} calls {Look for the calls in the list of the calling service, and compare it with the calls here.} other {Ask the developer what is missing here.}} Tell the developer if it goes on.",
+        "number_unknown": "In the last 24 hours. Nobody here saw them, and they cannot be brought in later. Tell the developer, who finds the number and sets it up for its company.",
         "form_not_connected": "{connection}. Choose the company of the form. The leads come in as soon as it is saved.",
         "form_not_matched": "{connection}. Match the questions for the name and the mobile number. The leads come in as soon as the form is saved.",
         "page_access": "The Page access key is missing, or Facebook turned it down. Paste a new one in the form. The leads come in as soon as it is saved.",
@@ -16118,7 +16131,9 @@
         "silent": "Silent since <time>{when}</time>",
         "closed": "Closed since <time>{when}</time>",
         "first": "The first came in <time>{when}</time>",
-        "ran": "Last ran <time>{when}</time>"
+        "ran": "Last ran <time>{when}</time>",
+        "lastIn": "The last came in <time>{when}</time>",
+        "lastOne": "The last one <time>{when}</time>"
       },
       "reason": {
         "needs_person": "See what to do above.",

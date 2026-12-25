@@ -50,7 +50,8 @@ export default async function IntegrationsPage() {
 
 /**
  * The answer to the page's own name: Yes only when every connection that is set up works or is
- * rightly quiet; otherwise it names those that need a person and those nobody can tell of.
+ * rightly quiet, with a word on what was lost meanwhile; otherwise it names those that need a person
+ * and those nobody can tell of.
  */
 async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
   const t = await getTranslations('systems.connections');
@@ -63,13 +64,15 @@ async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
       { type: 'conjunction' },
     ),
   });
+  // It works again, and what was turned away meanwhile is still not here.
+  const missed = verdict.lost ? [t('answer.lost')] : [];
   const words = () => {
     if (checkedAt === null) return [t('answer.notRead')];
     if (answer === 'none') return [t('answer.none')];
     if (answer === 'yes') {
       return named.quiet.length === 0
-        ? [t('answer.yes', { total })]
-        : [t('answer.yesQuiet', { ...said('quiet'), works: named.works.length, total })];
+        ? [t('answer.yes', { total }), ...missed]
+        : [t('answer.yesQuiet', { ...said('quiet'), works: named.works.length, total }), ...missed];
     }
     return [
       ...(named.needs_person.length > 0 ? [t('answer.no', said('needs_person'))] : []),

@@ -1,6 +1,11 @@
 'use client';
 
-import type { FailedWebhook, WebhookHealth, WebhookProviderHealth } from '@shakti/contracts';
+import type {
+  FailedWebhook,
+  UnknownNumberWebhook,
+  WebhookHealth,
+  WebhookProviderHealth,
+} from '@shakti/contracts';
 import { Button, DataGrid, EmptyState, toast, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -15,7 +20,8 @@ import { useCommand } from '../screens/use-command';
  * Integration health › Messages from other systems (docs/03-roadmap-appendix/phase2.md §5.1): per
  * system the last day's messages received, handled, failed and turned away, those waiting and the
  * oldest; then the failed ones, newest first, with Process again on those this person may put back
- * while acting for the companies chosen (ADR 0016). Counts and times change from minute to minute,
+ * while acting for the companies chosen (ADR 0016), and the WhatsApp messages to a number no company
+ * has here, which stay in sight after the first page has let them go. Counts and times change from minute to minute,
  * so screenshots mask them.
  */
 export function WebhooksHealth({
@@ -45,8 +51,15 @@ export function WebhooksHealth({
             <DateTime value={r.lastProcessedAt} />
           ) : (
             <span className="text-text-muted">
-              {t(r.configured ? 'webhooks.neverHandled' : 'webhooks.notSetUp')}
+              {t(
+                r.configured || r.lastReceivedAt !== null
+                  ? 'webhooks.neverHandled'
+                  : 'webhooks.notSetUp',
+              )}
             </span>
+          )}
+          {r.configured || r.lastReceivedAt === null ? null : (
+            <span className="text-danger block">{t('webhooks.settingMissing')}</span>
           )}
         </span>
       ),
@@ -145,6 +158,21 @@ export function WebhooksHealth({
     },
   ];
 
+  const unknownColumns: DataGridColumn<UnknownNumberWebhook>[] = [
+    {
+      id: 'receivedAt',
+      header: t('columns.receivedAt'),
+      cell: (r) => <DateTime value={r.receivedAt} />,
+      primary: true,
+    },
+    {
+      id: 'messages',
+      header: t('columns.messages'),
+      cell: (r) => count(r.messages),
+      numeric: true,
+    },
+  ];
+
   return (
     <section aria-labelledby="integrations-webhooks" className="flex flex-col gap-3">
       <h2 id="integrations-webhooks" className="text-h3">
@@ -182,6 +210,24 @@ export function WebhooksHealth({
         empty={<EmptyState message={t('webhooks.empty')} />}
       />
       <FailureMessage failure={replay.failure} />
+      {initial.unknownNumber.total === 0 ? null : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
+            <h3 className="font-medium">{t('webhooks.unknownHeading')}</h3>
+            <span data-dynamic className="text-text-muted">
+              {t('webhooks.unknownTotal', { count: initial.unknownNumber.total })}
+            </span>
+          </div>
+          <p className="text-text-muted">{t('webhooks.unknownIntro')}</p>
+          <DataGrid
+            caption={t('webhooks.unknownCaption')}
+            columns={unknownColumns}
+            rows={initial.unknownNumber.items}
+            rowKey={(r) => r.inboxId}
+            empty={null}
+          />
+        </>
+      )}
     </section>
   );
 }

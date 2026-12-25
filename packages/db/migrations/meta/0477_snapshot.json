@@ -1,5 +1,5 @@
 {
-  "id": "ad8cd1aa-5023-43d2-901c-1f28c3f8981c",
+  "id": "70c115a2-ec39-4462-ac5c-08bebe9a3546",
   "prevId": "8fa3e8f8-5383-4c53-992c-9bd2f659145f",
   "version": "7",
   "dialect": "postgresql",
@@ -1363,6 +1363,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stopped_by": {
+          "name": "stopped_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "limit_raised_at": {
+          "name": "limit_raised_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1398,6 +1416,19 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agent_configs_stopped_by_principals_id_fk": {
+          "name": "agent_configs_stopped_by_principals_id_fk",
+          "tableFrom": "agent_configs",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "stopped_by"
           ],
           "columnsTo": [
             "id"
@@ -40470,6 +40501,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "unreachable_since": {
+          "name": "unreachable_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reported_alter_id": {
           "name": "reported_alter_id",
           "type": "bigint",
@@ -46685,6 +46722,22 @@
           ],
           "isUnique": false,
           "where": "\"webhook_inbox\".\"failed_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "webhook_inbox_unknown_number_idx": {
+          "name": "webhook_inbox_unknown_number_idx",
+          "columns": [
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"webhook_inbox\".\"error_code\" = 'whatsapp_number_unknown'",
           "concurrently": false,
           "method": "btree",
           "with": {}

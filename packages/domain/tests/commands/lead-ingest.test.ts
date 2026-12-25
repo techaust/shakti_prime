@@ -843,7 +843,8 @@ describe('the leads that waited for a form', () => {
     // A failure that connecting the form does not mend stays for Process again.
     const broken = await google(id, 'payload_unreadable');
     // One filed under another company is that company's.
-    const theirs = await google(id, 'form_unmapped', 1);
+    const theirs = await google(id);
+    await asMigrator((m) => m`update webhook_inbox set entity_id = 1 where id = ${theirs}`);
     const saved = await run<SavedIngestSourceDto>(exec, setIngestSource, form(id));
     expect(saved.readAgain).toEqual([first, second]);
     for (const mine of [first, second]) expect(await standing(mine)).toBe('waiting');
@@ -890,12 +891,16 @@ describe('the leads that waited for a form', () => {
 
   it('are put back by what this save mends: the questions, or the Page access', async () => {
     const id = formId();
-    const unmatched = await facebook([id], 'form_map_incomplete', ENTITY);
-    const refused = await facebook([id], 'page_token_refused', ENTITY);
     const base = form(id, { provider: 'meta_leadgen', fieldMap: { full_name: 'fullName' } });
     const made = await run<SavedIngestSourceDto>(exec, setIngestSource, base);
+    const unmatched = await facebook([id], 'form_map_incomplete', ENTITY);
+    const refused = await facebook([id], 'page_token_refused', ENTITY);
     // No mobile number is matched and no key was given: neither could be read.
-    expect(made.readAgain).toEqual([]);
+    const same = await run<SavedIngestSourceDto>(exec, setIngestSource, {
+      ...base,
+      sourceId: made.id,
+    });
+    expect(same.readAgain).toEqual([]);
     const matched = await run<SavedIngestSourceDto>(exec, setIngestSource, {
       ...base,
       sourceId: made.id,
@@ -919,7 +924,7 @@ describe('the leads that waited for a form', () => {
       form(id, { entityId: 3 }),
     );
     // Company 3 has the form now, so company 2's save is refused, and changes nothing.
-    const late = await google(id);
+    const late = await google(id, 'form_map_incomplete', 3);
     expect(await refusal(run(exec, setIngestSource, form(id)))).toMatchObject({
       reason: 'lead_source_taken',
     });

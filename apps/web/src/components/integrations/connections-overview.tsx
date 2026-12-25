@@ -30,7 +30,13 @@ const STATE_TONE = {
 
 /** Where the row of a problem leads, when its button opens a page rather than acts. */
 const LEADS_TO = {
+  settings_missing: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
   turned_away: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
+  turned_away_today: {
+    href: '/admin/integrations/details#integrations-webhooks',
+    label: 'details',
+  },
+  number_unknown: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
   form_not_connected: { href: '/settings/lead-sources', label: 'connect' },
   form_not_matched: { href: '/settings/lead-sources', label: 'match' },
   page_access: { href: '/settings/lead-sources', label: 'page' },
@@ -58,6 +64,9 @@ const LEADS_TO = {
 
 /** What the time beside a line is of; "Since" where nothing says more. */
 const SINCE = {
+  settings_missing: 'lastIn',
+  turned_away_today: 'lastOne',
+  number_unknown: 'first',
   form_not_connected: 'first',
   form_not_matched: 'first',
   page_access: 'first',
@@ -123,6 +132,7 @@ export async function ConnectionsOverview({
                   <>
                     {t(`detail.${task.problem}`, {
                       connection: t(`names.${task.connection}`),
+                      system: task.connection,
                       count: task.companies.length,
                       companies: format.list(
                         task.companies.map((id) => companies[id] ?? t('otherCompany')),

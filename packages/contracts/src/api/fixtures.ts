@@ -938,6 +938,7 @@ export const API_FIXTURES: Record<
             processed24h: 1409,
             failed24h: 1,
             refused24h: 0,
+            refusedWrong24h: 0,
             waiting: 2,
             oldestWaitingAt: '2026-09-27T05:06:29.000Z',
             configured: true,
@@ -969,6 +970,7 @@ export const API_FIXTURES: Record<
             },
           ],
         },
+        unknownNumber: { total: 0, items: [] },
       },
       deadLetters: {
         total: 1,

@@ -169,6 +169,11 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
     reason:
       'Messages that name a form of a company of the request, never one filed under another company.',
   },
+  ingest_source_let_go: {
+    rule: 'company',
+    reason:
+      'Messages that name a form a company of the request disconnected, filed under that company alone.',
+  },
   // One company's setting, though the table also holds the group's.
   agent_note_reversal: { rule: 'company', reason: "Demotes the company's own agent setting only." },
   // People.

@@ -49,12 +49,15 @@ export type WebhookErrorCode = z.infer<typeof WebhookErrorCodeSchema>;
 /**
  * What holds a failed delivery up, from its code: `form_not_connected` (no company has connected its
  * lead form), `form_not_matched` (its questions are not matched), `page_access` (Facebook turned the
- * page's access down, or none is kept), or `other`, which Process again may mend by itself.
+ * page's access down, or none is kept), or `other`, which Process again may mend by itself. One is
+ * of messages that did not fail and still reached nobody: `number_unknown`, WhatsApp messages of the
+ * last day to a number no company has here, which nothing brings back.
  */
 export const WEBHOOK_FAILURE_CAUSES = [
   'form_not_connected',
   'form_not_matched',
   'page_access',
+  'number_unknown',
   'other',
 ] as const;
 export const WebhookFailureCauseSchema = z.enum(WEBHOOK_FAILURE_CAUSES);
@@ -63,11 +66,11 @@ export type WebhookFailureCause = z.infer<typeof WebhookFailureCauseSchema>;
 /** How many of a cause's failed rows an answer names for Process again, newest first. */
 export const FAILED_WEBHOOKS_AGAIN = 50;
 
-/** Every failed delivery of one provider and one cause, whatever its age. */
+/** Every failed delivery of one provider and one cause, whatever its age (`number_unknown`: a day). */
 export const WebhookFailures = z
   .object({
     cause: WebhookFailureCauseSchema,
-    /** The leads in them for a lead form's own causes, the messages for `other`. */
+    /** The leads in them for a lead form's own causes, the messages for the others. */
     count: Count,
     oldestAt: Instant,
     /** The newest that this request may put back (`FailedWebhook.canProcessAgain`'s rule). */
@@ -100,7 +103,12 @@ export const WebhookProviderHealth = z
     lastReceivedAt: Instant.nullable(),
     /** The last one a handler took; one that no handler or no company wanted is not one. */
     lastProcessedAt: Instant.nullable(),
-    /** The last refusals of the past 30 days, newest first (from the store, as `refused24h`). */
+    /**
+     * Of `refused24h`, those that carried a secret or signature that is not ours. The others carried
+     * none, as any stranger's post to a public address does, and say nothing of the provider.
+     */
+    refusedWrong24h: Count,
+    /** The last refusals over a wrong secret in the past 30 days, newest first (from the store). */
     refusedAt: z.array(Instant).max(REFUSALS_KEPT),
     /** How many lead forms are connected; null for a provider that has none. */
     forms: Count.nullable(),
@@ -130,6 +138,15 @@ export type FailedWebhook = z.infer<typeof FailedWebhook>;
 /** How many failed rows the page lists, newest first. */
 export const FAILED_WEBHOOKS_SHOWN = 50;
 
+/**
+ * A delivery whose WhatsApp messages came to a number no company has here, so nobody saw them: when
+ * it came and how many it holds. Listed while its payload is kept, 30 days.
+ */
+export const UnknownNumberWebhook = z
+  .object({ inboxId: IdSchema, receivedAt: Instant, messages: Count })
+  .strict();
+export type UnknownNumberWebhook = z.infer<typeof UnknownNumberWebhook>;
+
 /** Integration Health › Webhooks: every provider, then the failed rows newest first. */
 export const WebhookHealth = z
   .object({
@@ -138,6 +155,13 @@ export const WebhookHealth = z
       .object({
         total: Count,
         items: z.array(FailedWebhook).max(FAILED_WEBHOOKS_SHOWN),
+      })
+      .strict(),
+    /** The messages to a number of no company: how many, and the newest deliveries of them. */
+    unknownNumber: z
+      .object({
+        total: Count,
+        items: z.array(UnknownNumberWebhook).max(FAILED_WEBHOOKS_SHOWN),
       })
       .strict(),
   })

@@ -118,6 +118,31 @@ function messageLines(connection: Sender): Lines {
   const one = (change: Partial<Provider>) => providers([names[0]], change);
   const since = minutesAgo(3 * DAY);
   return {
+    // A: "Not set up", and so a Yes, for a system that had worked and lost its setting.
+    settings_missing: [
+      {
+        name: 'it was heard today, and the server no longer holds its settings',
+        change: one({ configured: false }),
+        task: { problem: 'settings_missing', since: minutesAgo(20) },
+      },
+      {
+        name: 'its settings have been gone since the last message a month ago',
+        change: all({ ...lastCame(30 * DAY), configured: false }),
+        task: { problem: 'settings_missing', since: minutesAgo(30 * DAY) },
+      },
+    ],
+    // C: one message let in wiped out every refusal before it.
+    turned_away_today: [
+      {
+        name: 'thirty turned away today, and one let in since',
+        change: one({
+          refused24h: 34,
+          refusedWrong24h: 30,
+          refusedAt: [minutesAgo(21), minutesAgo(22), minutesAgo(23)],
+        }),
+        task: { problem: 'turned_away_today', count: 30, since: minutesAgo(21) },
+      },
+    ],
     turned_away: [
       {
         name: 'three turned away and none let in since',
@@ -157,6 +182,12 @@ function messageLines(connection: Sender): Lines {
       {
         name: 'one went through, and two strangers knocked since',
         change: one({ refusedAt: turnedAway.slice(0, 2) }),
+        at: minutesAgo(19),
+      },
+      // E: strangers' posts to a public address, with no secret at all.
+      {
+        name: 'ninety strangers posted without a secret',
+        change: one({ refused24h: 90, refusedWrong24h: 0, refusedAt: [] }),
         at: minutesAgo(19),
       },
       {
@@ -230,6 +261,16 @@ function formLines(connection: 'facebook_forms' | 'google_forms'): Lines {
 const LINES: Record<Connection, Lines> = {
   whatsapp: {
     ...messageLines('whatsapp'),
+    // B: another company's message went through, and twelve customers wrote to nobody.
+    number_unknown: [
+      {
+        name: 'messages to a number no company has',
+        change: providers(['meta_whatsapp'], {
+          failures: [{ cause: 'number_unknown', count: 12, oldestAt: minutesAgo(50), again: [] }],
+        }),
+        task: { problem: 'number_unknown', count: 12, since: minutesAgo(50) },
+      },
+    ],
     number_quality_low: [
       {
         name: 'Meta rates a number Low',
@@ -493,6 +534,14 @@ describe('the table of what proves each answer', () => {
   it.each(walked)('%s: %s when %s', (connection, answer, _name, reason, line) => {
     const v = verdict(line.change);
     const row = rowOf(v, connection);
+    if (answer === 'was_lost') {
+      // It works again: the answer stays Yes, and what was lost is on the list all the same.
+      expect(row).toMatchObject({ state: 'works', reason: 'message_handled' });
+      expect(v.tasks).toEqual([expect.objectContaining({ connection, ...line.task })]);
+      expect(v).toMatchObject({ answer: 'yes', lost: true });
+      return;
+    }
+    expect(v.lost).toBe(false);
     expect(row).toMatchObject({ state: answer, reason });
     if (line.at !== undefined) expect(row.at).toBe(line.at);
     const own = v.tasks.filter((t) => t.connection === connection);
