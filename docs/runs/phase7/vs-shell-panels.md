@@ -496,3 +496,6 @@ The code judged is `92cf82fb3`, before the fix round of lane 1021. **No critical
 - The records were moved, deleted and erased by hand in the database, and a finished step and a cancelled project were set the same way, past their guards; the commands themselves were not run for these.
 - The database on 54331 holds my records, and Harish Saini and Sanjay Rathi have company 2 as well: it needs to be made anew before any journey.
 - One typecheck of the throwaway copy ran for ten minutes outside the heavy-command lock, with 4 GB, from about 16:40 to 16:50 UTC, beside the last checks of `vs-leads`. It was my mistake, and I stopped it: a check of theirs that was slow or failed in that time may be due to it.
+
+### Data and weight, the check of the fixes, seat 11, lane 1023, 25-12-2026 (in progress)
+Read at `c693362b4`, built and served on 3032 on a fresh seed. So far D1, D2 and D3 are fixed by the rows: under Automatic "Yes, I am on it" leaves the assistant free and "No, it is on time" takes it back; a finished step and a cancelled project ask nothing; an erased name is none. The search as it is now lets out no more than before, staff included, for eleven roles and two customised ones. Still open here: D4 on the screen, the weight, and the tests with each mend taken out.
