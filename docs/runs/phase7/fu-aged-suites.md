@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests only, no product code |
 | Usage | brief drafted by seat 17 (lane 611), Opus 5.6 at high, 23-12-2026; build by seat 20 (lane 716), Opus 5.6 at high, 23-12-2026 |
-| State | built; point 15 proven at `f624ead2a` (two green whole runs on one database); later runs found more cases, all mended but the subsidy suite's; no whole run on the final tree yet, 23-12-2026 |
-| Next step | the lead says whether a sixth whole run is wanted; then the review |
+| State | merged (#485, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 CI starts from an empty database, so none of these fails there. On a slot's database that has run the suites or the journeys' seed before, they fail for rows somebody else left, and each lane spends a run finding that out. After this slice, each test reads only what it made, or removes it, or reads to the end of a shared list. Read [TESTING](../../09-testing.md) first.

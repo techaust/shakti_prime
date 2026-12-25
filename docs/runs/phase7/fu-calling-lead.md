@@ -5,7 +5,7 @@
 | Branch | `fix/fu-calling-lead` on GitHub, from `main` once fu-sales-assistants and fu-messaging-controls are on it |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 650), Opus 5.6 at high |
-| State | built (points 1 and 2), reviewed, its eight findings fixed; in the merge queue; points 3 to 10 are `fix/fu-calls-lists`' |
+| State | merged (#472, 24-12-2026); points 3 to 10 are `fix/fu-calls-lists`' |
 | Next step | none |
 
 ## Brief

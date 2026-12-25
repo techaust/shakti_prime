@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | prepped on the merge queue (seat 6, 23-12-2026): `fix/fu-page-weight` `815253ef1` is in, with `main` and the three slices before this one |
-| Next step | the lead opens the pull request once #451 to #453 have merged; it needs the owner's `checks-ok`, at least 15 minutes after the last push |
+| State | merged (#454, 23-12-2026) |
+| Next step | none |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.

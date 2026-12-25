@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high; the rest on seat 5 (lane 752), Opus 5.6 at high; the review on seat 18 (lane 772) and its fixes on seat 19 (lane 796), Opus 5.6 at high |
-| State | built, reviewed and fixed, its Linux pictures made and the three suites passed with #475 in; ready for the lead |
-| Next step | the lead's integration; the migration is renumbered after `main`'s last. When `vs-public` is on `main` (it is), the journey of the wrong-password button asks for the box itself |
+| State | merged (#483, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 **This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.

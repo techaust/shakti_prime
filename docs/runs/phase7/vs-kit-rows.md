@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): shared parts of the screen, no data |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reports of ten areas; built by seat 12, Opus 5.6 at high |
-| State | done |
-| Next step | the lead: review, the prep's pictures |
+| State | merged (#490, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 Ten areas are drawn by now, and nearly every report says the same: what keeps a screen from 10 is a part of the kit. **Mend each once, here,** in `packages/ui`, `components/screens` and the page header, so that every area gains without a change of its own. This merges right after the menu and before the areas: their pictures are then made once. So it is short, and speed matters: what takes long is named and left.

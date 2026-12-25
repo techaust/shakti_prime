@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) and the fixes (lane 734) built on seat 17, Opus 5.6 at high |
-| State | built, reviewed twice, corrected; in the merge queue (its migrations are 0447 to 0449 there) |
+| State | merged (#474, 24-12-2026) |
 | Next step | none |
 
 ## Brief

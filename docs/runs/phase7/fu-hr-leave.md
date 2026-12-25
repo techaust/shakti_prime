@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built, and the prep (lane 567) made, on Opus 5.6 at high, seat 19 |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0433 and 0434 there) |
+| State | merged (#466, 23-12-2026) |
 | Next step | none; cancelling an approved leave is fu-leave-cancel |
 
 ## Brief

@@ -6,8 +6,8 @@
 | Runs on | seat 18 of the push from 23-12-2026 (seats protocol v2.2), in the cloud |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every screen stands on these parts |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, Opus 5.6 at high |
-| State | built, reviewed, fixed (findings 2 to 16) and prepped; in its pull request |
-| Next step | merges itself on green; `vs-kit-more` takes this branch; `feat/vs-kit-looks` goes to `vs-shell` |
+| State | merged (#465, 23-12-2026) |
+| Next step | none |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds what every later one uses: the colours, and the parts the kit lacks. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), [the design system](../../08-design-system.md) whole, the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing's `kit.css`, `app.js` and `pages/system.js` with the report of the lane `system`. **Needs:** nothing unmerged.

@@ -17,6 +17,14 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#496** (25-12-2026) Seven slices, holding #495. Migrations 0479 to 0489:
+  - vs-prices: items, kits and price lists as pages of their own, with a price typed down the list; approving a list says how many items have no price yet, and a price in use is changed on the item's page; dealer credit shows what a dealer owes against their limit, what holds an order and since when. Migrations 0482 to 0484;
+  - vs-projects: the projects in four views (what needs attention, what is going on, by step, finished), and a project's page that says what it waits for and whose turn it is, with the one button that moves it on; sending papers to the electricity company, its answer, the people and the details each have a page. Migrations 0485 to 0487;
+  - fu-person-leaves: HR enters a last day, also one still to come; the Executives are told when that person can still sign in and suspend them from Home, and a person marked by mistake is put back on the list; closing the sign-in by itself at night is built and switched off. Migrations 0479 to 0481;
+  - vs-settings-work: pipelines and stages, call results and scores, lead sources, referral partners, project steps, checklists and papers to collect are each a page to read with one button to change it; a change that moves work asks first, in numbers, the second of two people who change the same setting is told who changed what, and a website's key is shown once;
+  - vs-settings-people: shifts, holidays, leave types, offices and incentive rules in the same form;
+  - fu-read-then-done, the first half of the commands: 28 commands of purchasing, stock, money, returns and settings can refuse a press when the record changed since the page was read, and say what changed, once their screens send what they showed; every command stands on a list that says how it is held to that;
+  - fu-joined-retention: the 24-month clean-up of old customers counts a joined customer once and keeps what the customer who stays still needs. Migrations 0488 and 0489.
 - **#492** (25-12-2026) Money, and everybody's own work, which stands on Money's pages of the claims:
   - vs-money: a list with a search, a page for each record and one main button for payments due, expense claims, job costs, Tally work and the month-end stock; paying, matching, approving and marking do what stands on the page, or are refused with what changed, by whom and how it stands now;
   - vs-people: My work, a page of each person's own duties, days, leave, claims and incentives; leave and attendance are decided on a page that says who else is away and what is then left; somebody on the staff of two companies is not absent in the one they did not work in that day.

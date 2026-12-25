@@ -5,8 +5,8 @@
 | Branch | `fix/fu-visits-end` on GitHub, from `main` once fu-projects-truth is on it |
 | Tier | A: a definer the workers call, and two AI agents' visits |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; early check built by seat 16 (lane 635) and the rest by the same seat (lane 661), Opus 5.6 at high, 23-12-2026; reviewed by seats 8 (lane 713) and 10 (lane 703); fixes by seat 16 (lane 728), Opus 5.6 at high, 23-12-2026 |
-| State | the fix round is done; the full suite passed at `29c9b0880`, before #474 |
-| Next step | integration: the full suite on the code with #474 |
+| State | merged (#475, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.

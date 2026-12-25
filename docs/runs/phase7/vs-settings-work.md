@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026; the last mends on seat 16 (lane 1076), Opus 5.6 at high, 25-12-2026 |
-| State | the last mends after seat 10's check are done |
-| Next step | the lead reads the difference; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
+| State | merged (#496, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).

@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026; reviewed by seat 2, fixed by seat 16 and prepped by seat 3 (seat 16 made the first merge with `main`), Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0422 and 0423 there) |
+| State | merged (#455, 23-12-2026) |
 | Next step | none; the Calling screen gets the same fix in fu-calling-lead |
 
 ## Brief

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): settings of a company, keys and connectors |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 469) and points 3 to 10 (lane 535) built by seat 13, reviewed (lane 643) and fixed (lane 658) by seat 11, all Opus 5.6 at high |
-| State | on the line: `main` `e3b147768` is in and the one leave guard holds every guarded page; GitHub's run is left |
-| Next step | the lead integrates it; a second look at the leave guard by another seat is still recommended |
+| State | merged (#480, 24-12-2026) |
+| Next step | none; a second look at the leave guard by another seat is recommended |
 
 ## Brief
 Settings that save something other than what the person sees, and strong actions on one press. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`. **Needs:** nothing unmerged.

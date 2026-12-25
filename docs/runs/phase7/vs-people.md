@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write |
 | Usage | the brief drafted by seat 10 (lane 546) as part 2 of [vs-money](vs-money.md), Opus 5.6; moved here by seat 17 (lane 706) |
-| State | points 12 to 17 complete, seat 19's A to D mended and `main` taken in up to #490 (seat 3, lane 988); 18 Staff, 19 Incentives and 20 Salary sheets not started |
-| Next step | the lead: the run on GitHub, the Linux pictures, the merge; then whether points 18 to 20 are a lane of this slice or a slice of their own |
+| State | merged (#492, 25-12-2026), points 12 to 17 |
+| Next step | none; points 18 to 20 are `feat/vs-people-hr` |
 
 ## Brief
 This is part 2 of the brief of [vs-money](vs-money.md), moved here word for word; the points and the reads keep their numbers. What both parts share stays in that file and binds this slice too: the approval and what to read first, points 1, 2, 21 and 22, the rules of the reads, what the drawing shows that the product cannot do, the journeys and their weight, what not to touch, the files two slices want, the review checklist and how the slice runs. Its reports are `report: vs-people <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money`, which hold where this brief says otherwise.

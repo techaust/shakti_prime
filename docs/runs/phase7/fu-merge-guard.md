@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what decides that a change to the checks may merge |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lanes 452 and 474) and fixed by seat 5 (lane 514), Opus 5.6 at high |
-| State | built; four reviews, the last two on the finished file: the label may be asked for |
-| Next step | the owner reads the change and adds `checks-ok`; `package.yaml` and `package.json5` as checks files (finding 10 of seat 10) go to a later slice |
+| State | merged (#447, 23-12-2026) |
+| Next step | none; `package.yaml` and `package.json5` as checks files (finding 10 of seat 10) are fu-close-out-ci |
 
 ## Brief
 **The guard is dead.** `checks-ok-lapse.yml` takes the owner's `checks-ok` label off when a later push changes the checks. It runs on `pull_request_target`, which GitHub refuses by default on public repositories: every run since 03-12-2026 ends in `startup_failure` (its page says so: "GitHub restricts `pull_request_target` on public repositories by default"). `automerge.yml` trusts the label alone, so a commit pushed after the owner's approval can merge a change to the checks that the owner never read. Merge this slice before every other follow-up that changes the checks. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.

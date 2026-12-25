@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
 | Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026; built on seat 16 (lanes 691 and 721), Opus 5.6 at high; the second review copied in and the fix round on seat 16 (lane 762), Opus 5.6 at high |
-| State | both reviews' findings fixed on seat 16 (lane 762), 24-12-2026 UTC, with `main` at `4ca005c5c` (#475); the branch has no migration |
-| Next step | the prep: take `main` in, every check again, and the pictures in the Linux image, which no lane has compared since the fixes |
+| State | merged (#483, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.

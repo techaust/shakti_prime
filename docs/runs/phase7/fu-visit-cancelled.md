@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: a message to customers ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), read and checked by seat 12 (lane 820), finished by seat 6 (lane 848), reviewed by seat 11 (lane 884), fixed by seat 16 (lane 891), all Opus 5.6 at high |
-| State | built, reviewed and its findings fixed on 24-12-2026 |
-| Next step | the prep: take `main` (#485 on), the pictures |
+| State | merged (#488, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 **The owner, 23-12-2026:** a customer is told by WhatsApp when a confirmed visit of theirs is cancelled.

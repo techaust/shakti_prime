@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0439 and 0440 there) |
+| State | merged (#467, 23-12-2026) |
 | Next step | none |
 
 ## Brief

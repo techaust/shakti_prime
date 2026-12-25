@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high; fixes by seat 4, lane 571, Opus 5.6 at high |
-| State | A to H built, reviewed, fixed and prepped; on 23-12-2026 the queue before it was taken in (`fix/fu-projects-truth` `89a8a3144`, migrations to 0418), and the short prep on it is green |
-| Next step | the lead: the pull request after fu-projects-truth has merged (#450 has); then the owner's `checks-ok` |
+| State | merged (#453, 23-12-2026) |
+| Next step | none |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.

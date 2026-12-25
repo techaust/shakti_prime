@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who can sign in |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people`; the early check built with Opus 5.6 at high, seat 20 (lane 920); the check's findings mended with Opus 5.6 at high, seat 14 (lane 1079) |
-| State | ready: built, checked, and the check's findings mended |
-| Next step | the lead makes the Linux pictures and integrates |
+| State | merged (#496, 25-12-2026) |
+| Next step | none; the sign-in that closes by itself is `fix/fu-sign-in-closes` |
 
 ## Brief
 Found by reading and by running, on `main`:

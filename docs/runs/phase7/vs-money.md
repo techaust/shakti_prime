@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; the reads built by seat 17 (lane 706) and the screens in a cloud session of the push, both Opus 5.6 at high |
-| State | the fixes after the review are done on 24-12-2026; waits for the same reviewer |
-| Next step | the second look by the same reviewer; then the prep, with `main` and the pictures; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
+| State | merged (#492, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the drawing's lane `money`, and Staff and Incentives of its lane `rest`. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); the drawing's `money.js`, `rest.js` (Staff, Incentives) and their reports (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`, "money" and "rest"); the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), whose numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §4 to §8 for what each figure means.

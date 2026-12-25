@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: figures people are measured by ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026; the early check built on seat 4 and finished on seat 16, Opus 5.6 at high |
-| State | the findings of the review fixed and the three pictures made, 24-12-2026 |
-| Next step | the lead reads the fixes and integrates |
+| State | merged (#486, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026; the review by seat 20 (lane 910) and the fixes by seat 1 (lane 921), the check by seat 7 (lane 971) and the last mends by seat 18 (lane 986) and their end by seat 6 (lane 1058), in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed, checked and the last mends in, with `main`, `feat/vs-kit-rows` and `feat/vs-people` as pull request #492 has it, 25-12-2026 |
-| Next step | the lead makes the seven new pictures and opens the pull request, once #492 is on `main` |
+| State | merged (#496, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).

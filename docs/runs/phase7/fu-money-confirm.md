@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0435 and 0436 there) |
+| State | merged (#466, 23-12-2026) |
 | Next step | none; the one leave guard comes with fu-settings-safety |
 
 ## Brief

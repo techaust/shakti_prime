@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every screen shows a failure |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by Opus 5.6 at high, seat 6, 23-12-2026 |
-| State | built, waiting for its review |
-| Next step | the review lane |
+| State | merged (#480, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 Found by `vs-leads` (question 1 of its early check): the 955 sentences of `errors` are 27.9 kB of the 54.2 kB a staff page sends, with every page and every visit, and each new sentence adds about 28 bytes to all of them. Twelve areas are about to add theirs. **Needs:** nothing unmerged.

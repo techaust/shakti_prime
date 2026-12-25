@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026; screens and journeys by seat 14 (lane 510), Opus 5.6 at high, 23-12-2026; fixes by seat 14 (lane 560), Opus 5.6 at high, 23-12-2026; who may play a voice note by seat 14 (lane 604), Opus 5.6 at high, 23-12-2026; prepared by seat 14 (lanes 605 and 662), Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0430 to 0432 there) |
+| State | merged (#466, 23-12-2026) |
 | Next step | none |
 
 ## Brief

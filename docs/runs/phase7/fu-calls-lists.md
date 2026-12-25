@@ -5,8 +5,8 @@
 | Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`); lane 724: `main` at `1d9eade01`, `809114a64` and `e5d2ea37d` |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 15 (lanes 695 and 724), Opus 5.6 at high |
-| State | the review's findings 1 to 7 fixed (seat 6, lane 799); 8 is `vs-leads`' |
-| Next step | the whole `pnpm test:security` and the journeys on GitHub; then the prep, from `main` at `4ca005c5c`, with the pictures in the Linux image |
+| State | merged (#485, 24-12-2026) |
+| Next step | none; finding 8 of the review is `vs-leads`' |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
 | Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731) and finished by seat 15 (lane 821), Opus 5.6 at high; the last hole by seat 15 (lane 844), Opus 5.6 at high |
-| State | built, both reviews and seat 6's check applied; two questions for the owner in the report |
-| Next step | a short look at the last change (lane 844), then the owner's `checks-ok` |
+| State | merged (#482, 24-12-2026) |
+| Next step | none; two questions for the owner are in the report |
 
 ## Brief
 Finding 2 of the last check of [fu-close-out-ci](fu-close-out-ci.md#review). The merge workflow leaves the lockfile out of the checks files (`automerge.yml:107`) because "pnpm checks" it (`:164`). pnpm 12.10.1 does not check enough: with no `package.json` changed, `pnpm install --frozen-lockfile` took a `pnpm-lock.yaml` that puts a committed folder, a committed archive, a git repository, an archive at an address or another registry package in the place of a test runner, and the replacement then ran under the runner's name (the table below). Such a pull request merges today with no label. **Needs:** `fix/fu-close-out-ci` merged first, since this branch starts from it and changes the same definitions. Take `main` in before the first commit, and check the line numbers below again: they are those of `c4cbd0177`.

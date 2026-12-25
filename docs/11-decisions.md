@@ -19,6 +19,7 @@ The decisions that govern day-to-day work now, each with its row below:
 
 | Date | Decision | Decided by | Applied in |
 |---|---|---|---|
+| 25-12-2026 | The day of the push closes early, since the seats' accounts are near their weekly limits: what is under way is finished or left with a note of where it stands, and the push goes on another day in the same way | Owner | [STATUS](10-status.md#in-progress), [the prompts](runs/phase7/next-day-prompt.md) |
 | 25-12-2026 | A receipt that is more than an order owes is taken up to what is owed, and the rest stands in front of Accounts as money to give back; the goods do not wait for it | Owner | `fix/fu-goods-and-money` |
 | 25-12-2026 | When an Executive releases a dealer on credit who has no credit days, the release asks for the number of days and keeps it as that dealer's | Owner | `fix/fu-goods-and-money` |
 | 25-12-2026 | A dealer within their credit limit, or released on credit by an Executive, gets the goods and pays by their credit days after the invoice; the standard "50 % before dispatch" is not asked of them | Owner | `fix/fu-goods-and-money` |
