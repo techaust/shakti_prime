@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { InboxItemDto } from '@shakti/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { goTo } from '../../testing/navigation';
 import {
@@ -133,6 +133,10 @@ const poll = () =>
   });
 const read = () => actions.recheckAnsweredMessages.mock.calls.length;
 
+// The parts that load when they are used are there at once, however busy the machine.
+beforeAll(() =>
+  Promise.all([import('./inbox-item'), import('./inbox-question'), import('./watch-replies')]),
+);
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

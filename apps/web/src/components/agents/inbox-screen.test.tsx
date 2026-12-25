@@ -83,6 +83,7 @@ beforeAll(() =>
     import('./inbox-notes'),
     import('./inbox-question'),
     import('@shakti/ui/held-notice'),
+    import('../shell/list-filters'),
   ]),
 );
 beforeEach(() => {
