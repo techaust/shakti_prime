@@ -165,3 +165,7 @@ What passes on the old rule too, and why it is there:
 **Seen, and not of this slice:** on that page Accounts read "You can see this customer through your leads", though the customer has none. The sentence was there before (`feat/vs-customers` draws the page anew).
 
 ## Review
+
+### 25-12-2026, seat 5 (lane 1135): the matrix and the cost
+
+*Being written.* The matrix is run: 607 chats, the 11 roles in one company and all 121 pairs of roles in two, with one company chosen, the other and both, on both connections, for the chat, its messages, its files and the times offered in it: no answer differs from the rule, nor from the old rule with the old policy put back.
