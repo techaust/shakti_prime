@@ -2825,10 +2825,15 @@ describe('what was written over while an order is waited for', () => {
     const own = await customer({ gstin: false });
     const so = await order(own.account, own.lead, own.site);
     // His son asks from his phone, and names a place.
-    await arrives('website', { name: nameOf('Vikas'), phone: own.phone });
+    const sons = await arrives('website', { name: nameOf('Vikas'), phone: own.phone });
     const place = { entityId: ENTITY, accountId: own.account, type: 'borewell' };
-    const { id: siteId } = await run(exec, upsertSite, { ...place, address: 'Lower field' });
-    await asMigrator((m) => m`update opportunities set site_id = ${siteId} where id = ${own.lead}`);
+    const { siteId } = await run<{ siteId: string }>(exec, upsertSite, {
+      ...place,
+      address: 'Lower field',
+    });
+    await asMigrator(
+      (m) => m`update opportunities set site_id = ${siteId} where id = ${sons.leadId}`,
+    );
     const answer = await erase(contact(own.person), 'keep');
     const address = `Behind the shop of ${own.personName}`;
     await run(exec, upsertSite, { ...place, siteId, address });

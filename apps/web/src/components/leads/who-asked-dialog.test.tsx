@@ -152,4 +152,18 @@ describe('who asked on a lead', () => {
       person: { kind: 'new', name: 'Vikas Farmer', role: 'family' },
     });
   });
+
+  it('says what is still to be typed, sends nothing and goes to it', async () => {
+    await open(HARIRAM);
+    await choose('someone_else');
+    await save();
+    expect(document.body.textContent).toContain('Enter their name.');
+    expect(document.activeElement).toBe(field('name'));
+    fill('name', 'Vikas Farmer');
+    await save();
+    expect(document.body.textContent).not.toContain('Enter their name.');
+    expect(document.body.textContent).toContain('Say who told you.');
+    expect(document.activeElement).toBe(field('reason'));
+    expect(actions.setLeadPerson).not.toHaveBeenCalled();
+  });
 });

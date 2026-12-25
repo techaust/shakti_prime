@@ -64,6 +64,8 @@ export function WhoAskedDialog({
     'person.phone',
     'reason',
   ]);
+  // What is still to be typed, said before anything is sent.
+  const [missing, setMissing] = useState<'name' | 'reason'>();
   const { entityId, opportunityId } = lead;
 
   useEffect(() => {
@@ -89,6 +91,13 @@ export function WhoAskedDialog({
     const typed = formText(data, 'phone');
     const phone = typed === '' ? {} : { phone: typed };
     const name = known?.name ?? formText(data, 'name');
+    const reason = formText(data, 'reason');
+    const empty = name.length < 2 ? 'name' : reason.length < 3 ? 'reason' : undefined;
+    setMissing(empty);
+    if (empty !== undefined) {
+      e.currentTarget.querySelector<HTMLElement>(`[name="${empty}"]`)?.focus();
+      return;
+    }
     run(
       {
         entityId,
@@ -97,7 +106,7 @@ export function WhoAskedDialog({
           known === undefined
             ? { kind: 'new', name, role: formText(data, 'role'), ...phone }
             : { kind: 'known', contactId: known.id, ...phone },
-        reason: formText(data, 'reason'),
+        reason,
         seen,
       },
       (set) => {
@@ -172,7 +181,11 @@ export function WhoAskedDialog({
               </fieldset>
               {isNew ? (
                 <>
-                  <Field id="who-name" label={t('name')} error={fieldError('person.name')}>
+                  <Field
+                    id="who-name"
+                    label={t('name')}
+                    error={missing === 'name' ? t('nameMissing') : fieldError('person.name')}
+                  >
                     <Input name="name" autoComplete="off" required maxLength={120} />
                   </Field>
                   <Field id="who-role" label={t('role')}>
@@ -201,7 +214,7 @@ export function WhoAskedDialog({
                 id="who-reason"
                 label={t('reason')}
                 helper={t('reasonHelper')}
-                error={fieldError('reason')}
+                error={missing === 'reason' ? t('reasonMissing') : fieldError('reason')}
               >
                 <Textarea name="reason" required maxLength={500} rows={2} />
               </Field>

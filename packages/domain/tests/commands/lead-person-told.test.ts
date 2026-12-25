@@ -77,6 +77,13 @@ afterAll(async () => {
     (m) => m`delete from whatsapp_milestones where template_id in
       (select id from whatsapp_templates where name like ${`flat\\_%\\_${RUN}`})`,
   );
+  // Of a store that does not exist: the list of what is on the road counts them and shows none.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from dispatches where from_warehouse_id = ${hub}`;
+    }),
+  );
   await closeDb();
 });
 

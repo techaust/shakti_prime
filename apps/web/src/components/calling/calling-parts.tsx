@@ -6,7 +6,7 @@ import type {
   LeadSearchHitDto,
   LogCallResultDto,
 } from '@shakti/contracts';
-import { Button, cn, Input } from '@shakti/ui';
+import { Button, Input } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { searchCallLeads } from '../../actions/calling';
@@ -311,25 +311,19 @@ export function Search({
               <li key={hit.id}>
                 <Button
                   variant="ghost"
-                  className={cn(
-                    'w-full justify-start',
-                    companies !== undefined &&
-                      'h-auto min-w-0 py-2 text-left whitespace-normal max-md:h-auto',
-                  )}
+                  className="h-auto w-full min-w-0 justify-start py-2 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
                   onClick={() => {
                     setHits(undefined);
                     onOpen(hit);
                   }}
                 >
-                  {companies === undefined ? (
-                    <span className="truncate">{words}</span>
-                  ) : (
-                    // The company on a line of its own, so a long name never pushes it out of sight.
-                    <span className="flex min-w-0 flex-col items-start">
-                      <span className="break-words">{words}</span>{' '}
+                  {/* On as many lines as the words need: they say whose lead it is. */}
+                  <span className="flex min-w-0 flex-col items-start">
+                    <span className="break-words">{words}</span>{' '}
+                    {companies === undefined ? null : (
                       <LeadCompany companies={companies} entityId={hit.entityId} />
-                    </span>
-                  )}
+                    )}
+                  </span>
                 </Button>
               </li>
             );

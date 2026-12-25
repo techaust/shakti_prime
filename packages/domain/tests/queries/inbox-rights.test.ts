@@ -434,7 +434,13 @@ describe('a customer who writes again while a drafted reply waits', () => {
 
   const page = async (who: Principal) => asPrincipal(who, (ctx) => listInbox(ctx, { limit: 100 }));
   const answers = async (item: string, who = caller) => {
-    const found = (await page(who)).items.find((i) => i.id === item);
+    // Past the first page: other suites' work of the company is newer than what is filed here.
+    let read = await page(who);
+    while (read.nextCursor !== null && !read.items.some((i) => i.id === item)) {
+      const cursor = read.nextCursor;
+      read = await asPrincipal(who, (ctx) => listInbox(ctx, { limit: 100, cursor }));
+    }
+    const found = read.items.find((i) => i.id === item);
     if (found === undefined) throw new Error('the draft is not on the page');
     return found.answers;
   };
