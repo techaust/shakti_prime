@@ -498,6 +498,12 @@ Each through the lock, on the code of this push.
 - Not run: `pnpm test:security` whole, any other journey, the Linux pictures. `design-more.png` needs new ones (it did before; the shelf has one more button).
 - No skill was loaded: the brief names none.
 
+### 25-12-2026, the lead: the review of part two, ruled
+
+It may merge after one round. **M1** first: an answer waits for the chat's own turn and is held to the newest message the page showed, whoever wrote it; one that came later is said, with what was typed kept. **L1** (nobody is named when it was somebody else's change), **L2** (marks what was shown, by the notices' own ids or their moment and id), **L3, L4, L5** and the eleven assertions of **L6**, as the review proposes, each seen to fail. Take `main` in (#493, #494; the one conflict in `privacy.test.ts` keeps both). Then the unit tests, the suites touched, and `report: fu-as-read-b ready`; no further review.
+
+The "six failing cases" were the lead's mistake: they belong to `feat/vs-insight`, which explained and mended them.
+
 ## Review
 
 ### Review, the helper (seat 15, lane 977)
