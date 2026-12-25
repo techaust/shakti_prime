@@ -20389,7 +20389,7 @@
         "no": "Not made"
       },
       "details": {
-        "heading": "Details customers gave",
+        "heading": "Customer details",
         "approve": "Save details",
         "reject": "Do not save",
         "happens": "These details are saved on the lead.",
@@ -20431,7 +20431,7 @@
         "no": "Not sent"
       },
       "give": {
-        "heading": "Leads to give to someone",
+        "heading": "Leads to give out",
         "approve": "Give the lead",
         "reject": "Do not give",
         "happens": "The lead goes to this person, who sees it in their own list.",
@@ -20445,7 +20445,7 @@
         "no": "Not given"
       },
       "same": {
-        "heading": "Leads that may be the same",
+        "heading": "Possible duplicates",
         "approve": "Put on Duplicates",
         "reject": "They are different",
         "happens": "The two leads go on the Duplicates page, where you join them or keep both.",
@@ -20464,6 +20464,7 @@
         "reject": "Done",
         "happens": "Open the customer to deal with it, then mark it as done here.",
         "leadHappens": "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done.",
+        "leadGives": "Call the customer, or give the lead to someone on the <board>leads board</board>. It leaves the inbox once the lead is given, or when you mark it as done.",
         "says": {
           "not_called": "A new enquiry. Nobody has called yet.",
           "called": "An enquiry somebody has called already.",

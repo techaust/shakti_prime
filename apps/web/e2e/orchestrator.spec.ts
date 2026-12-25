@@ -32,8 +32,10 @@ async function itemOf(page: Page, heading: string, label: string) {
     .getByRole('list', { name: heading })
     .getByRole('link', { name: new RegExp(`Project ${projectNoNow()}`) });
   await (await hydrated(row.first())).click();
-  const item = openItem(page, `${label} project ${projectNoNow()}`);
+  const { customers } = ORCHESTRATOR_JOURNEY;
+  const item = openItem(page, `${label} ${customers[projectName()].name}`);
   await expect(item).toBeVisible();
+  await expect(item).toContainText(`Project ${projectNoNow()}`);
   return item;
 }
 

@@ -23,6 +23,7 @@ import {
   type InboxDecision,
   type InboxDraft,
 } from '../../screens/inbox';
+import { boardHref } from '../../screens/lead-board';
 import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { BesideHead, roomForBar } from '../assistants/beside-head';
@@ -66,6 +67,7 @@ export interface BoxProblem {
 export function InboxItem({
   item,
   company,
+  givesLeads = false,
   draft,
   onDraft,
   problem,
@@ -76,6 +78,8 @@ export function InboxItem({
   item: InboxItemDto;
   /** The company's name, when the inbox lists several companies. */
   company: string | undefined;
+  /** The person may give a lead to somebody. */
+  givesLeads?: boolean;
   /** What the person typed, kept by the page while another item is open. */
   draft: InboxDraft;
   onDraft: (name: string, value: string) => void;
@@ -94,6 +98,7 @@ export function InboxItem({
   const quote = suggestedQuote(item);
   const record = recordOf(item);
   const agent = assistant(item.agent);
+  const project = words.projectOf(item);
   const lesser = lesserDecision(item);
   const own = quote ? { href: builderOf(item), name: 'openQuote' as const } : record;
   return (
@@ -104,6 +109,7 @@ export function InboxItem({
           <>
             <p className="flex flex-wrap gap-x-3">
               {company === undefined ? null : <span>{company}</span>}
+              {project === null ? null : <span>{project}</span>}
               {record === undefined || (yourself && !quote) ? null : (
                 <Link href={record.href} className={link}>
                   {t(`item.${record.name}`)}
@@ -184,7 +190,20 @@ export function InboxItem({
             : item.visitEnded
               ? null
               : item.kind === 'routed_work' && item.subjectType === 'opportunity'
-                ? t('kinds.passed.leadHappens')
+                ? t.rich(givesLeads ? 'kinds.passed.leadGives' : 'kinds.passed.leadHappens', {
+                    board: (chunks) => (
+                      <Link
+                        href={boardHref({
+                          entityId: item.entityId,
+                          pipelineKey: item.segment ?? undefined,
+                          show: 'open',
+                        })}
+                        className={link}
+                      >
+                        {chunks}
+                      </Link>
+                    ),
+                  })
                 : t(`kinds.${kind}.happens`)}
         </p>
       )}

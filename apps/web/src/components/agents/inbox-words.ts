@@ -80,12 +80,15 @@ export function useInboxWords() {
       if (item.subjectType === 'project') {
         return item.project === null
           ? t('list.noProject')
-          : t('list.project', { project: item.project.projectNo });
+          : (item.project.customerName ?? t('list.project', { project: item.project.projectNo }));
       }
       return (
         item.subjectName ?? t(item.subjectType === 'opportunity' ? 'list.lead' : 'list.customer')
       );
     },
+    /** The project's number, under the customer's name; none where the number is the name. */
+    projectOf: ({ project }: InboxItemDto): string | null =>
+      project?.customerName == null ? null : t('list.project', { project: project.projectNo }),
     /** The whole of it in a few words, which name a customer or a project: "Reply to Asha". */
     what: ({
       group,
@@ -100,9 +103,10 @@ export function useInboxWords() {
     }): string => {
       const name =
         subjectType === 'project'
-          ? projectNo === null
-            ? t('decided.project')
-            : t('decided.projectName', { project: projectNo })
+          ? (subjectName ??
+            (projectNo === null
+              ? t('decided.project')
+              : t('decided.projectName', { project: projectNo })))
           : (subjectName ?? t('decided.customer'));
       return t(`kinds.${kindOf(group)}.past`, { name });
     },

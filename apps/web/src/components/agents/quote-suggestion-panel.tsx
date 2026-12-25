@@ -66,8 +66,10 @@ export function QuoteSuggestionPanel({ item }: { item: InboxItemDto }) {
       )}
       {suggestion.preview === null ? null : (
         <>
-          {/* Beside the list the table is narrow: it scrolls, and an item's name stays readable. */}
-          <div className="min-w-0 [&_td:nth-child(2)]:min-w-44">
+          {/* Beside the list there is room for what a person decides on: the item, how many, the rate,
+              the amount and the stock. The line's number, HSN, taxable value and GST stand in the
+              builder, and the taxes in the totals under it. */}
+          <div className="min-w-0 [&_table]:min-w-0 [&_:is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(6),:nth-child(7))]:hidden">
             <QuoteLinesTable
               lines={suggestion.preview.lines}
               caption={t('linesCaption')}

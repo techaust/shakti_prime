@@ -151,6 +151,7 @@ export function InboxScreen({
   counts,
   companies,
   person,
+  givesLeads = false,
   opened,
   openedFailure,
 }: {
@@ -159,6 +160,8 @@ export function InboxScreen({
   companies: Record<number, string>;
   /** Who is signed in: what they typed is kept for them alone. */
   person: string;
+  /** They may give a lead to somebody, so handed work leads to the board where it is done. */
+  givesLeads?: boolean;
   /** The item the address names, when the first page lacks it; null when it is not in the inbox. */
   opened?: InboxItemDto | null | undefined;
   /** Why the item the address names could not be read. */
@@ -233,7 +236,7 @@ export function InboxScreen({
       ? ''
       : words.what({
           group: groupOf(item),
-          subjectName: item.subjectName,
+          subjectName: item.subjectName ?? item.project?.customerName ?? null,
           projectNo: item.project?.projectNo ?? null,
           subjectType: item.subjectType,
         });
@@ -553,6 +556,7 @@ export function InboxScreen({
                       <InboxItem
                         key={chosen.id}
                         item={chosen}
+                        givesLeads={givesLeads}
                         company={several ? companies[chosen.entityId] : undefined}
                         draft={drafts[chosen.id] ?? {}}
                         onDraft={(name, value) => {
@@ -704,7 +708,7 @@ function InboxGroupRows({
             size="sm"
             variant="ghost"
             // A long name goes on to the next line rather than push the page sideways.
-            className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
+            className="-mx-2.5 h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
             onClick={() => {
               onTogether(one.calls);
             }}
@@ -740,9 +744,11 @@ function Row({
   const t = useTranslations('agentInbox.list');
   const words = useInboxWords();
   const line = words.line(item);
+  const place = [company, words.projectOf(item)].filter(Boolean).join(', ');
   return (
     <>
-      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+      {/* The dates stand in one column, however long the names beside them are. */}
+      <span className="flex min-w-0 items-baseline justify-between gap-x-3">
         <span className="min-w-0 font-medium break-words">{words.whom(item)}</span>
         <span className="text-text-muted text-caption shrink-0 tabular-nums">
           <DateTime value={whenOf(item)} />
@@ -751,8 +757,8 @@ function Row({
       {line === null || line === '' ? null : (
         <span className="text-text-muted line-clamp-2 break-words">{line}</span>
       )}
-      {company === undefined ? null : (
-        <span className="text-text-muted text-caption">{company}</span>
+      {place === '' ? null : (
+        <span className="text-text-muted text-caption break-words">{place}</span>
       )}
       {refused ? <span className="text-danger font-medium">{t('notSent')}</span> : null}
     </>
