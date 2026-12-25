@@ -193,11 +193,7 @@ export function InboxItem({
                 ? t.rich(givesLeads ? 'kinds.passed.leadGives' : 'kinds.passed.leadHappens', {
                     board: (chunks) => (
                       <Link
-                        href={boardHref({
-                          entityId: item.entityId,
-                          pipelineKey: item.segment ?? undefined,
-                          show: 'open',
-                        })}
+                        href={boardHref({ show: 'open' }, item.segment ?? '')}
                         // In a sentence a colour alone does not make a link (WCAG 1.4.1).
                         className="text-accent-text underline underline-offset-4"
                       >
