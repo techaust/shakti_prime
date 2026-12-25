@@ -5,7 +5,7 @@
 | Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), all Opus 5.6 at high, 23 to 25-12-2026 |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), the room on Calling on seat 19 (lane 1089), all Opus 5.6 at high, 23 to 25-12-2026 |
 | State | ready for the pull request (Report, "Ready, 25-12-2026, seat 9"): the new points of the check are mended but for half of N5, `main` is taken in at `23547e136`, and the migration is 0477. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
 | Next step | the Linux pictures, 4 new and those the report lists; the suites and journeys on GitHub; the owner's `checks-ok` for `js-budget.json` and `ci.yml`; the name of who asked, at the join with `fix/fu-lead-asker` |
 
@@ -584,8 +584,8 @@ Not late but no longer sent: `formatCount` and the call-back helpers have files 
 - Journeys `calling`, `converting` and `lead-page`: 40 passed in desktop-light, 40 in desktop-dark, 39 in phone with 1 skipped (the keys, which a phone has not).
 - Journeys `customers` and `no-signal` in desktop-light: 34 passed; `customers` again in desktop-light and phone on the final build, passed.
 - In a real browser, desktop-light and phone, by a journey that is not in the branch: a lost file for a question, for More's entries, for a customer's dialog and for the chats is said, and comes with the next press. It found the fault above.
-- Whole-repository lint, typecheck, `format:check` and `copy-lint`: clean. Unit tests of `@shakti/ui`: 275 passed.
-- Unit tests of `web` on the final code: still in the queue.
+- Whole-repository lint, typecheck, `format:check` and `copy-lint`: clean. After the last mend, in `components/customers` alone, the typecheck of `web`, that folder's lint and `format:check` ran again: clean. Unit tests of `@shakti/ui`: 275 passed.
+- Unit tests of `web` on the final code: 3,804 passed, 1 skipped (it was skipped before), in 366 files. New are the late and the no-signal cases in `calling/late-parts.test.tsx` (7) and `customers/late-parts.test.tsx`.
 
 **Not checked**
 - No picture was compared or written (`--ignore-snapshots`). None should change: by design only what is on its way looks different. GitHub's run decides.
