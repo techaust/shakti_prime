@@ -100,3 +100,26 @@ The definer that keeps the rates is the find of this slice. The room in the form
 - Send the reviews' findings through the same round. `report: fu-seen-buying joined`. No limit is raised.
 
 ## Review
+
+### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa` (being written)
+
+Run: driven on the built app (port 3032, its own new database), one browser context for each person, the rows read after each press. Read: from the code alone. At 1280 px so far; the phone, the vendor's forms, 320 px, dark and the writer without rates are still to come.
+
+**Findings so far**
+
+1. **High, run. An item's buying unit changed in the catalogue changes what a draft orders, with no word to anybody** (`orders.ts` `updatePurchaseOrder`, `po-shared.ts` `writeLines`, `contracts/procurement/orders.ts`). The Inventory Manager's form shows *10 pieces* at 500 each. Meanwhile the item is bought in sets of 6. They write a note and press *Save changes*: saved, no notice. Row before `10 nos @500`, after `10.000 set @500.0000`: sixty pieces where the page said ten, at a rate given for one piece. The trail names the note alone. `seen` holds an item, its quantity and its rate, not its unit, and `writeLines()` keeps a reader's rate by item whatever the unit, where `app.po_lines_replace()` lets it go. Read: the same happens with nobody else about, when the unit changed before the form was opened. The unit was changed in the database here, not yet through the catalogue's form. Mend: the line's unit in `PurchaseOrderAsRead`, held against the item's unit now, and the rate kept only in the same unit.
+2. **Medium, run. The day's box shows one day and the save writes another** (`order-form.tsx`, `key={expected.from}` of `DateInput`; `order-moved.ts` `followed`). A draft with no day; the Inventory Manager types 30-12-2026 and the Executive saves the same day; told, not yet pressed; the Executive takes the day off again; told *30-12-2026, now Not set*. The box still shows 30-12-2026, and the next press writes `expected_at null`. The box is made anew only when `from` differs, and it was empty before and after. Mend: a new key each time the box follows.
+3. **Medium, run. Two people who accept the same guessed columns: the second is told that something changed, and nothing is listed** (`match-step.tsx`, `onFailed`). Both open a new file, the Executive presses *Check the rows*, then the General Manager: *This changed while it was open on your screen … Read what is new*, and no line under it, since the matching is the one on the page. A needless question with nothing to read. Mend: where the matching now is what this form sends, go on with it, or say that it is matched the same way.
+4. **Low, run. After a told change the page behind keeps the old standing** (`order-tasks.tsx`, `close`; `check-step.tsx`, `AddQuestion`). Told *Now: On its way*, *Keep the order*: the page still says *To approve* and *This order waits for approval*. The same after an import a colleague added or threw away: *Nothing is added yet* and *Add 2 customers* stay. Mend: read the page again whenever a question that was refused is closed.
+5. **Low, run. The notice asks for a press that cannot pass.** A draft changed and then approved, or an order a colleague cancelled: *press the button again if it is still right*, and that press answers *This purchase order cannot do that now*. Nothing is written. Mend: `readMoved()` and the cancel question know the state; say that it can no longer be changed.
+6. **Low, run. A line I wrote in that a colleague took off stays, and its rate goes blank without a word.** Quantity 150 typed, the line's 72.50 never touched: after the notice the line stands with an empty rate, and the save writes it with none. The notice says only that the line is *Not on the order*.
+7. **Low, run, of the whole app and not of this slice. A save whose answer was lost, then one more box typed:** *This form was already sent with different details. Refresh the page and try again*, at every press, and the refresh loses what was typed.
+
+**Holds, run**
+- A draft: the colleague first, the colleague while the press is on its way (also what was typed meanwhile), both at once three times, a colleague's change between two presses three times over. The boxes written in stay, the rest follow and are named, one of two at once is told, and the rows are what the page showed. A line both added keeps my quantity. A quote taken here stands over a rate typed there. No accessibility finding, nothing wider than the page, the focus on the notice.
+- The usual press asks nothing. A double click, and a lost answer pressed again, write once (rows and trail).
+- An order approved or cancelled meanwhile, an item or a vendor archived: refused with a sentence, nothing written, the boxes kept.
+- The cancel question: approved, then sent, between presses, each told, the reason kept; both cancel at once, one cancels and the other is told; a page that was old before the question was asked.
+- An import: matched another way, a second refusal after the first, both check at once, both add at once, a double click, thrown away or added by a colleague; what was chosen stays and rows go in once.
+
+**Being looked at:** rows whose re-check by a colleague found new likenesses while the other's *Add the rows* question stands.
