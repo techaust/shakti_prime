@@ -106,6 +106,9 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     '/api/v1/workers/pdf/render': [
       '../../node_modules{/.pnpm/@sparticuz+chromium@*/node_modules,}/@sparticuz/chromium/bin/**',
+      // Its driver reads this list as it loads, by a path it puts together itself, so no trace finds
+      // it; without it no PDF is printed.
+      '../../node_modules{/.pnpm/playwright-core@*/node_modules,}/playwright-core/browsers.json',
       './src/print/fonts/**',
     ],
     // The file checks mask a customer's document in the one route the queue delivers events to. The

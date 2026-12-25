@@ -43,8 +43,16 @@ function standIn(): Promise<{ server: Server; stored: Map<string, Buffer>; asked
         response.end(request.method === 'GET' ? bytes : undefined);
         return;
       }
+      // Redis over HTTP: one command, or a list of them (`/pipeline`), each with its result.
+      const body = Buffer.concat(chunks).toString();
+      const result = (command: unknown) => ({
+        result: Array.isArray(command) && /^set$/i.test(String(command[0])) ? 'OK' : null,
+      });
+      const answer = path.endsWith('/pipeline')
+        ? (JSON.parse(body) as unknown[]).map(result)
+        : result(body.startsWith('[') ? JSON.parse(body) : undefined);
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end('{"result":null}');
+      response.end(JSON.stringify(answer));
     });
   });
   return new Promise((ready) => {
@@ -84,7 +92,7 @@ function settings(): Record<string, string> {
     QSTASH_TOKEN: 'made-up-token',
     QSTASH_CURRENT_SIGNING_KEY: SIGNING_KEY,
     QSTASH_NEXT_SIGNING_KEY: SIGNING_KEY,
-    SENTRY_DSN: `http://made-up-key@127.0.0.1:${String(STAND_IN_PORT)}/1`,
+    SENTRY_DSN: `http://madeupkey@127.0.0.1:${String(STAND_IN_PORT)}/1`,
     MAILER: 'ses',
     SES_FROM: 'made-up@example.com',
     BACKUP_BUCKET: 'made-up-backup-bucket',

@@ -29,6 +29,8 @@ const tesseractCores = ['', '-simd', '-relaxedsimd'].flatMap((processor) =>
  */
 export const NEEDED: Readonly<Record<string, readonly string[]>> = {
   'Chromium, which prints every PDF': [
+    // Its driver reads this list as it loads, by a path it puts together itself.
+    'node_modules/playwright-core/browsers.json',
     'node_modules/@sparticuz/chromium/bin/chromium.br',
     'node_modules/@sparticuz/chromium/bin/al2023.tar.br',
     'node_modules/@sparticuz/chromium/bin/swiftshader.tar.br',
