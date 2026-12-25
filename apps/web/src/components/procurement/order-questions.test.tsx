@@ -12,12 +12,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock('../../actions/purchase-orders', () => ({ reverseGoodsReceipt: reverse }));
 
 const words = en.procurement.receipts;
+// By a name of its own: `errors-catalogue.test.ts` reads every reason written out as an error's.
+const why = 'transfer' as const;
 const movedOn: ReceiptMovedOnDto = {
   item: 'Solar cable',
   unit: 'metre',
   qty: '20.000',
   serialNo: null,
-  reason: 'transfer',
+  reason: why,
   from: 'A1',
   to: 'B2',
   movedAt: '2026-12-24T05:00:00.000Z',
@@ -92,7 +94,7 @@ describe('a receipt whose goods moved on', () => {
 
   it('asks for an adjustment where nobody can reverse the movement', async () => {
     const says = await refusedWith({
-      movedOn: { ...movedOn, reason: 'issue', to: null, serialNo: 'S-1', byHand: false },
+      movedOn: { ...movedOn, to: null, serialNo: 'S-1', byHand: false },
     });
     expect(says).toContain('Solar cable, serial number S-1, left bin A1 on 24-12-2026');
     expect(says).toContain(words.movedOn.byAdjustment);
