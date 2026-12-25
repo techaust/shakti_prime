@@ -86,7 +86,7 @@ import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
 import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
 import { readBefore, toldOf } from '../as-read-press';
 import { expectHeldToPage } from '../held-to-page';
-import { heldCommand, meets } from '../held-command';
+import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -4033,6 +4033,45 @@ describe('who a visit is taken from and given to', () => {
       expect(await onProject(project)).toEqual(expect.arrayContaining([lead.id, helper.id]));
     },
   );
+
+  it('a crew joined while a booking has read its people and saved nothing yet: the save waits for it', async () => {
+    const other = await person('project_manager');
+    const [lead, helper] = [await person('field_engineer'), await person('field_engineer')];
+    const crew = { entityId: E, name: `schedule suite read ${lead.id.slice(-6)}`, leadId: lead.id };
+    const { id: crewId } = await run<CrewDto>(manager, saveCrew, { ...crew, memberIds: [lead.id] });
+    const project = await makeProject();
+    // A visit of the lead's own is being saved, which holds their day.
+    const own = await heldCommand<ScheduleSlotDto>(
+      manager,
+      bookVisit,
+      visit(await makeProject(), { engineerId: lead.id }, '15:00', '16:00'),
+    );
+    // The booking for the crew read who is in it, and waits for the lead's day.
+    const booking = run<ScheduleSlotDto>(
+      other,
+      bookVisit,
+      visit(project, { crewId }, '10:00', '11:00'),
+    );
+    await waitUntilOneWaitsOn(own.pid);
+    const [waiting] = await asMigrator(
+      (m) => m<{ pid: number }[]>`
+        select pid from pg_stat_activity where ${own.pid} = any (pg_blocking_pids(pid))`,
+    );
+    if (waiting === undefined) throw new Error('the booking did not wait');
+    // Somebody joins the crew now: only the crew's own lock keeps them from being missed.
+    const joining = run<CrewDto>(manager, saveCrew, {
+      ...crew,
+      crewId,
+      memberIds: [lead.id, helper.id],
+    });
+    await waitUntilOneWaitsOn(waiting.pid);
+    await own.commit();
+    const [slot] = await Promise.all([booking, joining]);
+    expect(await changesOf(slot.id)).toEqual([
+      expect.objectContaining({ left: [], joined: [helper.id], startsAt: slot.startsAt }),
+    ]);
+    expect(await onProject(project)).toEqual(expect.arrayContaining([lead.id, helper.id]));
+  });
 
   it('a crew with visits to come is archived only once they are moved, and says how many', async () => {
     const lead = await person('field_engineer');
