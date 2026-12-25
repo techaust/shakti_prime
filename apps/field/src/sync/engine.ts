@@ -16,7 +16,7 @@ import { PHOTO_MISSING, type ApiResult } from '../auth/api';
 import { idsIn, noteIfDrafts } from '../capture/draft-people';
 import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
-import { forgetSignerNames, notSigned } from '../jobs/signed';
+import { forgetSignerNames, notSigned, noteTaken } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
@@ -830,8 +830,17 @@ export function createSyncEngine(
       const here = new Set(
         await outbox.query(Q.where('id', Q.oneOf(rows.map((r) => r.id)))).fetchIds(),
       );
+      const signedOut = emptiedSoFar(database) !== emptiedAtStart;
       const carried = new Map<string, Model[]>();
       for (const row of rows) carried.set(row.id, await keptUntilSent(row));
+      // Before the signature's own row goes: were the phone full or the app closed in between, the
+      // office is asked again and answers the same.
+      for (const result of results) {
+        const row = byKey.get(result.idempotencyKey);
+        if (row === undefined || !here.has(row.id)) continue;
+        if (result.status !== 'applied' && result.status !== 'replayed') continue;
+        await noteTaken(database, row, carried.get(row.id) ?? [], { signedOut });
+      }
       const operations: Model[] = [];
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
@@ -840,7 +849,6 @@ export function createSyncEngine(
           // It stays, as sent, until the pull that brings what the office made of it: on a weak
           // signal that is long after, and what the person did never leaves the page between.
           // Signed out since, there is nobody to keep it for.
-          const signedOut = emptiedSoFar(database) !== emptiedAtStart;
           operations.push(
             signedOut
               ? row.prepareDestroyPermanently()
@@ -853,7 +861,6 @@ export function createSyncEngine(
           }
         } else if (result.status === 'conflict') {
           // Signed out while the answer was on its way: the change stays, its colleagues' names not.
-          const signedOut = emptiedSoFar(database) !== emptiedAtStart;
           const server = signedOut ? unnamed(result.server) : result.server;
           operations.push(
             row.prepareUpdate((r) => {
@@ -1028,8 +1035,15 @@ export function createSyncEngine(
     /** A new record's id, made on the phone. */
     newRecordId: (): string => uuidv7(now()),
 
-    /** Records a command made offline; it is sent with the next sync, in this order. */
-    async enqueue<N extends string>(command: NewCommand<N>): Promise<string> {
+    /**
+     * Records a command made offline; it is sent with the next sync, in this order. The phone's own
+     * rows that go with it (`alongside`) are kept with it or not at all: a second write could find
+     * the phone full, or the app closed, once the command is on its way.
+     */
+    async enqueue<N extends string>(
+      command: NewCommand<N>,
+      alongside: () => Model[] = () => [],
+    ): Promise<string> {
       if (options.blocked?.() === true) throw new AppUpdateRequiredError();
       const edited: readonly string[] | undefined = command.edited;
       if (MERGE_COMMANDS.has(command.name) && (edited === undefined || edited.length === 0)) {
@@ -1056,7 +1070,7 @@ export function createSyncEngine(
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
         await database.localStorage.set(SEQ_KEY, seq);
-        await outbox.create((row) => {
+        const made = outbox.prepareCreate((row) => {
           row._raw.id = id;
           row._setRaw('seq', seq);
           row._setRaw('owner', owner);
@@ -1074,6 +1088,7 @@ export function createSyncEngine(
           if (command.parentId !== undefined) row._setRaw('parent_id', command.parentId);
           if (command.from !== undefined) row._setRaw('server', JSON.stringify(command.from));
         });
+        await database.batch(made, ...alongside());
       });
       await refreshStatus();
       return id;
@@ -1283,11 +1298,12 @@ export function createSyncEngine(
           return;
         }
         if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
+          // Before the change goes: refused by a full phone, the same press does both again.
+          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           await database.batch(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
           );
-          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           return;
         }
         await row.update((r) => {

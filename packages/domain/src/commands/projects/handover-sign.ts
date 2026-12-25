@@ -32,7 +32,9 @@ function signatureDto(row: SignatureRow): ProjectSignature {
  * the project's `handover` step, by whoever writes the project (a Field Engineer on their own job).
  * Append-only: a new signature replaces the old one for display, and both are kept. Whether the
  * step needs one to be done is J11's; this records it and guards nothing. People only. The audit
- * row names the step, never the signer.
+ * row names the step, never the signer. Once by the phone's id, whatever key it comes under: the
+ * same id from the same person answers the signature recorded, and any other use of it is refused
+ * for good (`record_id_taken`), since a phone sends a "not now" again before all it made later.
  */
 export const signHandover = defineCommand({
   name: 'projects.handover.sign',
@@ -42,9 +44,23 @@ export const signHandover = defineCommand({
   input: SignHandoverInput,
   output: ProjectSignatureDto,
   auditFields: ['milestoneKey'],
-  constraintReasons: { project_signatures_file_unique: 'signature_file' },
+  constraintReasons: {
+    project_signatures_file_unique: 'signature_file',
+    // An id of a signature the caller cannot read (another job's).
+    project_signatures_pkey: 'record_id_taken',
+  },
   async handler(ctx, input) {
     const project = await lockProject(ctx, input.entityId, input.projectId);
+    const ps = schema.projectSignatures;
+    const [already] = await ctx.tx.select().from(ps).where(eq(ps.id, input.signatureId)).limit(1);
+    if (already) {
+      if (already.recordedBy !== ctx.principal.id || already.projectId !== project.id) {
+        throw new DomainError('conflict', `signature ${input.signatureId} is another's`, {
+          reason: 'record_id_taken',
+        });
+      }
+      return signatureDto(already);
+    }
     if (project.state !== 'active') {
       throw new DomainError('conflict', 'the project is not in progress', {
         reason: 'signature_project_not_active',
@@ -82,7 +98,7 @@ export const signHandover = defineCommand({
       });
     }
     const [row] = await ctx.tx
-      .insert(schema.projectSignatures)
+      .insert(ps)
       .values({
         id: input.signatureId,
         entityId: project.entityId,

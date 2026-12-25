@@ -105,13 +105,12 @@ const outbox = async () =>
 /** The phone is full: it keeps so many changes more, and then none. */
 function fullAfter(changes: number) {
   const table = mockPhone.database.get<OutboxModel>(SYNC_TABLES.outbox);
-  const create = table.create.bind(table);
+  const prepare = table.prepareCreate.bind(table);
   let kept = 0;
-  return jest.spyOn(table, 'create').mockImplementation((...args: never[]) => {
+  return jest.spyOn(table, 'prepareCreate').mockImplementation((...args: never[]) => {
     kept += 1;
-    return kept > changes
-      ? Promise.reject(new Error('full'))
-      : create(...(args as unknown as Parameters<typeof create>));
+    if (kept > changes) throw new Error('full');
+    return prepare(...(args as unknown as Parameters<typeof prepare>));
   });
 }
 const claimsAt = ({ office }: Opened) =>

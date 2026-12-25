@@ -72,7 +72,11 @@ declare global {
     }
 
     function fn<T = unknown>(implementation?: (...args: never[]) => T): Mock<T>;
-    function mock(moduleName: string, factory?: () => unknown): void;
+    function mock(
+      moduleName: string,
+      factory?: () => unknown,
+      options?: { virtual: boolean },
+    ): void;
     function requireActual(moduleName: string): unknown;
     function spyOn(object: object, method: string): Mock;
     function clearAllMocks(): void;

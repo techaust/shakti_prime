@@ -1074,6 +1074,42 @@ describe('projects.handover.sign', () => {
     expect(rows.map((r) => r.after)).toEqual([{ milestoneKey: 'handover' }]);
   });
 
+  it('is once by the phone’s id: sent again it answers what is recorded, and another’s id is taken', async () => {
+    const { itemId } = await pumpInStock();
+    const { projectId } = await orderAndProject(itemId);
+    const sign = async (who: Principal, signatureId: string, project = projectId) =>
+      run<{ id: string; signerName: string; fileId: string }>(who, signHandover, {
+        entityId: E,
+        projectId: project,
+        signatureId,
+        fileId: await file(who, 'signature'),
+        signerName: 'Customer at the site',
+      });
+    const id = newId();
+    const first = await sign(eng, id);
+    // Under a new key and with a new file, as a phone that kept it twice sends it.
+    expect(await sign(eng, id)).toEqual(first);
+    const rows = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from project_signatures
+        where project_id = ${projectId}`,
+    );
+    expect(rows).toEqual([{ n: 1 }]);
+    const trail = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from audit_logs
+        where aggregate_id = ${id}`,
+    );
+    expect(trail).toEqual([{ n: 1 }]);
+    // Never "not now", which the phone would send again for good: it is refused, with its reason.
+    const taken = { code: 'conflict', details: { reason: 'record_id_taken' } };
+    await asMigrator(
+      (m) => m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${E}, ${projectId}, ${eng2.id}, ${eng.id})`,
+    );
+    await expect(sign(eng2, id)).rejects.toMatchObject(taken);
+    const other = await orderAndProject((await pumpInStock()).itemId);
+    await expect(sign(eng, id, other.projectId)).rejects.toMatchObject(taken);
+  });
+
   it('takes a signature whose checks are still running, and refuses one not uploaded or refused', async () => {
     const { itemId } = await pumpInStock();
     const { projectId } = await orderAndProject(itemId);

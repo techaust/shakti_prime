@@ -5,7 +5,6 @@ import type { PhotoPurpose } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import type { PhotoFiles } from './photo-files';
 import { encodeGreyPng, rasterize, type Stroke } from './png';
-import { noteSigned } from './signed';
 
 /**
  * F3's work on the phone (docs/03-roadmap-appendix/phase4.md §8.4, PRD FLD-01): each task kept as
@@ -249,6 +248,8 @@ export function markStepDone(
   });
 }
 
+const SIGN = 'projects.handover.sign';
+
 /** The size of the signature's picture: wide enough to read, far under the 1 MB limit. */
 export const SIGNATURE_SIZE = { width: 600, height: 240 } as const;
 
@@ -258,7 +259,8 @@ const hex = (buffer: ArrayBuffer) =>
 /**
  * The customer's signature: the strokes drawn on the pad, drawn into a greyscale PNG and written
  * into the app's documents folder, kept as a photo with its place and time, and recorded on the
- * project's handover step (`projects.handover.sign`), with the signer's name.
+ * project's handover step (`projects.handover.sign`), with the signer's name. One signature is one
+ * command: one already kept under this id is done, however often it is accepted.
  */
 export async function recordSignature(
   engine: SyncEngine,
@@ -277,12 +279,17 @@ export async function recordSignature(
     at: string;
   },
 ): Promise<void> {
+  const { signatureId } = args;
+  const kept = await engine.unseenCommands();
+  if (kept.some((c) => c.name === SIGN && c.input.signatureId === signatureId)) return;
   const png = encodeGreyPng(
     SIGNATURE_SIZE.width,
     SIGNATURE_SIZE.height,
     rasterize(args.strokes, SIGNATURE_SIZE, args.pad),
   );
-  const uri = await files.write(png, `signature-${args.signatureId}.png`);
+  // Each try has a file of its own: the photo of one cut short goes to the office by itself, and
+  // the file it names goes with it.
+  const uri = await files.write(png, `signature-${signatureId}-${engine.newRecordId()}.png`);
   const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
   const local = await keepFieldPhoto(engine, {
     purpose: 'signature',
@@ -292,31 +299,30 @@ export async function recordSignature(
     at: args.at,
     kept: true,
   });
-  await engine.enqueue({
-    recordId: args.handoverStepId,
-    collection: 'project_milestones',
-    name: 'projects.handover.sign',
-    input: {
-      entityId: args.entityId,
-      projectId: args.projectId,
-      signatureId: args.signatureId,
-      fileId: local,
-      signerName: args.signerName.trim(),
+  const signerName = args.signerName.trim();
+  await engine.enqueue(
+    {
+      recordId: args.handoverStepId,
+      collection: 'project_milestones',
+      name: SIGN,
+      input: {
+        entityId: args.entityId,
+        projectId: args.projectId,
+        signatureId,
+        fileId: local,
+        signerName,
+      },
+      photos: [local],
     },
-    photos: [local],
-  });
-  await engine.database.write(async () => {
-    await engine.database.get(SYNC_TABLES.signatures).create((row) => {
-      row._setRaw('owner', engine.owner);
-      row._setRaw('project_id', args.projectId);
-      row._setRaw('signer_name', args.signerName.trim());
-      row._setRaw('photo_id', local);
-      row._setRaw('recorded_at', args.at);
-    });
-    await noteSigned(engine.database, args.projectId, {
-      recordedAt: args.at,
-      photoId: local,
-      signerName: args.signerName.trim(),
-    });
-  });
+    // What the job shows of it until the office has it.
+    () => [
+      engine.database.get(SYNC_TABLES.signatures).prepareCreate((row) => {
+        row._setRaw('owner', engine.owner);
+        row._setRaw('project_id', args.projectId);
+        row._setRaw('signer_name', signerName);
+        row._setRaw('photo_id', local);
+        row._setRaw('recorded_at', args.at);
+      }),
+    ],
+  );
 }

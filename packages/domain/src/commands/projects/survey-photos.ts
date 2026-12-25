@@ -68,7 +68,11 @@ export const addSurveyPhoto = defineCommand({
   input: AddSurveyPhotoInput,
   output: SurveyPhotoDto,
   auditFields: [...SURVEY_AUDIT_FIELDS],
-  constraintReasons: { survey_photos_file_unique: 'survey_photo_file' },
+  constraintReasons: {
+    survey_photos_file_unique: 'survey_photo_file',
+    // Never "not now": a phone would send it again for good, before all it made later.
+    survey_photos_pkey: 'record_id_taken',
+  },
   async handler(ctx, input) {
     const project = await activeProject(ctx, input.entityId, input.projectId);
     const survey = await requireSurvey(ctx, project);
