@@ -92,14 +92,15 @@ export function MovableRows<T extends { rowId: string; name: string }>({
                   : 'md:grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_auto]',
               )}
             >
-              <div className="max-md:flex max-md:w-full max-md:gap-2 md:contents">
+              {/* With large text the number stands above the name, which needs the whole line then. */}
+              <div className="max-md:flex max-md:w-full max-md:flex-wrap max-md:gap-x-2 md:contents">
                 <span
                   aria-hidden
                   className="text-text-muted h-control max-md:h-control-phone flex w-5 shrink-0 items-center tabular-nums"
                 >
                   {index + 1}
                 </span>
-                <div className="min-w-0 max-md:flex-1">{box(row, index)}</div>
+                <div className="min-w-0 max-md:flex-1 max-md:basis-44">{box(row, index)}</div>
               </div>
               {beside === undefined ? null : (
                 <div className="min-w-0 max-md:flex-1 max-md:basis-36 max-md:pl-7">

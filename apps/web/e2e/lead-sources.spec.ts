@@ -199,6 +199,65 @@ test.describe('lead sources as an Executive', () => {
     }
   });
 
+  test('a key is made only once its page can ask, on a slow line and on one that is gone', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the keys are made in one project');
+    // The code that asks is held back: first it is lost, then it is slow.
+    let line: 'gone' | 'slow' = 'gone';
+    let through: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      through = resolve;
+    });
+    let made = 0;
+    await page.route('**/_next/static/chunks/*.js', async (route) => {
+      const answer = await route.fetch();
+      if (!(await answer.text()).includes('keyLeaveTitle')) {
+        return route.fulfill({ response: answer });
+      }
+      if (line === 'gone') return route.abort('connectionfailed');
+      await slow;
+      return route.fulfill({ response: answer });
+    });
+    await openLeadSources(page);
+    const label = `Slow key ${String(Date.now()).slice(-6)}`;
+    page.on('request', (sent) => {
+      if (sent.method() === 'POST' && sent.postData()?.includes(label) === true) made += 1;
+    });
+    await (await hydrated(page.getByLabel('Name of the new key'))).fill(label);
+    const make = page.getByRole('button', { name: 'Make a key' });
+    await make.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'No key was made.' })).toBeVisible();
+    line = 'slow';
+    await make.click();
+    await expect(make).toHaveAttribute('aria-busy', 'true');
+    expect(made).toBe(0);
+    through();
+    const shown = page.getByRole('status').filter({ hasText: `The key for ${label}` });
+    await expect(shown).toBeVisible();
+    expect(made).toBe(1);
+
+    // Left at once, by a link and by Back.
+    const question = page.getByRole('dialog', { name: 'Leave without copying the key?' });
+    await page.getByRole('link', { name: 'Add a source' }).first().click();
+    await expect(question).toBeVisible();
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await page.evaluate(() => {
+      window.history.back();
+    });
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(shown).toBeVisible();
+    await shown.getByRole('button', { name: 'I have copied it' }).click();
+    await page.getByRole('button', { name: `Turn off ${label}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+    await expect(page.getByText(`${label} is turned off.`).first()).toBeVisible();
+    // With nothing to copy the page is left in one press.
+    await page.getByRole('link', { name: 'Add a source' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Add a source', level: 1 })).toBeVisible();
+  });
+
   test('shows the screen', async ({ page }) => {
     await openLeadSources(page);
     await expect(page.getByRole('heading', { name: 'Keys without a website' })).toBeVisible();

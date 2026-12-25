@@ -1,7 +1,7 @@
 'use client';
 
 import type { ProjectSegment, ProjectStep } from '@shakti/contracts';
-import { Button, Field, Input, toast } from '@shakti/ui';
+import { Button, Field, toast } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
@@ -13,6 +13,7 @@ import { keysOnto, stepDrafts, withKeys, type StepDraft } from '../../screens/pr
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
+import { NameBox } from '../settings-work/name-box';
 import { PageLink } from '../settings-work/page-link';
 import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
@@ -156,12 +157,10 @@ export function StepsForm({
                 unnamed.has(row.rowId) ? <span role="alert">{t('nameMissing')}</span> : undefined
               }
             >
-              <Input
+              <NameBox
                 value={row.name}
                 maxLength={80}
-                autoComplete="off"
-                onChange={(event) => {
-                  const name = event.target.value;
+                onName={(name) => {
                   change((rows) => rows.map((r) => (r.rowId === row.rowId ? { ...r, name } : r)));
                 }}
               />

@@ -6,10 +6,20 @@ import type {
   IngestKeyDto,
   IngestSourcesDto,
 } from '@shakti/contracts';
+import type { SyntheticEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { askBeforeLeaving } from '../screens/unsaved';
-import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  heldAction,
+  mount,
+  press,
+  settled,
+  unmount,
+} from '../../testing/mount';
 
 // The forms of the settings of the work with the server's answers held (the review of
 // docs/runs/phase7/vs-settings-work.md): what a save sends, what a refusal says, and a website key
@@ -50,6 +60,7 @@ vi.mock('../../actions/lead-sources', () => ({
 }));
 
 const { FormFailure } = await import('./form-failure');
+const { NameBox } = await import('./name-box');
 const { OutcomesForm } = await import('../pipelines/outcomes-form');
 const { PaperMore } = await import('../documents/paper-more');
 const { WebsiteKeys } = await import('../lead-sources/website-keys');
@@ -169,6 +180,33 @@ describe('the sentence for a change nobody can be named for', () => {
     expect(await said({ things })).toContain(
       'Added: Item 1, Item 2, Item 3, Item 4, Item 5, Item 6 and 3 more.',
     );
+  });
+});
+
+describe('the box of a name that can be read whole', () => {
+  it('takes Enter as Save and a line break as a space', async () => {
+    const names: string[] = [];
+    const submitted = vi.fn((event: SyntheticEvent) => {
+      event.preventDefault();
+    });
+    await mount(
+      <form onSubmit={submitted}>
+        <NameBox value="Material dispatched" maxLength={80} onName={(name) => names.push(name)} />
+      </form>,
+    );
+    const box = document.querySelector('textarea');
+    if (box === null) throw new Error('no box');
+    box.focus();
+    await press('Enter');
+    expect(submitted).toHaveBeenCalledTimes(1);
+    await acted(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        box,
+        'Pump\r\n and panel\nsent',
+      );
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(names).toEqual(['Pump and panel sent']);
   });
 });
 
