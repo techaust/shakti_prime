@@ -144,4 +144,19 @@ Built in the cloud VM, Opus 5.6 at high. Skills loaded: `add-command`, `add-tabl
 - `app.goods_with_customer()` is the one answer to "delivered and not all come back", for `fix/fu-goods-and-money`.
 - `join/two` clashes with this branch in `en.json`, the three generated documents, the migrations' numbers and journal, and `schema/notifications.ts`. The last one matters: `0504` writes the check of the notices' types again, so once it goes after `join/two`'s last it must hold `project_site_missing` and whatever else came, or it takes them away. `app.next_document_no()` in `0505` is to be held against the newest version the same way.
 
+### 25-12-2026, seat 16 (lane 1172): joined with `join/two` at `cf86c7920`
+
+- One merge commit, `86f89d614`. The migrations are `0526` and `0527`. `0526` holds the notices' types of `join/two` (`project_site_missing` with them) and this slice's; the subject types are the same but for `warranty_claim`. `app.order_person_reads()` is `0514`'s, left out of `0527`: it was the same line for line. `app.next_document_no()`, `app.projects_missing_documents()` and `app.projects_goods()` have no version on `join/two` newer than the one this slice started from (`0289`, `0486`, `0487`).
+- `vs-returns` had made the claim's screens anew and taken the old sheet away. A claim by whoever sold the goods goes the way of one whose product is not known: it waits for the store. The new list and page now say *Which one is it?* with the product its seller named, and *By (name)* under *Reported*.
+- The notice has its place in the lists `join/two` added: its icon, its group (stock) and `NOTICE_REACH`, held against `app.notice_warranty_people()` in `notice-reach.test.ts`, also with no Inventory Manager in the company.
+- `PRIVACY_SHARED` names the claim's order among the keys that lead to a person's records. Whose a claim on a shared customer is, is still shown by the join alone, and one that shows nobody is kept for the warranty, as before: an order that shows its person does not yet say it for its claim (**for the lead**).
+
+### Where it stands
+
+- **Done:** the merge; the documents of the data and of the machines; `db:generate` finds nothing. On the joined code: typecheck of contracts, db, domain and web; the slice's own suites with the claims' and the notices' (132); the six files that failed before the merge (122); domain `tests/security` with `shared-writes` and `agent-refusals` (314); the whole db suite but for 2 cases.
+- **Failed last:** those 2 cases, both in `privacy-shared.test.ts`, on the claim's new key; mended in `b0b63da23`, not run again yet.
+- **Not done:** the web security files, the unit tests, lint, `format:check`, `copy-lint` and the plans on the joined code; the seller's parts on the customer's page and the order's page (the merge took `join/two`'s order page as it is; the parts are in `components/sold`, on no page now); their help lines; the journeys (never run); the build; `js-budget`; the whole security suite.
+- **Next step:** the parts of `components/sold` go beside the order (`OrderAside`) and into the customer's *Orders* view, once lane 1208 is done.
+- **Not on GitHub:** nothing of the worktree. The slot's database (54332) holds old test rows; its migrations are those of the branch, and nothing in it is needed.
+
 ## Review
