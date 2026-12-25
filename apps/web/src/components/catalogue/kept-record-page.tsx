@@ -9,6 +9,7 @@ import { Page } from '../shell/page';
 import { GroupNote } from './group-note';
 import { ItemDetails } from './item-details';
 import { KitHolds } from './kit-holds';
+import { AddCurve } from './add-curve';
 import { PumpCurve } from './pump-curve';
 import { ItemMore, KeepOut, KitMore } from './record-more';
 import { EditButton, StoppedBadge, StoppedNote } from './record-parts';
@@ -68,7 +69,12 @@ export async function KeptRecordPage({ kind, id }: { kind: CatalogueKind; id: st
           <div className="grid items-start gap-8 lg:grid-cols-2">
             <ItemDetails item={record} />
           </div>
-          {record.category === 'pump' ? <PumpCurve curve={record.curve} /> : null}
+          {record.category === 'pump' ? (
+            <PumpCurve
+              curve={record.curve}
+              {...(edits ? { add: <AddCurve item={record} /> } : {})}
+            />
+          ) : null}
         </>
       )}
     </Page>

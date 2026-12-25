@@ -13,11 +13,14 @@ import { useCommand } from '../screens/use-command';
  */
 export function TakeLeads({
   entityIds,
+  primary,
   label,
   name,
   done,
 }: {
   entityIds: readonly number[];
+  /** Whether it is the page's one main button. */
+  primary: boolean;
   label: string;
   /** The whole of what the button does, for a screen reader. */
   name: string;
@@ -44,6 +47,7 @@ export function TakeLeads({
     <span className="flex flex-col items-end gap-2 max-md:items-start">
       <Button
         size="sm"
+        variant={primary ? 'primary' : 'secondary'}
         pending={pending}
         aria-label={name}
         onClick={() => {

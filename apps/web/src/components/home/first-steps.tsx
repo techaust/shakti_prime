@@ -279,10 +279,12 @@ async function OwnLeads({
   leads,
   words,
   several,
+  primary,
 }: {
   leads: OwnLeadsLine;
   words: FirstWords;
   several: boolean;
+  primary: boolean;
 }) {
   const t = await getTranslations('home.first.own');
   const where = (ids: readonly number[]) => ({
@@ -304,6 +306,7 @@ async function OwnLeads({
             action: (
               <TakeLeads
                 entityIds={leads.off}
+                primary={primary}
                 label={t('turnOn')}
                 name={t('turnOnFor', where(leads.off))}
                 done={t(leads.notSet.length === 0 ? 'on' : 'onNotSet')}
@@ -337,15 +340,21 @@ export async function FirstSteps({
   // One more than the open ones is no list of its own.
   const open = steps.length === OPEN_STEPS + 1 ? steps : steps.slice(0, OPEN_STEPS);
   const later = steps.slice(open.length);
+  const count = steps.length + Number(leads !== undefined) + Number(noStaffList);
   const setsUp = steps.some((line) => line.way.kind !== 'ask');
   return (
     <Section
       title={t(setsUp ? 'title' : 'titleWork')}
-      {...(steps.length > 1 ? { note: formatCount(steps.length) } : {})}
+      {...(count > 1 ? { note: formatCount(count) } : {})}
     >
       <TodoList label={t('label')}>
         {leads === undefined ? null : (
-          <OwnLeads leads={leads} words={words} several={viewer.reach.viewed.length > 1} />
+          <OwnLeads
+            leads={leads}
+            words={words}
+            several={viewer.reach.viewed.length > 1}
+            primary={primary}
+          />
         )}
         {noStaffList ? (
           <TodoItem icon={<PeopleIcon />} title={t('own.staffTitle')} detail={t('own.staff')} />

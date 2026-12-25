@@ -20,6 +20,7 @@ import { isId, kindHref, mayChangeList, PRICES, type CatalogueKind } from '../..
 import { firstFailure } from '../../screens/result';
 import { ItemDetails } from '../catalogue/item-details';
 import { KitHolds } from '../catalogue/kit-holds';
+import { AddCurve } from '../catalogue/add-curve';
 import { PumpCurve } from '../catalogue/pump-curve';
 import { EditButton, RecordColumns, StoppedBadge, StoppedNote } from '../catalogue/record-parts';
 import { ItemMore, KeepOut, KitMore } from '../catalogue/record-more';
@@ -180,7 +181,10 @@ export async function PricedRecordPage({ kind, id }: { kind: CatalogueKind; id: 
           )}
         </Section>
         {found.kind === 'items' && found.record.category === 'pump' ? (
-          <PumpCurve curve={found.record.curve} />
+          <PumpCurve
+            curve={found.record.curve}
+            {...(edits ? { add: <AddCurve item={found.record} /> } : {})}
+          />
         ) : null}
       </RecordColumns>
     </Page>
