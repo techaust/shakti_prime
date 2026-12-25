@@ -338,8 +338,8 @@ async function customer(
             ${tx.json([{ prompt: marker }])})`;
   add(rows, 'agent_run_traces', trace);
 
-  // The chat with the person: a message they sent with a photo, a button they pressed whose file is
-  // gone, a template we sent them; and the calls to them.
+  // The chat with the person: a message they sent with a photo, a button they pressed, a video
+  // that was not kept, a template we sent them; and the calls to them.
   await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, contact_phone_id,
                                          opportunity_id, created_by)
     values (${ids.thread}, 1, ${s.channel}, ${e164.slice(1)}, ${ids.account}, ${ids.phone}, ${ids.lead}, ${o})`;
@@ -349,19 +349,22 @@ async function customer(
                                           body_masked, file_id)
     values (${ids.message}, 1, ${ids.thread}, 'inbound', 'media', ${`wamid.privacy.${ids.message}`},
             ${marker}, ${media})`;
-  const [pressed, told] = [newId(), newId()];
+  const [pressed, unkept, told] = [newId(), newId(), newId()];
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
                                           body_masked, button_payload)
     values (${pressed}, 1, ${ids.thread}, 'inbound', 'button', ${`wamid.privacy.${pressed}`},
             ${marker}, ${marker})`;
-  // A message gets its summary only once its file is gone, never as it is written.
-  await tx`update whatsapp_messages set media_summary = ${tx.json({ name: marker, contentType: 'image/jpeg' })}
-            where id = ${pressed}`;
+  // A message gets its summary only once what it carried is gone, never as it is written.
+  await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id)
+    values (${unkept}, 1, ${ids.thread}, 'inbound', 'media', ${`wamid.privacy.${unkept}`})`;
+  await tx`update whatsapp_messages
+              set media_summary = ${tx.json({ name: marker, contentType: 'video/mp4', verdict: 'not_kept' })}
+            where id = ${unkept}`;
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
                                           template_params, status, sent_by)
     values (${told}, 1, ${ids.thread}, 'outbound', 'template', 'privacy_fixture',
             ${tx.json([marker])}, 'sent', ${o})`;
-  add(rows, 'whatsapp_messages', ids.message, pressed, told);
+  add(rows, 'whatsapp_messages', ids.message, pressed, unkept, told);
   const disposition = await tx<{ id: string }[]>`
     select d.id from call_dispositions d
      where d.entity_id is null and d.segment is null and d.archived_at is null

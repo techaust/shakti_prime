@@ -107,7 +107,8 @@ describe('app.erase_assistant_words()', () => {
           body_masked: null,
           button_payload: null,
           template_params: null,
-          media_summary: m.media_summary === null ? null : { contentType: 'image/jpeg' },
+          media_summary:
+            m.media_summary === null ? null : { contentType: 'video/mp4', verdict: 'not_kept' },
         })),
       );
       expect([await actionsOf(tx, other), await messagesOf(tx, other)]).toEqual(others);
