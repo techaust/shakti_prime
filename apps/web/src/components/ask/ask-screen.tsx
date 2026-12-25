@@ -20,7 +20,8 @@ import { askedConversation, askHref } from '../../screens/ask';
 import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
-import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
+import { lookIfRefused } from '../screens/look-if-refused';
+import { useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';
 import {
   leaveIfSignedOut,
@@ -152,7 +153,7 @@ export function AskScreen({
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
+    lookIfRefused(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

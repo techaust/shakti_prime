@@ -16,10 +16,11 @@ import { draftDirective } from '../../actions/playbook';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
 import { openedForHeader } from '../../opened-for-said';
 import { sourceHref } from '../../screens/ask';
-import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
+import { lookIfRefused } from '../screens/look-if-refused';
+import { useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
-import { isCovered, PERSON_LOOK } from '../screens/this-page';
+import { isCovered, LOOK } from '../screens/this-page';
 import { leaveIfSignedOut, useCommand, type CommandFailure } from '../screens/use-command';
 import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
@@ -127,9 +128,9 @@ export function VoiceScreen({
     if (!talking) return undefined;
     const listener = new AbortController();
     window.addEventListener(
-      PERSON_LOOK,
+      LOOK,
       () => {
-        stopTalk();
+        if (isCovered()) stopTalk();
       },
       { signal: listener.signal },
     );
@@ -148,7 +149,7 @@ export function VoiceScreen({
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
+    lookIfRefused(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

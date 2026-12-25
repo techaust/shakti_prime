@@ -22,7 +22,12 @@ describe('useCommand on a page', () => {
     await page.act(() => {
       page.current().run({}, vi.fn());
     });
-    expect(page.current().failure).toEqual({ error: 'changed_since_read', asRead, attempt: 1 });
+    expect(page.current().failure).toEqual({
+      ok: false,
+      error: 'changed_since_read',
+      asRead,
+      attempt: 1,
+    });
     await page.leave();
   });
 
@@ -42,6 +47,7 @@ describe('useCommand on a page', () => {
       page.current().run({ teamId: 'team' }, done, { onFailed: told });
     });
     const failure = {
+      ok: false,
       error: 'team_has_leads',
       reference: 'AB12',
       field: 'teamId',

@@ -9,7 +9,7 @@ import type { FormState } from '../../actions/auth';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import { DRAWN_FOR_FIELD } from '../../opened-for-said';
-import { lookIfChanged } from '../screens/opened-for';
+import { lookIfRefused } from '../screens/look-if-refused';
 import { chooseHere } from '../screens/company-tabs';
 import { connectionDropped } from '../screens/settle';
 import { thisPage } from '../screens/this-page';
@@ -49,7 +49,7 @@ export function useCompanySwitch(
       start(async () => {
         const result = await answered(switchEntity(form));
         if (result.error === undefined) return;
-        lookIfChanged(result.error);
+        lookIfRefused(result.error);
         await errorWords.ready(result.error);
         noteSwitch(undefined);
         chooseHere(undefined);

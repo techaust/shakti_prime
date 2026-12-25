@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { stubBrowser } from './mount-hook';
 import { answerLost, mayBeSaved, settle } from './settle';
-import { coverPage, PERSON_LOOK, showPage } from './this-page';
+import { coverPage, LOOK, showPage } from './this-page';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -59,7 +59,7 @@ describe('settle, on the page of one person', () => {
   const page = async (run: () => Promise<void>) => {
     const { document } = stubBrowser();
     let told = 0;
-    window.addEventListener(PERSON_LOOK, () => {
+    window.addEventListener(LOOK, () => {
       told += 1;
     });
     showPage({ person: 'asha', companies: [1] });

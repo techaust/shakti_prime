@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { signedInNow } from '../../actions/signed-in';
 import { LAST_PERSON, lastPerson, notePerson } from '../screens/last-person';
-import { coverPage, isCovered, PERSON_LOOK, personChanged } from '../screens/this-page';
+import { coverPage, isCovered, LOOK, personChanged } from '../screens/this-page';
 
 /** How often a covered page in view asks who is signed in: its person may be back. */
 export const ASK_AGAIN_MS = 10_000;
@@ -76,9 +76,9 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
     const listeners = new AbortController();
     const { signal } = listeners;
     window.addEventListener(
-      PERSON_LOOK,
+      LOOK,
       () => {
-        covered();
+        if (isCovered()) covered();
       },
       { signal },
     );

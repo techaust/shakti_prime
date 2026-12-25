@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
-import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
+import { lookIfRefused } from '../screens/look-if-refused';
+import { useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
 
@@ -33,7 +34,7 @@ export function TypedQuestion() {
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
+    lookIfRefused(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

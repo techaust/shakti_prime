@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { OpenedFor } from '../../opened-for';
-import { personChanged, showPage } from './this-page';
+import { lookAgain, personChanged, showPage } from './this-page';
 
 // What a page and its forms know of its person and the company in view. In one file, as every page of
 // the BOS carries it: apart, each page's own code held a copy of its smallest parts.
@@ -32,10 +32,9 @@ export function PageOfProvider({
   companies: readonly number[];
   children: ReactNode;
 }) {
-  const [frame, setFrame] = useState({ person, companies, children });
-  if (person === frame.person && children !== frame.children) {
-    setFrame({ person, companies, children });
-  }
+  const drawn = { person, companies, children };
+  const [frame, setFrame] = useState(drawn);
+  if (person === frame.person && children !== frame.children) setFrame(drawn);
   // Before the effects of what stands in the page, which may already ask for something.
   useLayoutEffect(() => {
     showPage(frame);
@@ -58,21 +57,9 @@ export function useOpenedFor(): OpenedFor | undefined {
   return useState(page)[0];
 }
 
-/** What a save that was refused for the company says to the page. */
-export const COMPANY_LOOK = 'shakti:company-look';
-
-/** Asks the page to look again which company is in view (`company-tabs.ts`). */
-export function lookAgain(): void {
-  window.dispatchEvent(new Event(COMPANY_LOOK));
-}
-
-/**
- * Looks again when an answer was refused because another tab changed the company meanwhile, or
- * because somebody else signed in there.
- */
+/** Looks again when an answer was refused because another tab changed the company meanwhile. */
 export function lookIfChanged(error: string): void {
   if (error === 'company_changed') lookAgain();
-  if (error === 'person_changed') personChanged();
 }
 
 /**

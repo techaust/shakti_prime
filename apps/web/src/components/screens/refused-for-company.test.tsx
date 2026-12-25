@@ -10,7 +10,8 @@ import { useSendFile } from '../files/send-file';
 import { useOwnPresences } from '../shell/own-presences';
 import type { VoiceRoom } from '../voice/room';
 import { VoiceScreen } from '../voice/voice-screen';
-import { PageOfProvider, COMPANY_LOOK } from './opened-for';
+import { PageOfProvider } from './opened-for';
+import { LOOK } from './this-page';
 import { workInHand } from './work-in-hand';
 
 // What a screen sends without `useCommand()`, in a tab that did not hear of the company chosen in
@@ -67,13 +68,13 @@ const looked = () => {
 };
 beforeEach(() => {
   looks = 0;
-  window.addEventListener(COMPANY_LOOK, looked);
+  window.addEventListener(LOOK, looked);
   vi.stubGlobal('fetch', fetched);
   vi.spyOn(window, 'open').mockReturnValue(null);
 });
 afterEach(async () => {
   await unmount();
-  window.removeEventListener(COMPANY_LOOK, looked);
+  window.removeEventListener(LOOK, looked);
   delete window.shaktiVoiceRoom;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

@@ -32,22 +32,18 @@ export function NotificationBell({
   const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
-    let alive = true;
     const refresh = async () => {
       if (document.visibilityState !== 'visible') return;
       const result = await settle(noticeCount);
       // A missed read waits for the next one; the count stays as it was.
-      if (alive && result.ok) setCount(result.data.unread);
+      if (result.ok) setCount(result.data.unread);
     };
-    const timer = window.setInterval(() => void refresh(), BELL_POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const ask = () => void refresh();
+    const timer = window.setInterval(ask, BELL_POLL_MS);
+    document.addEventListener('visibilitychange', ask);
     return () => {
-      alive = false;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', ask);
     };
   }, []);
 

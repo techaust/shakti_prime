@@ -1,4 +1,4 @@
-import { COMPANY_LOOK } from './opened-for';
+import { LOOK } from './this-page';
 
 /**
  * What the tabs of one browser tell each other about the company in view, which is a cookie they
@@ -71,7 +71,7 @@ export function onOtherCompany(look: (heard?: InView) => void): () => void {
     { signal },
   );
   window.addEventListener('online', back, { signal });
-  window.addEventListener(COMPANY_LOOK, back, { signal });
+  window.addEventListener(LOOK, back, { signal });
   return () => {
     listeners.abort();
   };

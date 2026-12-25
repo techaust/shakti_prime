@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InViewOnly, PageOfProvider } from './opened-for';
 import { mountHook } from './mount-hook';
-import { PERSON_LOOK } from './this-page';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,7 +64,7 @@ describe('a page inside the frame', () => {
     expect(box?.()?.props).toEqual({ className: 'contents', children: 'Page' });
 
     let told = 0;
-    window.addEventListener('shakti:company-look', () => {
+    window.addEventListener('shakti:look', () => {
       told += 1;
     });
     await tab.render({ ...own, companies: '2,3' });
@@ -81,16 +80,11 @@ describe('a page inside the frame', () => {
 
     // Another person's: the tab is covered, and does not take it for a change of company. Nor is it
     // put in the place of the page kept here, with what is typed in it.
-    told = 0;
-    let covered = 0;
-    window.addEventListener(PERSON_LOOK, () => {
-      covered += 1;
-    });
+    expect(document.documentElement.hasAttribute('data-covered')).toBe(false);
     await tab.render({ person: 'birju', companies: '2', children: 'His page' });
     expect(box?.()?.props).toEqual({ className: 'hidden', children: 'Page' });
     expect(waits?.()?.props['data-company-wait']).toBeUndefined();
-    expect(told).toBe(0);
-    expect(covered).toBeGreaterThan(0);
+    expect(document.documentElement.hasAttribute('data-covered')).toBe(true);
     await tab.leave();
   });
 });

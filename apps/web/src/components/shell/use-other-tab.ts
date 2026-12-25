@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { companyInView, stayInCompany } from '../../actions/company';
 import { addressAfterSwitch } from '../../screens/company-switch';
-import { lookAgain } from '../screens/opened-for';
+import { lookAgain } from '../screens/this-page';
 import {
   chooseHere,
   choseHere,

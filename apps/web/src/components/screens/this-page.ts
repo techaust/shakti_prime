@@ -19,8 +19,16 @@ export const thisPage = (): OpenedFor | undefined => page;
 export const isForAnother = (person: string | undefined): boolean =>
   person !== undefined && page !== undefined && person !== page.person;
 
-/** What says to the frame that somebody else has signed in (`shell/use-other-person.ts`). */
-export const PERSON_LOOK = 'shakti:person-look';
+/** What a refused save, or a page drawn for others, says to the frame. */
+export const LOOK = 'shakti:look';
+
+/**
+ * Asks the frame to look again which company is in view (`company-tabs.ts`), and, on a covered page,
+ * who is signed in (`shell/use-other-person.ts`).
+ */
+export function lookAgain(): void {
+  window.dispatchEvent(new Event(LOOK));
+}
 
 /** On the root while the page is covered: `globals.css` then shows nothing of it, on paper too. */
 const COVERED = 'data-covered';
@@ -37,5 +45,5 @@ export function coverPage(covered: boolean): void {
  */
 export function personChanged(): void {
   coverPage(true);
-  window.dispatchEvent(new Event(PERSON_LOOK));
+  lookAgain();
 }

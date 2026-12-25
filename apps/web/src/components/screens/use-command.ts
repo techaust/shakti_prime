@@ -164,17 +164,8 @@ export function useCommand<T, I = unknown>(
         }
         leaveIfSignedOut(result.error);
         lookIfChanged(result.error);
-        const failure: CommandFailure = {
-          error: result.error,
-          reference: result.reference,
-          field: result.field,
-          count: result.count,
-          conflicts: result.conflicts,
-          dayTimes: result.dayTimes,
-          asRead: result.asRead,
-          changed: result.changed,
-          attempt: (attempts.current += 1),
-        };
+        // What the refusal said: the sentence's key and whatever goes with it.
+        const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
         onFailed?.(failure);
       });
@@ -209,13 +200,7 @@ export function useQuery<T>(form?: string) {
         lookIfChanged(result.error);
         setFailed((previous) => ({
           form,
-          failure: {
-            error: result.error,
-            reference: result.reference,
-            field: result.field,
-            count: result.count,
-            attempt: (previous?.failure.attempt ?? 0) + 1,
-          },
+          failure: { ...result, attempt: (previous?.failure.attempt ?? 0) + 1 },
         }));
       });
     },
