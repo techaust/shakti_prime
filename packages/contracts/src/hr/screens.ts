@@ -27,7 +27,10 @@ export const EmployeeRowDto = z
     name: z.string(),
     office: z.string().nullable(),
     joinedOn: CalendarDateSchema,
+    /** On the staff list now: no last day, or one that is not over. */
     active: z.boolean(),
+    /** Their last day, still to come while they are active. */
+    leftOn: CalendarDateSchema.nullable(),
     managerName: z.string().nullable(),
     shiftName: z.string().nullable(),
     /** The person signs in to the BOS. */
@@ -79,7 +82,8 @@ export const EmployeeSheetDto = z
     employee: EmployeeDto,
     phoneShown: z.boolean(),
     managerName: z.string().nullable(),
-    shift: ShiftDto.nullable(),
+    /** As it is read here: when it was last changed is for the form that changes it. */
+    shift: ShiftDto.omit({ updatedAt: true }).nullable(),
     /** The leave types a request for them may name: in use, of their company or the group. */
     leaveTypes: z.array(NamedChoiceDto),
     balances: z.array(LeaveBalanceDto),
@@ -158,6 +162,8 @@ export const LEAVE_SCREEN_ROWS = 100;
 export const LeaveScreenDto = z
   .object({
     own: z.array(OwnEmployeeDto),
+    /** With no record of their own in use: whether one ended, so that they have left. */
+    left: z.boolean(),
     leaveTypes: z.array(LeaveTypeChoiceDto),
     balances: z.array(LeaveBalanceDto.extend({ employeeId: IdSchema }).strict()),
     requests: z.array(LeaveRequestRowDto),

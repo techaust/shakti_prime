@@ -73,7 +73,7 @@ export const requestLeave = defineCommand({
   auditFields: REQUEST_AUDIT_FIELDS,
   constraintReasons: { leave_requests_no_overlap: 'leave_overlaps' },
   async handler(ctx, input) {
-    const employee = await personAskedFor(ctx, input.employeeId);
+    const employee = await personAskedFor(ctx, input.employeeId, ctx.now);
     transition(
       leaveRequestMachine,
       {

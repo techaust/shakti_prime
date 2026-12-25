@@ -22,7 +22,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { canChangeAccess } from './user-dto';
+import { canChangeAccess, peopleGone } from './user-dto';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -91,7 +91,11 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
             ),
           )
           .orderBy(asc(uer.entityId));
-  const last = rows.slice(0, input.limit).at(-1);
+  const last = page.at(-1);
+  const gone = await peopleGone(
+    ctx.tx,
+    page.map((r) => r.user),
+  );
   return UserPageDto.parse({
     items: page.map(({ user, canChangeAccess }) =>
       UserDto.parse({
@@ -100,6 +104,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
         displayName: user.name,
         phone: user.phone,
         status: UserStatusSchema.parse(user.status),
+        left: gone.has(user.id),
         theme: ThemeSchema.parse(user.theme),
         twoFactorEnabled: user.twoFactorEnabled,
         lastLoginAt: user.lastLoginAt?.toISOString() ?? null,

@@ -4,11 +4,13 @@ import {
   newId,
   RemoveReorderRuleInput,
   ReorderDraftDto,
+  ReorderRuleAsRead,
   ReorderRuleDto,
   SetReorderRuleInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toScaled } from '../../money/paise';
@@ -32,7 +34,10 @@ function qty3(value: string): string {
   return `${scaled.slice(0, -3)}.${scaled.slice(-3)}`;
 }
 
-/** `procurement.reorder_rule.set`: makes or changes the rule of a company, item and hub. */
+/**
+ * `procurement.reorder_rule.set`: makes or changes the rule of a company, item and hub,
+ * held to the one the form showed (`seen`).
+ */
 export const setReorderRule = defineCommand({
   name: 'procurement.reorder_rule.set',
   permission: 'procurement.po.write',
@@ -90,6 +95,17 @@ export const setReorderRule = defineCommand({
       )
       .limit(1)
       .for('update');
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          reorderLevel: existing?.reorderLevel ?? null,
+          reorderQty: existing?.reorderQty ?? null,
+        },
+        dto: ReorderRuleAsRead,
+        by: lastChangeOf(existing === undefined ? [] : [existing]),
+      });
+    }
     let id: string;
     if (existing) {
       id = existing.id;

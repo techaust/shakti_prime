@@ -113,7 +113,7 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.source.set': { externalId: AADHAAR, pageToken: `EAAG${AADHAAR}ZCZBxyzw` },
   'crm.ingest_key.create': { keyHash: HEX },
   // A WhatsApp phone_number_id is a long number; an Aadhaar-shaped one stays whole.
-  'org.channel.set': { providerRef: AADHAAR },
+  'org.channel.set': { providerRef: AADHAAR, 'seen.providerRef': AADHAAR },
   // WhatsApp's ids for a company number, a customer number and a message stay whole.
   'messaging.inbound.record': {
     phoneNumberId: AADHAAR,
@@ -124,9 +124,14 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'messaging.message.record_send': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.media.attach': { sha256: HEX },
   'catalogue.item.create': { sku: AADHAAR, barcode: AADHAAR },
-  'catalogue.item.update': { sku: AADHAAR, barcode: AADHAAR },
+  'catalogue.item.update': {
+    sku: AADHAAR,
+    barcode: AADHAAR,
+    'seen.sku': AADHAAR,
+    'seen.barcode': AADHAAR,
+  },
   'catalogue.kit.create': { sku: AADHAAR },
-  'catalogue.kit.update': { sku: AADHAAR },
+  'catalogue.kit.update': { sku: AADHAAR, 'seen.sku': AADHAAR, 'seen.components.sku': AADHAAR },
   'files.upload.begin': { sha256: HEX },
   'files.upload.complete': { 'stored.sha256': HEX },
   'files.file.mark_ready': { 'stored.sha256': HEX },
@@ -179,12 +184,21 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.loan.sanction': { reference: AADHAAR },
   'crm.loan.disburse': { reference: AADHAAR },
   // J4: the portal's application number and the electricity consumer number are long numbers.
-  'projects.subsidy.application.update': { portalApplicationNo: AADHAAR, consumerNo: AADHAAR },
+  // Both as they are typed and as the form was opened on them, which are held to be the same.
+  'projects.subsidy.application.update': {
+    portalApplicationNo: AADHAAR,
+    consumerNo: AADHAAR,
+    'shown.portalApplicationNo': AADHAAR,
+    'shown.consumerNo': AADHAAR,
+  },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
   // R2: a supplier return's e-way bill number, twelve digits by law.
-  'inventory.return.send': { ewbNo: AADHAAR },
+  // The serials a page showed are matched whole against the ones in stock.
+  'inventory.return.send': { ewbNo: AADHAAR, 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.receive': { 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.update': { 'seen.lines.serialNos': [AADHAAR] },
   // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
   'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
   'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },

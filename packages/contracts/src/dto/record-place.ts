@@ -15,6 +15,7 @@ export const RECORD_KINDS = [
   'lead',
   'leaveRequest',
   'order',
+  'priceList',
   'privacyCase',
   'privacyIncident',
   'project',

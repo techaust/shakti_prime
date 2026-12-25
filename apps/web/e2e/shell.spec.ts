@@ -1246,7 +1246,7 @@ test.describe("a page's header", () => {
         .getByRole('navigation', { name: 'Settings', exact: true });
       const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
       const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Kinds of leave');
       // From 1536 px on the list stands beside the page; below that a wide table needs the room.
       if (!isPhone()) {
         for (const width of [1280, 1535]) {
@@ -1391,7 +1391,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(22);
+      await expect(settings(page)).toHaveCount(24);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

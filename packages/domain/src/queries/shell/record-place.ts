@@ -37,6 +37,7 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
   lead: { ...placeOf(schema.opportunities), shown: isNull(schema.opportunities.archivedAt) },
   leaveRequest: placeOf(schema.leaveRequests),
   order: placeOf(schema.salesOrders),
+  priceList: placeOf(schema.priceLists),
   privacyCase: placeOf(schema.privacyRequests),
   privacyIncident: placeOf(schema.privacyIncidents),
   project: placeOf(schema.projects),

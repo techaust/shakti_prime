@@ -26,8 +26,14 @@ const NO_RECORD = [
   '/hr/salary-sheets/[month]',
   '/inventory/reports/[report]',
   '/reports/[report]',
+  // A pipeline, by its key, is a setting; one of a company out of view is not found.
+  '/settings/pipelines/[key]/edit',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Items and kits are the group's: their pages open in every company.
+  ...['/catalogue', '/price-master'].flatMap((base) =>
+    ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
+  ),
 ];
 
 describe('the pages of one record', () => {

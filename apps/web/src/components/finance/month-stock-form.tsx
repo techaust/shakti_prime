@@ -121,7 +121,7 @@ export function MonthStockForm({
     tallyValue === undefined || here === undefined ? undefined : stockDifference(here, tallyValue);
   const noReason = recorded !== undefined && typed.reason.trim() === '';
 
-  const keepOn = ({ error, changed: now }: CommandFailure) => {
+  const keepOn = ({ error, moneyChanged: now }: CommandFailure) => {
     if (error === 'stock_value_changed') router.refresh();
     if (now?.what !== 'month_stock') return;
     const theirs = { tallyValue: now.tallyValue, note: now.note ?? '' };
@@ -139,7 +139,7 @@ export function MonthStockForm({
     setTyped((before) => ({ ...before, [name]: text }));
   };
 
-  const sentenceOf = ({ sentence, changed: now }: CommandFailure) => {
+  const sentenceOf = ({ sentence, moneyChanged: now }: CommandFailure) => {
     if (now === undefined) return sentence;
     const note = now.what === 'month_stock' ? now.note : null;
     return [

@@ -1102,6 +1102,14 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: grant('projects.unavailability.process', 'all'),
   },
+  // What HR is told of a person's sign-in before it marks them as left.
+  'app.employee_leaving(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.employee.write', 'all'),
+    with: { p_employee: 'managedEmployee' },
+  },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
   'app.attendance_leave_days(uuid[],date,date)': {
@@ -1318,7 +1326,11 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
   Record<string, { of: string; fragments: readonly string[]; in?: readonly string[] }>
 > = {
   'app.dealer_credit_position(smallint,uuid,uuid)': {
-    of: 'S2 (0117): the guard and the outstanding entered by hand',
+    of: 'S2 (0117): the guard and the outstanding entered by hand, now in the helper it calls',
+    in: [
+      'app.dealer_credit_position(smallint,uuid,uuid)',
+      'app.dealer_credit_figures(smallint,uuid,uuid)',
+    ],
     fragments: [
       "app.has_perm('sales.credit.write:entity')",
       'app.may_confirm_order(p_exclude)',
@@ -1413,6 +1425,8 @@ export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?
   'hr.leave.approved': { slice: 'HR1' },
   'hr.leave.changed': { slice: 'HR1' },
   'hr.employee.sign_in_changed': { slice: 'HR1' },
+  'hr.employee.left': { slice: 'HR1' },
+  'hr.employee.reinstated': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },
@@ -1623,6 +1637,11 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'hr-incentive-rules',
     requires: [g('hr.incentive.manage', 'all')],
   },
+  'hr/incentive-rules/new': {
+    slice: 'HR3',
+    nav: 'hr-incentive-rules',
+    requires: [g('hr.incentive.manage', 'all')],
+  },
   'hr/salary-sheets': {
     slice: 'HR4',
     nav: 'hr-salary-sheets',
@@ -1695,6 +1714,7 @@ export const PHASE5_SERVICE_COMMANDS: Readonly<Record<string, readonly string[]>
   'finance.recon.match': ['system:workers'],
   'finance.proforma.pdf.attach': ['system:workers'],
   'finance.reminder.send': ['system:workers'],
+  'hr.sign_in.close_left': ['system:workers'],
   'hr.incentive.close': ['system:workers'],
   'hr.incentive.release': ['system:workers'],
   'hr.incentive.withdraw': ['system:workers'],
@@ -1934,7 +1954,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeePageDto: {
     slice: 'HR1',
-    fields: words(`active entityId id items joinedOn managerName name nextCursor office shiftName
+    fields:
+      words(`active entityId id items joinedOn leftOn managerName name nextCursor office shiftName
       signsIn`),
   },
   EmployeeSheetDto: {
@@ -1950,7 +1971,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack count days
       decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
-      leaveTypes leftAfter name names note otherWaitingDays othersAway own requests state toDate toDecide
+      leaveTypes left leftAfter name names note otherWaitingDays othersAway own requests state toDate toDecide
       withdrawReason withdrawnAt`),
   },
   LeaveDecisionDto: {
@@ -1988,16 +2009,19 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       words(`balanceAfter cancelledFrom cancelledTo daysAbsent daysKept daysReturned leaveToDate
       onSchedule sheetMonths`),
   },
+  // `updatedAt` of a shift, a kind of leave, a holiday and an office: the settings pages alone read these
+  // lists, and their forms send it back, so that nobody saves over another's change.
   ShiftListDto: {
     slice: 'HR1',
     fields: words(`archived endTime entityId graceMinutes id lunchMinutes name shifts startTime
-      weeklyOffDays`),
+      updatedAt weeklyOffDays`),
   },
   LeaveTypeListDto: {
     slice: 'HR1',
-    fields: words('archived carriesForward daysPerYear entityId id leaveTypes name paid'),
+    fields: words('archived carriesForward daysPerYear entityId id leaveTypes name paid updatedAt'),
   },
-  HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
+  HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name updatedAt') },
+  ShiftPeopleDto: { slice: 'HR1', fields: words('people shiftId shifts withoutShift') },
   MyAttendanceMonthDto: {
     slice: 'HR2',
     fields:
@@ -2044,7 +2068,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   AttendanceSiteListDto: {
     slice: 'HR2',
-    fields: words('archivedAt entityId id kind lat lng name radiusM sites'),
+    fields: words('archivedAt entityId id kind lat lng name radiusM sites updatedAt'),
   },
   IncentiveMonthsDto: { slice: 'HR3', fields: words('confirmed entityId month months') },
   IncentiveMonthPageDto: {

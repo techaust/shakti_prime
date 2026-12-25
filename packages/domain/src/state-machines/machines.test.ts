@@ -927,6 +927,14 @@ const GUARDS: GuardCase[] = [
     event: 'milestone.complete',
     params: { milestoneCode: 'survey' },
     code: 'conflict',
+    reason: 'milestone_already_done',
+  },
+  {
+    fixture: 'project_standard',
+    from: 'active',
+    event: 'milestone.complete',
+    params: { milestoneCode: 'install' },
+    code: 'conflict',
     reason: 'milestone_out_of_order',
   },
   {

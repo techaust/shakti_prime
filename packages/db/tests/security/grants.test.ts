@@ -705,6 +705,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.customer_search_ranked(text,real,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
+      // The same for every dealer of the companies at once, for the dealers' list and Accounts' home.
+      'app.dealer_credit_positions(integer[],uuid[])',
+      // The limit and dues of a dealer, for the person who may make the dealer's order.
+      'app.dealer_order_credit(smallint,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
@@ -727,6 +731,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
       'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
+      // What HR is told of a person's sign-in before it marks them as left.
+      'app.employee_leaving(uuid)',
       'app.entity_bank_envelope(smallint)',
       // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
       'app.erased_file_entities()',
@@ -780,9 +786,14 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.leave_sole_approver(uuid)',
       // The leave a company's schedulers list as time away, from today on.
       'app.leave_under_way(smallint)',
+      // Who left and can still sign in, for whoever manages people; one of them for a notice.
+      'app.left_person(uuid,date)',
+      'app.left_sign_ins(date,timestamp with time zone)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
+      // Whose sign-in the last night closed, for the Executives and HR.
+      'app.night_closed_sign_ins(timestamp with time zone)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
       // delivered still with the customer), the order page's Cancel order.
       'app.order_dispatch_active(uuid)',
@@ -809,6 +820,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      // Whom a staff list has back, for Team members and the question about who left.
+      'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
@@ -839,6 +852,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
       'app.project_search_ids(text,real,integer)',
+      // Whether the goods of many projects left the hub, and the papers their steps still need.
+      'app.projects_goods(uuid[])',
+      'app.projects_missing_documents(uuid[])',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',

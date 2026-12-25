@@ -132,10 +132,36 @@ describe('action results (review 3)', () => {
         new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
       );
     const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
-    expect(refused(changed)).toEqual({ ok: false, error: 'expense_month_changed', changed });
+    expect(refused(changed)).toEqual({
+      ok: false,
+      error: 'expense_month_changed',
+      moneyChanged: changed,
+    });
     for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
       expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
     }
+  });
+
+  it('carry who changed a setting and what, when the refusal names it as agreed', () => {
+    const changed = {
+      by: ['An Executive'],
+      self: false,
+      things: [{ how: 'added', name: 'Later' }],
+    };
+    const refusal = (details: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'changed', {
+          reason: 'dispositions_changed_meanwhile',
+          ...details,
+        }),
+      );
+    expect(refusal({ changed })).toEqual({
+      ok: false,
+      error: 'dispositions_changed_meanwhile',
+      changed,
+    });
+    expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
   });
 
   it('name the first field of an input problem', () => {

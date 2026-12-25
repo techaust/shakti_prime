@@ -59,6 +59,7 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
+import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -325,12 +326,8 @@ import { archiveVendor, createVendor, updateVendor } from '../commands/procureme
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
+import { setDocumentRequirement } from '../commands/documents/requirements';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
@@ -378,7 +375,13 @@ import {
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
 // HR1 people and leave.
-import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from '../commands/hr/employees';
 import {
   adjustLeave,
   approveLeave,
@@ -513,6 +516,7 @@ import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeLeftSignIns } from '../commands/hr/close-left-sign-ins';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
 import {
   cancelOrderIncentives,
@@ -520,7 +524,11 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../commands/hr/incentives-moves';
-import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from '../commands/hr/incentives-rules';
 // HR4 the monthly sheet for the CA.
 import {
   downloadSalarySheet,
@@ -586,6 +594,7 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
+  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,
@@ -867,6 +876,9 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [cancelLeaving.name]: cancelLeaving,
+  [reinstateEmployee.name]: reinstateEmployee,
+  [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,
   [setHoliday.name]: setHoliday,
   [setLeaveType.name]: setLeaveType,
@@ -1028,6 +1040,7 @@ export const commands = Object.freeze({
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [resumeIncentiveRule.name]: resumeIncentiveRule,
   [closeIncentiveMonth.name]: closeIncentiveMonth,
   [releaseOrderIncentives.name]: releaseOrderIncentives,
   [withdrawOrderIncentives.name]: withdrawOrderIncentives,

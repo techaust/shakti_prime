@@ -123,6 +123,7 @@ export const classConfig = (): Config<string, string> => ({
     ...named(['col-start'], [isInteger, 'auto', ...any]),
     'row-start-end': [{ row: span }],
     ...named(['row-start', 'order'], [isInteger, 'auto', 'first', 'last', ...any]),
+    content: [{ content: any }],
     ...named(['gap', 'gap-x', 'gap-y'], space),
     'justify-content': [{ justify: spread }],
     'align-content': [{ content: spread }],

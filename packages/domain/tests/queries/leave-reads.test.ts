@@ -176,8 +176,16 @@ beforeAll(async () => {
     reason: 'Test grant with half a day',
   });
   // Wednesday 25 December 2041 and Wednesday 1 January 2042.
-  await run(hr, setHoliday, { entityId: E, date: '2041-12-25', name: `${KIND} closed ${TAG}` });
-  await run(hr, setHoliday, { entityId: E, date: '2042-01-01', name: `${KIND} new year ${TAG}` });
+  for (const [date, name] of [
+    ['2041-12-25', 'closed'],
+    ['2042-01-01', 'new year'],
+  ] as const)
+    await run(hr, setHoliday, {
+      entityId: E,
+      date,
+      name: `${KIND} ${name} ${TAG}`,
+      expectedUpdatedAt: null,
+    });
   // Leave in the days asked for below, over February 2041.
   await leave(own, '2041-01-28', '2041-02-05');
   await leave(own, '2041-02-20', '2041-02-20');

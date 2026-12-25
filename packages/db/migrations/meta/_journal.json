@@ -3354,6 +3354,83 @@
       "when": 1798112187813,
       "tag": "0478_fu_erase_own_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1798133697265,
+      "tag": "0479_fu_person_leaves",
+      "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1798133708996,
+      "tag": "0480_fu_person_leaves_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1798156698088,
+      "tag": "0481_fu_person_leaves_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1798156699088,
+      "tag": "0482_dealer_order_credit_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1798156700088,
+      "tag": "0483_price_readers_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1798156701088,
+      "tag": "0484_dealer_credit_positions_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1798156702088,
+      "tag": "0485_vs_projects_handed_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1798156703088,
+      "tag": "0486_vs_projects_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1798156704088,
+      "tag": "0487_vs_projects_fix_round",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1798156705088,
+      "tag": "0488_fu_joined_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1798156706088,
+      "tag": "0489_fu_joined_retention_rls",
+      "breakpoints": true
     }
   ]
 }

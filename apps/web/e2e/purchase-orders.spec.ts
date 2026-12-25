@@ -114,6 +114,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     const back = page.getByRole('button', { name: 'Back', exact: true });
     await back.click();
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await expect(leave).toBeVisible();
     await expectNoAxeViolations(page);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toHaveCount(0);
