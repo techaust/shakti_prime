@@ -4,7 +4,6 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -100,12 +99,10 @@ export async function SourceFinder({
                 {(['customer', 'supplier'] as const).map((each) => (
                   <PageTab key={each} asChild current={each === purpose}>
                     <Link
-                      href={
-                        withQuery(RETURN_NEW_PATH, {
-                          company,
-                          to: each === 'supplier' ? 'vendor' : undefined,
-                        }) as Route
-                      }
+                      href={withQuery(RETURN_NEW_PATH, {
+                        company,
+                        to: each === 'supplier' ? 'vendor' : undefined,
+                      })}
                     >
                       {t(`tabs.${each}`)}
                     </Link>

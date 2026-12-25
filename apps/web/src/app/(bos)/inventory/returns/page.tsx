@@ -2,7 +2,7 @@ import { hasGrant } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -164,7 +164,7 @@ export default async function ReturnsPage({
                   ? { urgentText: t('toDoUrgent') }
                   : {})}
               >
-                <Link href={withQuery(RETURNS_PATH, { company, view: tab }) as Route}>
+                <Link href={withQuery(RETURNS_PATH, { company, view: tab })}>
                   {t(`tabs.${tab}`)}
                 </Link>
               </PageTab>

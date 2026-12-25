@@ -2,7 +2,7 @@ import type { ClaimWorkView } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -119,7 +119,7 @@ export default async function WarrantyPage({
                 {...(count === undefined ? {} : { count })}
                 {...(needs[tab] === undefined ? {} : { urgentText: needs[tab] })}
               >
-                <Link href={withQuery(CLAIMS_PATH, { company, view: tab }) as Route}>
+                <Link href={withQuery(CLAIMS_PATH, { company, view: tab })}>
                   {t(`tabs.${tab}`)}
                 </Link>
               </PageTab>
