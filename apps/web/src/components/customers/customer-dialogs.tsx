@@ -589,7 +589,11 @@ function ContactFields({
         ...(remove.length === 0 ? {} : { removePhoneIds: remove }),
         seen,
       },
-      onDone,
+      (saved) => {
+        // The new number stopped WhatsApp messages: said once, and never whose it was before.
+        if (saved.whatsappStopped === true) toast.success(`${t('saved')} ${t('numberStopped')}`);
+        onDone();
+      },
     );
   }
 
@@ -861,9 +865,8 @@ function ConsentForm({
         givenAt: dueFromLocal(formText(data, 'givenAt')) ?? '',
         ...(proof === undefined ? {} : { evidenceFileId: proof }),
       },
-      (saved) => {
-        const done = t('saved');
-        toast.success(saved.whatsappStopped === true ? `${done} ${t('numberStopped')}` : done);
+      () => {
+        toast.success(t('saved'));
         onDone();
       },
     );

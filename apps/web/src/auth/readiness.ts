@@ -30,15 +30,16 @@ export const READY_CAP: CapRule = { window: 60, max: 20 };
  */
 export async function checkReadiness(): Promise<ReadyChecks> {
   const config = hostedRuntime() && productionConfigProblems().length > 0 ? 'down' : 'ok';
-  const [database, reader, authDatabase, keyValue, outbox, realtimePolicies, stops] = await Promise.all([
-    checkDatabaseReady(),
-    checkReaderReady(),
-    checkAuthDatabaseReady(),
-    config === 'ok' ? probeReady(keyValueRoundTrip) : Promise.resolve('down' as const),
-    checkOutboxReady(),
-    checkRealtimePoliciesReady(),
-    checkStopKeysReady(() => stopKeys().map((k) => k.id)),
-  ]);
+  const [database, reader, authDatabase, keyValue, outbox, realtimePolicies, stops] =
+    await Promise.all([
+      checkDatabaseReady(),
+      checkReaderReady(),
+      checkAuthDatabaseReady(),
+      config === 'ok' ? probeReady(keyValueRoundTrip) : Promise.resolve('down' as const),
+      checkOutboxReady(),
+      checkRealtimePoliciesReady(),
+      checkStopKeysReady(() => stopKeys().map((k) => k.id)),
+    ]);
   return {
     database,
     reader,

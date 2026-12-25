@@ -475,7 +475,7 @@ describe('a stopped number that comes back', () => {
     const e164 = await forgotten();
     const lead = await run<CreateLeadResultDto>(caller, createLead, leadInput(e164));
     expect(await listed(e164)).toBe(0);
-    await erase({ kind: 'contact', id: lead.contact.id }, 'erase');
+    await erase({ kind: 'contact', id: lead.contact?.id ?? '' }, 'erase');
     expect(await listed(e164)).toBe(1);
     expect(await placesOf([e164.slice(-10)])).toEqual([]);
   });
@@ -550,7 +550,7 @@ describe('a stopped number that comes back', () => {
     await run(caller, recordConsent, {
       entityId: 1,
       accountId: lead.account.id,
-      contactId: lead.contact.id,
+      contactId: lead.contact?.id,
       channel: 'whatsapp',
       purpose: 'service',
       source: 'verbal',
@@ -558,7 +558,7 @@ describe('a stopped number that comes back', () => {
       givenAt: new Date().toISOString(),
     });
     expect(await stopped(agreed)).toBe(false);
-    await erase({ kind: 'contact', id: lead.contact.id }, 'erase');
+    await erase({ kind: 'contact', id: lead.contact?.id ?? '' }, 'erase');
     expect(await listed(agreed)).toBe(0);
 
     // START is itself the message that brings the number back.

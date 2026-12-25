@@ -123,6 +123,26 @@ describe('a person added to a customer', () => {
   });
 });
 
+describe('a number added to a person who is there', () => {
+  it.each([true, undefined])(
+    'is said to have asked for no messages when it did (%s)',
+    async (it) => {
+      const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+      updateContact.mockResolvedValue({ ok: true, data: { whatsappStopped: it } });
+      await open({ kind: 'contact', contactId: meena.id });
+      await type(field('contact-new-phone'), '98765 43210');
+      await click(button(en.customers.dialogs.submitSave));
+      await settled();
+      expect(sent(updateContact)).toMatchObject({ addPhones: [{ phone: '98765 43210' }] });
+      expect(said.mock.calls).toEqual(
+        it === true
+          ? [[`${en.customers.dialogs.saved} ${en.customers.dialogs.numberStopped}`]]
+          : [],
+      );
+    },
+  );
+});
+
 describe('a customer’s form', () => {
   it('leaves out a GSTIN nobody changed, so that a new name is saved beside an older mistyped one', async () => {
     updateAccount.mockResolvedValue({ ok: true, data: {} });
