@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 25-12-2026 13:01 UTC
+updated: 25-12-2026 14:02 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1175
@@ -10,11 +10,3 @@ run_file: docs/runs/phase7/fu-goods-parts.md
 wait_for: none
 done_when: report: fu-goods-parts done
 note: Lane B, the goods. The brief points to seat 15's plan; point 5 first, as a commit of its own.
-
-lane: 1191
-role: fix
-branch: fix/fu-told-whatsapp
-run_file: docs/runs/phase7/fu-told-whatsapp.md
-wait_for: none
-done_when: report: fu-told-whatsapp joined
-note: Your own small findings and the join: the lead's word at the end of the report. Beside lane 1175, two agents at most.
