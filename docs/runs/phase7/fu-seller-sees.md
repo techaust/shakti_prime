@@ -158,8 +158,10 @@ Built in the cloud VM, Opus 5.6 at high. Skills loaded: `add-command`, `add-tabl
 - **Green on the second join** (`9f3de9c47`, with `join/two` at `b80598ef2`): typecheck of all 12 workspaces, the build, `js-budget` with no limit raised (order 186.4 of 208 kB, customer 183.1 of 193), `format:check`, `copy-lint`.
 - **Also green there:** the whole lint; the unit tests but for one (web 6,694 of 6,696, `doors.test.ts` passed when run again alone after a time limit).
 - **Failed last:** `src/screens/ask-start.test.ts`, "are only those a lookup answers under the person's grants". The test and what it tests are the same on `join/two` and came with `8849ed83b` (four questions in place of all: a holder of leads is no longer offered `leadsByStage`). Not this slice's; not touched.
-- **Not done:** the journeys (never run); the whole security suite, last.
-- **Next step:** the journeys (`sold-orders`, `orders`, `customers`, `warranty`, `projects`, `notifications`, `help`, `shell`, `converting`, `home`) in the three projects, on a new, empty database at 54332, which the lead makes.
+- **The slice's own journey is green:** `sold-orders.spec.ts`, 9 of 9 in the three projects, pictures ignored, at `321f2d6fa`; the order's page and the customer's page also looked at on a phone and a desktop. It had found faults in its own seed and in one of its locators only (ids that `dealer-credit` has too, an approver who had submitted, a missing paper and quote, the order page's new heading), none in the product. `db:generate` finds nothing on the second join.
+- **Found in the seed of `join/two`, not touched:** `e2e/setup/home-work.ts` and `e2e/dispatch-gates-fixtures.ts` both use the ids `...0000e2e8`. The home's clean-up deletes the orders of `dispatch-gates`, so after one whole seed the next one stops ("stock_serial_exists", `JDG-S-0101`), and the journeys of `dispatch-gates` may miss their orders on the first.
+- **Not done:** the journeys of the other pages; the whole security suite.
+- **Next step:** on one more new, empty database: migrate, one seed, then `orders`, `customers`, `warranty`, `projects`, `notifications`, `help`, `shell`, `converting`, `home` and `sold-orders`. The seed that stopped halfway gave new codes to the people who sign in with two steps, so nobody of them can sign in on this one.
 - **Not on GitHub:** nothing of the worktree. The slot's database (54332) holds old test rows; nothing in it is needed.
 
 ## Review
