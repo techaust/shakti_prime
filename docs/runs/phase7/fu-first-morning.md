@@ -112,7 +112,16 @@ The order, the words and the rule "a line stands while its command would refuse"
 - **Since the merge, before its commit:** typecheck of contracts, db, domain and web; the whole lint, and the folders changed after it; copy lint; the format check; unit tests of contracts (408), db (259), domain (4,945) and ui (313) whole. Web's ran whole with 6,646 passed and 8 failed, and after the mends the folders concerned again (screens, Home, people, the menu's doors, which had only run out of time): all pass but one. On the fresh database the 34 domain suite files over the changed code (906 tests, `first-steps` among them on a second run, after its mend) and `demo-data` (12) with `own-presences` (2).
 - **Left failing, not of this slice:** `apps/web/src/screens/ask-start.test.ts` expects "leads by stage" among the questions Ask offers. Its two files are `join/two`'s own, unchanged: Ask offers four questions, two of them of the files, so the third question about leads never has a place.
 - **The whole security suite** (by the coordinator, on 79ea997e0 and a fresh database): db 4,119 of 4,119 (133 files); domain 5,643 of 5,643 (285 files); web 1,305 passed and 3 skipped (98 files); none failed.
-- **Where it stands:** not run since the merge are the build, the page weights, every journey and the pictures. **Next step:** the build, the page weights, the seed and the journeys in the three projects, `home-work.spec.ts` among them. Nothing is off GitHub.
+- **Build and page weights** on 1de72b653: 201 pages, every one within its limit, no limit raised.
+- **Journeys**, 24 files, pictures left out: desktop-light 269 passed, 26 skipped, 8 failed (6 more behind them did not run). One was `first-morning.spec.ts`, mended for the pages that were redrawn (hubs, the staff list, Converting, a lead, a quote) and passing since, 2 of 2; no page changed for it. The other seven are `join/two`'s own: neither their files nor the pages they stop on differ from it.
+  - `converting.spec.ts:64` waits for a tab "Quote", which Converting has no more.
+  - `handover.spec.ts:100` looks for the qualified lead in the list "Leads", where the caller's own view no longer holds it.
+  - `home-work.spec.ts:88`, the project manager: the seed leaves the engineer who is away only invited, and the day has no lane for them.
+  - `inventory-home.spec.ts:146`: "Running low" is now a tab as well as a figure, so the name finds two links.
+  - `reconciliation.spec.ts:117` looks for the payments on an order's first view; they have a view of their own.
+  - `settings-people.spec.ts:186` fills "Line of business" in the lead form, which now asks "What do they want?".
+  - `uat.spec.ts:186` presses "Open the lead" and goes on before the lead's page is there, so it stays on the customer's.
+- **Where it stands:** desktop-dark and phone are still to run. **Next step:** the 24 files there, then the report. Nothing is off GitHub.
 
 **Checks before the merge**
 - **The whole security suite** (by the coordinator, on 0aff0516d and a fresh database): db 4,055 of 4,055 (130 files); domain 4,715 of 4,716; web 1,071 of 1,075, 3 skipped. Both failures are mended; the two files passed again on a fresh database, `order-views` run after `demo-data`: 14 of 14 (with `demo-data`) and 8 of 8. The whole suite was not run a second time.

@@ -7,7 +7,12 @@ import {
   signedOut,
   test,
 } from './support/fixtures';
+import { callingHours, setClocks } from './support/clock';
+import { chooseMore, openCustomer } from './support/customers';
+import { openLead, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
+import { saveNewLead } from './support/new-lead';
 import { ownApp, type OwnApp } from './support/own-app';
+import { addItem, quotationReady, recordSent } from './support/sales';
 import { waitForBotCheck } from './support/sign-in';
 import { totpCode } from './support/totp';
 import { standInForTurnstile } from './support/turnstile';
@@ -101,15 +106,11 @@ async function done(page: Page, step: string): Promise<void> {
 /** The form or the question that is open. */
 const dialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
 
-/** Sizes the pump of the lead that is open in Converting, and makes and sends its quote. */
-async function firstQuote(page: Page, customer: string, pump: RegExp): Promise<void> {
+/** Sizes the pump of a lead in Converting, and makes and sends its quote. */
+async function firstQuote(page: Page, customer: string): Promise<void> {
   await page.goto('/converting');
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: new RegExp(`^${customer}`) })
-    .last()
-    .click();
-  await page.getByRole('tab', { name: 'Sizing' }).click();
+  await openLead(page, customer);
+  await page.getByRole('main').getByRole('link', { name: 'Size', exact: true }).click();
   for (const [label, value] of [
     ['Water level at rest, below ground (m)', '30'],
     ['Drop in water level while pumping (m)', '5'],
@@ -122,22 +123,16 @@ async function firstQuote(page: Page, customer: string, pump: RegExp): Promise<v
   }
   const choice = page.getByLabel('Pump to check');
   await choice.selectOption(
-    (await choice.getByRole('option', { name: pump }).getAttribute('value')) ?? '',
+    (await choice.getByRole('option', { name: new RegExp(PUMP) }).getAttribute('value')) ?? '',
   );
   await page.getByRole('button', { name: 'Work out size' }).click();
   await expect(page.getByText('Within limits').first()).toBeVisible();
-  await page.getByRole('tab', { name: 'Quote' }).click();
-  const item = page.getByLabel('Item or kit');
-  await item.selectOption(
-    (await item.getByRole('option', { name: pump }).getAttribute('value')) ?? '',
-  );
-  await page.getByRole('button', { name: 'Work out the quote' }).click();
+  await page.getByRole('button', { name: 'Make a quote' }).click();
+  await addItem(page, { find: '5 HP', name: PUMP, quantity: '1' });
   await page.getByRole('button', { name: 'Make the quote' }).click();
   await page.getByRole('link', { name: 'Open quote' }).click();
-  await page.getByRole('button', { name: 'Send the quote' }).click();
-  await dialog(page).getByText('I gave the customer the document').click();
-  await dialog(page).getByRole('button', { name: 'Record as sent' }).click();
-  await expect(page.getByRole('main').getByText('Sent', { exact: true }).first()).toBeVisible();
+  await quotationReady(page);
+  await recordSent(page);
 }
 
 /** Drafts, approves and sends a purchase order of five pieces from the vendor's own page. */
@@ -332,7 +327,7 @@ test.describe('an empty company', () => {
         page.getByText('No hub is set up yet, so nothing can be delivered.'),
       ).toBeVisible();
       await take(page, 'Add a hub');
-      await page.getByRole('button', { name: 'Add hub' }).click();
+      await page.getByRole('button', { name: 'Add a hub' }).first().click();
       const hub = dialog(page);
       await hub.getByLabel('Code', { exact: true }).fill('JPR');
       await hub.getByLabel('Name', { exact: true }).fill('Jaipur godown');
@@ -371,17 +366,15 @@ test.describe('an empty company', () => {
       await expect(page.getByRole('main').getByText('Casual leave').first()).toBeVisible();
       await take(page, 'Start the staff list');
       await expect(page).toHaveURL(/\/hr\/people$/);
-      await page.getByRole('button', { name: 'Add a person' }).first().click();
-      const person = dialog(page);
-      await expect(person.getByLabel('Company').getByRole('option', { selected: true })).toHaveText(
-        COMPANY,
-      );
-      await person.getByLabel('Name', { exact: true }).fill('Priya Sharma');
-      await person.getByLabel('Their sign-in').selectOption({ label: 'Priya Sharma' });
-      await person.getByLabel('Shift').selectOption({ label: 'Day shift' });
-      await person.getByLabel('Joined on').fill(today());
-      await person.getByRole('button', { name: 'Save' }).click();
-      await expect(person).toHaveCount(0);
+      await page.getByRole('link', { name: 'Add a person' }).first().click();
+      await expect(page.getByLabel('Company', { exact: true })).toContainText(COMPANY);
+      await page.getByLabel('Name', { exact: true }).fill('Priya Sharma');
+      await page.getByLabel('Works under').selectOption({ label: 'Nobody' });
+      await page.getByLabel('Shift', { exact: true }).selectOption({ label: 'Day shift' });
+      await page.getByLabel('Their sign-in').selectOption({ label: 'Priya Sharma' });
+      await page.getByLabel('Joined on').fill(today());
+      await page.getByRole('button', { name: 'Add the person' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Priya Sharma' })).toBeVisible();
     });
 
     await test.step('the first person at work', async () => {
@@ -419,35 +412,33 @@ test.describe('an empty company', () => {
     });
 
     await test.step('the first quote is sent', async () => {
-      await converter.goto('/leads/new');
-      await converter.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
-      await converter.getByLabel('Customer name').fill('Ramesh Kumar');
-      await converter.getByLabel('Mobile number').fill('9829012345');
-      await converter.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-      await converter.getByLabel('Village or town').fill('Chomu');
-      await converter.getByLabel('Kind of site').selectOption({ label: 'Borewell' });
-      await converter.getByRole('button', { name: 'Save lead' }).click();
-      await converter.waitForURL(/\/leads$/);
-      // The one thing left is the customer's own price tier: the quote says so, and who sets it.
+      // Results are saved in the hours calls may be made in, whatever the wall clock says.
+      await setClocks(converter.context(), callingHours('inside'));
+      await saveNewLead(converter, {
+        name: 'Ramesh Kumar',
+        mobile: '9829012345',
+        wants: 'Farmer Pumps',
+      });
       await converter.goto('/converting');
-      await converter
-        .getByRole('main')
-        .getByRole('button', { name: /^Ramesh Kumar/ })
-        .click();
-      await converter.getByRole('button', { name: /8 Qualified/ }).click();
-      await converter.getByRole('tab', { name: 'Quote' }).click();
+      await openLead(converter, 'Ramesh Kumar');
+      await converter.getByRole('main').getByRole('link', { name: 'Calls', exact: true }).click();
+      await outcomeButton(converter, 'Qualified').click();
+      await saveAnyway(converter);
+      await sendHeld(converter);
+      await expect(converter.getByText('Needs a size before a quote')).toBeVisible();
+      // And the customer's own price tier: the quote says so, and who sets it.
+      await converter.getByRole('button', { name: 'Make a quote' }).click();
       await expect(
-        converter
-          .getByText('Ask an Executive to set it on the customer’s page.')
-          .or(converter.getByText("Ask an Executive to set it on the customer's page.")),
+        converter.getByText('No price list is chosen for this customer').first(),
       ).toBeVisible();
+      await expect(converter.getByText(/Ask an Executive/).first()).toBeVisible();
       await page.goto('/customers');
-      await page.getByRole('link', { name: 'Ramesh Kumar' }).first().click();
-      await page.getByRole('button', { name: 'Set price tier' }).click();
+      await openCustomer(page, 'Ramesh Kumar');
+      await chooseMore(page, 'Ramesh Kumar', 'Change the price list');
       await dialog(page).getByLabel('Price tier').selectOption({ label: 'Retail price' });
       await dialog(page).getByRole('button', { name: 'Save the tier' }).click();
       await expect(dialog(page)).toHaveCount(0);
-      await firstQuote(converter, 'Ramesh Kumar', /Submersible pump 5 HP/);
+      await firstQuote(converter, 'Ramesh Kumar');
     });
 
     await test.step('the first order is bought', async () => {
@@ -514,7 +505,7 @@ test.describe('with the demo data', () => {
       await expect(converter.getByText('New leads do not come to you')).toHaveCount(0);
       // Only what needs the split still waits, and that is Accounts' and the CA's to give.
       await expect(list(converter)).toContainText('No split of goods and services is set');
-      await firstQuote(converter, 'Bhanwar Lal Jat', /Submersible pump 5 HP/);
+      await firstQuote(converter, 'Bhanwar Lal Jat');
     });
 
     await test.step('the first receipt', async () => {
