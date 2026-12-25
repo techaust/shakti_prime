@@ -119,8 +119,23 @@ It stands joined there since 12:16 India time, with the projects' and the settin
 
 ## Review
 
-Draft, seat 17 (lane 1108), from the reading alone; the trials, the broken rules and the browser follow and may change every line.
+Draft, seat 17 (lane 1108). The suite, the trials of every command and the broken rules are done; the journeys and the browser follow and may change what is said of the screens.
 
-- To try in the browser: Set a price sends the page's live facts as read, where every other form of the slice keeps those it was opened with (`apps/web/src/components/pricing/set-price.tsx`).
-- To try in the browser: on the typed list a second Enter that lands just after the refusal saves over the colleague's price (`apps/web/src/components/pricing/price-box.tsx`).
-- Read and found sound so far: the twelve commands, their locks and their order, who is named, the lists of `as-read-list.test.ts`, the callers that are no page.
+**Run so far**
+
+- `pnpm test:security`, whole, once, on a new database: db 4,044, domain 4,648, web 1,067 passed and 3 skipped, no failure.
+- Every command of the table by one script, two people on two connections, the first change still open when the second presses: 12 of 12 refuse the press made on an older reading once the first is committed, let it through when it is taken back, write nothing on a refusal (every table counted and hashed), keep the record as the colleague left it, tell what the page then shows and by whom, and answer a repeat with its key alike without a second row. Eleven wait for the open change; the ask for papers does not, as the slice says.
+- Every command as thirteen roles, one company of several, another company, without the reads and without the price's: who may not press is told nothing. No refusal carries a cost, and a price goes only to who reads prices.
+- 40 people typing one first price at once: one saved, 39 told, no deadlock. 75 presses of prices, approvals, withdrawals and new lists crossed on two lists: no deadlock. A typed price takes 11 ms on this machine.
+- 41 rules broken one at a time in the commands and the pages: 33 fail a test. The rest are weighed below.
+
+**Not caught by a test, so far**
+
+- `projectChangedBy()` naming one of two people who changed a project (`packages/domain/src/commands/projects/project-shared.ts`): the slice's own rule, "nobody where more than one did", has no test.
+- `SetPrice` keeping what it was told of one list for another, and reading the page again after closing.
+- `AnswerForm` taking the page's newer sending as read in place of the one it was opened with.
+
+**To try in the browser**
+
+- Set a price sends the page's live facts as read, where every other form of the slice keeps those it was opened with (`apps/web/src/components/pricing/set-price.tsx`).
+- On the typed list a second Enter that lands just after the refusal saves over the colleague's price (`apps/web/src/components/pricing/price-box.tsx`).
