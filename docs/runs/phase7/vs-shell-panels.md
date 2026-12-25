@@ -536,6 +536,17 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
 
 **For the merge:** `js-budget.json` changes, so the pull request needs the owner's `checks-ok`.
 
+### 25-12-2026, 21:18, the lead: joined; look once at what I decided
+
+The panels are in `join/two` (`cf86c7920`). 33 places met, since Leads, Sales, Returns and Customers had come in after your last take. **Read `git show cf86c7920` for these alone, and mend on `origin/join/two` what is wrong** (a branch `fix/fu-panels-after` from it, its run file this one):
+1. **The pages' words:** `PAGE_WORDS` and `PageMessages` are gone there; the notification settings have a `layout.tsx` with the scope `/settings/notifications` (two parts), and `scopeWords()` cuts Help and the notices to `PANEL_FRAME_WORDS`. The scope test counts only the frame's words as sent by `bos`.
+2. **`ListFilters`:** your file, with `hint` (the box is as wide as the hint) and a box that takes the room there is on a phone.
+3. **The page header:** your styles in `globals.css`, with a form's buttons at the end of their line, `max-w-full` on the bar and `page-title`.
+4. **`failure`:** it stands at Save now on an assistant, a new claim, a return's source, Tally's computer and its versions. **Two say `null`:** the targets (each box says why) and the quote and order builder, whose band stands over the lines. On a phone, where the button is at the foot, can the person see the builder's band after a press? If not, mend it.
+5. **Help:** the newest words with your marks, Home by its eleven parts. Hold the marks of *Returns*, *Warranty claims*, *Orders* and *Customers* against the pages.
+6. `Page`'s `actions` may go: both lists of `page-actions.test.ts` are empty.
+Journeys: `shell-panels`, `no-signal` (both sides' cases are in it), `agent-traces`, `quotes`, `targets`, `settings-tally`. Then `report: vs-shell-panels after the join`.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
