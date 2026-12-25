@@ -5,18 +5,24 @@ import {
   UNHELD_AFTER_DAYS,
   type FilePurpose,
   type StoredRoundCounts,
+  type StoredRoundStop,
 } from '@shakti/contracts';
 import {
+  checkStoredRound,
   deleteUnheldFile,
   executeCommand,
   executeQuery,
+  keepRoundMark,
   recordStoredRound,
+  ROUND_MARKS,
   storedKeysStanding,
+  storedRoundMark,
   storedRoundState,
   type FileStore,
   type Logger,
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
+import { sentryAlertSink, type AlertSink } from '../../observability/alerts';
 import { s3Settings } from '../../files/store';
 import { systemWorkersPrincipal } from '../events/system-principal';
 import { mediaOrphanSweepOn } from '../whatsapp-media-retention';
@@ -38,6 +44,7 @@ export interface StoredRoundDeps {
   /** The kinds of file the round counts and never deletes, their own switch being off. */
   countOnly?: ReadonlySet<FilePurpose>;
   logger?: Logger;
+  alerts?: AlertSink;
   /** Start no page and no deletion after this long; the next hour's run carries on. */
   budgetMs?: number;
   pages?: number;
@@ -48,8 +55,10 @@ export interface StoredRoundDeps {
 export interface StoredRoundResult {
   /** `resting`: the last round ended less than `ROUND_EVERY_MS` ago, and nothing was listed. */
   round: 'resting' | 'under_way' | 'finished';
-  /** Whether this run could delete: `false` on the first round, or where the rows are not trusted. */
+  /** Whether this run could delete: `false` on the first round, or while a stop stands. */
   deletes: boolean;
+  /** The stop this run began: from here on nothing is deleted until an Executive says so. */
+  stopped?: StoredRoundStop;
   listed: number;
   deleted: number;
   refused: number;
@@ -71,10 +80,9 @@ export function ownsBucket(bucket: string, env: NodeJS.ProcessEnv = process.env)
 const total = (byKind: Readonly<Record<string, number | undefined>>): number =>
   Object.values(byKind).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
-/** Whether a whole round found the rows of most of the store, as the database asks again itself. */
-export function trusted(counts: StoredRoundCounts | undefined): boolean {
-  return counts !== undefined && counts.recorded > 0 && counts.recorded >= total(counts.unrecorded);
-}
+/** The files with no row a round has met so far that it takes, now or once they are old enough. */
+const takes = (counts: StoredRoundCounts): number =>
+  total(counts.unrecorded) - counts.kept + counts.young;
 
 const none = (): StoredRoundCounts => ({
   listed: 0,
@@ -83,6 +91,7 @@ const none = (): StoredRoundCounts => ({
   unknown: 0,
   unrecorded: {},
   deleted: {},
+  kept: 0,
   refused: {},
 });
 
@@ -115,8 +124,16 @@ function partsOf(key: string): { entityId: number; kind: FilePurpose } | undefin
  *   and the run fails there;
  * - bytes younger than two days are left, by the store's time and the earlier of two clocks;
  * - an environment's first round only counts, and so does every round of a bucket the environment
- *   does not own, and of one where the last round found more files without a row than with one: that
- *   database is not the one the files belong to, or not all of it;
+ *   does not own;
+ * - a database that was put back from a copy knows nothing of what was stored since, so before each
+ *   step it is asked whether it is still the one that counted last, against what a restore changes
+ *   and against the number the last whole round left in the store (`files.round.check`);
+ * - nor may a round take more than 20 files, or more than 1 in 100 of those with a row, the ones too
+ *   young to go weighed with the rest: with the row first there should be next to none. A page that
+ *   would bring it past that loses nothing, and the round goes on counting only;
+ * - after either, no round deletes anything until an Executive lets it go on (`files.round.release`,
+ *   on Admin › Integration health), told once by a notice, and whoever looks after the system by an
+ *   alert. The rounds go on counting meanwhile, so the page says how many files it is about;
  * - nothing goes while a legal hold is on for the company or the group (`files.legal_hold`): those
  *   files are counted, and one a hold is set for while the run goes on is kept by the next line;
  * - just before each deletion the database is asked again, under a lock no new row passes
@@ -125,6 +142,7 @@ function partsOf(key: string): { entityId: number; kind: FilePurpose } | undefin
  */
 export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRoundResult> {
   const log = deps.logger ?? appLogger;
+  const alerts = deps.alerts ?? sentryAlertSink;
   const now = deps.now ?? (() => new Date());
   const { store, requestId } = deps;
   const result: StoredRoundResult = {
@@ -141,6 +159,34 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
     deps.budgetMs !== undefined && now().getTime() - startedAt.getTime() >= deps.budgetMs;
   const platform = systemWorkersPrincipal(null);
   const nowhere = { entityIds: [], requestId };
+  const tellStop = async (stopped: StoredRoundStop | null, files: number | null) => {
+    if (stopped === null) return;
+    result.stopped = stopped;
+    await alerts.report('job.failing', {
+      job: 'files-sweep',
+      subject: 'stored-files-round',
+      cause: stopped,
+      ...(files === null ? {} : { files }),
+    });
+  };
+  /** The round's number in the store; one that could not be written is written by the next run. */
+  const mark = async (round: number | null) => {
+    if (round === null) return;
+    try {
+      await keepRoundMark(store, round, now());
+    } catch (error) {
+      log.log('warn', 'files.round_mark_not_kept', { requestId, round, error });
+    }
+  };
+  if (deps.owned) {
+    const inStore = await storedRoundMark(store);
+    const checked = await executeCommand(platform, nowhere, checkStoredRound, {
+      bucket: store.bucket,
+      storeRound: inStore ?? null,
+    });
+    await tellStop(checked.stopped, null);
+    if ((checked.round ?? 0) > (inStore ?? 0)) await mark(checked.round);
+  }
   // Every read is of the database itself: a copy that lags behind would hide the newest rows.
   const state = await executeQuery(
     platform,
@@ -151,15 +197,16 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
       pool: 'app_user',
     },
   );
-  const last = state.last;
+  const last = state.lastFinishedAt;
   if (
     state.underWay === undefined &&
     last !== undefined &&
-    state.now.getTime() - last.finishedAt.getTime() < ROUND_EVERY_MS
+    state.now.getTime() - last.getTime() < ROUND_EVERY_MS
   ) {
     return result;
   }
-  result.deletes = deps.owned && trusted(last?.counts);
+  const mayTake = deps.owned ? state.mayTake : undefined;
+  result.deletes = mayTake !== undefined;
   const before =
     Math.min(startedAt.getTime(), state.now.getTime()) - UNHELD_AFTER_DAYS * 24 * HOUR_MS;
   const counts = state.underWay?.counts ?? none();
@@ -189,15 +236,19 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
   };
 
   /** Keeps what this run handled, so the next goes on after it. */
-  const keep = () =>
-    executeCommand(platform, nowhere, recordStoredRound, {
+  const keep = async () => {
+    const step = await executeCommand(platform, nowhere, recordStoredRound, {
       bucket: store.bucket,
       startedAt: startedAt.toISOString(),
       resumeKey: finished ? null : (handled ?? null),
       counts,
       deleted: result.deleted,
       refused: result.refused,
+      owned: deps.owned,
     });
+    await tellStop(step.stopped, step.files);
+    await mark(step.round);
+  };
   const moved = () => finished || handled !== state.underWay?.resumeKey;
 
   const pages = deps.pages ?? ROUND_PAGES;
@@ -217,11 +268,23 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
               (ctx) => storedKeysStanding(ctx, store.bucket, keys),
               { name: 'files.round.standing', pool: 'app_user' },
             );
+      const isKept = ({ entityId, kind }: { entityId: number; kind: FilePurpose }) =>
+        state.held.has(entityId) || deps.countOnly?.has(kind) === true;
+      const lost = page.keys.filter(({ key, storedAt }) => {
+        const parts = partsOf(key);
+        if (standing.get(key) !== 'unrecorded' || parts === undefined) return false;
+        return storedAt.getTime() >= before || !isKept(parts);
+      });
+      const within = mayTake !== undefined && takes(counts) + lost.length <= mayTake;
       let stopped = false;
       for (const { key, storedAt } of page.keys) {
         if (spent()) {
           stopped = true;
           break;
+        }
+        if (key.startsWith(ROUND_MARKS)) {
+          handled = key;
+          continue;
         }
         counts.listed += 1;
         result.listed += 1;
@@ -236,7 +299,8 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
           // A company whose files the store keeps refusing is left for the next round.
           const patient = (refusedIn.get(parts.entityId) ?? 0) < REFUSALS_PER_COMPANY;
           if (state.held.has(parts.entityId)) result.held += 1;
-          else if (result.deletes && patient && deps.countOnly?.has(parts.kind) !== true) {
+          if (isKept(parts)) counts.kept += 1;
+          else if (within && patient) {
             await remove(parts.entityId, parts.kind, key, storedAt);
           }
         }
@@ -256,9 +320,6 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
   await keep();
   result.round = finished ? 'finished' : 'under_way';
   log.log('info', 'files.round_run', { requestId, ...result, counts });
-  if (finished && total(counts.unrecorded) > 0 && !trusted(counts)) {
-    log.log('error', 'files.round_not_trusted', { requestId, counts });
-  }
   return result;
 }
 

@@ -97,7 +97,12 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
-import { deleteUnheldFile, recordStoredRound } from '../commands/files/stored-round';
+import {
+  checkStoredRound,
+  deleteUnheldFile,
+  recordStoredRound,
+  releaseStoredRound,
+} from '../commands/files/stored-round';
 import { dropFileBytes, recordRefusedFiles, reserveFile } from '../commands/files/stored-bytes';
 import { expirePackageLabels } from '../commands/files/expire-package-labels';
 import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
@@ -749,7 +754,9 @@ export const commands = Object.freeze({
   [recordRenderedFile.name]: recordRenderedFile,
   [reserveFile.name]: reserveFile,
   [dropFileBytes.name]: dropFileBytes,
+  [checkStoredRound.name]: checkStoredRound,
   [recordStoredRound.name]: recordStoredRound,
+  [releaseStoredRound.name]: releaseStoredRound,
   [deleteUnheldFile.name]: deleteUnheldFile,
   [recordRefusedFiles.name]: recordRefusedFiles,
   [retireRenderedFiles.name]: retireRenderedFiles,

@@ -41,7 +41,9 @@ export const retentionRuns = pgTable(
     bucket: text('bucket'),
     /**
      * What a run counted besides `rows_affected`: for the round of stored files, the counts of the
-     * round so far by kind of file, codes and numbers only.
+     * round so far by kind of file, codes and numbers only, with the database that counted them and
+     * a whole round's number. For a stop of that round (`stored-files-stop`, not finished while it
+     * stands): its cause and how many files have no record.
      */
     countsJson: jsonb('counts_json').$type<Record<string, unknown>>(),
   },
@@ -49,7 +51,7 @@ export const retentionRuns = pgTable(
     check('retention_runs_job_check', sql`${t.job} ~ '^[a-z]+(-[a-z]+)*$'`),
     check('retention_runs_rows_affected_check', sql`${t.rowsAffected} >= 0`),
     check('retention_runs_error_length_check', sql`char_length(${t.error}) <= 500`),
-    check('retention_runs_resume_key_length_check', sql`char_length(${t.resumeKey}) <= 300`),
+    check('retention_runs_resume_key_length_check', sql`char_length(${t.resumeKey}) <= 1024`),
     check(
       'retention_runs_counts_check',
       sql`${t.countsJson} is null or jsonb_typeof(${t.countsJson}) = 'object'`,

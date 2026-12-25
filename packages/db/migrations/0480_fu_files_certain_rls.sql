@@ -926,11 +926,150 @@ revoke execute on function app.stored_keys_standing(text, text[]) from public, r
 --> statement-breakpoint
 grant execute on function app.stored_keys_standing(text, text[]) to app_user;
 --> statement-breakpoint
---     b. app.stored_round_state(bucket): where the round of a bucket stands: the key it goes on after
---        with its counts so far, and the counts of the last whole round. The database's clock with it, and the companies a legal
---        hold is on for.
+--     b. What a round is held to (docs/05-database.md §7). A database that was put back from a copy is
+--        older than the store: the rows of what was stored since are gone, and the round would take
+--        those files for ones nobody needs. So each round is kept with what a restore changes, each
+--        whole round leaves its number in the store too (files/row-first.ts), and where either says
+--        that this database is not the one that counted last, or where a round would take more files
+--        than the few there should ever be, the round deletes nothing until an Executive says it may
+--        go on. Such a stop is a row of `retention_runs` too (`stored-files-stop`, not finished while
+--        it stands), with its cause and, once the files are counted, how many have no record.
+create or replace function app.stored_round_database() returns text
+  language sql stable set search_path = '' as $$
+  select (select c.system_identifier from pg_catalog.pg_control_system() c)::text
+         || '.' || (select c.timeline_id from pg_catalog.pg_control_checkpoint() c)::text
+         || '.' || 'public.files'::pg_catalog.regclass::oid::text
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_database() from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+--        Of a round's counts: the files with no record it would take, now or once they are two days
+--        old, and those of them it has not deleted.
+create or replace function app.stored_round_takes(p_counts jsonb, out takes bigint, out remain bigint)
+  language sql immutable set search_path = '' as $$
+  with n as (
+    select coalesce((select pg_catalog.sum(u.value::bigint)
+                       from pg_catalog.jsonb_each_text(p_counts -> 'unrecorded') u), 0)::bigint
+           - coalesce((p_counts ->> 'kept')::bigint, 0)
+           + coalesce((p_counts ->> 'young')::bigint, 0) as takes,
+           coalesce((select pg_catalog.sum(d.value::bigint)
+                       from pg_catalog.jsonb_each_text(p_counts -> 'deleted') d), 0)::bigint as gone)
+  select n.takes, n.takes - n.gone from n
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_takes(jsonb) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+--        At most 20, and at most 1 in 100 of those with a record.
+create or replace function app.stored_round_limit(p_counts jsonb) returns bigint
+  language sql immutable set search_path = '' as $$
+  select least(20, coalesce((p_counts ->> 'recorded')::bigint, 0) / 100)
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_limit(jsonb) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+--        The last step and the last whole round of a bucket that still count: what was counted before
+--        the database was put back does not.
+create or replace function app.stored_round_last(p_bucket text)
+  returns table (step_key text, step_counts jsonb, whole_at timestamptz, whole_counts jsonb)
+  language sql stable set search_path = '' as $$
+  with since as (
+    select coalesce(pg_catalog.max(s.started_at), '-infinity'::timestamptz) as at
+      from public.retention_runs s
+     where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.counts_json ->> 'cause' <> 'too_many')
+  select l.resume_key, l.counts_json, w.finished_at, w.counts_json
+    from since
+    left join lateral (
+      select r.resume_key, r.counts_json from public.retention_runs r
+       where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at >= since.at
+       order by r.started_at desc, r.id desc limit 1) l on true
+    left join lateral (
+      select r.finished_at, r.counts_json from public.retention_runs r
+       where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at >= since.at
+         and r.resume_key is null
+       order by r.started_at desc, r.id desc limit 1) w on true
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_last(text) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+--        How many files a round may take now; null when it may delete nothing at all: no whole round of
+--        this database has counted yet, a stop stands, or the last count found more than may go. What
+--        an Executive let go on with is added until the next whole round has ended.
+create or replace function app.stored_round_allowance(p_bucket text) returns integer
+  language sql stable set search_path = '' as $$
+  select case
+           when l.whole_at is null
+             or l.whole_counts ->> 'database' is distinct from app.stored_round_database()
+             or exists (select 1 from public.retention_runs s
+                         where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.finished_at is null)
+             or (app.stored_round_takes(l.whole_counts)).remain > m.most then null
+           else least(m.most, 2147483647)::integer
+         end
+    from app.stored_round_last(p_bucket) l
+    cross join lateral (
+      select app.stored_round_limit(l.whole_counts)
+             + coalesce((select (s.counts_json ->> 'files')::bigint from public.retention_runs s
+                          where s.job = 'stored-files-stop' and s.bucket = p_bucket
+                            and s.finished_at >= l.whole_at
+                          order by s.finished_at desc, s.id desc limit 1), 0) as most) m
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_allowance(text) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+--     c. app.stored_round_check(bucket, the number the store holds): asked before a round's step. It
+--        stops the rounds of a database that was put back, and answers the cause when it does so now,
+--        with the last whole round's number for the store.
+create or replace function app.stored_round_check(p_bucket text, p_store_round integer)
+  returns table (stopped text, round integer)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_round integer;
+  v_database text;
+  v_cause text;
+  v_was text;
+begin
+  if app.user_id() is null or not app.has_perm('files.process:all') then
+    raise exception 'files.process is required' using errcode = '42501';
+  end if;
+  select pg_catalog.max((r.counts_json ->> 'round')::integer) into v_round
+    from public.retention_runs r
+   where r.job in ('stored-files-round', 'stored-files-stop') and r.bucket = p_bucket;
+  select r.counts_json ->> 'database' into v_database
+    from public.retention_runs r
+   where r.job = 'stored-files-round' and r.bucket = p_bucket
+   order by r.started_at desc, r.id desc limit 1;
+  v_cause := case when v_database is distinct from app.stored_round_database() and v_database is not null then 'database'
+                  when coalesce(p_store_round, 0) > coalesce(v_round, 0) then 'store_ahead' end;
+  if v_cause is not null then
+    v_round := greatest(v_round, p_store_round);
+    select s.counts_json ->> 'cause' into v_was from public.retention_runs s
+     where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.finished_at is null
+       for update;
+    if found then
+      -- What was counted before no longer counts, whatever the stop was for.
+      update public.retention_runs s
+         set started_at = pg_catalog.clock_timestamp(),
+             counts_json = pg_catalog.jsonb_build_object('cause', v_cause, 'round', v_round)
+       where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.finished_at is null;
+    else
+      insert into public.retention_runs (id, job, started_at, bucket, counts_json)
+      values (app.uuid_v7(), 'stored-files-stop', pg_catalog.clock_timestamp(), p_bucket,
+              pg_catalog.jsonb_build_object('cause', v_cause, 'round', v_round));
+    end if;
+  end if;
+  return query select case when v_cause is distinct from v_was then v_cause end, v_round;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_check(text, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.stored_round_check(text, integer) to app_user;
+--> statement-breakpoint
+--     d. app.stored_round_state(bucket): where the round of a bucket stands: the key it goes on after
+--        with its counts so far, when the last whole round ended, how many files it may take, the
+--        database's clock, and the companies a legal hold is on for.
 create or replace function app.stored_round_state(p_bucket text)
-  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, last_counts jsonb, now timestamptz,
+  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, may_take integer, now timestamptz,
                  held integer[])
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -939,19 +1078,11 @@ begin
     raise exception 'files.process is required' using errcode = '42501';
   end if;
   return query
-    select l.resume_key, case when l.resume_key is not null then l.counts_json end,
-           w.finished_at, w.counts_json, pg_catalog.now(),
+    select l.step_key,
+           case when l.step_key is not null then l.step_counts - '{round,database}'::text[] end,
+           l.whole_at, app.stored_round_allowance(p_bucket), pg_catalog.now(),
            array(select e.id::integer from public.entities e where app.files_held(e.id) order by e.id)
-      from (select 1) one
-      left join lateral (
-        select r.resume_key, r.counts_json from public.retention_runs r
-         where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at is not null
-         order by r.started_at desc, r.id desc limit 1) l on true
-      left join lateral (
-        select r.finished_at, r.counts_json from public.retention_runs r
-         where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at is not null
-           and r.resume_key is null
-         order by r.started_at desc, r.id desc limit 1) w on true;
+      from app.stored_round_last(p_bucket) l;
 end
 $$;
 --> statement-breakpoint
@@ -959,12 +1090,25 @@ revoke execute on function app.stored_round_state(text) from public, readonly_re
 --> statement-breakpoint
 grant execute on function app.stored_round_state(text) to app_user;
 --> statement-breakpoint
---     c. app.stored_round_record(): one step of the round, as a run of the retention jobs.
+--     e. app.stored_round_record(): one step of the round, as a run of the retention jobs, with the
+--        database it was counted by. A whole round has a number, one more than any before it; where the
+--        environment owns the bucket (p_owned) it stops the next ones when it met more files with no
+--        record than it may take, and says so, or tells a stop that stands how many it counted.
 create or replace function app.stored_round_record(p_bucket text, p_started timestamptz,
                                                    p_resume_key text, p_counts jsonb, p_deleted integer,
-                                                   p_refused integer)
-  returns void
+                                                   p_refused integer, p_owned boolean)
+  returns table (stopped text, round integer, files bigint)
   language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_at timestamptz := pg_catalog.clock_timestamp();
+  v_whole boolean := p_resume_key is null and coalesce(p_owned, false);
+  v_may bigint;
+  v_round integer;
+  v_counts jsonb;
+  v_takes bigint;
+  v_remain bigint;
+  v_stopped text;
 begin
   if app.user_id() is null or not app.has_perm('files.process:all') then
     raise exception 'files.process is required' using errcode = '42501';
@@ -973,47 +1117,138 @@ begin
      or pg_catalog.jsonb_typeof(p_counts) is distinct from 'object' then
     raise exception 'counts are 0 or more' using errcode = 'check_violation';
   end if;
+  v_counts := p_counts - '{round,database}'::text[]
+              || pg_catalog.jsonb_build_object('database', app.stored_round_database());
+  if v_whole then
+    select coalesce(pg_catalog.max((r.counts_json ->> 'round')::integer), 0) + 1 into v_round
+      from public.retention_runs r
+     where r.job in ('stored-files-round', 'stored-files-stop') and r.bucket = p_bucket;
+    v_counts := v_counts || pg_catalog.jsonb_build_object('round', v_round);
+    v_may := greatest(app.stored_round_limit(p_counts), coalesce(app.stored_round_allowance(p_bucket), 0));
+    select t.takes, t.remain into v_takes, v_remain from app.stored_round_takes(p_counts) t;
+  end if;
   insert into public.retention_runs (id, job, started_at, finished_at, rows_affected, error,
                                      resume_key, bucket, counts_json)
-  values (app.uuid_v7(), 'stored-files-round',
-          least(coalesce(p_started, pg_catalog.clock_timestamp()), pg_catalog.clock_timestamp()),
-          pg_catalog.clock_timestamp(), p_deleted,
+  values (app.uuid_v7(), 'stored-files-round', least(coalesce(p_started, v_at), v_at), v_at, p_deleted,
           case when p_refused = 0 then null
                else 'the store refused ' || p_refused::text
                     || case when p_refused = 1 then ' file' else ' files' end end,
-          p_resume_key, p_bucket, p_counts);
+          p_resume_key, p_bucket, v_counts);
+  if v_whole then
+    update public.retention_runs s
+       set counts_json = s.counts_json || pg_catalog.jsonb_build_object(
+             'files', v_remain, 'recorded', coalesce((p_counts ->> 'recorded')::bigint, 0))
+     where s.job = 'stored-files-stop' and s.bucket = p_bucket and s.finished_at is null;
+    if not found and v_takes > v_may then
+      insert into public.retention_runs (id, job, started_at, bucket, counts_json)
+      values (app.uuid_v7(), 'stored-files-stop', v_at, p_bucket,
+              pg_catalog.jsonb_build_object('cause', 'too_many', 'round', v_round, 'files', v_remain,
+                'recorded', coalesce((p_counts ->> 'recorded')::bigint, 0)));
+      v_stopped := 'too_many';
+    end if;
+  end if;
+  return query select v_stopped, v_round, v_remain;
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.stored_round_record(text, timestamptz, text, jsonb, integer, integer) from public, readonly_reporter;
+revoke execute on function app.stored_round_record(text, timestamptz, text, jsonb, integer, integer, boolean) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.stored_round_record(text, timestamptz, text, jsonb, integer, integer) to app_user;
+grant execute on function app.stored_round_record(text, timestamptz, text, jsonb, integer, integer, boolean) to app_user;
 --> statement-breakpoint
---     d. app.stored_round_trusted(bucket): whether a round may delete: one whole round of this bucket
---        has only counted, and found more files with a row than without. A database that knows few of
---        the bucket's files is another environment's, or a part of its own.
+--     f. app.stored_round_trusted(bucket): whether a round may delete at all, asked before every deletion.
 create or replace function app.stored_round_trusted(p_bucket text) returns boolean
   language sql stable security definer set search_path = '' as $$
-  select app.has_perm('files.process:entity') and coalesce((
-    select (r.counts_json ->> 'recorded')::bigint > 0
-           and (r.counts_json ->> 'recorded')::bigint
-               >= (select coalesce(pg_catalog.sum(k.value::bigint), 0)
-                     from pg_catalog.jsonb_each_text(r.counts_json -> 'unrecorded') k)
-      from public.retention_runs r
-     where r.job = 'stored-files-round' and r.bucket = p_bucket and r.finished_at is not null
-       and r.resume_key is null
-     order by r.started_at desc, r.id desc limit 1), false)
+  select app.has_perm('files.process:entity') and app.stored_round_allowance(p_bucket) is not null
 $$;
 --> statement-breakpoint
 revoke execute on function app.stored_round_trusted(text) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.stored_round_trusted(text) to app_user;
 --> statement-breakpoint
---     e. app.stored_key_unheld(company, bucket, key, stored_at): asked just before the deletion, in its
+--     g. The stop that stands, for whoever looks after the platform's connections, and their word that
+--        the round may go on: for the count they were shown and no other, and never before there is one.
+create or replace function app.stored_round_stopped()
+  returns table (id uuid, cause text, stopped_at timestamptz, files bigint, recorded bigint)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+begin
+  if app.user_id() is null or not app.has_perm('admin.integrations.write:all') then
+    raise exception 'admin.integrations.write is required' using errcode = '42501';
+  end if;
+  return query
+    select s.id, s.counts_json ->> 'cause', s.started_at, (s.counts_json ->> 'files')::bigint,
+           (s.counts_json ->> 'recorded')::bigint
+      from public.retention_runs s
+     where s.job = 'stored-files-stop' and s.finished_at is null
+     order by s.started_at desc, s.id desc limit 1;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_round_stopped() from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.stored_round_stopped() to app_user;
+--> statement-breakpoint
+create or replace function app.release_stored_round(p_stop uuid, p_files bigint) returns boolean
+  language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('admin.integrations.write:all') then
+    raise exception 'admin.integrations.write is required' using errcode = '42501';
+  end if;
+  update public.retention_runs s set finished_at = pg_catalog.clock_timestamp()
+   where s.id = p_stop and s.job = 'stored-files-stop' and s.finished_at is null
+     and (s.counts_json ->> 'files')::bigint = p_files;
+  return found;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.release_stored_round(uuid, bigint) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.release_stored_round(uuid, bigint) to app_user;
+--> statement-breakpoint
+--     h. Who is told of a stop that stands: everyone who may let the round go on, once, in the first of
+--        their companies.
+create or replace function app.notice_round_stopped(p_entity smallint)
+  returns table (stop_id uuid, user_ids uuid[], dedupe_key text)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_people uuid[];
+begin
+  perform app.require_notice_sender(p_entity);
+  if not exists (select 1 from public.retention_runs s
+                  where s.job = 'stored-files-stop' and s.finished_at is null) then
+    return;
+  end if;
+  v_people := array(
+    select uer.user_id from public.user_entity_roles uer
+     where exists (select 1 from public.role_permissions rp
+                    where rp.role_id = uer.role_id and rp.permission_key = 'admin.integrations.write')
+       and app.notice_recipient_ok(uer.user_id, p_entity)
+     group by uer.user_id having pg_catalog.min(uer.entity_id) = p_entity
+     order by uer.user_id);
+  if pg_catalog.cardinality(v_people) = 0 then
+    return;
+  end if;
+  return query
+    select s.id, v_people, 'stored_files_stopped:' || s.id::text
+      from public.retention_runs s
+     where s.job = 'stored-files-stop' and s.finished_at is null
+       and exists (select 1 from pg_catalog.unnest(v_people) p(id)
+                    where not exists (select 1 from public.notifications n
+                                       where n.user_id = p.id
+                                         and n.dedupe_key = 'stored_files_stopped:' || s.id::text));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.notice_round_stopped(smallint) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.notice_round_stopped(smallint) to app_user;
+--> statement-breakpoint
+--     i. app.stored_key_unheld(company, bucket, key, stored_at): asked just before the deletion, in its
 --        transaction. It holds the key against every row still to be written (2) and the row of its id
 --        against a try that takes it up again, and then asks for its standing once more. Only a key of
 --        the request's company with no legal hold on, stored more than two days ago by the database's clock, in a bucket whose
---        round is trusted.
+--        rounds may delete.
 create or replace function app.stored_key_unheld(p_entity smallint, p_bucket text, p_key text,
                                                  p_stored_at timestamptz)
   returns boolean

@@ -1,5 +1,6 @@
 import {
   EntityIdSchema,
+  StoredRoundStoppedDto,
   StoredKeyStandingSchema,
   StoredRoundCountsSchema,
   type StoredKeyStanding,
@@ -12,8 +13,10 @@ import { sql } from 'drizzle-orm';
 export interface StoredRoundState {
   /** The key the round goes on after, with its counts so far; undefined when none is under way. */
   underWay: { resumeKey: string; counts: StoredRoundCounts } | undefined;
-  /** The last whole round of this bucket; undefined on an environment whose first is still to end. */
-  last: { finishedAt: Date; counts: StoredRoundCounts } | undefined;
+  /** When the last whole round that still counts ended; undefined where the first is still to end. */
+  lastFinishedAt: Date | undefined;
+  /** How many files this round may take in all; undefined when it may delete nothing. */
+  mayTake: number | undefined;
   /** The database's clock. */
   now: Date;
   /** The companies whose files a legal hold keeps (`files.legal_hold`), every one under the group's. */
@@ -30,12 +33,12 @@ export async function storedRoundState(
   bucket: string,
 ): Promise<StoredRoundState> {
   const [row] = (await ctx.tx.execute(sql`
-    select resume_key, counts, last_finished_at, last_counts, now, to_json(held)::text as held
+    select resume_key, counts, last_finished_at, may_take, now, to_json(held)::text as held
       from app.stored_round_state(${bucket}::text)`)) as unknown as {
     resume_key: string | null;
     counts: unknown;
     last_finished_at: Date | string | null;
-    last_counts: unknown;
+    may_take: number | null;
     now: Date | string;
     held: string;
   }[];
@@ -45,10 +48,8 @@ export async function storedRoundState(
       row.resume_key === null
         ? undefined
         : { resumeKey: row.resume_key, counts: counts(row.counts) },
-    last:
-      row.last_finished_at === null
-        ? undefined
-        : { finishedAt: new Date(row.last_finished_at), counts: counts(row.last_counts) },
+    lastFinishedAt: row.last_finished_at === null ? undefined : new Date(row.last_finished_at),
+    mayTake: row.may_take ?? undefined,
     now: new Date(row.now),
     held: new Set(EntityIdSchema.array().parse(JSON.parse(row.held))),
   };
@@ -79,4 +80,31 @@ export async function storedKeysStanding(
     throw new Error('the rows of the stored files were not read in full');
   }
   return standing;
+}
+
+/**
+ * The stop of the round that stands, for Admin › Integration health (`app.stored_round_stopped()`,
+ * `admin.integrations.write` for all companies); undefined when files are cleared out as usual.
+ */
+export async function storedRoundStopped(
+  ctx: Pick<RequestContext, 'tx'>,
+): Promise<StoredRoundStoppedDto | undefined> {
+  const [row] = (await ctx.tx.execute(sql`
+    select id, cause, stopped_at, files::text, recorded::text
+      from app.stored_round_stopped()`)) as unknown as {
+    id: string;
+    cause: string;
+    stopped_at: Date | string;
+    files: string | null;
+    recorded: string | null;
+  }[];
+  if (row === undefined) return undefined;
+  const count = (value: string | null) => (value === null ? null : Number(value));
+  return StoredRoundStoppedDto.parse({
+    id: row.id,
+    cause: row.cause,
+    stoppedAt: new Date(row.stopped_at).toISOString(),
+    files: count(row.files),
+    recorded: count(row.recorded),
+  });
 }

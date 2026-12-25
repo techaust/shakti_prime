@@ -155,6 +155,8 @@ export const StoredRoundCountsSchema = z
     /** No row and old enough, by kind; `deleted` are those of them that went. */
     unrecorded: CountByKind,
     deleted: CountByKind,
+    /** Those of `unrecorded` a round may not take: under a legal hold, or their own switch is off. */
+    kept: z.number().int().min(0).default(0),
     /** Those the store would not delete, by `<company id>:<kind>`. */
     refused: z.record(z.string().regex(/^[0-9]{1,5}:[a-z_]{1,40}$/), z.number().int().min(0)),
   })
@@ -166,17 +168,85 @@ export const RecordStoredRoundInput = z
   .object({
     bucket: BucketSchema,
     startedAt: z.iso.datetime(),
-    resumeKey: z.string().min(1).max(300).nullable(),
+    /** Any key a store may hold, not only the app's own: S3 allows 1,024 bytes. */
+    resumeKey: z.string().min(1).max(1024).nullable(),
     counts: StoredRoundCountsSchema,
     /** What this step alone deleted and was refused. */
     deleted: z.number().int().min(0),
     refused: z.number().int().min(0),
+    /** Whether the environment owns the bucket; of another's, a round only counts. */
+    owned: z.boolean(),
   })
   .strict();
 export type RecordStoredRoundInput = z.infer<typeof RecordStoredRoundInput>;
 
-export const StoredRoundRecordedDto = z.object({ finished: z.boolean() }).strict();
+/**
+ * Why the round of stored files deletes nothing until an Executive lets it go on: `database`, what
+ * a restore changes is not what it was at the last count; `store_ahead`, the store holds the number
+ * of a later round than the database knows; `too_many`, more files have no record than a round may
+ * take (`app.stored_round_limit()`: 20, or 1 in 100 of those with one).
+ */
+export const STORED_ROUND_STOPS = ['database', 'store_ahead', 'too_many'] as const;
+export const StoredRoundStopSchema = z.enum(STORED_ROUND_STOPS);
+export type StoredRoundStop = z.infer<typeof StoredRoundStopSchema>;
+
+export const StoredRoundRecordedDto = z
+  .object({
+    finished: z.boolean(),
+    /** A whole round's number, which the store keeps too; null for a step, or in another's bucket. */
+    round: z.number().int().min(1).nullable(),
+    /** The stop this round's count began, with how many files have no record. */
+    stopped: StoredRoundStopSchema.nullable(),
+    files: z.number().int().min(0).nullable(),
+  })
+  .strict();
 export type StoredRoundRecordedDto = z.infer<typeof StoredRoundRecordedDto>;
+
+/** `files.round.check`: whether this database is still the one that counted the store's files last. */
+export const CheckStoredRoundInput = z
+  .object({
+    bucket: BucketSchema,
+    /** The number of the last whole round the store knows of; null when it holds none. */
+    storeRound: z.number().int().min(1).max(2_000_000_000).nullable(),
+  })
+  .strict();
+export type CheckStoredRoundInput = z.infer<typeof CheckStoredRoundInput>;
+
+export const StoredRoundCheckedDto = z
+  .object({
+    /** The stop that began just now; null when none did. */
+    stopped: StoredRoundStopSchema.nullable(),
+    /** The highest number the database knows, for the store to keep; null before the first. */
+    round: z.number().int().min(1).nullable(),
+  })
+  .strict();
+export type StoredRoundCheckedDto = z.infer<typeof StoredRoundCheckedDto>;
+
+/** The stop that stands, as Admin › Integration health shows it. */
+export const StoredRoundStoppedDto = z
+  .object({
+    id: IdSchema,
+    cause: StoredRoundStopSchema,
+    stoppedAt: z.iso.datetime(),
+    /** Files with no record, and with one; null while they are still being counted. */
+    files: z.number().int().min(0).nullable(),
+    recorded: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type StoredRoundStoppedDto = z.infer<typeof StoredRoundStoppedDto>;
+
+/** `files.round.release`: an Executive lets the round go on, for the count they were shown. */
+export const ReleaseStoredRoundInput = z
+  .object({
+    stopId: IdSchema,
+    files: z.number().int().min(0),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type ReleaseStoredRoundInput = z.infer<typeof ReleaseStoredRoundInput>;
+
+export const StoredRoundReleasedDto = z.object({ stopId: IdSchema }).strict();
+export type StoredRoundReleasedDto = z.infer<typeof StoredRoundReleasedDto>;
 
 /**
  * `files.unheld.delete`: the bytes under one key of a company that the round found with no row,

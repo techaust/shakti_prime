@@ -135,6 +135,37 @@ async function storedAs<T>({ store, key, bytes, drop }: RowFirst<T>): Promise<Ui
   return stored;
 }
 
+/** Where the store keeps the number of its last whole round (`docs/05-database.md` §7). */
+export const ROUND_MARKS = 'stored-files-round/';
+const ROUND_MARK = /^stored-files-round\/([0-9]{10})[.]json$/;
+
+/** The number of the last whole round this store knows of; undefined before the first. */
+export async function storedRoundMark(store: FileStore): Promise<number | undefined> {
+  let last: number | undefined;
+  for (let after: string | undefined; ;) {
+    const page = await store.list(ROUND_MARKS, after === undefined ? {} : { after });
+    for (const { key } of page.keys) {
+      const number = Number(ROUND_MARK.exec(key)?.[1] ?? 0);
+      if (number > (last ?? 0)) last = number;
+    }
+    if (page.next === undefined) return last;
+    after = page.next;
+  }
+}
+
+/**
+ * Leaves a whole round's number and day in the store, the one thing stored with no row: it is what a
+ * database put back from a copy does not know. The new one is stored before the older ones go, so
+ * the store is never without.
+ */
+export async function keepRoundMark(store: FileStore, round: number, at: Date): Promise<void> {
+  const key = `${ROUND_MARKS}${String(round).padStart(10, '0')}.json`;
+  const text = JSON.stringify({ round, finishedAt: at.toISOString() });
+  await store.put(key, new TextEncoder().encode(text), 'application/json');
+  const { keys } = await store.list(ROUND_MARKS);
+  for (const older of keys) if (older.key < key) await store.delete(older.key);
+}
+
 /**
  * Stores what the checks keep beside an upload whose row stands: its checked copy, or a masked
  * page of it. The key must be one the row answers for (`stored-keys.ts`), so an erasure or a

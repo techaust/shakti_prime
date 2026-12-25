@@ -2,20 +2,29 @@ import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type FilePurpose,
+  type Principal,
   type StoredRoundCounts,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, principalFor, testTag } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import {
   deleteUnheldFile,
   executeCommand,
   executeQuery,
   memoryFileStore,
+  releaseStoredRound,
   reserveFile,
   sha256Hex,
   storedKeysStanding,
   storeRowFirst,
   type FileStore,
 } from '@shakti/domain';
+import { memoryAlertSink } from '../src/observability/alerts';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Domain from '@shakti/domain';
 import {
@@ -99,14 +108,21 @@ async function rowIn(store: Store, row: Row = {}): Promise<string> {
 
 const silent = { log: () => undefined };
 const round = (store: FileStore, more: Partial<StoredRoundDeps> = {}) =>
-  runStoredRound({ store, requestId: newId(), owned: true, logger: silent, ...more });
+  runStoredRound({
+    store,
+    requestId: newId(),
+    owned: true,
+    logger: silent,
+    alerts: memoryAlertSink(),
+    ...more,
+  });
 
 /** A day goes by on this bucket's rounds, so the next one starts. */
 const nextDay = (store: FileStore) =>
   asMigrator(
     (m) => m`update retention_runs set started_at = started_at - interval '1 day',
                     finished_at = finished_at - interval '1 day'
-              where job = 'stored-files-round' and bucket = ${store.bucket}`,
+              where job in ('stored-files-round', 'stored-files-stop') and bucket = ${store.bucket}`,
   );
 
 async function lastCounts(store: FileStore): Promise<StoredRoundCounts | undefined> {
@@ -119,12 +135,29 @@ async function lastCounts(store: FileStore): Promise<StoredRoundCounts | undefin
   return row?.counts;
 }
 
-/** A store of its own with some files whose rows stand, so its rounds are trusted. */
-async function storeWith(recorded = 6): Promise<Store> {
+/** So many files with a row that a round may take six without one. */
+const KNOWN = 600;
+
+/** A store of its own with files whose rows stand; a round may take 1 for every 100 of them. */
+async function storeWith(recorded = KNOWN): Promise<Store> {
   const store = memoryFileStore(`round-${testTag(10).toLowerCase()}`);
-  for (let n = 0; n < recorded; n += 1) await lay(store, await rowIn(store));
+  const ids = Array.from({ length: recorded }, () => newId());
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                status, created_by)
+      select id, 1, 'quote_pdf', ${store.bucket}, '1/quote_pdf/' || id || '.pdf', 'a.pdf',
+             'application/pdf', 38, ${sha256Hex(BYTES)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID}
+        from unnest(${ids}::uuid[]) as t(id)`,
+  );
+  for (const id of ids) await lay(store, `1/quote_pdf/${id}.pdf`);
   return store;
 }
+
+/** The files of a store, but for what a round leaves there itself: its number. */
+const filesIn = (store: Store) =>
+  [...store.objects.keys()].filter((key) => !key.startsWith('stored-files-round/')).length;
 
 const orphan = (purpose: FilePurpose = 'quote_pdf', extension = 'pdf') =>
   `1/${purpose}/${newId()}.${extension}`;
@@ -135,10 +168,15 @@ describe('the round of stored files', () => {
     const quotes = [await lay(store, orphan()), await lay(store, orphan())];
     const recording = await lay(store, orphan('call_recording', 'mp3'));
     const first = await round(store);
-    expect(first).toMatchObject({ round: 'finished', deletes: false, listed: 9, deleted: 0 });
-    expect(store.objects.size).toBe(9);
+    expect(first).toMatchObject({
+      round: 'finished',
+      deletes: false,
+      listed: KNOWN + 3,
+      deleted: 0,
+    });
+    expect(filesIn(store)).toBe(KNOWN + 3);
     expect(await lastCounts(store)).toMatchObject({
-      recorded: 6,
+      recorded: KNOWN,
       unrecorded: { quote_pdf: 2, call_recording: 1 },
       deleted: {},
     });
@@ -148,7 +186,7 @@ describe('the round of stored files', () => {
     await nextDay(store);
     expect(await round(store)).toMatchObject({ round: 'finished', deletes: true, deleted: 3 });
     for (const key of [...quotes, recording]) expect(await store.get(key), key).toBeUndefined();
-    expect(store.objects.size).toBe(6);
+    expect(filesIn(store)).toBe(KNOWN);
     expect(await lastCounts(store)).toMatchObject({
       deleted: { quote_pdf: 2, call_recording: 1 },
     });
@@ -198,7 +236,7 @@ describe('the round of stored files', () => {
   });
 
   it('leaves whatever a row still holds or has a sweep of its own, and takes what one let go', async () => {
-    const store = await storeWith(12);
+    const store = await storeWith();
     const beside = async (row: Row, ending: string) => {
       const id = newId();
       await rowIn(store, { ...row, id });
@@ -270,9 +308,9 @@ describe('the round of stored files', () => {
   });
 
   it('goes on where it stopped, page by page, and leaves no key out', async () => {
-    const store = await storeWith(9);
+    const store = await storeWith(299);
     const lost = [await lay(store, orphan()), await lay(store, orphan('import', 'csv'))];
-    const small = { pages: 1, pageSize: 4 };
+    const small = { pages: 1, pageSize: 120 };
     const steps = async () => {
       const rounds: string[] = [];
       let listed = 0;
@@ -287,12 +325,12 @@ describe('the round of stored files', () => {
     };
     expect(await steps()).toEqual({
       rounds: ['under_way', 'under_way', 'finished'],
-      listed: 11,
+      listed: 301,
       deleted: 0,
     });
     await nextDay(store);
-    expect(await steps()).toMatchObject({ listed: 11, deleted: 2 });
-    expect(await lastCounts(store)).toMatchObject({ listed: 11, recorded: 9 });
+    expect(await steps()).toMatchObject({ listed: 301, deleted: 2 });
+    expect(await lastCounts(store)).toMatchObject({ listed: 301, recorded: 299 });
     for (const key of lost) expect(await store.get(key)).toBeUndefined();
   });
 
@@ -358,7 +396,7 @@ describe('it deletes nothing', () => {
   });
 
   it('of a page the store did not list: the run ends there, and the next asks for it again', async () => {
-    const store = await storeWith(9);
+    const store = await storeWith(208);
     const [early, late] = [
       `1/call_recording/${newId()}.mp3`,
       `1/quote_pdf/ffffffff-ffff-7fff-8fff-${newId().slice(-12)}.pdf`,
@@ -374,7 +412,7 @@ describe('it deletes nothing', () => {
       list: () => Promise.reject(new Error('the store did not answer a listing within 8000 ms')),
     };
     await expect(round(deaf)).rejects.toThrow('did not answer a listing');
-    expect(store.objects.size).toBe(11);
+    expect(filesIn(store)).toBe(210);
     expect(await lastCounts(store)).toEqual(before);
 
     // The second page: what the first held is done, and nothing of the second is touched.
@@ -382,24 +420,26 @@ describe('it deletes nothing', () => {
     const failing: FileStore = {
       ...store,
       list: (prefix, options) => {
+        // Not the question after the last round's number.
+        if (prefix !== '') return store.list(prefix, options);
         asked += 1;
         return asked === 1
           ? store.list(prefix, options)
           : Promise.reject(new Error('the store did not answer a listing within 8000 ms'));
       },
     };
-    await expect(round(failing, { pageSize: 5 })).rejects.toThrow('did not answer a listing');
+    await expect(round(failing, { pageSize: 120 })).rejects.toThrow('did not answer a listing');
     expect(await store.get(early)).toBeUndefined();
     expect(await store.get(late)).toBeDefined();
-    expect(store.objects.size).toBe(10);
-    expect(await round(store, { pageSize: 5 })).toMatchObject({
+    expect(filesIn(store)).toBe(209);
+    expect(await round(store, { pageSize: 120 })).toMatchObject({
       round: 'finished',
-      listed: 6,
+      listed: 90,
       deleted: 1,
     });
     expect(await store.get(late)).toBeUndefined();
     expect(await lastCounts(store)).toMatchObject({
-      listed: 11,
+      listed: 210,
       deleted: { call_recording: 1, quote_pdf: 1 },
     });
   });
@@ -411,41 +451,6 @@ describe('it deletes nothing', () => {
       await nextDay(store);
     }
     expect(await store.get(lost)).toBeDefined();
-  });
-
-  it('where the database knows fewer of the files than it does not: it is another’s', async () => {
-    const store = await storeWith(2);
-    const others = [
-      await lay(store, orphan()),
-      await lay(store, orphan()),
-      await lay(store, orphan()),
-    ];
-    const lines: string[] = [];
-    const logger = {
-      log: (_level: string, event: string) => {
-        lines.push(event);
-      },
-    };
-    await round(store, { logger });
-    expect(lines).toContain('files.round_not_trusted');
-    await nextDay(store);
-    expect(await round(store)).toMatchObject({ deletes: false, deleted: 0 });
-    // Nor by the command asked for directly.
-    expect(
-      await executeCommand(
-        worker(1),
-        { entityIds: [1] },
-        deleteUnheldFile,
-        {
-          entityId: 1,
-          bucket: store.bucket,
-          key: others[0],
-          storedAt: new Date(Date.now() - 9 * DAY_MS).toISOString(),
-        },
-        { fileStore: store },
-      ),
-    ).toEqual({ deleted: false });
-    expect(store.objects.size).toBe(5);
   });
 
   it('by the command alone: of a young key, another company’s, or a round’s first', async () => {
@@ -501,6 +506,233 @@ describe('it deletes nothing', () => {
     expect(await lastCounts(store)).toMatchObject({ unrecorded: { whatsapp_media: 1 } });
     await nextDay(store);
     expect(await round(store)).toMatchObject({ deleted: 1 });
+  });
+});
+
+describe('a database that was put back from a copy', () => {
+  /** The rows of these files are gone, as after a restore; their bytes stand. */
+  const forget = (keys: readonly string[]) =>
+    asMigrator((m) => m`delete from files where key = any(${[...keys]}::text[])`);
+  /** What a restore changes is not what it was at the last count. */
+  const putBack = (store: FileStore) =>
+    asMigrator(
+      (m) => m`update retention_runs set counts_json = counts_json || '{"database": "another"}'
+                where job = 'stored-files-round' and bucket = ${store.bucket}`,
+    );
+  async function stop(store: FileStore) {
+    const [row] = await asMigrator(
+      (m) => m<{ id: string; cause: string; files: number | null; open: boolean }[]>`
+        select id, counts_json ->> 'cause' as cause, (counts_json ->> 'files')::int as files,
+               finished_at is null as open
+          from retention_runs where job = 'stored-files-stop' and bucket = ${store.bucket}
+         order by started_at desc limit 1`,
+    );
+    return row;
+  }
+  const keysOf = (store: Store, from: number, to: number) =>
+    [...store.objects.keys()].filter((key) => key.startsWith('1/')).slice(from, to);
+  /** An Executive has seen how many files it is about and lets the round go on. */
+  async function letGoOn(store: FileStore) {
+    const standing = await stop(store);
+    if (standing === undefined) throw new Error('nothing has stopped');
+    await executeCommand(
+      await createTestPrincipal('executive', [1]),
+      { entityIds: [1] },
+      releaseStoredRound,
+      { stopId: standing.id, files: standing.files, reason: 'Looked through with the developer' },
+    );
+  }
+
+  it('deletes none of the fifteen files of thirty-five whose rows it lost, past rounds in place', async () => {
+    const store = await storeWith(35);
+    const alerts = memoryAlertSink();
+    await round(store, { alerts });
+    await nextDay(store);
+    expect(alerts.alerts).toEqual([]);
+    await forget(keysOf(store, 20, 35));
+    const after = await round(store, { alerts });
+    expect(after).toMatchObject({ deleted: 0, stopped: 'too_many' });
+    expect(filesIn(store)).toBe(35);
+    // Told once, however many rounds go by, and nothing goes in any of them.
+    for (let day = 0; day < 3; day += 1) {
+      await nextDay(store);
+      expect(await round(store, { alerts })).toMatchObject({ deletes: false, deleted: 0 });
+    }
+    expect(alerts.alerts).toEqual([
+      {
+        name: 'job.failing',
+        fields: {
+          job: 'files-sweep',
+          subject: 'stored-files-round',
+          cause: 'too_many',
+          files: 15,
+        },
+      },
+    ]);
+    expect(filesIn(store)).toBe(35);
+  });
+
+  it('nor when its past rounds were deleted and the lost files are still young', async () => {
+    const store = await storeWith(200);
+    const young = [];
+    for (let n = 0; n < 15; n += 1) young.push(await lay(store, orphan(), 0.5));
+    expect(await round(store)).toMatchObject({ round: 'finished', stopped: 'too_many' });
+    expect(await stop(store)).toMatchObject({ cause: 'too_many', files: 15, open: true });
+    // Two days later they are old enough, and still there.
+    for (const key of young) {
+      const object = store.objects.get(key);
+      if (object !== undefined) object.storedAt = new Date(Date.now() - 3 * DAY_MS);
+    }
+    await nextDay(store);
+    expect(await round(store)).toMatchObject({ deleted: 0 });
+    expect(filesIn(store)).toBe(215);
+  });
+
+  it('nor half of the store, nor the young ones of an almost empty database', async () => {
+    const half = await storeWith(60);
+    await round(half);
+    await nextDay(half);
+    await forget(keysOf(half, 0, 30));
+    expect(await round(half)).toMatchObject({ deleted: 0, stopped: 'too_many' });
+    expect(filesIn(half)).toBe(60);
+    const few = await storeWith(3);
+    for (let n = 0; n < 40; n += 1) await lay(few, orphan(), 1);
+    expect(await round(few)).toMatchObject({ stopped: 'too_many' });
+    expect(filesIn(few)).toBe(43);
+  });
+
+  it('stops at once where what a restore changes is not what it was, and counts anew', async () => {
+    const store = await storeWith();
+    const alerts = memoryAlertSink();
+    await round(store, { alerts });
+    await nextDay(store);
+    const lost = keysOf(store, 0, 2);
+    await forget(lost);
+    await putBack(store);
+    // Two of six hundred are fewer than a round may take: it is the database that is not trusted.
+    const step = await round(store, { alerts, pages: 1, pageSize: 200 });
+    expect(step).toMatchObject({ round: 'under_way', stopped: 'database', deleted: 0 });
+    expect(await stop(store)).toMatchObject({ cause: 'database', files: null, open: true });
+    // Not before the files are counted, and only for the count that was shown.
+    await expect(letGoOn(store)).rejects.toMatchObject({ code: 'validation_failed' });
+    expect(await round(store, { alerts })).toMatchObject({ round: 'finished', deleted: 0 });
+    expect(await stop(store)).toMatchObject({ cause: 'database', files: 2, open: true });
+    expect(alerts.alerts).toHaveLength(1);
+    await nextDay(store);
+    await round(store, { alerts });
+    for (const key of lost) expect(await store.get(key)).toBeDefined();
+    await letGoOn(store);
+    await nextDay(store);
+    expect(await round(store, { alerts })).toMatchObject({ deletes: true, deleted: 2 });
+    expect(alerts.alerts).toHaveLength(1);
+  });
+
+  it('stops where the store knows of a later round than the database, though nothing else tells', async () => {
+    const store = await storeWith();
+    for (let day = 0; day < 3; day += 1) {
+      await round(store);
+      await nextDay(store);
+    }
+    // The copy is of the first day: the later rounds and the newest rows are not in it.
+    const lost = keysOf(store, 0, 2);
+    await forget(lost);
+    await asMigrator(
+      (m) => m`delete from retention_runs where job = 'stored-files-round'
+                 and bucket = ${store.bucket} and counts_json ->> 'round' in ('2', '3')`,
+    );
+    expect(await round(store)).toMatchObject({ stopped: 'store_ahead', deleted: 0 });
+    for (const key of lost) expect(await store.get(key)).toBeDefined();
+    // Nor does a database that has no past rounds at all pass for a first one.
+    await asMigrator((m) => m`delete from retention_runs where bucket = ${store.bucket}`);
+    expect(await round(store)).toMatchObject({ stopped: 'store_ahead', deleted: 0 });
+    await letGoOn(store);
+    await nextDay(store);
+    expect(await round(store)).toMatchObject({ deletes: true, deleted: 2 });
+    // The rounds go on with later numbers than any before, one mark at a time.
+    const marks = [...store.objects.keys()].filter((key) => key.startsWith('stored-files-round/'));
+    expect(marks).toEqual(['stored-files-round/0000000006.json']);
+  });
+
+  it('writes the number a run could not leave in the store at the next run', async () => {
+    const store = await storeWith(100);
+    const full: FileStore = { ...store, put: () => Promise.reject(new Error('the store is full')) };
+    expect(await round(full)).toMatchObject({ round: 'finished' });
+    expect(store.objects.has('stored-files-round/0000000001.json')).toBe(false);
+    expect(await round(store)).toMatchObject({ round: 'resting' });
+    expect(store.objects.has('stored-files-round/0000000001.json')).toBe(true);
+    // A store that does not say its number is no store to delete from.
+    const deaf: FileStore = { ...store, list: () => Promise.reject(new Error('no answer')) };
+    await nextDay(store);
+    await expect(round(deaf)).rejects.toThrow('no answer');
+  });
+
+  it('goes on after an Executive’s word for the files they were shown, and stops again at more', async () => {
+    const store = await storeWith();
+    for (let n = 0; n < 9; n += 1) await lay(store, orphan());
+    expect(await round(store)).toMatchObject({ stopped: 'too_many' });
+    const standing = await stop(store);
+    expect(standing).toMatchObject({ files: 9 });
+    const release = (who: Principal, input: Record<string, unknown> = {}) =>
+      executeCommand(who, { entityIds: [1] }, releaseStoredRound, {
+        stopId: standing?.id,
+        files: 9,
+        reason: 'Looked through with the developer',
+        ...input,
+      });
+    const executive = await createTestPrincipal('executive', [1]);
+    await expect(release(await createTestPrincipal('general_manager', [1]))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(release(worker(1))).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(release(executive, { reason: ' ' })).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+    await expect(release(executive, { files: 8 })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'stored_files_count_changed' },
+    });
+    await release(executive);
+    await expect(release(executive)).rejects.toMatchObject({ code: 'conflict' });
+    const [said] = await asMigrator(
+      (m) => m<{ after: Record<string, unknown> }[]>`
+        select after_json as after from audit_logs
+         where command = 'files.round.release' and aggregate_id = ${standing?.id ?? ''}
+           and after_json is not null`,
+    );
+    expect(said?.after).toEqual({ files: 9, reason: 'Looked through with the developer' });
+    await nextDay(store);
+    expect(await round(store)).toMatchObject({ deletes: true, deleted: 9 });
+    // The word was for those: the next time there are as many, it stops once more.
+    for (let n = 0; n < 9; n += 1) await lay(store, orphan());
+    await nextDay(store);
+    expect(await round(store)).toMatchObject({ deleted: 0, stopped: 'too_many' });
+  });
+
+  it('takes a few and stops short of the rest, of a page that would bring it past the most', async () => {
+    const store = await storeWith(400);
+    await round(store);
+    await nextDay(store);
+    // Three in the first folder of the listing, and thirty in the last.
+    const first = [];
+    for (let n = 0; n < 3; n += 1) first.push(await lay(store, orphan('call_recording', 'mp3')));
+    for (let n = 0; n < 30; n += 1) await lay(store, `1/salary_sheet/${newId()}.xlsx`);
+    const step = await round(store, { pageSize: 100 });
+    expect(step).toMatchObject({ round: 'finished', deleted: 3, stopped: 'too_many' });
+    for (const key of first) expect(await store.get(key)).toBeUndefined();
+    expect(filesIn(store)).toBe(430);
+  });
+
+  it('is not halted by a long strange key where a run ends', async () => {
+    const store = await storeWith(100);
+    const long = `0-${'a'.repeat(900)}`;
+    store.objects.set(long, {
+      bytes: BYTES,
+      contentType: 'text/plain',
+      storedAt: new Date(Date.now() - 9 * DAY_MS),
+    } as never);
+    expect(await round(store, { pages: 1, pageSize: 1 })).toMatchObject({ round: 'under_way' });
+    expect(await round(store)).toMatchObject({ round: 'finished', listed: 100 });
+    expect(await store.get('1/none').catch(() => undefined)).toBeUndefined();
   });
 });
 
@@ -638,7 +870,7 @@ describe('under a legal hold', () => {
     await hold(null);
     await hold(1, false);
     expect(await round(store)).toMatchObject({ deleted: 0, held: 2 });
-    expect(store.objects.size).toBe(8);
+    expect(filesIn(store)).toBe(KNOWN + 2);
   });
 
   it('set while the round runs, what is not gone yet stays', async () => {
@@ -673,7 +905,7 @@ describe('under a legal hold', () => {
 
 describe('what the store will not delete', () => {
   it('is counted by company and kind, tried again, and costs the others nothing', async () => {
-    const store = await storeWith(12);
+    const store = await storeWith();
     const stuck = [];
     for (let n = 0; n < 5; n += 1) stuck.push(await lay(store, orphan('call_transcript', 'txt')));
     const other = await lay(store, `2/quote_pdf/${newId()}.pdf`);
