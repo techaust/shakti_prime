@@ -287,7 +287,7 @@ Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
 | 7 | A case for each of the four. |
 | 8 | The scan reads a company taken apart from the request. No command does so. |
 
-**How 1 behaves.** An ordinary press of a link never waits and loads nothing again, for a person of two companies and for one of one (`InViewOnly` is not even drawn for the latter); a journey looks at every frame of four presses and a Back. A tab that heard nothing, a line 2.5 seconds slow, a question that got no answer until the signal was back, and Back and Forward afterwards: the second company's lead never stood under the first one's name. The page that waits is a grey block, for as long as the tab takes to load.
+**How 1 behaves.** An ordinary press of a link never waits and loads nothing again, for a person of two companies and for one of one (`InViewOnly` is not even drawn for the latter); a journey looks at every frame of three presses and a Back. A tab that heard nothing, a line 2.5 seconds slow, a question that got no answer until the signal was back, and Back and Forward afterwards: the second company's lead never stood under the first one's name. The page that waits is a grey block, for as long as the tab takes to load.
 
 **Tests that fail without the mend.** 14 mends taken out one at a time, each noticed by a unit test: seven of 1, one of 2, one of 4, one of 5, one of 6, three of 7. For 1 also in the browser: on a build that shows every page, two of its three journeys fail (the old name stays over the other company's page). The first form of those journeys proved nothing, since the person they used sees no lead of the second company; they are an Executive's now and look for a lead that is there.
 
@@ -305,7 +305,7 @@ First load, gzip, kB; `main` is f89d5d880, built here the same way.
 | `/converting` | 201.1 | 201.3 | 201.7 | 201.2 | 202 |
 | `/converters` | 206.5 | | 204.3 | 203.8 | 210 |
 
-"After the merge" was weighed at #494, the other columns with #492. Of 153 pages 87 are at `main`'s weight or under it, 22 are 0.1 over and 44 more; the most are `/admin/users` 0.6 and `/voice` 0.5. No limit is raised. What comes later now, or once:
+"After the merge" was weighed at #494, the other columns with #492. Of 153 pages 88 are at `main`'s weight or under it, 22 are 0.1 over and 43 more; the most are `/admin/users` 0.6 and `/voice` 0.5. No limit is raised. What comes later now, or once:
 - the notice that there is no signal, which every guarded form carried: the guard tells the late part by an event;
 - the theme and the contrast saved on another device, which are followed right after the page and not with it (the first paint has this device's own);
 - the way back to sign-in, also for pages with a picture;
@@ -320,7 +320,7 @@ First load, gzip, kB; `main` is f89d5d880, built here the same way.
 - `openDocument` and the like take what the screen sends as a last argument; a caller that leaves it out works as before.
 
 #### For the lead
-- **A branch that draws its own header in a client screen** no longer compiles with `Page`: it takes `PageLayout` from `page-layout.tsx`, and its page stands `<DrawnFor>` round the screen. A page test draws through `screens/render-page`, which gives the frame.
+- **A branch that draws its own header in a client screen** no longer builds with `Page`, which now reads the session: it takes `PageLayout` from `page-layout.tsx`, and its page stands `<DrawnFor>` round the screen. A page test draws through `screens/render-page`, which gives the frame.
 - **`useHeld()`** has no screen yet. The first one to use it must send the companies with its press; `bare-keys.test.ts` says so in its list.
 - `planCall` (how a call would go out) writes a check of the number as the platform, for the company it names. It is a read to the person and sends no companies.
 
