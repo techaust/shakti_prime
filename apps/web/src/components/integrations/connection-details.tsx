@@ -134,7 +134,7 @@ export function ConnectionDetails({
         unread={initial.unread.includes('messaging')}
         companies={companies}
       />
-      <TallyHealth connectors={initial.connectors} companies={companies} />
+      <TallyHealth connectors={initial.connectors} companies={companies} at={initial.generatedAt} />
       <ScheduledUpkeep jobs={initial.jobs} />
       <AiSpend spend={initial.aiSpend} companies={companies} oneCompany={oneCompany} />
     </div>

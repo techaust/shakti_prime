@@ -19,6 +19,7 @@ const HEALTH_TONE = {
   ok: 'success',
   answers: 'neutral',
   closed: 'neutral',
+  setAside: 'warning',
   late: 'warning',
   silent: 'danger',
   never_seen: 'neutral',
@@ -28,7 +29,9 @@ const READING_TONE = {
   problem: 'danger',
   behind: 'danger',
   closed: 'warning',
+  setAside: 'warning',
   notKnown: 'neutral',
+  notComing: 'warning',
   coming: 'info',
   upToDate: 'success',
 } as const satisfies Record<ReturnType<typeof readingOf>, StatusTone>;
@@ -54,6 +57,7 @@ export async function TallyOverview({
 }) {
   const t = await getTranslations('tallyConnectors');
   const { computers, companies, coversGroup } = data;
+  const now = Date.parse(data.at);
   const live = computers.filter((c) => c.connector.revokedAt === null);
   const stopped = computers.filter((c) => c.connector.revokedAt !== null);
   const nameOf = (entityId: number) => names[entityId] ?? t('otherCompany');
@@ -107,7 +111,13 @@ export async function TallyOverview({
       ) : (
         <ul aria-label={t('listHeading')} className="grid gap-4 md:grid-cols-2">
           {live.map((c) => (
-            <Card key={c.connector.id} computer={c} companies={companies} change={coversGroup} />
+            <Card
+              key={c.connector.id}
+              computer={c}
+              companies={companies}
+              change={coversGroup}
+              now={now}
+            />
           ))}
         </ul>
       )}
@@ -154,7 +164,7 @@ export async function TallyOverview({
                       <DateTime value={r.lastBatchAt} />
                     ),
                 },
-                { id: 'state', header: t('state'), cell: (r) => <Reading row={r} /> },
+                { id: 'state', header: t('state'), cell: (r) => <Reading row={r} now={now} /> },
               ]}
             />
           )}
@@ -183,10 +193,13 @@ async function Card({
   computer: { connector, health },
   companies,
   change,
+  now,
 }: {
   computer: Computer;
   companies: readonly ConnectorHealth[];
   change: boolean;
+  /** When the computers were read. */
+  now: number;
 }) {
   const t = await getTranslations('tallyConnectors');
   const tally = await getTranslations('integrations.tally');
@@ -196,6 +209,7 @@ async function Card({
   const standing = computerStanding(
     health,
     companies.filter((r) => r.connectorId === connector.id),
+    now,
   );
   const fact = (id: string, label: string, value: ReactNode) => ({ id, label, value });
   return (
@@ -267,16 +281,19 @@ async function Card({
 }
 
 /** How one company's records are coming in: what is wrong first. */
-async function Reading({ row }: { row: ConnectorHealth }) {
+async function Reading({ row, now }: { row: ConnectorHealth; now: number }) {
   const t = await getTranslations('tallyConnectors.reading');
   const tally = await getTranslations('integrations.tally');
-  const reading = readingOf(row);
+  const reading = readingOf(row, now);
   return (
     <>
       <StatusBadge tone={READING_TONE[reading]}>{t(reading, { count: row.lag ?? 0 })}</StatusBadge>
       {row.problem === null ? null : (
         <span className="text-text-muted block">{tally(`problem.${row.problem}`)}</span>
       )}
+      {reading === 'notComing' ? (
+        <span className="text-text-muted block">{t('toCome', { count: row.lag ?? 0 })}</span>
+      ) : null}
       {reading === 'closed' && row.unreachableSince !== null ? (
         <span className="text-text-muted block" data-dynamic>
           {t.rich('closedSince', momentValues(row.unreachableSince))}

@@ -6447,6 +6447,8 @@
       "setAside": "{count, plural, one {# record set aside} other {# records set aside}}",
       "noneSetAside": "None",
       "noProblem": "Reading normally",
+      "someSetAside": "Records set aside",
+      "noneComes": "Tally has changes, and no record came in for a day",
       "columns": {
         "connector": "Office computer",
         "company": "Company",
@@ -13021,6 +13023,7 @@
       "silent": "Silent",
       "never_seen": "Not heard yet",
       "closed": "Tally closed",
+      "setAside": "Records set aside",
       "answers": "Answers"
     },
     "reading": {
@@ -13030,7 +13033,10 @@
       "upToDate": "Up to date",
       "coming": "{count, plural, one {# change to come} other {# changes to come}}",
       "closed": "Tally is not open there",
-      "closedSince": "Since <time>{when}</time>"
+      "closedSince": "Since <time>{when}</time>",
+      "setAside": "Records set aside",
+      "notComing": "No record for a day",
+      "toCome": "{count, plural, one {# change to come} other {# changes to come}}"
     },
     "band": {
       "silent": "{name} has sent nothing since <time>{when}</time>",
@@ -15912,6 +15918,9 @@
       "print": "Print",
       "notEverywhere": "It does not work in every company",
       "limitSpent": "It has spent its limit for today",
+      "groupLimitSpent": "The limit for all companies together is spent for today",
+      "groupLimitSpentDetail": "It makes no more calls to the AI service until tomorrow. Whoever works in every company can raise that limit, after choosing All companies at the top.",
+      "someUnanswered": "The AI service does not always answer it",
       "limitSpentDetail": "It makes no more calls to the AI service until tomorrow. A higher limit lets it go on today.",
       "serviceDown": "The AI service does not answer it",
       "serviceDownDetail": "Its last 5 pieces of work here ended without the service. It tries again with its next one.",
@@ -16084,7 +16093,7 @@
         "computer_not_linked": "{computer} reads no company yet",
         "tally_closed_long": "Tally is closed on {computer}",
         "records_set_aside": "{count, plural, one {# record was set aside on {computer}} other {# records were set aside on {computer}}}",
-        "updates_stuck": "{count, plural, one {# update has waited over an hour} other {# updates have waited over an hour}}"
+        "updates_stuck": "Updates have waited over an hour"
       },
       "detail": {
         "number_quality_low": "Customers block or report its messages. Send fewer until it goes up, or WhatsApp may stop the number.",
@@ -16140,14 +16149,15 @@
         "no_settings": "The developer has not set it up yet.",
         "no_number": "No company has a WhatsApp number yet.",
         "no_form": "No form is connected yet.",
-        "no_computer": "No office computer is added yet.",
+        "no_computer": "{viewed, plural, one {No office computer reads this company yet.} other {No office computer reads these companies yet.}}",
         "store_unread": "A part of the check did not answer. Check again in a minute.",
         "never_heard": "{connection, select, calls {Calls made and calls received report here separately, and one of them never has.} other {Nothing has ever come in.}}",
         "not_handled_yet": "Something came in, and nothing has gone through yet.",
         "silent_too_long": "Nothing has come in for longer than is usual.",
         "talks_unheard": "People talked to it today, and nothing came in about it.",
         "computer_late": "An office computer is late with its sign.",
-        "tally_not_known": "An office computer has not said yet whether Tally is open.",
+        "tally_not_known": "An office computer has not said yet how Tally stands there.",
+        "no_records": "Tally has changes for {companies}, and no record came in for a day.",
         "no_round": "Nothing shows that updates are being sent.",
         "round_sent_nothing": "The last round could not send anything.",
         "no_result": "No task has finished yet.",
@@ -16157,7 +16167,7 @@
         "tasks_done": "Every task that was due has run.",
         "quiet_lately": "Nothing has come in for a day.",
         "stopped_by_person": "Stopped by a person.",
-        "tally_closed": "The office computer answers, and Tally is closed on it.",
+        "tally_closed": "The office computer answers, and Tally is closed there for {companies}.",
         "not_due_yet": "The first tasks are not due yet.",
         "not_read": "The check did not answer.",
         "no_proof": "Nothing shows whether it works."
@@ -16227,6 +16237,7 @@
     "off": {
       "stopped": "Stopped",
       "limit_spent": "Off for today, limit spent",
+      "group_limit_spent": "Off for today, group limit spent",
       "service_down": "AI service does not answer",
       "no_limit": "Off, no daily limit"
     },
@@ -16236,6 +16247,8 @@
       "by": "{person} stopped it on <time>{when}</time>.",
       "since": "It was stopped on <time>{when}</time>.",
       "limit_spent": "Limit spent for today at {names}.",
+      "group_limit_spent": "The limit for all companies together is spent for today.",
+      "unanswered": "The AI service did not answer {runs, number} of its last {of, plural, one {# piece of work} other {# pieces of work}}.",
       "service_down": "The AI service does not answer at {names}.",
       "no_limit": "No daily limit at {names}.",
       "otherCompany": "another company"

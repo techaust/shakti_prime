@@ -431,6 +431,24 @@ const LINES: Record<Connection, Lines> = {
         change: computer({ reachable: null }),
         at: minutesAgo(3),
       },
+      {
+        name: 'Tally is open there, and it has not said how far it is',
+        change: computer({ lag: null }),
+        at: minutesAgo(3),
+      },
+    ],
+    // D: signs every five minutes, 90,000 changes to come, and no record for a day.
+    no_records: [
+      {
+        name: 'changes to come and no record for a day',
+        change: computer({ lag: 90_000, lastBatchAt: minutesAgo(DAY) }),
+        at: minutesAgo(DAY),
+      },
+      {
+        name: 'changes to come and never a record',
+        change: computer({ lag: 90_000, lastBatchAt: null }),
+        at: null,
+      },
     ],
     // 2: a computer that answers while Tally is closed on it is not "Working".
     tally_closed: [
@@ -440,7 +458,19 @@ const LINES: Record<Connection, Lines> = {
         at: minutesAgo(10 * HOUR),
       },
     ],
-    computer_answers: [{ name: 'every computer answers', change: {}, at: minutesAgo(3) }],
+    computer_answers: [
+      { name: 'every computer answers', change: {}, at: minutesAgo(3) },
+      {
+        name: 'changes are on their way, the last an hour ago',
+        change: computer({ lag: 90_000 }),
+        at: minutesAgo(3),
+      },
+      {
+        name: 'nothing is to come, and the last record is a week old',
+        change: computer({ lastBatchAt: minutesAgo(7 * DAY) }),
+        at: minutesAgo(3),
+      },
+    ],
   },
   updates: {
     updates_held: [
@@ -459,15 +489,16 @@ const LINES: Record<Connection, Lines> = {
             byType: [
               {
                 type: 'crm.lead.created',
-                pending: 9,
-                due: 9,
+                // K: one is late, and the others of its kind came this minute.
+                pending: 26,
+                due: 26,
                 deadLettered: 0,
                 oldestPendingAt: minutesAgo(60),
               },
             ],
           },
         },
-        task: { problem: 'updates_stuck', count: 9, since: minutesAgo(60) },
+        task: { problem: 'updates_stuck', count: null, since: minutesAgo(60) },
       },
     ],
     store_unread: [

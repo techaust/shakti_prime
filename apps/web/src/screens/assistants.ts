@@ -82,13 +82,19 @@ export type AssistantStanding =
   | { state: 'not_connected' }
   /** It works in none of the companies viewed, for this reason first. */
   | { state: 'off'; why: Why }
-  /** It works in this many of several companies; `lost` when a stop, a limit or the service took one. */
+  /** It works in this many of several companies; `lost` when a stop, a limit or the service took from it. */
   | { state: 'some_companies'; companies: number; lost: boolean }
   /** The furthest any of its kinds of work may go, and how many of them stay below that. */
   | { state: 'works'; level: AgentAutonomy; below: number };
 
 /** The reasons it does no work, the one to say first when they differ from company to company. */
-const WHY: readonly Why[] = ['stopped', 'service_down', 'limit_spent', 'no_limit'];
+const WHY: readonly Why[] = [
+  'stopped',
+  'service_down',
+  'group_limit_spent',
+  'limit_spent',
+  'no_limit',
+];
 
 /**
  * How it stands where it is viewed. That it works is said only of the companies where the server
@@ -108,7 +114,9 @@ export function standingOf(setting: AgentSettingDto, connected: boolean): Assist
     return {
       state: 'some_companies',
       companies: works,
-      lost: here.some((c) => c.standing !== 'works' && c.standing !== 'no_limit'),
+      lost:
+        unansweredIn(setting) !== null ||
+        here.some((c) => c.standing !== 'works' && c.standing !== 'no_limit'),
     };
   }
   const levels = setting.actionTypes.map(levelOf);
@@ -146,6 +154,24 @@ export function notWorkingIn(setting: AgentSettingDto): NotWorking[] {
     return groups.filter((g) => g.stop?.at != null);
   }
   return groups.sort((a, b) => WHY.indexOf(a.why) - WHY.indexOf(b.why));
+}
+
+/** Companies where it works and the AI service lately left some of its work unanswered. */
+export interface Unanswered {
+  entityIds: number[];
+  runs: number;
+  of: number;
+}
+
+/**
+ * How often the AI service did not answer its latest runs, in the companies viewed where it still
+ * counts as working: null when it answered them all.
+ */
+export function unansweredIn(setting: AgentSettingDto): Unanswered | null {
+  const some = setting.companies.filter((c) => c.standing === 'works' && c.unanswered !== null);
+  if (some.length === 0) return null;
+  const sum = (key: 'runs' | 'of') => some.reduce((n, c) => n + (c.unanswered?.[key] ?? 0), 0);
+  return { entityIds: some.map((c) => c.entityId), runs: sum('runs'), of: sum('of') };
 }
 
 /** What people decided on an assistant's suggestions in the rule's window, all kinds together. */

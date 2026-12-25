@@ -22,6 +22,8 @@ export interface TallyComputers {
   companies: ConnectorHealth[];
   /** A computer serves every company, so it is changed only in a request for all (ADR 0016). */
   coversGroup: boolean;
+  /** When this was read. */
+  at: string;
 }
 
 export async function tallyComputers(): Promise<ActionResult<TallyComputers>> {
@@ -44,6 +46,7 @@ export async function tallyComputers(): Promise<ActionResult<TallyComputers>> {
           })),
           companies: await readTallyConnectorHealth(context, now),
           coversGroup: await requestCoversAllCompanies(context),
+          at: now.toISOString(),
         };
       },
       { name: 'tallyComputers' },

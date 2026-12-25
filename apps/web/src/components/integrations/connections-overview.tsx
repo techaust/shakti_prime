@@ -102,10 +102,19 @@ export async function ConnectionsOverview({
 }) {
   const t = await getTranslations('systems.connections');
   const format = await getFormatter();
+  const namesOf = (ids: readonly number[]) =>
+    format.list(
+      ids.map((id) => companies[id] ?? t('otherCompany')),
+      { type: 'conjunction' },
+    );
   const reasonOf = (r: ConnectionRow) =>
     isProblem(r.reason)
       ? t('reason.needs_person')
-      : t(`reason.${r.reason}`, { connection: r.connection });
+      : t(`reason.${r.reason}`, {
+          connection: r.connection,
+          viewed: Object.keys(companies).length,
+          companies: namesOf(r.companies),
+        });
   return (
     <>
       {verdict.tasks.length === 0 ? null : (
@@ -134,10 +143,7 @@ export async function ConnectionsOverview({
                       connection: t(`names.${task.connection}`),
                       system: task.connection,
                       count: task.companies.length,
-                      companies: format.list(
-                        task.companies.map((id) => companies[id] ?? t('otherCompany')),
-                        { type: 'conjunction' },
-                      ),
+                      companies: namesOf(task.companies),
                     })}
                     {onlyRead(task) ? <span className="block">{t('chooseAll')}</span> : null}
                   </>

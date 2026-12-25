@@ -12,6 +12,7 @@ import {
   recordPeriod,
   recordVerdict,
   standingOf,
+  unansweredIn,
 } from './assistants';
 
 type Kind = AgentSettingDto['actionTypes'][number];
@@ -38,7 +39,8 @@ const inCompany = (
   entityId: number,
   standing: Company['standing'] = 'works',
   stop: Company['stop'] = null,
-): Company => ({ entityId, standing, stop });
+  unanswered: Company['unanswered'] = null,
+): Company => ({ entityId, standing, stop, unanswered });
 
 const setting = (given: Partial<AgentSettingDto> = {}): AgentSettingDto =>
   ({
@@ -102,6 +104,7 @@ describe('what a row says an assistant may do', () => {
     works: { state: 'works', level: 'suggest', below: 0 },
     stopped: { state: 'off', why: 'stopped' },
     limit_spent: { state: 'off', why: 'limit_spent' },
+    group_limit_spent: { state: 'off', why: 'group_limit_spent' },
     service_down: { state: 'off', why: 'service_down' },
     no_limit: { state: 'off', why: 'no_limit' },
   };
@@ -119,6 +122,24 @@ describe('what a row says an assistant may do', () => {
       );
     },
   );
+
+  it('says how often the service did not answer where it still works, and nowhere else', () => {
+    const steady = setting({ companies: [inCompany(1), inCompany(2)] });
+    expect(unansweredIn(steady)).toBeNull();
+    const shaky = setting({
+      companies: [
+        inCompany(1, 'works', null, { runs: 4, of: 5 }),
+        inCompany(2),
+        inCompany(3, 'service_down', null, { runs: 5, of: 5 }),
+      ],
+    });
+    expect(unansweredIn(shaky)).toEqual({ entityIds: [1], runs: 4, of: 5 });
+    // It works in two of three, and not as it should: never the green of one that does.
+    const two = setting({
+      companies: [inCompany(1, 'works', null, { runs: 1, of: 5 }), inCompany(2, 'no_limit')],
+    });
+    expect(standingOf(two, true)).toEqual({ state: 'some_companies', companies: 1, lost: true });
+  });
 
   it('never counts a company where it does no work, and names it with why', () => {
     // The only company with a limit is stopped: it works in none, not in one.

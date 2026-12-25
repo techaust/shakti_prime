@@ -56,6 +56,7 @@ type StoredRow = AgentConfigRow & {
   demotionCause: string | null;
   stoppedAt: Date | null;
   stoppedBy: string | null;
+  limitRaisedAt: Date | null;
 };
 
 /** What an agent's runs in one company show: today's spend there, and how its latest ones ended. */
@@ -63,9 +64,9 @@ interface CompanyRuns {
   agent: string;
   entityId: number;
   spentPaise: number;
-  /** The latest runs' outcomes, newest first, with whether the newest is of today. */
+  /** The latest runs' outcomes, newest first, with when the newest was. */
   latest: string[];
-  latestToday: boolean;
+  latestAt: Date | null;
 }
 
 /**
@@ -76,7 +77,7 @@ async function companyRuns(ctx: Ctx, today: Date): Promise<CompanyRuns[]> {
   const rows = (await ctx.tx.execute(sql`
     select a.agent, e.entity_id, coalesce(d.paise, 0)::text as paise,
            coalesce(l.outcomes, '{}'::text[]) as outcomes,
-           coalesce(l.last_at >= ${today.toISOString()}::timestamptz, false) as latest_today
+           l.last_at
       from unnest(${`{${AGENT_ROLE_KEYS.join(',')}}`}::text[]) as a(agent)
       cross join unnest(${`{${ctx.entityIds.join(',')}}`}::smallint[]) as e(entity_id)
       left join lateral (
@@ -94,25 +95,53 @@ async function companyRuns(ctx: Ctx, today: Date): Promise<CompanyRuns[]> {
     entity_id: number;
     paise: string;
     outcomes: string[];
-    latest_today: boolean;
+    last_at: string | null;
   }[];
   return rows.map((r) => ({
     agent: r.agent,
     entityId: r.entity_id,
     spentPaise: Number(r.paise),
     latest: r.outcomes,
-    latestToday: r.latest_today,
+    latestAt: r.last_at === null ? null : new Date(r.last_at),
   }));
 }
 
-/** How one agent stands in one company, from its settings, its runs there and the group's spend. */
+/**
+ * The assistants whose limit for all companies together is spent today: their names alone, never an
+ * amount, since the spend is other companies' too (`app.agent_group_limits_spent()`).
+ */
+async function groupLimitsSpent(ctx: Ctx): Promise<ReadonlySet<string>> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.agent_group_limits_spent() as agents`,
+  )) as unknown as { agents: string[] }[];
+  return new Set(row?.agents ?? []);
+}
+
+/** What the standings are worked out from, beside the agent and the company. */
+interface Standings {
+  rows: readonly StoredRow[];
+  runs: readonly CompanyRuns[];
+  names: ReadonlyMap<string, string>;
+  groupSpent: ReadonlySet<string>;
+  /** Midnight of today in India. */
+  today: Date;
+}
+
+/** How one agent stands in one company, from its settings, its runs there and the group's limit. */
 function standingIn(
-  rows: readonly StoredRow[],
-  runs: readonly CompanyRuns[],
-  names: ReadonlyMap<string, string>,
+  { rows, runs, names, groupSpent, today }: Standings,
   agent: AgentRoleKey,
   entityId: number,
 ): AgentCompanyDto {
+  const here = runs.find((r) => r.agent === agent && r.entityId === entityId);
+  const latest = here?.latest ?? [];
+  const without = latest.filter((o) => o === 'unavailable').length;
+  const as = (standing: AgentCompanyDto['standing'], stop: AgentCompanyDto['stop'] = null) => ({
+    entityId,
+    standing,
+    stop,
+    unanswered: without === 0 ? null : { runs: without, of: latest.length },
+  });
   const off = rows
     .filter(
       (r) =>
@@ -129,35 +158,35 @@ function standingIn(
     )[0];
   const { enabled, caps } = resolveAgentConfig(rows, agent, NO_ACTION_TYPE, entityId);
   if (off !== undefined || !enabled) {
-    return {
-      entityId,
-      standing: 'stopped',
-      stop: {
-        everyAgent: off?.agent === null,
-        everyCompany: off?.entityId === null,
-        by: off?.stoppedBy == null ? null : (names.get(off.stoppedBy) ?? null),
-        at: off?.stoppedAt?.toISOString() ?? null,
-      },
-    };
+    return as('stopped', {
+      everyAgent: off?.agent === null,
+      everyCompany: off?.entityId === null,
+      by: off?.stoppedBy == null ? null : (names.get(off.stoppedBy) ?? null),
+      at: off?.stoppedAt?.toISOString() ?? null,
+    });
   }
   // As a run finds it: no limit, or a limit of nothing, means no call at all.
   if (caps.length === 0 || caps.some((c) => c.paise === 0)) {
-    return { entityId, standing: 'no_limit', stop: null };
+    return as('no_limit');
   }
-  const here = runs.find((r) => r.agent === agent && r.entityId === entityId);
-  const everywhere = runs
-    .filter((r) => r.agent === agent)
-    .reduce((sum, r) => sum + r.spentPaise, 0);
-  const spent = caps.some(
-    (c) => (c.entityId === null ? everywhere : (here?.spentPaise ?? 0)) >= c.paise,
-  );
-  // A call that would pass the limit is refused before it is spent, so the refusal counts as well.
-  if (spent || (here?.latestToday === true && here.latest[0] === 'cap_reached')) {
-    return { entityId, standing: 'limit_spent', stop: null };
+  if (groupSpent.has(agent)) return as('group_limit_spent');
+  if (caps.some((c) => c.entityId !== null && (here?.spentPaise ?? 0) >= c.paise)) {
+    return as('limit_spent');
   }
-  const down =
-    here?.latest.length === SERVICE_DOWN_RUNS && here.latest.every((o) => o === 'unavailable');
-  return { entityId, standing: down ? 'service_down' : 'works', stop: null };
+  // A call that would pass the limit is refused before it is spent, so the refusal counts as well,
+  // while the limits it met are the ones that hold now: one raised since may let the next call go.
+  const raised = rows
+    .filter(
+      (r) =>
+        r.agent === agent &&
+        r.actionType === null &&
+        (r.entityId === null || r.entityId === entityId),
+    )
+    .reduce((last, r) => Math.max(last, r.limitRaisedAt?.getTime() ?? 0), today.getTime());
+  if (latest[0] === 'cap_reached' && (here?.latestAt?.getTime() ?? 0) >= raised) {
+    return as('limit_spent');
+  }
+  return as(without === SERVICE_DOWN_RUNS ? 'service_down' : 'works');
 }
 
 /** An action type no setting names: resolving at it applies only the agent's own rows. */
@@ -193,6 +222,7 @@ export async function loadAgentSettings(
       demotionCause: c.demotionCause,
       stoppedAt: c.stoppedAt,
       stoppedBy: c.stoppedBy,
+      limitRaisedAt: c.limitRaisedAt,
     })
     .from(c);
   const rows = every.filter((r) => r.entityId === null || r.entityId === level);
@@ -253,7 +283,9 @@ export async function loadAgentSettings(
   const voiceStopped = await readVoiceStopped(ctx);
 
   const companies = [...ctx.entityIds].sort((x, y) => x - y);
-  const runs = await companyRuns(ctx, istMidnight(options.now ?? new Date()));
+  const today = istMidnight(options.now ?? new Date());
+  const runs = await companyRuns(ctx, today);
+  const groupSpent = await groupLimitsSpent(ctx);
   const stoppers = [...new Set(every.flatMap((r) => (r.stoppedBy === null ? [] : [r.stoppedBy])))];
   const p = schema.principals;
   const names = new Map(
@@ -306,7 +338,9 @@ export async function loadAgentSettings(
         ...applied(agent, null),
         dailySpendCapPaise: own?.dailySpendCapPaise ?? null,
         groupCapPaise: group?.dailySpendCapPaise ?? null,
-        companies: companies.map((id) => standingIn(every, runs, names, agent, id)),
+        companies: companies.map((id) =>
+          standingIn({ rows: every, runs, names, groupSpent, today }, agent, id),
+        ),
         spentTodayPaise: Number(spent?.paise ?? 0),
         runsToday: spent?.runs ?? 0,
         actionTypes: actionTypesOf(agent).map((t) => {

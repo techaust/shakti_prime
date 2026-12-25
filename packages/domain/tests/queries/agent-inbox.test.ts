@@ -9,7 +9,7 @@ import {
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { agentPrincipal } from '../../src/ai/runtime';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -315,20 +315,27 @@ describe('loadAgentSettings', () => {
       asMigrator(async (m) => {
         await m`delete from agent_configs where agent = 'agent:sizing' or agent is null`;
       });
-    beforeAll(forget);
+    // Runs are never deleted: whatever this database holds of today, each company's newest ones
+    // went well, and the limits below that nothing should reach are far above what was spent.
+    beforeEach(async () => {
+      await forget();
+      for (const entityId of [1, 2, 3, 4]) {
+        for (let i = 0; i < 5; i += 1) await ran(entityId, 'nothing_to_do');
+      }
+    });
     afterEach(forget);
 
     it('works only where a limit above nothing applies', async () => {
-      await own(1, 9000);
+      await own(1, 9_000_000);
       await own(2, 0);
       expect(await standings()).toEqual([
-        { entityId: 1, standing: 'works', stop: null },
-        { entityId: 2, standing: 'no_limit', stop: null },
-        { entityId: 3, standing: 'no_limit', stop: null },
-        { entityId: 4, standing: 'no_limit', stop: null },
+        { entityId: 1, standing: 'works', stop: null, unanswered: null },
+        { entityId: 2, standing: 'no_limit', stop: null, unanswered: null },
+        { entityId: 3, standing: 'no_limit', stop: null, unanswered: null },
+        { entityId: 4, standing: 'no_limit', stop: null, unanswered: null },
       ]);
       // The limit of the group is one for each of them; a limit of nothing there stops them all.
-      await own(null, 50_000);
+      await own(null, 90_000_000);
       expect((await standings()).map((c) => c.standing)).toEqual([
         'works',
         'no_limit',
@@ -340,7 +347,7 @@ describe('loadAgentSettings', () => {
     it('says who stopped it and when, by which switch, and forgets it once it works again', async () => {
       const stopper = await createTestPrincipal('executive', [1]);
       const group = await createTestPrincipal('executive');
-      await own(null, 50_000);
+      await own(null, 90_000_000);
       const press = (who: Principal, agent: string | null, entityId: number | null, on: boolean) =>
         run(who, setKillSwitch, { agent, entityId, enabled: on });
       await press(stopper, null, 1, false);
@@ -362,11 +369,11 @@ describe('loadAgentSettings', () => {
         agent: 'agent:sizing',
         actionType: null,
         entityId: 1,
-        dailySpendCapPaise: 7000,
+        dailySpendCapPaise: 8_000_000,
       });
       expect((await at(1))?.stop).toEqual(stop);
       await press(stopper, null, 1, true);
-      expect(await at(1)).toEqual({ entityId: 1, standing: 'works', stop: null });
+      expect(await at(1)).toEqual({ entityId: 1, standing: 'works', stop: null, unanswered: null });
       // The group's switch for this one stops it in each, and is named before a company's.
       await press(group, 'agent:sizing', null, false);
       await press(stopper, null, 1, false);
@@ -374,9 +381,21 @@ describe('loadAgentSettings', () => {
       expect((await standings()).every((c) => c.standing === 'stopped')).toBe(true);
     });
 
+    /** What was spent today, in one company or in all. */
+    const today = async (entityId: number | null) => {
+      const [row] = await asMigrator(
+        (m) => m<{ paise: string }[]>`
+          select coalesce(sum(cost_paise), 0)::text as paise from agent_runs
+           where agent = 'agent:sizing' and (${entityId}::int is null or entity_id = ${entityId})
+             and created_at >= date_trunc('day', now() at time zone 'Asia/Kolkata')
+                               at time zone 'Asia/Kolkata'`,
+      );
+      return Number(row?.paise ?? 0);
+    };
+
     it('has stopped for the day once the limit is spent, or a run was refused for it', async () => {
-      await own(1, 5000);
-      await own(2, 5000);
+      await own(1, (await today(1)) + 5000);
+      await own(2, (await today(2)) + 5000);
       await ran(1, 'nothing_to_do', 4999);
       expect((await at(1))?.standing).toBe('works');
       await ran(1, 'nothing_to_do', 1);
@@ -384,20 +403,83 @@ describe('loadAgentSettings', () => {
       // Refused before it would pass the limit, with less than the limit spent.
       await ran(2, 'cap_reached');
       expect((await at(2))?.standing).toBe('limit_spent');
-      // Yesterday's refusal says nothing of today.
-      await own(3, 5000);
-      await ran(3, 'cap_reached', 0, 2 * 24 * 60);
-      expect((await at(3))?.standing).toBe('works');
     });
 
-    it('is down when its latest five runs in a company all found no service', async () => {
-      await own(4, 90_000);
-      for (let i = 5; i > 1; i -= 1) await ran(4, 'unavailable', 0, i);
-      expect((await at(4))?.standing).toBe('works');
-      await ran(4, 'unavailable', 0, 1);
-      expect((await at(4))?.standing).toBe('service_down');
+    it('says nothing of today by yesterday’s refusal', async () => {
+      // Its own newest run may be of today on a database used before, so the read looks from the
+      // day after tomorrow, when every run is an older day's.
+      await own(3, 5000);
+      await ran(3, 'cap_reached');
+      const later = new Date(Date.now() + 2 * 86_400_000);
+      const settings = await asPrincipal(everywhere, (ctx) =>
+        loadAgentSettings(ctx, { now: later }),
+      );
+      const companies = settings.agents.find((a) => a.agent === 'agent:sizing')?.companies;
+      expect(companies?.find((c) => c.entityId === 3)?.standing).toBe('works');
+    });
+
+    it('works again once the limit it was refused for is raised, and not by another change', async () => {
+      const group = await createTestPrincipal('executive');
+      const set = (change: object) =>
+        run(group, setAgentConfig, {
+          agent: 'agent:sizing',
+          actionType: null,
+          entityId: 1,
+          ...change,
+        });
+      const cap = (await today(1)) + 5000;
+      await set({ dailySpendCapPaise: cap });
+      await ran(1, 'cap_reached');
+      expect((await at(1))?.standing).toBe('limit_spent');
+      // How far it may go, or a lower limit, does not let the next call through.
+      await set({ autonomy: 'suggest' });
+      expect((await at(1))?.standing).toBe('limit_spent');
+      await set({ dailySpendCapPaise: cap - 1000 });
+      expect((await at(1))?.standing).toBe('limit_spent');
+      await set({ dailySpendCapPaise: cap + 5000 });
+      expect((await at(1))?.standing).toBe('works');
+      // Refused again under the new limit: off again.
+      await ran(1, 'cap_reached');
+      expect((await at(1))?.standing).toBe('limit_spent');
+    });
+
+    it('says the same of the group’s limit to whoever looks, and nobody another’s amount', async () => {
+      await ran(1, 'nothing_to_do', 40);
+      await ran(3, 'nothing_to_do', 14);
+      const spent = await today(null);
+      const elsewhere = spent - (await today(4));
+      expect(elsewhere).toBeGreaterThan(0);
+      const one = principalFor('executive', [4]);
+      await own(null, spent + 1);
+      expect((await standings()).map((c) => c.standing)).not.toContain('group_limit_spent');
+      expect((await at(4, one))?.standing).not.toBe('group_limit_spent');
+      // The companies' spend together reaches it, most of it in companies the viewer has not.
+      await own(null, spent);
+      expect((await standings()).map((c) => c.standing)).toEqual(
+        [1, 2, 3, 4].map(() => 'group_limit_spent'),
+      );
+      expect((await at(4, one))?.standing).toBe('group_limit_spent');
+      const read = await asPrincipal(one, (ctx) => loadAgentSettings(ctx));
+      const sizing = read.agents.find((a) => a.agent === 'agent:sizing');
+      expect(sizing?.spentTodayPaise).toBe(await today(4));
+      expect(sizing?.companies).toHaveLength(1);
+      // A company's own limit, raised or not, does not lift the group's.
+      await own(4, 9_000_000);
+      expect((await at(4, one))?.standing).toBe('group_limit_spent');
+    });
+
+    it('is down when its latest five runs in a company all found no service, and counts fewer', async () => {
+      await own(4, (await today(4)) + 90_000);
+      expect(await at(4)).toMatchObject({ standing: 'works', unanswered: null });
+      for (let i = 0; i < 4; i += 1) await ran(4, 'unavailable');
+      expect(await at(4)).toMatchObject({ standing: 'works', unanswered: { runs: 4, of: 5 } });
+      await ran(4, 'unavailable');
+      expect(await at(4)).toMatchObject({
+        standing: 'service_down',
+        unanswered: { runs: 5, of: 5 },
+      });
       await ran(4, 'nothing_to_do');
-      expect((await at(4))?.standing).toBe('works');
+      expect(await at(4)).toMatchObject({ standing: 'works', unanswered: { runs: 4, of: 5 } });
     });
 
     it('tells who views one company of that company only', async () => {

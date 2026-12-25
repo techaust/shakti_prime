@@ -288,7 +288,7 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.webhook_form_lock(text, text[]) from public, readonly_reporter;
+revoke execute on function app.webhook_form_lock(text, text[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
 
 --    The guard of 0161 kept, with one way more: a message not handled yet may lose the company it

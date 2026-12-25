@@ -88,7 +88,8 @@ vi.mock('../src/auth/current-principal', () => ({
 const { TEST_ORIGIN, TEST_WEBHOOK_ENV } = await import('../src/webhooks/signed-deliveries');
 const { POST: LEADGEN } = await import('../src/app/api/v1/webhooks/meta/leadgen/route');
 const { POST: GOOGLE } = await import('../src/app/api/v1/webhooks/google/leadform/route');
-const { setIngestSource: connectForm } = await import('../src/actions/lead-sources');
+const { setIngestSource: connectForm, archiveIngestSource: disconnectForm } =
+  await import('../src/actions/lead-sources');
 const { readWaiting } = await import('../src/webhooks/read-waiting');
 const { ingestHealthRoute, ingestLeadRoute, INGEST_PER_MINUTE } =
   await import('../src/ingest/routes');
@@ -417,6 +418,49 @@ describe('Lead Ads', () => {
     );
     expect(second).toMatchObject({ ok: true, data: { waiting: { cameIn: 1, setAside: 0 } } });
     expect(await leadsOf(phone)).toHaveLength(1);
+  });
+
+  it('brings the leads one company left behind to the next one that connects the form', async () => {
+    // Two leads came while company 1 had the form with nothing matched; it let the form go, and
+    // another company connects it, matched.
+    const formId = Number(metaId().slice(-11));
+    const phones = [`+91${testPhone()}`, `+91${testPhone()}`];
+    const leads = [`h-${newId()}`, `h-${newId()}`];
+    const input = {
+      entityId: 1,
+      provider: 'google_leadform',
+      externalId: String(formId),
+      name: 'Form that moves',
+      pipelineId: PUMPS.id,
+      fieldMap: {},
+      consent: null,
+    };
+    request.principal = await createTestPrincipal('executive', [1]);
+    const first = await connectForm(input, newId());
+    if (!first.ok) throw new Error('not saved');
+    for (const [i, leadId] of leads.entries()) {
+      await GOOGLE(googleRequest(formId, leadId, false, phones[i] ?? ''));
+      expect(await settledRow(leadId)).toMatchObject({ error_code: 'form_map_incomplete' });
+    }
+    expect(
+      await disconnectForm({ entityId: 1, sourceId: first.data.source.id }, newId()),
+    ).toMatchObject({ ok: true });
+    for (const leadId of leads) {
+      expect(await settledRow(leadId)).toMatchObject({ failed: true, error_code: 'form_unmapped' });
+    }
+    request.principal = exec;
+    const next = await connectForm(
+      { ...input, entityId: ENTITY, fieldMap: { FULL_NAME: 'fullName', PHONE_NUMBER: 'phone' } },
+      newId(),
+    );
+    expect(next).toMatchObject({
+      ok: true,
+      data: { waiting: { cameIn: 2, setAside: 0, waiting: 0 } },
+    });
+    for (const phone of phones) {
+      const made = await leadsOf(phone);
+      expect(made.map((l) => l.entity_id)).toEqual([ENTITY]);
+    }
   });
 });
 

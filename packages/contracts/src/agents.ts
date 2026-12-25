@@ -603,6 +603,8 @@ export const AgentActionTypeSettingDto = z
  * - `works`: its switches are on, it has a daily limit left, and its service answers;
  * - `stopped`: a person switched it off, there or for the group, it alone or with every agent;
  * - `limit_spent`: it reached a daily limit today and makes no more calls until tomorrow;
+ * - `group_limit_spent`: the same, over the limit for all companies together, which one company's own
+ *   limit does not lift. Whose spend it was, and how much, is never said;
  * - `service_down`: the AI service did not answer its latest runs there;
  * - `no_limit`: no daily limit applies, or one of nothing, so it makes no call at all.
  */
@@ -610,6 +612,7 @@ export const AGENT_COMPANY_STANDINGS = [
   'works',
   'stopped',
   'limit_spent',
+  'group_limit_spent',
   'service_down',
   'no_limit',
 ] as const;
@@ -629,6 +632,11 @@ export const AgentCompanyDto = z
         by: z.string().nullable(),
         at: z.iso.datetime().nullable(),
       })
+      .strict()
+      .nullable(),
+    /** How many of its latest runs there ended without the AI service; null when none did. */
+    unanswered: z
+      .object({ runs: z.number().int().min(1), of: z.number().int().min(1) })
       .strict()
       .nullable(),
   })

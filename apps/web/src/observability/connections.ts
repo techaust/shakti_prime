@@ -7,6 +7,7 @@ import type {
 import { PHASE2_ALERT_THRESHOLDS } from '../workers/phase2-alerts';
 import { PHASE5_ALERT_THRESHOLDS } from '../workers/phase5-alerts';
 import { LIMITS } from '../screens/connection-limits';
+import { noRecordComes } from '../screens/tally-standing';
 
 // "Is everything working?" (docs/runs/phase7/vs-settings-systems.md point 1 and its fix round): the
 // one answer, the list of what to do and how each connection stands, worked out from Integration
@@ -108,6 +109,7 @@ export type Standing =
   | 'talks_unheard'
   | 'computer_late'
   | 'tally_not_known'
+  | 'no_records'
   | 'no_round'
   | 'round_sent_nothing'
   | 'no_result'
@@ -152,6 +154,8 @@ export interface ConnectionRow {
   reason: ConnectionProblem | Standing;
   /** When: the last thing that went through, or since when it is as it is; null when not known. */
   at: string | null;
+  /** The companies it holds for, where it is not so for each of them. */
+  companies: number[];
   /** The last 24 hours as counted; null where nothing is counted, or it could not be read. */
   last24h: { received: number; failed: number; refused: number | null } | null;
 }
@@ -195,7 +199,7 @@ interface NeedsPerson {
 interface Shows {
   answer: Exclude<ConnectionState, 'needs_person'>;
   id: Standing;
-  shows: (world: World) => { at: string | null } | undefined;
+  shows: (world: World) => { at: string | null; companies?: number[] } | undefined;
 }
 export type Rule = NeedsPerson | Shows;
 
@@ -551,8 +555,20 @@ const TALLY: Rule[] = [
     answer: 'cannot_tell',
     id: 'tally_not_known',
     shows: ({ health }) => {
-      const unsaid = health.connectors.filter((c) => c.reachable === null);
+      const unsaid = health.connectors.filter(
+        (c) => c.reachable === null || (c.reachable && c.lag === null),
+      );
       return when(unsaid.length > 0, latest(unsaid.map((c) => c.lastHeartbeatAt)));
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'no_records',
+    shows: ({ health, now }) => {
+      const waits = health.connectors.filter((c) => c.reachable === true && noRecordComes(c, now));
+      return waits.length === 0
+        ? undefined
+        : { at: earliest(waits.map((c) => c.lastBatchAt)), companies: companiesOf(waits) };
     },
   },
   {
@@ -560,7 +576,12 @@ const TALLY: Rule[] = [
     id: 'tally_closed',
     shows: ({ health }) => {
       const closed = health.connectors.filter((c) => c.reachable === false);
-      return when(closed.length > 0, earliest(closed.map((c) => c.unreachableSince)));
+      return closed.length === 0
+        ? undefined
+        : {
+            at: earliest(closed.map((c) => c.unreachableSince)),
+            companies: companiesOf(closed),
+          };
     },
   },
   {
@@ -604,8 +625,8 @@ const UPDATES: Rule[] = [
       return stuck.length === 0
         ? []
         : [
+            // How many of them are late is not in the read, only how many wait, so no number.
             task('updates', 'updates_stuck', {
-              count: stuck.reduce((n, t) => n + t.pending, 0),
               since: earliest(stuck.map((t) => t.oldestPendingAt)),
             }),
           ];
@@ -794,19 +815,20 @@ function judge(
   const tasks = [...needed, ...asked('was_lost')];
   const [first] = needed;
   if (first !== undefined) {
-    const { problem: reason, since: at } = first;
-    return { row: { connection, state: 'needs_person', reason, at, last24h }, tasks };
+    const { problem: reason, since: at, companies } = first;
+    return { row: { connection, state: 'needs_person', reason, at, companies, last24h }, tasks };
   }
   for (const rule of rules) {
     if ('tasks' in rule) continue;
     const shown = rule.shows(world);
     if (shown !== undefined) {
-      const row = { connection, state: rule.answer, reason: rule.id, at: shown.at, last24h };
+      const { at, companies = [] } = shown;
+      const row = { connection, state: rule.answer, reason: rule.id, at, companies, last24h };
       return { row, tasks };
     }
   }
   return {
-    row: { connection, state: 'cannot_tell', reason: NO_PROOF, at: null, last24h },
+    row: { connection, state: 'cannot_tell', reason: NO_PROOF, at: null, companies: [], last24h },
     tasks,
   };
 }
@@ -824,6 +846,7 @@ export function connectionsVerdict(health: Health | null): ConnectionsVerdict {
             state: 'cannot_tell',
             reason: NOT_READ,
             at: null,
+            companies: [],
             last24h: null,
           } satisfies ConnectionRow,
           tasks: [],

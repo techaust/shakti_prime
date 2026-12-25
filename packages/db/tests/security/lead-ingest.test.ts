@@ -594,3 +594,202 @@ describe('the messages that wait for a form (crm.sources.write:all)', () => {
     expect(since.again).not.toContain(id);
   });
 });
+
+describe('the messages of a form that changes hands (crm.sources.write:all)', () => {
+  const formId = () =>
+    `6${Date.now().toString().slice(-8)}${String(Math.floor(Math.random() * 1e6))}`;
+
+  async function waiting(form: string, entityId: number | null = null, others: string[] = []) {
+    const id = newId();
+    await asMigrator(async (m) => {
+      const payload = {
+        entry: [form, ...others].map((f) => ({ changes: [{ value: { form_id: f } }] })),
+      };
+      await m`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
+                                         entity_id)
+              values (${id}, 'meta_leadgen', ${id}, ${m.json(payload)},
+                      ${createHash('sha256').update(id).digest('hex')}, ${entityId})`;
+    });
+    return id;
+  }
+  const standing = async (id: string) => {
+    const [r] = await asMigrator(
+      (m) => m<{ entity_id: number | null; error_code: string | null; failed: boolean }[]>`
+        select entity_id, error_code, failed_at is not null as failed
+          from webhook_inbox where id = ${id}`,
+    );
+    return r;
+  };
+  const NOBODYS = { entity_id: null, error_code: 'form_unmapped', failed: true };
+  const TO_READ = { entity_id: null, error_code: null, failed: false };
+
+  const claim = async (id: string) => {
+    const [r] = await rows<{ lease: string }>(
+      workers([]),
+      sql`select lease from app.webhook_claim(${id}::uuid, 60)`,
+    );
+    return r?.lease ?? '';
+  };
+  const mark = (id: string, lease: string, code: string, entityId: number | null) =>
+    sql`select app.webhook_mark(${id}::uuid, ${lease}, 'failed', ${code}, ${entityId}::smallint)`;
+  /** A message read and set aside, as the worker leaves it. */
+  async function setAside(form: string, code: string, entityId: number | null, others?: string[]) {
+    const id = await waiting(form, null, others);
+    await rows(workers([]), mark(id, await claim(id), code, entityId));
+    return id;
+  }
+  const connectAs = (by: Principal, entityId: number, form: string, id: string) =>
+    sql`insert into ingest_sources (id, entity_id, provider, external_id, name, pipeline_id, created_by)
+        values (${id}, ${entityId}, 'meta_leadgen', ${form}, 'Changing form', ${PUMPS.id}, ${by.id})`;
+  const connect = async (by: Principal, entityId: number, form: string) => {
+    const id = newId();
+    await rows(by, connectAs(by, entityId, form, id));
+    return id;
+  };
+  const archive = (id: string) =>
+    sql`update ingest_sources set archived_at = now(), updated_by = ${exec1.id} where id = ${id}`;
+  const letGo = (id: string) => sql`select app.ingest_source_let_go(${id}::uuid) as n`;
+  const release = (id: string) =>
+    sql`select inbox_id from app.ingest_source_release(${id}::uuid, '{form_unmapped}'::text[])`;
+
+  /** Holds a transaction of one principal open after its work, until `commit()`. */
+  async function held(who: Principal, work: (run: (q: SQL) => Promise<unknown>) => Promise<void>) {
+    let commit = () => {};
+    const gate = new Promise<void>((resolve) => (commit = resolve));
+    let ready = () => {};
+    const worked = new Promise<void>((resolve) => (ready = resolve));
+    const done = asPrincipal(who, async ({ tx }) => {
+      await work((q) => tx.execute(q));
+      ready();
+      await gate;
+    });
+    await Promise.race([worked, done]);
+    return { commit: () => (commit(), done) };
+  }
+  /** Whether a promise is still waiting a moment later: for the lock the other one holds. */
+  const waits = async (p: Promise<unknown>) =>
+    (await Promise.race([
+      p.then(() => 'done'),
+      new Promise((resolve) => setTimeout(() => resolve('waits'), 400)),
+    ])) === 'waits';
+
+  it('go back to nobody when it is disconnected, and to whoever connects it next', async () => {
+    const form = formId();
+    const first = await connect(exec1, 1, form);
+    // Two leads came while nothing was matched: the reviewer's case.
+    const [one, two] = [
+      await setAside(form, 'form_map_incomplete', 1),
+      await setAside(form, 'page_token_refused', 1),
+    ];
+    // Put back a moment ago and not read yet: filed under the company all the same.
+    const again = await waiting(form, 1);
+    expect(await standing(one)).toMatchObject({ entity_id: 1, error_code: 'form_map_incomplete' });
+    await rows(exec1, archive(first));
+    expect(await rows(exec1, letGo(first))).toEqual([{ n: 3 }]);
+    for (const id of [one, two]) expect(await standing(id)).toEqual(NOBODYS);
+    expect(await standing(again)).toEqual(TO_READ);
+    // The company that let it go puts none back; the one that has it now takes both.
+    expect(await rows(exec1, release(first))).toEqual([]);
+    const second = await connect(exec2, 2, form);
+    const taken = await rows<{ inbox_id: string }>(exec2, release(second));
+    expect(taken.map((r) => r.inbox_id).sort()).toEqual([one, two].sort());
+    expect(await standing(one)).toEqual(TO_READ);
+  });
+
+  it('are let go only by the form’s own company, once it is disconnected, and only its own', async () => {
+    const form = formId();
+    const mine = await connect(exec1, 1, form);
+    const kept = formId();
+    await connect(exec1, 1, kept);
+    const own = await setAside(form, 'form_map_incomplete', 1);
+    // Read already for another company, though it names this form.
+    const theirs = await setAside(form, 'form_unmapped', null, [formId()]);
+    await asMigrator((m) => m`update webhook_inbox set entity_id = 2 where id = ${theirs}`);
+    // It also names a form the company keeps, so it stays its own.
+    const both = await setAside(form, 'form_map_incomplete', 1, [kept]);
+    // While it is connected nothing is let go, by anybody.
+    expect(await rows(exec1, letGo(mine))).toEqual([{ n: 0 }]);
+    await rows(exec1, archive(mine));
+    for (const who of [fx.principals.gm, fx.principals.a, workers([1])]) {
+      expect(await failure(rows(who, letGo(mine)))).toMatch(/crm\.sources\.write/);
+    }
+    expect(await failure(withoutContext(letGo(mine)))).toMatch(/crm\.sources\.write|denied/);
+    expect(await rows(exec2, letGo(mine))).toEqual([{ n: 0 }]);
+    expect(await standing(own)).toMatchObject({ entity_id: 1, error_code: 'form_map_incomplete' });
+    expect(await rows(exec1, letGo(mine))).toEqual([{ n: 1 }]);
+    expect(await standing(own)).toEqual(NOBODYS);
+    expect(await standing(theirs)).toMatchObject({ entity_id: 2 });
+    expect(await standing(both)).toMatchObject({ entity_id: 1, error_code: 'form_map_incomplete' });
+    // Nothing else takes a message's company from it, not even its owner by hand.
+    expect(
+      await failure(
+        asMigrator((m) => m`update webhook_inbox set entity_id = null where id = ${both}`),
+      ),
+    ).toMatch(/keeps the company/);
+    const [grant] = await withoutContext<Record<string, boolean>>(sql`
+      select has_function_privilege('public', 'app.ingest_source_let_go(uuid)', 'execute') as pub,
+             has_function_privilege('app_reader', 'app.ingest_source_let_go(uuid)', 'execute') as reader,
+             has_function_privilege('readonly_reporter', 'app.ingest_source_let_go(uuid)', 'execute') as reporter,
+             has_function_privilege('app_user', 'app.webhook_form_lock(text,text[])', 'execute') as lock`);
+    expect(grant).toEqual({ pub: false, reader: false, reporter: false, lock: false });
+  });
+
+  it('read as nobody’s while the form is being connected, are read again and not set aside', async () => {
+    const form = formId();
+    const id = await waiting(form);
+    const lease = await claim(id);
+    const source = newId();
+    // The reader found no form; the form is connected, and not committed yet.
+    const connecting = await held(exec1, async (run) => {
+      await run(connectAs(exec1, 1, form, source));
+      await run(release(source));
+    });
+    const marking = rows(workers([]), mark(id, lease, 'form_unmapped', null));
+    expect(await waits(marking)).toBe(true);
+    await connecting.commit();
+    await marking;
+    expect(await standing(id)).toEqual(TO_READ);
+    // It may be read at once, by the worker or the sweep.
+    expect(await claim(id)).not.toBe('');
+  });
+
+  it('set aside just before the form is connected, are found by the one that connects it', async () => {
+    const form = formId();
+    const id = await waiting(form);
+    const lease = await claim(id);
+    const marking = await held(workers([]), async (run) => {
+      await run(mark(id, lease, 'form_unmapped', null));
+    });
+    const source = newId();
+    const connecting = asPrincipal(exec1, async ({ tx }) => {
+      await tx.execute(connectAs(exec1, 1, form, source));
+      return (await tx.execute(release(source))) as unknown as { inbox_id: string }[];
+    });
+    expect(await waits(connecting)).toBe(true);
+    await marking.commit();
+    expect((await connecting).map((r) => r.inbox_id)).toEqual([id]);
+    expect(await standing(id)).toEqual(TO_READ);
+  });
+
+  it('read for a company that lets the form go meanwhile, are nobody’s, or the next one’s', async () => {
+    const form = formId();
+    const first = await connect(exec1, 1, form);
+    const [id, later] = [await waiting(form), await waiting(form)];
+    const [lease, second] = [await claim(id), await claim(later)];
+    const disconnecting = await held(exec1, async (run) => {
+      await run(archive(first));
+      await run(letGo(first));
+    });
+    // Its handler read it for company 1, before the form was let go.
+    const marking = rows(workers([]), mark(id, lease, 'form_map_incomplete', 1));
+    expect(await waits(marking)).toBe(true);
+    await disconnecting.commit();
+    await marking;
+    expect(await standing(id)).toEqual(NOBODYS);
+    // Another company has it by the time the second one is marked: it is read again, for that one.
+    const next = await connect(exec2, 2, form);
+    expect((await rows<{ inbox_id: string }>(exec2, release(next))).length).toBe(1);
+    await rows(workers([]), mark(later, second, 'form_map_incomplete', 1));
+    expect(await standing(later)).toEqual(TO_READ);
+  });
+});

@@ -4,7 +4,7 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { agentNameKey } from '../../screens/contract-values';
-import { notWorkingIn, standingOf } from '../../screens/assistants';
+import { notWorkingIn, standingOf, unansweredIn } from '../../screens/assistants';
 import { StartAssistant } from './assistant-asks';
 import { NotWorkingIn } from './assistant-standing';
 
@@ -98,7 +98,25 @@ export async function AssistantNotes({
       />
     );
   }
-  if (standing.state !== 'off') return null;
+  if (standing.state !== 'off') {
+    return unansweredIn(setting) === null ? null : (
+      <NoticeBand
+        tone="plain"
+        title={t('someUnanswered')}
+        detail={<NotWorkingIn setting={setting} companies={names} />}
+      />
+    );
+  }
+  if (standing.why === 'group_limit_spent') {
+    const mine = canSetAutonomy && settings.entityId === null;
+    return (
+      <WaitBand
+        tone={mine ? 'you' : 'others'}
+        title={t('groupLimitSpent')}
+        detail={t(mine ? 'limitSpentDetail' : 'groupLimitSpentDetail')}
+      />
+    );
+  }
   if (standing.why === 'limit_spent') {
     return (
       <WaitBand

@@ -218,6 +218,46 @@ describe('Is everything working?', () => {
     expect(page).toContain('₹12.50 spent today');
   });
 
+  it('names the company Tally is closed for, though another comes in', async () => {
+    const [computer] = HEALTHY.connectors;
+    if (computer === undefined) throw new Error('the fixture has a computer');
+    const closed = { ...computer, reachable: false, unreachableSince: minutesAgo(120) };
+    const page = await over({ connectors: [closed, { ...computer, entityId: 2 }] });
+    expect(page).toContain(
+      'The office computer answers, and Tally is closed there for Shakti Supreme.',
+    );
+    const none = await over({ connectors: [{ ...computer, lag: 90_000, lastBatchAt: null }] });
+    expect(answerOf(none)).toMatch(/^Nothing shows yet whether Tally works\./);
+    expect(none).toContain(
+      'Tally has changes for Shakti Supreme, and no record came in for a day.',
+    );
+  });
+
+  it('never says that no computer exists, only that none reads what is viewed', async () => {
+    // One company is viewed: a computer that reads others only is not told of.
+    const page = await over({ connectors: [] });
+    expect(page).toContain('No office computer reads this company yet.');
+  });
+
+  it('gives no number of late updates that it does not know', async () => {
+    const page = await over({
+      outbox: {
+        ...HEALTHY.outbox,
+        byType: [
+          {
+            type: 'crm.lead.created',
+            pending: 26,
+            due: 26,
+            deadLettered: 0,
+            oldestPendingAt: minutesAgo(120),
+          },
+        ],
+      },
+    });
+    expect(page).toContain('Updates have waited over an hour');
+    expect(page).not.toMatch(/2[56] updates/);
+  });
+
   it('keeps the page when the whole read failed, and offers to try again', async () => {
     const page = await pageOver({ ok: false, error: 'internal', reference: 'REF-1' });
     expect(page).toContain('Is everything working?');
