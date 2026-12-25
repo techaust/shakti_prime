@@ -326,6 +326,21 @@ No test was skipped or weakened by this slice.
 - The owner's: whether the recording question must come before every talk (point 16).
 - The lead's: a slice that gives the four commands above `seen`; the four things named for the kit and the shell; the plain names from `vs-settings-systems`; and room on `/inbox`, which has 0.4 kB left.
 
+### 25-12-2026, the lead: seat 3's review, ruled
+
+**All thirteen, before the merge,** 1 to 6 each with a test that fails without it; the journey of 1 begins on a fresh page.
+
+- **2:** a held answer registers with `askBeforeLeaving()`: it is sent and its answer awaited before a sign-out or a change of company goes on. Without signal the person is asked, with what would be lost.
+- **3:** `useLeaveGuard()`; and coming back to the item within the same tab finds the words again as long as the session lasts, under the person's own id.
+- **5:** every part a press on these pages opens is loaded once the page stands. For the general cure name in the report what the shell would need.
+- **6 is built here now:** `fix/fu-as-read-b` gave `knowledge.playbook.approve`, `.edit`, `.retire` and `knowledge.transcript.correct` their `seen`; the pages send it, it becomes required, and the four lines move from WAITS to ASKS in `as-read-list.test.ts`. Nobody puts words in force that they did not see.
+- **7:** the line under the group that sets the filter.
+- **12:** the key named in the notice's hint, read aloud with it.
+
+**Then take in `origin/join/two`** by one merge commit: it holds `main` and everything that merges before this slice, part two of what a page showed with it. This slice's migration moves behind its last one (`node tools/integration/renumber-migrations.mjs`). What no conflict shows: a check of notice kinds written whole; `client-namespaces.ts`, `page-actions.test.ts`, `several-company-reads.ts` and `as-read-list.test.ts` each name everything of both sides.
+
+Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-assistants ready`, with the screens scored again: none under 9. The lead reads the difference; no further review.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
