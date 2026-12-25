@@ -57,6 +57,19 @@ grant update (role, updated_at, updated_by) on account_contacts to app_user;
 --   One person has the number: them, unless a form gave somebody else's name (a son writes from his
 --   father's phone). A record under the name of a customer who came with none contradicts no name.
 --   Several have it: the one of this customer whose name the form gave.
+-- Which of the answers that an erasure takes a lead holds, by their names as the contracts have them.
+create or replace function app.lead_facts_held(p_lead uuid) returns text
+  language sql stable set search_path = '' as $$
+  select coalesce((select pg_catalog.concat_ws(',',
+                            case when q.discom_consumer_no is not null then 'discomConsumerNo' end,
+                            case when q.monthly_bill_rupees is not null then 'monthlyBillRupees' end)
+                     from public.lead_qualifications q where q.opportunity_id = p_lead), '')
+$$;
+--> statement-breakpoint
+revoke execute on function app.lead_facts_held(uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.lead_facts_held(uuid) to app_user, app_reader;
+--> statement-breakpoint
 create or replace function app.ingest_person(p_account uuid, p_contact uuid, p_phone uuid,
                                              p_named text, p_unnamed text[]) returns uuid
   language sql stable set search_path = '' as $$
@@ -128,6 +141,8 @@ declare
   -- Of an enquiry nobody can be named for: `other` when the name given is nobody's of the customer
   -- with the number, `unknown` when several people have it and none was told.
   v_asker text;
+  -- The answers of a form that were on the lead before this enquiry (app.privacy_answers_since()).
+  v_facts_before text;
 begin
   perform app.require_ingest(p_entity);
   if v_mode is null or v_mode not in ('attach', 'create') then
@@ -173,6 +188,7 @@ begin
       raise exception 'the contact is not the lead''s customer''s' using errcode = 'check_violation';
     end if;
     v_person := app.ingest_person(v_account, v_contact, v_phone_id, v_named, v_unnamed);
+    v_facts_before := app.lead_facts_held(v_lead);
   else
     -- The lead's pipeline (app.ingest_pipeline()) and its first live open stage, held until the
     -- lead is written.
@@ -302,13 +318,15 @@ begin
             case v_mode
               when 'attach' then pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
-                'consent', pg_catalog.cardinality(v_consents) > 0)
-                || case when v_person is null then '{}'::jsonb
-                        else pg_catalog.jsonb_build_object('contactId', v_person) end
+                'consent', pg_catalog.cardinality(v_consents) > 0, 'factsBefore', v_facts_before)
               else pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
                 'existingAccount', v_existing)
             end
+            -- Who asked, by id, wherever the customer was known before: a join and its undoing may
+            -- take the person off the lead, and the entry still says whose it was.
+            || case when v_person is null or not (v_existing or v_mode = 'attach') then '{}'::jsonb
+                    else pg_catalog.jsonb_build_object('contactId', v_person) end
             || case when v_asker is null then '{}'::jsonb
                     else pg_catalog.jsonb_build_object('asker', v_asker, 'askedOn', v_phone_id) end);
   insert into public.activities (id, entity_id, opportunity_id, account_id, type,
@@ -778,11 +796,101 @@ $$;
 --    copy: the erasure's own text of each function, with the lines about who asked. A record of an
 --    enquiry from after another person asked on it, or somebody nobody can name, is `asked`: left out
 --    of a copy, and asked about at an erasure, on a customer that is one person's alone too.
+-- Who asked on these enquiries, and who was said to: the one place that says it, for the erasure, the
+-- copy, the case and the lead's page alike. Read as the caller reads the history; what they may not
+-- read answers nothing. One row for each thing an enquiry's history says:
+--   asked     its entry names the person;
+--   other     its entry says that the name given is nobody's of the customer (`asked_on`: the number);
+--   unknown   its entry says that nobody could be told;
+--   answered  one of those two, once somebody who works the lead has said who that was;
+--   named     somebody said that this person asked on the lead;
+--   before    whom the lead named until then.
+-- An entry is answered only by a `person_set` that says so itself (`answers`: the entries' ids,
+-- app.set_lead_person()) and that changed whom the lead names. One that says nothing of it, as those
+-- written before it did, answers none: the words stay somebody else's, and are asked about.
+-- `since`: from when that person's words may stand on the enquiry; one said to be somebody's may hold
+-- them from its start.
+create or replace function app.lead_asked(p_leads uuid[])
+  returns table (entry_id uuid, opportunity_id uuid, how text, person uuid, asked_on uuid,
+                 at timestamptz, since timestamptz)
+  language sql stable set search_path = '' as $$
+  with entry as materialized (
+    select a.id, a.opportunity_id, a.created_at, a.type, a.payload_json as said
+      from public.activities a
+     where a.opportunity_id = any (p_leads) and a.type in ('lead_created', 'enquiry_repeated', 'person_set')),
+  who as materialized (
+    select e.id, e.opportunity_id, e.created_at, (e.said ->> 'contactId')::uuid as person,
+           (e.said ->> 'personBefore')::uuid as before, pg_catalog.string_to_array(e.said ->> 'answers', ',') as answers,
+           coalesce((select o.created_at from public.opportunities o where o.id = e.opportunity_id),
+                    '-infinity'::timestamptz) as started
+      from entry e
+     where e.type = 'person_set' and e.said ->> 'contactId' is distinct from e.said ->> 'personBefore')
+  select e.id, e.opportunity_id,
+         case when e.said ? 'contactId' then 'asked' when w.person is not null then 'answered'
+              when e.said ->> 'asker' = 'other' then 'other' else 'unknown' end,
+         coalesce((e.said ->> 'contactId')::uuid, w.person), (e.said ->> 'askedOn')::uuid, e.created_at, e.created_at
+    from entry e
+    left join lateral (
+      select x.person from who x
+       where not (e.said ? 'contactId') and x.opportunity_id = e.opportunity_id and e.id::text = any (x.answers)
+       order by x.created_at desc, x.id desc limit 1) w on true
+   where e.type <> 'person_set' and e.said ?| array['contactId', 'asker']
+  union all
+  select w.id, w.opportunity_id, 'named', w.person, null, w.created_at, w.started from who w
+  union all
+  select w.id, w.opportunity_id, 'before', w.before, null, w.created_at, w.started
+    from who w where w.before is not null
+$$;
+--> statement-breakpoint
+revoke execute on function app.lead_asked(uuid[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.lead_asked(uuid[]) to app_user, app_reader;
+--> statement-breakpoint
+-- Whether an enquiry names somebody who stays when these people are erased: it is theirs, and never
+-- goes whole with another who asked on it.
+create or replace function app.privacy_lead_of_other(p_lead uuid, p_people uuid[]) returns boolean
+  language sql stable set search_path = '' as $$
+  select exists (select 1 from public.opportunities o join public.contacts c on c.id = o.contact_id
+                  where o.id = p_lead and c.name <> '' and not (c.id = any (p_people)))
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_lead_of_other(uuid, uuid[]) from public, readonly_reporter, app_user;
+--> statement-breakpoint
+-- Of the answers an erasure takes, those written on the enquiry since: what it holds, without what
+-- the entry of that moment says it held before (`factsBefore`). An entry that says nothing of it, as
+-- those written before it did, leaves all of them to be asked about. Read as the caller reads.
+create or replace function app.privacy_facts_since(p_lead uuid, p_since timestamptz) returns text[]
+  language sql stable set search_path = '' as $$
+  select array(
+    select f from public.lead_qualifications q
+      cross join lateral pg_catalog.unnest(pg_catalog.string_to_array(app.lead_facts_held(q.opportunity_id), ',')) f
+     where q.opportunity_id = p_lead and q.updated_at >= p_since
+       and not exists (select 1 from public.activities e
+                        where e.opportunity_id = p_lead and e.type = 'enquiry_repeated' and e.created_at = p_since
+                          and f = any (pg_catalog.string_to_array(e.payload_json ->> 'factsBefore', ',')))
+     order by f)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_facts_since(uuid, timestamptz) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.privacy_facts_since(uuid, timestamptz) to app_user, app_reader;
+--> statement-breakpoint
+create or replace function app.privacy_answered_since(p_lead uuid, p_since timestamptz) returns boolean
+  language sql stable set search_path = '' as $$
+  select pg_catalog.cardinality(app.privacy_facts_since(p_lead, p_since)) > 0
+      or exists (select 1 from public.sizings z
+                  where z.opportunity_id = p_lead and z.created_at >= p_since and z.inputs_json <> '{}'::jsonb)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_answered_since(uuid, timestamptz)
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
 -- What this person, or somebody on a number of theirs whom nobody could name, asked on an enquiry of
 -- a customer they are not on: one a join brought them to and its undoing took them from again, or
--- one whose person has the same number. The enquiry and the words written on it since are asked about
--- as they stand, in the shape of app.privacy_erasure_items(). p_accounts: the customers looked at
--- already (app.privacy_shared_records()).
+-- one whose person has the same number. The words written on it since, its answers and its site are
+-- asked about as they stand, in the shape of app.privacy_erasure_items(), and the enquiry itself
+-- only where it names nobody who stays; `asked_since` tells each, for the copy. p_accounts: the
+-- customers looked at already (app.privacy_shared_records()).
 create or replace function app.privacy_asked_elsewhere(p_accounts uuid[], p_people uuid[])
   returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean)
   language plpgsql stable set search_path = '' as $$
@@ -814,26 +922,35 @@ begin
   select * into t from app.privacy_telling(v_near, p_people);
   return query
   with asked as materialized (
-    select x.id, pg_catalog.min(x.since) as since from (
-      select a.opportunity_id as id, a.created_at as since
-        from public.activities a
-       where a.account_id = any (v_near) and a.type in ('lead_created', 'enquiry_repeated')
-         and ((a.payload_json ->> 'contactId')::uuid = any (p_people)
-              -- Unless somebody who works the enquiry has said since who asked.
-              or ((a.payload_json ->> 'askedOn')::uuid = any (v_held)
-                  and not exists (select 1 from public.activities n
-                                   where n.opportunity_id = a.opportunity_id and n.type = 'person_set'
-                                     and n.created_at > a.created_at)))
-      union all
-      select o.id, o.created_at
-        from public.activities a join public.opportunities o on o.id = a.opportunity_id
-       where a.account_id = any (v_near) and a.type = 'person_set'
-         and ((a.payload_json ->> 'personBefore')::uuid = any (p_people)
-              or (a.payload_json ->> 'contactId')::uuid = any (p_people))) x
-     group by x.id)
-  select 'lead'::text, o.id, o.entity_id, o.created_at, false
-    from asked x join public.opportunities o on o.id = x.id
-   where o.anonymised_at is null and not coalesce(o.contact_id = any (p_people), false)
+    select x.opportunity_id as id, pg_catalog.min(x.since) as since
+      from app.lead_asked(array(select o.id from public.opportunities o where o.account_id = any (v_near))) x
+     where x.person = any (p_people)
+        or (x.how in ('other', 'unknown') and x.asked_on = any (v_held))
+     group by x.opportunity_id),
+  enquiry as materialized (
+    select o.id, o.entity_id, o.created_at, o.site_id, x.since, app.privacy_lead_of_other(o.id, p_people) as of_other
+      from asked x join public.opportunities o on o.id = x.id
+     where o.anonymised_at is null and not coalesce(o.contact_id = any (p_people), false))
+  select 'asked_since'::text, e.id, e.entity_id, e.since, false from enquiry e
+  union all
+  select 'lead', e.id, e.entity_id, e.created_at, false from enquiry e where not e.of_other
+  union all
+  select 'answers', e.id, e.entity_id, e.since, false
+    from enquiry e where e.of_other and app.privacy_answered_since(e.id, e.since)
+  union all
+  -- A place given with it, unless other work stands at it.
+  select 'site', s.id, null, s.created_at,
+         app.privacy_words_name(pg_catalog.concat_ws(' ', s.address, s.village),
+                                t.asker_names, t.asker_numbers, t.other_names)
+    from public.customer_sites s
+   where exists (select 1 from enquiry e where e.site_id = s.id and s.created_at >= e.since)
+     and (s.address is not null or s.village is not null or s.pin is not null
+          or s.lat is not null or s.technical_json <> '{}'::jsonb)
+     and not exists (select 1 from public.opportunities o
+                      where o.site_id = s.id and o.id not in (select e.id from enquiry e))
+     and not exists (select 1 from public.sales_orders so where so.site_id = s.id and so.state <> 'cancelled')
+     and not exists (select 1 from public.projects pj where pj.site_id = s.id)
+     and not exists (select 1 from public.warranty_claims w where w.site_id = s.id)
   union all
   select 'note', a.id, a.entity_id, a.created_at,
          app.privacy_words_name(a.body, t.asker_names, t.asker_numbers, t.other_names)
@@ -841,7 +958,11 @@ begin
   union all
   select 'task', k.id, k.entity_id, k.created_at,
          app.privacy_words_name(k.title, t.asker_names, t.asker_numbers, t.other_names)
-    from asked x join public.tasks k on k.opportunity_id = x.id and k.title is not null and k.created_at >= x.since;
+    from asked x join public.tasks k on k.opportunity_id = x.id and k.title is not null and k.created_at >= x.since
+  union all
+  select 'enquiry_note', i.id, i.entity_id, i.created_at,
+         app.privacy_words_name(i.note, t.asker_names, t.asker_numbers, t.other_names)
+    from asked x join public.inbox_items i on i.subject_id = x.id and i.note is not null and i.created_at >= x.since;
 end
 $$;
 --> statement-breakpoint
@@ -914,27 +1035,12 @@ begin
                select ac.contact_id from public.account_contacts ac
                 where ac.account_id = any (p_accounts) and ac.created_at = o.created_at), p_people)) end as w
       from public.opportunities o where o.account_id = any (p_accounts)),
-  -- Who asked on an enquiry, where its entry says so, or that it could not be told (`asker`): it was
-  -- the person who has the number and nobody they named. Read once for all the customer's. Somebody
-  -- who works the enquiry may say later who asked (`person_set`): that answers an entry that could
-  -- not tell, and an enquiry that named another before may hold their words from its start.
+  -- Who asked on an enquiry, and from when their words may stand on it (app.lead_asked()): read once
+  -- for all the customer's.
   asked as materialized (
-    select a.opportunity_id, a.created_at, a.payload_json ? 'asker' and n.contact is null as unnamed,
-           app.privacy_whose(array[coalesce((a.payload_json ->> 'contactId')::uuid, n.contact)], p_people) as w
-      from public.activities a
-      left join lateral (
-        select (x.payload_json ->> 'contactId')::uuid as contact from public.activities x
-         where a.payload_json ? 'asker' and x.opportunity_id = a.opportunity_id
-           and x.type = 'person_set' and x.created_at > a.created_at
-         order by x.created_at, x.id limit 1) n on true
-     where a.account_id = any (p_accounts) and a.type in ('lead_created', 'enquiry_repeated')
-       and a.payload_json ?| array['contactId', 'asker']
-    union all
-    select o.id, o.created_at, false,
-           app.privacy_whose(array[(a.payload_json ->> 'personBefore')::uuid], p_people)
-      from public.activities a join public.opportunities o on o.id = a.opportunity_id
-     where a.account_id = any (p_accounts) and a.type = 'person_set'
-       and a.payload_json ->> 'personBefore' <> a.payload_json ->> 'contactId'),
+    select x.opportunity_id, x.since, x.how in ('other', 'unknown') as unnamed,
+           app.privacy_whose(array[x.person], p_people) as w
+      from app.lead_asked(array(select o.id from public.opportunities o where o.account_id = any (p_accounts))) x),
   -- One that names none and that a chat or a call of someone else is on since is no longer shown to
   -- be anyone's alone: a chat goes on the customer's newest enquiry, whoever wrote it, so it says
   -- nothing against a name (before). One that another person asked again on, or somebody nobody can
@@ -948,7 +1054,7 @@ begin
                   select 1 from call x where x.opportunity_id = l.id
                      and x.by_phone = case l.w when 'asker' then 'other' when 'other' then 'asker' end)
                 then null else l.w end as before,
-           (select pg_catalog.min(x.created_at) from asked x
+           (select pg_catalog.min(x.since) from asked x
              where x.opportunity_id = l.id
                and (x.unnamed
                     or x.w = case l.w when 'asker' then 'other' when 'other' then 'asker' end)) as since
@@ -1011,6 +1117,12 @@ begin
            case when l.since is not null then 'asked' else l.w end as w, null::text as words
       from lead l
       join public.opportunities o on o.id = l.id where o.anonymised_at is null or l.w = 'other'
+    union all
+    -- What was answered on one since, where it is somebody's who stays and never goes whole.
+    select 'answers', l.id, l.entity_id, l.account_id, l.since, 'asked', null
+      from lead l
+     where l.since is not null and app.privacy_lead_of_other(l.id, p_people)
+       and app.privacy_answered_since(l.id, l.since)
     union all
     select 'site', s.id, null, s.account_id, case when s.changed then s.updated_at else s.created_at end,
            -- Written over since the erasure, it may name the person by now, whoever's it was.
@@ -1131,10 +1243,47 @@ begin
 end
 $$;
 --> statement-breakpoint
-create or replace function app.privacy_erasure_items(p_entity smallint, p_request uuid)
+create or replace function app.privacy_asked_kinds() returns text[]
+  language sql immutable set search_path = '' as $$
+  select array['customer', 'lead', 'answers', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call',
+               'enquiry_note']
+$$;
+--> statement-breakpoint
+create or replace function app.privacy_item_said(p_request uuid, p_kind text, p_id uuid) returns text
+  language sql stable set search_path = '' as $$
+  select pg_catalog.md5(pg_catalog.concat_ws('|', p_request, p_id, case p_kind
+    when 'customer' then (select pg_catalog.jsonb_build_array(a.name, a.gstin) from public.accounts a where a.id = p_id)
+    when 'lead' then (select pg_catalog.jsonb_build_array(o.campaign_json, o.site_id, q.discom_consumer_no, q.monthly_bill_rupees)
+                        from public.opportunities o
+                        left join public.lead_qualifications q on q.opportunity_id = o.id where o.id = p_id)
+    -- With who has asked, which says since when an answer is asked about.
+    when 'answers' then (select pg_catalog.jsonb_build_array(
+                                  (select pg_catalog.jsonb_build_array(q.discom_consumer_no, q.monthly_bill_rupees)
+                                     from public.lead_qualifications q where q.opportunity_id = p_id),
+                                  (select pg_catalog.jsonb_agg(z.id order by z.id) from public.sizings z
+                                    where z.opportunity_id = p_id and z.inputs_json <> '{}'::jsonb),
+                                  (select pg_catalog.jsonb_agg(x.entry_id order by x.entry_id, x.how)
+                                     from app.lead_asked(array[p_id]) x)))
+    when 'site' then (select pg_catalog.jsonb_build_array(x.address, x.village, x.pin, x.lat, x.lng, x.technical_json)
+                        from public.customer_sites x where x.id = p_id)
+    when 'task' then (select pg_catalog.jsonb_build_array(k.title) from public.tasks k where k.id = p_id)
+    when 'enquiry_note' then (select pg_catalog.jsonb_build_array(i.note) from public.inbox_items i where i.id = p_id)
+    when 'chat' then (select pg_catalog.jsonb_build_array(h.last_inbound_at) from public.whatsapp_threads h where h.id = p_id)
+    when 'call' then (select pg_catalog.jsonb_build_array(pc.recording_file_id, pc.transcript_file_id,
+                               (select pg_catalog.count(*) from public.copilot_notes n where n.provider_call_id = pc.id))
+                        from public.provider_calls pc where pc.id = p_id)
+  end))
+$$;
+--> statement-breakpoint
+-- It tells one thing more, so it is made anew with the rights it had.
+drop function app.privacy_erasure_items(smallint, uuid);
+--> statement-breakpoint
+-- `archives`: an enquiry that names or named the person and that, chosen to be kept, has nobody left
+-- to call, so it is archived with its customer (app.erase_privacy_subject()).
+create function app.privacy_erasure_items(p_entity smallint, p_request uuid)
   returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
                  choice text, uploaded_by uuid, joined_into uuid, whose text, order_id uuid,
-                 order_no text, said text, version text)
+                 order_no text, said text, archives boolean, version text)
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -1178,6 +1327,8 @@ begin
              case s.whose when 'asked' then 'unclear' else s.whose end
         from app.privacy_shared_records(v.person_accounts, v.people, v.before) s
        where s.whose in ('unclear', 'asker', 'asked')
+         -- An enquiry of somebody who stays never goes whole: what stands on it since does.
+         and not (s.kind = 'lead' and s.whose = 'asked' and app.privacy_lead_of_other(s.record_id, v.people))
       union all
       -- On a customer that is theirs alone, everything, but what somebody else asked there.
       select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
@@ -1187,6 +1338,7 @@ begin
        where s.kind <> 'customer'
          and (s.kind <> 'lead' or exists (select 1 from public.opportunities o
                                            where o.id = s.record_id and o.anonymised_at is null))
+         and not (s.kind = 'lead' and s.whose = 'asked' and app.privacy_lead_of_other(s.record_id, v.people))
       union all
       select 'customer', a.id, null, a.created_at, false, 'asker'
         from public.accounts a where a.id = any (v.full_accounts) and a.name <> ''
@@ -1234,7 +1386,10 @@ begin
               or exists (select 1 from public.account_contacts ac
                           where ac.contact_id = c.id and ac.account_id = any (v.person_accounts)))),
     said as (
-      select l.*, case when l.whose = 'unclear' then app.privacy_item_said(p_request, l.kind, l.record_id) end as said
+      select l.*, case when l.whose = 'unclear' then app.privacy_item_said(p_request, l.kind, l.record_id) end as said,
+             l.kind = 'lead' and l.whose = 'unclear'
+               and exists (select 1 from public.opportunities o
+                            where o.id = l.record_id and o.account_id = any (v.full_accounts)) as archives
         from listed l)
     select l.kind, l.record_id, l.entity_id, l.at,
            -- An enquiry's words name nobody: it says whose it is itself.
@@ -1248,9 +1403,9 @@ begin
                  and not exists (select 1 from public.customer_merges cm
                                   where cm.merged_account_id = a and cm.undone_at is null)
                order by a limit 1) end,
-           l.whose, l.order_id, so.so_no, l.said,
+           l.whose, l.order_id, so.so_no, l.said, l.archives,
            pg_catalog.md5(pg_catalog.string_agg(
-             pg_catalog.concat_ws(':', l.kind, l.record_id, l.whose, l.order_id, l.said), ' ')
+             pg_catalog.concat_ws(':', l.kind, l.record_id, l.whose, l.order_id, l.said, l.archives), ' ')
              over (order by l.kind, l.record_id, l.whose
                    rows between unbounded preceding and unbounded following))
       from said l
@@ -1261,6 +1416,10 @@ begin
      order by pg_catalog.array_position(app.privacy_asked_kinds(), l.kind), l.at, l.record_id;
 end
 $$;
+--> statement-breakpoint
+revoke execute on function app.privacy_erasure_items(smallint, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.privacy_erasure_items(smallint, uuid) to app_user, app_reader;
 --> statement-breakpoint
 create or replace function app.erase_privacy_subject(p_entity smallint, p_request uuid)
   returns jsonb
@@ -1334,6 +1493,11 @@ declare
   v_waited_quotes uuid[] := '{}';
   v_law_customers uuid[];
   v_near uuid[];
+  -- The answers chosen to go from an enquiry of somebody who stays: [{lead, since, facts}].
+  v_answers jsonb;
+  v_answer_sizings uuid[];
+  -- The enquiries that named the person and were chosen to stay: somebody else asked on them too.
+  v_kept_named uuid[];
 begin
   if v_actor is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -1416,7 +1580,7 @@ begin
   -- Of those asked about now: a choice made before a join or its undoing may be about none.
   v_kept_by_choice := array(select (x.value ->> 'record_id')::uuid
                               from pg_catalog.jsonb_array_elements(v_told_all) x
-                             where x.value ->> 'choice' = 'keep')
+                             where x.value ->> 'choice' = 'keep' and x.value ->> 'kind' <> 'answers')
     -- What was kept before stays kept, unless it was asked about again and chosen to go.
     || array(select k from pg_catalog.unnest(app.privacy_ids(v_before, 'kept')) k
               where not exists (select 1 from pg_catalog.jsonb_array_elements(v_told_all) x
@@ -1426,6 +1590,9 @@ begin
   v_by_words := v_person_only || array(select o.account_id from public.opportunities o
                                         where o.id = any (v_kept_by_choice) and o.account_id = any (v_full));
   v_theirs := app.privacy_ids(v_before, 'theirs');
+  v_kept_named := app.privacy_ids(v_before, 'keptNamed') || array(
+    select (x.value ->> 'record_id')::uuid from pg_catalog.jsonb_array_elements(v_told_all) x
+     where x.value ->> 'kind' = 'lead' and x.value ->> 'choice' = 'keep' and (x.value ->> 'names_asker')::boolean);
   -- What this erasure goes by, read once no join or choice can change it: the command compares it
   -- with what the last question showed, and takes all of it back when they differ. An order that
   -- closes from here on changes nothing asked: it only keeps, by the law, what was to wait for it.
@@ -1479,8 +1646,20 @@ begin
   perform 1 from public.opportunities o
    where o.id = any (v_shared.leads)
       or (o.account_id = any (v_full || v_person_only) and o.contact_id = any (v_contacts))
+      -- One of somebody who stays, whose answers go: none is written meanwhile.
+      or o.id in (select x.record_id from pg_catalog.jsonb_to_recordset(v_told_all)
+                    as x(kind text, record_id uuid, choice text) where x.kind = 'answers' and x.choice = 'erase')
    order by o.id for update;
   v_leads := v_full_leads || v_shared.leads;
+  v_answers := (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                         'lead', x.record_id, 'since', x.at,
+                         'facts', app.privacy_facts_since(x.record_id, x.at))), '[]'::jsonb)
+                  from pg_catalog.jsonb_to_recordset(v_told_all)
+                         as x(kind text, record_id uuid, choice text, at timestamptz)
+                 where x.kind = 'answers' and x.choice = 'erase');
+  v_answer_sizings := array(select z.id from public.sizings z
+                              join pg_catalog.jsonb_to_recordset(v_answers) as x(lead uuid, since timestamptz)
+                                on z.opportunity_id = x.lead and z.created_at >= x.since);
   -- What waited for an order and is not done yet. A name that waited goes: from a customer that has
   -- somebody else it is called by them, and one the law came to keep stays.
   if v_again then
@@ -1758,6 +1937,25 @@ begin
                                          x.input_json ->> 'body', '([\\%_])', '\\\1', 'g'), '[*]+', '%', 'g')
                                   else n.body = x.input_json ->> 'body' end)));
   end if;
+  -- And of a note erased on an enquiry of a customer the person is not on, whose other rows stay;
+  -- and what was written down when an answer that goes was given.
+  v_audit_rows := v_audit_rows || array(
+    select x.id from app.privacy_customer_audit(
+             array(select distinct n.account_id from public.activities n
+                    where n.id = any (v_shared.notes) and not (n.account_id = any (v_full || v_by_words))),
+             (select pg_catalog.min(n.created_at) from public.activities n where n.id = any (v_shared.notes))) x
+      join public.activities n on n.id = any (v_shared.notes) and n.created_at = x.created_at
+     where x.command = 'crm.note.add'
+       and n.body like pg_catalog.regexp_replace(pg_catalog.regexp_replace(
+             x.input_json ->> 'body', '([\\%_])', '\\\1', 'g'), '[*]+', '%', 'g'))
+    || array(
+    select x.id from pg_catalog.jsonb_to_recordset(v_answers) as n(lead uuid, since timestamptz)
+      join public.audit_logs x on x.aggregate_type = 'opportunity' and x.aggregate_id = n.lead::text
+       and x.command = 'crm.lead.qualification.set' and x.created_at >= n.since)
+    || array(
+    select x.id from public.audit_logs x
+     where x.aggregate_type = 'sizing'
+       and x.aggregate_id = any (array(select z::text from pg_catalog.unnest(v_answer_sizings) z)));
   -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
   -- is told by the row of crm.lead.create, written with it in one step of one request.
   v_audit_rows := v_audit_rows || array(
@@ -1779,7 +1977,7 @@ begin
     || v_person_calls
     || array(select x.call_id from public.provider_calls x
               where x.id = any (v_person_calls) and x.call_id is not null)
-    || array(select x.id from public.sizings x where x.opportunity_id = any (v_leads))
+    || array(select x.id from public.sizings x where x.opportunity_id = any (v_leads)) || v_answer_sizings
     || array(select x.id from public.inbox_items x
               where x.subject_id = any (v_leads) or x.subject_id = any (v_full))
     || array(select a::uuid from pg_catalog.unnest(v_part_audit) a);
@@ -1830,8 +2028,18 @@ begin
      and (q.discom_consumer_no is not null or q.monthly_bill_rupees is not null);
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('qualifications', v_n);
+  -- On an enquiry of somebody who stays, only what was answered since the person asked.
+  update public.lead_qualifications q
+     set discom_consumer_no = case when not (x.facts ? 'discomConsumerNo') then q.discom_consumer_no end,
+         monthly_bill_rupees = case when not (x.facts ? 'monthlyBillRupees') then q.monthly_bill_rupees end,
+         updated_by = v_actor
+    from pg_catalog.jsonb_to_recordset(v_answers) as x(lead uuid, facts jsonb)
+   where q.opportunity_id = x.lead and pg_catalog.jsonb_array_length(x.facts) > 0;
+  get diagnostics v_n = row_count;
+  v_n := v_n + (v_counts ->> 'qualifications')::integer;
+  v_counts := v_counts || pg_catalog.jsonb_build_object('qualifications', v_n);
   update public.sizings z set inputs_json = '{}'::jsonb
-   where z.opportunity_id = any (v_leads) and z.inputs_json <> '{}'::jsonb;
+   where (z.opportunity_id = any (v_leads) or z.id = any (v_answer_sizings)) and z.inputs_json <> '{}'::jsonb;
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('sizings', v_n);
 
@@ -1932,6 +2140,11 @@ begin
      set contact_id = null, updated_by = v_actor
    where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
      and not (x.id = any (v_leads)) and x.anonymised_at is null;
+  -- On a customer erased whole nobody is left to call, so the enquiry is no work for anybody: it is
+  -- archived with its customer, and the question before the erasure said so (`archives`).
+  update public.opportunities x
+     set archived_at = v_now, updated_by = v_actor
+   where x.account_id = any (v_full) and not (x.id = any (v_leads)) and x.archived_at is null;
 
   -- The import rows that made the leads or the customers erased; for one person of a customer
   -- with others, that customer's rows that hold their name or number (finding 3).
@@ -2065,8 +2278,11 @@ begin
                pg_catalog.jsonb_array_elements(p.value -> 'kept') with ordinality k(value, n))
     -- What nothing showed to be the asker's, and the person who handled the request chose to keep.
     || (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-                 'record', k.record, 'count', k.n, 'reason', 'may_be_others') order by k.at), '[]'::jsonb)
-          from (select case i.kind when 'customer' then 'customer' when 'lead' then 'leads'
+                 'record', k.record, 'count', k.n, 'reason', k.reason) order by k.at), '[]'::jsonb)
+          from (select case when i.kind = 'lead' and i.record_id = any (v_kept_named) then 'others_asked'
+                            else 'may_be_others' end as reason,
+                       case i.kind when 'customer' then 'customer' when 'lead' then 'leads'
+                                   when 'answers' then 'answers'
                                    when 'site' then 'sites' when 'note' then 'notes'
                                    when 'task' then 'tasks' when 'document' then 'documents'
                                    when 'upload' then 'uploads' when 'chat' then 'chats'
@@ -2075,8 +2291,12 @@ begin
                        pg_catalog.count(*) as n
                   from public.privacy_request_items i
                  where i.request_id = p_request and i.choice = 'keep'
-                   and i.record_id = any (v_kept_by_choice)
-                 group by i.kind) k)
+                   and case i.kind when 'answers' then exists (
+                              select 1 from pg_catalog.jsonb_array_elements(v_told_all) x
+                               where x.value ->> 'kind' = 'answers' and x.value ->> 'choice' = 'keep'
+                                 and x.value ->> 'record_id' = i.record_id::text)
+                            else i.record_id = any (v_kept_by_choice) end
+                 group by 1, 2, 3) k)
     || pg_catalog.jsonb_build_array(
          pg_catalog.jsonb_build_object('record', 'audit_trail', 'count', 1, 'reason', 'audit_trail'));
   v_counts := v_counts
@@ -2122,7 +2342,7 @@ begin
               else pg_catalog.jsonb_build_object('reach', pg_catalog.jsonb_build_object(
                 'at', v_now - interval '1 minute', 'full', v_full, 'shared', v_person_only,
                 'own', v_reach.own_accounts, 'people', v_contacts, 'kept', v_kept_by_choice, 'near', v_near,
-                'keptChats', v_kept_chats, 'keptCalls', v_kept_calls,
+                'keptChats', v_kept_chats, 'keptCalls', v_kept_calls, 'keptNamed', v_kept_named,
                 -- How the customers and the sites that stay were left, by which one that is written
                 -- over is told: not what goes, or waits to go, without being asked about.
                 'request', p_request, 'left', (
@@ -2178,6 +2398,12 @@ declare
   v_since jsonb := '{}';
   -- Something that may be the person's is not in the copy, which its note says.
   v_left_out boolean;
+  -- The enquiries left out, or left out from a day on, because of who asked on them.
+  v_asked uuid[];
+  -- Of those, the ones in somebody else's name on which the person asked; and what stands with the
+  -- person's own entry on any enquiry, which is in the copy whoever the enquiry names.
+  v_asked_there uuid[];
+  v_mine uuid[];
 begin
   perform app.require_privacy_export_build(p_entity);
   select * into r from public.privacy_requests pr
@@ -2391,6 +2617,18 @@ begin
                       and not (pc.id = any (v_others || v_unshown))
                       and (o.account_id = any (v_accounts || v_people)
                            or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+  v_asked := array(select o.id from public.opportunities o where o.entity_id = p_entity and v_since ? o.id::text
+                   union
+                   select e.record_id from app.privacy_asked_elsewhere(v_accounts || v_people, v_contacts) e
+                    where e.kind = 'asked_since' and e.entity_id = p_entity);
+  select coalesce(pg_catalog.array_agg(distinct x.opportunity_id)
+                    filter (where not coalesce(o.contact_id = any (v_contacts), false)), '{}'::uuid[]),
+         coalesce(pg_catalog.array_agg(n.id) filter (where n.id is not null), '{}'::uuid[])
+    into v_asked_there, v_mine
+    from app.lead_asked(v_asked) x
+    join public.opportunities o on o.id = x.opportunity_id and o.anonymised_at is null
+    left join public.activities n on n.opportunity_id = x.opportunity_id and n.type = 'note' and n.created_at = x.at
+   where x.how in ('asked', 'answered') and x.person = any (v_contacts);
   -- For a lead, one whose customer has several people names no one. What is on somebody else's
   -- enquiry is not in the copy either.
   v_left_out := pg_catalog.cardinality(v_unshown) > 0 or pg_catalog.cardinality(v_contacts) = 0
@@ -2410,11 +2648,16 @@ begin
                            and pc.call_id is not null and not (pc.call_id = any (v_calls)))));
   return jsonb_build_object(
     'leftOut', v_left_out,
-    -- Enquiries another person made, or somebody nobody can name, are not in the copy; its note says so.
-    'askedByOthers', exists (select 1 from public.opportunities o
-                              where o.entity_id = p_entity and v_since ? o.id::text)
-      or exists (select 1 from app.privacy_asked_elsewhere(v_accounts || v_people, v_contacts) e
-                  where e.kind = 'lead' and e.entity_id = p_entity),
+    -- Enquiries another person made, or somebody nobody can name, are not in the copy; its note says
+    -- so. On one in somebody else's name that the person asked on, it says that instead, unless one
+    -- nobody can name came there on a number of theirs too.
+    'askedByOthers', pg_catalog.cardinality(array(
+        select a from pg_catalog.unnest(v_asked) a where not (a = any (v_asked_there)))) > 0
+      or exists (select 1 from app.lead_asked(v_asked_there) x
+                   join public.contact_phones p on p.id = x.asked_on
+                   join public.contact_phones m on m.e164 = p.e164 and m.contact_id = any (v_contacts)
+                  where x.how in ('other', 'unknown')),
+    'askedOnOthers', pg_catalog.cardinality(v_asked_there) > 0,
     'people', (select coalesce(jsonb_agg(jsonb_build_object(
                  'name', c.name, 'email', c.email, 'language', c.preferred_language,
                  'addedAt', c.created_at) order by c.created_at, c.id), '[]'::jsonb)
@@ -2465,7 +2708,7 @@ begin
                    'type', t.type, 'note', t.body, 'at', t.created_at)
                    order by t.created_at, t.id), '[]'::jsonb)
                    from public.activities t
-                  where t.entity_id = p_entity and not (t.id = any (v_others || v_unshown))
+                  where t.entity_id = p_entity and (t.id = any (v_mine) or (not (t.id = any (v_others || v_unshown))
                     and (t.opportunity_id is null or not (t.opportunity_id = any (v_others)))
                     and (t.opportunity_id = any (v_leads) or t.id = any (v_own)
                          or (v_customer_wide and t.account_id = any (v_accounts))
@@ -2479,7 +2722,7 @@ begin
                     -- An entry naming another person is theirs.
                     and (t.payload_json ->> 'contactId' is null
                          or t.payload_json ->> 'contactId'
-                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))),
+                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))))),
     'calls', (select coalesce(jsonb_agg(jsonb_build_object(
                 'direction', k.direction, 'outcome', d.label, 'startedAt', k.started_at,
                 'seconds', k.duration_s) order by k.started_at, k.id), '[]'::jsonb)

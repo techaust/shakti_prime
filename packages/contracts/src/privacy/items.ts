@@ -12,6 +12,11 @@ export const PRIVACY_ITEM_KINDS = [
   /** The customer's own name and GSTIN: when the name has the asker's in it, or it has a GSTIN. */
   'customer',
   'lead',
+  /**
+   * What was answered on an enquiry of somebody who stays, since the person asked on it too: the
+   * consumer number, the bill and the sizings. The enquiry itself is never asked about there.
+   */
+  'answers',
   'site',
   'note',
   'task',
@@ -142,7 +147,7 @@ export const PrivacyItemDto = z
     owner: z.string().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),
-    /** Of an enquiry the viewer may open: whom it names, and who has asked on it besides. */
+    /** Of an enquiry, or the answers on one, that the viewer may open: whom it names, and who has asked on it besides. */
     enquiry: z
       .object({
         /** It names the person the case is about. */
@@ -154,6 +159,17 @@ export const PrivacyItemDto = z
       })
       .strict()
       .nullable(),
+    /** What was answered on somebody else's enquiry since the person asked on it. */
+    answers: z
+      .object({
+        consumerNo: z.string().nullable(),
+        monthlyBill: z.string().nullable(),
+        sizings: z.number().int().min(0),
+      })
+      .strict()
+      .nullable(),
+    /** An enquiry that, when it is kept, is archived: nobody is left to call about it. */
+    archives: z.boolean(),
     /** The order under way it waits for when it is erased: a customer's name stays until then. */
     order: PrivacyOpenOrderSchema.nullable(),
     choice: PrivacyItemChoiceSchema.nullable(),

@@ -11,7 +11,10 @@ import type { PrivacyItemKind } from './items';
  *
  * One rule stands over the list: from when somebody else asked on an enquiry, another person of the
  * customer or one nobody could name, the enquiry, its notes, tasks and sites and an order made from
- * it since are left out of a copy and asked about, whatever else shows whose they are.
+ * it since are left out of a copy and asked about, whatever else shows whose they are. Who asked is
+ * told by one function, `app.lead_asked()`. Of an enquiry that names somebody who stays, only what
+ * stands on it since is asked about, never the enquiry; and a note written in the same step as the
+ * person's own entry is in their copy.
  *
  * `packages/db/tests/security/privacy-shared.test.ts` holds it against the database's catalogue: a
  * table with no entry fails, and so do a key to a person's record that `links` does not name and a
@@ -341,8 +344,9 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
   },
   {
     table: 'lead_qualifications',
+    // With its enquiry; on one of somebody who stays, what was answered since is asked about alone.
     shownBy: ['lead'],
-    unclear: { follows: 'opportunities' },
+    unclear: { asked: 'answers' },
     links: ['opportunity_id'],
     holds: ['discom_consumer_no', 'monthly_bill_rupees'],
   },
@@ -541,7 +545,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
   {
     table: 'sizings',
     shownBy: ['lead'],
-    unclear: { follows: 'opportunities' },
+    unclear: { follows: 'lead_qualifications' },
     links: ['opportunity_id', 'site_id'],
     holds: ['inputs_json'],
     codes: ['result_json', 'reasons_json', 'engine_version'],

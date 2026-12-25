@@ -34,7 +34,7 @@ export function privacyExportCopy(madeOn: Date): PrivacyExportCopy & {
     yes: t('yes'),
     no: t('no'),
     noteName: t('noteName'),
-    note: (counts, { leftOut, askedByOthers }) => {
+    note: (counts, { leftOut, askedByOthers, askedOnOthers }) => {
       const parts = Object.entries(counts).map(([section, rows]) =>
         t('note.part', { file: files(section as keyof typeof counts), rows }),
       );
@@ -43,10 +43,11 @@ export function privacyExportCopy(madeOn: Date): PrivacyExportCopy & {
         '',
         t('note.intro', { date }),
         '',
-        ...(parts.length === 0 && !leftOut && !askedByOthers ? [t('note.none')] : parts),
+        ...(parts.length === 0 && !leftOut && !askedByOthers && !askedOnOthers ? [t('note.none')] : parts),
         '',
         ...(leftOut ? [t('note.leftOut')] : []),
         ...(askedByOthers ? [t('note.askedByOthers')] : []),
+        ...(askedOnOthers ? [t('note.askedOnOthers')] : []),
         t('note.masked'),
         t('note.questions'),
         '',

@@ -323,6 +323,8 @@ export type PrivacyExportRecords = z.infer<typeof PrivacyExportRecordsSchema> & 
   leftOut?: boolean;
   /** Enquiries somebody else made, or somebody nobody can name, are not in it. */
   askedByOthers?: boolean;
+  /** They asked on an enquiry in somebody else's name: only what they wrote themselves is in it. */
+  askedOnOthers?: boolean;
 };
 
 /** The words the archive is written in, from the message catalogue (the web layer gives them). */
@@ -335,7 +337,10 @@ export interface PrivacyExportCopy {
   no: string;
   /** The note's file name, and its text, given the rows of each part written. */
   noteName: string;
-  note(counts: PrivacyExportCounts, not: { leftOut: boolean; askedByOthers: boolean }): string;
+  note(
+    counts: PrivacyExportCounts,
+    not: { leftOut: boolean; askedByOthers: boolean; askedOnOthers: boolean },
+  ): string;
 }
 
 const STAR = '*';
@@ -468,6 +473,7 @@ export function buildPrivacyExport(
       copy.note(counts, {
         leftOut: records.leftOut === true,
         askedByOthers: records.askedByOthers === true,
+        askedOnOthers: records.askedOnOthers === true,
       }),
       'utf8',
     ),

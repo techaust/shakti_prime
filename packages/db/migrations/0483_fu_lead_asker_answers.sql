@@ -1,0 +1,2 @@
+ALTER TABLE "privacy_request_items" DROP CONSTRAINT "privacy_request_items_kind_check";--> statement-breakpoint
+ALTER TABLE "privacy_request_items" ADD CONSTRAINT "privacy_request_items_kind_check" CHECK ("privacy_request_items"."kind" in ('customer', 'lead', 'answers', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')) NOT VALID;

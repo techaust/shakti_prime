@@ -792,6 +792,26 @@ Found here on its text (`327f5eba4`); that branch is seat 20's now, so nothing w
 - `packages/domain/tests/security/command-inputs.ts`, line 402: `seen: { version: 'v1', choices: [] }` becomes `seen: { version: 'ab'.repeat(16), choices: [] }`. The mark's new schema refuses `'v1'`, so 19 cases of `agent-refusals.test.ts` fail.
 - `packages/domain/tests/commands/shared-erasure.test.ts`, "what is the asker's goes, or is told", the insert into `document_intakes`: add `review_reason` with the value `'identity_paper'` before `created_by`. Without it `phase4-sweep.test.ts` fails when it runs later on the same database.
 
+### 25-12-2026, 15:55, the lead: both checks are read; one more round, in two steps
+
+Two thorough checks, thank you, seats 11 and 4. **R1 and P12 block the merge.** The round goes to seat 10, in two steps, because `feat/vs-leads` draws every one of the pages anew.
+
+**Step 1, now, on this branch: whose words go to whom.**
+1. **R1:** a `person_set` answers an enquiry nobody could name only when it names somebody the lead did not have before it, and says which enquiry it answers. Naming the person already there, and "Add a number", answer nothing. Where nothing says which was meant, the words stay "of somebody else" and are asked about: withheld is the safe side. The four readers (`privacy_shared_records()`, `privacy_asked_elsewhere()`, the case's `ASKED`, `anotherAsked()`) ask one function.
+2. **R2:** a lead that names somebody who stays is never offered whole at another's erasure; only what stands on it since the other asked, with the answers written since.
+3. **R3:** the `lead_created` entry of a known customer carries `contactId`. **R4:** the lead that is kept but has nobody left to call is archived, and the question before the erasure says so.
+4. **P15, P17, P20, the rest of P4** (the case and the answer do not say "we could not tell" of a record that names the person), and **P14's half in the data**: that a quote's message was stopped, when and why, is a fact the quote can be read with; the page comes in step 2.
+5. The three missing tests of seat 11, and R1's as the check describes it: the copy read after "Who asked?" with the person already there, with another one of theirs, and with "Add a number", in both orders with the erasure.
+6. `report: fu-lead-asker data mends`. Seat 11 looks at exactly this once more.
+
+**Step 2, once `feat/vs-leads` is in `join/two` (the lead says when): the join and the pages.**
+1. Take in `origin/join/two` by one merge commit; the four migrations move behind its last. **`app.visit_booked_check()` there calls `app.whatsapp_customer_chat()` with four arguments, and this branch drops that one:** give it the project's lead, with a test that asks the question. `slot-dialog.tsx` is gone there; the visit's page says who asked. "On the staff" is `app.on_staff()`.
+2. **P12, P13:** the number, the plan of the call and the rules belong to the lead **and** its person, and go when either changes. **P16, P19, P22** and P14's page, with *Send it to …* where the message was stopped.
+3. **P21:** a test for each page that shows who asked; each seen red once with the customer's name put back.
+4. `report: fu-lead-asker joined`.
+
+P18 (a person taken off a customer) is a topic of its own, after the customers' pages.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
@@ -1035,8 +1055,16 @@ Each fault is planted alone in the function on the database, or in the code, the
 | What was asked on another customer's lead is not looked for | yes, `asked-by-another` |
 | The copy keeps the answers of a form (consumer number, bill) | yes, `asked-by-another` |
 | The copy keeps the sizings made since | **no**, 143 green with `shared-erasure` |
+| An order made since somebody else asked is told by the lead's person as before | **no**, 143 green |
+| What was kept before stays kept though it is chosen to go | yes, `shared-erasure` |
+| The chat by the newest message again | yes, `lead-person-told` |
+| Messages on their way are not stopped | yes, `set-lead-person` |
+| A quote just sent is not stopped | yes, `whatsapp-quotes` |
+| `app.set_lead_person()` for whoever does not work the lead | yes, `phase4-sweep` |
+| `app.privacy_copy_left_out()` without its check of the right | **no** in the two suites of this slice and `phase4-sweep`; the read before it refuses by itself |
+| The older audit rows of walk-ins are left | yes, `asked-by-another` |
 
-The rest wait for the machine's lock.
+So three mends have no test, all low: a case each for a sizing and an order made after a stranger's enquiry, and the definer called past its read. **Not run, eight:** the copy with the quotes, the tasks or the calls made since; a kept note deleted; a kept lead still naming the person erased; the walk-in's audit row with the name again; a copy by lead of a customer with several people; "Who asked?" read by an assistant. The last three have cases of their own by name.
 
 #### Not checked
 - No journey, screen or picture: seat 4's part. No signed delivery from Meta, Google, WhatsApp or a website: the commands behind them were run.
@@ -1044,4 +1072,4 @@ The rest wait for the machine's lock.
 - The slice merged with `main` or with `feat/vs-leads`: compared by the texts alone.
 
 #### Verdict
-**Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the missing test can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
+**Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the three missing tests can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.

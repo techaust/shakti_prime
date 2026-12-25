@@ -518,7 +518,8 @@ export const choosePrivacyItem = defineCommand({
         select * from app.choose_privacy_items(${input.entityId}::smallint, ${input.requestId}::uuid,
           ${input.kind}, ${sql.param(input.recordIds)}::uuid[], ${input.choice}))
       select (select max(c.others_left) from chosen c) as "left",
-             (select json_agg(i) from (${privacyItemsFrom(sql`chosen`)}) i) as items`)) as unknown as {
+             (select json_agg(i)
+                from (${privacyItemsFrom(sql`(select c.*, false as archives from chosen c)`)}) i) as items`)) as unknown as {
       left: number;
       items: PrivacyItemRow[];
     }[];

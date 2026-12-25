@@ -10,13 +10,14 @@ create or replace function app.set_lead_person(
   p_name text,
   p_role text,
   p_e164 text
-) returns table (outcome text, person uuid, person_before uuid, not_sent int)
+) returns table (outcome text, person uuid, person_before uuid, not_sent int, answers uuid[])
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_actor uuid := app.user_id();
   v_lead public.opportunities;
   v_person uuid := p_contact;
   v_not_sent int := 0;
+  v_answers uuid[] := '{}';
 begin
   if v_actor is null or not app.request_is_person() then
     raise exception 'a person says who asked' using errcode = '42501';
@@ -47,24 +48,29 @@ begin
        and c.archived_at is null and c.name <> ''
        for key share of ac, c;
     if not found then
-      return query select 'not_theirs'::text, null::uuid, null::uuid, 0;
+      return query select 'not_theirs'::text, null::uuid, null::uuid, 0, null::uuid[];
       return;
     end if;
+  -- One name twice is one person, unless their numbers tell a father from his son.
   elsif exists (select 1 from public.account_contacts ac join public.contacts c on c.id = ac.contact_id
                  where ac.account_id = v_lead.account_id and c.archived_at is null
-                   and app.match_text(c.name) = app.match_text(p_name)) then
-    return query select 'known_name'::text, null::uuid, null::uuid, 0;
+                   and app.match_text(c.name) = app.match_text(p_name)
+                   and (p_e164 is null
+                        or not exists (select 1 from public.contact_phones n where n.contact_id = c.id)
+                        or exists (select 1 from public.contact_phones n
+                                    where n.contact_id = c.id and n.e164 = p_e164))) then
+    return query select 'known_name'::text, null::uuid, null::uuid, 0, null::uuid[];
     return;
   end if;
   if p_e164 is not null then
     if p_contact is not null
        and exists (select 1 from public.contact_phones n where n.contact_id = p_contact) then
-      return query select 'has_number'::text, null::uuid, null::uuid, 0;
+      return query select 'has_number'::text, null::uuid, null::uuid, 0, null::uuid[];
       return;
     end if;
     -- A number of a customer a colleague looks after is that customer's, as on the lead form.
     if app.contact_phone_status(p_e164, v_lead.account_id) = 'held_by_other' then
-      return query select 'held_by_other'::text, null::uuid, null::uuid, 0;
+      return query select 'held_by_other'::text, null::uuid, null::uuid, 0, null::uuid[];
       return;
     end if;
   end if;
@@ -83,6 +89,29 @@ begin
       from public.contact_phones n where n.e164 = p_e164;
   end if;
   if v_lead.contact_id is distinct from v_person then
+    -- Which of the enquiries nobody could name this answers (app.lead_asked()); naming the person the
+    -- lead has already, or giving them a number, answers none. Those under this very name, unless
+    -- another of the customer's people has it too; and, on a lead that named nobody, the one that made
+    -- it, since a lead names who that was. Any other stays somebody else's.
+    v_answers := array(
+      select x.entry_id
+        from app.lead_asked(array[p_lead]) x
+        join public.activities e on e.id = x.entry_id
+       where (x.how = 'unknown' and e.type = 'lead_created' and v_lead.contact_id is null)
+          or (x.how = 'other'
+              and exists (
+                select 1 from public.activities g
+                 where g.opportunity_id = p_lead and g.type = 'note' and g.created_at = x.at
+                   and g.payload_json ->> 'nameGiven' = 'true' and app.person_name_key(g.body) <> ''
+                   and app.person_name_key(g.body) = (select app.person_name_key(c.name)
+                                                        from public.contacts c where c.id = v_person))
+              and not exists (
+                select 1 from public.account_contacts ac
+                  join public.contacts c on c.id = ac.contact_id
+                  join public.contacts said on said.id = v_person
+                 where ac.account_id = v_lead.account_id and c.id <> v_person and c.archived_at is null
+                   and app.person_name_key(c.name) = app.person_name_key(said.name)))
+       order by x.at, x.entry_id);
     update public.opportunities o set contact_id = v_person, updated_by = v_actor where o.id = p_lead;
     update public.whatsapp_messages m
        set status = 'refused', status_at = pg_catalog.now(), refusal = 'person_changed'
@@ -103,7 +132,7 @@ begin
                      join public.sales_orders so on so.id = p.sales_order_id where so.opportunity_id = p_lead);
     get diagnostics v_not_sent = row_count;
   end if;
-  return query select 'set'::text, v_person, v_lead.contact_id, v_not_sent;
+  return query select 'set'::text, v_person, v_lead.contact_id, v_not_sent, v_answers;
 end
 $$;
 --> statement-breakpoint
@@ -155,7 +184,7 @@ begin
        and (o.id in (select s.record_id from app.privacy_shared_records(v_accounts, v_people) s
                       where s.kind = 'asked_since')
             or o.id in (select e.record_id from app.privacy_asked_elsewhere(v_accounts, v_people) e
-                         where e.kind = 'lead'))
+                         where e.kind = 'asked_since'))
      order by o.created_at, o.id;
 end
 $$;
