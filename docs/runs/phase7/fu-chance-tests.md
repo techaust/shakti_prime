@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests alone |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 5 and finished by seat 6, both Opus 5.6 at high |
-| State | the mends are done and proven; the last rounds of the suites run |
-| Next step | those runs, then the report is completed |
+| State | the mends are done; #492 is taken in; the last rounds wait for an emptied database |
+| Next step | the database of the slot (54333) made fresh; then one plain round, a second, one shuffled, the journeys and the last checks |
 
 ## Brief
 A run of GitHub takes some 25 minutes, and one test that fails by chance costs the whole line that time. In two days it happened about ten times. **Find what is left, and mend each at its cause.** A mend never asks less of the code: no retry added, no limit raised without a measured reason, no test skipped, no expectation loosened.
@@ -104,6 +104,7 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 37 | `jobs-check.test.ts` (web), "raises the jobs' alerts first" (round D) | `phones-sync.test.ts` leaves a phone that fails to sync, which raises an alert of its own. Another web file signs out the phones of everybody with a role, and hid it, until row 30's mend took the roles away: this one was mine | `closeDb()` signs the phones of the file's people out too, as the app does when a person's roles go |
 | 38 | `handover-cmc.test.ts`, `record-search-candidates.test.ts` two tests (db), `files.test.ts` (domain) (round "shuffled 1") | A batch of 200 service terms by their ids; 200 answers to a text that every file's numbers end with, 239 by then; the hundred or so uploads that have waited longest | The batch that holds the file's own; each company's own numbers, for every company; an upload that has waited longest of all |
 | 39 | `team-membership.test.ts` (db), "add up to what each person did" (round "shuffled 1"): 20 seconds over | It adds up every team of a company for six stretches of time in one test: 2.1 s in round B, 8.9, 11.7, then over 20 | Six tests, one for each stretch; the same sums, still over everything the database holds |
+| 40 | New with #492: `expenses.spec.ts`, now three claims: amounts drawn from 800, 8,000 and 80,000 | Row 7's, and a claim of one test may have the sum of another's | `ownRupees()` for all three, the third with paise of its own |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
 | Row | The chance, forced | Old | New | A planted fault still fails the new one |
@@ -196,9 +197,9 @@ The 20 on 1 January, each with its reason:
 | `home` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
 
 **Found on other branches; for the lead and the branch's owner**
-- **`hr.spec.ts`, an approved leave that still stood in "Leave to decide" after 15 seconds** (`feat/vs-settings-people`, and `approveInQueue()` on `feat/vs-people-hr`). The journey stands on those branches alone, so nothing is changed here, and **the cause is not known.** What the code shows: after the approval `useAsking()` calls `router.refresh()` once, and nothing reads the list again when that answer is lost, so the row would stand until the page is opened again. What to change there: after the press, wait for the page's own read of `/hr/leave` and fail with its address and its answer, as row 19 does. The next failure then says whether the read went out, was lost, or came back with the old list, and the last two are faults a person would meet as well. No longer limit and no second try: either would hide it.
+- **`hr.spec.ts`, an approved leave that still stood in "Leave to decide" after 15 seconds** (twice, on `feat/vs-settings-people` and `feat/vs-people-hr`). The journey came to `main` with #492. **The cause is not known, and this is not mended.** What the code shows: after the approval the list is read once, and nothing reads it again when that answer is lost. The journey asks the same as before within the same 15 seconds; new is that its error says how often the list was read after the press, with which answer, and whether these days were in it (`queueReads()`). So the next failure tells a lost read from an old list, and either is a fault a person would meet as well. `feat/vs-people-hr` has its own `approveInQueue()`: keep the two lines with `gone` there.
 - **`record-place.test.ts`** clashes with `feat/vs-people-hr` (its own mend, 78e074007) and with `feat/vs-money`. The form of `feat/vs-settings-people` stands. It is not here byte for byte: five of its kinds of record (two of attendance, one of leave, two of Tally) do not exist on `main`, and their lines would not compile. The rest is theirs line for line, so the two merge without a conflict into exactly their file. From `feat/vs-money`, keep its Tally lines.
-- **`expenses.spec.ts`** clashes with both people branches, which rewrote the journey and still draw the claim from 800 amounts (row 7). Take their journey, and carry `ownRupees()` and its use over.
+- **`expenses.spec.ts`** clashed with #492 and was resolved here (row 40): its journey, with the amounts of rows 7 and 40. A branch that still holds the older form takes this one.
 - **`docs/09-testing.md`** clashes with `feat/vs-leads`: both stand.
 - **`discom-packs.test.ts`** (the lead's note below) was mended by rows 1 and 2 before the note came: `withoutIds()` lives in `@shakti/db/testing`, which every package reaches, with its own test, and every suite was searched for the kind.
 
