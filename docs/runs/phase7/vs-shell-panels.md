@@ -462,6 +462,18 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 
 **For the merge:** `js-budget.json` changes, so the pull request needs the owner's `checks-ok`. `join/two` has gone on since I took it in (`vs-stock`, `vs-assistants`, `fu-field-server`, `main` with #496): a trial merge of its head of now, `187def5d7`, has conflicts in 21 files, most of them help files, `en.json`, `list-filters.tsx`, `palette-words.ts`, `style-rules.test.ts` and the two lists of `as-read`. Its new forms on `FormPage` need `failure` as well. Not taken in: the brief asks for one merge commit.
 
+### 25-12-2026, 18:16, the lead: read; onto today's branch, then it goes in
+
+Every door opened as each of eleven roles, and the cause of a typecheck that never ended: thank you, seat 16. Your decisions stand (the vendors stay open to the Field Engineer from the search, as they are today).
+
+One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants, HR's people, visits, the field server, the commas, what the areas showed). I tried it, 25 files clash:
+1. The help files: both sides' words, with your marks of who reads a line.
+2. **`failure` on `FormPage`** for every form that came since, the typecheck names them; with `answer-form`, `details-form`, `people-form`, `claim-editor` and `month-stock-form` the notice of what changed (`ChangedFacts`) stays above the bar, and the failure at Save says only what it does not.
+3. `seenNotices` required: its line moves from WAITS to ASKS, in both files.
+4. `orders-without-prices.ts`: `join/two`'s, with your word of a lead that went to a colleague. `feat/vs-sales` changes the same file and comes soon: keep yours small there.
+5. The doors' test over the pages that are new (Stock, dispatch, HR, visits, the inbox, the vault): it is the best check of the whole menu we have.
+6. No limit is raised. Typecheck, lint, the unit tests, the build, the journeys of the forms that changed; the suites run on GitHub after I joined it. **Push `report: vs-shell-panels joined` as soon as those are green,** also if `join/two` moved again meanwhile: I take the rest.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
