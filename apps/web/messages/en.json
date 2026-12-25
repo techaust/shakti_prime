@@ -7806,6 +7806,11 @@
       "startNewQuote": "Start a new quote",
       "approveLines": "Approve these lines",
       "suggestionApproved": "Suggestion approved. The draft quote is made.",
+      "suggestionApprovedEarlier": "Your earlier approval was saved",
+      "suggestionDecided": "This suggestion is already decided",
+      "suggestionDecidedNext": "Nothing is left to approve here. Open the lead to see its quotes.",
+      "suggestionDecidedQuote": "Quote {number} is made for this lead and not sent yet. Open it to check and send it.",
+      "lookAgain": "Look again",
       "failedTitle": "We could not open the form",
       "failedDetail": "Nothing is lost. Check your internet connection, then try again."
     },
@@ -11745,7 +11750,8 @@
       "segment": "Business line",
       "segmentFromLead": "The lead's business line",
       "startSubmit": "Start project",
-      "started": "Project started."
+      "started": "Project started.",
+      "startedEarlier": "Your earlier press had started this project. This page shows it."
     },
     "qc": {
       "intro": "A step with a quality checklist is marked done once its check is signed off by someone other than the person who filled it.",
@@ -14447,6 +14453,7 @@
       "none": "No dispatch is made for this order yet.",
       "hub": "{hub}: {lines, plural, one {# line} other {# lines}} held for this order",
       "made": "Dispatch {number} made. Pick it now.",
+      "madeEarlier": "Your earlier press had made dispatch {number}. This page shows it: check the store and how it leaves.",
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
     },
@@ -16178,6 +16185,22 @@
       "order": "We don't know yet if the order was made"
     },
     "unsureNext": "The answer did not arrive. Check your connection, then look again. If it was made, it opens.",
+    "leaveUnsure": {
+      "title": "Leave before we know?",
+      "quote": "The quote may be made already. If you leave now, look for it under Quotes before you make it again.",
+      "order": "The order may be made already. If you leave now, look for it under Orders before you make it again.",
+      "stay": "Stay here"
+    },
+    "earlier": {
+      "quote": "Your earlier quote {number} had been made",
+      "order": "Your earlier order {number} had been made",
+      "shown": "This page shows it.",
+      "other": "{name}: {made, number}, not {asked, number}.",
+      "extra": "{name}: {made, number}, which you did not choose this time.",
+      "missing": "{name} is not in it.",
+      "more": "{count, plural, one {One more line differs.} other {# more lines differ.}}",
+      "close": "Close"
+    },
     "lookAgain": "Look again",
     "readTotal": "Read the total first",
     "readTotalNext": "There is no total of these lines yet. When it stands beside them, press again.",

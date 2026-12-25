@@ -43,7 +43,7 @@ async function record(action: (input: unknown, key?: unknown) => Promise<ActionR
   );
   const usePage = () => ({
     standing: useRecord().standing,
-    step: useRecordCommand<string>(action, { onUnsure }),
+    step: useRecordCommand<string>(action, { onUnsure, reasonFor: 'cancel:1' }),
     // What the notice would draw, as an element: this page draws nothing.
     notice: RecordNotice(),
   });
@@ -71,7 +71,7 @@ async function record(action: (input: unknown, key?: unknown) => Promise<ActionR
     onUnsure,
     press: () =>
       drawn(() => {
-        page.current().step.run({}, (data) => {
+        page.current().step.run({ reason: 'Not wanted' }, (data) => {
           done(data);
         });
       }),
@@ -163,6 +163,21 @@ describe('the page of a record after an answer that was lost', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(page.current().standing).toBe('known');
     expect(done).not.toHaveBeenCalled();
+    await page.leave();
+  });
+
+  it('keeps the reason that was typed while nobody knows, and lets it go once it was saved', async () => {
+    pressOutcome.mockImplementation(() => lost() as never);
+    const answers = [lost, () => Promise.resolve({ ok: true as const, data: 'cancelled' })];
+    const { page, press, lookAgain } = await record(() => (answers.shift() ?? lost)());
+    expect(page.current().step.typed).toBe('');
+    await press();
+    expect(page.current().step.typed).toBe('Not wanted');
+    pressOutcome.mockResolvedValue({ ok: true, data: { state: 'none' } });
+    await lookAgain();
+    expect(page.current().step.typed).toBe('Not wanted');
+    await press();
+    expect(page.current().step.typed).toBe('');
     await page.leave();
   });
 

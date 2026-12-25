@@ -243,10 +243,11 @@ export async function readOrderWait(ctx: Ctx, rawInput: unknown): Promise<OrderW
   await requireOrder(ctx, input);
   const one = { ...ListOrderViewInput.parse({ view: 'all', limit: 1 }), entityId: input.entityId };
   const [row] = await orderViewQuery(ctx, one, { accounts: [], numbers: [input.orderId] });
-  // An order whose customer the caller no longer reads is not listed, and its page says nothing.
-  if (row === undefined) return { wait: null, since: null };
+  // An order whose customer the caller no longer reads is not listed: its page says so, and never
+  // that nothing stops it.
+  if (row === undefined) return { wait: null, since: null, known: false };
   const { wait, since } = toViewRow(row);
-  return { wait, since };
+  return { wait, since, known: true };
 }
 
 /** One request context's page after the cursor and, with the first page, its counts. */

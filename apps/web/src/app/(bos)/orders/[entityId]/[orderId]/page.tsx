@@ -231,7 +231,7 @@ export default async function OrderPage({
       key={orderId}
       initial={data}
       company={company}
-      wait={waits.ok ? waits.data.wait : undefined}
+      wait={waits.ok && waits.data.known ? waits.data.wait : undefined}
       credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
       recordsPayments={reach.recordsPayments}
       sendsGoods={reach.sendsGoods}

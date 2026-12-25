@@ -96,7 +96,10 @@ function ReleaseQuestion({
     },
     open,
   );
-  const { run, pending, failure } = useRecordCommand(releaseOrderCredit, { onUnsure: onClose });
+  const { run, pending, failure, typed } = useRecordCommand(releaseOrderCredit, {
+    onUnsure: onClose,
+    reasonFor: `release:${order.id}`,
+  });
   const { seen, changed, otherFailure } = useAsRead(facts, failure, {
     owesWithOrder: { label: t('facts.owesWithOrder'), show: formatRupees },
     limit: { label: t('facts.limit'), show: (limit) => formatRupees(limit ?? '0.00') },
@@ -130,6 +133,7 @@ function ReleaseQuestion({
       changed={changed}
       reason={{
         label: t('reason'),
+        typed,
         required: true,
         maxLength: 300,
         missingText: t('reasonMissing'),
@@ -147,7 +151,10 @@ function CancelQuestion({ order, open, moreLabel, onClose, onDone }: QuestionOf)
   const t = useTranslations('orders.cancel');
   const orders = useTranslations('orders');
   const facts = useOpenedWith({ state: order.state }, open);
-  const { run, pending, failure } = useRecordCommand(cancelOrder, { onUnsure: onClose });
+  const { run, pending, failure, typed } = useRecordCommand(cancelOrder, {
+    onUnsure: onClose,
+    reasonFor: `cancel:${order.id}`,
+  });
   const { seen, changed, otherFailure } = useAsRead(facts, failure, {
     state: { label: t('state'), show: (state) => orders(`state.${state}`) },
   });
@@ -168,6 +175,7 @@ function CancelQuestion({ order, open, moreLabel, onClose, onDone }: QuestionOf)
       changed={changed}
       reason={{
         label: t('reason'),
+        typed,
         required: true,
         maxLength: 300,
         missingText: t('reasonMissing'),

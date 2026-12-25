@@ -236,7 +236,7 @@ describe('the views of the orders list', () => {
       const own = await withRequestContext(maker, {}, (ctx) =>
         readOrderWait(ctx, { entityId: 1, orderId: id }),
       );
-      expect(own).toEqual({ wait, since });
+      expect(own).toEqual({ wait, since, known: true });
     }
     const colleague = { entityId: 1, orderId: ids.colleague };
     await expect(
@@ -246,6 +246,17 @@ describe('the views of the orders list', () => {
     await expect(
       withRequestContext(manager, {}, (ctx) => readOrderWait(ctx, colleague)),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('are not known to somebody who reads the order by its lead and not its customer', async () => {
+    const reader = {
+      ...maker,
+      permissions: maker.permissions.filter((g) => g.key !== 'crm.account.read'),
+    };
+    const own = await withRequestContext(reader, {}, (ctx) =>
+      readOrderWait(ctx, { entityId: 1, orderId: ids.loan }),
+    );
+    expect(own).toEqual({ wait: null, since: null, known: false });
   });
 
   it('put every other order on the way, among the delivered or in all', async () => {

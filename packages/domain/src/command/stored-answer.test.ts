@@ -49,7 +49,7 @@ function answersWith(schema: Schema, at: number): unknown[] {
   return [...(options ?? []), ...(items ?? [])].flatMap((one) => answersWith(one, at));
 }
 const answersOf = (command: AnyCommand, at: number) =>
-  answersWith(command.output as unknown as Schema, at);
+  answersWith(command.output, at);
 
 const all = Object.keys(commands).map((name) => getCommand(name));
 

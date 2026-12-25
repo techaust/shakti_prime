@@ -77,7 +77,12 @@ export interface SalesBuilderProps<P extends Preview> {
   make: {
     label: string;
     pending: boolean;
-    run: (lines: ReturnType<typeof inputOf>[], seen: ShownTotal) => void;
+    /** `chosen`: the lines with their names, for what an earlier press made in place of this one. */
+    run: (
+      lines: ReturnType<typeof inputOf>[],
+      seen: ShownTotal,
+      chosen: readonly DraftLine[],
+    ) => void;
     unsure: boolean;
     lookAgain: () => void;
   };
@@ -222,6 +227,13 @@ export function SalesBuilder<P extends Preview>({
   const [startsAlso] = useState(alsoOf);
   const guard = useLeaveGuard(
     !done && (linesKey(lines) !== linesKey(startsWith) || alsoOf !== startsAlso),
+    make.unsure
+      ? {
+          title: t('leaveUnsure.title'),
+          body: t(`leaveUnsure.${kind}`),
+          stay: t('leaveUnsure.stay'),
+        }
+      : undefined,
   );
   const searchId = `${form}-search`;
 
@@ -279,7 +291,7 @@ export function SalesBuilder<P extends Preview>({
     setEarly(current === undefined);
     if (current === undefined) return;
     setPressed({ of, ...seen });
-    make.run(lines.map(inputOf), seen);
+    make.run(lines.map(inputOf), seen, lines);
   }
 
   const button = make.unsure ? (
@@ -308,138 +320,147 @@ export function SalesBuilder<P extends Preview>({
     <>
       {before}
       {warning?.(answer?.preview)}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="flex min-w-0 flex-col gap-7" inert={held} aria-busy={make.pending}>
-          <Section title={t('items')}>
-            {lines.length === 0 ? null : (
-              <div>
-                <LineHeadings />
-                <ul aria-label={t('items')}>
-                  {lines.map((line) => {
-                    const at = answer?.keys.indexOf(line.key) ?? -1;
-                    const worked = at < 0 ? undefined : answer?.preview.lines[at];
-                    return (
-                      <LineEditor
-                        key={line.key}
-                        form={form}
-                        line={line}
-                        worksContractOffered={kitsOffered}
-                        checked={checked}
-                        answer={worked}
-                        stock={stock.get(line.key)}
-                        old={old}
-                        onChange={(change) => {
-                          setLines((all) =>
-                            all.map((l) => (l.key === line.key ? { ...l, ...change } : l)),
-                          );
-                        }}
-                        onRemove={() => {
-                          setLines(lines.filter((l) => l.key !== line.key));
-                          setGoTo({ key: afterRemoving(lines, line.key) });
-                        }}
-                      />
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            <Field
-              id={searchId}
-              label={
-                <span className="sr-only">{t(kitsOffered ? 'searchAny' : 'searchItems')}</span>
-              }
-              helper={
-                more
-                  ? t('search.foundMore', { count: PRICED_SEARCH_LIMIT })
-                  : kitsOffered
-                    ? t('searchHelper')
-                    : t(`noKits.${kind}`)
-              }
-              error={checked && lines.length === 0 ? t('addFirst') : undefined}
-              className="max-w-form"
-            >
-              <SuggestBox
-                text={words}
-                onTextChange={(typed) => {
-                  setWords(typed);
-                  setMore(false);
-                }}
-                placeholder={t(kitsOffered ? 'searchAny' : 'searchItems')}
-                maxLength={80}
-                itemKey={(choice) => `${choice.kind}:${choice.id}`}
-                find={async (typed) => {
-                  const found = await search(typed);
-                  // The box tells a search that did not work from one that found nothing.
-                  if (!found.ok) throw new Error(found.error);
-                  setMore(found.data.more);
-                  return found.data.choices;
-                }}
-                item={(choice) => (
-                  <span className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0">
-                      <span className="block font-medium break-words">{choice.name}</span>
-                      <span className="text-text-muted text-body-dense block break-words">
-                        {choice.kind === 'kit' ? t('kitCode', { code: choice.sku }) : choice.sku}
-                      </span>
-                    </span>
-                    <span className="shrink-0 tabular-nums">{formatRupees(choice.price)}</span>
-                  </span>
-                )}
-                onChoose={add}
-                words={{
-                  list: t(kitsOffered ? 'search.listAny' : 'search.listItems'),
-                  waiting: t('search.waiting'),
-                  nothing: t('search.nothing'),
-                  failed: t('search.failed'),
-                  again: t('search.again'),
-                  found: (count) => t(more ? 'search.foundMore' : 'search.found', { count }),
-                }}
-              />
-            </Field>
-          </Section>
-          {under}
-        </div>
-        <aside className="flex min-w-0 flex-col gap-6" aria-label={t(`total.${kind}`)}>
-          <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
-            {answer === undefined ? (
-              // A refusal says by itself why there is no total.
-              total.failure !== undefined ? null : (
-                <p className="text-text-muted">
-                  {t(total.working ? 'workingOut' : lines.length === 0 ? 'noTotal' : 'noQuantity')}
-                </p>
-              )
-            ) : (
-              <>
-                <div className={old ? 'text-text-muted' : undefined}>
-                  <SalesTotals
-                    totals={answer.preview.totals}
-                    supplyKind={answer.preview.supplyKind}
-                    more={underTotal?.(answer.preview) ?? []}
-                  />
+      {/* Beside each other only where both have room for their words, however large those are. */}
+      <div className="@container min-w-0">
+        <div className="grid min-w-0 gap-6 @[44rem]:grid-cols-[minmax(0,1fr)_19rem]">
+          <div
+            className="@container flex min-w-0 flex-col gap-7"
+            inert={held}
+            aria-busy={make.pending}
+          >
+            <Section title={t('items')}>
+              {lines.length === 0 ? null : (
+                <div>
+                  <LineHeadings />
+                  <ul aria-label={t('items')}>
+                    {lines.map((line) => {
+                      const at = answer?.keys.indexOf(line.key) ?? -1;
+                      const worked = at < 0 ? undefined : answer?.preview.lines[at];
+                      return (
+                        <LineEditor
+                          key={line.key}
+                          form={form}
+                          line={line}
+                          worksContractOffered={kitsOffered}
+                          checked={checked}
+                          answer={worked}
+                          stock={stock.get(line.key)}
+                          old={old}
+                          onChange={(change) => {
+                            setLines((all) =>
+                              all.map((l) => (l.key === line.key ? { ...l, ...change } : l)),
+                            );
+                          }}
+                          onRemove={() => {
+                            setLines(lines.filter((l) => l.key !== line.key));
+                            setGoTo({ key: afterRemoving(lines, line.key) });
+                          }}
+                        />
+                      );
+                    })}
+                  </ul>
                 </div>
-                {about === undefined ? null : (
-                  <p className="text-text-muted text-body-dense">{about}</p>
-                )}
-              </>
-            )}
-            {total.failure === undefined ? null : (
-              <div className="flex flex-col items-start gap-2">
-                <FailureMessage failure={{ ...total.failure, attempt: 1 }} />
-                {answer === undefined ? null : (
-                  <p className="text-text-muted text-body-dense">{t('totalBefore')}</p>
-                )}
-                {/* The same lines would be refused again: only a lost answer is asked for anew. */}
-                {mayBeSaved(total.failure) ? (
-                  <Button variant="secondary" size="sm" onClick={total.again}>
-                    {t('search.again')}
-                  </Button>
-                ) : null}
-              </div>
-            )}
-            {besideTotal?.(answer?.preview, old)}
+              )}
+              <Field
+                id={searchId}
+                label={
+                  <span className="sr-only">{t(kitsOffered ? 'searchAny' : 'searchItems')}</span>
+                }
+                helper={
+                  more
+                    ? t('search.foundMore', { count: PRICED_SEARCH_LIMIT })
+                    : kitsOffered
+                      ? t('searchHelper')
+                      : t(`noKits.${kind}`)
+                }
+                error={checked && lines.length === 0 ? t('addFirst') : undefined}
+                className="max-w-form"
+              >
+                <SuggestBox
+                  text={words}
+                  onTextChange={(typed) => {
+                    setWords(typed);
+                    setMore(false);
+                  }}
+                  placeholder={t(kitsOffered ? 'searchAny' : 'searchItems')}
+                  maxLength={80}
+                  itemKey={(choice) => `${choice.kind}:${choice.id}`}
+                  find={async (typed) => {
+                    const found = await search(typed);
+                    // The box tells a search that did not work from one that found nothing.
+                    if (!found.ok) throw new Error(found.error);
+                    setMore(found.data.more);
+                    return found.data.choices;
+                  }}
+                  item={(choice) => (
+                    <span className="flex items-baseline justify-between gap-4">
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">{choice.name}</span>
+                        <span className="text-text-muted text-body-dense block break-words">
+                          {choice.kind === 'kit' ? t('kitCode', { code: choice.sku }) : choice.sku}
+                        </span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">{formatRupees(choice.price)}</span>
+                    </span>
+                  )}
+                  onChoose={add}
+                  words={{
+                    list: t(kitsOffered ? 'search.listAny' : 'search.listItems'),
+                    waiting: t('search.waiting'),
+                    nothing: t('search.nothing'),
+                    failed: t('search.failed'),
+                    again: t('search.again'),
+                    found: (count) => t(more ? 'search.foundMore' : 'search.found', { count }),
+                  }}
+                />
+              </Field>
+            </Section>
+            {under}
           </div>
-          {aside}
-        </aside>
+          <aside className="flex min-w-0 flex-col gap-6" aria-label={t(`total.${kind}`)}>
+            <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
+              {answer === undefined ? (
+                // A refusal says by itself why there is no total.
+                total.failure !== undefined ? null : (
+                  <p className="text-text-muted">
+                    {t(
+                      total.working ? 'workingOut' : lines.length === 0 ? 'noTotal' : 'noQuantity',
+                    )}
+                  </p>
+                )
+              ) : (
+                <>
+                  <div className={old ? 'text-text-muted' : undefined}>
+                    <SalesTotals
+                      totals={answer.preview.totals}
+                      supplyKind={answer.preview.supplyKind}
+                      more={underTotal?.(answer.preview) ?? []}
+                    />
+                  </div>
+                  {about === undefined ? null : (
+                    <p className="text-text-muted text-body-dense">{about}</p>
+                  )}
+                </>
+              )}
+              {total.failure === undefined ? null : (
+                <div className="flex flex-col items-start gap-2">
+                  <FailureMessage failure={{ ...total.failure, attempt: 1 }} />
+                  {answer === undefined ? null : (
+                    <p className="text-text-muted text-body-dense">{t('totalBefore')}</p>
+                  )}
+                  {/* The same lines would be refused again: only a lost answer is asked for anew. */}
+                  {mayBeSaved(total.failure) ? (
+                    <Button variant="secondary" size="sm" onClick={total.again}>
+                      {t('search.again')}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+              {besideTotal?.(answer?.preview, old)}
+            </div>
+            {aside}
+          </aside>
+        </div>
       </div>
       <SpokenTotal amount={amount} old={old} />
       {guard.question}

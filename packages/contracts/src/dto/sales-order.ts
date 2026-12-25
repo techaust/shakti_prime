@@ -216,7 +216,12 @@ export const OrderViewRowDto = z
 export type OrderViewRowDto = z.infer<typeof OrderViewRowDto>;
 
 /** What one order waits for and since when, as its row in the lists says it. */
-export const OrderWaitDto = OrderViewRowDto.pick({ wait: true, since: true });
+export const OrderWaitDto = OrderViewRowDto.pick({ wait: true, since: true })
+  .extend({
+    /** False when the caller no longer reads the customer: nobody can tell them what it waits for. */
+    known: z.boolean(),
+  })
+  .strict();
 export type OrderWaitDto = z.infer<typeof OrderWaitDto>;
 
 /** How many orders each view holds, under the filters of the page. */

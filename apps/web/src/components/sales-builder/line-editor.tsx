@@ -13,8 +13,12 @@ import { formatCount, formatRupees } from '../../screens/format';
 import { AvailabilityValue } from '../inventory/availability';
 import { problemOf, type DraftLine } from './draft-lines';
 
-/** The columns of the lines where they have room; on a phone each line is a card. */
-const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10.5rem_6rem_7rem_2.25rem] md:gap-x-2 md:items-center';
+/**
+ * The columns of the lines where the form has room for them; else each line is a card, whose amount
+ * goes under its quantity before the box is narrower than its number.
+ */
+const COLUMNS =
+  '@[36rem]:grid @[36rem]:grid-cols-[minmax(0,1fr)_10.5rem_6rem_7rem_2.25rem] @[36rem]:gap-x-2 @[36rem]:items-center';
 
 /** The names over the lines, for the eye: each control says its own to a screen reader. */
 export function LineHeadings() {
@@ -22,7 +26,7 @@ export function LineHeadings() {
   return (
     <div
       aria-hidden
-      className={`border-border text-text-muted text-caption hidden border-b py-2 font-medium md:grid ${COLUMNS}`}
+      className={`border-border text-text-muted text-caption hidden border-b py-2 font-medium ${COLUMNS}`}
     >
       <span>{t('item')}</span>
       <span>{t('quantity')}</span>
@@ -94,9 +98,9 @@ export function LineEditor({
     Number(answer.unitPrice) !== Number(choice.price);
   return (
     <li
-      className={`border-border grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 border-b py-3 ${COLUMNS}`}
+      className={`border-border flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3 ${COLUMNS}`}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 @max-[36rem]:basis-[calc(100%-3.5rem)]">
         <p className="font-semibold break-words">{name}</p>
         <p className="text-text-muted text-body-dense break-words">
           {choice.kind === 'kit' ? t('kitCode', { code: choice.sku }) : choice.sku}
@@ -116,7 +120,7 @@ export function LineEditor({
         ) : null}
       </div>
       <div
-        className="min-w-0 max-md:order-3"
+        className="min-w-0 @max-[36rem]:order-3 @max-[36rem]:max-w-full @max-[36rem]:shrink-0"
         onBlur={() => {
           setLeft(true);
         }}
@@ -155,7 +159,7 @@ export function LineEditor({
           )}
         </Field>
       </div>
-      <p className="hidden text-right tabular-nums md:block">
+      <p className="hidden text-right tabular-nums @[36rem]:block">
         <span className="sr-only">{t('rateIs')} </span>
         {rate === null ? (
           t('noPrice')
@@ -167,7 +171,7 @@ export function LineEditor({
         )}
       </p>
       <p
-        className={`self-center text-right font-semibold tabular-nums max-md:order-4 ${old ? 'text-text-muted' : ''}`}
+        className={`self-center text-right font-semibold tabular-nums @max-[36rem]:order-4 @max-[36rem]:ml-auto ${old ? 'text-text-muted' : ''}`}
       >
         <span className="sr-only">{t('amountIs')} </span>
         {answer === undefined ? t('noAmount') : formatRupees(answer.taxableValue)}
@@ -177,12 +181,12 @@ export function LineEditor({
         size="icon"
         aria-label={t('remove', { name })}
         onClick={onRemove}
-        className="max-md:order-2 max-md:-mt-2 max-md:-mr-3 max-md:justify-self-end"
+        className="@max-[36rem]:order-2 @max-[36rem]:-mt-2 @max-[36rem]:-mr-3 @max-[36rem]:ml-auto"
       >
         <CloseIcon aria-hidden />
       </Button>
       {worksContractOffered ? (
-        <div className="order-last col-span-full max-w-sm">
+        <div className="order-last col-span-full max-w-sm @max-[36rem]:basis-full">
           <Switch
             label={t('asOneJob')}
             checked={line.worksContract}

@@ -976,6 +976,25 @@ describe('the quote panel of a suggestion', () => {
     expect(await read(lc, itemId)).toMatchObject({ sizedAgain: true, liveQuote: true });
   });
 
+  it('says that it is decided once somebody approved it, and is not found for a stranger still', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'needs_approval' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    const answer = await runSizing(event(lead.id, sizingId), provider([PUMP_ANSWER]).deps);
+    const itemId = answer?.inboxItemId ?? '';
+    await run(lc, rejectInboxItem, { entityId: E, itemId });
+    await expect(read(lc, itemId)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'inbox_item_transition_not_allowed' },
+    });
+    const other = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
+    const stranger = await createTestPrincipal('tele_caller_lc', [E], { id: other.id });
+    await expect(read(stranger, itemId)).rejects.toMatchObject({
+      details: { reason: 'inbox_item_missing' },
+    });
+  });
+
   it('is not found for a person whose inbox the suggestion is not in, and refused to an agent', async () => {
     await setting({ cap: 100_000 });
     await setting({ autonomy: 'suggest' });

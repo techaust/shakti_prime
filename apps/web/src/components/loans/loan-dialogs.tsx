@@ -341,7 +341,10 @@ function DisburseForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useRecordCommand(rejectLoan, { onUnsure: onClose });
+  const { run, pending, failure, typed } = useRecordCommand(rejectLoan, {
+    onUnsure: onClose,
+    reasonFor: `reject:${loan?.id ?? ''}`,
+  });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   if (loan === undefined) return null;
 
@@ -361,7 +364,7 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
         <DialogDescription>{t('reject.intro')}</DialogDescription>
       </DialogHeader>
       <Field id="loan-reject-reason" label={t('reject.reason')} error={fieldError('reason')}>
-        <Textarea name="reason" maxLength={300} rows={3} required />
+        <Textarea name="reason" defaultValue={typed} maxLength={300} rows={3} required />
       </Field>
       <FailureMessage failure={formFailure} />
       <Footer pending={pending} submit={t('reject.submit')} onClose={onClose} danger />
@@ -371,7 +374,10 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function WaiveForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useRecordCommand(waiveLoanGates, { onUnsure: onClose });
+  const { run, pending, failure, typed } = useRecordCommand(waiveLoanGates, {
+    onUnsure: onClose,
+    reasonFor: `waive:${loan?.id ?? ''}`,
+  });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   if (loan === undefined) return null;
 
@@ -391,7 +397,7 @@ function WaiveForm({ view, loan, onClose, onSaved }: FormProps) {
         <DialogDescription>{t('waive.intro')}</DialogDescription>
       </DialogHeader>
       <Field id="loan-waive-reason" label={t('waive.reason')} error={fieldError('reason')}>
-        <Textarea name="reason" maxLength={300} rows={3} required />
+        <Textarea name="reason" defaultValue={typed} maxLength={300} rows={3} required />
       </Field>
       <FailureMessage failure={formFailure} />
       <Footer pending={pending} submit={t('waive.submit')} onClose={onClose} />

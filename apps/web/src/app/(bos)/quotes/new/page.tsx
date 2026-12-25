@@ -7,6 +7,7 @@ import { quoteSuggestion } from '../../../../actions/agents';
 import { listSalespeople } from '../../../../actions/orders';
 import { listQuoteLeads, loadQuoteForm } from '../../../../actions/quotes';
 import { QuoteForm } from '../../../../components/quotes/quote-form';
+import { SuggestionDecided } from '../../../../components/quotes/suggestion-decided';
 import { QuoteLeads } from '../../../../components/quotes/quote-leads';
 import { ListFailed } from '../../../../components/sales-lists/list-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';
@@ -34,8 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * lead, `?company=<company>&lead=<lead>`, which the lead's own page opens too. A lead the caller may
  * not read, or an address that names none rightly, shows the not-found screen. AG1:
  * `&suggestion=<inbox item>` opens it filled in with the Sizing & Quote agent's suggestion for that
- * lead, read under the caller; a suggestion of another lead, or one already decided or out of the
- * caller's inbox, shows the not-found screen too.
+ * lead, read under the caller; one that is decided already says so, with the way to the lead, and a
+ * suggestion of another lead or out of the caller's inbox shows the not-found screen too.
  */
 export default async function NewQuotePage({
   searchParams,
@@ -110,6 +111,9 @@ export default async function NewQuotePage({
   ) {
     notFound();
   }
+  // Decided already: by somebody else, or by this person's own press whose answer was lost.
+  const decided =
+    suggestion?.ok === false && suggestion.error === 'inbox_item_transition_not_allowed';
   const suggested = suggestion?.ok === true ? suggestion.data.lines : [];
   const form = await loadQuoteForm({
     entityId,
@@ -118,6 +122,13 @@ export default async function NewQuotePage({
     kitIds: suggested.flatMap((line) => (line.kitId === undefined ? [] : [line.kitId])),
   });
   if (!form.ok && ['lead_missing', 'forbidden'].includes(form.error)) notFound();
+  if (form.ok && decided && itemId !== undefined) {
+    return (
+      <Page title={t('builder.for', { name: form.data.customerName })} back={back} width="detail">
+        <SuggestionDecided builder={form.data} itemId={itemId} />
+      </Page>
+    );
+  }
   if (!form.ok || suggestion?.ok === false) {
     return (
       <Page title={t('builder.pageTitle')} back={back} width="detail">

@@ -508,7 +508,10 @@ function RequoteQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf
 /** A withdrawn quote can no longer be sent or accepted, so it asks why. */
 function WithdrawQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf) {
   const t = useTranslations('quotes.page');
-  const { run, pending, failure } = useRecordCommand(withdrawQuote, { onUnsure: onClose });
+  const { run, pending, failure, typed } = useRecordCommand(withdrawQuote, {
+    onUnsure: onClose,
+    reasonFor: `withdraw:${quote.id}`,
+  });
   const refusal = useRefusal(failure);
   return (
     <Question
@@ -525,6 +528,7 @@ function WithdrawQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionO
       error={refusal}
       reason={{
         label: t('withdrawReason'),
+        typed,
         required: true,
         maxLength: 300,
         missingText: t('withdrawReasonMissing'),

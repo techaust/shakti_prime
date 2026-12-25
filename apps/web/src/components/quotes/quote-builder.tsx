@@ -27,6 +27,7 @@ import { lineOf, type DraftLine } from '../sales-builder/draft-lines';
 import { ListMissing } from '../sales-builder/list-missing';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { Day } from '../sales-lists/day';
+import { useSayEarlier } from '../sales-builder/use-say-earlier';
 import { usePress } from '../screens/use-press';
 import { Page } from '../shell/page';
 import { SizingSummary } from './sizing-summary';
@@ -94,24 +95,31 @@ export function QuoteBuilder({
   const [done, setDone] = useState(false);
   const approving = suggestion?.autonomy === 'needs_approval';
   const { entityId, opportunityId, unsentQuote } = builder;
-  const open = (quote: QuoteDto) => {
+  const sayEarlier = useSayEarlier('quote');
+  /** Opens the quote; one an earlier press made says so, and what differs from the lines pressed. */
+  const open = (quote: QuoteDto, earlier: boolean, chosen?: readonly DraftLine[]) => {
     setDone(true);
-    toast.success(t('made', { number: quote.quoteNo }));
+    if (earlier) sayEarlier({ number: quote.quoteNo, lines: quote.lines }, chosen);
+    else toast.success(t('made', { number: quote.quoteNo }));
     if (onCreated === undefined) router.push(quoteHref(quote.entityId, quote.id));
     else onCreated(quote);
   };
-  const approved = () => {
+  const approved = (_item: unknown, earlier: boolean) => {
     setDone(true);
-    toast.success(t('suggestionApproved'));
+    toast.success(t(earlier ? 'suggestionApprovedEarlier' : 'suggestionApproved'));
     router.push('/inbox');
   };
   const make = usePress(createQuote, {
     place: `quote:${String(entityId)}:${opportunityId}`,
-    onEarlier: open,
+    onEarlier: (quote) => {
+      open(quote, true);
+    },
   });
   const approve = usePress(editSuggestion, {
     place: approving ? `suggestion:${suggestion.itemId}` : undefined,
-    onEarlier: approved,
+    onEarlier: (item) => {
+      approved(item, true);
+    },
   });
 
   // The approval would be refused (`quote_sizing_changed`), so it is not offered.
@@ -157,9 +165,13 @@ export function QuoteBuilder({
       make={{
         label: t(approving ? 'approveLines' : 'createQuote'),
         pending: approving ? approve.pending : make.pending,
-        run: (lines, seen) => {
+        run: (lines, seen, chosen) => {
           if (approving) approveSuggestion(suggestion.itemId, lines, seen);
-          else make.run({ entityId, opportunityId, scheme, lines, seen }, open);
+          else {
+            make.run({ entityId, opportunityId, scheme, lines, seen }, (quote, earlier) => {
+              open(quote, earlier, chosen);
+            });
+          }
         },
         unsure: approving ? approve.unsure : make.unsure,
         lookAgain: () => {

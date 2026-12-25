@@ -44,8 +44,9 @@ export function PaymentDialog({
   const named = useTranslations('finance.waive');
   const tab = useTranslations('finance.tab');
   const common = useTranslations('common');
-  const waive = useRecordCommand(waiveMilestone, { onUnsure: onClose });
-  const cancel = useRecordCommand(cancelProforma, { onUnsure: onClose });
+  const reasonFor = `${target.kind}:${target.kind === 'waive' ? target.milestone.id : target.proforma.id}`;
+  const waive = useRecordCommand(waiveMilestone, { onUnsure: onClose, reasonFor });
+  const cancel = useRecordCommand(cancelProforma, { onUnsure: onClose, reasonFor });
   const command = target.kind === 'waive' ? waive : cancel;
   const { fieldError, formFailure } = useFieldFailure(command.failure, ['reason']);
 
@@ -103,7 +104,13 @@ export function PaymentDialog({
             label={t('reason')}
             error={fieldError('reason')}
           >
-            <Textarea name="reason" maxLength={MILESTONE_REASON_MAX} rows={3} required />
+            <Textarea
+              name="reason"
+              defaultValue={command.typed}
+              maxLength={MILESTONE_REASON_MAX}
+              rows={3}
+              required
+            />
           </Field>
           <FailureMessage failure={formFailure} />
           <DialogFooter>

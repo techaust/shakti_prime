@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
-import type { LeaveQuestion } from './leave-question';
+import type { LeaveQuestion, LeaveWords } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
@@ -18,6 +18,9 @@ interface BrowserNavigation {
  * (`unsaved.ts`), and by closing or reloading the tab, where the browser asks in its own words
  * (Safari on an iPhone is known not to).
  *
+ * `words` ask it where nobody knows whether the changes are saved (`usePress()`): they may be, and
+ * the words say where to look.
+ *
  * The screen shows `question` anywhere outside a form. For what drops the changes without leaving
  * the page (another company's list, a Back to list button) it calls `ask` with what to do then,
  * which runs at once when nothing is unsaved.
@@ -27,7 +30,10 @@ interface BrowserNavigation {
  * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
  * button on the second Back, so either loses the changes to a person who presses Back twice.
  */
-export function useLeaveGuard(unsaved: boolean): {
+export function useLeaveGuard(
+  unsaved: boolean,
+  words?: LeaveWords,
+): {
   ask: (leave: () => void) => void;
   question: ReactNode;
 } {
@@ -125,6 +131,7 @@ export function useLeaveGuard(unsaved: boolean): {
     question:
       leaving && Question ? (
         <Question
+          words={words}
           onStay={stay}
           onLeave={() => {
             stay();

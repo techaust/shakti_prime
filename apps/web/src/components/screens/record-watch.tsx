@@ -42,6 +42,9 @@ interface Watch {
   refused: (untold?: boolean) => void;
   /** Nobody knows whether it was saved: the page looks on through the press, and offers nothing. */
   lost: (doubt: Doubt) => void;
+  /** The reasons typed for presses whose answer was lost, by what each was for. */
+  typed: Readonly<Record<string, string>>;
+  keepTyped: (name: string, reason: string) => void;
   alert: ReactNode;
   news: ReactNode;
 }
@@ -77,6 +80,7 @@ export function RecordWatch({
   const [shown, setShown] = useState<string>();
   const [notSaved, setNotSaved] = useState(false);
   const [doubt, setDoubt] = useState<Doubt>();
+  const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
   const at = useRef(version);
 
   const readAgain = useCallback(() => {
@@ -101,6 +105,10 @@ export function RecordWatch({
   const lost = useCallback((of: Doubt) => {
     setShown(at.current);
     setDoubt(of);
+  }, []);
+
+  const keepTyped = useCallback((name: string, reason: string) => {
+    setTyped((all) => ((all[name] ?? '') === reason ? all : { ...all, [name]: reason }));
   }, []);
 
   function lookAgain() {
@@ -149,7 +157,9 @@ export function RecordWatch({
     />
   ) : null;
   return (
-    <WatchContext value={{ standing, moved, readAgain, pressed, refused, lost, alert, news }}>
+    <WatchContext
+      value={{ standing, moved, readAgain, pressed, refused, lost, typed, keepTyped, alert, news }}
+    >
       {children}
     </WatchContext>
   );
@@ -188,9 +198,16 @@ export function useRecordCommand<T, I = unknown>(
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>,
   {
     onUnsure,
+    reasonFor,
     ...where
   }: {
     onUnsure?: () => void;
+    /**
+     * What the question is of (`cancel:<order>`), where it asks for a reason. The reason of a press
+     * whose answer was lost is kept while the page is open, until the press is saved: the question
+     * opens with it again (`typed`).
+     */
+    reasonFor?: string | undefined;
     place?: string | undefined;
     onEarlier?: (data: T) => void;
   } = {},
@@ -221,10 +238,19 @@ export function useRecordCommand<T, I = unknown>(
     });
     onUnsure?.();
   }
-  const run = (input: I, onDone: Landed<T>) => {
+  const run = (input: I, then: Landed<T>) => {
+    const reason = (input as { reason?: unknown } | null)?.reason;
+    const keepTyped = (words: string) => {
+      if (reasonFor !== undefined) watch?.keepTyped(reasonFor, words);
+    };
+    const onDone: Landed<T> = (data, earlier) => {
+      keepTyped('');
+      then(data, earlier);
+    };
     watch?.pressed();
     press.run(input, onDone, {
       onFailed: (failure) => {
+        if (failure.error === 'answer_unknown' && typeof reason === 'string') keepTyped(reason);
         hear(failure, onDone);
       },
     });
@@ -232,6 +258,7 @@ export function useRecordCommand<T, I = unknown>(
   return {
     ...press,
     run,
+    typed: reasonFor === undefined ? '' : (watch?.typed[reasonFor] ?? ''),
     // What nobody knows yet the page's notice says, once.
     failure: watch !== undefined && press.unsure ? undefined : press.failure,
     pending: press.pending || watch?.standing === 'reading',

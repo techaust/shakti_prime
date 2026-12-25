@@ -15,6 +15,8 @@ import { createOrder, previewOrder, searchOrderItems } from '../../actions/order
 import { orderHref } from '../../screens/orders';
 import { DealerCredit, WillBeHeld } from '../sales-builder/dealer-credit';
 import { ListMissing } from '../sales-builder/list-missing';
+import type { DraftLine } from '../sales-builder/draft-lines';
+import { useSayEarlier } from '../sales-builder/use-say-earlier';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { usePress } from '../screens/use-press';
 import { Page } from '../shell/page';
@@ -42,14 +44,19 @@ export function OrderBuilder({
   const router = useRouter();
   const [done, setDone] = useState(false);
   const { entityId, accountId } = builder;
-  const open = (order: SalesOrderDto) => {
+  const sayEarlier = useSayEarlier('order');
+  /** Opens the order; one an earlier press made says so, and what differs from the lines pressed. */
+  const open = (order: SalesOrderDto, earlier: boolean, chosen?: readonly DraftLine[]) => {
     setDone(true);
-    toast.success(t('made', { number: order.soNo }));
+    if (earlier) sayEarlier({ number: order.soNo, lines: order.lines }, chosen);
+    else toast.success(t('made', { number: order.soNo }));
     router.push(orderHref(order.entityId, order.id));
   };
   const make = usePress(createOrder, {
     place: `order:${String(entityId)}:${accountId}`,
-    onEarlier: open,
+    onEarlier: (order) => {
+      open(order, true);
+    },
   });
   if (builder.tierName === null || builder.priceListId === null) {
     return (
@@ -81,8 +88,10 @@ export function OrderBuilder({
       make={{
         label: t('create'),
         pending: make.pending,
-        run: (lines, seen) => {
-          make.run({ entityId, accountId, lines: lines.map(itemLine), seen }, open);
+        run: (lines, seen, chosen) => {
+          make.run({ entityId, accountId, lines: lines.map(itemLine), seen }, (order, earlier) => {
+            open(order, earlier, chosen);
+          });
         },
         unsure: make.unsure,
         lookAgain: () => {
