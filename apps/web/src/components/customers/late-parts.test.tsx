@@ -30,7 +30,24 @@ vi.mock('@shakti/ui', async (original) => {
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
-vi.mock('../../actions/crm', () => ({}));
+vi.mock('../../actions/crm', () => ({
+  addNote: vi.fn(),
+  archiveTag: vi.fn(),
+  cancelTask: vi.fn(),
+  completeTask: vi.fn(),
+  createTag: vi.fn(),
+  createTask: vi.fn(),
+  listTimeline: vi.fn(),
+  loadAccount360: vi.fn(),
+  recordConsent: vi.fn(),
+  rescheduleTask: vi.fn(),
+  tagLead: vi.fn(),
+  untagLead: vi.fn(),
+  updateAccount: vi.fn(),
+  updateContact: vi.fn(),
+  upsertSite: vi.fn(),
+  withdrawConsent: vi.fn(),
+}));
 vi.mock('../../actions/files', () => ({ openFile: vi.fn() }));
 vi.mock('../../actions/quotes', () => ({ listTierOptions: vi.fn(), setCustomerTier: vi.fn() }));
 vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => 'the sizes' }));
@@ -109,20 +126,30 @@ const show = () =>
 function held() {
   let come: () => void = () => undefined;
   let fail: () => void = () => undefined;
-  const until = new Promise<void>((resolve, reject) => {
+  const code = new Promise<void>((resolve, reject) => {
     come = resolve;
     fail = () => {
       reject(new Error('no signal'));
     };
   });
-  return { until, come, fail };
+  return { code, come, fail };
+}
+/** Tries again until what comes late is there. */
+async function until<T>(look: () => T): Promise<T> {
+  for (let tries = 0; ; tries += 1) {
+    await settled();
+    try {
+      return look();
+    } catch (error) {
+      if (tries > 80) throw error;
+    }
+  }
 }
 const text = () => document.body.textContent;
 const dialogs = () => [...document.querySelectorAll('[role="dialog"]')];
 /** The one dialog that is open, once its code is here. */
 const dialog = (title: string) =>
-  vi.waitFor(async () => {
-    await settled();
+  until(() => {
     expect(dialogs()).toHaveLength(1);
     expect(dialogs()[0]?.textContent).toContain(title);
   });
@@ -140,8 +167,8 @@ afterEach(async () => {
 
 describe('a dialog of the customer’s page', () => {
   it('opens once it has come, with its button waiting and the keyboard there meanwhile', async () => {
-    const { until, come } = held();
-    signal.press = until;
+    const { code, come } = held();
+    signal.press = code;
     await show();
     await click(button(words.tasks.add));
     await settled();
@@ -154,8 +181,8 @@ describe('a dialog of the customer’s page', () => {
   });
 
   it('says so with no signal, and comes with the next press', async () => {
-    const { until, fail } = held();
-    signal.press = until;
+    const { code, fail } = held();
+    signal.press = code;
     await show();
     await click(button(words.timeline.addNote));
     fail();
@@ -169,8 +196,8 @@ describe('a dialog of the customer’s page', () => {
   });
 
   it('is the one pressed last, and only that one', async () => {
-    const { until, come } = held();
-    signal.press = until;
+    const { code, come } = held();
+    signal.press = code;
     await show();
     await click(button(words.tasks.add));
     await click(button(words.timeline.addNote));
@@ -181,15 +208,14 @@ describe('a dialog of the customer’s page', () => {
 
 describe('the parts of a lead', () => {
   it('unfold as they come, both that were asked for, wherever the person is by then', async () => {
-    const { until, come } = held();
-    signal.press = until;
+    const { code, come } = held();
+    signal.press = code;
     await show();
     await click(button(words.leads.sizeLead));
     await click(button(en.qualification.show));
     expect(text()).not.toContain('the sizes');
     come();
-    await vi.waitFor(async () => {
-      await settled();
+    await until(() => {
       expect(text()).toContain('the sizes');
       expect(text()).toContain('the details');
     });
@@ -199,8 +225,8 @@ describe('the parts of a lead', () => {
   });
 
   it('say so with no signal, and unfold with the next press', async () => {
-    const { until, fail } = held();
-    signal.press = until;
+    const { code, fail } = held();
+    signal.press = code;
     await show();
     await click(button(words.leads.sizeLead));
     fail();
@@ -208,8 +234,7 @@ describe('the parts of a lead', () => {
     expect(said.error).toHaveBeenCalledExactlyOnceWith(en.common.openFailed);
     signal.press = Promise.resolve();
     await click(button(words.leads.sizeLead));
-    await vi.waitFor(async () => {
-      await settled();
+    await until(() => {
       expect(text()).toContain('the sizes');
     });
   });
@@ -217,8 +242,8 @@ describe('the parts of a lead', () => {
 
 describe('raising a warranty claim', () => {
   it('waits for its dialog, says so with no signal, and comes with the next press', async () => {
-    const { until, fail } = held();
-    signal.press = until;
+    const { code, fail } = held();
+    signal.press = code;
     await show();
     await click(button(en.warranty.raise));
     expect(waits(en.warranty.raise)).toBe(true);

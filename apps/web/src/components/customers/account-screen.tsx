@@ -72,11 +72,11 @@ const loadDetails = () => import('../leads/qualification-card').then((m) => m.Qu
  */
 function partOfPage<P extends object>(load: () => Promise<ComponentType<P>>) {
   return function PartOfPage(props: P) {
-    const fetched = () =>
-      lazy(() =>
+    const fetched = (): ComponentType<P> =>
+      lazy<ComponentType<P>>(() =>
         load().then(
           (part) => ({ default: part }),
-          () => ({
+          (): { default: ComponentType<P> } => ({
             default: () => (
               <NotHere
                 onAgain={() => {
@@ -358,12 +358,12 @@ export function AccountScreen({
         {duplicates === undefined ||
         (duplicates.candidates.length === 0 && duplicates.merges.length === 0) ? null : (
           <AccountDuplicates
-              initial={duplicates}
-              accountId={view.account.id}
-              entityId={view.entityId}
-              companies={companies}
-              onChanged={reload}
-            />
+            initial={duplicates}
+            accountId={view.account.id}
+            entityId={view.entityId}
+            companies={companies}
+            onChanged={reload}
+          />
         )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
@@ -373,10 +373,10 @@ export function AccountScreen({
             <Consents view={view} />
             {documentLimit === undefined ? null : (
               <CustomerDocuments
-                  entityId={view.entityId}
-                  accountId={view.account.id}
-                  limit={documentLimit}
-                />
+                entityId={view.entityId}
+                accountId={view.account.id}
+                limit={documentLimit}
+              />
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">

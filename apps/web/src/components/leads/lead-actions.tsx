@@ -16,6 +16,7 @@ import { whenHere } from '../calling/when-here';
 import { usePartOnPress } from '../screens/use-part-on-press';
 import { PageMore } from '../shell/page-more';
 import type { LeadAsk } from './answered-question';
+import type { LeadQuestion } from './lead-questions';
 
 const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
 /** Fetched once the page stands, and until it is here, so that it opens should the signal go. */
@@ -42,7 +43,7 @@ export function useLeadQuestions(
   if (asked !== undefined && asked.opportunityId !== opportunityId) setAsked(undefined);
   const more = () => moreRef.current?.querySelector('button') ?? null;
   /** Asks a question, for the button that was pressed or an entry of More. */
-  const ask = (question: LeadAsk, button = more()) => {
+  const ask = (question: LeadAsk, button: HTMLElement | null = more()) => {
     if (opportunityId === undefined || button === null) return;
     setAsked({ question, opportunityId });
     open(button);
@@ -123,7 +124,7 @@ export function leadHeader({
   const quotes = quote !== undefined && can.quote && open;
   const calls = call.way !== 'none';
   const again = lead.state === 'lost' && lead.reopenUntil !== null && can.write;
-  const item = (question: LeadAsk, offered: boolean, serious = false): MoreItem[] =>
+  const item = (question: LeadQuestion, offered: boolean, serious = false): MoreItem[] =>
     offered
       ? [
           {

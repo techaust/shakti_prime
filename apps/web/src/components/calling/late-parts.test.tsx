@@ -3,25 +3,45 @@ import type { CallQueueItemDto, ConvertingBoardDto } from '@shakti/contracts';
 import type * as Kit from '@shakti/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  mount,
+  press as pressOn,
+  settled,
+  unmount,
+} from '../../testing/mount';
 import { leadFixture } from '../leads/lead-fixture';
 
 // What comes with its press on Calling and Converting (docs/runs/phase7/vs-leads.md, "Room on
 // Calling"): the questions under More and the list of the keys, while their code is on its way and
 // with no signal.
 
-const { signal, said, answers, action } = vi.hoisted(() => {
+const { signal, said, answers, action, lost } = vi.hoisted(() => {
   const given = new Map<string, unknown>();
+  const waiting: (() => void)[] = [];
   return {
+    /**
+     * Loses the answers still awaited: React joins what is pending across roots, so one would stay
+     * with the next test.
+     */
+    lost: () => {
+      for (const lose of waiting.splice(0)) lose();
+    },
     /** How the code asked for by a press arrives: at once, when the test says so, or never. */
     signal: { until: Promise.resolve(), keys: Promise.resolve() },
     said: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
-    /** What an action answers; one without an answer here never gets one. */
+    /** What an action answers; one without an answer here waits until the test is over. */
     answers: given,
     action: (name: string) => () =>
       given.has(name)
         ? Promise.resolve({ ok: true, data: given.get(name) })
-        : new Promise(() => undefined),
+        : new Promise((_, reject) => {
+            waiting.push(() => {
+              reject(new Error('the test is over'));
+            });
+          }),
   };
 });
 vi.mock('@shakti/ui', async (original) => {
@@ -69,6 +89,7 @@ vi.mock('../../actions/copilot', () => ({
 vi.mock('../../actions/crm', () => ({
   loadAccount360: action('loadAccount360'),
   withdrawConsent: action('withdrawConsent'),
+  loseOpportunity: action('loseOpportunity'),
   nurtureOpportunity: action('nurtureOpportunity'),
 }));
 vi.mock('./calling-details', () => ({ CallingDetails: () => null }));
@@ -126,13 +147,25 @@ const board: ConvertingBoardDto = { asOf: NOW, truncated: false, leads: [], acti
 function held() {
   let come: () => void = () => undefined;
   let fail: () => void = () => undefined;
-  const until = new Promise<void>((resolve, reject) => {
+  const code = new Promise<void>((resolve, reject) => {
     come = resolve;
     fail = () => {
       reject(new Error('no signal'));
     };
   });
-  return { until, come, fail };
+  return { code, come, fail };
+}
+
+/** Tries again until what comes late is there. */
+async function until<T>(look: () => T): Promise<T> {
+  for (let tries = 0; ; tries += 1) {
+    await settled();
+    try {
+      return look();
+    } catch (error) {
+      if (tries > 80) throw error;
+    }
+  }
 }
 
 const dialogs = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
@@ -142,10 +175,11 @@ const more = (name = FIRST) => {
   if (found === null) throw new Error('no More');
   return found;
 };
-/** Chooses an entry of More, as a pointer does. */
+/** Chooses an entry of More, which a key opens. */
 async function choose(entry: string): Promise<void> {
-  await click(more());
-  const found = await vi.waitFor(() => {
+  more().focus();
+  await pressOn('Enter');
+  const found = await until(() => {
     const one = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (e) => e.textContent === entry,
     );
@@ -157,8 +191,7 @@ async function choose(entry: string): Promise<void> {
 }
 /** The one question that is open, once its own code is here too. */
 const question = (title: string) =>
-  vi.waitFor(async () => {
-    await settled();
+  until(() => {
     expect(dialogs()).toHaveLength(1);
     expect(dialogs()[0]?.textContent).toContain(title.replace('{name}', FIRST));
     return dialogs()[0];
@@ -175,14 +208,15 @@ beforeEach(() => {
   answers.clear();
   answers.set('loadAccount360', { consents: [] });
   answers.set('listCallQueue', {
-    items: [item(SECOND)],
+    items: [item(FIRST), item(SECOND)],
     nextCursor: null,
     asOf: NOW,
-    counts: { now: 1, later: 0 },
+    counts: { now: 2, later: 0 },
   });
   answers.set('loadLeadPage', lead(SECOND));
 });
 afterEach(async () => {
+  await acted(lost);
   await settled();
   await unmount();
   vi.clearAllMocks();
@@ -190,8 +224,8 @@ afterEach(async () => {
 
 describe('a question under More, on its way', () => {
   it('opens once it has come, with More waiting and the keyboard in its place meanwhile', async () => {
-    const { until, come } = held();
-    signal.until = until;
+    const { code, come } = held();
+    signal.until = code;
     await mount(calling);
     await choose(en.calling.stopCalls);
     expect(dialogs()).toHaveLength(0);
@@ -203,8 +237,8 @@ describe('a question under More, on its way', () => {
   });
 
   it('says so with no signal, keeps the lead, and comes with the next press', async () => {
-    const { until, fail } = held();
-    signal.until = until;
+    const { code, fail } = held();
+    signal.until = code;
     await mount(calling);
     await choose(en.leadPage.actions.later);
     fail();
@@ -214,15 +248,14 @@ describe('a question under More, on its way', () => {
     expect(document.querySelector('h1')?.textContent).toBe(FIRST);
     signal.until = Promise.resolve();
     await choose(en.leadPage.actions.later);
-    await vi.waitFor(async () => {
-      await settled();
+    await until(() => {
       expect(dialogs()).toHaveLength(1);
     });
   });
 
   it('is asked about no other lead that opened meanwhile, nor later on its own', async () => {
-    const { until, come } = held();
-    signal.until = until;
+    const { code, come } = held();
+    signal.until = code;
     await mount(calling);
     await choose(en.calling.stopCalls);
     await press('n');
@@ -232,7 +265,10 @@ describe('a question under More, on its way', () => {
     await settled();
     expect(dialogs()).toHaveLength(0);
     answers.set('loadLeadPage', lead(FIRST));
-    await click(button(FIRST));
+    const row = [...document.querySelectorAll<HTMLElement>('li button')].find((b) =>
+      b.textContent.includes(FIRST),
+    );
+    await click(row ?? document.body);
     await settled();
     expect(document.querySelector('h1')?.textContent).toBe(FIRST);
     expect(dialogs()).toHaveLength(0);
@@ -244,8 +280,7 @@ describe('a customer who asked for no more calls', () => {
     await mount(calling);
     await choose(en.calling.stopCalls);
     const open = await question(stop.title);
-    await vi.waitFor(async () => {
-      await settled();
+    await until(() => {
       expect(open?.textContent).toContain(stop.lose);
     });
     await click(button(stop.lose));
@@ -261,9 +296,12 @@ describe('a customer who asked for no more calls', () => {
     await mount(calling);
     await choose(en.calling.stopCalls);
     await question(stop.title);
-    await vi.waitFor(async () => {
-      await settled();
-      await click(button(stop.confirm));
+    await until(() => button(stop.confirm));
+    await until(() => {
+      expect(button(stop.confirm).getAttribute('aria-busy')).toBeNull();
+    });
+    await click(button(stop.confirm));
+    await until(() => {
       expect(said.success).toHaveBeenCalledWith(stop.done.replace('{name}', FIRST));
     });
     await question(en.leadBoard.loseDialog.title);
@@ -272,8 +310,8 @@ describe('a customer who asked for no more calls', () => {
 
 describe('the list of the keys, on its way', () => {
   it('opens by “?” pressed before it came', async () => {
-    const { until, come } = held();
-    signal.keys = until;
+    const { code, come } = held();
+    signal.keys = code;
     await mount(
       <ConvertingScreen
         initialBoard={board}
@@ -285,8 +323,7 @@ describe('the list of the keys, on its way', () => {
     await press('?');
     expect(document.querySelector('details')).toBeNull();
     come();
-    await vi.waitFor(async () => {
-      await settled();
+    await until(() => {
       expect(document.querySelector('details')?.open).toBe(true);
     });
   });
