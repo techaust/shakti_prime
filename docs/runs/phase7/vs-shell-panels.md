@@ -553,4 +553,23 @@ W1 passes its unit tests too, and the long question's scroll those of the kit, b
 **Not run, and left behind:** no journeys but their sign-in (28 passed); no typecheck or lint of mine; the moved, erased and finished states were set by hand in the database. The database on 54332 holds my records, 42,000 customers among them, so **it needs to be made anew before any journey or suite.**
 
 ### People, the check of the fixes (seat 16, lane 1022)
-In progress, 25-12-2026: no verdict yet. So far the fixes were read, and the production build of `c693362b4` passed. The seed waits for the shared lock behind lane 1103's suite; the points, the new words and the panels are then tried in the browser. Nothing below this line is a finding until it is written here.
+**In progress, 25-12-2026; the verdict comes last.** Tried in the browser on the production build of `c693362b4`, on a fresh seed, eleven roles signed in through the screens.
+
+#### My points again, so far
+
+| Point | State | What I did and saw |
+|---|---|---|
+| **P7** a failed save | **mended** | signal cut, Save pressed, at 320, 390, 1280 and 1440 px: "The answer did not arrive. Check your connection and try again." stands at the button each time, right above it on a phone and right under the header on a computer. The signal back, the same press saves and the sentence goes |
+| **P1** the number as dialled | **mended** | `0 98111 22334`, of nobody: *Add as a new lead* takes the number along, and the address does not hold it. `98765 4005` and `+9198765` find the customers. The first look's own forms are still to come |
+| **P3** the words | to come with the words | "instalation" and "site" find *Projects* for a Field Engineer |
+| P8 Back | **mended** | search, notices, Help and the phone's menu, by phone and computer: Back closes the panel, the page stays, the focus is on its button; the next Back goes one page back, and so it does after Escape |
+| P9 Help's links | **mended** | every link of every guide in the menu of five roles opened: none ends on "We couldn't find". The Field Engineer's guide on Projects tells of no work that is not theirs |
+| P10 signed out | **mended** | the search goes to sign-in, "You were signed out", and knows the way back |
+| P11 the message | **mended** | at 320 and 390 px the inbox and the bell stay free; Try again opens the search once the signal is back |
+| P12 the settings | **mended** | after *Undo changes* by key the focus is on the first box; the heads stay in sight after scrolling, at 390 and 1280 px |
+| P13 the phone's bar | **mended** | twice the text at 320 px, eleven roles: the names end 4.5 px above the edge, at least 13 px apart |
+| The bell's count | **mended** | 7, 36 and 99+ at 320 px with twice the text, eleven roles: never past 318 px, no page wider than the window |
+| P14 the row | **mended** | "Clear 5" stands beside the row and in sight at 320 and 400 px; it clears all and leaves the focus in the search box |
+| P15 Help on a phone | **mended** | no word of a key on a phone; a half-written feedback is there again after Escape and after Back |
+
+Still to come: the word table, the lists with no signal, a long question, the keyboard, a screen reader's names, a slow line, axe and the pictures, and the scores.
