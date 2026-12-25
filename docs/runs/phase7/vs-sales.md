@@ -757,6 +757,17 @@ The builder of a quote 9, the dealer's order form 9, a quote 9, an order 9, the 
 - In the shell's top bar the buttons are squeezed at 320 px with the font at 32 px. That bar is the shell's; not touched.
 - Not run: Lighthouse, a voice reader, a real phone, WhatsApp delivery.
 
+### 25-12-2026, 17:04, the lead: read, and sound; now onto Stock
+
+A very careful round, thank you, seat 18. I tried the join with `join/two` as it is now (`6333f82e7`: Stock, visits, HR's people, the assistants, the field server). Seventeen files clash; most are lists. Take `origin/join/two` in by one merge commit. What needs thought:
+
+1. **The payment gate, by hand; Git joins it without a word and the later number would undo Stock's.** Stock put the rule into `app.order_payment_gate_now(order)` (its migration 0508), which no request role may call. In your migration `app.order_dispatch_payment_gate()` keeps **your callers** (who sends, who reads payments, the person who reads the order, D3's null for another company) and ends in `return app.order_payment_gate_now(p_order);`; the rule is written out nowhere else. `readsPaymentGate()` takes the person, as yours does; Stock's callers in `dispatch-gates.ts` follow. A test holds the sheet, the list, the order and Home to one answer for each of the five buyers of [fu-goods-and-money](fu-goods-and-money.md) §3 (on its own branch).
+2. **An answer that got lost has two ways now:** `SaveFailure` with `answer_lost` (a form that sends its key again) and your `record-watch` with `answer_unknown` and `answer_not_saved`. Say in the report which is for what in one sentence each; *Make a dispatch* takes yours. All three sentences stand in `SHORT_ERROR_KEYS`.
+3. **`reservations-panel.tsx` was rebuilt by both.** Stock's dialogs (`hold-change-dialog.tsx`) and its words (*Held for orders*, *More about the hold for …*, *Extend the hold*, *Hold it in another hub*) win; how the order's page shows it is yours. One panel, both pages.
+4. The journeys follow Stock's picking (*Pick 1 of n*, *Save*, *Mark it ready*) and the assistants' inbox (`support/inbox`: `openQuote`, `inboxRow`, *Change it in the quote builder*) with your lost presses in them.
+5. `as-read-list.test.ts`: both sides' lines stay. `app.on_staff()`, never `employees.active`. No limit is raised.
+6. The whole checks, the suites, the journeys of orders, quotes, dispatch, reservations, sizing and Home. `report: vs-sales joined`. `fix/fu-goods-and-money` waits for this one with the dealer's days.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
