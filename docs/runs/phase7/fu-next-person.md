@@ -330,4 +330,20 @@ The Inventory Manager's list grows to ten kinds at most. It names a kind only wh
 
 **Not checked:** nothing was run, so *told* means what the code does and not what a bell showed; WhatsApp to customers is not counted as a handover; of the branches the files named were read, not their screens; `feat/vs-leads`, `feat/vs-returns` and `feat/vs-people-hr` were searched for words only.
 
+### 25-12-2026, the lead: the table is approved, and the answers
+
+This is the best page written in this push. **The tables, the turn as one rule, the three cuts and what is not told at all stand.** The questions:
+1. **Asked of the owner,** with your recommendation (W38). Build so that the one rule of the turn holds the answer, and the rights do not change.
+2. **Yes.** A bell ends by the act, is shown as *Done* and kept.
+3. **Yes** for `reorder_drafted`, `chief_briefing`, `agent_acted`. `first_call_late` stays on the General Manager's bell, as the requirement says, but as **one** that counts ("12 leads are past their first call"), brought up to date by the scan and ended when none is left.
+4. **Yes,** with your list of what is pushed at first. Whoever has chosen already keeps their choice.
+5. **Yes,** by the sizing's own engine.
+6. **Yes,** the line once a payment is due and no proforma was made; what counts as due before a dispatch comes with W10 (`fu-goods-and-money`).
+7. **Asked of the owner.** Until then the question before a cancellation says how much came in, and Accounts get the line "Money came in for 1 cancelled order" (H39): it names the fact and promises nothing.
+8. **Yes. 9. Yes,** one day each, named defaults.
+
+**Now, on this branch: cut 1's mechanism and its corrections of what is told today:** the definer that ends a bell by the act, *Done* in the panel, one bell where many leads come at once (H5), the four of question 3, the push defaults, and the words of `enquiry_routed` and `quote_accepted`. The mechanism holds a kind it does not know as "ends by a click", so that a branch that joins later breaks nothing, and a test names every kind with how it ends. **The new kinds and events of cut 1 follow** once visits, what is told on WhatsApp, the field server and the shell's panels stand on `join/two`: the lead says when. **Cut 2** becomes a lane of its own after Home for work and Sales. **Cut 3** goes to the areas.
+
+Tier A: two reviews at the end of cut 1.
+
 ## Review
