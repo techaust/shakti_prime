@@ -267,54 +267,6 @@ Two faults put into `signIn` on purpose (no second look; the rows not held) each
 
 **Left for the next lane:** the Phones sheet with its question and lines, `listMobileDevices` with the order's state, the two server actions, the role page's words for `field.device.revoke` ("Sign people's phones out of the field app" now says too little), the app, the journey, the owner's answers and the rest of the documents.
 
-## Review checklist
-- **Nobody's work goes by mistake:** no path empties a phone without an order standing for that installation: a lost or doubtful answer, an office in trouble, another phone's token, a guessed installation id, a withdrawn order.
-- **Nothing stays:** each store of point 6 read in the code of the packages, not in this brief; the app closed at each step; a write under way.
-- **No sign-in is weakened:** the new route rotates, ends and reveals nothing; the version exception reads no business data; the kept token opens nothing; no order lets anyone in or keeps a person out for good.
-- **The words are true:** no sentence, on either side, promises that a phone was reached or emptied before it said so, or says that all lost work is known.
-- **Who:** each role, company and policy by data, the two other update policies included; no agent; the found phone's three cases by hand.
-- Nothing secret or personal in a log, an audit row or Sentry.
-
-## For the owner
-**Answered by the owner, 23-12-2026: yes, yes, no.** So this slice also builds:
-- **Phones for a General Manager and a Project Manager,** for people of their own companies alone, by `field.device.revoke`, which they hold: a way in to a person's Phones that opens nothing else of Admin › Team members (no role, account, sign-in or invitation, by any read). fu-group-writes' rule stands: a phone of a person who works in a company of the request. INCIDENTS §19 then names them truly.
-- **The register:** Sign out and empty, and a phone marked lost, offer an entry in DP1's register of incidents with what is known of the phone; "emptied on" closes its step when the phone says so. Nothing is sent to anybody by itself.
-- **No phone empties itself** for want of contact.
-
-1. **Should a General Manager and a Project Manager be able to open a person's Phones?** They hold the permission and INCIDENTS sends them there, but the page opens for an Executive only. Until this is answered, every lost phone waits for an Executive. Advice: yes, Phones alone and for their own companies' people, in a small slice of its own; meanwhile INCIDENTS §19 names the Executive.
-2. **Is a lost phone entered in the register of privacy incidents (DP1)?** It can hold customers' places, the last four digits of a phone number, photos and signatures. Advice: yes, each time, with "emptied on" as its closing step; whether the Board and the customers are told is the legal adviser's question, with DP1's periods.
-3. **Should a phone that never calls the office empty itself after some days?** Advice: no. It would destroy the work of an engineer who is long without a signal, which ADR 0012 promises to keep.
-
-## How this slice runs
-- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
-- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
-- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
-- **Push** after every commit, and commit at least every 20 minutes.
-- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
-- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
-- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-phone-empty <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
-- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-phone-empty blocked` with the question. When only one point is stopped, build the others and say so in `done`.
-- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
-- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
-- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
-- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
-
-**Built beside you** ([STATUS](../../10-status.md#in-progress), [the push plan](push-plan.md); each on its branch until it merges):
-
-| Slice | Meets this one in |
-|---|---|
-| `fu-phone-signout` | **merges first**: `src/auth` of the app, `mobile-routes.ts`, `mobile-devices.ts`, SECURITY §2, INCIDENTS §19 and §20 |
-| `fu-field-jobs` | **merges first**: `engine.ts`, `schema.ts`, the drafts, `settings-screen.tsx` |
-| `fu-group-writes` | **merges first**: the sign-out policy on `mobile_devices`, `revoke-device.ts`, `mobile-devices.test.ts`, `field-phones.spec.ts` |
-| `fu-test-suites` | merges before fu-group-writes; the suites' support files |
-| `fu-page-weight`, `fu-shell-search` | `users-screen.tsx`, which this slice leaves alone; the page limits of Admin › Team members |
-| `fu-messaging-controls`, `fu-voice-fallbacks`, `fu-settings-safety` | other sections of INCIDENTS |
-| `vs-field` (part two owns `src/sync` and `src/capture`), `vs-settings` (redraws a person's phones) | not built yet: whichever comes second takes the other's parts. `vs-settings` must keep every button and sentence of points 4 and 8 |
-| `vs-kit` | the question's part, if it is on `main` in time |
-| `g7-go-live` | its guides and the pilot's checks name this action |
-
-## Report
-
 ### 24-12-2026, the lead's answers to the early check
 
 Approved, the seven decisions too: 6 mends a real fault. **The register:** as you advise, no permission moves. An Executive is offered the entry when they order it; when somebody else does, every Executive of the company gets a notice that a phone is being emptied, by whom and whose, which opens the register with the entry filled in. "Emptied on" closes its step by the link you name. **Phones for a General Manager and a Project Manager:** the narrow read as you describe it, then the page. Then the whole of what is left, the app's part once `fix/fu-phone-keeps` has reported. `origin/main` (#481) is taken in, and `origin/feat/vs-shell` for the page.
