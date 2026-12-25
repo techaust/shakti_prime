@@ -51,10 +51,12 @@ The answer to an approval is read again behind the notice, so the load, the pape
 
 `packages/domain/src/command/changed-meanwhile.ts` and its contract are used by no command of the projects' people or details now. They stay: the settings use them, and the lead counts what those send under `opened` or `shown` as `seen`.
 
+**A paper two steps ask for.** The Papers tab lists it once, under the first of them, while an ask for the later step names it too. The question there left it out, and with `seen` the first press would have been refused for a change nobody made. The tab now has each step's own papers (`missingOf` of `ProjectPapersDto`, from the read it made already), so the question names what is asked for. No company has such a paper as seeded; an Executive can set one.
+
 ### The merges
 
 - `feat/vs-areas` (cec0396fa): two conflicts, `as-read-list.test.ts` and `projects.test.ts`; both sides stand.
-- `join/two`, in place of `fix/fu-as-read-b`, as the lead asked (63d02f57e, and once more at 9dd39ff2c, which holds `fix/fu-chance-tests`): conflicts in `subsidy.test.ts` and `price-lists.test.ts` alone. One clash no conflict showed: part two's test of an approval saved the details with `shown`, which is `seen` here.
+- `join/two`, in place of `fix/fu-as-read-b`, as the lead asked (63d02f57e, and once more at 9dd39ff2c, which holds `fix/fu-chance-tests`): conflicts in `subsidy.test.ts` and `price-lists.test.ts` alone. Clashes no conflict showed, all in part two's tests: the approval's test sent `shown`, the commission's changes sent nothing, and the papers' project had no step for the new Papers tab to stand at.
 - `as-read-waits.test.ts` still stands beside `as-read-list.test.ts` in `join/two`. The three lines of this slice are taken out of both; the rest of the file goes as its own words say, line by line with the areas.
 
 ### Files
@@ -89,9 +91,18 @@ The answer to an approval is read again behind the notice, so the load, the pape
 
    A builder may not touch the workflows. Until the line is there, `apps/web/e2e/support/ci-journeys.test.ts` ("the load harness in CI: runs for every file of the app its seed imports") stays red on this branch. The pull request then needs `checks-ok`, as `feat/vs-areas` does already for `js-budget.json`. May I add it, or will you?
 
+2. **`/procurement/orders/[id]/edit` is 0.1 kB over its limit on `join/two` itself**, so `js-budget` fails there too. It is for purchasing's slice to mend.
+
 ### Checks
 
-CHECKS_HERE
+On e07396226 and, for what changed after it, on 3c5eae298, in the cloud VM of seat 9.
+
+- `pnpm test:security` on a new database (e07396226): the db suite 4,044 passed; the domain suite 4,644 passed and 3 failed, each a test of part two that the joins had left behind (under "The merges"). They are mended, and their files run again with `project-handover` and `project-board`: 154 passed. The failure kept the web suite from starting; run by itself on 3c5eae298: 1,067 passed, 3 skipped.
+- Unit tests: contracts 398, db 259, domain 4,839, ui 307 passed; web 4,571 passed, 1 skipped, 1 failed (`ci-journeys.test.ts`, point 1 above).
+- Typecheck and `format:check`, `copy-lint`: green. `db:generate` and `db:docs`: no change.
+- Build: passed. `js-budget`: `/home` 183.9 kB of 185. One page is over, `/procurement/orders/[id]/edit`, 188.1 kB of 188: the same 188.1 on `join/two` alone (9dd39ff2c, built and measured in a worktree of its own), so purchasing's and not this slice's. No limit is raised.
+- Whole-repository lint: green.
+- JOURNEYS_HERE
 
 ### 25-12-2026, the lead: `fix/fu-as-read-b` is in `join/two`
 
