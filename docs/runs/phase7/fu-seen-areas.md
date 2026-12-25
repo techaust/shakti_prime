@@ -66,6 +66,18 @@ Step 4 of the brief says that a price change already names its list's version an
 
 `projectPeople()` is two reads (`EXPLAIN (ANALYZE)`, 3,080 assignments made for it and rolled back): the people of one project through `project_assignments_person_unique`, 77 rows in 0.09 ms; their names in 0.09 ms, where the planner reads the small tables whole (291 people, 59 roles) and takes `principals_pkey` and `user_entity_roles_user_entity_key` when it may not.
 
+### For the lead
+
+1. **A question: one line of `.github/workflows/ci.yml`.** The load seed (`tools/load/seed/fixtures.ts`) reads the draft with `readPriceSheet` before it approves it, since `pricing.list.approve` asks for what the page showed. So its changes should run the load harness in CI, and `LOAD_PATHS` has to name the file. The line
+
+   `^packages/domain/src/queries/(files/file-queries|org/list-entities|platform/outbox-health|pricing/(list-prices|price-tiers))\.ts$`
+
+   would become
+
+   `^packages/domain/src/queries/(files/file-queries|org/list-entities|platform/outbox-health|pricing/(list-prices|price-sheet|price-tiers))\.ts$`
+
+   A builder may not touch the workflows. Until the line is there, `apps/web/e2e/support/ci-journeys.test.ts` ("the load harness in CI: runs for every file of the app its seed imports") stays red on this branch. The pull request then needs `checks-ok`, as `feat/vs-areas` does already for `js-budget.json`. May I add it, or will you?
+
 ### Checks
 
 CHECKS_HERE
