@@ -42,6 +42,23 @@ import {
 // --- People -------------------------------------------------------------------------------------
 
 /**
+ * The chat as its composer showed it: the message that arrived last of all it had read, whoever
+ * wrote it, null in one without any. That is the one with the greatest id (as text), and not the
+ * last on the list: the list goes by `createdAt`, which for a customer's message is the time
+ * WhatsApp gives it, so one that arrives late stands above a reply written before it came.
+ * Only the command that a person sends from a chat is held to it.
+ */
+export const ChatAsRead = z.object({ newestMessageId: IdSchema.nullable() });
+export type ChatAsRead = z.infer<typeof ChatAsRead>;
+
+/** With a template, how the composer named it and what it asked for each of its values. */
+export const TemplateChatAsRead = ChatAsRead.extend({
+  templateLabel: z.string(),
+  templateValues: z.array(z.string()),
+});
+export type TemplateChatAsRead = z.infer<typeof TemplateChatAsRead>;
+
+/**
  * `messaging.message.send`: a person queues a message on a thread they may message: free text
  * inside the customer's 24-hour window (masked before it is stored), or a registered template
  * with its body values. The messaging worker sends it after its checks.
@@ -53,6 +70,7 @@ export const SendWhatsAppMessageInput = z.discriminatedUnion('kind', [
       threadId: IdSchema,
       kind: z.literal('text'),
       body: WhatsAppBodySchema,
+      seen: ChatAsRead.strict().optional(),
     })
     .strict(),
   z
@@ -62,6 +80,7 @@ export const SendWhatsAppMessageInput = z.discriminatedUnion('kind', [
       kind: z.literal('template'),
       templateName: WhatsAppTemplateNameSchema,
       params: z.array(WhatsAppTemplateValueSchema).max(20).default([]),
+      seen: TemplateChatAsRead.strict().optional(),
     })
     .strict(),
 ]);

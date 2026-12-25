@@ -5,6 +5,7 @@ import {
   DoneSlotInput,
   MoveSlotInput,
   newId,
+  PlannedSlotAsRead,
   ProposeSlotInput,
   ScheduleSlotDto,
   SlotAsRead,
@@ -38,6 +39,7 @@ import {
   slotState,
   stepHasVisit,
   writeSlot,
+  type SlotRow,
 } from './schedule-shared';
 import { lockVisitPicks } from './visit-shared';
 
@@ -221,9 +223,25 @@ export const confirmSlot = defineCommand({
   },
 });
 
+/** Holds a move or a cancellation to the visit its board showed: whether booked, when and by whom. */
+async function assertPlanAsRead(
+  ctx: CommandContext,
+  seen: PlannedSlotAsRead | undefined,
+  row: SlotRow,
+): Promise<void> {
+  if (seen === undefined) return;
+  await assertAsRead(ctx, {
+    seen,
+    now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
+    dto: PlannedSlotAsRead,
+    by: lastChangeOf([row]),
+  });
+}
+
 /**
  * `projects.slot.move`: a proposed or confirmed visit to another time, engineer or crew, as the
- * board's drag and drop or its keyboard moves it. It keeps its state. People only.
+ * board's drag and drop or its keyboard moves it. It keeps its state, and one that a colleague
+ * moved or booked since the board was read (`seen`) is not moved by it. People only.
  */
 export const moveSlot = defineCommand({
   name: 'projects.slot.move',
@@ -235,6 +253,7 @@ export const moveSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
+    await assertPlanAsRead(ctx, input.seen, row);
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
     const moved = transition(
@@ -319,6 +338,7 @@ export const cancelSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS],
   async handler(ctx, input) {
     const row = await lockSlot(ctx, input.entityId, input.slotId);
+    await assertPlanAsRead(ctx, input.seen, row);
     const moved = transition(
       scheduleSlotMachine,
       { state: slotState(row), startsAt: row.startsAt },

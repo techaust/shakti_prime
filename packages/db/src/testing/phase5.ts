@@ -2112,7 +2112,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   SalarySheetCheckDto: {
     slice: 'HR4',
     fields: words(`absentDays changed changedCount claimCount currentVersion dayOffWorkedDays
-      daysPresent employed employeeId entityId extraMinutes halfDays hasShift holidays
+      daysPresent employed employeeId entityId extraMinutes figures halfDays hasShift holidays
       incentiveAmount joinedOn lateDays leftOn lines month monthOver name nextCursor noShift
       noShiftPeople office paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount
       scheduledDays undecided undecidedDays undecidedPeople unpaidLeaveDays userId waiting

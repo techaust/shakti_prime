@@ -1,4 +1,5 @@
 import { newId, type Principal } from '@shakti/contracts';
+import { schema, type RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -10,9 +11,11 @@ import {
   stageId,
   testPhone,
 } from '@shakti/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { createLead } from '../../src/commands/crm/create-lead';
@@ -22,6 +25,8 @@ import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { reopenOpportunity } from '../../src/commands/crm/reopen-opportunity';
 import { winOpportunity } from '../../src/commands/crm/win-opportunity';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
+import { toldOf } from '../as-read-press';
+import { expectHeldToPage } from '../held-to-page';
 
 afterAll(closeDb);
 
@@ -521,5 +526,100 @@ describe('the opportunity commands (design §7.2)', () => {
       });
       expect(Date.now() - (await row(id)).state_changed_at.getTime()).toBeLessThan(60_000);
     });
+  });
+});
+
+describe('a lead that a colleague gave away or moved meanwhile (AGENTS.md §5)', () => {
+  /** The lead's owner and stage as a page of the reader's shows them, under their own policies. */
+  async function readLead(ctx: Pick<RequestContext, 'tx'>, id: string) {
+    const o = schema.opportunities;
+    const [lead] = await ctx.tx
+      .select({ ownerId: o.ownerId, stageId: o.stageId })
+      .from(o)
+      .where(eq(o.id, id));
+    if (!lead) throw new Error('the lead is not on the page');
+    return lead;
+  }
+  const record = (id: string) => () =>
+    asMigrator(
+      (m) => m`select o.*, (select count(*)::int from outbox_events e
+                             where e.aggregate_id = o.id::text) as told
+                 from opportunities o where o.id = ${id}`,
+    );
+
+  it('is not taken from the person it was given to', async () => {
+    const id = await newLead();
+    const lead = { entityId: 1, opportunityId: id };
+    const other = await createTestPrincipal('general_manager', [1]);
+    const colleague = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_lc', teamId }]);
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => ({ ownerId: (await readLead(ctx, id)).ownerId }),
+      first: { by: other, command: assignOpportunity, input: { ...lead, ownerId: converter } },
+      second: {
+        by: other,
+        command: assignOpportunity,
+        input: { ...lead, ownerId: colleague.id },
+      },
+      press: (shown) =>
+        executeCommand(gm, {}, assignOpportunity, {
+          ...lead,
+          ownerId: converterOtherTeam,
+          seen: shown,
+        }),
+      record: record(id),
+    });
+    expect(seen).toEqual({ ownerId: caller.id });
+    expect(told).toMatchObject({
+      changed: ['ownerId'],
+      by: { kind: 'person' },
+      now: { ownerId: converter },
+    });
+    expect(answer).toMatchObject({ ownerId: converterOtherTeam });
+    // An owner the timeline does not tell of (the lead moved by no command) has no giver to name.
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${colleague.id} where id = ${id}`,
+    );
+    expect(
+      await toldOf(
+        executeCommand(gm, {}, assignOpportunity, {
+          ...lead,
+          ownerId: converter,
+          seen: { ownerId: converterOtherTeam },
+        }),
+      ),
+    ).toMatchObject({ by: null, at: null, now: { ownerId: colleague.id } });
+  });
+
+  it('is not sent back to a stage it has left, and names who moved it, not who saved it last', async () => {
+    const id = await newLead();
+    const lead = { entityId: 1, opportunityId: id };
+    const { told, answer } = await expectHeldToPage({
+      reader: caller,
+      page: async (ctx) => ({ stageId: (await readLead(ctx, id)).stageId }),
+      first: { by: gm, command: moveOpportunityStage, input: { ...lead, stageId: stageId(1, 3) } },
+      second: {
+        by: gm,
+        command: moveOpportunityStage,
+        input: { ...lead, stageId: stageId(1, 4) },
+      },
+      press: (seen) =>
+        executeCommand(caller, {}, moveOpportunityStage, { ...lead, stageId: stageId(1, 2), seen }),
+      record: record(id),
+    });
+    expect(told).toMatchObject({ changed: ['stageId'], now: { stageId: stageId(1, 3) } });
+    expect(answer).toMatchObject({ stageId: stageId(1, 2) });
+    // The caller's own move stands now; the lead given away by another does not make it theirs.
+    await run(gm, assignOpportunity, { ...lead, ownerId: converter });
+    const press = executeCommand(gm, {}, moveOpportunityStage, {
+      ...lead,
+      stageId: stageId(1, 3),
+      seen: { stageId: stageId(1, 1) },
+    });
+    const [person] = await asMigrator(
+      (m) =>
+        m<{ name: string }[]>`select display_name as name from principals where id = ${caller.id}`,
+    );
+    expect(await toldOf(press)).toMatchObject({ by: { kind: 'person', name: person?.name } });
   });
 });

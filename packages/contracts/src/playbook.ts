@@ -76,6 +76,21 @@ export const DraftPlaybookDirectiveInput = z
   });
 export type DraftPlaybookDirectiveInput = z.input<typeof DraftPlaybookDirectiveInput>;
 
+/** A directive's words as the page showed them. */
+export const PlaybookWordsAsRead = z.object({
+  type: PlaybookDirectiveTypeSchema,
+  audience: PlaybookAudienceSchema,
+  title: z.string(),
+  text: z.string(),
+});
+export type PlaybookWordsAsRead = z.infer<typeof PlaybookWordsAsRead>;
+
+/** With whether it was in force: to retire a draft is another thing than to retire a rule. */
+export const PlaybookDirectiveAsRead = PlaybookWordsAsRead.extend({
+  state: PlaybookDirectiveStateSchema,
+});
+export type PlaybookDirectiveAsRead = z.infer<typeof PlaybookDirectiveAsRead>;
+
 /** `knowledge.playbook.edit`: a draft's new wording, type and audience. */
 export const EditPlaybookDirectiveInput = z
   .object({
@@ -85,19 +100,29 @@ export const EditPlaybookDirectiveInput = z
     audience: PlaybookAudienceSchema,
     title: PlaybookTitleSchema,
     text: PlaybookTextSchema,
+    seen: PlaybookWordsAsRead.strict().optional(),
   })
   .strict();
 export type EditPlaybookDirectiveInput = z.input<typeof EditPlaybookDirectiveInput>;
 
-/** `knowledge.playbook.approve`: one draft. */
+/** `knowledge.playbook.approve`: one draft, in the words that were read. */
 export const PlaybookDirectiveRefInput = z
-  .object({ entityId: EntityIdSchema, directiveId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    directiveId: IdSchema,
+    seen: PlaybookWordsAsRead.strict().optional(),
+  })
   .strict();
 export type PlaybookDirectiveRefInput = z.input<typeof PlaybookDirectiveRefInput>;
 
 /** `knowledge.playbook.retire`: a draft or an approved directive, with the reason. */
 export const RetirePlaybookDirectiveInput = z
-  .object({ entityId: EntityIdSchema, directiveId: IdSchema, reason: PlaybookNoteSchema })
+  .object({
+    entityId: EntityIdSchema,
+    directiveId: IdSchema,
+    reason: PlaybookNoteSchema,
+    seen: PlaybookDirectiveAsRead.strict().optional(),
+  })
   .strict();
 export type RetirePlaybookDirectiveInput = z.input<typeof RetirePlaybookDirectiveInput>;
 

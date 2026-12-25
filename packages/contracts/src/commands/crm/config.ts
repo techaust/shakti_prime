@@ -442,6 +442,21 @@ const EffectiveDate = z.iso.date();
 const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'a day must follow it' });
 
 /**
+ * The rule that counts for the partner until another is set, as the page showed it to whoever sets
+ * a new one: the live rule with no end. Null when the page showed none.
+ */
+export const OpenCommissionRuleAsRead = z.object({
+  openRule: z
+    .object({
+      basis: CommissionBasisSchema,
+      amount: z.string(),
+      effectiveFrom: z.string(),
+    })
+    .nullable(),
+});
+export type OpenCommissionRuleAsRead = z.infer<typeof OpenCommissionRuleAsRead>;
+
+/**
  * `crm.commission_rule.set` (workshop CRM-5): a partner's rule, or the group default when
  * `partnerId` is null, from a date, to its last day or until another rule starts. The rule that was
  * open-ended until then counts for the last time on the day before; an overlap with any other
@@ -454,6 +469,7 @@ export const SetCommissionRuleInput = z
     amount: Amount,
     effectiveFrom: EffectiveDate,
     lastDay: LastDay.optional(),
+    seen: OpenCommissionRuleAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {
