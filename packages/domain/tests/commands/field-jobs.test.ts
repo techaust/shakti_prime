@@ -85,13 +85,15 @@ function run<T = DispatchChangedDto>(
   input: unknown,
   idempotencyKey?: string,
 ): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(
-      command,
-      { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
-      await asShownNow(command, input),
-    ),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /** A definer called directly, as a person's own transaction would, its refusal as a domain error. */

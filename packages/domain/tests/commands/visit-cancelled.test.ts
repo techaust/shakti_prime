@@ -69,13 +69,15 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(
-      command,
-      { context, audit, outbox, hosted: false },
-      await asShownNow(command, input),
-    ),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, hosted: false },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 async function template(name: string, ok: boolean): Promise<WhatsAppTemplateDto> {

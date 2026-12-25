@@ -89,9 +89,15 @@ function run<T>(
   input: unknown,
   now = new Date(),
 ): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(command, { context, audit, outbox, now }, await asShownNow(command, input)),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, now },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 const reasonOf = (error: unknown) => {

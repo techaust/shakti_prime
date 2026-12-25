@@ -116,9 +116,15 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 const concierge = (): Principal => agentPrincipal('agent:concierge', E);
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /** A command as an agent whose run is bound to one chat, as the Concierge's runs are. */

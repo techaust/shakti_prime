@@ -104,13 +104,15 @@ function run<T = unknown>(
   input: unknown,
   now?: Date,
 ): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(
-      command,
-      { context, audit, outbox, ...(now === undefined ? {} : { now }) },
-      await asShownNow(command, input),
-    ),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(now === undefined ? {} : { now }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /**
