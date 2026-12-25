@@ -25,6 +25,7 @@ const NO_RECORD = [
   '/admin/roles/[roleKey]',
   // A person may work in several companies, and is found in each of theirs being viewed.
   '/admin/users/[id]',
+  '/hr/phones/[id]',
   // The company itself, and one of the messages every company sends.
   '/settings/companies/[id]',
   '/settings/whatsapp-templates/[message]',

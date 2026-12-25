@@ -62,7 +62,7 @@ export function phonePeopleSql(
 /**
  * The people who have signed in to the field app, by name, for whoever may sign their phones out
  * (`field.device.revoke`: the Executives, and the General Managers and Project Managers of their
- * companies): the way to a lost phone that opens nothing else of Admin › Team members. It answers a
+ * companies): the way to a lost phone that opens nothing else of Admin › People. It answers a
  * name, the person's companies of the request and their phones in short, and no role, email,
  * website sign-in or invitation.
  */

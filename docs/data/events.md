@@ -30,6 +30,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [help](#help)
+  - [field](#field)
   - [privacy](#privacy)
   - [documents](#documents)
   - [tally](#tally)
@@ -58,7 +59,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-151 types, 70 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+152 types, 71 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -309,6 +310,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`help.feedback.submitted`](#helpfeedbacksubmitted) | A person sent feedback about a screen from its help panel; the people of the company who read feedback are told. | `help.feedback.submit` | `POST /api/v1/workers/outbox/help.feedback.submitted` (QStash URL group `evt-help.feedback.submitted`) |
+
+### field
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`field.device.empty_asked`](#fielddeviceempty_asked) | Somebody who does not keep the register of privacy incidents asked Shakti Field to empty a lost phone; the people who keep it are told. | `field.device.empty` | `POST /api/v1/workers/outbox/field.device.empty_asked` (QStash URL group `evt-field.device.empty_asked`) |
 
 ### privacy
 
@@ -1281,6 +1288,13 @@ No fields apart from `v`.
 |---|---|
 | `screen` | text matching `^[a-z][a-z0-9-]{0,59}$` |
 | `authorId` | id |
+
+### field.device.empty_asked
+
+| Field | Type |
+|---|---|
+| `userId` | id |
+| `askedById` | id |
 
 ### privacy.export.requested
 

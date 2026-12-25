@@ -33,10 +33,11 @@ export default async function PersonPhonesPage({ params }: { params: Promise<{ i
     listMobileDevices({ userId: id }),
   ]);
   const back = { href: PHONES_HREF, label: t('title') };
-  if (!people.ok) {
+  const failure = firstFailure(people);
+  if (failure !== undefined || !people.ok) {
     return (
       <Page title={t('title')} back={back} width="detail">
-        <ReadFailed title={t('failed')} failure={firstFailure(people)} />
+        {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       </Page>
     );
   }

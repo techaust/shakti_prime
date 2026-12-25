@@ -163,7 +163,7 @@ export type ListPhonePeopleInput = z.input<typeof ListPhonePeopleInput>;
 /**
  * A person who has signed in to the field app: their name, the companies of the request they work
  * in, and their phones in short. Never a role, an email, a website sign-in or an invitation, which
- * stay with Admin › Team members.
+ * stay with Admin › People.
  */
 export const PhonePersonDto = z
   .object({

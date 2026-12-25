@@ -276,7 +276,7 @@ const NOBODY: Readonly<Record<string, string>> = {
     agents.autonomy.demote_check hr.incentive.close hr.incentive.release hr.incentive.withdraw
     hr.incentive.cancel_order hr.incentive.copy_partner
     projects.unavailability.record_person_leave projects.unavailability.settle_leave
-    hr.sign_in.close_left`,
+    hr.sign_in.close_left files.unused.retire files.unused.record_deleted`,
 };
 
 const names = (list: string) => list.split(/\s+/).filter((name) => name !== '');

@@ -1626,6 +1626,11 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'hr-phones',
     requires: [g('field.device.revoke', 'entity')],
   },
+  'hr/phones/[id]': {
+    slice: 'fu-phone-empty',
+    nav: 'hr-phones',
+    requires: [g('field.device.revoke', 'entity')],
+  },
   'hr/shifts': { slice: 'HR1', nav: 'hr-shifts', requires: [g('hr.employee.write', 'all')] },
   'hr/holidays': { slice: 'HR1', nav: 'hr-holidays', requires: [g('hr.employee.write', 'all')] },
   'hr/leave-types': {
