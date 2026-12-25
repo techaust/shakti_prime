@@ -565,6 +565,13 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - `quotesWithoutSentTime` stood twice in `apps/web/messages/en.json`, with the same text, since the first merge of `main` here. One of the two is taken out in the commit that adds this note; the parsed catalogue is the same before and after.
 - Nothing of this branch was run together with `7044118d4`.
 
+### 25-12-2026, the lead: the last mends and the way onto the collecting branch
+
+1. **N1, N2, N3, N5, and the two sentences under the scores** (*None yet* twice beside one figure; "3" with "3 of 3" under it), each with the case at the width where it was seen. N3 in the kit's grid: a column that stands out of sight is announced at the side and can be reached; the figure a stock report is opened for is in sight at every width. N5 in the page's header: the buttons wrap. Look at every page that uses what you change in the kit. N4 stands as it is.
+2. **Take in `origin/join/two`** by one merge commit: `main`, prices, projects, a person who leaves, the settings, purchasing and both parts of what a page showed. This slice's migrations, if any, move behind its last one. The two of the check's list are to be made there: `home/links.test.ts` reads `REPORT_PATHS` and `opensReport()`, and `reports.spec.ts` opens `/home?view=figures`.
+3. A source that opens its leads comes after `feat/vs-customers` has merged: a line in the report of what is left to build.
+4. `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-insight ready`, scored again: none under 9. The lead reads the difference; no further review.
+
 ## Review
 
 ### 24-12-2026, seat 7 (lane 996, Opus 5.6 at high): the review
