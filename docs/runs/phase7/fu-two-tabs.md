@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026; the join by seat 11 (lane 1209), the same |
 | State | the fix round is done and looked at by seat 14, who lets it go to `main` with the join; joined with `join/two` at 0d671aee7 by seat 11 (lane 1209) |
-| Next step | the lead: a new database at 54336 and the three suites once unbroken; then into `join/two`, whose later commits (up to b80598ef2 on 25-12-2026) are not in here |
+| Next step | the lead: into `join/two`, whose later commits (up to b80598ef2 on 25-12-2026) are not in here |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -411,7 +411,7 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 | Suite `db` | 824005e01 | **4,119 passed** |
 | Suite `domain` | 824005e01 | 6,063 passed, 3 failed, in `schedule.test.ts` and `home-work.test.ts`: lists that are asked for their first 50 or 100 rows. All three passed in the first run, on the new database; each run leaves about 300 projects in it, and this was the second. The 9 that failed in the first run pass |
 | Suite `web` | 85f2e948a | **1,334 passed, 3 skipped**, run by itself, since the run before stops at `domain` |
-| **The three suites unbroken in one run** | | **not had.** It needs a new database at 54336, which I may not make. **One to watch there:** `reports-margins-export.test.ts` "writes no event and no notification" failed once in the first run, on the new database, with one event too many; the row was gone when I looked, alone and in the second run it passes, and I did not find where it came from. This slice touches nothing it reads |
+| **The three suites unbroken in one run**, by the seat on a new database at 54336 | 2bae176ae | **passed:** `db` 4,119 (133 files), `domain` 6,066 (285), `web` 1,334 passed and 3 skipped (99). **One to watch:** `reports-margins-export.test.ts` "writes no event and no notification" failed once in the first run, with one event too many, and its cause was not found; it passes in this run. This slice touches nothing it reads |
 | Build, `js-budget` | 942854bd3 | built; the 11 pages of point 6 over, no other. After it only tests, documents and one comment changed |
 | The 42 specs with `returns`, `sales-start`, `lead-page` and `no-signal` (46), light | ca69fb7b0 | 410 passed, 12 failed, 26 skipped, 4 did not run |
 | The same, phone | b815ba4b0 | 417 passed, 14 failed, 17 skipped, 4 did not run |
