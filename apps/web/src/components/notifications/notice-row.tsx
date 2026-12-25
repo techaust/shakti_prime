@@ -64,6 +64,7 @@ const ICONS: Readonly<Record<NoticeView['type'], ComponentType<{ className?: str
   cmc_ending: WarrantyIcon,
   visit_assigned: VisitScheduleIcon,
   visit_cancelled: VisitScheduleIcon,
+  visit_cancel_not_told: CallingIcon,
   qc_rejected: PapersIcon,
   material_dispatched: DispatchIcon,
 };

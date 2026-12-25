@@ -213,6 +213,12 @@ const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[]
       tx`select user_id from app.notice_project_people(${E}::smallint, ${r.project}::uuid)`,
     by: ['general_manager', 'project_manager'],
   },
+  'app.notice_visit_cancel_people when the platform cancelled': {
+    kinds: ['visit_cancel_not_told'],
+    ask: (tx, r) =>
+      tx`select user_id from app.notice_visit_cancel_people(${E}::smallint, ${r.project}::uuid, null)`,
+    by: ['general_manager', 'project_manager'],
+  },
   'app.notice_sla_people': {
     kinds: ['project_step_late'],
     ask: (tx, r) =>
@@ -285,10 +291,12 @@ describe('the kinds of notice a role is shown, against who is told', () => {
       'sales.quote.send': ['whatsapp_quote_not_sent'],
       'procurement.po.write': ['po_mail_not_sent'],
       'inventory.dispatch.write': ['eway_bill_lapsing', 'eway_bill_lapsed'],
+      'projects.schedule.write': ['visit_cancel_not_told'],
       'projects.write': [
         'project_step_late',
         'visit_assigned',
         'visit_cancelled',
+        'visit_cancel_not_told',
         'qc_rejected',
         'material_dispatched',
       ],

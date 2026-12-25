@@ -50,6 +50,12 @@ let field: FieldKeys;
 let fx: FieldFixture;
 
 afterAll(async () => {
+  // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+  // leave the company, and are never removed themselves: the audit trail names them.
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where entity_id = ${E} and user_id in
+               (select id from users where name in ('G4 sync engineer one', 'G4 sync engineer two'))`,
+  );
   await (fx as FieldFixture | undefined)?.remove();
   await closeOutboxDb();
   await closeAuthDb();

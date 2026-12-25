@@ -1,6 +1,6 @@
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
 import { runLetters } from './support/run-letters';
-import { snap } from './support/snap';
+import { savedMessagesGone, snap } from './support/snap';
 
 // G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
 // an Executive opens Read again from start beside a linked Tally company, reads what it does, must
@@ -40,6 +40,7 @@ test.describe('reading a Tally company again, as an Executive', () => {
       .getByRole('listitem')
       .filter({ hasText: `${tallyCompany}, records go to Shakti Supreme` });
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     // The company's name is this run's own; the buttons beside it are pictured.
     await snap(page, 'tally-read-again-row', { element: row, mask: [linked] });
 

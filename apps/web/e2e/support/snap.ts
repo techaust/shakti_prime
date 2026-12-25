@@ -102,6 +102,12 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
           });
           table.setAttribute('data-snap-table', '');
         }
+        // A phone's row ends its lines where its values end, so a longer figure makes it taller: a row
+        // covered whole has one height.
+        if (el.classList.contains('phone-row')) {
+          el.setAttribute('data-snap-row', '');
+          continue;
+        }
         if (el.tagName === 'TD' || el.tagName === 'TH') {
           el.setAttribute('data-snap-cell', '');
           continue;
@@ -109,8 +115,12 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'TABLE', 'TR'].includes(el.tagName)) continue;
         const display = getComputedStyle(el).display;
         const parent = el.parentElement ? getComputedStyle(el.parentElement).display : '';
-        const textOnlyFlexItem = parent.includes('flex') && el.childElementCount === 0;
-        if (display.startsWith('inline') || textOnlyFlexItem)
+        // A moment holds its day in an element of its own, so that the day never breaks.
+        const textOnlyFlexItem =
+          parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
+        // So does a value covered whole in a phone's row: a wider hour sent it to the next line.
+        const phoneValue = el.parentElement?.classList.contains('phone-value') === true;
+        if (display.startsWith('inline') || textOnlyFlexItem || phoneValue)
           el.setAttribute('data-snap-fixed', '');
       }
     });
@@ -157,6 +167,13 @@ export async function snap(
     const changing = [
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
+      // A day stands in an element of its own so that it never breaks (`keepDates()`), and a mask that
+      // looks for a date finds that one alone: its hour, beside it, is covered with it.
+      ...(options.mask ?? []).map((place) =>
+        place.locator(
+          'xpath=self::span[@class="whitespace-nowrap"][string-length(.)=10]/parent::*[text()[normalize-space()]]',
+        ),
+      ),
     ];
     // Every changing value on the page, those around an element too: a phone's page widens with a
     // long value on it, and a dialog over it with the page.
@@ -174,13 +191,21 @@ export async function snap(
     const bar = await page.evaluate(
       () => document.querySelector('header')?.getBoundingClientRect().height ?? 0,
     );
-    const grow = screen !== null && box !== null && box.height > screen.height - bar;
+    // An element pictured on a screen of a height of its own keeps it: the menu is as tall as any
+    // screen, so a grown one made its picture as long as the page behind it.
+    const grow =
+      options.screenHeight === undefined &&
+      screen !== null &&
+      box !== null &&
+      box.height > screen.height - bar;
     if (grow) {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+      // Soft: a changed picture fails the journey, which still goes on to its next picture, so one
+      // run of CI shows every picture that changed and not only the first of each journey.
+      await expect.soft(options.element ?? page).toHaveScreenshot(`${name}.png`, {
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
@@ -196,10 +221,11 @@ export async function snap(
       }
       await page.evaluate(() => {
         for (const el of document.querySelectorAll(
-          '[data-snap-fixed], [data-snap-cell], [data-snap-table]',
+          '[data-snap-fixed], [data-snap-cell], [data-snap-row], [data-snap-table]',
         )) {
           el.removeAttribute('data-snap-fixed');
           el.removeAttribute('data-snap-cell');
+          el.removeAttribute('data-snap-row');
           el.removeAttribute('data-snap-table');
         }
         // The heads' widths go back to what they were.
@@ -210,4 +236,15 @@ export async function snap(
       });
     }
   });
+}
+
+/**
+ * Waits until no saved message (a toast) stands on the page. A toast is drawn over everything, at a
+ * phone's top and at a computer's bottom right, so a picture taken within its few seconds holds a
+ * part of it in one run and not in the next. It stays while the pointer is over it, so the pointer
+ * moves off first. In a picture of a dialog this comes before the press that opens it.
+ */
+export async function savedMessagesGone(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }

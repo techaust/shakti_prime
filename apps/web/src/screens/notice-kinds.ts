@@ -30,6 +30,7 @@ export const NOTICE_GROUP: Readonly<Record<NoticeType, NoticeGroup>> = {
   eway_bill_lapsed: 'stock',
   visit_assigned: 'projects',
   visit_cancelled: 'projects',
+  visit_cancel_not_told: 'projects',
   material_dispatched: 'projects',
   qc_rejected: 'projects',
   project_step_late: 'projects',

@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import type { SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
-import { leftUnsaved } from './draft-kinds';
+import { carriedOver, leftUnsaved } from './draft-kinds';
 import { draftsKey, dropLeftDrafts, idsIn, idsInWork, noteDraftsOf } from './draft-people';
 
 /**
@@ -41,6 +41,8 @@ interface Drafts {
   read: (key: string) => unknown;
   /** The ids named by what is in memory now: photos, a signature. */
   ids: () => string[];
+  /** The drafts in memory now; the same list until one changes. */
+  list: () => readonly Kept[];
   /** Every draft kept, once what an earlier run of the app kept has been read. */
   all: () => Promise<readonly Kept[]>;
   /** Changes a draft from what it holds now; undefined takes it away. */
@@ -68,29 +70,35 @@ function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> 
   });
 }
 
-/** The person's commands not sent yet, oldest first. */
+/** The person's commands not sent yet, or whose record the phone has yet to see, oldest first. */
 async function waitingOf(database: Database, owner: string) {
   const rows = await database
     .get<OutboxModel>(SYNC_TABLES.outbox)
-    .query(Q.where('owner', owner), Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+    .query(
+      Q.where('owner', owner),
+      Q.where('status', Q.oneOf(['pending', 'sent'])),
+      Q.sortBy('seq', Q.asc),
+    )
     .fetch();
   return rows.map((r) => ({ name: r.name, input: r.input }));
 }
 
 function openDrafts(database: Database, owner: string, now: () => number): Drafts {
   const drafts = new Map<string, Kept>();
+  let listed: readonly Kept[] | undefined;
   const listeners = new Set<() => void>();
   let ready = false;
   let writing = false;
   let changed = false;
   let forgotten = false;
   /** Whether the person is on the list of who has drafts here (`draft-people.ts`). */
-  let listed = false;
+  let noted = false;
   let unkept = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let leaving: { remove: () => void } | undefined;
 
   const tell = () => {
+    listed = undefined;
     for (const listener of listeners) listener();
   };
 
@@ -115,8 +123,8 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       while (changed && !forgotten) {
         changed = false;
         // Listed first: no draft is on the phone of a person nobody would look for.
-        if (!listed) await database.write(() => noteDraftsOf(database, owner, now()));
-        listed = true;
+        if (!noted) await database.write(() => noteDraftsOf(database, owner, now()));
+        noted = true;
         await database.localStorage.set(draftsKey(owner), Object.fromEntries(drafts));
       }
       setUnkept(false);
@@ -155,9 +163,14 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       const kept = await database.localStorage.get<Record<string, Kept>>(draftsKey(owner));
       if (kept !== undefined && !forgotten) {
         const waiting = await waitingOf(database, owner);
-        for (const [key, draft] of Object.entries(kept)) {
-          const value = leftUnsaved(draft, waiting);
-          if (value !== undefined) drafts.set(key, { ...draft, value });
+        for (const stored of Object.values(kept)) {
+          const draft = carriedOver(stored);
+          const value = draft === undefined ? undefined : leftUnsaved(draft, waiting);
+          if (draft === undefined || value === undefined) continue;
+          const key = keyOf(draft);
+          // One kept under its own name since is the later one.
+          if (draft !== stored && kept[key] !== undefined) continue;
+          drafts.set(key, { ...draft, value });
         }
         if (JSON.stringify(Object.fromEntries(drafts)) !== JSON.stringify(kept)) void keep();
         await sweep();
@@ -174,6 +187,7 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
     ready: () => ready,
     read: (key) => drafts.get(key)?.value,
     ids: () => idsIn([...drafts.values()]),
+    list: () => (listed ??= [...drafts.values()]),
     async all() {
       await loaded;
       return [...drafts.values()];
@@ -247,6 +261,15 @@ export function keptDrafts(engine: Store) {
   return draftsOf(engine).all();
 }
 
+/** Changes a draft from what it holds now, whatever screen is open; undefined takes it away. */
+export function changeDraft<T>(
+  engine: Store,
+  of: Form,
+  update: (now: T | undefined) => T | undefined,
+): void {
+  draftsOf(engine).change(of, (now) => update(now as T | undefined));
+}
+
 /**
  * Reads the person's drafts against the commands not sent yet: the engine calls it before its
  * first push, after which a draft can no longer be told from one whose command has gone.
@@ -278,6 +301,22 @@ export interface Draft<T> {
    */
   change: (update: (now: T) => T | undefined) => void;
   clear: () => void;
+}
+
+/** Every draft of a form, as the claims being filled; empty until the phone has read them. */
+export function useDraftsOf(
+  engine: Store,
+  form: string,
+): Pick<Draft<unknown>, 'ready' | 'unkept'> & { values: unknown[] } {
+  const drafts = useMemo(() => draftsOf(engine), [engine]);
+  const ready = useSyncExternalStore(drafts.subscribe, drafts.ready);
+  const unkept = useSyncExternalStore(drafts.subscribe, drafts.unkept);
+  const list = useSyncExternalStore(drafts.subscribe, drafts.list);
+  const values = useMemo(
+    () => list.filter((d) => d.kind.split(':')[0] === form).map((d) => d.value),
+    [list, form],
+  );
+  return { ready, unkept, values };
 }
 
 /** The draft of `kind` for a job, or of no one job; `empty` (a constant) has nothing typed. */

@@ -9,6 +9,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -203,7 +204,7 @@ describe('procurement.po.create / update', () => {
       type: 'procurement.po.drafted',
       payload: { source: 'manual', vendorId: vendor, lineCount: 1 },
     });
-    const told = JSON.stringify([recorded.records, emitted.records]);
+    const told = withoutIds([recorded.records, emitted.records]);
     expect(told).not.toMatch(/1000|"rate"|amount/);
   });
 
@@ -520,7 +521,7 @@ describe('procurement.po.approve: the order the approver was shown', () => {
       runCommand(approvePurchaseOrder, { context, audit: recorded, outbox }, seen),
     );
     expect(recorded.records).toHaveLength(1);
-    expect(JSON.stringify(recorded.records)).not.toMatch(/1180|seenTotal/);
+    expect(withoutIds(recorded.records)).not.toMatch(/1180|seenTotal/);
   });
 });
 
@@ -692,7 +693,7 @@ describe('procurement.grn.post', () => {
       'inventory.stock.moved',
       'procurement.receipt.posted',
     ]);
-    expect(JSON.stringify([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
+    expect(withoutIds([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
   });
 
   it('brings every serial in, recorded against its vendor and receipt line', async () => {
@@ -1225,6 +1226,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
     expect(print?.order.totals?.subtotal).toBe('1000.00');
     expect(print?.vendor.name).toBe(`PO vendor ${f.tag}`);
     expect(print?.company.legalName).toBeTruthy();
+    expect(print?.cancelledAt).toBeNull();
     // Not cancelled: no cancelled version. Another company's worker, a draft: nothing.
     expect(await readPrint(renderWorker([1]), po.id, 2)).toBeUndefined();
     expect(await readPrint(renderWorker([2]), po.id, 1)).toBeUndefined();
@@ -1233,7 +1235,13 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
     // Cancelled after approval: both versions print, the order as approved and marked cancelled.
     await run(manager, cancelPurchaseOrder, { purchaseOrderId: po.id, reason: 'Twice' });
     expect((await readPrint(renderWorker([1]), po.id, 1))?.order.state).toBe('cancelled');
-    expect((await readPrint(renderWorker([1]), po.id, 2))?.order.state).toBe('cancelled');
+    const cancelled = await readPrint(renderWorker([1]), po.id, 2);
+    expect(cancelled?.order.state).toBe('cancelled');
+    const [stored] = await asMigrator(
+      (m) => m<{ at: Date }[]>`
+        select state_changed_at as at from purchase_orders where id = ${po.id}`,
+    );
+    expect(new Date(cancelled?.cancelledAt ?? '')).toEqual(stored?.at);
   });
 
   it('gives the worker whom to mail an order sent by email, and no rate', async () => {
@@ -1366,7 +1374,7 @@ describe('the order and receipt reads', () => {
         getPurchaseOrder(context, { purchaseOrderId: po.id }),
       );
       expect(order.poNo).toBe(po.poNo);
-      expect(JSON.stringify(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
+      expect(withoutIds(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
     }
     const rated = await asPrincipal(manager, (context) =>
       getPurchaseOrder(context, { purchaseOrderId: po.id }),

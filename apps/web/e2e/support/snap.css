@@ -27,6 +27,12 @@ table[data-snap-table] {
   overflow: hidden;
 }
 
+/* A phone's row covered whole keeps one height, however many lines its values take. */
+[data-snap-row] {
+  block-size: 7rem;
+  overflow: hidden;
+}
+
 /*
  * The fade of a row that slides follows how far it is slid, as an animation, and a picture is taken
  * with every animation at its end: the fade would show at the wrong side.

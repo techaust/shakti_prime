@@ -15,5 +15,5 @@ Installation work started from confirmed orders, with where each project stands.
 
 - A project starts by itself when an order that needs installing is confirmed.
 - The steps come from [Project steps](/settings/project-steps). Running projects keep the steps they started with.
-- When a project is completed or cancelled, its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told.
+- When a project is completed or cancelled, its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told. Their customer is told on WhatsApp once for all of them, or the question asks you to call them.
 - Book engineers' visits on [Visit schedule](/projects/schedule).

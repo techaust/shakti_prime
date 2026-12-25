@@ -156,9 +156,7 @@ export const customerSites = pgTable(
     address: text('address'),
     village: text('village'),
     /** The village as the import's dedupe compares it; see `contacts.name_key`. */
-    villageKey: text('village_key').generatedAlwaysAs(
-      sql`regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')`,
-    ),
+    villageKey: text('village_key').generatedAlwaysAs(sql`app.match_key(village)`),
     tehsil: text('tehsil'),
     district: text('district'),
     pin: text('pin'),

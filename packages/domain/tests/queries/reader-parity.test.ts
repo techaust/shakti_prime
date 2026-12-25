@@ -261,6 +261,7 @@ import {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -441,6 +442,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
@@ -459,6 +461,7 @@ import {
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
@@ -905,6 +908,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       subjectId: newId(),
       threadId: null,
     }),
+  readVisitsTold: (ctx) =>
+    readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
@@ -985,6 +990,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
   getLeaveScreen: (ctx) => getLeaveScreen(ctx),
+  getLeaveWithdrawal: (ctx) => getLeaveWithdrawal(ctx, { id: newId(), lastDayKept: null }),
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
@@ -1168,6 +1174,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       startsAt: '2099-01-05T04:00:00.000Z',
       endsAt: '2099-01-05T05:00:00.000Z',
     }),
+  // Asked by people alone; its answers to them are compared in visit-cancelled.test.ts.
+  visitCancelCheck: (ctx) => visitCancelCheck(ctx, { entityId: 1, projectId: newId() }),
   suggestScheduleSlots: (ctx) =>
     suggestScheduleSlots(
       ctx,
