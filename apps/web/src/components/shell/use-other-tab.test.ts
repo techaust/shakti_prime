@@ -268,7 +268,7 @@ describe('a page that came for another company than the frame’s', () => {
     const tab = await mountHook(
       (props: { shown: InView }) => {
         // The block was there before the part that follows.
-        if (done === undefined) done = pageOfOthers('1,2');
+        done ??= pageOfOthers('1,2');
         return useOtherTab(props);
       },
       { shown: 1 },
