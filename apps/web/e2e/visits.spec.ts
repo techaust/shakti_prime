@@ -90,11 +90,9 @@ test.describe('as the Project Manager, booking a visit', () => {
 });
 
 /** The customer's messages made from one template, in their open chat. */
+const chatOf = (page: Page) => page.getByRole('list', { name: /messages/i });
 const sentOf = (page: Page, label: string) =>
-  page
-    .getByRole('list', { name: /messages/i })
-    .getByRole('listitem')
-    .filter({ hasText: label });
+  chatOf(page).getByRole('listitem').filter({ hasText: label });
 
 test.describe('as an Executive, the customer’s chat', () => {
   test.use(signedInAs('executive'));
@@ -112,6 +110,8 @@ test.describe('as an Executive, the customer’s chat', () => {
       .poll(
         async () => {
           await page.goto(chat);
+          // The chat comes after the frame, so an early count would find none.
+          await expect(chatOf(page)).toBeVisible();
           return confirmation(page).count();
         },
         { timeout: 30_000 },
@@ -164,6 +164,8 @@ test.describe('as an Executive, the customer’s chat after it', () => {
       .poll(
         async () => {
           await page.goto(chat);
+          // The chat comes after the frame, so an early count would find none.
+          await expect(chatOf(page)).toBeVisible();
           return cancellation.count();
         },
         { timeout: 30_000 },
