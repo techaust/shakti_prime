@@ -1,7 +1,6 @@
 'use client';
 
 import type { SavedViewScreen, SavedViewSettings } from '@shakti/contracts';
-import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ViewsMenu } from './views-menu';
 
@@ -47,7 +46,7 @@ export function SavedFilters({
           if (value !== undefined) next.set(name, value);
         }
         const rest = next.toString();
-        router.push((rest === '' ? pathname : `${pathname}?${rest}`) as Route);
+        router.push(rest === '' ? pathname : `${pathname}?${rest}`);
       }}
     />
   );

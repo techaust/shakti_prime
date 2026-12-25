@@ -135,6 +135,9 @@ export function CustomerScreen({
   const call = callLeadId !== null && header.callBlock === null ? callLeadId : undefined;
   const quote = header.canQuote && callLeadId !== null ? callLeadId : undefined;
   const orderLink = dealerOrderHref(entityId, accountId);
+  const newLeadLink = `/leads/new?customer=${accountId}&company=${String(entityId)}` as const;
+  const newLead = rights.newLead && header.canWorkLeads;
+  const idle = call === undefined && quote === undefined && !header.canOrder;
   // One main button and one beside it: Call and a quote, or what this reader can do instead.
   const buttons: { id: string; node: (main: boolean) => ReactNode }[] = [
     ...(call === undefined
@@ -179,8 +182,21 @@ export function CustomerScreen({
           },
         ]
       : []),
+    // With nothing open, what they ask for next is a new lead.
+    ...(idle && newLead
+      ? [
+          {
+            id: 'newLead',
+            node: (main: boolean) => (
+              <Button asChild variant={main ? 'primary' : 'secondary'}>
+                <Link href={newLeadLink}>{t('actions.newLead')}</Link>
+              </Button>
+            ),
+          },
+        ]
+      : []),
     // Whoever can do nothing else with them comes for this: it is the Inventory Manager's button.
-    ...(rights.claim && call === undefined && quote === undefined && !header.canOrder
+    ...(idle && !newLead && rights.claim
       ? [
           {
             id: 'claim',
@@ -201,14 +217,8 @@ export function CustomerScreen({
   const [main, beside] = buttons;
   const shown = new Set([main?.id, beside?.id]);
   const items: MoreItem[] = [
-    ...(rights.newLead && header.canWorkLeads
-      ? [
-          {
-            id: 'newLead',
-            label: t('actions.newLead'),
-            href: `/leads/new?customer=${accountId}&company=${String(entityId)}`,
-          },
-        ]
+    ...(newLead && !shown.has('newLead')
+      ? [{ id: 'newLead', label: t('actions.newLead'), href: newLeadLink }]
       : []),
     ...(header.canOrder && !shown.has('order')
       ? [{ id: 'order', label: t('actions.order'), href: orderLink }]

@@ -160,6 +160,15 @@ describe('the header of a customer', () => {
     expect(html).not.toContain('Papers');
     expect(page(null)).toContain('Papers');
   });
+
+  it('leads with a new lead where nothing is open, and with a claim for whoever makes none', () => {
+    const quiet = { callLeadId: null, open: null, canOrder: false, canWorkLeads: true };
+    const seller = page(null, quiet, { claim: true });
+    expect(seller).toContain('New lead for this customer</a>');
+    expect(seller).not.toContain('Raise a warranty claim');
+    const store = page(null, { ...quiet, canWorkLeads: false }, { claim: true, newLead: false });
+    expect(store).toMatch(/<button[^>]*>(?:<span[^>]*>)?Raise a warranty claim</);
+  });
 });
 
 describe('the review of a sizing, among what is open', () => {

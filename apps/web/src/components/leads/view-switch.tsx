@@ -1,5 +1,4 @@
 import { cn } from '@shakti/ui';
-import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 
