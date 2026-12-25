@@ -210,7 +210,7 @@ test.describe('a farmer pays a part and cancels', () => {
       test.setTimeout(120_000);
       const project = projectName();
       const { name, soNo, order } = g.cancelled;
-      const caption = 'Orders with money to give back';
+      const caption = 'Money to give back';
       const row = rowWith(page, caption, soNo[project]);
       const settle = async (amount: string, how: string) => {
         await (
