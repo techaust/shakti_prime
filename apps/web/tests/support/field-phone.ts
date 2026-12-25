@@ -83,7 +83,7 @@ export function fieldSyncDeps(
 ): SyncRouteDeps {
   return {
     ...fieldMobileDeps(field, keyValue, logger, overrides),
-    executeOptions: (meta) => ({ client: meta.client ?? {} }),
+    executeOptions: (meta) => ({ drawnFor: undefined, client: meta.client ?? {} }),
   };
 }
 

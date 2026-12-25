@@ -145,7 +145,7 @@ async function connect(
       },
       ...extra,
     },
-    cipher === undefined ? {} : { fieldCipher: cipher },
+    { drawnFor: undefined, ...(cipher === undefined ? {} : { fieldCipher: cipher }) },
   );
 }
 
@@ -542,7 +542,7 @@ describe('the website route', () => {
     keyValue,
     enabled: true,
     verifyTurnstile: () => Promise.resolve(verdicts.shift() ?? 'human'),
-    options: () => ({}),
+    options: () => ({ drawnFor: undefined }),
     now: () => new Date(),
   };
   let key: { secret: string; dto: IngestKeyDto };

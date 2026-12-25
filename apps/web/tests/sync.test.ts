@@ -80,7 +80,7 @@ function deps(): SyncRouteDeps {
     profile: () => Promise.reject(new Error('not used by the sync routes')),
     logger,
     env,
-    executeOptions: (meta) => ({ client: meta.client ?? {} }),
+    executeOptions: (meta) => ({ drawnFor: undefined, client: meta.client ?? {} }),
   };
 }
 

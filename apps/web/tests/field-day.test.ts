@@ -46,7 +46,7 @@ const fileDeps = (): Omit<FileRouteDeps, 'presign' | 'complete'> => ({
   principal: () => Promise.resolve(undefined),
   mobile: fieldMobileDeps(field, keyValue, logger),
   keyValue,
-  options: () => ({}),
+  options: () => ({ drawnFor: undefined }),
   env: field.env as NodeJS.ProcessEnv,
 });
 

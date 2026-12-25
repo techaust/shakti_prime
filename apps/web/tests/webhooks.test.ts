@@ -417,7 +417,7 @@ describe('Process again', () => {
       executive,
       newId(),
       { inboxId: id },
-      {},
+      { drawnFor: undefined },
       {
         qstash: () => undefined,
         later: (task) => {
@@ -434,7 +434,13 @@ describe('Process again', () => {
     // The same bytes fail the same way, and stay failed until Process again once more.
     expect(await settled(id)).toMatchObject({ failed: true, attempts: 2 });
     await expect(
-      processAgain(executive, newId(), { inboxId: newId() }, {}, { qstash: () => undefined }),
+      processAgain(
+        executive,
+        newId(),
+        { inboxId: newId() },
+        { drawnFor: undefined },
+        { qstash: () => undefined },
+      ),
     ).rejects.toMatchObject({ code: 'conflict' });
   });
 
@@ -450,7 +456,7 @@ describe('Process again', () => {
       executive,
       newId(),
       { inboxId: id },
-      {},
+      { drawnFor: undefined },
       {
         qstash: () => ({
           token: 'webhook-replay-test-token',
@@ -512,7 +518,7 @@ describe('retries, the attempt limit and Process again (review 1, 2, 9)', () => 
         executive,
         newId(),
         { inboxId: id },
-        {},
+        { drawnFor: undefined },
         {
           qstash: () => queue,
           publish: (_config, _inboxId, deduplicationId) => {

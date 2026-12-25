@@ -80,13 +80,10 @@ beforeAll(async () => {
 });
 
 const run = <T>(principal: Principal, command: never, input: unknown, nudge = false) =>
-  executeCommand(
-    principal,
-    { entityIds: [CO], requestId: newId() },
-    command,
-    input,
-    nudge ? { onCommitted: nudgeOutbox } : {},
-  ) as Promise<T>;
+  executeCommand(principal, { entityIds: [CO], requestId: newId() }, command, input, {
+    drawnFor: undefined,
+    ...(nudge ? { onCommitted: nudgeOutbox } : {}),
+  }) as Promise<T>;
 
 interface Lead {
   id: string;

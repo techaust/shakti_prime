@@ -159,7 +159,7 @@ async function landed(
   if (store === undefined) throw new Error('no store');
   const purpose = target.purpose ?? 'entity_logo';
   const contentType = target.contentType ?? 'image/png';
-  const call = { requestId: newId(), options: {} };
+  const call = { requestId: newId(), options: { drawnFor: undefined } };
   const slot = await presignUpload(
     executive,
     {
@@ -942,7 +942,7 @@ describe('the upload routes', () => {
         presignUpload(p, input, call, request.store),
       complete: (p: Principal, fileId: string, input: { purpose: FilePurpose }, call: never) =>
         completeUploadFor(p, fileId, input.purpose, call, request.store),
-      options: () => ({}),
+      options: () => ({ drawnFor: undefined }),
       env: { BETTER_AUTH_URL: ORIGIN },
     };
   };

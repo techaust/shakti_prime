@@ -165,7 +165,7 @@ async function prepare(): Promise<{
       },
       pageToken: `EAAG${newId().replaceAll('-', '')}`,
     },
-    cipher === undefined ? {} : { fieldCipher: cipher },
+    { drawnFor: undefined, ...(cipher === undefined ? {} : { fieldCipher: cipher }) },
   );
   const restore = async () => {
     const ids = present.map((p) => p.id);

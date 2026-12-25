@@ -37,8 +37,10 @@ function deps(voice: Principal | undefined) {
   return {
     ...recordingRouteDeps(),
     // No outbox nudge: the file checks would run in this process on the development store.
-    options: (_meta: unknown, idempotencyKey?: string) =>
-      idempotencyKey === undefined ? {} : { idempotencyKey },
+    options: (_meta: unknown, idempotencyKey?: string) => ({
+      drawnFor: undefined,
+      ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+    }),
     voicePrincipal: () => Promise.resolve(voice === undefined ? undefined : { principal: voice }),
     presign: (
       p: Principal,
@@ -158,7 +160,7 @@ describe('a recorded Teach session', () => {
         size: bytes.length,
         sha256: sha256Hex(bytes),
       },
-      { requestId: crypto.randomUUID(), options: {} },
+      { requestId: crypto.randomUUID(), options: { drawnFor: undefined } },
       store,
     );
     const refusal = { status: 403, error: { details: { reason: 'voice_recording_refused' } } };

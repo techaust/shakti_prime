@@ -84,7 +84,7 @@ function deps(): SyncRouteDeps {
     profile: () => Promise.reject(new Error('not used by the sync routes')),
     logger,
     env,
-    executeOptions: (meta) => ({ client: meta.client ?? {} }),
+    executeOptions: (meta) => ({ drawnFor: undefined, client: meta.client ?? {} }),
   };
 }
 
@@ -332,7 +332,7 @@ async function uploaded(by: Phone, purpose: FieldPurpose): Promise<string> {
   const png = purpose === 'signature';
   const bytes = new Uint8Array(Buffer.from(`${purpose} ${newId()}`));
   const contentType = png ? 'image/png' : 'image/jpeg';
-  const call = { requestId: newId(), options: {} };
+  const call = { requestId: newId(), options: { drawnFor: undefined } };
   const slot = await presignUpload(
     by.principal,
     {
@@ -982,7 +982,7 @@ describe('a field photo’s place and time', () => {
   it('is stored when the upload begins, and refused for a file that is not a field photo', async () => {
     const engineer = await phone('field_engineer');
     const store = memoryFileStore();
-    const call = { requestId: newId(), options: {} };
+    const call = { requestId: newId(), options: { drawnFor: undefined } };
     const slot = await presignUpload(
       engineer.principal,
       {
@@ -1016,7 +1016,7 @@ describe('a field photo’s place and time', () => {
           sha256: 'a'.repeat(64),
           capture: { at: '2026-11-30T05:30:00.000Z', lat: null, lng: null, accuracyM: null },
         },
-        { requestId: newId(), options: {} },
+        { requestId: newId(), options: { drawnFor: undefined } },
         store,
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });

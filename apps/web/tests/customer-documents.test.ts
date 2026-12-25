@@ -106,7 +106,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-const options = { hosted: false, logger: logs };
+const options = { drawnFor: undefined, hosted: false, logger: logs };
 
 /** The Project Manager's upload of `bytes` for `account`, as the Documents tab makes it. */
 async function upload(

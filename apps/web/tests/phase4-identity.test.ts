@@ -190,7 +190,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-const options = { hosted: false, logger: logs };
+const options = { drawnFor: undefined, hosted: false, logger: logs };
 
 function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return executeCommand(who, { entityIds: [E] }, command, input, options) as Promise<T>;

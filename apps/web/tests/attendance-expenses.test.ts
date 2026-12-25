@@ -74,6 +74,7 @@ function deps(): CaptureRouteDeps {
     session: () => Promise.resolve(session),
     env: env as NodeJS.ProcessEnv,
     options: (meta, idempotencyKey) => ({
+      drawnFor: undefined,
       client: meta.client,
       ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
     }),
@@ -518,7 +519,7 @@ describe('the upload routes with the field app’s bearer', () => {
         seen.push(principal.id);
         return Promise.resolve({ id: fileId, status: 'scanning' });
       },
-      options: () => ({}),
+      options: () => ({ drawnFor: undefined }),
       env: env as NodeJS.ProcessEnv,
     };
   }
@@ -624,7 +625,10 @@ describe('the sync collections', () => {
   function syncDeps(): SyncRouteDeps {
     const d = deps();
     if (d.mobile === undefined) throw new Error('unreachable');
-    return { ...d.mobile, executeOptions: (meta) => ({ client: meta.client ?? {} }) };
+    return {
+      ...d.mobile,
+      executeOptions: (meta) => ({ drawnFor: undefined, client: meta.client ?? {} }),
+    };
   }
   const bearer = (p: Phone, extra: Record<string, string> = {}) => ({
     authorization: `Bearer ${p.token}`,

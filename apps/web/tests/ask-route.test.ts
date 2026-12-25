@@ -72,7 +72,7 @@ function deps(
     principal: () => Promise.resolve(principal),
     keyValue,
     provider: () => provider,
-    options: () => ({}),
+    options: () => ({ drawnFor: undefined }),
     env: { BETTER_AUTH_URL: ISSUER },
     transport,
   };

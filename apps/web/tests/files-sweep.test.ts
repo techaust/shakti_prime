@@ -90,7 +90,7 @@ async function pendingUpload(hoursAgo: number, landed: boolean) {
       size: bytes.length,
       sha256: sha256Hex(bytes),
     } as never,
-    { requestId: newId(), options: {} },
+    { requestId: newId(), options: { drawnFor: undefined } },
     files,
   );
   const key = new URL(slot.uploadUrl).pathname.slice(1);

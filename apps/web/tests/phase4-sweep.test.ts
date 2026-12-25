@@ -58,7 +58,7 @@ const capture = (): CaptureRouteDeps => ({
   mobile: mobile(),
   session: () => Promise.resolve(undefined),
   env: field.env as NodeJS.ProcessEnv,
-  options: () => ({}),
+  options: () => ({ drawnFor: undefined }),
 });
 const files = (): FileRouteDeps => ({
   principal: () => Promise.resolve(undefined),
@@ -66,7 +66,7 @@ const files = (): FileRouteDeps => ({
   keyValue,
   presign: () => Promise.reject(new Error('a refused call never reaches the upload')),
   complete: () => Promise.reject(new Error('a refused call never reaches the upload')),
-  options: () => ({}),
+  options: () => ({ drawnFor: undefined }),
   env: field.env as NodeJS.ProcessEnv,
 });
 

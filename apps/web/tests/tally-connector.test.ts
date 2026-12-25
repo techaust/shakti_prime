@@ -50,7 +50,7 @@ const deps = (now: Date = NOW): TallyRouteDeps => ({
   now: () => now,
   keyValue: memoryKeyValue(),
   cipher: () => cipher,
-  options: () => ({}),
+  options: () => ({ drawnFor: undefined }),
 });
 const guidBase = newId();
 const guid = (n: number): string => `${guidBase}-${n.toString(16)}`;

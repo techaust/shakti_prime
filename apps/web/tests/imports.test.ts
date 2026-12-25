@@ -154,7 +154,7 @@ async function uploaded(
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   const contentType = options.contentType ?? CSV;
   const caller = options.as ?? gm;
-  const call = { requestId: newId(), options: {} };
+  const call = { requestId: newId(), options: { drawnFor: undefined } };
   const slot = await presignUpload(
     caller,
     {

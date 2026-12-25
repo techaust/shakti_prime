@@ -135,7 +135,7 @@ describe('the connector’s routes answer 401 to any call but the connector’s,
     now: () => new Date(),
     keyValue: memoryKeyValue(),
     cipher: () => cipher,
-    options: () => ({}),
+    options: () => ({ drawnFor: undefined }),
   });
   let exec: Principal;
   let connectorId = '';
