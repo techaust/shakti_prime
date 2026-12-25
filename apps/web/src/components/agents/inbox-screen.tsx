@@ -45,7 +45,7 @@ import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-
 import { answerLost } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
-import type { CommandFailure } from '../screens/use-command';
+import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
 import {
   addPage,
@@ -76,7 +76,6 @@ const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
-const InboxMore = dynamic(() => import('./inbox-more').then((m) => m.InboxMore));
 const importActs = () => import('./inbox-acts');
 let acts: Awaited<ReturnType<typeof importActs>> | undefined;
 const loadActs = () =>
@@ -187,6 +186,7 @@ export function InboxScreen({
   const [Leaving, setLeaving] = useState<Leaving>();
   const [unsent, setUnsent] = useState<Unsent | undefined>();
   const sayError = useSayError();
+  const more = useQuery<InboxPageDto>();
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
@@ -542,15 +542,24 @@ export function InboxScreen({
                   </InboxGroupRows>
                 ))}
                 {list.cursor === null ? null : (
-                  <InboxMore
-                    cursor={list.cursor}
-                    group={group}
-                    company={company}
-                    onPage={(cursor, page) => {
-                      setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
+                  <Button
+                    variant="secondary"
+                    className="self-start"
+                    pending={more.pending}
+                    onClick={() => {
+                      const { cursor } = list;
+                      more.load(
+                        () => loadActs().then((m) => m.readMore({ cursor, group, company })),
+                        (page) => {
+                          setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
+                        },
+                      );
                     }}
-                  />
+                  >
+                    {t('list.loadMore')}
+                  </Button>
                 )}
+                <FailureMessage failure={more.failure} />
               </div>
             }
             chosen={

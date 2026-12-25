@@ -98,7 +98,6 @@ beforeAll(() =>
     import('./inbox-item'),
     import('./inbox-acts'),
     import('./inbox-leaving'),
-    import('./inbox-more'),
     import('./inbox-notes'),
     import('./inbox-question'),
     import('@shakti/ui/held-notice'),
