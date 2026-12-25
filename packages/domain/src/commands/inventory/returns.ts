@@ -120,13 +120,12 @@ async function assertReturnAsRead<D extends typeof ReturnAsRead | typeof ReturnL
   ctx: CommandContext,
   r: ReturnFacts,
   dto: D,
-  seen: NoInfer<z.input<D>> | undefined,
+  seen: NoInfer<z.input<D>>,
 ): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(
           pg_catalog.hashtextextended('stock-return:' || ${r.id}::text, 0))`,
   );
-  if (seen === undefined) return;
   const sheet = await readReturnSheet(ctx, { entityId: r.entityId, returnId: r.id });
   const row = schema.stockReturns;
   const rows = await ctx.tx.select().from(row).where(eq(row.id, r.id)).limit(1);

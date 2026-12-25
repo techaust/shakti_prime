@@ -59,6 +59,9 @@ export * from './inventory/dcr';
 export * from './inventory/stock-work';
 export * from './inventory/dispatch-work';
 export * from './inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export * from './inventory/return-work';
+export * from './inventory/claim-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

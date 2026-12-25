@@ -287,6 +287,19 @@ import {
   readCountTabs,
 } from '../../src/queries/inventory/count-work';
 import {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from '../../src/queries/inventory/claim-work';
+import { listLeftovers } from '../../src/queries/inventory/leftovers';
+import {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from '../../src/queries/inventory/return-work';
+import {
   findDispatches,
   listDispatchWork,
   readDispatchTabs,
@@ -360,12 +373,7 @@ import {
   listStockCounts,
 } from '../../src/queries/inventory/counts';
 // R3 warranty claims
-import {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from '../../src/queries/inventory/warranty';
+import { getWarrantyClaim, readWarrantyClaimCosts } from '../../src/queries/inventory/warranty';
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
@@ -487,8 +495,6 @@ import {
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 // R2 returns and leftover stock
 import {
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,
@@ -1075,11 +1081,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
   // leftovers suggested for a dispatch's items.
-  listReturns: (ctx) => listReturns(ctx, { entityId: 1, view: 'open', limit: 20 }),
   readReturnSheet: (ctx) => readReturnSheet(ctx, { entityId: 1, returnId: newId() }),
   readReturnSource: (ctx) =>
     readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
-  listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
   listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
   // G3: the counts for the Phase 3 alerts, the workers principal's.
   readStockAlertCounts: (ctx) => readStockAlertCounts({ lapsingDays: 2, backorderDays: 14 })(ctx),
@@ -1263,10 +1267,29 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
   getStockCountReview: (ctx) => getStockCountReview(ctx, { countId: newId() }),
   // R3 warranty claims
-  listWarrantyClaims: (ctx) => listWarrantyClaims(ctx, { entityId: 1, limit: 20 }),
   getWarrantyClaim: (ctx) => getWarrantyClaim(ctx, { entityId: 1, claimId: NO_CLAIM }),
-  listClaimSerials: (ctx) => listClaimSerials(ctx, { entityId: 1, accountId: NO_CUSTOMER }),
   readWarrantyClaimCosts: (ctx) => readWarrantyClaimCosts(ctx, { entityId: 1, claimId: NO_CLAIM }),
+  // The returns, leftovers and warranty claims screens' reads (vs-returns).
+  listReturnWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'finished'] as const).map((view) => listReturnWork(ctx, { view, limit: 20 })),
+    ),
+  readReturnTabs: (ctx) => readReturnTabs(ctx, {}),
+  listReturnSources: async (ctx) =>
+    Promise.all(
+      (['customer', 'supplier'] as const).map((kind) => listReturnSources(ctx, { kind })),
+    ),
+  readReturnWaiters: (ctx) => readReturnWaiters(ctx, { entityId: 1, returnId: NO_RECORD }),
+  listLeftovers: (ctx) => listLeftovers(ctx, { limit: 20 }),
+  listClaimWork: async (ctx) =>
+    Promise.all(
+      (['with_us', 'with_vendor', 'finished'] as const).map((view) =>
+        listClaimWork(ctx, { view, limit: 20 }, QUOTES_AT),
+      ),
+    ),
+  readClaimTabs: (ctx) => readClaimTabs(ctx, {}),
+  listCustomerProducts: (ctx) => listCustomerProducts(ctx, { accountId: NO_CUSTOMER }, QUOTES_AT),
+  readClaimLog: (ctx) => readClaimLog(ctx, { entityId: 1, claimId: NO_CLAIM }),
   // TC2: a connector's cursor (its definer refuses anyone but the connector) and a connector as
   // the Executive sees it.
   readTallyCursor: (ctx) => readTallyCursor(ctx, { entityId: 1, company: 'Parity company' }),

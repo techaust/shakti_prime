@@ -3617,29 +3617,71 @@
     {
       "idx": 516,
       "version": "7",
-      "when": 1798197748478,
-      "tag": "0516_fu_goods_money_payments",
+      "when": 1798188491754,
+      "tag": "0516_vs_returns_product_came",
       "breakpoints": true
     },
     {
       "idx": 517,
       "version": "7",
-      "when": 1798197807087,
-      "tag": "0517_fu_goods_money_follow_rls",
+      "when": 1798188492754,
+      "tag": "0517_vs_returns_product_came_rls",
       "breakpoints": true
     },
     {
       "idx": 518,
       "version": "7",
-      "when": 1798198562637,
-      "tag": "0518_fu_goods_money_give_back",
+      "when": 1798188493754,
+      "tag": "0518_vs_returns_unneeded_indexes",
       "breakpoints": true
     },
     {
       "idx": 519,
       "version": "7",
+      "when": 1798188494754,
+      "tag": "0519_vs_returns_search_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1798188495754,
+      "tag": "0520_vs_returns_blind_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1798188496754,
+      "tag": "0521_vs_returns_claims_and_drafts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1798197748478,
+      "tag": "0522_fu_goods_money_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1798197807087,
+      "tag": "0523_fu_goods_money_follow_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1798198562637,
+      "tag": "0524_fu_goods_money_give_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
       "when": 1798198577338,
-      "tag": "0519_fu_goods_money_give_back_rls",
+      "tag": "0525_fu_goods_money_give_back_rls",
       "breakpoints": true
     }
   ]

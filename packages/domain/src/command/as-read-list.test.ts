@@ -40,8 +40,9 @@ const ASKS = `
     finance.expense.claim.update finance.expense.claim.submit
     projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
-    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set`;
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -68,12 +69,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.stock.adjust': "An item's stock: Adjust",
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
-  },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
   },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',

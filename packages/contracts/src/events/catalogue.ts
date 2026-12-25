@@ -1272,7 +1272,7 @@ const eventCatalogue = {
   },
   'inventory.warranty.serial_identified': {
     meaning: "A warranty claim's failed serial was identified, in warranty.",
-    emittedBy: ['inventory.warranty.identify_serial'],
+    emittedBy: ['inventory.warranty.identify_serial', 'inventory.warranty.raise'],
     subscribed: false,
     payload: z.object({ serialId: IdSchema }).strict(),
   },
