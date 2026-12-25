@@ -1,15 +1,15 @@
 seat: 18
 max_agents: 2
-updated: 25-12-2026 08:11 UTC
+updated: 25-12-2026 11:35 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1123
+lane: 1176
 role: fix
 branch: feat/vs-sales
 run_file: docs/runs/phase7/vs-sales.md
 wait_for: none
-done_when: report: vs-sales ready
-note: Your own slice after seat 10's check of the screens: the lead's ruling of 25-12-2026 at the end of the report is the list, all twelve and what follows them. N1 and N2 first. Seat 2 looks at the data beside you (lane 1113): read its findings before you report.
+done_when: report: vs-sales joined
+note: Your own work comes onto Stock: the lead's word at the end of the report is the list, the payment gate first.
 
 lane: 1139
 role: review
