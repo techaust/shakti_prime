@@ -115,6 +115,22 @@ export function sweepPrincipals(
   ];
 }
 
+/**
+ * The rows of the sweep's people, for a sweep with a read that answers only a person who exists
+ * (`app.request_is_person()`); they hold no role and own nothing.
+ */
+export async function insertSweepPeople(list: readonly SweepPrincipal[]): Promise<void> {
+  const people = list
+    .map((p) => p.principal)
+    .filter((p) => p.kind === 'user' && !/^(agent|system):/.test(p.roleKey))
+    .map((p) => p.id);
+  await asMigrator(
+    (m) => m`insert into principals (id, kind, display_name)
+      select id, 'user', 'test sweep person' from unnest(${people}::uuid[]) as id
+      on conflict (id) do nothing`,
+  );
+}
+
 /** Whether a principal is an agent's, the platform's or a voice session's: never a person's own. */
 export const isPersonOwn = (principal: Principal): boolean =>
   principal.kind === 'user' &&

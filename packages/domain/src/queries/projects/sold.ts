@@ -10,7 +10,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { assertEntityInScope } from '../../commands/imports/shared';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { soldWaiting } from '../../projects/sold';
 import { parseQueryInput } from '../parse-input';
 import { ROOFTOP_STAGES } from './project-facts';
@@ -77,6 +77,7 @@ export async function readSoldProjects(
   now = new Date(),
 ): Promise<SoldProjectsDto> {
   const input = parseQueryInput(SoldOrdersInput, rawInput, 'projects.sold.read');
+  checkPerson(ctx.principal, 'projects.sold.read');
   checkPermission(ctx.principal, 'projects.sold.read', 'own');
   assertEntityInScope(ctx.entityIds, input.entityId);
   const rows = (await ctx.tx.execute(

@@ -92,6 +92,7 @@ export {
   isPersonOwn,
   observeTables,
   ownProject,
+  insertSweepPeople,
   sweepPrincipals,
   withoutContextOn,
   withoutGrants,

@@ -15,6 +15,7 @@ import {
   removeEntityMatrixFixture,
   SWEEP_POOLS,
   asPrincipalOn,
+  insertSweepPeople,
   sweepPrincipals,
   type EntityMatrixFixture,
   type SweepPrincipal,
@@ -331,6 +332,7 @@ const PHASE4_RECORD_TABLES = [
 
 beforeAll(async () => {
   fx = await entityMatrixFixture();
+  await insertSweepPeople(PRINCIPALS);
   const per = (e: number, offset: number) =>
     `${fx.ownerId.slice(0, -4)}${((e << 8) | offset).toString(16).padStart(4, '0')}`;
   const project = per(1, 0x90);

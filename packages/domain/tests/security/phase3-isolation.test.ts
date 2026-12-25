@@ -21,6 +21,7 @@ import {
   isPersonOwn,
   principalFor,
   RESTRICTED_FIELD_KEYS,
+  insertSweepPeople,
   sweepPrincipals,
   type SweepPrincipal,
 } from '@shakti/db/testing';
@@ -904,6 +905,7 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
     const answered = new Map<string, { answers: number; held: number }>(
       Object.keys(QUERIES).map((name) => [name, { answers: 0, held: 0 }]),
     );
+    await insertSweepPeople(sessions());
     for (const { label, principal } of sessions()) {
       for (const [name, query] of Object.entries(QUERIES)) {
         let answer: unknown;

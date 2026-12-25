@@ -68,11 +68,17 @@ begin
       left join public.account_entities ae
         on so.opportunity_id is null and ae.account_id = so.account_id
        and ae.entity_id = so.entity_id
+     cross join lateral (
+       select case when so.opportunity_id is not null then o.owner_id else ae.owner_id end as owner_id,
+              case when so.opportunity_id is not null then o.team_id else ae.team_id end as team_id) seller
      where so.entity_id = p_entity
        and (p_order is null or so.id = p_order)
        and (p_account is null or so.account_id = p_account)
-       and case when so.opportunity_id is not null then app.scope_ok(p_perm, o.owner_id, o.team_id)
-                else app.scope_ok(p_perm, ae.owner_id, ae.team_id) end
+       -- Each permission by its name, so the rule of who needs a team finds it (needsTeam()).
+       and case p_perm
+             when 'projects.sold.read' then
+               app.scope_ok('projects.sold.read', seller.owner_id, seller.team_id)
+             else app.scope_ok('inventory.warranty.raise', seller.owner_id, seller.team_id) end
        and app.order_person_reads(so.id);
 end
 $$;

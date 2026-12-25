@@ -273,6 +273,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     stored: { size: 10, sha256: 'a'.repeat(64) },
   },
   'files.file.recheck': { olderThanMinutes: 10 },
+  // Whoever sold the goods raises a claim with a right no agent may hold.
+  'inventory.warranty.raise': {
+    entityId: 1,
+    orderId: newId(),
+    itemId: newId(),
+    reportedFault: 'Refused claim',
+  },
   'integrations.dlq.replay': { eventId: newId() },
   'webhooks.event.replay': { inboxId: newId() },
   'platform.probe.run': {},

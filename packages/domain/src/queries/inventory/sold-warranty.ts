@@ -2,7 +2,7 @@ import { SoldOrdersInput, SoldWarrantyDto } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { assertEntityInScope } from '../../commands/imports/shared';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 import { soldScope } from '../projects/sold';
 
@@ -17,6 +17,7 @@ export async function readSoldWarranty(
   rawInput: unknown,
 ): Promise<SoldWarrantyDto> {
   const input = parseQueryInput(SoldOrdersInput, rawInput, 'inventory.warranty.sold');
+  checkPerson(ctx.principal, 'inventory.warranty.sold');
   checkPermission(ctx.principal, 'inventory.warranty.raise', 'own');
   assertEntityInScope(ctx.entityIds, input.entityId);
   const goods = await ctx.tx.execute(
