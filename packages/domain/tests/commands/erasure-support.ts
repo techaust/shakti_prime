@@ -299,6 +299,10 @@ export const named = (c: Customer) => ({ name: c.name, gstin: c.gstin, reached: 
 /** Rows as they are, to show an erasure left them alone. */
 export async function rowsOf(table: string, column: string, id: string): Promise<unknown[]> {
   return asMigrator((m) =>
-    m.unsafe(`select to_jsonb(x) as row from public."${table}" x where x."${column}" = $1`, [id]),
+    m.unsafe(
+      `select to_jsonb(x) as row from public."${table}" x where x."${column}" = $1
+               order by to_jsonb(x)`,
+      [id],
+    ),
   );
 }

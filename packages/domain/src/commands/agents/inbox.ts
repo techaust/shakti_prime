@@ -14,7 +14,7 @@ import { actionTypeOf, applyEdits, wasEdited } from '../../ai/action-types';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { decidable } from '../../queries/agents/inbox-rights';
+import { decidable, handedToCaller } from '../../queries/agents/inbox-rights';
 import { transition } from '../../state-machines/define-machine';
 import { agentActionMachine } from '../../state-machines/machines/agent-action';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
@@ -117,8 +117,7 @@ function decide(
  * Refuses a decision that runs nothing (reject, dismiss) from someone the suggestion is not offered
  * to: whoever may not do its work may not decide it either, unless nobody in the company could and
  * the caller is an Executive (`decidable()`, the inbox's own rule). An approval needs no such ask:
- * the command it runs has its own guard. Work handed to a person is done by them or by who may give
- * its lead to somebody.
+ * the command it runs has its own guard.
  */
 async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void> {
   const i = schema.inboxItems;
@@ -126,7 +125,7 @@ async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void
   const [row] = await ctx.tx
     .select({ id: i.id })
     .from(i)
-    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
+    .innerJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(and(eq(i.id, item.id), decidable(ctx)))
     .limit(1);
   if (row === undefined) {
@@ -327,7 +326,15 @@ export const completeInboxItem = defineCommand({
       now: ctx.now,
       params: {},
     });
-    await assertDecidable(ctx, item);
+    // The row's own policy says it too: nobody else finds the item.
+    const [theirs] = await ctx.tx
+      .select({ id: i.id })
+      .from(i)
+      .where(and(eq(i.id, item.id), handedToCaller(ctx)))
+      .limit(1);
+    if (theirs === undefined) {
+      throw new DomainError('forbidden', `inbox item ${item.id} was handed to somebody else`);
+    }
     await ctx.tx
       .update(i)
       .set({

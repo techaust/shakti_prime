@@ -405,6 +405,7 @@ export function InboxScreen({
         {kinds.length > 1 || several || filtered ? (
           <ListFilters
             label={t('filters.label')}
+            wraps
             startsOver={['item']}
             filters={[
               {
