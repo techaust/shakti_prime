@@ -3,6 +3,7 @@ import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { lookUpStops } from '../../messaging/stop-signs';
 import { holdFreeNumber, readableAccount, recordEdit } from './customer';
 
 /**
@@ -45,9 +46,11 @@ export const addContact = defineCommand({
       .insert(schema.contacts)
       .values({ id: contactId, name, preferredLanguage, createdBy });
     await ctx.tx.insert(schema.accountContacts).values({ accountId, contactId, role, createdBy });
+    const phoneId = newId();
     await ctx.tx
       .insert(schema.contactPhones)
-      .values({ id: newId(), contactId, e164: phone, isPrimary: true, createdBy });
+      .values({ id: phoneId, contactId, e164: phone, isPrimary: true, createdBy });
+    const stopped = await lookUpStops(ctx.tx, { phones: [{ id: phoneId, e164: phone }] });
 
     ctx.audit({
       aggregateType: 'contact',
@@ -56,7 +59,13 @@ export const addContact = defineCommand({
       after: { name, contactRole: role, phones: [phone], preferredLanguage },
     });
     await recordEdit(ctx, input, 'customer_updated', { contactId, changed: 'contactAdded' });
-    return { accountId, contactId, siteId: null, updatedAt: ctx.now.toISOString() };
+    return {
+      accountId,
+      contactId,
+      siteId: null,
+      updatedAt: ctx.now.toISOString(),
+      ...(stopped.size > 0 ? { whatsappStopped: true as const } : {}),
+    };
   },
 });
 

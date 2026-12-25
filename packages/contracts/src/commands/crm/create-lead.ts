@@ -71,7 +71,11 @@ export type CreateLeadInput = z.infer<typeof CreateLeadInput>;
  * What `crm.lead.create` answers: the lead it made, or the customer's open lead of the same
  * segment that a repeat enquiry within `REPEAT_ENQUIRY_DAYS` was added to (`attached`, CRM-03).
  */
-export const CreateLeadResultDto = LeadDto.extend({ outcome: CreateLeadOutcomeSchema }).strict();
+export const CreateLeadResultDto = LeadDto.extend({
+  outcome: CreateLeadOutcomeSchema,
+  /** Set when the number typed for a new customer stopped WhatsApp messages. */
+  whatsappStopped: z.literal(true).optional(),
+}).strict();
 export type CreateLeadResultDto = z.infer<typeof CreateLeadResultDto>;
 
 /**

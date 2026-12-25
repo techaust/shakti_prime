@@ -7,6 +7,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { lookUpStops } from '../messaging/stop-signs';
 import type { CommandContext } from '../command/context';
 import type { BatchRow } from './commit-leads';
 
@@ -117,6 +118,7 @@ export async function commitAccountBatch(
       ...r,
       accountId: newId(),
       contactId: newId(),
+      phoneId: newId(),
       accountName: r.input.account.name ?? r.input.contact.name,
     }));
   const created: AccountBatchResult['created'] = [
@@ -170,7 +172,7 @@ export async function commitAccountBatch(
   await keep(tx);
   await tx.insert(schema.contactPhones).values(
     planned.map((r) => ({
-      id: newId(),
+      id: r.phoneId,
       contactId: r.contactId,
       e164: r.input.contact.phone,
       isPrimary: true,
@@ -178,6 +180,11 @@ export async function commitAccountBatch(
       createdBy: actor,
     })),
   );
+  // The batch's numbers looked up at once: those that stopped WhatsApp messages stand as stopped.
+  await keep(tx);
+  await lookUpStops(tx, {
+    phones: planned.map((r) => ({ id: r.phoneId, e164: r.input.contact.phone })),
+  });
   const sites = planned.flatMap((r) =>
     [...(r.input.site === undefined ? [] : [r.input.site]), ...(r.input.moreSites ?? [])].map(
       (site: AccountImportSiteInput) => ({

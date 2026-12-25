@@ -79,6 +79,7 @@ export async function runLeadAnonymise(
     failedCustomers: 0,
     chats: 0,
     failedChats: 0,
+    unsigned: 0,
   };
   let after: LeadRetentionCursor | null = body.after ?? null;
   for (let entityId = body.entityId ?? 1; ; entityId += 1) {
@@ -149,6 +150,15 @@ export async function runLeadAnonymise(
             requestId,
             entityId,
             failedChats: batch.failedChats,
+          });
+        }
+        if (batch.unsigned > 0) {
+          // Kept for the next night: their STOP could not be remembered as they would go.
+          result.unsigned += batch.unsigned;
+          logger.log('warn', 'crm.anonymise_unsigned', {
+            requestId,
+            entityId,
+            unsigned: batch.unsigned,
           });
         }
         after = batch.next;

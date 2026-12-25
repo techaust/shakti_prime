@@ -12,6 +12,7 @@ import { defineCommand } from '../../command/define-command';
 import { findDuplicates, recordDuplicates } from '../../crm/duplicates';
 import { holdOwnTeam } from '../../crm/hold-team';
 import { emitLeadCreated } from '../../crm/lead-events';
+import { lookUpStops } from '../../messaging/stop-signs';
 import { toLeadDto } from '../../queries/crm/lead-dto';
 import { applyLeadAttribution } from './lead-attribution';
 import { firstStage } from './opportunity-shared';
@@ -172,6 +173,7 @@ export const createLead = defineCommand({
     let account: { id: string; type: string; name: string };
     let contact: { id: string; name: string };
     let phone: string;
+    let newPhoneId: string | undefined;
 
     if (input.existingAccountId !== undefined) {
       // The caller may not see this customer yet; the helper checks the caller's right to attach
@@ -272,8 +274,9 @@ export const createLead = defineCommand({
         createdBy: actor,
       });
 
+      newPhoneId = newId();
       await ctx.tx.insert(schema.contactPhones).values({
-        id: newId(),
+        id: newPhoneId,
         contactId: contact.id,
         e164: contactInput.phone,
         isPrimary: true,
@@ -296,6 +299,11 @@ export const createLead = defineCommand({
         createdBy: actor,
       });
     }
+
+    // After the consent, which takes an earlier STOP of the number off.
+    const stopped =
+      newPhoneId !== undefined &&
+      (await lookUpStops(ctx.tx, { phones: [{ id: newPhoneId, e164: phone }] })).size > 0;
 
     let siteId: string | null = null;
     if (input.site !== undefined) {
@@ -383,6 +391,10 @@ export const createLead = defineCommand({
       await recordDuplicates(ctx, entityId, found.pairs);
     }
 
-    return { ...toLeadDto(opportunity, account, contact, phone), outcome: 'created' as const };
+    return {
+      ...toLeadDto(opportunity, account, contact, phone),
+      outcome: 'created' as const,
+      ...(stopped && ctx.inImportBatch !== true ? { whatsappStopped: true as const } : {}),
+    };
   },
 });

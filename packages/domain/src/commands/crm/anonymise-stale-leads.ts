@@ -6,6 +6,7 @@ import {
 import type { RequestTx } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { signedStops } from '../../messaging/stop-signs';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
 
@@ -110,11 +111,18 @@ export const anonymiseStaleLeads = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const window = await readStaleWindow(ctx.tx, input.entityId, input.after);
+    // The signs of this batch's numbers that stopped WhatsApp messages: without its own, a number
+    // stays, and its customer with it, for the next night.
+    const leadStops = await ctx.tx.execute(
+      sql`select row_id, e164
+            from app.stale_lead_stops(${input.entityId}::smallint, ${uuidArray(window.stale)}::uuid[])`,
+    );
     const [answer] = (await ctx.tx.execute(
       sql`select app.anonymise_stale_leads(${input.entityId}::smallint,
                                            ${WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths}::integer,
                                            ${uuidArray(window.stale)}::uuid[],
-                                           ${uuidArray(window.kept)}::uuid[]) as result`,
+                                           ${uuidArray(window.kept)}::uuid[],
+                                           ${signedStops(leadStops)}::jsonb) as result`,
     )) as unknown as {
       result: {
         leads: { id: string; entityId: number }[];
@@ -122,10 +130,18 @@ export const anonymiseStaleLeads = defineCommand({
         joined: string[];
         kept: number;
         failed: number;
+        unsigned: number;
         error: string | null;
       };
     }[];
-    const result = answer?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: null };
+    const result = answer?.result ?? {
+      leads: [],
+      joined: [],
+      kept: 0,
+      failed: 0,
+      unsigned: 0,
+      error: null,
+    };
     const at = ctx.now.toISOString();
     for (const lead of result.leads) {
       // A lead of another company, anonymised with the customer the companies share, is
@@ -149,12 +165,23 @@ export const anonymiseStaleLeads = defineCommand({
         after: { anonymisedAt: at },
       });
     }
-    let chats: { chats: string[]; failed: number } = { chats: [], failed: 0 };
+    let chats: { chats: string[]; failed: number; unsigned: number } = {
+      chats: [],
+      failed: 0,
+      unsigned: 0,
+    };
     if (window.next === null) {
+      const chatStops = await ctx.tx.execute(
+        sql`select row_id, e164
+              from app.stale_chat_stops(${input.entityId}::smallint,
+                                        ${WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths}::integer,
+                                        ${STALE_CHATS_A_NIGHT}::integer)`,
+      );
       const [emptied] = (await ctx.tx.execute(
         sql`select app.anonymise_stale_chats(${input.entityId}::smallint,
                                              ${WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths}::integer,
-                                             ${STALE_CHATS_A_NIGHT}::integer) as result`,
+                                             ${STALE_CHATS_A_NIGHT}::integer,
+                                             ${signedStops(chatStops)}::jsonb) as result`,
       )) as unknown as { result: typeof chats }[];
       chats = emptied?.result ?? chats;
     }
@@ -176,6 +203,7 @@ export const anonymiseStaleLeads = defineCommand({
       failedCustomers: result.failed,
       chats: chats.chats.length,
       failedChats: chats.failed,
+      unsigned: result.unsigned + chats.unsigned,
       next: window.next,
     });
   },

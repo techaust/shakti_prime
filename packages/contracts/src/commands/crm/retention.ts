@@ -65,6 +65,8 @@ const Count = z.number().int().min(0);
  * in `retention_runs`; the others went on), and where the next batch starts (null when the
  * company is done). The company's last batch also empties the WhatsApp chats matched to no customer
  * in which nobody wrote for the period: how many, and how many failed and wait for the next night.
+ * `unsigned` counts the customers and chats passed by for the night because a number of theirs that
+ * stopped WhatsApp messages could not be remembered yet.
  */
 export const LeadAnonymiseBatchDto = z
   .object({
@@ -76,6 +78,7 @@ export const LeadAnonymiseBatchDto = z
     failedCustomers: Count,
     chats: Count,
     failedChats: Count,
+    unsigned: Count,
     next: LeadRetentionCursorSchema.nullable(),
   })
   .strict();

@@ -23,6 +23,7 @@ import { loadScoreRules, scoreChanged, writeRefreshedScores } from '../../crm/le
 import { scoreLead } from '../../crm/score';
 import { transition } from '../../state-machines/define-machine';
 import { opportunityMachine } from '../../state-machines/machines/opportunity';
+import { lookUpStops } from '../../messaging/stop-signs';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { lockNewNumber } from './create-lead';
 import { requireEntity } from './opportunity-shared';
@@ -418,6 +419,11 @@ export const ingestLead = defineCommand({
             from app.ingest_lead_write(${input.entityId}::smallint, ${JSON.stringify(args)}::jsonb)`,
     )) as unknown as WriteRow[];
     if (row === undefined) throw new DomainError('internal', 'the ingest write answered no row');
+    // A number new to the BOS may be one that stopped WhatsApp messages; the write above recorded the
+    // consent that came with it, which takes a STOP off.
+    if (customer === undefined) {
+      await lookUpStops(ctx.tx, { phones: [{ id: row.contact_phone_id, e164: phone }] });
+    }
     // A WhatsApp message whose person was erased since it came makes nobody anew. Read after the
     // write, so the chat is held last, as an erasure holds it after the customer and the lead.
     if (input.channel === 'whatsapp' && input.externalId !== undefined) {

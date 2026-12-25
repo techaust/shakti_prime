@@ -8,6 +8,7 @@ import { scoreLeads } from '../commands/crm/lead-attribution';
 import { shareLockStage } from '../commands/crm/opportunity-shared';
 import { holdOwnTeam } from '../crm/hold-team';
 import { inputHash } from '../idempotency/hash';
+import { lookUpStops } from '../messaging/stop-signs';
 import { toLeadDto } from '../queries/crm/lead-dto';
 import { importRowKey } from './row-key';
 
@@ -191,6 +192,7 @@ export async function commitLeadBatch(
       accountId: newId(),
       accountName: row.account.name ?? row.contact.name,
       contactId: newId(),
+      phoneId: newId(),
       siteId: row.input.site === undefined ? null : newId(),
       opportunityId: newId(),
     };
@@ -255,7 +257,7 @@ export async function commitLeadBatch(
   await keep(tx);
   await tx.insert(schema.contactPhones).values(
     planned.map((row) => ({
-      id: newId(),
+      id: row.phoneId,
       contactId: row.contactId,
       e164: row.contact.phone,
       isPrimary: true,
@@ -263,6 +265,11 @@ export async function commitLeadBatch(
       createdBy: actor,
     })),
   );
+  // The batch's numbers looked up at once: those that stopped WhatsApp messages stand as stopped.
+  await keep(tx);
+  await lookUpStops(tx, {
+    phones: planned.map((row) => ({ id: row.phoneId, e164: row.contact.phone })),
+  });
   const withSite = planned.flatMap((row) =>
     row.siteId === null || row.input.site === undefined
       ? []

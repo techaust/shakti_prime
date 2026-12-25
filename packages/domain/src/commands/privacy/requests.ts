@@ -28,6 +28,7 @@ import { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { signedStops } from '../../messaging/stop-signs';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { transition } from '../../state-machines/define-machine';
 import {
@@ -629,6 +630,7 @@ export const erasePrivacyRequest = defineCommand({
     privacy_orders_under_way: 'privacy_orders_under_way',
     privacy_lead_several_people: 'privacy_lead_several_people',
     privacy_message_on_its_way: 'privacy_message_on_its_way',
+    privacy_stop_unsigned: 'privacy_stop_unsigned',
   },
   auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
   // A digest: about one in a thousand holds twelve digits that pass for an Aadhaar number, and
@@ -645,8 +647,15 @@ export const erasePrivacyRequest = defineCommand({
     if (row.erasedAt !== null && !row.waiting) {
       throw new DomainError('conflict', 'already erased', { reason: 'privacy_already_erased' });
     }
+    // The signs of the person's numbers that stopped WhatsApp messages. One that stopped since has
+    // none: the definer then erases nothing (`privacy_stop_unsigned`), and the person asks again.
+    const stops = await ctx.tx.execute(
+      sql`select row_id, e164
+            from app.privacy_subject_stops(${input.entityId}::smallint, ${input.requestId}::uuid)`,
+    );
     const rows = (await ctx.tx.execute(
-      sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
+      sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid,
+                                           ${signedStops(stops)}::jsonb) as erasure`,
     )) as unknown as { erasure: unknown }[];
     const answered = ErasureAnswer.parse(rows[0]?.erasure);
     // Told by the definer under its locks: a choice changed, or a record came or went, since the
