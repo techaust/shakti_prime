@@ -158,7 +158,11 @@ describe('approving a rule', () => {
     await click(confirm);
     await click(confirm);
     expect(held.action).toHaveBeenCalledTimes(1);
-    expect(held.action.mock.calls[0]?.[0]).toEqual({ entityId: 1, directiveId: ID(1) });
+    expect(held.action.mock.calls[0]?.[0]).toEqual({
+      entityId: 1,
+      directiveId: ID(1),
+      seen: { type: 'policy', audience: 'staff', title: 'Rule 1', text: 'Words of rule 1.' },
+    });
     await held.answer(0, { ok: true, data: directive(1, { state: 'approved' }) });
     await settled();
     expect(router.replace).toHaveBeenCalledWith('/knowledge/playbook', { scroll: false });
@@ -174,6 +178,37 @@ describe('approving a rule', () => {
     expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).not.toBeNull();
     expect(document.querySelector('[role="alert"]')?.textContent).not.toBe('');
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('is not approved in words nobody read: shows a colleague’s, and approves those next', async () => {
+    const newer = 'A free second pump with every order.';
+    actions.approveDirective.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['text'],
+        now: { type: 'policy', audience: 'staff', title: 'Rule 1', text: newer },
+        by: { kind: 'person', name: 'A Colleague' },
+        at: null,
+      },
+    });
+    await mount(screen(reviewOf(there(list[0]))));
+    await click(button(words.approve.approveButton));
+    await asked(words.approve.notYet);
+    await click(lastButton(words.approve.approveButton));
+    await settled();
+    const question = there(document.querySelector('[role="dialog"],[role="alertdialog"]'));
+    expect(question.textContent).toContain(en.common.changed.heading);
+    expect(question.textContent).toContain('Last changed by A Colleague.');
+    expect(question.textContent).toContain('Words of rule 1.');
+    expect(question.textContent).toContain(newer);
+    expect(router.replace).not.toHaveBeenCalled();
+    actions.approveDirective.mockResolvedValue({ ok: true, data: directive(1) });
+    await click(lastButton(words.approve.approveButton));
+    await settled();
+    expect(actions.approveDirective.mock.calls[1]?.[0]).toMatchObject({
+      seen: { title: 'Rule 1', text: newer },
+    });
   });
 
   it('is not offered to a General Manager, who reads who decides', async () => {
@@ -336,8 +371,50 @@ it('retires a rule in force with a reason', async () => {
   await click(lastButton(words.retire.openButton));
   await settled();
   expect(actions.retireDirective).toHaveBeenCalledWith(
-    { entityId: 1, directiveId: ID(1), reason: 'Replaced.' },
+    {
+      entityId: 1,
+      directiveId: ID(1),
+      reason: 'Replaced.',
+      seen: {
+        type: 'policy',
+        audience: 'staff',
+        title: 'Rule 1',
+        text: 'Words of rule 1.',
+        state: 'approved',
+      },
+    },
     expect.anything(),
   );
   expect(router.replace).toHaveBeenCalled();
+});
+
+it('an edit over a colleague’s keeps what was typed and shows theirs, in the boxes nobody typed in too', async () => {
+  actions.editDirective.mockResolvedValue({
+    ok: false,
+    error: 'changed_since_read',
+    asRead: {
+      changed: ['title', 'text'],
+      now: { type: 'policy', audience: 'staff', title: 'Their name', text: 'Their words.' },
+      by: { kind: 'person', name: 'A Colleague' },
+      at: null,
+    },
+  });
+  await mount(screen(reviewOf(there(list[0]))));
+  await click(button(words.edit));
+  const text = await vi.waitFor(() => there(document.querySelector('textarea')));
+  await say('My words.');
+  const save = () => button(words.form.save);
+  await click(save());
+  await settled();
+  expect(document.body.textContent).toContain(en.common.changed.heading);
+  expect(document.body.textContent).toContain('Their words.');
+  expect(text.value).toBe('My words.');
+  expect(document.querySelector<HTMLInputElement>('#directive-title')?.value).toBe('Their name');
+  actions.editDirective.mockResolvedValue({ ok: true, data: directive(1) });
+  await click(save());
+  await settled();
+  expect(actions.editDirective.mock.calls.map(([sent]) => sent as unknown)).toMatchObject([
+    { title: 'Rule 1', text: 'My words.', seen: { title: 'Rule 1', text: 'Words of rule 1.' } },
+    { title: 'Their name', text: 'My words.', seen: { title: 'Their name', text: 'Their words.' } },
+  ]);
 });

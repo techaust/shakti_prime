@@ -10773,6 +10773,7 @@
       "textLabel": "The rule",
       "textMissing": "Write the rule.",
       "typeLabel": "Kind of rule",
+      "stateLabel": "Where it stands",
       "audienceLabel": "Who follows it",
       "audienceHint": "Customers: an assistant may also say it to a customer. Management: only managers see it.",
       "forLabel": "For",

@@ -179,4 +179,25 @@ describe('an enquiry passed on', () => {
     expect(buttonsOf(html)).toEqual([words.kinds.passed.reject]);
     expect(render(passedOn(1, 'Asha'))).not.toContain('Consent to');
   });
+
+  it('says what stands of the lead, and never that a new enquiry is one to quote for', () => {
+    const says = words.kinds.passed.says;
+    const handed = (stands: 'not_called' | 'called' | 'qualified') =>
+      render(
+        passedOn(1, 'Asha', {
+          subjectType: 'opportunity',
+          details: { kind: 'handed_lead', stands },
+          summary: [{ name: 'assigneeId', kind: 'person', value: 'x', label: 'Tara Lead' }],
+        }),
+      );
+    expect(handed('not_called')).toContain(says.not_called);
+    expect(handed('not_called')).toContain('Tara Lead');
+    expect(handed('not_called')).toContain('It leaves the inbox once the lead is given');
+    expect(handed('not_called')).not.toMatch(/quote|Lead Converter|look after/);
+    expect(handed('called')).toContain(says.called);
+    expect(handed('qualified')).toContain(says.qualified);
+    expect(render(passedOn(1, 'Asha'))).toContain(says.customer);
+    // One whose lead the reader may not read is told as neither.
+    expect(render(passedOn(1, 'Asha', { subjectType: 'opportunity' }))).toContain(says.other);
+  });
 });

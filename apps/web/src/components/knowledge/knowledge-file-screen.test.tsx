@@ -280,11 +280,71 @@ describe('correcting the words of a recording', () => {
     await click(button(en.knowledge.correcting.saveButton));
     await settled();
     expect(actions.correctKnowledgeTranscript).toHaveBeenCalledWith(
-      { entityId: 1, knowledgeFileId: ID, transcript: 'Pump ki sarvice.' },
+      {
+        entityId: 1,
+        knowledgeFileId: ID,
+        transcript: 'Pump ki sarvice.',
+        seen: { transcriptCorrectedAt: null },
+      },
       expect.anything(),
     );
     expect(document.querySelector('textarea')).toBeNull();
     expect(document.body.textContent).toContain('Pump ki service. [phone]');
+  });
+
+  it('does not save over a colleague’s words unread: shows them, and keeps what was typed', async () => {
+    const correctedAt = '2026-12-24T06:00:00.000Z';
+    actions.correctKnowledgeTranscript.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['transcriptCorrectedAt'],
+        now: { transcriptCorrectedAt: correctedAt },
+        by: null,
+        at: correctedAt,
+      },
+    });
+    actions.recheckKnowledgeFile.mockResolvedValue({
+      ok: true,
+      data: {
+        ...FILE,
+        ...recording,
+        transcript: 'Their words.',
+        transcriptCorrectedAt: correctedAt,
+      },
+    });
+    await mount(screen(recording, { keeper: KEEPER }));
+    await click(await moreItem(words.correct));
+    const box = await vi.waitFor(() => {
+      const found = document.querySelector('textarea');
+      if (found === null) throw new Error('no box');
+      return found;
+    });
+    await acted(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        box,
+        'My words.',
+      );
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(button(en.knowledge.correcting.saveButton));
+    await settled();
+    expect(document.body.textContent).toContain(en.common.changed.heading);
+    await click(button(en.common.changed.openAgain));
+    await settled();
+    expect(box.value).toBe('My words.');
+    expect(document.body.textContent).toContain(en.knowledge.correcting.keptNow);
+    expect(document.body.textContent).toContain('Their words.');
+    expect(document.body.textContent).not.toContain(en.common.changed.heading);
+    actions.correctKnowledgeTranscript.mockResolvedValue({
+      ok: true,
+      data: { ...FILE, ...recording, transcript: 'My words.', state: 'waiting' },
+    });
+    await click(button(en.knowledge.correcting.saveButton));
+    await settled();
+    expect(
+      actions.correctKnowledgeTranscript.mock.calls.map(([sent]) => (sent as { seen: unknown }).seen),
+    ).toEqual([{ transcriptCorrectedAt: null }, { transcriptCorrectedAt: correctedAt }]);
   });
 
   it('keeps the box and its words when the save is refused', async () => {

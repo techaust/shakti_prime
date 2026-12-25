@@ -20,6 +20,8 @@ import {
   grantsForRole,
   principalFor,
 } from '@shakti/db/testing';
+import { schema } from '@shakti/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_ACTION_TYPES } from '../../src/ai/action-types';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -29,10 +31,11 @@ import {
   type EntityGrants,
   type UserAccess,
 } from '../../src/auth/resolve-principal';
+import { executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
-import { rejectInboxItem } from '../../src/commands/agents/inbox';
+import { completeInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { listInbox } from '../../src/queries/agents/inbox';
+import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { listInboxDecided } from '../../src/queries/agents/inbox-decided';
 import { countInboxWaiting } from '../../src/queries/agents/inbox-waiting';
 
@@ -83,6 +86,7 @@ const clear = () =>
     await tx`delete from accounts where id in
               (select account_id from account_entities where entity_id = any(${OURS}))`;
     await tx`delete from account_entities where entity_id = any(${OURS})`;
+    await tx`delete from calls where entity_id = any(${OURS})`;
     await tx`delete from opportunities where entity_id = any(${OURS})`;
     await tx`delete from projects where entity_id = any(${OURS})`;
     await tx`delete from user_entity_roles where entity_id = any(${OURS})`;
@@ -181,13 +185,17 @@ async function suggestion(actionType: string, over: Filing = {}): Promise<string
 }
 
 /** Work passed on to a person, waiting or marked done. */
-async function routed(to: Principal, over: { doneBy?: Principal; entityId?: number } = {}) {
+async function routed(
+  to: Principal,
+  over: { doneBy?: Principal; entityId?: number; lead?: string } = {},
+) {
   const item = newId();
   await write(
     (
       tx,
-    ) => tx`insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, segment, note, state, done_by, done_at, created_by)
-      values (${item}, ${over.entityId ?? HERE}, 'routed_work', ${to.id}, 'account', ${newId()}, 'farmer_pumps',
+    ) => tx`insert into inbox_items (id, entity_id, kind, assignee_id, team_id, subject_type, subject_id, segment, note, state, done_by, done_at, created_by)
+      values (${item}, ${over.entityId ?? HERE}, 'routed_work', ${to.id}, ${to.teamId ?? null},
+              ${over.lead === undefined ? 'account' : 'opportunity'}, ${over.lead ?? newId()}, 'farmer_pumps',
               'Asked about a pump', ${over.doneBy === undefined ? 'open' : 'done'}, ${over.doneBy?.id ?? null},
               ${over.doneBy === undefined ? null : '2026-12-23T08:00:00Z'}::text::timestamptz, ${author.id})`,
   );
@@ -534,6 +542,156 @@ describe('what waits, by company and kind', () => {
         code: 'forbidden',
       });
     }
+  });
+});
+
+describe('work handed to a person', () => {
+  const OTHERS: StaffRoleKey[] = ['inventory_manager', 'project_manager', 'accounts'];
+  const complete = (who: Principal, itemId: string, entityId = HERE) =>
+    asPrincipal(who, (context) =>
+      runCommand(completeInboxItem, { context, audit, outbox }, { entityId, itemId }),
+    );
+  const stateOf = async (itemId: string) =>
+    (
+      await asMigrator(
+        (m) => m<{ state: string }[]>`select state from inbox_items where id = ${itemId}`,
+      )
+    )[0]?.state;
+  /** Everything a person is told of an item, on either pool. */
+  const sees = async (who: Principal, item: string) => {
+    const [listed, found, counted, top, onReader] = [
+      await openIds(who),
+      await openIds(who, { itemId: item }),
+      await waiting(who),
+      (await asPrincipal(who, (ctx) => countInbox(ctx))).open,
+      (await executeQuery(who, {}, (ctx) => listInbox(ctx, { limit: 100 }))).items.map((i) => i.id),
+    ];
+    const all = [
+      listed.includes(item),
+      found.includes(item),
+      counted[`${String(HERE)} routed_work`] !== undefined,
+      top > 0,
+      onReader.includes(item),
+    ];
+    expect(new Set(all).size, JSON.stringify(all)).toBe(1);
+    return all[0];
+  };
+
+  it('is seen and counted by them and by who may give the lead, and by nobody else', async () => {
+    const teamLead = await person('sales_team_lead', team);
+    const mate = await person('sales_team_lead', team);
+    const item = await routed(teamLead, { lead: (await lead(teamLead)).id });
+    for (const who of [teamLead, mate, gm, await person('executive')]) {
+      expect(await sees(who, item), who.roleKey).toBe(true);
+    }
+    const strangers = [
+      await person('sales_team_lead', otherTeam),
+      await person('tele_caller_cc', team),
+      await person('store_manager'),
+    ];
+    for (const role of OTHERS) strangers.push(await person(role));
+    for (const who of strangers) expect(await sees(who, item), who.roleKey).toBe(false);
+  });
+
+  it('is done by nobody else: refused by the command and by the table itself', async () => {
+    const teamLead = await person('sales_team_lead', team);
+    const item = await routed(teamLead, { lead: (await lead(teamLead)).id });
+    for (const role of OTHERS) {
+      const who = await person(role);
+      await expect(complete(who, item), role).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'inbox_item_missing' },
+      });
+      const touched = await asPrincipal(who, (ctx) =>
+        ctx.tx
+          .update(schema.inboxItems)
+          .set({ state: 'done', doneBy: who.id, doneAt: NOW, updatedBy: who.id })
+          .where(eq(schema.inboxItems.id, item)),
+      );
+      expect(touched.count, role).toBe(0);
+    }
+    expect(await stateOf(item)).toBe('open');
+    // From another company, and with a company the person does not work in.
+    const elsewhere = await person('general_manager', undefined, THERE);
+    await expect(complete(elsewhere, item, THERE)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(complete(elsewhere, item)).rejects.toMatchObject({ code: 'forbidden' });
+
+    await expect(complete(teamLead, item)).resolves.toMatchObject({ state: 'done' });
+    // The second press finds it done, whoever makes it.
+    await expect(complete(gm, item)).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('stands among what was decided for the same people, and for whoever closed it', async () => {
+    const teamLead = await person('sales_team_lead', team);
+    const item = await routed(teamLead, { lead: (await lead(teamLead)).id, doneBy: teamLead });
+    expect(await decidedIds(teamLead)).toEqual([item]);
+    expect(await decidedIds(gm)).toEqual([item]);
+    for (const role of OTHERS) expect(await decidedIds(await person(role)), role).toEqual([]);
+  });
+
+  it('stays with whoever it was handed to, whatever their role', async () => {
+    const accounts = await person('accounts');
+    const item = await routed(accounts);
+    expect(await openIds(accounts)).toEqual([item]);
+    expect(await openIds(await person('accounts'))).toEqual([]);
+    await expect(complete(accounts, item)).resolves.toMatchObject({ state: 'done' });
+  });
+
+  it('goes with its lead to another team, and is left to the company when its person is gone', async () => {
+    const teamLead = await person('sales_team_lead', team);
+    const other = await person('sales_team_lead', otherTeam);
+    const { id } = await lead(teamLead);
+    const item = await routed(teamLead, { lead: id });
+    await write(
+      (tx) => tx`update inbox_items set team_id = ${otherTeam} where id = ${item}`,
+    );
+    expect(await openIds(other)).toEqual([item]);
+    await write((tx) => tx`delete from user_entity_roles where user_id = ${teamLead.id}`);
+    expect(await openIds(gm)).toEqual([item]);
+  });
+
+  it('answers a person of two companies by what each of their roles allows', async () => {
+    const both = await personOf([
+      { entityId: HERE, roleKey: 'general_manager' },
+      { entityId: THERE, roleKey: 'accounts' },
+    ]);
+    const teamLead = await person('sales_team_lead', team);
+    const here = await routed(teamLead, { lead: (await lead(teamLead)).id });
+    const there = await routed(teamLead, { entityId: THERE });
+    const own = await routed({ ...teamLead, id: both.all.id }, { entityId: THERE });
+    expect(await openIds(both.inOne(HERE))).toEqual([here]);
+    expect(await openIds(both.inOne(THERE))).toEqual([own]);
+    // Over both only what every one of their roles allows, and what was handed to them.
+    expect(await openIds(both.all)).toEqual([own]);
+    await expect(complete(both.all, there, THERE)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await stateOf(there)).toBe('open');
+  });
+
+  it('says how far the lead has come, and whom it was handed to', async () => {
+    const teamLead = await person('sales_team_lead', team);
+    const [fresh, called, qualified] = [
+      await lead(teamLead, { customer: 'New Farm' }),
+      await lead(teamLead, { customer: 'Called Farm' }),
+      await lead(teamLead, { customer: 'Qualified Farm' }),
+    ];
+    await write(async (tx) => {
+      await tx`insert into calls (id, entity_id, opportunity_id, caller_id, disposition_id, direction, number_series, attempt_no, started_at)
+        values (${newId()}, ${HERE}, ${called.id}, ${teamLead.id}, ${newId()}, 'outbound', 'manual', 1, now())`;
+      await tx`update opportunities set qualified_at = now() where id = ${qualified.id}`;
+    });
+    for (const { id } of [fresh, called, qualified]) await routed(teamLead, { lead: id });
+    const asked = await routed(teamLead);
+    const stands = new Map((await open(gm)).map((i) => [i.subjectName ?? i.id, i]));
+    expect(stands.get('New Farm')?.details).toEqual({ kind: 'handed_lead', stands: 'not_called' });
+    expect(stands.get('Called Farm')?.details).toEqual({ kind: 'handed_lead', stands: 'called' });
+    expect(stands.get('Qualified Farm')?.details).toEqual({
+      kind: 'handed_lead',
+      stands: 'qualified',
+    });
+    expect(stands.get(asked)?.details).toBeUndefined();
+    expect(stands.get(asked)?.summary).toEqual([
+      { name: 'assigneeId', kind: 'person', value: teamLead.id, label: 'test user' },
+    ]);
   });
 });
 
