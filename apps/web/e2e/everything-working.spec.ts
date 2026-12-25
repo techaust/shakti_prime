@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { readyConnectionsPicture } from './support/connections-picture';
 import { pickMore } from './support/more';
 import {
   computerCard,
@@ -29,6 +30,10 @@ import { SNAPSHOT_COMPANY } from './support/users';
 const ADDRESS = '/admin/integrations';
 const NO = /^No\. .+ needs? a person\./;
 
+/** The lines of "What to do" that the seed makes, whatever the other journeys send. */
+const FAILED_LINE = /messages that came in were not handled.*Facebook and Instagram forms/;
+const HELD_LINE = /1 update was held back/;
+
 const todo = (page: Page) => page.getByRole('list', { name: 'What to do' }).getByRole('listitem');
 
 test.describe('as an Executive', () => {
@@ -46,43 +51,23 @@ test.describe('as an Executive', () => {
     await expect(answer).toContainText('Updates between screens');
     await expect(answer).not.toContainText('Yes.');
     // The snapshot company's one update that was held back, and the connection it belongs to.
-    const held = todo(page).filter({ hasText: '1 update was held back' });
+    const held = todo(page).filter({ hasText: HELD_LINE });
     await expect(held.getByRole('button', { name: 'Send again' })).toBeVisible();
     await expect(rowOf(dataGrid(page, 'All connections'), 'Updates between screens')).toContainText(
       'Needs a person',
     );
     // From one company the messages filed under none are not handled again; the line says so.
-    await expect(
-      todo(page).filter({ hasText: 'Choose All companies at the top to handle them again.' }),
-    ).not.toHaveCount(0);
+    await expect(todo(page).filter({ hasText: FAILED_LINE })).toContainText(
+      'Choose All companies at the top to handle them again.',
+    );
     for (const line of await todo(page).all()) {
       expect(await line.getByRole('button').or(line.getByRole('link')).count()).toBeLessThan(2);
     }
     await expectNoAxeViolations(page);
-    // Leads that another journey has waiting for their form for a moment are not this picture's;
-    // on a used database some stay, and the picture then says so.
-    await expect(async () => {
-      await page.reload();
-      await expect(held).toBeVisible({ timeout: 3_000 });
-      // One a project (`failedWebhook()` of the seed); one handled again is away until it fails again.
-      await expect(
-        todo(page).filter({ hasText: '3 messages that came in were not handled' }),
-      ).toHaveCount(1, { timeout: 100 });
-      await expect(todo(page).filter({ hasText: 'for a form nobody connected' })).toHaveCount(0, {
-        timeout: 100,
-      });
-    })
-      .toPass({ timeout: 20_000 })
-      .catch(() => undefined);
-    // Nor is which systems it names, or whose last message a row tells of: another journey may have
-    // just sent one something. What changes inside a value that is masked whole is left out, or its
-    // own mask would stand wherever the words before it end.
-    await page
-      .locator('main :is([data-dynamic] time, [role="status"] [data-dynamic])')
-      .evaluateAll((inner) => {
-        for (const part of inner) (part as HTMLElement).style.display = 'none';
-      });
-    await snap(page, 'everything-working', { mask: [answer] });
+    // How the connections stand follows what the other journeys sent, so the picture is of the page's
+    // own words and of the seed's two lines: the messages that failed and the update held back.
+    await readyConnectionsPicture(page, [FAILED_LINE, HELD_LINE]);
+    await snap(page, 'everything-working');
   });
 
   test('a computer that never answered is a line, until it is stopped', async ({
