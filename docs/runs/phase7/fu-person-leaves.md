@@ -5,9 +5,9 @@
 | Branch | `fix/fu-person-leaves` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who can sign in |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people`; the early check built with Opus 5.6 at high, seat 20 (lane 920) |
-| State | the early check is built; the screens are not begun |
-| Next step | the lead reads the early check, then the screens |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people`; the early check built with Opus 5.6 at high, seat 20 (lane 920); the check's findings mended with Opus 5.6 at high, seat 14 (lane 1079) |
+| State | ready: built, checked, and the check's findings mended |
+| Next step | the lead makes the Linux pictures and integrates |
 
 ## Brief
 Found by reading and by running, on `main`:
@@ -261,7 +261,7 @@ All ten are done before the merge but PC8, each of PC1, PC2, PC3 and PC5 with a 
 
 `main` is at #491 and its last migration at 0476. Then lint, types, the unit tests, the suites of the area, the journeys you touched, and `report: fu-person-leaves ready`. The pictures are the lead's.
 
-### 25-12-2026, seat 14 (lane 1079): fixes, the journeys not run yet
+### 25-12-2026, seat 14 (lane 1079): ready
 
 Opus 5.6 at high. PC1 to PC7, PC9 and PC10 as ruled; PC8 is the kit's. The setting stays at `tell`. `main` (`23547e136`, #491) was in already.
 
@@ -269,7 +269,7 @@ Opus 5.6 at high. PC1 to PC7, PC9 and PC10 as ruled; PC8 is the kit's. The setti
 |---|---|---|
 | PC1 | `app.caller_has_left()`: of the caller alone, whether a staff record of theirs has a last day on it, in any company, one their sign-in was the last to be taken off included; a yes or no. `checkSignIn()` asks it in place of the request's own records, and SECURITY says what is true. A last day still to come counts, as before. | `person-leaves.test.ts` (domain): a request of one company fewer, and the sign-in taken off 90 days before; on the old command the link went through. The definer's own answers, for each choice of companies: `person-leaves.test.ts` (db) |
 | PC2 | `nightClosedSince()`: midnight in India six days before today, so seven days with the day of the night. `app.night_closed_sign_ins()` names a person until a staff list has them back and their sign-in is open, both at once, read from the trail; after that never again, though an Executive suspends them later. Opened but not put back: still named, and said so. | The night to a Sunday with a holiday on the Monday, the night to the holiday, the last minute of the seventh day and the first after it, and each order of the two steps; all three tests failed on the old code |
-| PC3 | `useDialogPart()` (`components/screens`), a few lines over the kit's `useDeferredPart()`: *Mark as left* and *Change last day*, *Put back on the list*, *Suspend*, *Reactivate* and *Change details*, the last from *Link their sign-in* too. | The journey presses each but *Reactivate* with no signal, reads that it did not open, and opens it at the next press. Not run yet |
+| PC3 | `useDialogPart()` (`components/screens`), a few lines over the kit's `useDeferredPart()`: *Mark as left* and *Change last day*, *Put back on the list*, *Suspend*, *Reactivate* and *Change details*, the last from *Link their sign-in* too. | The journey presses each but *Reactivate* with no signal, reads that it did not open, and opens it at the next press; *Reactivate* was pressed so by hand. On a build with the old parts all five gave "Something went wrong on our side", in the three projects, and the journey failed |
 | PC4 | `UserDto.left`: closed because they left, and on no staff list since (`app.people_on_staff()`). Team members then says Suspended in place of Left, the question before *Reactivate* no longer says that they left, and "Still in the name of" goes. | `person-leaves.test.ts`, `user-roles.test.ts`, the journey |
 | PC5 | *Suspend* beside somebody who left sends what the list said (`seen`, `LeftSignInFacts`), held under the lock that putting back takes (`assertAsRead()`); the question shows "The staff list: They are not on it / They are on it again", and a second press is of that. Who put them back is not said: the company may be outside the request. *Suspend* of Team members is as it was. | Two connections, the change saved and still open; both failed on the old code, and again with the comparison broken |
 | PC6 | After *Mark as left* with a day gone by the focus is on *Put back on the list*; after *Take it back* on the name at the top. | The journey |
@@ -289,7 +289,30 @@ Opus 5.6 at high. PC1 to PC7, PC9 and PC10 as ruled; PC8 is the kit's. The setti
 | `db:generate`, `db:docs`, `machines:docs` | `c35f32d41` | no change |
 | `pnpm build`; `js-budget` | `c35f32d41` | pass; no limit moved |
 
-After the suite only `apps/web` changed: "Still in the name of" is decided by one tested function.
+| `person-leaves`, `hr`, `admin`, `notifications` on a new seeded database, three projects, pictures not compared | `f6fa92d10` | 81 passed, 2 skipped (the store manager's journey, which runs in desktop-light alone), none tried twice |
+| `person-leaves` again, on the build made after the trial below, `--retries=0` | `f6fa92d10` | 6 of 6 |
+
+After the suite only `apps/web` and this file changed ("Still in the name of" is decided by one tested function), so it was not run again. On the way three tests failed once and were mended: the list of a team member's fields, the words Home sends to the browser, one type in a test.
+
+**The old parts, seen failing.** Built in place with the six files of `b1c168ad4`, not on the development server; afterwards the right code was put back and built again, which the last row above ran on.
+
+**The night's list by hand**, since the setting is `tell`: rows of the trail put in for three people, as the Executive and as HR, in the three projects. Closed, back on the list, and opened again each read as they are; *Put back* led to the person's page; axe found nothing. The refused *Suspend* was looked at in the three projects too.
+
+**Pictures for the lead:** the twelve of the report above, none made here. `mark-as-left`, `home-left-sign-in` and `put-back` (`person-leaves.spec.ts`) are new, `notification-settings` (`notifications.spec.ts`) is changed, each in desktop-light, desktop-dark and phone. No other picture is expected to change.
+
+**Where `fix/fu-two-tabs` meets this** (a trial merge at `6d782baf0`; `main` at `23547e136` merges clean):
+- `user-dialogs.tsx`: its `RolesForm` compares with the roles it read, ours lets the count of leads be `null`. Keep both, with `null` in its `openLeads`.
+- `contracts/.../admin/users.ts`: its `rolesRead` beside our `seen` of *Suspend*; keep both imports and both fields. `set-user-roles.ts` merges by itself: its comparison comes after our lock, as it should.
+- `en.json`: both add words to the roles form's neighbours; keep both.
+- Its migration `0472` takes a number `main` has; the journal, the snapshot and `docs/data` are made again.
+- Its `company-of-a-write.test.ts` walks every command, so whoever merges second gives it `hr.employee.reinstate`, `hr.employee.leaving.cancel` and `hr.sign_in.close_left`. Not tried here.
+
+**Settled without a ruling**
+- *Suspended* is the word for a sign-in still closed of somebody back on the list.
+- An Executive who opens the sign-in of somebody still marked as left sees them in both lists on Home: they can sign in, and the staff list still says they left.
+- `/home` sends the group `common` to the browser, for the notice of what changed.
+
+**Open, outside the ruling:** *Ask for leave* on the person's page is still loaded by a bare `dynamic()`, on `main` too, and has the fault of PC3.
 
 **Plans**, 60,000 audit rows and 126 closings: `app.night_closed_sign_ins()` 13 ms; `app.people_on_staff()` for 100 people 0.9 ms; `app.caller_has_left()` 0.3 ms.
 
