@@ -425,6 +425,15 @@ About one and a half hours of a seat with its suites, judged by this round, whic
 
 **Next, on a fresh database:** `pnpm db:migrate` and `pnpm db:seed`, the whole `pnpm test:security`, then the journeys `privacy`, `messages` and `customers`.
 
+### 25-12-2026, 17:46, the lead: read; the last step, and the STOP on a branch of its own
+
+Every finding answered by its own way of being found, and what is not built said first. Thank you, seat 7.
+
+1. **R2-6 goes to `fix/fu-stop-kept`,** as you ask, after the joins; your list is its brief. Settled: the digest is **the group's**, since a STOP holds in every company today; it stops **WhatsApp alone**, as a STOP does today (calls go by the do-not-disturb check and consent); START, or consent recorded again, takes it off.
+2. **The three things the copy does not hold** (recordings and transcripts, what is told to a chat said to be another's, a customer's chat on a shared number): I put them to the owner. Until the answer, the register's reason says the truth: mend `no_personal_value` for recordings and `idempotency_keys` here.
+3. **The two tests that are missing** (R1-4, R1-5): one each, small.
+4. **The join:** take `origin/join/two` (`d49054674` or later) in by one merge commit. I tried it: one test file and three documents clash. The retention's two migrations are there already; yours move behind its last, and every function they redefine is compared with the latest there (`app.on_staff()` never undone). Then a fresh database of your own slot (`fresh-db.sh`), the whole suites and the journeys of privacy, WhatsApp and the inbox. `report: fu-erase-assistants ready` starts seat 15's last look; I join it after.
+
 ## Review
 
 ### Review 1, places and people (seat 7)
