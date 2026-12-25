@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by definers and a nightly job |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 1044), Opus 5.6 at high, 24 and 25-12-2026 |
-| State | early check: the definers, their tests, the screens and the words are written; one point of the brief is not reached (test 8, below); journeys, build and the whole suite not run |
-| Next step | a fresh database for the renumbered base, then the build, the page budgets, the journeys and the whole suite; `report: fu-erase-assistants done` |
+| State | built, with the lead's answers of 25-12-2026; the touched suites, lint, units, build and page budgets are run; the whole security suite and the journeys wait for two clean databases |
+| Next step | the journeys on 54331 and the whole suite on 54333, both new and empty; then `report: fu-erase-assistants done` and two reviews |
 
 ## Brief
 **The lead, 23-12-2026** (his answer to the fifth question of `fu-erase-own`): "A slice of its own, before production: the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages."
@@ -247,5 +247,45 @@ Approved as it stands: the one function, the guards that only empty, the smaller
 3. **The answer to the person carries the paragraph** on what was not searched, for a customer's person and for staff alike, since a note or a suggestion may name either; the case page shows the same text, from one place.
 
 At the merge with `fix/fu-told-whatsapp` the line you name is in the lead's list. `fix/fu-erase-own` is as good as on `main` (#494); its last mend changes `app.erase_privacy_subject()` once more (a kept note keeps its row of the trail): take it in before `done`. Then `report: fu-erase-assistants done`; two reviews follow.
+
+### 25-12-2026, seat 8: the lead's answers built (lane 1105)
+
+On `fix/fu-joined-retention` (`fba001366`), which holds `main` with #494: the erasure's last mend is in.
+
+**The chat with no customer.** `app.privacy_unmatched_chats()` finds the chats with no customer on the person's numbers, before the numbers go. Nobody else on record has the number: the chat goes, with its messages both ways, files, suggestions and traces. Somebody has: it is one of the records asked about, kind `chat`, which `privacy_request_items` already had; kept, the answer to the person says so. `app.privacy_erasure_items()` has one `union all` more and `app.erase_privacy_subject()` one condition more; the rest is in functions of its own. The page has words for it: with nobody else on the customers it no longer says that other people are on the same customer, and the chat's line says that it is on no customer and that someone else has the number.
+
+**At the clean-up.** `app.anonymise_stale_chats()` runs with a company's last batch, at most 100 chats a night: nobody wrote in it for 24 months, neither side, and no person on record has the number. It calls `app.erase_assistant_words()` and `app.retention_papers()`. A chat that fails is recorded (`chats-anonymise`) and the others go on. The dry run counts them.
+
+**The answer to the person** ends with the paragraph on what was not searched, for customers and staff, from the key the page shows (`erasure.notSearched`). It had to be true in both places, so it is worded anew: "We don't search free text for a name. A note or a suggestion about another customer may still hold it. So may a question a staff member asked the assistant, which is removed 90 days after it was last used." Too long an answer leaves out kept lines, never this. "On the same customer" is gone from the reason for a kept record: of such a chat it was untrue.
+
+**Kept papers.** The dialog adds: "The paper of an order or a quote we keep stays."
+
+**For the lead.**
+1. **The clash with `fix/fu-told-whatsapp` is under a test, and seen.** With that branch's own `app.whatsapp_claim_send()` put in place, "a message still waiting is not taken to be sent, not even the answer to a STOP" (`assistant-words.test.ts`) fails: the answer to a STOP is taken. With `t.wa_id is not null` added to it, the test passes.
+2. **Other slices' files changed here.** `joined-retention.test.ts` (`fix/fu-joined-retention`): line 574 and lines 589 and 590, the counts of chats in what a batch answers; lines 1048 to 1053, the sweep before the two ways are compared. `shared-erasure.test.ts` line 1504 and `command-inputs.ts`, the two mends of the erasure's tests.
+3. **A person's copy does not hold a chat with no customer**, though an erasure now takes it. The copy looks for chats by the phone record, as the erasure did. Not built: no answer asked for it. Should it be, and by whom?
+4. `fix/fu-lead-asker` also writes `app.privacy_erasure_items()`: the lines to add there are the four of the `union all`.
+
+**Seen to fail on the code before** (a new database without this slice's migration): `assistants-erasure.test.ts` 28 of 36, the brief's test 8 as written, the shared number both ways and the clean-up of such a chat among them; `assistant-words.test.ts` 9 of 12 and `two-ways.test.ts` 5 of 6. The others are what must hold on both.
+
+**Checks** (each through the lock; the suites on 54331):
+
+| Check | On | Result |
+|---|---|---|
+| typecheck of contracts, db, domain, web | `88bb86e90` | clean |
+| `pnpm lint`, whole repository | `88bb86e90` | clean |
+| unit tests | `88bb86e90` | contracts 392, db 249, domain 4,563, web 3,807 passed and 1 skipped |
+| `copy-lint`, `format:check` | `88bb86e90` | clean |
+| `pnpm build`, `js-budget` | `88bb86e90` | passed; `/admin/privacy/[id]` 187.4 of 189 kB, `/customers/[accountId]` 192.5 of 193, `/inbox` 192.0 of 193 |
+| web suites touched (11 files) | `fb0baef7e` | 133 passed |
+| db suites touched (14 files) | `fb0baef7e` | 768 passed, 1 failed: the register of shared writes, since mended; that file run again on `88bb86e90`, 126 passed |
+| domain suites touched (35 files) | `fb0baef7e` | 836 passed, 3 failed: two expectations of new tests, one count that met rows left by the run on the code before |
+| `assistants-erasure.test.ts` | `88bb86e90` | 35 passed, 1 failed: it looked for the number where a living customer has it on record; mended since, **not run again** |
+
+`joined-retention.test.ts` is mended and **not run again** either: this database holds rows of its failed run. Both run in the whole suite.
+
+**Cost** (made-up rows). A clean-up of 225 customers, the most a batch may reach: 8.6 s. 100 chats of five messages, of 10,000 due: 0.3 s. Choosing them: 20 ms, by reading the chats of the company once a night. The chats on a person's numbers, among 20,000: 0.15 ms by `whatsapp_threads_wa_idx`.
+
+**Not run:** the whole `pnpm test:security`; the journeys, among them a new one of a chat on a phone two people have (`privacy.spec.ts`), so no picture of a new state has been looked at.
 
 ## Review
