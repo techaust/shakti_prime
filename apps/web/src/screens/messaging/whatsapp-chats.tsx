@@ -90,7 +90,7 @@ function ChatFacts({ facts }: { facts: CustomerChatFactsDto }) {
   const t = useTranslations('messaging.thread');
   const { customerWroteAt, weWrote } = facts;
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1">
       <p>{t('notRead')}</p>
       <p className="text-text-muted">
         {customerWroteAt === null
