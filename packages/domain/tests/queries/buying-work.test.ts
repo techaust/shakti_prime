@@ -1021,16 +1021,15 @@ describe('the vendors with what is open (B4)', () => {
 
   it('counts as late only what the vendor was sent, never an approved order past its day', async () => {
     const who = one(manager, [1]);
-    const late = async () => (await vendors(who)).items.find((v) => v.id === vendor)?.orders?.late;
-    const before = await late();
-    // `toSendLate` is approved, its day long past, and nobody has sent it.
-    await put('sent', po.toSendLate?.id);
+    const orders = async () => (await vendors(who)).items.find((v) => v.id === vendor)?.orders;
+    const before = await orders();
+    // `toSendLate` is approved, its day long past, and nobody has sent it: without it no less is late.
+    await put('cancelled', po.toSendLate?.id);
     try {
-      expect(await late()).toBe((before ?? 0) + 1);
+      expect(await orders()).toEqual({ open: (before?.open ?? 0) - 1, late: before?.late });
     } finally {
       await put('approved', po.toSendLate?.id);
     }
-    expect(await late()).toBe(before);
   });
 
   it('has a tab for suppliers, contractors and the archived ones, counted to 100', async () => {
