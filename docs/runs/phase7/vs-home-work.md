@@ -281,9 +281,34 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 
 #493 is merged. Take `main` in first: `homeReach()` in `screens/menu-access.ts` decides every link of Home (a page opens only where the grant is held in every company viewed), `ScreenLink` is the small part for it, and `links.test.ts` walks every address: your six homes join both. `Columns` in `home/page.tsx` has the forms `own`, `steers` and `lead`; use them, and add one only where none fits.
 
-### 25-12-2026, seat 20 (lane 1099): what needs no browser is done; the journeys, the look and the scores are not
+### 25-12-2026, seat 20 (lane 1099): the six homes looked at, mended and scored; one journey to run again
 
-`main` is in at `7044118d4` (`0094d87bc`). Every check that needs no browser has run, with the results in the table below. **Nobody has looked at the six homes since that merge**, so they have no scores here, and the three cases of `home.spec.ts` are explained and mended but not yet seen to pass.
+`main` is in at `7044118d4` (`0094d87bc`). All six homes were looked at on the production build and stand at 9 or more. 666 journeys passed on the build of `8ba06fe6e`, the sign-ins counted, and one failed, the Project Manager's on a phone: three links too low for a finger, mended in `a398a90cf`. **That case is not yet seen to pass**, since the browser went back to the other builder.
+
+**The scores,** mine, by the checklist of `visual-build.md`. Item 7 is held as far as `js-budget` goes: Lighthouse was not run. Item 8 is held but for the pictures, which are not made.
+
+| Home | Score | What keeps it from 10 | Whose |
+|---|---|---|---|
+| Store Manager | 9.2 | On a phone the day line is a long list, nine things down the hours, before the goods | the kit's day line |
+| Inventory Manager | 9.1 | Goods with no e-way number stand on two lanes and in *Needs you*, as drawn | this slice, if the lead wants one gone |
+| Project Manager | 9.0 | The stages' bars say little where each has one project; its finger size is mended but not seen in a browser | this slice |
+| Field Engineer | 9.3 | The customer's signature of the drawing is not there: Home has no read of it | this slice, later |
+| Accounts | 9.0 | *Over 90 days, ₹0* is a bar of nothing. The chart is the one the General Manager and the Executive have | Home on `main` |
+| HR | 9.2 | Somebody who does not sign in has *Does not sign in* where the role stands | People |
+
+**How they were looked at:** at 1280, 820, 400 and 320 px, in light and dark, with the text at twice its size, and axe on each: no page is wider than its screen, axe found nothing and the browser's console had no error. The keyboard's way is walked by the journeys. A person with little waiting was looked at in another company of the seed, at 1280 and 400 px in light. The fullest day of a store was drawn from made-up lanes in the real page, since the seed has none. **One fault is on every page of the app and is the shell's:** at 820 px with text at twice its size the top bar is up to 86 px wider than the screen. At 320 px the words *Customers* and *Converting* touch in the bar at the foot, the shell's too.
+
+**The Inventory Manager keeps `lead`.** On a phone *Needs you* is the first part, at 143 px. On a computer it begins at 495 px of 800 on the seed's day. `steers` would not raise it: the day stands first there too. What pushed it down was the day itself, to 726 px when every lane is full, so a store's lanes now take seven rows together at most (`rowsOfStore()`), and it begins at 546 px with three things in sight. The Store Manager's page has the same rule.
+
+**What the look found, and is mended**
+- Goods that were packed, and a visit under way, said *To come*. They say *Packed*, *On now*, or *Not marked done yet* once a visit's hours are over (`visitTone()`). The day line is shared, so the visits and the goods of the General Manager and the Executive say so too.
+- Somebody away the whole day had a short mark at 09:00. It runs through the whole line now, for *On leave* too.
+- *Month end* of HR in four companies was eight lines. A step that stands alike is one line with its companies (`alike()`), and its button opens the first of them.
+- The stock count to go on with stands before the one that waits for its check, and one with nothing counted yet says *Not started yet*, not *0 of 0*.
+- *0 items* on a dispatch, *Who to ask first* with nobody in it, and a customer's column with no names are left out.
+- *6 days of it left* is *6 days left to take*; a paper that is not filed has the button *File*; tomorrow's visit has its state in a column, so the time stands level with its name on a phone.
+
+**Beside the drawing:** *Open* and not *Call* on a customer's line, since the call is made on the lead's page; the claims of the team stand in *Needs you* and not beside the team; a clash names its two visits and never says who is free; nothing moves for 180 days and not 90; HR's corrections stand in one line with the check-ins. The rest is as drawn.
 
 **The six homes, point by point.** Each is one file in `apps/web/src/components/home/`, with its lanes in `work-lanes.tsx`. Tests: *parts* is `work-parts.test.tsx` beside them, *reads* is `packages/domain/tests/queries/home-work.test.ts`, *page* is `apps/web/tests/home-work.test.ts`, *journey* is `apps/web/e2e/home-work.spec.ts` (not run since the merge).
 
@@ -326,9 +351,12 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 
 **`several-company-reads.test.ts`** was this slice's own: the reads of the six homes were missing from the list and `homeCredit` still stood in the web's. GitHub's run was on `04ee074e9`; `e907c7d26` put it right after it, and the case passes in the whole suite below.
 
-**The three cases of `home.spec.ts`** were this slice's own too, by reading, and no area moved the seed: `e2e/setup/home-work.ts` put a second late purchase order and ₹60,000 more past its date into the journeys' company. `e907c7d26` makes that seed keep the day's own figures. **Not confirmed by a run yet.**
+**The three cases of `home.spec.ts`** were this slice's own too, and no area moved the seed: `e2e/setup/home-work.ts` put a second late purchase order and ₹60,000 more past its date into the journeys' company. `e907c7d26` makes that seed keep the day's own figures. **All three pass now, on the three projects.**
 
-***Not in yet* beside `feat/vs-people`** (`9355895fd`, read, not merged): both name only who should have come by now, with nothing recorded and no day off, and count leave alike. Three differences stay: Home judges a night shift by the day it began; Home counts a check-in that waits for a decision as at work, where the page says that it waits; Home tells who has gone home.
+***Not in yet* beside `feat/vs-people`** (`9355895fd`, read, not merged): both name only who should have come by now, with nothing recorded and no day off, and count leave alike. Three differences stay, each a question for the lead, since one answer has to hold on both pages:
+1. **Does a night shift belong to the day it began?** Home says yes, until the shift ends; the page judges each day by itself. I recommend yes on both: before the shift ends, a person who came at 22:00 is at work, not somebody who has not come in.
+2. **Is somebody whose check-in waits for a decision at work?** Home counts them at work; the page counts them as waiting. I recommend at work on both, with the wait said beside it: they are there, and what waits is HR's answer, which has its own line.
+3. **Is somebody who has gone home still counted as in?** Home counts them apart; the page has them in. I recommend apart on both: the question the number answers is who is here now.
 
 **Checks**
 
@@ -343,12 +371,14 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | `format:check`; copy lint | `65c497f7f`; `0896f2dbf` | passed |
 | `check-doc-links.py` | `0896f2dbf` | one, `fu-label-files.md`, known and not of this slice |
 | `db:generate`, `db:docs`, `machines:docs` | `815f1dfe9` | nothing left to change |
-| Journeys, light, dark and phone | | **not run**: no browser yet |
+| `home.spec.ts`, `home-work.spec.ts` (and `inventory-home.spec.ts`), light, dark and phone, pictures not compared | `8ba06fe6e` | 99 passed, **1 failed**: the Project Manager's on a phone, mended in `a398a90cf`, not run again |
+| The 21 files that open Home beside them, the same way | `8ba06fe6e` | 567 passed, 31 skipped by their own rule for a project, none failed |
+@FINAL@
 
-After `65c497f7f` only those two test files and this document changed. The database 54332 was migrated by hand before the suite ran on it; it had not been seeded.
+No file of the database, the domain or the contracts changed after `65c497f7f`, so the security suite was not run again.
 
-**Left, with a browser and a new empty database:** the journeys `home.spec.ts`, `home-work.spec.ts` and those that open Home; a look at each home in light, dark and on a phone; where *Needs you* begins on the Inventory Manager's long page, which decides between `lead` and `steers`; the scores.
+**Left for the browser:** the Project Manager's case on a phone, and `home-work.spec.ts` on the three projects on the new build.
 
-**Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens.
+**Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens. The words of a visit under way may change `home-converter` and `home-lead` of `home.spec.ts` on a phone.
 
 ## Review
