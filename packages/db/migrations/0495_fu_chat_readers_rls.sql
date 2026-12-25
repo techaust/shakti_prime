@@ -23,8 +23,8 @@ grant execute on function app.privacy_case_customer(uuid, smallint) to app_user,
 --> statement-breakpoint
 
 -- 2. The chats. Whoever may open the customer in the company, as before, and besides reads one of
---    their leads there that is not put away (the leads' own rule), or may write to them; an
---    assistant keeps its own rules. Or whoever handles a privacy case of theirs. A chat with no
+--    their leads there that is not put away (the leads' own rule), or may write to them. Or whoever
+--    handles a privacy case of theirs. A chat with no
 --    customer stays with messaging.send for the company. The messages, the files in them and the
 --    visit times offered in a chat follow the chat. What a request may do is asked once; only then
 --    is a row looked at. Each exists also tests the row's own account_id, so it stays an index
@@ -33,7 +33,8 @@ drop policy whatsapp_threads_read on whatsapp_threads;
 --> statement-breakpoint
 create policy whatsapp_threads_read on whatsapp_threads for select to app_user, app_reader using (
   entity_id = any ((select app.entity_ids())::int[])
-  and ((select app.agent_thread_id()) is null or id = (select app.agent_thread_id()))
+  and (id = (select app.agent_thread_id())
+    or ((select app.agent_thread_id()) is null and not (select app.is_agent_request())))
   and case when account_id is null then (select app.has_perm('messaging.send:entity'))
       else (exists (select 1 from account_entities ae
                      where ae.account_id = whatsapp_threads.account_id

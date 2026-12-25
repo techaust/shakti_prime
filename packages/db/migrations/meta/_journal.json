@@ -3473,13 +3473,6 @@
       "when": 1798184363501,
       "tag": "0495_fu_chat_readers_rls",
       "breakpoints": true
-    },
-    {
-      "idx": 496,
-      "version": "7",
-      "when": 1798185355040,
-      "tag": "0496_fu_chat_readers_agents",
-      "breakpoints": true
     }
   ]
 }
