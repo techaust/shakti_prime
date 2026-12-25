@@ -29,6 +29,8 @@ async function person(
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // First by name: the choice stops at 200 people, and a database keeps those of earlier runs.
+      await tx`update principals set display_name = ${`0 salespeople ${role}`} where id = ${who.id}`;
       await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
         select app.uuid_v7(), ${who.id}, ${entityId}, r.id, ${teamId} from roles r where r.key = ${role}`;
     }),
