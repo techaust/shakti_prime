@@ -4,7 +4,10 @@ import { REASONS } from './errors';
 import { SIGN_IN_REASONS } from './sign-in-reasons';
 
 /** The sentences the public forms set themselves (`actions/auth.ts`) rather than from an error. */
-export const AUTH_FORM_ERRORS = ['email_invalid', 'password_mismatch', 'person_changed'] as const;
+export const AUTH_FORM_ERRORS = ['email_invalid', 'password_mismatch'] as const;
+
+/** Why a step of setting the authenticator app up is refused on another person's page. */
+const NOT_THEIR_PAGE = 'person_changed';
 
 /**
  * The `errors.*` sentences a public page can show (WEB-1): every general one, every reason a
@@ -18,6 +21,7 @@ export const PUBLIC_ERROR_KEYS: readonly string[] = [
     ...Object.values(REASONS).map((r) => r.reason),
     ...SIGN_IN_REASONS,
     ...AUTH_FORM_ERRORS,
+    NOT_THEIR_PAGE,
   ]),
 ].filter((key) => key in en.errors);
 
@@ -41,7 +45,7 @@ export const ONLY_FROM: Readonly<Record<string, readonly string[]>> = {
     'code_incorrect',
     'code_session_expired',
     'password_incorrect',
-    'person_changed',
+    NOT_THEIR_PAGE,
   ],
 };
 

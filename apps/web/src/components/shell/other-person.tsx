@@ -108,10 +108,10 @@ function CoverDialog({ cover, goOn }: { cover: Cover; goOn: () => void }) {
       ref={dialog}
       data-cover
       aria-labelledby="other-person"
-      className="bg-ground text-text pointer-events-auto fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto p-[min(1rem,3vw)] backdrop:bg-ground"
+      className="bg-ground text-text pointer-events-auto fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto p-2 md:p-4 backdrop:bg-ground"
     >
       <div className="grid min-h-full place-items-center">
-        <div className="bg-surface border-border shadow-2 flex w-full max-w-lg flex-col gap-4 rounded-xl border p-[min(1.5rem,5vw)]">
+        <div className="bg-surface border-border shadow-2 flex w-full max-w-lg flex-col gap-4 rounded-xl border p-4 md:p-6">
           <h1
             id="other-person"
             ref={heading}

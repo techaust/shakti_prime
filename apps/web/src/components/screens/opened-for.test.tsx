@@ -7,7 +7,7 @@ import { asOpenedFor } from '../../opened-for-request';
 import { openedForHeader, sentWith } from '../../opened-for';
 import { stubBrowser } from './mount-hook';
 import { PageOfProvider } from './opened-for';
-import { isCovered, personOfPage } from './this-page';
+import { coverPage, isCovered, personOfPage } from './this-page';
 import { useCommand } from './use-command';
 
 const KEY = '0190e5a0-0000-4000-8000-000000000001';
@@ -70,6 +70,8 @@ describe('what a form sends beside its input', () => {
     // The frame names the other person now: the page is covered before that is painted.
     expect(isCovered()).toBe(true);
     expect(personOfPage()).toBe(ASHA);
+    // Nothing is sent from under it. Were it lifted, this is what the forms would say.
+    coverPage(false);
     await send();
     // A form opened afresh is of the company in view then, and still of the person whose tab it is:
     // with the other's name on it, it would be saved as theirs.

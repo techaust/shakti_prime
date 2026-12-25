@@ -123,7 +123,7 @@ describe('a refusal for the company has the tab look, and the screen said its ow
     await type('How many leads?');
     await click(button(en.ask.composer.askButton));
     await settled();
-    expect(companiesFetchedFor()).toBe('1');
+    expect(companiesFetchedFor()).toBe('asha;1');
     expect(looks).toBe(1);
   });
 
@@ -135,7 +135,7 @@ describe('a refusal for the company has the tab look, and the screen said its ow
       expect(looks).toBe(1);
     });
     await settled();
-    expect(companiesFetchedFor()).toBe('1');
+    expect(companiesFetchedFor()).toBe('asha;1');
   });
 
   it('for a talk', async () => {
@@ -143,7 +143,7 @@ describe('a refusal for the company has the tab look, and the screen said its ow
     await open(voice(30));
     await startTalking();
     expect(fetched.mock.lastCall?.[0]).toBe('/api/v1/voice/session');
-    expect(companiesFetchedFor()).toBe('1');
+    expect(companiesFetchedFor()).toBe('asha;1');
     expect(looks).toBe(1);
   });
 

@@ -296,7 +296,7 @@ describe('an action that runs a command', () => {
 
 describe('what a screen reads by an action', () => {
   /** What hands an answer on only when it is for the person whose page this is. */
-  const HELD = /^(settle|useCommand|useScopedList|useOpenFile|checkProgress)$/;
+  const HELD = /^(settle|useCommand|useAsking|useScopedList|useOpenFile|checkProgress)$/;
   /** Reads and forms outside these, and why none shows one person what is another's. */
   const OUTSIDE: Record<string, string> = {
     'components/auth/code-form.tsx: verifyBackupCode': 'signing in',
@@ -307,6 +307,9 @@ describe('what a screen reads by an action', () => {
     'components/auth/home-forms.tsx: changePassword': 'its answer is a word, and tells the frame',
     'components/auth/set-password-form.tsx: setPassword': 'signing in',
     'components/auth/sign-in-form.tsx: signIn': 'signing in',
+    'components/hr/attendance-questions.tsx: approveRegularisation': 'given to useAsking()',
+    'components/hr/attendance-questions.tsx: rejectRegularisation': 'given to useAsking()',
+    'components/hr/attendance-questions.tsx: reviewCheckIns': 'given to useAsking()',
     'components/procurement/compare-screen.tsx: compareQuotes':
       'read by useQuery() in the two places that call query()',
     'components/shell/profile-menu.tsx: signOut': 'signing out',
@@ -409,6 +412,7 @@ describe('what goes by the browser’s sign-in without an action', () => {
     'field-capture/route-deps.ts': 'the field app’s; no page calls it',
     'files/route-deps.ts': 'the field app’s; the pages upload by startUpload()',
     'screens/access.ts': 'a page, drawn for whoever is signed in',
+    'screens/render-page.tsx': 'the frame of a page in the tests',
     'screens/settings-access.ts': 'a page, as above',
     'voice/route-deps.ts': 'asOpenedFor()',
   };
