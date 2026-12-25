@@ -42,13 +42,12 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     await expect(tab).toBeVisible();
-    // Planned from the standard terms when the order was confirmed: half now, half before dispatch.
+    // Planned by the dealer's own terms when the order was confirmed: all of it, on their days.
     const payments = rows(page, 'Payments of this order');
-    await expect(payments.getByText('Advance')).toBeVisible();
-    await expect(payments.getByText('Balance')).toBeVisible();
-    await expect(payments.getByText('₹13,945.00')).toBeVisible();
-    await expect(payments.getByText('₹13,944.00')).toBeVisible();
-    await expect(tab.getByText('Dispatch waits for a payment')).toBeVisible();
+    await expect(payments.getByText('On credit')).toBeVisible();
+    await expect(payments.getByText('30 days after the invoice')).toBeVisible();
+    await expect(payments.getByText('₹27,889.00')).toBeVisible();
+    await expect(tab.getByText('No payment holds the dispatch')).toBeVisible();
     // Only the Executive waives a payment.
     await expect(tab.getByRole('button', { name: /^Waive/ })).toHaveCount(0);
 
@@ -137,8 +136,7 @@ test.describe('as the Lead Converter, her own order’s payments', () => {
     expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     const payments = rows(page, 'Payments of this order');
-    await expect(payments.getByText('Advance')).toBeVisible();
-    await expect(payments.getByText('Due', { exact: true })).toBeVisible();
+    await expect(payments.getByText('On credit')).toBeVisible();
     await expect(payments.getByText('Waiting', { exact: true })).toBeVisible();
     await expect(tab.getByText('No proforma has been issued for this order.')).toBeVisible();
     await expect(tab.getByRole('button', { name: /^Waive/ })).toHaveCount(0);

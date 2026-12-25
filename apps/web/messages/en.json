@@ -18642,7 +18642,7 @@
       "change": {
         "credited": {
           "open": "Credit it instead",
-          "label": "Credit {item} instead",
+          "label": "Credit it instead: {item}",
           "question": "Credit {item} instead of sending it again?",
           "detail": "The order no longer waits for it, and stock held for it goes free. Accounts write the credit note in Tally.",
           "confirmButton": "Credit it",
@@ -18650,7 +18650,7 @@
         },
         "again": {
           "open": "Send it again instead",
-          "label": "Send {item} again instead",
+          "label": "Send it again instead: {item}",
           "question": "Send {item} again instead of crediting it?",
           "detail": "The order waits for it again, and Accounts need not write a credit note for it.",
           "confirmButton": "Send it again",
@@ -23135,7 +23135,7 @@
       "settledTooMuch": "More is recorded as settled than was paid. Open the order and take a settlement back."
     },
     "useOther": "Use for another order",
-    "useFor": "Use what {record} left over for another order",
+    "useFor": "Use for another order: what {record} left over",
     "settle": {
       "open": "Settle",
       "label": "Settle the money of order {order}",
@@ -23171,7 +23171,7 @@
       "gone": "Nothing of this receipt is left over",
       "goneNote": "It may have been settled or used meanwhile, or its match was undone.",
       "open": "Use here",
-      "label": "Use what {record} left over for order {order}",
+      "label": "Use here, for order {order}: what {record} left over",
       "question": "Use it for order {order}?",
       "paysAll": "Order {order} owes {owed}. That is paid out of the {left} left over, and the rest stays to be given back.",
       "paysJust": "The {left} left over pays all that order {order} still owes.",

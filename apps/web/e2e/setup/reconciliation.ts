@@ -1,6 +1,6 @@
 // TC3's journeys (`e2e/reconciliation.spec.ts`), written by the seed on the host. Per project, a
 // dealer of company 1 with its own GSTIN and one confirmed order (FN1's helpers), whose payments
-// the platform planned on confirmation, and a Tally receipt of that dealer for the order's advance
+// the platform planned on confirmation, and a Tally receipt of that dealer for the order's first payment
 // that waits in the review queue, unlinked, beside a second one of a small part of it, which
 // somebody else matches while the first one's question is open. Each run puts both back in the queue
 // and the order's payments back as planned, so Accounts link it and unlink it afresh. Every figure,
@@ -40,7 +40,7 @@ const DEALERS: Record<ProjectName, { name: string; gstin: string; soNo: string; 
     },
   };
 
-/** The second receipt of each dealer: its number, and a sum well under the advance. */
+/** The second receipt of each dealer: its number, and a sum well under the order's. */
 const PART = { voucher: (first: string) => `${first}/2`, amount: '545.00' };
 
 /** A receipt's place among the journeys' own, fixed per project: the second ones come after. */
@@ -66,7 +66,7 @@ async function ensureConnector(executiveId: string): Promise<void> {
 }
 
 /**
- * One of the project's receipts waiting unlinked for the order's advance, or a part of it (`part`), its earlier links and payments
+ * One of the project's receipts waiting unlinked for the order's first payment, or a part of it (`part`), its earlier links and payments
  * removed and the order's payments put back as planned (due once they fell due, else pending).
  */
 async function resetReceipt(
@@ -81,7 +81,7 @@ async function resetReceipt(
     m.begin(async (tx) => {
       // Links and payments are append-only; the journeys' own rows are removed past the triggers.
       await tx`set local session_replication_role = replica`;
-      const [advance] = await tx<{ amount: string }[]>`
+      const [first] = await tx<{ amount: string }[]>`
         select amount::numeric(14, 2)::text as amount from payment_milestones
          where sales_order_id = ${orderId} and seq = 1`;
       await tx`delete from payments where tally_voucher_id in
@@ -101,7 +101,7 @@ async function resetReceipt(
                 ${place}, 'receipt', 'Receipt',
                 ${part ? PART.voucher(dealer.voucher) : dealer.voucher},
                 '2026-11-20', ${dealer.name}, ${dealer.gstin}, null,
-                ${part ? PART.amount : (advance?.amount ?? '13945.00')},
+                ${part ? PART.amount : (first?.amount ?? '27889.00')},
                 false, false, '{}'::jsonb, 'unlinked', now(), now(), now())
         on conflict (guid) do update
            set state = 'unlinked', state_changed_at = now(), updated_at = now(),

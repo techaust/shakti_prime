@@ -437,7 +437,7 @@ describe('the money to give back', () => {
     expect(page).toContain('aria-label="Settle the money of order SO-1120"');
     expect(page).toContain('More was paid than the order owed');
     expect(page).toContain(`/finance/reconciliation/${rest.voucherId}/left-over`);
-    expect(page).toContain('aria-label="Use what Receipt RCT-0412 left over for another order"');
+    expect(page).toContain('aria-label="Use for another order: what Receipt RCT-0412 left over"');
   });
 
   it('asks for a settlement to be taken back when more is settled than was paid', async () => {
@@ -535,7 +535,7 @@ describe('the money to give back', () => {
     tally.readReceiptRest.mockReturnValue(ok(receipt));
     const page = await leftOver();
     expect(page).toContain('matched to order SO-1120 of Geeta Sharma and left ₹5,000.00 over.');
-    expect(page).toContain('aria-label="Use what Receipt RCT-0412 left over for order SO-1190"');
+    expect(page).toContain('aria-label="Use here, for order SO-1190: what Receipt RCT-0412 left over"');
     tally.readReceiptRest.mockReturnValue(ok({ ...receipt, orders: [] }));
     expect(await leftOver()).toContain('No other order of this customer owes anything');
     tally.readReceiptRest.mockResolvedValue({ ok: false, error: 'receipt_rest_missing' });

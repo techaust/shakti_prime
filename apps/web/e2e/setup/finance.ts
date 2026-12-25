@@ -1,7 +1,7 @@
 // FN1's journeys (`e2e/finance.spec.ts`), written by the seed on the host. Per project, two
 // dealers of company 1 whose relationship the journeys' Lead Converter holds, each with
 // generous credit terms and one order she confirmed here, so the platform planned its payments
-// from the standard terms as it does on any confirmation (the events the seed leaves are delivered
+// by the dealer's own days as it does on any confirmation (the events the seed leaves are delivered
 // before the journeys start). Accounts issues a proforma of the first; the Lead Converter reads the
 // second. The order's lines are the journeys' items at the journeys' prices, written as an order
 // holds them; every figure is a test value for the journeys alone, never a client figure.

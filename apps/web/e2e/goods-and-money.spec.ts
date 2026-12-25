@@ -101,17 +101,17 @@ test.describe('a dealer sends a pump back', () => {
       await expect(dialog.getByText('Say whether it is sent again or credited.')).toBeVisible();
       await expectNoAxeViolations(page, { include: '[role="dialog"]' });
       await snap(page, 'goods-money-receive', { element: dialog });
-      await question.getByText('It is sent again').click();
+      await question.getByText('It is sent again', { exact: true }).click();
       await dialog.getByRole('button', { name: 'Take them in' }).click();
       await expect(dialog).toBeHidden();
 
       // The dealer wants no other pump: credited instead.
-      const change = page.getByRole('button', { name: `Credit ${g.pump.name} instead` });
+      const change = page.getByRole('button', { name: `Credit it instead: ${g.pump.name}` });
       await (await hydrated(change)).click();
       await asked(page).getByRole('button', { name: 'Credit it' }).click();
       await expect(page.getByText(`${g.pump.name} is credited.`)).toBeVisible();
       await expect(
-        page.getByRole('button', { name: `Send ${g.pump.name} again instead` }),
+        page.getByRole('button', { name: `Send it again instead: ${g.pump.name}` }),
       ).toBeVisible();
       await expectNoAxeViolations(page);
       await savedMessagesGone(page);

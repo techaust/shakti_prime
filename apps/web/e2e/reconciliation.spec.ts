@@ -14,10 +14,10 @@ import { screenReads } from './support/reads';
 import { seededUsers } from './support/users';
 
 // Tally work's records (docs/03-roadmap-appendix/phase5.md §7.1). The seed gives each project a
-// dealer's Tally receipt of company 1 for its order's advance, waiting unmatched, the order's
+// dealer's Tally receipt of company 1 for the whole of its order, waiting unmatched, the order's
 // payments as planned on confirmation (`e2e/setup/reconciliation.ts`). Accounts match the receipt
-// to the order it seems to belong to and see the advance paid on the order's Payments tab, then
-// undo the match and see the advance due again; or find the order by its customer. Each asks first,
+// to the order it seems to belong to and see it paid on the order's Payments tab, then
+// undo the match and see it owed again; or find the order by its customer. Each asks first,
 // naming the receipt and the order, and Not now changes nothing. A match moved by somebody else
 // while the question was open is not undone, and a question whose step is running cannot be put away.
 
@@ -38,11 +38,11 @@ function state(row: Locator, name: string) {
   return row.getByText(name, { exact: true }).and(row.locator('span'));
 }
 
-/** The order's advance in its Payments view: a row of the table, or a card on a phone. */
-function advanceRow(page: Page) {
+/** The dealer's one payment, after the invoice, in the order's Payments view: a row or a card. */
+function paymentRow(page: Page) {
   return dataGrid(page, 'Payments of this order')
     .locator('tbody tr, li')
-    .filter({ hasText: 'Advance' })
+    .filter({ hasText: 'On credit' })
     .filter({ visible: true })
     .first();
 }
@@ -114,7 +114,7 @@ test.describe('as Accounts, Tally work', () => {
     }
   }
 
-  test('matches a receipt and sees the advance paid; undoes it and sees it due again', async ({
+  test('matches a receipt and sees the order paid; undoes it and sees it owed again', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -167,7 +167,7 @@ test.describe('as Accounts, Tally work', () => {
 
     await page.goto(order);
     await expect(page.getByRole('heading', { level: 1, name: receipt.dealer })).toBeVisible();
-    await expect(state(advanceRow(page), 'Paid')).toBeVisible();
+    await expect(state(paymentRow(page), 'Paid')).toBeVisible();
 
     await page.goto(matched);
     const row = recordRow(page, MATCHED, receipt.voucherNo);
@@ -190,8 +190,8 @@ test.describe('as Accounts, Tally work', () => {
     await expect(waiting).toBeVisible();
 
     await page.goto(order);
-    await expect(state(advanceRow(page), 'Due')).toBeVisible();
-    await expect(state(advanceRow(page), 'Paid')).toHaveCount(0);
+    await expect(state(paymentRow(page), 'Waiting')).toBeVisible();
+    await expect(state(paymentRow(page), 'Paid')).toHaveCount(0);
   });
 
   test('matches nothing when a colleague’s match changed what the order owes meanwhile', async ({

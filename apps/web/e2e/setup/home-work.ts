@@ -7,7 +7,7 @@ import { asMigrator, tierId } from '@shakti/db/testing';
 import { HOME_JOURNEY, HOME_WORK_JOURNEY as j } from '../support/users';
 
 const E = HOME_JOURNEY.entityId;
-const P = '01990000-0000-7000-8000-0000e2e8';
+const P = '01990000-0000-7000-8000-0000e2b2';
 const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const FARMER = '01990000-0000-7000-8000-000000000401';
 const MINUTE = 60_000;
