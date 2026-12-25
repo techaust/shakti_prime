@@ -207,9 +207,14 @@ const INSIDE_MIN_CHARS = 3;
  * `NAMED` the page's name is the text, starts with it, or has a word that does: such a page may
  * come before the records found. Above it the text is one of the page's everyday words
  * (`palette-words.ts`), its words are spread over the name and those, it stands inside the name, or
- * a word of either is spelt almost so.
+ * a word of either is spelt almost so; last, one of these is true of the text without the words
+ * people put round a name (`ASIDE`).
  */
-export function pageMatch(typed: string, name: string, words: readonly string[]) {
+export function pageMatch(
+  typed: string,
+  name: string,
+  words: readonly string[],
+): number | undefined {
   const text = plain(typed);
   if (text === '') return undefined;
   const own = lower(name);
