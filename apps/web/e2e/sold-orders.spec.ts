@@ -29,6 +29,15 @@ async function openOrder(page: Page, order: keyof typeof j.orders): Promise<void
   ).toBeVisible();
 }
 
+/** The customer the converter is rung by: their page opens on what is open. */
+async function openCustomer(page: Page, who: 'farm' | 'home'): Promise<void> {
+  const project = projectName();
+  await page.goto(`/customers/${j[who].account[project]}?company=${String(j.entityId)}`);
+  await expect(
+    page.getByRole('heading', { name: j[who].customer[project], level: 1 }),
+  ).toBeVisible();
+}
+
 const part = (page: Page, name: 'Project' | 'Warranty') =>
   page.getByRole('region', { name, exact: true });
 
@@ -96,9 +105,31 @@ test.describe('as the Lead Converter who sold it', () => {
     // The other order of the same pump has its own claim to raise.
     await openOrder(page, 'finished');
     await expect(warranty.getByRole('button', { name: 'Raise a claim' })).toBeVisible();
+
+    // The customer's page tells the same: what is open leads to both projects and the claim.
+    await openCustomer(page, 'farm');
+    const going = page.getByRole('link', {
+      name: `Project of order ${j.orders.going.no[projectName()]}`,
+    });
+    await expect(page.getByText('No lead, order or project of theirs waits now.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await going.click();
+    await expect(project).toContainText('3 of 5: Installation');
+    await expect(project).toContainText('Completed');
+    await expect(warranty).toContainText('No water since Monday');
+    await expect(warranty.getByRole('button', { name: 'Raise a claim' })).toBeVisible();
+    await expect(page.getByText('No projects with this company yet')).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('answers the home: where the rooftop stands, and none of its papers', async ({ page }) => {
+    await openCustomer(page, 'home');
+    await expect(
+      page.getByRole('link', { name: `Project of order ${j.orders.rooftop.no[projectName()]}` }),
+    ).toBeVisible();
+    await expect(page.getByText('An answer from the electricity company')).toBeVisible();
+    const customer = await page.content();
+    for (const hidden of Object.values(j.hidden)) expect(customer).not.toContain(hidden);
     await openOrder(page, 'rooftop');
     const project = part(page, 'Project');
     await expect(project).toContainText('4 of 10: Feasibility');
