@@ -855,7 +855,12 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   });
 
   it('opens a lead on its first answer, however often it was asked for', async () => {
+    vi.useFakeTimers();
     await start();
+    // Past the moment after the page opens at which it reads again what it missed.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
     holdLeads();
     const already = calls('loadLeadPage').length;
     await ask('b');
