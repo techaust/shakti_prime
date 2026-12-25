@@ -565,6 +565,15 @@ The code is that of **d9e24e1e0**; **538a8e98c** before it differs by comments i
 - **For the lead to know:** a Store Manager reading a claim's customer is the consequence of the ruling on D; say so if it was meant for people of two roles alone, which the database cannot tell apart from a Store Manager over *All companies*.
 - *Usage:* Opus 5.6 at high, seat 10 (lane 1090).
 
+### 25-12-2026, 17:15, the lead: Stock is on the collecting branch; now the returns
+
+`join/two` holds `feat/vs-stock` (`025369ede`) since 17:15. Take `origin/join/two` into this branch by one merge commit:
+
+1. **Drop the six migrations of Stock** that stand here under other numbers, and move only the returns' own behind the last one there.
+2. The commands of `join/two` win (`counts.ts`, `dispatch.ts`, `returns.ts`: they are held to what the page last read, `seen`), with this branch's own pieces put in whole; `dispatch.ts` and `returns.ts` join without a clash and must be read all the same. The lines of `feat/vs-returns` in `as-read-list.test.ts` move to ASKS.
+3. Its words win for what it renamed. "On the staff" is `app.on_staff()`. No limit is raised.
+4. The whole checks, the suites, the journeys of returns, leftovers, warranty and dispatch. `report: vs-returns joined`. `fix/fu-goods-and-money` waits for this one with its point 3.
+
 ## Review
 
 _Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
