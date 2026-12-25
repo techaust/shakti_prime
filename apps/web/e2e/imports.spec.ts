@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { gstinCheckCharacter } from '@shakti/contracts';
 import {
   dataGrid,
   expect,
@@ -314,7 +315,8 @@ test.describe('as an Executive', () => {
     const run = freshMobile().slice(-7);
     const fresh = `Journey meanwhile ${run}`;
     const known = `Journey numbered ${run}`;
-    const gstin = `08JRNEY${run.slice(-4)}F1Z${run[0] ?? '0'}`;
+    const first14 = `08JRNEY${run.slice(-4)}F1Z`;
+    const gstin = `${first14}${gstinCheckCharacter(first14)}`;
 
     // A colleague's tab: the vendor list, beside the import.
     const list = await context.newPage();
