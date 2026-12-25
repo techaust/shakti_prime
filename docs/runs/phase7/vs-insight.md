@@ -643,3 +643,6 @@ The differences from the drawing that the builder names are true, and each has i
 - **One low finding, by reading:** the line under Orders says "as Home counts them" to a General Manager, a Project Manager and Accounts, whose Home does not show that count.
 - **Run here on `6cf9e415f`:** `report-pages`, `reports`, `reader-parity`, `reports-export`, `targets` and `home` 122 passed; `report-companies` 119 passed; `pnpm build` passes; the journeys `reports`, `targets`, `margins` and `inventory-home` on the phone, on a new database: 69 passed, 1 skipped.
 - **Faults planted one at a time and put back:** F2, F3 (two), F4, F5 (two), F6, F8, F9 and F10 (two) each fail their own test.
+- **The journeys in the three projects,** each on a new database: light 70 passed, dark 69 and phone 69 passed with 1 skipped each.
+- **One medium finding, new with this round:** beside the menu, from 768 to 900 px, the table of Time to deliver orders runs on inside itself since it says "Under a day": Oldest open is out of sight, axe names it, and the keyboard cannot reach it.
+- **F1 is mended:** at the nine widths, as four people, light and dark, empty and typed in, no word stands under a box or runs out of the page.
