@@ -327,3 +327,8 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - `join/two` holds vs-stock (`6333f82e7`); round 51775887181. Next: returns (seat 19, lane 1174), leads (8), sales (18), customers (13), the assistants' mended suites (10).
 - `fu-goods-and-money`: the plan is approved; lane A seat 15 (1173), lane B `fix/fu-goods-parts` seat 4 (1175). **When sales is in `join/two`: settle the payment gate by hand (stock's rule `app.order_payment_gate_now()`, sales' callers, `readsPaymentGate()` with the person), then tell seat 15 to build point 1's plan; when returns is in: point 3.**
 - The owner agreed (25-12, both as advised): an overpaid receipt is taken up to what is owed and the rest kept as money to give back (advice yes); a dealer released on credit without credit days: the release asks for them. For the CA: the challan's value of a kit in parts; what becomes of money paid on a cancelled order; a rupee of rounding.
+
+### 25-12-2026, 17:55
+- `join/two` holds the assistants' mended suites (`d49054674`); round 51782780710; one unit test timed out on a slow machine, mended after it.
+- To brief after the joins: **`fix/fu-stop-kept`** (R2-6: a STOP kept as a keyed digest; the list is in `fu-erase-assistants.md`, "What R2-6 needs"; settled: the group's, WhatsApp alone, START or consent takes it off).
+- For the next report to the owner: a person's copy of their data does not hold call recordings and transcripts, what was told to a chat said to be somebody else's, nor a customer's chat on a shared number (advice: recordings yes, once the lawyer agrees; the other two named, not handed over).
