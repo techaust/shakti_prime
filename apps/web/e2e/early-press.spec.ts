@@ -180,6 +180,42 @@ test.describe('a page whose scripts never come', () => {
   });
 });
 
+test.describe('a press made long ago', () => {
+  test.use(signedInAs('storeManager'));
+
+  test('is not made when the page comes an hour later, as in a phone that slept', async ({
+    page,
+  }) => {
+    const { name, phone } = someone();
+    const sent = sentWith(page, name);
+    const letThrough = await holdScripts(page);
+    await page.goto('/leads/walk-in', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save walk-in' });
+    await page.getByLabel('Customer name').fill(name);
+    await page.getByLabel('Mobile number').fill(phone);
+    await page.getByLabel('Interested in').selectOption({ label: 'Farmer Pumps' });
+    // A phone that sleeps runs no timer, and its clock goes on.
+    await page.evaluate(() => {
+      window.setInterval = (() => 1) as unknown as typeof window.setInterval;
+      const now = Date.now.bind(Date);
+      let slept = 0;
+      Date.now = () => now() + slept;
+      addEventListener('wake', () => {
+        slept = 3_600_000;
+      });
+    });
+    await save.click();
+    await expect(save).toHaveAttribute('data-pressed-early', '');
+    await page.evaluate(() => dispatchEvent(new Event('wake')));
+    letThrough();
+    await hydrated(save);
+    await expect(said(page)).toHaveText(FREED);
+    await page.waitForTimeout(500);
+    expect(sent).toHaveLength(0);
+    await expect(page.getByLabel('Customer name')).toHaveValue(name);
+  });
+});
+
 test.describe('a walk-in on a slow line', () => {
   test.use(signedInAs('storeManager'));
 
