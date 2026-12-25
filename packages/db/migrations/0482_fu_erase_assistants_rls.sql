@@ -28,76 +28,6 @@ $$;
 revoke execute on function app.provider_id_digest(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
 
--- A STOP and the number it was said from. Whether a number that said STOP may be kept after its
--- person's records went, for that alone, is the owner's to say: until then it is not
--- (WORKSHOP_DEFAULTS.whatsapp.keepStoppedNumbers, which a test holds equal to this). Kept, it stands
--- on its emptied chat as a digest made with a key of this database, since a telephone number by
--- itself is found by trying them all.
-create or replace function app.keeps_stopped_numbers() returns boolean
-  language sql immutable set search_path = '' as $$ select false $$;
---> statement-breakpoint
-revoke execute on function app.keeps_stopped_numbers() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
---> statement-breakpoint
-create table app.stopped_number_key (
-  only_one boolean primary key default true check (only_one),
-  key text not null
-);
---> statement-breakpoint
-revoke all on table app.stopped_number_key from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
---> statement-breakpoint
-insert into app.stopped_number_key (key)
-values (pg_catalog.gen_random_uuid()::text || pg_catalog.gen_random_uuid()::text);
---> statement-breakpoint
-create or replace function app.stopped_number_digest(p_wa_id text) returns text
-  language sql stable security definer set search_path = '' as $$
-  select 'sha256:' || pg_catalog.encode(pg_catalog.sha256(
-           pg_catalog.convert_to(k.key || p_wa_id, 'UTF8')), 'hex')
-    from app.stopped_number_key k
-$$;
---> statement-breakpoint
-revoke execute on function app.stopped_number_digest(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
---> statement-breakpoint
--- What an emptied chat keeps of its number: nothing, or the digest of one that said STOP.
-create or replace function app.stopped_number_kept(p_wa_id text, p_stopped_at timestamptz) returns text
-  language sql stable set search_path = '' as $$
-  select case when app.keeps_stopped_numbers() and p_stopped_at is not null
-              then app.stopped_number_digest(p_wa_id) end
-$$;
---> statement-breakpoint
-revoke execute on function app.stopped_number_kept(text, timestamptz) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
---> statement-breakpoint
--- When this number last said STOP, in any company, by its chats and by the emptied ones.
-create or replace function app.whatsapp_stopped_at(p_wa_id text) returns timestamptz
-  language sql stable set search_path = '' as $$
-  select greatest(
-    (select pg_catalog.max(t.opted_out_at) from public.whatsapp_threads t where t.wa_id = p_wa_id),
-    (select pg_catalog.max(t.opted_out_at) from public.whatsapp_threads t
-      where t.stopped_digest = (select app.stopped_number_digest(p_wa_id))))
-$$;
---> statement-breakpoint
-revoke execute on function app.whatsapp_stopped_at(text) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
---> statement-breakpoint
-create or replace function app.whatsapp_number_opted_out(p_e164 text, p_stopped_at timestamptz)
-  returns boolean
-  language sql stable set search_path = '' as $$
-  with stop as (
-    select greatest(p_stopped_at, app.whatsapp_stopped_at(pg_catalog.ltrim(p_e164, '+'))) as at
-  )
-  select p_e164 is null
-      or ((select s.at from stop s) is not null
-          and not exists (select 1 from public.contact_phones cp
-                            join public.consents g on g.contact_id = cp.contact_id
-                           where cp.e164 = p_e164 and g.channel = 'whatsapp'
-                             and g.withdrawn_at is null and g.given_at > (select s.at from stop s)))
-      or exists (select 1 from public.contact_phones cp
-                   join public.consents w on w.contact_id = cp.contact_id
-                  where cp.e164 = p_e164 and w.channel = 'whatsapp' and w.withdrawn_at is not null
-                    and not exists (select 1 from public.consents g
-                                     where g.contact_id = w.contact_id and g.channel = 'whatsapp'
-                                       and g.withdrawn_at is null and g.given_at > w.withdrawn_at))
-$$;
---> statement-breakpoint
-
 -- The guards ask for each row whether its subject is named in this transaction. Asked of the id as an
 -- id, the answer comes from the index; as text it read every name of the transaction for every row,
 -- which is what a chat of sixty messages and its audit rows cost most of.
@@ -571,7 +501,7 @@ begin
   values (app.uuid_v7(), v_entity, v_channel_id, p_wa_id, p_handled_by,
           case when p_handled_by = 'people' then 'no_assistant' end,
           case when p_handled_by = 'people' then pg_catalog.now() end,
-          app.whatsapp_stopped_at(p_wa_id),
+          (select pg_catalog.max(t.opted_out_at) from public.whatsapp_threads t where t.wa_id = p_wa_id),
           v_actor)
   on conflict on constraint whatsapp_threads_channel_wa_unique do nothing;
   v_created := found;
@@ -1120,8 +1050,7 @@ begin
        where f.id = any (v_files) and f.deleted_at is null;
       perform app.erase_assistant_words('{}', array[v_chat], '{}');
       update public.whatsapp_threads x
-         set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
-             needs_reply = false, updated_by = v_actor
+         set wa_id = null, needs_reply = false, updated_by = v_actor
        where x.id = v_chat;
       delete from app.lead_anonymise_scope s where s.tx = v_tx;
       v_done := v_done || v_chat;
@@ -1753,8 +1682,7 @@ begin
    where x.id = any (v_person_calls) and x.provider_call_sid is not null;
 
   update public.whatsapp_threads x
-     set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
-             needs_reply = false, updated_by = v_actor
+     set wa_id = null, needs_reply = false, updated_by = v_actor
    where x.id = any (v_threads) and x.wa_id is not null;
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('chats', v_n);
@@ -2257,8 +2185,7 @@ begin
       -- The customers' WhatsApp chats lose the number and wait for no one. A message from the number
       -- later opens a new chat.
       update public.whatsapp_threads x
-         set stopped_digest = app.stopped_number_kept(x.wa_id, x.opted_out_at), wa_id = null,
-             needs_reply = false, updated_by = v_actor
+         set wa_id = null, needs_reply = false, updated_by = v_actor
        where x.id = any (v_threads) and (x.wa_id is not null or x.needs_reply);
 
       update public.contacts x

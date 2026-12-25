@@ -73,11 +73,6 @@ export const whatsappThreads = pgTable(
     lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
     needsReply: boolean('needs_reply').notNull().default(false),
     welcomedAt: timestamp('welcomed_at', { withTimezone: true }),
-    /**
-     * Of a chat whose number went after it said STOP, a digest of the number, kept for that alone:
-     * only while `WORKSHOP_DEFAULTS.whatsapp.keepStoppedNumbers` is on, which it is not.
-     */
-    stoppedDigest: text('stopped_digest'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -110,10 +105,6 @@ export const whatsappThreads = pgTable(
       sql`(${t.contactPhoneId} is null or ${t.accountId} is not null)
           and (${t.opportunityId} is null or ${t.accountId} is not null)`,
     ),
-    check(
-      'whatsapp_threads_stopped_digest_check',
-      sql`${t.stoppedDigest} is null or (${t.waId} is null and ${t.optedOutAt} is not null)`,
-    ),
     // Account 360's WhatsApp tab: the customer's threads in the company.
     index('whatsapp_threads_account_idx').on(t.accountId, t.entityId),
     index('whatsapp_threads_opportunity_idx').on(t.opportunityId),
@@ -129,9 +120,6 @@ export const whatsappThreads = pgTable(
     index('whatsapp_threads_contact_phone_idx').on(t.contactPhoneId),
     // A STOP opts the number out in every company: its threads by the number alone.
     index('whatsapp_threads_wa_idx').on(t.waId),
-    index('whatsapp_threads_stopped_idx')
-      .on(t.stoppedDigest)
-      .where(sql`${t.stoppedDigest} is not null`),
   ],
 );
 

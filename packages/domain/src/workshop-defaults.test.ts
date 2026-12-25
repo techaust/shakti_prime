@@ -167,7 +167,6 @@ describe('workshop defaults', () => {
         replyWaitMinutes: 10,
         linkHosts: [],
         keepVideos: false,
-        keepStoppedNumbers: false,
         promiseWords: [
           'discount',
           'guarantee',

@@ -85,8 +85,7 @@ describe('app.erase_assistant_words()', () => {
            and p.proname in ('erase_assistant_words', 'assistant_word_keys', 'records_gone',
                              'agent_actions_refuse_gone', 'agent_run_traces_skip_gone',
                              'privacy_unmatched_chats', 'copilot_notes_refuse_gone',
-                             'provider_id_digest', 'keeps_stopped_numbers', 'stopped_number_digest',
-                             'stopped_number_kept', 'whatsapp_stopped_at', 'whatsapp_number_opted_out')
+                             'provider_id_digest')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver')
            and has_function_privilege(r.oid, p.oid, 'execute')`,

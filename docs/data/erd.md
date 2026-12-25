@@ -761,7 +761,6 @@ erDiagram
     timestamptz last_inbound_at "null"
     boolean needs_reply
     timestamptz welcomed_at "null"
-    text stopped_digest "null"
     timestamptz created_at
     timestamptz updated_at
   }

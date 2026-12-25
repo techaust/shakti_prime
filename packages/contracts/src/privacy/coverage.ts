@@ -994,7 +994,6 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'app.lead_anonymise_scope',
     holds: 'the subjects an erasure or the retention job names, within one transaction',
   },
-  { table: 'app.stopped_number_key', holds: 'the key a stopped number’s digest is made with' },
   { table: 'app.stock_reason_grants', holds: SETTING },
   { table: 'app.stock_reason_moves', holds: SETTING },
   {

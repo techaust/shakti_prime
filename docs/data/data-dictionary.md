@@ -2833,7 +2833,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_threads
 
-**Catalogue entry** (05-database.md §6.2; created in 0182, 0183, 0186, 0187): `entity_id`, `channel_id` (the company's WhatsApp number), `wa_id` (the customer's number, E.164 digits without the plus; unique with `channel_id`; null once the stale-lead anonymisation removed the customer), `account_id`, `contact_phone_id` (`ON DELETE SET NULL`, so removing the customer's number keeps the chat) and `opportunity_id` (the customer, its phone and its newest open lead in the company, null while no one customer of the company holds the number; the lead's composite key carries the customer, `ON UPDATE CASCADE`, so a merge that moves the lead moves the thread), `assignee_id` (the lead's owner), `window_open_until`, `opted_out_at` (the STOP), `handled_by` (`assistant`, `people`) with `handoff_reason` (`keyword`, `request`, `filter_refusals`, `complaint`, `no_assistant`, `question`) and `handed_off_at`, `last_inbound_at`, `needs_reply`, `welcomed_at` (the welcome, once); a STOP stamps `opted_out_at` on every company's thread to the number, and `stopped_digest` is the digest an emptied chat may keep of a number that said it (null while `app.keeps_stopped_numbers()` is off); opened and refreshed only by the platform's definers (§4.1); read under the customer's read rule (`account_entities_read`, as Account 360), an unmatched thread only with `messaging.send:entity`; a person who may message the customer (`app.whatsapp_send_scope_ok()`) changes only `handled_by`, its reason and time and `needs_reply` (column grants)
+**Catalogue entry** (05-database.md §6.2; created in 0182, 0183, 0186, 0187): `entity_id`, `channel_id` (the company's WhatsApp number), `wa_id` (the customer's number, E.164 digits without the plus; unique with `channel_id`; null once the stale-lead anonymisation removed the customer), `account_id`, `contact_phone_id` (`ON DELETE SET NULL`, so removing the customer's number keeps the chat) and `opportunity_id` (the customer, its phone and its newest open lead in the company, null while no one customer of the company holds the number; the lead's composite key carries the customer, `ON UPDATE CASCADE`, so a merge that moves the lead moves the thread), `assignee_id` (the lead's owner), `window_open_until`, `opted_out_at` (the STOP), `handled_by` (`assistant`, `people`) with `handoff_reason` (`keyword`, `request`, `filter_refusals`, `complaint`, `no_assistant`, `question`) and `handed_off_at`, `last_inbound_at`, `needs_reply`, `welcomed_at` (the welcome, once); a STOP stamps `opted_out_at` on every company's thread to the number; opened and refreshed only by the platform's definers (§4.1); read under the customer's read rule (`account_entities_read`, as Account 360), an unmatched thread only with `messaging.send:entity`; a person who may message the customer (`app.whatsapp_send_scope_ok()`) changes only `handled_by`, its reason and time and `needs_reply` (column grants)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -2853,7 +2853,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `last_inbound_at` | timestamp with time zone | yes |  |  |
 | `needs_reply` | boolean | no | `false` |  |
 | `welcomed_at` | timestamp with time zone | yes |  |  |
-| `stopped_digest` | text | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
@@ -2885,7 +2884,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `whatsapp_threads_handled_by_check`: `"whatsapp_threads"."handled_by" in ('assistant', 'people')`
 - `whatsapp_threads_handoff_check`: `("whatsapp_threads"."handled_by" = 'people') = ("whatsapp_threads"."handoff_reason" is not null) and ("whatsapp_threads"."handled_by" = 'people') = ("whatsapp_threads"."handed_off_at" is not null)`
 - `whatsapp_threads_handoff_reason_check`: `"whatsapp_threads"."handoff_reason" is null or "whatsapp_threads"."handoff_reason" in ('keyword', 'request', 'filter_refusals', 'complaint', 'no_assistant', 'question')`
-- `whatsapp_threads_stopped_digest_check`: `"whatsapp_threads"."stopped_digest" is null or ("whatsapp_threads"."wa_id" is null and "whatsapp_threads"."opted_out_at" is not null)`
 - `whatsapp_threads_wa_id_check`: `"whatsapp_threads"."wa_id" is null or "whatsapp_threads"."wa_id" ~ '^[1-9][0-9]{6,14}$'`
 
 **Indexes**
@@ -2894,7 +2892,6 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `whatsapp_threads_assignee_idx` (btree): `assignee_id, last_inbound_at desc, id desc` where `"whatsapp_threads"."needs_reply"`
 - `whatsapp_threads_contact_phone_idx` (btree): `contact_phone_id`
 - `whatsapp_threads_opportunity_idx` (btree): `opportunity_id`
-- `whatsapp_threads_stopped_idx` (btree): `stopped_digest` where `"whatsapp_threads"."stopped_digest" is not null`
 - `whatsapp_threads_wa_idx` (btree): `wa_id`
 - `whatsapp_threads_waiting_idx` (btree): `last_inbound_at desc, id desc` where `"whatsapp_threads"."needs_reply"`
 

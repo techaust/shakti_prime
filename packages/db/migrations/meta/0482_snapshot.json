@@ -48314,12 +48314,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "stopped_digest": {
-          "name": "stopped_digest",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -48462,22 +48456,6 @@
           "isUnique": false,
           "with": {},
           "method": "btree",
-          "concurrently": false
-        },
-        "whatsapp_threads_stopped_idx": {
-          "name": "whatsapp_threads_stopped_idx",
-          "columns": [
-            {
-              "expression": "stopped_digest",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"whatsapp_threads\".\"stopped_digest\" is not null",
           "concurrently": false
         }
       },
@@ -48631,10 +48609,6 @@
         "whatsapp_threads_customer_check": {
           "name": "whatsapp_threads_customer_check",
           "value": "(\"whatsapp_threads\".\"contact_phone_id\" is null or \"whatsapp_threads\".\"account_id\" is not null)\n          and (\"whatsapp_threads\".\"opportunity_id\" is null or \"whatsapp_threads\".\"account_id\" is not null)"
-        },
-        "whatsapp_threads_stopped_digest_check": {
-          "name": "whatsapp_threads_stopped_digest_check",
-          "value": "\"whatsapp_threads\".\"stopped_digest\" is null or (\"whatsapp_threads\".\"wa_id\" is null and \"whatsapp_threads\".\"opted_out_at\" is not null)"
         }
       },
       "isRLSEnabled": false

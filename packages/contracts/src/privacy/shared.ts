@@ -652,8 +652,6 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     unclear: { asked: 'chat' },
     links: ['account_id', 'contact_phone_id', 'opportunity_id'],
     holds: ['wa_id'],
-    // Of a number that said STOP, once its chat is emptied; none is kept while the setting is off.
-    codes: ['stopped_digest'],
   },
 ];
 
