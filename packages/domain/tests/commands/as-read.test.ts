@@ -31,6 +31,7 @@ import { getPurchaseOrder } from '../../src/queries/procurement/order-queries';
 import { allowTestCommand } from '../../src/testing';
 import { toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
+import { asShownNow } from '../shown-now';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
 const Line = z.object({ itemId: IdSchema, qty: StockQtySchema });
@@ -162,16 +163,16 @@ afterAll(async () => {
 });
 
 const linesOf = (qty: string, rate: string) => [{ itemId: f.cable, qty, rate }];
-const change = async (id: string, qty: string, rate: string, by = other) =>
+/** Another person's change, on a page opened just now. */
+const edit = async (by: Principal, input: Record<string, unknown>) =>
   executeCommand(
     by,
     {},
     updatePurchaseOrder,
-    (await asShownNow(updatePurchaseOrder, {
-      purchaseOrderId: id,
-      lines: linesOf(qty, rate),
-    })) as z.input<typeof updatePurchaseOrder.input>,
+    (await asShownNow(updatePurchaseOrder, input)) as z.input<typeof updatePurchaseOrder.input>,
   );
+const change = (id: string, qty: string, rate: string, by = other) =>
+  edit(by, { purchaseOrderId: id, lines: linesOf(qty, rate) });
 
 async function draft(): Promise<string> {
   const order: PurchaseOrderRefDto = await executeCommand(reader, {}, createPurchaseOrder, {
@@ -339,10 +340,7 @@ describe('the refusal in the records', () => {
 it('keeps nothing of what the page showed, of a command that says nothing of its audit input', async () => {
   const person = await createTestPrincipal('inventory_manager');
   const id = await draft();
-  await executeCommand(other, {}, updatePurchaseOrder, {
-    purchaseOrderId: id,
-    notes: 'Call Ramesh, plot 4 Chomu',
-  });
+  await edit(other, { purchaseOrderId: id, notes: 'Call Ramesh, plot 4 Chomu' });
   const seen = await pageOf(person, id);
   await change(id, '60', '88');
   const input = { purchaseOrderId: id, note: 'By road', seen };

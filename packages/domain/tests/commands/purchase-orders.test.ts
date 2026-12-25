@@ -1930,7 +1930,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
       runCommand(
         cancelPurchaseOrder,
         { context, audit, outbox: none },
-        { purchaseOrderId: neverApproved.id, reason: 'Not needed' },
+        { purchaseOrderId: neverApproved.id, reason: 'Not needed', seen: { state: 'draft' } },
       ),
     );
     expect(none.records.map((e) => e.type)).toEqual(['procurement.po.cancelled']);
