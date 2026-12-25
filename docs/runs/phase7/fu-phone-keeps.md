@@ -186,3 +186,10 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 - A receipt over 60 days old is dropped as soon as nothing names it, by the brief's rule (60 days after it came). Where the website takes a spend out of a claim and the person then chooses their own version, the change is refused with the sentence that asks for the photo again.
 
 ## Review
+
+### 25-12-2026, seat 2: the review (lane 1014), in progress
+Read at `83bc09bcf`. The app's own engine, drafts, capture and uploader run on a real SQLite file (WatermelonDB's own SQLite adapter over Node's SQLite), against the real sync and file routes on Postgres 54332.
+
+First results, to be ranked at the end:
+- **A signature can stop everything the phone sends, for good.** The phone is full for the one write after the signature's command is kept (`jobs/job-actions.ts`, `recordSignature()`); the page says to try again; the second Accept makes a second command with the same signature id, which the office answers "not now" for ever, and nothing made after a "not now" is sent.
+- A photo's file stays in the app's folder for good when its row could not be kept, or when the app is closed between the office's yes and the file's removal.
