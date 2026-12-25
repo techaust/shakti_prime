@@ -659,6 +659,15 @@ D1, D2 and D3 as proposed, each with its case. Of the word for the join: **SECUR
 
 When N1 to N12 and D1 to D3 are in: take in `origin/join/two` by one merge commit, this slice's migrations behind its last one; its copy of the prices' dealer-credit migration falls away (0482 there). The gate and its three callers meet `feat/vs-stock`'s `app.order_payment_gate_now()` when Stock stands on `join/two`: look whether it does before you begin the join. Then the whole checks and `report: vs-sales ready`.
 
+### 25-12-2026, the lead: from the walk through the joined product
+
+Seat 1 walked all areas as the people of the group will ([joined-walk](https://github.com/techaust/shakti_prime/blob/review/joined-walk/docs/runs/phase7/joined-walk.md) on `review/joined-walk`, and in `join/two` when you take it in). Into this round, each with its case:
+- **W30:** a held order’s sentence is of today’s figures, on the order, on Home and on Dealer credit alike; an order the dues have brought inside its limit says so and offers what comes next.
+- **W33:** *New dealer order* stands on Orders, and the form shows what is left of the dealer’s limit before the press.
+- **W34:** the question of a cancellation says what **this** order has (one pump held, a visit tomorrow at 10:00, a customer to be called) and nothing of what it has not; on a phone with twice the text the reason and the buttons are in reach.
+- **W5:** a sizing without a pump says that a quote needs one, and not that the pump cannot lift the water.
+Who is told of what (W7, W9, W14, W32, W35) is `fix/fu-next-person`’s.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
