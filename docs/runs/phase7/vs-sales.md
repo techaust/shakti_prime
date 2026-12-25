@@ -679,16 +679,16 @@ The lead's list is in: N1 to N12, D1 to D3, the typed reason, *Start project* an
 | N2 | One owner of the doubt: whoever settles it settles it for the button. "Done" is said only of this press, and the red line goes with the doubt | `record-watch.test.tsx`, `use-press.test.ts`; the press after *Look again* (journey) |
 | N3 | A second look a moment later before "nothing was saved". An earlier press opened in place of this one is named, with what differs | `use-press.test.ts`; the journey of the late press |
 | N4 | A repeated or looked-up answer is refused when any company in it, however deep, is outside the request | `stored-answer.test.ts`, over every command of the registry |
-| N5 | The builders split into two columns only where there is room | with large text, below |
+| N5 | The builders split into two columns only where there is room | measured, below |
 | N6 | The person's id is part of the name a press is kept under | `use-press.test.ts` |
 | N7 | A *Quote again* that was found is spent | with N2 |
-| N8 | Leaving while nobody knows has its own words | the builder's tests |
-| N9 | The amount goes below before the number box gets too narrow | `packages/ui` |
+| N8 | Leaving while nobody knows has its own words | none of its own |
+| N9 | The amount goes below before the number box gets too narrow | measured, below |
 | N10 | A suggestion already decided opens with what became of it, the quote and the lead | `suggestion-decided.test.tsx`; the journey in `sizing-agent.spec.ts` |
 | N11 | Name, dates and totals keep inside 320 px with the font at 32 px | measured, below |
 | N12 | A wait that is not known is said as not known | `order-views` and `order-screen` tests |
 | D1 | Whoever decides a release reads its figures without the right to make orders (migration `0500_credit_release_position`) | `sales-as-read.test.ts` |
-| D2 | A page from before this version is told to refresh | `support.ts`'s test |
+| D2 | A page from before this version is told to refresh | `support.test.ts` |
 | D3 | A dispatcher of another company gets null from the payment gate | `finance.test.ts` (db) |
 | Home | `homeHeldOrders()` gives the reason by SECURITY's sentence | `home-day.test.ts`, by role |
 | W30 | The order, Home and Dealer credit speak from today's figures. An order the dues brought inside its limit says so and offers *Confirm the order* | `sales-as-read`, `home-day`, `dealer-standings`; `order-screen`, `dealer-parts`, `waiting` |
@@ -696,14 +696,14 @@ The lead's list is in: N1 to N12, D1 to D3, the typed reason, *Start project* an
 | W33 | *New dealer order* stands on Orders, and the form shows what is left of the limit; both stood already | an assertion in `orders.spec.ts` |
 | W34 | The cancel question says what this order has: the stock held, the project, the visit with its hour, whether the customer is told | `order-cancel-ends.test.ts`, `cancel-ends.test.tsx`, and `projects.test.ts`, which holds the question's answer to what then happens, for seven kinds of project |
 
-N1 to N4, N10 and D1 to D3 were seen failing without their mend.
+N1 to N4, N10 and D1 to D3 were each seen failing with their mend taken out and put back: N1 in the query (3 tests) and in its journey, N2 (3), N3 (2), N4 (1), N10 in its journey, D1, D2 and D3 (1 each).
 
 **With large text,** measured with Chromium's font at 32 px, at 1280 and 320 px, on a quote, an order, a draft and both forms: nothing is wider than the screen. The look found three faults that are mended here too:
 - On a computer the items of a quote and of an order were one letter wide beside the total (N5 named only the builder). The three record pages now split by the room they have (`screens/record-columns.tsx`).
 - The buttons of a page's header ran 24 px over the edge (`shell/page.tsx`, one class).
 - In the cancel question the words that arrive pushed the reason and the buttons out of sight on a phone. The button in use is kept in view (`cancel-ends.test.tsx`). At 400 px reason and buttons are then in view together; at 320 by 640 px the box and both buttons are, its label partly.
 
-The first two have no test of their own; they were measured only.
+The first two, N5, N8, N9 and N11 have no test of their own: the sizes were measured, the words read.
 
 **The list of commands that are held to what was read** (it came with the join): quote create, order create and cancel, credit release, loan reject, and approve and edit in the Agent Inbox ask for it; quote send, accept and withdraw are refused by their state already. A loan's *Reject* now sends what its form showed. `crm.account.tier.set` waits for `feat/vs-customers`, whose unmerged work holds its dialog.
 
@@ -721,7 +721,7 @@ The first two have no test of their own; they were measured only.
 **The three of the domain suite:**
 - `projects.test.ts` read the sentence that W34 replaced. Mended and stricter; the file passes alone, 32 of 32. The whole domain suite was not run again after it.
 - `customer-edits.test.ts` ("puts back no GSTIN…") fails here still, alone too: its invented GSTIN has a wrong check digit, which is checked since the join. **Not mended here:** `join/two` has the mend since.
-- `opportunity.test.ts` left a refusal unheard once and passed alone (26 with it). `join/two` has a mend for that too.
+- `opportunity.test.ts` left a refusal unheard once and passed when its file ran again. `join/two` has a mend for that too.
 
 **Journeys.** The projects ran one after another, each on its own database: `e2e/.auth` and the results are fixed folders of the tree. The port was read from each log. 15 files, and in light also `shell` and `leave-guard`.
 
@@ -729,7 +729,7 @@ The first two have no test of their own; they were measured only.
 |---|---|---|---|
 | First, fresh database | 175 passed, 1 failed, 1 passed on its retry | 118 passed | 118 passed |
 | Again, after the large-text mends, on databases used once or more | 176 passed, 1 failed | 117 passed, 1 failed | 117 passed, 1 failed |
-| `sales-start` alone, after its mend | 34 passed | 34 passed, before the second half of that mend | 34 passed |
+| `sales-start` alone, after its mend | 34 passed | 34 passed | 34 passed |
 
 - The first failure in light: my journey of a dispatch with a lost answer looked for the wrong sentence. Mended; `dispatch.spec.ts` then passed in light, 32, on the dark project's database, since its own orders were used.
 - The one failure of each second run is the same: every seeding adds one more lead of each name, and the journey took it for the only one. It takes the first now.
