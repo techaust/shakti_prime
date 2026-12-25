@@ -272,43 +272,96 @@ The whole checks, web's suites, the journeys of this slice and one with the scri
 
 ### 25-12-2026, seat 3 (lane 1177): N1 to N5 and the join
 
+**The five findings.** Each unit test was seen to fail with its mend out; each journey too, on the served page of one build with the mend taken out of it, light. The page's file was put back each time.
+
+| | Mend, in `packages/ui/src/early-press.ts` | Its journey, which fails without it |
+|---|---|---|
+| **N1** | A press waits until 1.5 s have gone by since the last letter **in any box of the page**, within its 20 s. If somebody types until the end of them, "Nothing was sent. Press the button again when you are ready.", since the page did load | *waits for the end of the word that is typed as the form gets ready*; *waits while somebody types in the box of another form* |
+| **N2** | The dashes and strokes of a date say nothing (`11012027`, `11/01/2027`). A minus before a number stays: a page that took it away would save 5 for -5 | *somebody joins the staff once, their day typed without dashes* |
+| **N3** | The page stays when the person went to a box after the press, or typed since. After Enter in a box the sentence still comes into view | *never takes the page away from the box one types in* |
+| **N4** | Enter on *Do not send* is left to the press of that button. Escape there, and the end of the time, lost the focus too: it goes back to the form's button now | *is never made after Enter on "Do not send"*, and after Escape from it |
+| **N5** | `pressAtOnce()` in `support/held-scripts.ts` presses for real, and fails if ten seconds go by in between | The three journeys: with a script that takes a second press for a new one they fail, with two walk-ins or two posts |
+
+**Found by the new journeys, and mended**
+- **What was typed in a part of the form that is fetched later was put back** (High in kind, though nothing was saved wrongly: the press ended with "The form changed"). The lines of a purchase order are such a part: 12 was typed, 10 stood there. The script now waits for the parts of a form, for 20 s at most, also when React draws one anew, and a press in between is held.
+- **A box the page itself ticks and shuts** no longer stops the press: the lead of a crew among its members.
+- **What was typed early did not count as a change** on the item, kit, company and settings forms, so they could be left without the question. `formAsDrawn()` in `form-ready.tsx`, with a test.
+
+**The join:** 5a710eea8, one merge commit of `origin/join/two` at **187def5d7**. The lockfile did not change; no migration.
+
+| File | How |
+|---|---|
+| `inbox-screen.tsx`, `playbook-screen.tsx`, `lenders-screen.tsx` | `join/two`'s, whole |
+| `knowledge-screen.tsx` | gone, as there |
+| `packages/ui/src/asked.tsx`, `components/screens/asked.tsx`, its test | `join/two`'s text is contained in this branch's, which has the way back for the focus and one question at a time beyond it |
+| `docs/07-security.md` §8 | this branch's sentence on forms and `join/two`'s on the camera, both |
+| `copy-lint.config.json` | `join/two`'s names and `doNotSend` |
+| `en.json` | git saw no clash, but had put two words in `common` in twice, the shorter sentence last; they are there once, with the longer one |
+
+**The test over the source** named 13 files with forms and 20 with dialogs on the new pages.
+- **Forms:** eight pages (a paper to approve, time away, a crew, a visit; the papers, the answer, the details and the people of a project) had a Save that was no button of the form, so an early press did nothing and said nothing. It is the form's own now. Five spread what a hook gives them; the two words stand on the form by name. Two have their button in another file, which the test now follows by the name of the id both share, with five cases.
+- **The rule is stricter by one step:** a page that is one form also needs a button that sends it. No file broke that after the mends.
+- **Dialogs:** 32 are `asked()` now, in 19 files. 25 lines of `STILL_DYNAMIC` are gone. One word is new among the parts of a page: `RolesForm`, a whole page drawn by the server, which `asked()` would leave empty.
+- **What stays listed** stands on branches that are not in `join/two`: `vs-leads`, `vs-customers`, `vs-sales`, `vs-returns`, `vs-settings-systems`, `vs-shell-panels`. So the note for `feat/vs-leads` above still waits for its merge. The test read those branches' tips as well: beyond the note it will name `leads/lead-actions.tsx` (`vs-customers`) and `returns/leftover-stock.tsx`.
+
+**Weights,** kB of first load. Before is `join/two` at 187def5d7, built here; after is 86f6da944. No limit was raised; all 199 pages are within theirs. The ten nearest to their limits:
+
+| Page | Before | After | Limit |
+|---|---|---|---|
+| `/inbox` | 192.6 | 192.9 | 193 |
+| `/knowledge/files/[knowledgeFileId]` | 188.5 | 188.9 | 189 |
+| `/ask` | 189.0 | 189.5 | 190 |
+| `/converting` | 201.2 | 201.3 | 202 |
+| `/projects` | 191.0 | 191.2 | 192 |
+| `/calling` | 197.8 | 198.0 | 199 |
+| `/orders/[entityId]/[orderId]` | 210.7 | 210.9 | 212 |
+| `/admin/teams` | 208.6 | 208.9 | 210 |
+| `/procurement/orders/[id]/edit` | 186.7 | 186.9 | 188 |
+| `/customers/[accountId]` | 191.6 | 191.7 | 193 |
+
+- The kit's part is 0.1 to 0.3 kB; `asked()` adds about 0.5 where a page had none. The price master's pages are 1.2 kB lighter without `dynamic()`.
+- The script in the page itself is 5.5 kB, 2.5 packed (it was 4.8 and 2.3), and counts in no limit.
+- The first two would have been over by 0.3 and 0.1. The inbox now fetches what sends an answer with the rest it fetches once the list stands, and the question that archives a file is a part of its own, as Ask's is.
+- **Take care at the next merge:** the build shares out the framework's own parts in one of two ways, and in the other every page weighs 0.5 kB more. A small change elsewhere can so push these two over.
+
 #### Where it stands
 
-For somebody who has not seen this lane. The code is in `packages/ui/src/early-press.ts` (the page's first script), `packages/ui/src/form-ready.tsx`, `apps/web/src/form-rules.test.ts` (the test over the source); the journeys in `apps/web/e2e/early-press.spec.ts`, `early-press-areas.spec.ts` and one in `stock-counts.spec.ts`.
+The code is in `packages/ui/src/early-press.ts` (the page's first script), `form-ready.tsx` beside it and `apps/web/src/form-rules.test.ts` (the test over the source); the journeys in `apps/web/e2e/early-press.spec.ts`, `early-press-areas.spec.ts` (settings, visits, the assistants, people, purchasing) and one in `stock-counts.spec.ts` (Stock).
 
-**Done**
-- **N1 to N4** (38b0473bc), each with unit tests that failed with the mend taken out; N5 and the journeys for all five (393bf8231).
-- **The join:** one merge commit, 5a710eea8, of `origin/join/two` at 187def5d7. No conflict is left.
-- **The test over the source** on the joined tree named 13 files with forms and 20 with dialogs. All follow the rule now but one, `RolesForm`, which is a whole page and no dialog (936aedaa0).
-- **What was typed early counts as a change that is not saved** (6f1b1b5ae); a form waits for a part of its own that is fetched later (8058caa09).
-
-**Checks so far**
-- `pnpm typecheck` whole, `pnpm format:check`, `pnpm copy-lint` at 08b0ea6cd (only this file changed since 86f6da944): clean.
-- `pnpm test`, all packages, same commit: `web` 5,210 passed, 1 skipped; `domain` 4,863; `ui` 357; `contracts` 403; `db` 259; `tokens` 218; `tally-connector` 151, 1 skipped; `voice-agent` 72; `voice` 51; `copy-lint` 20. None failed.
-- **Build and weights at 86f6da944: all 199 pages within their limits, none raised.** The nearest are `/inbox` (192.9 of 193 kB) and `/knowledge/files/[knowledgeFileId]` (188.9 of 189). Next's build shares its own parts out in two ways, and in the other one every page weighs 0.5 kB more, so a later merge can push these two over without touching them.
-- **Journeys at 86f6da944's build, each project after a new seed** (`early-press`, the areas, `stock-counts`; `--ignore-snapshots --retries=0`): light 79 passed, dark 79 passed, phone 78 passed and 1 failed, *a limit of an assistant*, which took the table's hidden row; with the journey mended the areas' file passes on the phone (34, the sign-ins with it). The first run of all, at 12c5bbfa2, had 74 passed and 5 failed (below).
-
-- **The mends taken out of the served page, one build, light:** without N1 to N4 five journeys fail (the word typed on, the other form's box, the date without dashes, the page that stays, Enter on *Do not send*); without the rest five more (Escape on that button, the order's lines that come later, and the three of N5, which then see two records or two posts). The file was put back each time.
-
-**The five that failed in the first run**
-
-| Journey | Cause | What was done |
+| Check | On | Result |
 |---|---|---|
-| A purchase order is changed once | A fault of the script: the order's lines are fetched after the form, and what was typed in them was put back to the old value. Nothing was sent, and the page said so | The script waits for such a part, and finds the new box when React draws it anew (8058caa09, ce1f3e0ad); a unit test for each. Failed again at f73d91869, before the second mend; passed |
-| A question with no signal | The journey stood on Knowledge, whose question is fetched before it is asked since the join, so it opened | It stands on the price lists now; passed at f73d91869 |
-| The sentence stands clear, Customers | A fault of N3's first mend: after Enter in a box the sentence was not brought into view | Only a box somebody went to after the press, or typed in since, keeps the page still; passed |
-| The focus goes back, Lenders | The button is called *Add a lender* since the join | The journey's name for it; passed |
-| Two questions, one at a time | The vault's list has no *Archive* since the join | It stands on the playbook now; passed |
+| `pnpm build`, `js-budget` | 86f6da944, the last change of the app's code | built; 199 of 199 within |
+| `pnpm typecheck`, `format:check`, `copy-lint` | 08b0ea6cd | clean |
+| `pnpm lint`, whole | 13738680d | clean |
+| `pnpm test`, all packages | 08b0ea6cd | `web` 5,210 passed, 1 skipped; `domain` 4,863; `ui` 357; `contracts` 403; `db` 259; `tokens` 218; `tally-connector` 151, 1 skipped; `voice-agent` 72; `voice` 51; `copy-lint` 20; none failed |
+| `early-press`, the areas, `stock-counts`; no pictures, no retries, a new seed before each | 86f6da944's build | light 79 passed; dark 79; phone 78 and 1 failed, *a limit of an assistant*, which took the table's hidden row; mended, and the areas' file passes there |
+| 35 files of the pages whose dialogs and Save buttons changed, light | the same | 264 passed, 8 skipped (the files' own), 1 failed: see below |
+| The same on the phone | | PHONE_RESULT |
+| `check-doc-links.py` | | two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them |
+| `pnpm exec turbo run test:security --concurrency=1 --filter=web` | | **not run: it wants a second database** |
 
-**In the second run** four others failed or did not run: three because the journey could not read the script from the page once it held a `<` (mended in ce1f3e0ad), and the profile's three because the file had changed that person's password before: run the seed first. All pass now.
+**One journey fails that is `join/two`'s own:** `handover.spec.ts:144` looks for "Open the customer to deal with it, then mark it as done here."; the inbox says "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done." The sentence and the part that draws it are as at 187def5d7. I left the journey.
 
-**Not run on the joined tree:** the journeys of the pages whose dialogs and Save buttons changed, web's suites. `check-doc-links.py` names two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them.
+**The five that failed in the first run on the joined tree** (12c5bbfa2, light, 74 passed)
 
-**Next,** from the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
-1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` (the journeys need it).
-2. `pnpm lint`.
-3. `pnpm --filter web e2e:seed`, then in `apps/web` `pnpm exec playwright test --project=desktop-light --ignore-snapshots --retries=0 e2e/early-press.spec e2e/early-press-areas.spec e2e/stock-counts.spec`, then the same in `desktop-dark` and `phone`, the seed before each. Write the names with `e2e/` and `.spec`: `early-press` alone also fits the folder's name, and the whole suite runs.
-4. On a second database, `pnpm exec turbo run test:security --concurrency=1 --filter=web`.
+| Journey | Cause | Mended by |
+|---|---|---|
+| A purchase order is changed once | The script's fault with a part that comes later, above | 8058caa09 and ce1f3e0ad |
+| A question with no signal | The vault fetches its question before it is asked since the join, so it opened | The journey stands on the price lists |
+| The sentence stands clear, Customers | N3's first mend also kept the page still after Enter in a box | 8058caa09 |
+| The focus goes back, Lenders | The button is called *Add a lender* since the join | The journey's name for it |
+| Two questions, one at a time | The vault's list has no *Archive* since the join | The journey stands on the playbook |
+
+**Pictures that change:** none that I know of; no baseline was compared or made. The page at rest is the same, and the hidden buttons that went were in no picture.
+
+**Not run:** Lighthouse, a real phone, Safari and Firefox, the whole journeys in all projects.
+
+**For the lead**
+- **Web's suites** want a second database, then the command in the table.
+- **Early presses that still say nothing** are of buttons outside a form (the first check's note), and of a button the server draws switched off, as *Ask* is while its box is empty: what was typed counts, and the button comes on when the page is here.
+- **`onDemand()`** (`components/companies/on-demand.tsx`) does what `asked()` does, without the word that the question is opening and without one at a time. The rule holds; the two could be one.
+- **N6** is not built, as it was not in your word. No file on the joined tree has more forms than buttons, but for those that share one footer, and none has the public button under another name.
+- **A second local run** of `early-press.spec.ts` needs `e2e:seed` first. Name the files with `e2e/` and `.spec`: `early-press` alone also fits this folder's name, and the whole suite runs.
 
 ## Review
 
