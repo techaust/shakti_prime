@@ -755,9 +755,9 @@ The other company's rows were refused or absent every time, and the counts equal
 
 ### Check of the screens' fixes, seat 10 (25-12-2026)
 
-**DRAFT, the check is still running.** Judged: the code of `5b0880c03`, its production build on 3031, signed in as the journeys' invented people, on rows of my own. Answers were lost by a script that lets the server finish, or stops the press before it, and then cuts the line. "Ran" means seen in the browser and held against the row in the database; "read" means the code alone. Paths are under `apps/web/src/components/` unless they start elsewhere.
+Judged: the code of `5b0880c03`, its production build on 3031, signed in as the journeys' invented people, on rows of my own. Answers were lost by a script that lets the server finish, or stops the press before it, and then cuts the line. "Ran" means seen in the browser and held against the row in the database; "read" means the code alone. Paths are under `apps/web/src/components/` unless they start elsewhere.
 
-**Verdict so far: not ready.** S1 to S9 are mended by the ways they were found, but for two holes in the new way of looking for a lost answer: N1 and N2.
+**Verdict: not ready.** Seven of S1 to S9 are mended (S4 and S7 are one); S1 is partly mended and S2 mostly. What is left is in the new way of looking for a lost answer: N1 and N2 block the merge, and N3 and N4 belong in the same round, being in the same few files. No payment was planned, waived or paid out twice, and no customer was told twice, in any act I ran.
 
 #### New findings
 | # | Weight | Where | What goes wrong, how it was seen | Smallest mend |
@@ -766,11 +766,14 @@ The other company's rows were refused or absent every time, and the counts equal
 | N2 | high, ran | `screens/record-watch.tsx:92-105`, `screens/use-press.ts:32-48`; met in `finance/order-payments-panel.tsx:42` and `orders/order-screen.tsx:104` | **"Proforma issued" with nothing issued.** The page's *Look again* settles the doubt, but the button's own `usePress()` is never told and keeps the old key. Its next press sends nothing: it looks up the old press and takes that answer for its own. Issue proforma, answer and looks lost, Look again (found), cancel that proforma, Issue proforma: the page says "Proforma issued"; stored is the cancelled one alone. The next press issues it. By the same cause: (a) a held order whose confirmation was lost and found: after its release *Confirm the order* does nothing and says nothing, the second press confirms; (b) after "That was not saved", the next press of Confirm, Release, Cancel, Withdraw and Quote again sends nothing and says "The answer did not arrive" once more; (c) the red "we don't know yet if this was saved" stays beside the proforma that was found | `RecordWatch` hands the outcome back to the press it came from, which forgets its key (`doubted`, the kept key, the failure) |
 | N3 | medium, ran | `screens/press-outcome.ts:24`, `screens/use-press.ts:33-41` | **"We looked, and nothing was saved" can be untrue.** The first look comes at once; a press still on its way lands after it. Sent by hand after the look: the order of 2 was stored. The person had changed 2 to 9 and pressed: "Order … made" opens the order of 2, with no word that the 9 is not in it | Look a second time a moment later before saying "none"; when an earlier press is opened in place of this one, say so |
 | N4 | medium, ran | `packages/domain/src/queries/press-outcome.ts:50`, `packages/domain/src/command/run-command.ts:403` | **An answer of a company the person has lost is told.** Only a company at the top of the answer is checked. Asked with company 2 taken away, `sales.order.cancel` is refused, but `sales.order.confirm` gives the whole order with its amounts, since its company stands inside `order`. 25 of 461 commands answer that way. It is the person's own press, for the 7 days a key is kept | Check the company of the nested record too, or keep the company with the key |
+| N10 | medium, ran | `apps/web/src/app/(bos)/quotes/new/page.tsx:104-111` | A suggestion approved in the builder, its answer and the looks lost, and the page loaded again: "We couldn't find this screen. The link may be old or typed wrongly", though the quote `SS/Q/2026-27/0001` was made. A suggestion already decided counts as a page that is not there, so the kept key is never asked about | A page that says the suggestion is decided, with the way to the lead |
 | N5 | medium, ran | `sales-builder/sales-builder.tsx:311` | With the browser's font at 32 px on a 1280 px screen the items' column is about one letter wide, and the quantity, rate and amount lie over the total's box. The page's own zoom was not tried | The two columns only where the first has room |
 | N6 | low, ran | `orders/order-builder.tsx:50` and the other `place` names | The key outlives signing out. The next person in the tab opens that dealer's form and reads "The order was not made", of an order that is not theirs and was made | The person's id in the name, or cleared at sign-out |
 | N7 | low, ran | `quotes/quote-screen.tsx:483` | After a Quote again found by *Look again*, opening the old quote once more in that tab throws the person to the new one with "New quote … made" | With N2 |
 | N8 | low, ran | `sales-builder/sales-builder.tsx:223` | Leaving while nobody knows says "not saved yet. If you leave now, it is lost", over an order that is stored | Words of its own for that state |
 | N9 | low, ran | `packages/ui/src/number-stepper.tsx:100` | At 320 px, beside an amount of ₹1,50,00,000.00, a typed 1,250 shows as "1,2" | Let the amount go below before the box is narrower than its number |
+| N11 | low, ran | the header of `quotes/quote-screen.tsx` and `orders/order-screen.tsx` | At 320 px with the font at 32 px a quote and an order are 34 px wider than the screen | Let the name and the dates wrap |
+| N12 | low, read | `packages/domain/src/queries/sales/order-views.ts` (`readOrderWait`), `apps/web/src/screens/order-record.ts` (`orderBand`) | An order whose customer the reader no longer reaches gets no wait, which the band turns into "Nothing stops this order" | No wait known is said as not known |
 
 #### S1 to S9 and the low ones
 | # | Verdict | Ran and saw |
@@ -805,8 +808,8 @@ The other company's rows were refused or absent every time, and the counts equal
 | Record a loan | right | right | right | no, also while the server was at it |
 | Loan: sanction, pay out, turn down, stop waiting | right | right | right | no |
 | Start project | "The answer did not arrive. Check your connection and try again" over a project that is stored; pressed again it opens that one | started once | the old hook has no look | no |
-| Make a dispatch | stored; the page still says "No dispatch is made for this order yet" until loaded again (`vs-stock`'s part, the old hook) | not run yet | not run yet | not seen |
-| Approve a suggestion in the builder | running | running | running | running |
+| Make a dispatch | stored; the page still says "No dispatch is made for this order yet" until loaded again (`vs-stock`'s part, the old hook) | not run | not run | not seen |
+| Approve a suggestion in the builder | right | right | not run: a reload finds no page (N10) | no |
 | A stock hold, the later steps of a dispatch | not run | not run | not run | not run |
 
 A question closed by a lost answer loses the reason typed in it; the lines of a form are kept, but not through a reload.
@@ -814,14 +817,52 @@ A question closed by a lost answer loses the reason typed in it; the lines of a 
 #### The idempotency store
 - **Ran:** another person's key answers "none"; without the right it is refused; a swept key answers "none" (after 7 days). Six repeats at once beside 60 looks: all ended, one answer, never "none" once it was saved. The lock adds about 0.1 ms.
 - **Read:** the lock is of the transaction, so nothing stays on a pooled connection. A look only tries for it and never waits, so I found no way to a deadlock.
-- **Not sound:** N3 and N4.
+- **Not sound:** N3 and N4. A swept key and one never used answer alike, so a tab left open for 7 days reads "not made". With another company chosen in the top bar the look is refused, and the page stays at "don't know yet".
 
 #### Several roles, "All companies"
 Ran: 110 pairs of eleven roles in companies 1 and 2, the five lists and nine reads of ten orders, All companies against each company alone, 15,648 comparisons: no row, amount or field too many.
 
-#### Still to come
-Unit tests, the keyboard, a suggestion approved in the builder, my scores. axe found nothing of this slice on nine pages at 1280, 400 and 320 px, light and dark.
+#### Scores
+Mine are for what I ran. They are not blind: the run file I had to read holds both the other sets.
+
+| Screen | First review | Builder now | Mine | What keeps it there |
+|---|---|---|---|---|
+| Quotes | 9 | 9 | 9 | |
+| Who a quote is for | 8 | 9 | 9 | |
+| The quote builder | 5 | 9 | 7 | N3, N5, N10 |
+| The dealer's order form | 6 | 9 | 6 | N1, N3, N5 |
+| A quote | 6 | 9 | 8 | N2 b, N7 |
+| Orders | 8 | 9 | 9 | |
+| Who an order is for | 9 | 9 | 9 | |
+| An order | 6 | 9 | 6 | N2 |
+| The questions | 8 | 8 | 8 | the typed reason goes with a lost answer |
+
+| Point | Builder | Mine | Why |
+|---|---|---|---|
+| 1 Tokens and shared parts | 9 | 9 | |
+| 2 The one layout | 10 | 9 | N5 |
+| 3 Actions | 9 | 7 | a button that does nothing, or says it did (N2) |
+| 4 Menu and way back | 10 | 9 | N10 |
+| 5 Words and states | 9 | 7 | N2, N3, N8 |
+| 6 WCAG | 9 | 8 | axe is clean; large text is not (N5, N11) |
+| 7 Weight | 8 | 8 | 2.9 kB left on an order's page; Lighthouse not run |
+| 8 Journeys | 9 | 7 | none presses again after *Look again* on a record, nor closes a tab; 26 pictures have no baseline |
+| 9 The drawing | 9 | not scored | I did not lay the screens beside the drawing |
+| 10 The critique | the screens' table | the screens' table | |
+
+The first review scored the screens; I found no scores of its own by the ten points.
+
+#### Checked and found sound
+- axe on nine pages at 1280, 400 and 320 px, light and dark: nothing of this slice.
+- An item found, chosen and counted by keyboard alone, with the focus shown; the order was not sent by keyboard.
+- No signal: the total says that it is the one before the last change, the press is refused in words, and once the line is back one order is made.
+- Tests: the web tests of the area 192, the number box 62, the press outcome, the idempotency store and the several-company reads 24, all passed. `record-watch.test.tsx` has no case of the press after a settled doubt, which is why N2 passes.
 
 **The journeys, ran** (`desktop-light`, on this used database: quotes, orders, orders-without-prices, sales-start, loans, finance, and by their names whatsapp-quotes and purchase-orders): 28 passed, 11 failed, 6 did not run. Each first attempt of the 11 failed only on a picture that differs from its committed baseline; the retries of `finance.spec.ts:34` and `loans.spec.ts:27` timed out on records the first attempt had used. 26 pictures have no baseline yet. The baselines are the prep lane's to make.
 
 **Page weights, ran:** every page is within its budget (139 pages), and `js-budget.json` is unchanged: `/orders/new` and `/quotes/new` 183.1 of 190 and 191 kB, a quote 196.5 of 208, an order 209.1 of 212.
+
+#### Not checked
+A stock hold and the later steps of a dispatch with a lost answer; *Start project* and *Make a dispatch* beyond the table; the refusal because somebody else was first at every act (seen for cancel, withdraw, a proforma, a loan and quote again); WhatsApp delivery itself, only the queue; the form inside Converting; a screen reader; Lighthouse; the drawing; the journeys in the other projects; the whole security suite, lint, typecheck and copy lint. The data's fixes are the other seat's.
+
+The database on 54331 is used up by this check and wants to be made fresh before the baselines.
