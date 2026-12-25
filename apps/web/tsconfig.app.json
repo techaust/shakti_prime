@@ -1,0 +1,6 @@
+{
+  // The first of the two passes of `pnpm typecheck` (docs/09-testing.md §7): everything
+  // `tsconfig.json` holds but the tests beside the code. A new folder is in it by itself.
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", ".next", "src/**/*.test.ts", "src/**/*.test.tsx"]
+}

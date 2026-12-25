@@ -1,0 +1,15 @@
+{
+  // The second pass (`tsconfig.app.json`): the tests beside the code and those on a real Postgres,
+  // with the declarations no import brings. `src/typecheck-passes.test.ts` holds the two to
+  // `tsconfig.json`: every file of it in one of them, on the same options.
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.d.ts",
+    "src/i18n/types.ts",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "tests/**/*.ts",
+    "tests/**/*.tsx"
+  ]
+}
