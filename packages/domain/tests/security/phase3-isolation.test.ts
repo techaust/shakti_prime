@@ -581,9 +581,20 @@ beforeAll(async () => {
     ...principalFor('system:workers', [E]),
     id: SYSTEM_WORKERS_PRINCIPAL_ID,
   };
+  // As the daily scan leaves a hold it reminds of. The purchase order's goods came long ago, so its
+  // mailer's event tells nobody any more: a purchase order just sent stands in for that moment.
+  const mailed = newId();
+  await asMigrator(async (m) => {
+    await m`update reservations set reminded_at = now()
+             where sales_order_id = ${ids.heldOrder} and state = 'active'`;
+    await m`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+               place_of_supply_state_code, drafted_by, approved_by, approved_at, sent_at, sent_via, created_by)
+             select ${mailed}, entity_id, ${`G3-${mailed.slice(-12)}`}, vendor_id, deliver_to_warehouse_id, 'sent',
+                    place_of_supply_state_code, drafted_by, approved_by, approved_at, sent_at, sent_via, created_by
+               from purchase_orders where id = ${ids.po}`;
+  });
   for (const input of [
-    { event: 'procurement.po.sent', purchaseOrderId: ids.po, sentBy: keeper.id },
-    { event: 'procurement.po.drafted', purchaseOrderId: ids.po, fromReorder: true },
+    { event: 'procurement.po.sent', purchaseOrderId: mailed, sentBy: keeper.id },
     { event: 'inventory.reservation.expiring', orderId: ids.heldOrder, ownerId: owner.id },
     { event: 'inventory.dispatch.departed', dispatchId: ids.delivery },
   ]) {
@@ -961,7 +972,6 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
 /** The notices Phase 3's events raise. */
 const PHASE3_NOTICES = new Set([
   'po_mail_not_sent',
-  'reorder_drafted',
   'reservation_expiring',
   'eway_bill_lapsing',
   'eway_bill_lapsed',
@@ -1011,7 +1021,7 @@ describe('Phase 3 events, audit values and notices carry no cost or rate (G3)', 
     );
     // The notify step ran for the flows' events, so the scan reads Phase 3 notices, not none.
     const phase3 = rows.filter((r) => PHASE3_NOTICES.has(r.type)).map((r) => r.type);
-    expect(phase3).toContain('po_mail_not_sent');
+    expect(phase3).toEqual(expect.arrayContaining(['po_mail_not_sent', 'reservation_expiring']));
     const leaks = rows.flatMap((r) =>
       forbiddenFields(r.payload, { texts: every() }).map((path) => `${r.type} ${path}`),
     );

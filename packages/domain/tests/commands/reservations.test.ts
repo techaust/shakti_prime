@@ -893,7 +893,12 @@ describe('the platform’s jobs', () => {
     const owner = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
     const keeper = await createTestUser([{ entityId: E, roleKey: 'inventory_manager' }]);
     const elsewhere = await createTestUser([{ entityId: 3, roleKey: 'inventory_manager' }]);
-    const { orderId } = await heldOrder();
+    const { orderId, reservationId } = await heldOrder();
+    // As the daily scan leaves it: the hold is marked reminded, for the owner of the order.
+    await asMigrator(async (m) => {
+      await m`update reservations set reminded_at = now() where id = ${reservationId}`;
+      await m`update sales_orders set created_by = ${owner.id} where id = ${orderId}`;
+    });
     const input = {
       event: 'inventory.reservation.expiring',
       entityId: E,

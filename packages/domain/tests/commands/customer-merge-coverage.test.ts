@@ -120,6 +120,7 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'job_cost_entries.ref_id': null,
   'mobile_devices.device_id': null,
   'mobile_devices.refresh_family_id': null,
+  'notifications.part_of': null,
   'notifications.subject_id': null,
   'outbox_events.aggregate_id': stays('an event already sent'),
   'payment_reminders.message_id': null,

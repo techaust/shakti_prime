@@ -1444,6 +1444,9 @@ describe('the e-way bill watch (INV-05)', () => {
     expect(await alerts()).toHaveLength(2);
     // The notice: the dispatch's maker and the company's Inventory Managers, not another company's.
     const maker = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+    await asMigrator(
+      (m) => m`update dispatches set created_by = ${maker.id} where id = ${dispatchId}`,
+    );
     const keeper = await createTestUser([{ entityId: E, roleKey: 'inventory_manager' }]);
     const elsewhere = await createTestUser([{ entityId: 3, roleKey: 'inventory_manager' }]);
     const last = (await alerts()).at(-1);
