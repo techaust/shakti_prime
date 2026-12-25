@@ -840,11 +840,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Whom a staff list has back, for People and the question about who left.
       'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
+      // Whether a number is on the do-not-disturb list by any record that holds it, for the lists.
+      'app.phone_on_dnd(uuid)',
       // fu-phone-empty: which of a person's phones were emptied under a colleague's sign-in, for the
       // person's list of phones: ids alone, by the phones' own read rule.
       'app.phones_emptied_with_another(uuid)',
-      // Whether a number is on the do-not-disturb list by any record that holds it, for the lists.
-      'app.phone_on_dnd(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
