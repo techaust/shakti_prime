@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import type { DraftLine } from './draft-lines';
 
@@ -25,7 +26,7 @@ export function differences(made: readonly MadeLine[], chosen: readonly DraftLin
   const all = new Map<string, Difference>();
   const count = (id: string, name: string, qty: string, of: 'made' | 'asked') => {
     const line = all.get(id) ?? { name, made: undefined, asked: undefined };
-    all.set(id, { ...line, [of]: (line[of] ?? 0) + Number(qty.replaceAll(',', '')) });
+    all.set(id, { ...line, [of]: (line[of] ?? 0) + Number(withoutCommas(qty) ?? 0) });
   };
   for (const line of made)
     count(line.itemId ?? line.kitId ?? '', line.description, line.qty, 'made');
