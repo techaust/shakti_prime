@@ -310,7 +310,7 @@ test('a long question opens at its title, with the focus where it always is', as
     [320, '200%'],
     [1280, '200%'],
   ] as const) {
-    await page.setViewportSize({ width, height: 480 });
+    await page.setViewportSize({ width, height: 400 });
     await openParts(page);
     await page.addStyleTag({ content: `html { font-size: ${text} !important; }` });
     await light(page).getByRole('button', { name: 'Cancel the order' }).press('Enter');
@@ -416,7 +416,9 @@ test('the sign of an order stands at its words, on one line or two', async ({ pa
   const wide = atPageWidth(page);
   for (const room of ['none', '3.5rem']) {
     // A column with room for one word breaks its heading, as large text does.
-    await page.addStyleTag({ content: `#design-wide th > a { max-width: ${room}; }` });
+    await page.addStyleTag({
+      content: `[aria-labelledby="design-wide"] th > a { max-width: ${room}; }`,
+    });
     for (const name of ['Late calls', 'Caller']) {
       const link = wide.getByRole('columnheader', { name }).getByRole('link');
       await link.scrollIntoViewIfNeeded();

@@ -56,7 +56,7 @@ function SortHeading({
   const { by, now } = sort;
   const Sign = now === undefined ? SortableIcon : now.order === 'asc' ? RisingIcon : OpenDownIcon;
   const sign = (
-    <Sign aria-hidden className={join(ICON_SIZE.inline, 'absolute', !atEnd && 'ml-1')} />
+    <Sign aria-hidden className={join(ICON_SIZE.inline, 'absolute inline', !atEnd && 'ml-1')} />
   );
   return cloneElement(by, {
     className: join(
