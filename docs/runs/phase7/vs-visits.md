@@ -733,6 +733,29 @@ Done so far: N1, N2, N4, N5 and N6 with their tests; the two screens (looked at 
 
 Every suite, each on an empty database of its own, the build, the page weights and the journeys run now on GitHub for `9b4c03fcf`. This lane goes on with what needs no database here; the lead writes what failed into this file. The seat session makes its own database fresh only for what is changed after that commit.
 
+### 25-12-2026, 13:40, the lead: what GitHub found so far (run 51750117291)
+
+- **Unit tests:**
+  - ` FAIL  src/menu.test.ts > where every screen belongs (menu.ts) > names each entry, area, group and line once`
+  - `##[error]AssertionError: expected [ 'companies', 'pricesAndTax', …(22) ] to deeply equal [ 'companies', 'pricesAndTax', …(22) ]`
+  - `AssertionError: expected [ 'companies', 'pricesAndTax', …(22) ] to deeply equal [ 'companies', 'pricesAndTax', …(22) ]`
+- **Lint, format and copy:**
+  - `##[error]  108:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  120:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  264:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  312:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  69:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  73:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  74:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  89:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  93:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `✖ 9 problems (9 errors, 0 warnings)`
+- **Production build:**
+  - `- /procurement/orders/[id]/edit loads 188.1 kB of JavaScript (gzip), over its budget of 188 kB`
+  - in packages/domain/tests/commands/field-jobs.test.ts packages/domain/tests/commands/leave-withdrawal.test.ts packages/domain/tests/commands/orchestrator.test.ts packages/domain/tests/commands/project-end-visits.test.ts packages/domain/tests/commands/promotion-path.test.ts packages/domain/tests/commands/schedule.test.ts packages/domain/tests/commands/subsidy.test.ts packages/domain/tests/commands/visit-cancelled.test.ts packages/domain/tests/commands/visits.test.ts 
+
+The page of an order (188.1 kB) is `join/two`’s own and is mended by seat 17; not yours. The suites and the journeys follow.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
