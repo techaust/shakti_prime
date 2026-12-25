@@ -1,6 +1,7 @@
 import type { HomeFirstStepDto, HomeFirstStepsDto, StaffRoleKey } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -65,9 +66,12 @@ const say = (
 /** The section as the page draws it, and the words alone. */
 async function show(of: FirstStepsViewer, primary = true) {
   const stream = await renderToReadableStream(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <FirstSteps viewer={of} primary={primary} />
-    </NextIntlClientProvider>,
+    createElement(NextIntlClientProvider, {
+      locale: 'en',
+      messages: en,
+      timeZone: 'Asia/Kolkata',
+      children: createElement(FirstSteps, { viewer: of, primary }),
+    }),
   );
   await stream.allReady;
   const html = await new Response(stream).text();

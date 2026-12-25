@@ -66,7 +66,7 @@ interface StepPage {
   screens: readonly string[];
 }
 
-const page = (href: string, ...screens: string[]): StepPage => ({ href: href as Route, screens });
+const page = (href: string, ...screens: string[]): StepPage => ({ href: href, screens });
 /** Whoever reads no price keeps the items on pages of their own, where these addresses lead them. */
 const items = (path: string) => page(`/price-master${path}`, 'price-master', 'catalogue');
 

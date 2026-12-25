@@ -104,7 +104,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/home-day.ts': [
         'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
-        'homeFirstSteps homeFirstStepsQuery',
         'homeOrdersMonth homeOrdersByDay',
         'homePastDues homePastDue',
         'homePeopleToday homePeople',
@@ -218,6 +217,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listKits listKits',
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
+      'apps/web/src/actions/home-day.ts': ['homeFirstSteps.coversGroup requestCoversAllCompanies'],
       'apps/web/src/actions/crm-settings.ts': [
         'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
         'listDispositions listDispositions, requestCoversAllCompanies',

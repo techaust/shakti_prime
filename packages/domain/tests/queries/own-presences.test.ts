@@ -62,14 +62,29 @@ const own = (principal: Principal, entityIds?: number[]) =>
 describe('loadOwnPresences', () => {
   it("answers each company of the request once, with the person's own presence there", async () => {
     expect(await own(person)).toEqual([
-      { entityId: 2, presence: 'away' },
-      { entityId: 3, presence: 'present' },
-      { entityId: 4, presence: 'present' },
+      { entityId: 2, presence: 'away', notSet: true },
+      { entityId: 3, presence: 'present', notSet: true },
+      { entityId: 4, presence: 'present', notSet: true },
     ]);
   });
 
+  it('says where a converter is not set to take qualified leads, and nothing of it to a lead', async () => {
+    await asMigrator(
+      (m) => m`
+        update caller_profiles set is_converter = true
+        where user_id = ${person.id} and entity_id = 4`,
+    );
+    const notSet = async (of: Principal) => (await own(of)).map((o) => [o.entityId, o.notSet]);
+    expect(await notSet(person)).toEqual([
+      [2, true],
+      [3, true],
+      [4, false],
+    ]);
+    expect(await notSet(teamLead)).toEqual([[3, false]]);
+  });
+
   it('is away in a company where the person never said', async () => {
-    expect(await own(colleague)).toEqual([{ entityId: 3, presence: 'away' }]);
+    expect(await own(colleague)).toEqual([{ entityId: 3, presence: 'away', notSet: true }]);
   });
 
   it("never answers with somebody else's presence, though a team lead may read it", async () => {
@@ -79,11 +94,11 @@ describe('loadOwnPresences', () => {
         select count(*)::int as n from caller_profiles where user_id = ${person.id} and entity_id = 3`,
     );
     expect(seen?.n).toBe(1);
-    expect(await own(teamLead)).toEqual([{ entityId: 3, presence: 'away' }]);
+    expect(await own(teamLead)).toEqual([{ entityId: 3, presence: 'away', notSet: false }]);
   });
 
   it('says nothing of a company outside the request, and refuses one the person has no role in', async () => {
-    expect(await own(person, [2])).toEqual([{ entityId: 2, presence: 'away' }]);
+    expect(await own(person, [2])).toEqual([{ entityId: 2, presence: 'away', notSet: true }]);
     expect(await own(person, [])).toEqual([]);
     await expect(own(colleague, [3, 4])).rejects.toMatchObject({ code: 'forbidden' });
   });
@@ -93,6 +108,6 @@ describe('loadOwnPresences', () => {
       loadOwnPresences({ ...context, entityIds: [3] }),
     );
     // The row is there and says present; without the company in the request it stays unread.
-    expect(rows).toEqual([{ entityId: 3, presence: 'away' }]);
+    expect(rows).toEqual([{ entityId: 3, presence: 'away', notSet: false }]);
   });
 });
