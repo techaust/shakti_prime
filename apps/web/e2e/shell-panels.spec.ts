@@ -9,6 +9,13 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
+import { addItem, expectTotal, quantityOf } from './support/sales';
+import {
+  QUOTE_JOURNEY_COMPANY,
+  SNAPSHOT_COMPANY,
+  SNAPSHOT_QUOTE_LEAD,
+  seededUsers,
+} from './support/users';
 
 // What the people's review of what opens over the page asked for (docs/runs/phase7/vs-shell-panels.md,
 // P1, P7, P8 and P10 to P15): Back closes a panel and leaves the page, a failed save is said beside
@@ -149,6 +156,116 @@ test.describe('signed out in another window (P10)', () => {
     await box.getByRole('combobox').fill('hemraj');
     await expect(page).toHaveURL(/\/sign-in\?/, { timeout: 30_000 });
   });
+});
+
+test.describe('the form of a quote and of an order', () => {
+  test.use(signedInAs('executive'));
+
+  /** Whether the first line of the words is on the screen with nothing over it. */
+  const uncovered = (words: Locator) =>
+    words.evaluate((el) => {
+      const [line] = el.getClientRects();
+      if (line === undefined) return false;
+      const over = document.elementFromPoint(line.left + 4, line.top + 4);
+      return over !== null && (el === over || el.contains(over));
+    });
+
+  const FORMS = {
+    quote: {
+      address: () =>
+        `/quotes/new?company=${String(SNAPSHOT_COMPANY.entityId)}&lead=${seededUsers().quotes.snapshotLeadId}`,
+      of: () => SNAPSHOT_QUOTE_LEAD.name,
+      make: 'Make the quote',
+      refused: 'The quote was not made',
+    },
+    order: {
+      address: () =>
+        `/orders/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&dealer=${seededUsers().orders.heldDealers[projectName()].accountId}`,
+      of: () => seededUsers().orders.heldDealers[projectName()].name,
+      make: 'Make the order',
+      refused: 'The order was not made',
+    },
+  } as const;
+
+  for (const [kind, form] of Object.entries(FORMS)) {
+    test(`show from the foot of the page what a press could not do: the ${kind}`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      await page.goto(form.address());
+      await expect(
+        page.getByRole('heading', { name: `New ${kind} for ${form.of()}`, level: 1 }),
+      ).toBeVisible();
+      await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '2' });
+      await addItem(page, { find: 'cbl', name: 'Solar cable 4 sq mm', quantity: '20' });
+      const alert = page.getByRole('main').getByRole('alert');
+      const make = page.getByRole('button', { name: form.make });
+
+      /** Presses the button from the end of the page, twice: the person scrolls back down between. */
+      async function pressFromTheFoot(says: string) {
+        for (const press of ['first', 'second']) {
+          await expect(make).toBeEnabled();
+          await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          });
+          await make.click();
+          const words = alert.getByText(says, { exact: true });
+          await expect.poll(() => uncovered(words), `${says}, the ${press} press`).toBe(true);
+          await expect(make).toBeInViewport({ ratio: 1 });
+        }
+      }
+
+      /** The server is asked for somebody it does not know, and refuses. */
+      const forNobody = (route: Route) => {
+        const sent = route.request().postData() ?? '';
+        if (route.request().method() !== 'POST' || !sent.includes('"seen"'))
+          return route.fallback();
+        const known = new URL(page.url()).searchParams.get(kind === 'quote' ? 'lead' : 'dealer');
+        const nobody = `${known?.slice(0, -4) ?? ''}0000`;
+        return route.fallback({ postData: sent.replaceAll(known ?? '', nobody) });
+      };
+
+      const sizes = isPhone()
+        ? [
+            { width: 390, height: 800 },
+            { width: 320, height: 640 },
+          ]
+        : [{ width: 1280, height: 480 }];
+      for (const text of isPhone() ? ['its size', 'twice its size'] : ['its size']) {
+        if (text === 'twice its size') await doubleTheText(page);
+        for (const size of sizes) {
+          await test.step(`${String(size.width)} px, text at ${text}`, async () => {
+            await page.setViewportSize(size);
+            await quantityOf(page, 'Solar module 540 Wp').fill('2');
+            await expectTotal(page, '₹28,898.00');
+            await page.route(`**/${kind}s/new*`, forNobody);
+            await pressFromTheFoot(form.refused);
+            await page.unroute(`**/${kind}s/new*`, forNobody);
+
+            // The form's own: no total of these lines has come.
+            await page.route(`**/${kind}s/new*`, lose);
+            await quantityOf(page, 'Solar module 540 Wp').fill('3');
+            await expect(
+              page.getByRole('complementary').getByRole('alert').filter({ visible: true }),
+            ).toBeVisible();
+            await pressFromTheFoot('Read the total first');
+            await page.unroute(`**/${kind}s/new*`, lose);
+
+            // And a line that says no number: the keyboard goes to it, clear of the bars.
+            await quantityOf(page, 'Solar module 540 Wp').fill('');
+            await page.evaluate(() => {
+              window.scrollTo(0, document.documentElement.scrollHeight);
+            });
+            await make.click();
+            await expect(quantityOf(page, 'Solar module 540 Wp')).toBeFocused();
+            await expect.poll(() => uncovered(quantityOf(page, 'Solar module 540 Wp'))).toBe(true);
+            expect(await tooWide(page)).toBeLessThanOrEqual(0);
+          });
+        }
+      }
+      await expectNoAxeViolations(page);
+    });
+  }
 });
 
 test.describe('the notification settings', () => {

@@ -218,9 +218,15 @@ export function SalesBuilder<P extends Preview>({
   const [goTo, setGoTo] = useState<{ key: number | undefined } | undefined>();
   // The last search found more than it shows.
   const [more, setMore] = useState(false);
-  // What the last press was of, and how many came in a row before there was a total to read.
+  // What the last press that was sent was of.
   const [pressed, setPressed] = useState<{ of: string } & ShownTotal>();
-  const [early, setEarly] = useState(0);
+  // The last press of lines that had no total to read yet: of which lines, until one is sent, and
+  // after which refusal, which it takes the place of. `times` tells one such press from the next.
+  const [early, setEarly] = useState<{
+    of: string | undefined;
+    after: number | undefined;
+    times: number;
+  }>({ of: undefined, after: undefined, times: 0 });
   const total = useRunningTotal(lines, alsoOf, preview);
   const stock = useStock(entityId, total.answer);
   // What else the form began with: a scheme alone is a change that would be lost too.
@@ -290,8 +296,11 @@ export function SalesBuilder<P extends Preview>({
       return;
     }
     if (make.pending || total.working) return;
-    setEarly((before) => (current === undefined ? before + 1 : 0));
-    if (current === undefined) return;
+    if (current === undefined) {
+      setEarly({ of, after: failure?.attempt, times: early.times + 1 });
+      return;
+    }
+    setEarly({ ...early, of: undefined });
     setPressed({ of, ...seen });
     make.run(lines.map(inputOf), seen, lines);
   }
@@ -470,20 +479,20 @@ export function SalesBuilder<P extends Preview>({
   );
 
   const failed =
-    changed !== undefined ? (
-      <ChangedFacts {...changed} />
-    ) : otherFailure !== undefined ? (
-      <InSight press={otherFailure.attempt}>
-        <MakeFailed kind={kind} failure={otherFailure} />
-      </InSight>
-    ) : early > 0 && current === undefined ? (
-      <InSight press={early}>
+    early.of === of && current === undefined ? (
+      <InSight key="early" press={early.times}>
         {total.failure !== undefined && !mayBeSaved(total.failure) ? (
           // These lines will never have a total: the document is refused for the same reason.
           <MakeFailed kind={kind} failure={{ ...total.failure, attempt: 1 }} />
         ) : (
           <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
         )}
+      </InSight>
+    ) : changed !== undefined ? (
+      <ChangedFacts {...changed} />
+    ) : otherFailure !== undefined && otherFailure.attempt !== early.after ? (
+      <InSight key="refused" press={otherFailure.attempt}>
+        <MakeFailed kind={kind} failure={otherFailure} />
       </InSight>
     ) : null;
   if (page === undefined) {
