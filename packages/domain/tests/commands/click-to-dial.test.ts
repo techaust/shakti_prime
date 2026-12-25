@@ -101,7 +101,7 @@ function run(
   input: unknown,
   now?: Date,
 ): Promise<unknown> {
-  return asPrincipal(principal, async (context) =>
+  return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(
       command,
       { context, audit, outbox, ...(now === undefined ? {} : { now }) },

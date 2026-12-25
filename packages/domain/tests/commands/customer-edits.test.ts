@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, async (context) =>
+  return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   );
 }

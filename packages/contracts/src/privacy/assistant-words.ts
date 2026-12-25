@@ -46,7 +46,7 @@ export const ASSISTANT_WORDS: Readonly<Record<string, AssistantWordsEntry>> = {
   'projects.sla.alert': { words: [], codes: ['entityId', 'projectId', 'milestoneId'] },
   'sales.quote.create': {
     words: [],
-    codes: ['entityId', 'opportunityId', 'scheme', 'lines', 'sizingId'],
+    codes: ['entityId', 'opportunityId', 'scheme', 'lines', 'sizingId', 'seen'],
   },
   'triage.pipeline.choose': {
     words: ['note'],

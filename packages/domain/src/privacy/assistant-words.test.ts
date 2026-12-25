@@ -69,7 +69,7 @@ describe('ASSISTANT_WORDS', () => {
     expect(Object.keys(ASSISTANT_WORDS).sort()).toEqual(Object.keys(AGENT_ACTION_TYPES).sort());
   });
 
-  it('calls no text a code but the names this system gives and a quantity', () => {
+  it('calls no text a code but the names this system gives, a quantity and a sum', () => {
     const texts = Object.entries(AGENT_ACTION_TYPES).flatMap(([name, type]) =>
       branches(jsonOf(type.input)).flatMap((b) =>
         Object.entries(b.properties ?? {})
@@ -81,6 +81,7 @@ describe('ASSISTANT_WORDS', () => {
       'documents.request.create.stepKey',
       'messaging.template.request.templateName',
       'sales.quote.create.lines[].qty',
+      'sales.quote.create.seen.grandTotal',
       'triage.pipeline.choose.pipelineKey',
     ]);
   });

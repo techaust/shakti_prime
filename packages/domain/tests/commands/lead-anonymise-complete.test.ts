@@ -66,7 +66,7 @@ let lead: LeadDto;
 const dialled = { call: newId(), recording: newId() };
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, async (context) =>
+  return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   ) as Promise<T>;
 }

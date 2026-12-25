@@ -51,7 +51,7 @@ export function run<T = { id: string }>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(who, async (context) =>
+  return asPrincipal(who, async (context): Promise<unknown> =>
     runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   ) as Promise<T>;
 }
