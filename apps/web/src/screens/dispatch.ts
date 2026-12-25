@@ -128,6 +128,9 @@ export function dispatchActions(
   };
 }
 
+/** A quantity with the ledger's three decimals, as every stock command takes it. */
+export const stockQty = (value: number): string => value.toFixed(3);
+
 /** A stored quantity as people read it: `5.000` is `5`, `2.500` is `2.5`. */
 export function plainQty(qty: string): string {
   return qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty;

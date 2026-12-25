@@ -14,6 +14,8 @@ export type ScanResolution =
   | { verdict: 'unknown' }
   /** Refused: not the shape this screen's codes have (another barcode on the box). */
   | { verdict: 'wrong_pattern' }
+  /** Of another of the screen's lines, which has taken it: nothing is to be said here. */
+  | { verdict: 'elsewhere' }
   /** Not looked up: the answer did not come, as with no signal. The code is scanned again. */
   | { verdict: 'unchecked' };
 
@@ -78,6 +80,8 @@ export async function scanOnce(
       return { codes: [...codes], outcome: { kind: 'wrong_pattern', code } };
     case 'unchecked':
       return { codes: [...codes], outcome: { kind: 'unchecked', code } };
+    case 'elsewhere':
+      return { codes: [...codes], outcome: { kind: 'empty' } };
   }
 }
 

@@ -97,7 +97,7 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
   const photo = UPLOAD_LIMITS.arrival_photo;
   return (
     <DispatchTasks
-      dispatch={factsOf(dispatch)}
+      dispatch={await factsOf(dispatch)}
       packageIds={[]}
       photoLimit={{ contentTypes: photo?.contentTypes ?? [], maxBytes: photo?.maxBytes ?? 0 }}
       start={undefined}

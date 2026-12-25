@@ -125,6 +125,10 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
   if (ewayHold === null && !paymentHolds && !loanCounts && !accounts && !dcr?.required) return null;
   // The order opens for a person of the Orders screen who may read this order (S4).
   const opensOrder = result.data.orderReadable && can('crm.account.read', 'own');
+  // Only what is picked is checked, so before that there is nothing to call in order (W21).
+  const toCheck =
+    dispatch.state === 'draft' &&
+    dispatch.lines.some((line) => Number(line.qtyPicked) < Number(line.qty));
   const missing = (dcr?.problems ?? []).filter(
     (p): p is DcrProblemDto & { serialId: string; serialNo: string } =>
       p.reason === 'dcr_certificate_missing' && p.serialId !== null && p.serialNo !== null,
@@ -165,12 +169,12 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
         )}
         {dcr?.required !== true ? null : (
           <TodoItem
-            icon={dcr.problems.length === 0 ? <DoneIcon /> : wait}
+            icon={dcr.problems.length === 0 && !toCheck ? <DoneIcon /> : wait}
             title={t('panelsLabel')}
             detail={
-              dcr.problems.length === 0
-                ? t('panels.ok')
-                : t('panels.held', { count: dcr.problems.length })
+              dcr.problems.length > 0
+                ? t('panels.held', { count: dcr.problems.length })
+                : t(toCheck ? 'panels.asPicked' : 'panels.ok')
             }
           />
         )}

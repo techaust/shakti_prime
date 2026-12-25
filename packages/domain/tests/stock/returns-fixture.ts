@@ -164,6 +164,15 @@ export async function dispatchLinesOf(dispatchId: string): Promise<DispatchLineR
   );
 }
 
+/** What is not picked of a dispatch, as the question before Mark ready names it. */
+export async function notPicked(dispatchId: string): Promise<{ lineId: string; qty: string }[]> {
+  return asMigrator(
+    (m) => m<{ lineId: string; qty: string }[]>`
+      select id as "lineId", (qty - qty_picked)::text as qty
+        from dispatch_lines where dispatch_id = ${dispatchId} and qty_picked < qty`,
+  );
+}
+
 /** A draft dispatch of the order from the fixture hub. */
 export async function draftDispatch(w: ReturnsWorld, orderId: string): Promise<string> {
   const made = await run<{ dispatchId: string }>(w.manager, createDispatch, {

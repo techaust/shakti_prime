@@ -94,6 +94,8 @@ export const CLIENT_SCOPES = {
     // R2: the return and leftover stock screens, and leftover stock on the dispatch screens.
     'returns',
     'scan',
+    // Serial numbers scanned on the picking screen and not saved yet.
+    'unsaved',
     'warranty',
   ],
   // HR1 people and leave

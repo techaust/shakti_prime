@@ -184,9 +184,9 @@ describe('serial numbers scanned on a slow line', () => {
     };
     await add('SN-1');
     await add('SN-2');
-    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1' } });
+    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1', lineId: id(2) } });
     await settled();
-    await scan.answer(1, { ok: true, data: { verdict: 'known', value: 'SN-2' } });
+    await scan.answer(1, { ok: true, data: { verdict: 'known', value: 'SN-2', lineId: id(2) } });
     await settled();
     const list = document.querySelector(`ul[aria-label="${en.inventory.shelf.scanned}"]`);
     expect(list?.textContent).toContain('SN-1');
@@ -200,14 +200,143 @@ describe('serial numbers scanned on a slow line', () => {
       await click(button(en.inventory.shelf.add));
     };
     await add('SN-1');
-    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1' } });
+    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1', lineId: id(2) } });
     await settled();
     await add('SN-2');
     // Save what is there, while the second is on its way.
     await click(button('Save this one'));
     expect(pick.action).not.toHaveBeenCalled();
-    await scan.answer(1, { ok: true, data: { verdict: 'known', value: 'SN-2' } });
+    await scan.answer(1, { ok: true, data: { verdict: 'known', value: 'SN-2', lineId: id(2) } });
     await settled();
     expect(pick.action.mock.calls[0]?.[0]).toMatchObject({ serialNos: ['SN-1', 'SN-2'] });
+  });
+});
+
+describe('a code that no box takes', () => {
+  const cable = line({ id: id(2), qty: '30.000' });
+  const pump = line({ id: id(3), itemName: 'Pump 5 HP', tracked: true, unit: 'nos', qty: '1.000' });
+  const panel = line({ id: id(4), itemName: 'Panel', tracked: true, unit: 'nos', qty: '2.000' });
+  const known = (value: string, lineId: string) => ({
+    ok: true,
+    data: { verdict: 'known', value, lineId },
+  });
+
+  /** A handheld scanner: the keys in a burst into whatever holds the focus, then Enter. */
+  const scanner = (code: string) =>
+    acted(() => {
+      const at = document.activeElement ?? document.body;
+      for (const key of [...code, 'Enter']) {
+        at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        if (!(at instanceof HTMLInputElement) || key === 'Enter') continue;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+          at,
+          at.value + key,
+        );
+        at.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  const inHand = () => document.querySelector('section[tabindex="-1"]')?.getAttribute('aria-label');
+  const listed = () =>
+    document.querySelector(`ul[aria-label="${en.inventory.shelf.scanned}"]`)?.textContent ?? '';
+  const page = () => document.body.textContent;
+
+  it('chooses the line it belongs to from a counted one, and is kept there', async () => {
+    await show(cable, pump);
+    await typeIn(box(), '7.5');
+    await settled();
+    // Some time between the person's typing and the scanner's.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await scanner('SN-77');
+    expect(scan.action.mock.calls[0]?.[0]).toMatchObject({ lineId: cable.id, code: 'SN-77' });
+    await scan.answer(0, known('SN-77', pump.id));
+    await settled();
+    expect(inHand()).toBe('Pump 5 HP');
+    expect(listed()).toContain('SN-77');
+    expect(page()).toContain('SN-77 is one of Pump 5 HP, which is here now.');
+    await click(button(words.saveNext));
+    expect(pick.action.mock.calls[0]?.[0]).toMatchObject({
+      lineId: pump.id,
+      serialNos: ['SN-77'],
+    });
+  });
+
+  it('that is not known leaves the count as it was, and is said', async () => {
+    await show(cable, pump);
+    await typeIn(box(), '7.5');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await scanner('SN-78');
+    await scan.answer(0, { ok: true, data: { verdict: 'unknown' } });
+    await settled();
+    expect(inHand()).toBe('Submersible cable');
+    expect(box().value).toBe('7.5');
+    expect(page()).toContain('SN-78 is not known here');
+    expect(problem()).toBe('');
+  });
+
+  it('is taken with the card in hand, and by a line that is not the one in hand', async () => {
+    await show(panel, pump);
+    await acted(() => {
+      document.querySelector<HTMLElement>('section[tabindex="-1"]')?.focus();
+    });
+    await scanner('PNL-1');
+    await scan.answer(0, known('PNL-1', panel.id));
+    await settled();
+    expect(listed()).toContain('PNL-1');
+    // Typed into the serial box as well: another line's number is not lost, nor called wrong.
+    await typeIn(boxOf('pick-serial'), 'SN-1');
+    await click(button(en.inventory.shelf.add));
+    await scan.answer(1, known('SN-1', pump.id));
+    await settled();
+    expect(inHand()).toBe('Pump 5 HP');
+    expect(listed()).toContain('SN-1');
+    // What was scanned of the first is still there, and says so.
+    expect(page()).toContain('Take 2. 1 is scanned and not saved.');
+    const panels = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('scanned and not saved'),
+    );
+    if (panels === undefined) throw new Error('the panels are not among those to come');
+    await click(panels);
+    expect(listed()).toContain('PNL-1');
+  });
+
+  it('of a line that needs no more is said to be, and nothing is taken', async () => {
+    await show(cable, { ...pump, qtyPicked: '1.000' });
+    await scanner('SN-9');
+    await scan.answer(0, known('SN-9', pump.id));
+    await settled();
+    expect(inHand()).toBe('Submersible cable');
+    expect(page()).toContain('SN-9 is one of Pump 5 HP, which is picked already.');
+  });
+
+  it('stands in the way of nothing a person types slowly', async () => {
+    await show(cable, pump);
+    await acted(() => {
+      box().focus();
+    });
+    await scanner('12');
+    expect(scan.action).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaving the page', () => {
+  const back = () => document.querySelector<HTMLElement>('a[href="/inventory/dispatch/' + id(1) + '"]');
+
+  it('asks while something scanned is not saved, and goes at once when nothing is', async () => {
+    await show(line({ tracked: true, unit: 'nos', qty: '2.000' }));
+    // Nothing is scanned: the link is the browser's to follow.
+    const free = new MouseEvent('click', { bubbles: true, cancelable: true });
+    document.body.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await acted(() => back()?.dispatchEvent(free));
+    expect(document.body.textContent).not.toContain('Leave without saving');
+    await typeIn(boxOf('pick-serial'), 'SN-1');
+    await click(button(en.inventory.shelf.add));
+    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1', lineId: id(2) } });
+    await settled();
+    await acted(() =>
+      back()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
+    );
+    await settled();
+    expect(document.body.textContent).toContain('Leave without saving what you scanned?');
+    expect(document.body.textContent).toContain('1 serial number is scanned and not saved.');
   });
 });

@@ -418,33 +418,40 @@ export async function listOrderDispatches(
 }
 
 /**
- * `inventory.dispatch.scan`: what a code scanned on the picking screen is for one line of a
- * dispatch: Q1's serial label (`parseLabelPayload()`), or a serial number as the maker printed it.
- * A serial of the line's item that the company holds in stock answers `known` with its number; one
- * of another item, or another kind of label (a bin, a package), `wrong_pattern`; anything else
- * `unknown`. Whether it is held for the order line is the pick's own check.
+ * `inventory.dispatch.scan`: what a code scanned on the picking screen is for a dispatch: Q1's
+ * serial label (`parseLabelPayload()`), or a serial number as the maker printed it. A serial the
+ * company holds in stock, of an item the dispatch carries, answers `known` with its number and its
+ * line: the one in hand where the item is on several, else one with some left to pick, the first of
+ * them. One of an item that is not on the dispatch, or another kind of label (a bin, a package),
+ * answers `wrong_pattern`; anything else `unknown`. Whether it is held for the order line is the
+ * pick's own check.
  */
 export async function resolveDispatchScan(ctx: Ctx, rawInput: unknown): Promise<DispatchScanDto> {
   const input = parseQueryInput(ResolveDispatchScanInput, rawInput, 'inventory.dispatch.scan');
   requireCompany(ctx, input.entityId);
-  const [line] = (await ctx.tx.execute(sql`
-    select l.item_id as "itemId" from dispatch_lines l
-     where l.id = ${input.lineId} and l.dispatch_id = ${input.dispatchId}
-       and l.entity_id = ${input.entityId}`)) as unknown as { itemId: string }[];
-  if (line === undefined) return { verdict: 'unknown' };
   const parsed = parseLabelPayload(input.code);
   if (parsed.kind === 'unknown') return { verdict: 'wrong_pattern' };
   if (parsed.kind === 'label' && parsed.labelKind !== 'serial') return { verdict: 'wrong_pattern' };
   const match =
-    parsed.kind === 'label'
-      ? sql`s.id = ${parsed.id}`
-      : sql`lower(s.serial_no) = lower(${input.code}) and s.item_id = ${line.itemId}`;
-  const [serial] = (await ctx.tx.execute(sql`
-    select s.serial_no as "serialNo", s.item_id as "itemId", s.state from serials s
-     where s.entity_id = ${input.entityId} and ${match}
-     limit 1`)) as unknown as { serialNo: string; itemId: string; state: string }[];
-  if (serial === undefined) return { verdict: 'unknown' };
-  if (serial.itemId !== line.itemId) return { verdict: 'wrong_pattern' };
-  if (serial.state !== 'in_stock' && serial.state !== 'reserved') return { verdict: 'unknown' };
-  return { verdict: 'known', value: serial.serialNo };
+    parsed.kind === 'label' ? sql`s.id = ${parsed.id}` : sql`lower(s.serial_no) = lower(${input.code})`;
+  const [found] = (await ctx.tx.execute(sql`
+    select s.serial_no as "serialNo", s.state, l.id as "lineId"
+      from dispatch_lines l
+      join serials s on s.item_id = l.item_id and s.entity_id = l.entity_id
+     where l.dispatch_id = ${input.dispatchId} and l.entity_id = ${input.entityId} and ${match}
+     order by s.state in ('in_stock', 'reserved') desc, l.id = ${input.lineId} desc,
+              l.qty_picked < l.qty desc, l.position
+     limit 1`)) as unknown as { serialNo: string; state: string; lineId: string }[];
+  if (found === undefined) {
+    // A label of ours says what it is of: a serial of something that is not on this dispatch.
+    const [other] =
+      parsed.kind === 'label'
+        ? ((await ctx.tx.execute(sql`
+            select 1 as found from serials s
+             where s.entity_id = ${input.entityId} and ${match}`)) as unknown as { found: number }[])
+        : [];
+    return { verdict: other === undefined ? 'unknown' : 'wrong_pattern' };
+  }
+  if (found.state !== 'in_stock' && found.state !== 'reserved') return { verdict: 'unknown' };
+  return { verdict: 'known', value: found.serialNo, lineId: found.lineId };
 }

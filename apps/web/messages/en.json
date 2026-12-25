@@ -883,6 +883,7 @@
     "dispatch_serial_not_reserved": "This serial number is not held for this order at this hub. Pick one from the bin the order's stock is in.",
     "dispatch_serial_not_in_hub": "This serial number is not free in a storage bin of this hub. Scan another one.",
     "dispatch_nothing_picked": "Pick at least one item before marking the dispatch ready.",
+    "dispatch_not_all_picked": "This dispatch is not picked as this page showed it. Refresh the page and check what stays behind.",
     "dispatch_package_lines": "Each package must hold items of this dispatch, never more than was picked.",
     "stock_dispatch_only": "Stock is picked and sent only from its dispatch. Open the dispatch to do this.",
     "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it.",
@@ -15830,6 +15831,10 @@
       "readyTitle": "Mark dispatch {number} ready",
       "readyIntro": "Everything picked goes in one package, and the delivery challan gets its number and is printed.",
       "readyConfirm": "Mark ready",
+      "readyPartTitle": "Mark dispatch {number} ready without everything?",
+      "readyPartLeft": "Not picked, so it does not leave",
+      "readyPartStays": "It stays held for the order, for another dispatch.",
+      "readyPartConfirm": "Mark ready without it",
       "readied": "Ready to leave. Challan {number} is being printed.",
       "weight": "Package weight in kg",
       "weightHelper": "Leave it empty if you do not weigh packages.",
@@ -15891,7 +15896,13 @@
       "more": "One more",
       "savePart": "{count, plural, one {Save this one} other {Save these {count, number}}}",
       "next": "Next",
-      "pickedQty": "{qty} picked"
+      "pickedQty": "{qty} picked",
+      "takeScanned": "Take {qty}. {count, plural, one {1 is} other {{count, number} are}} scanned and not saved.",
+      "movedTo": "{code} is one of {item}, which is here now.",
+      "linePicked": "{code} is one of {item}, which is picked already.",
+      "lineScanned": "{code} is one of {item}, which has all its serial numbers. Save them.",
+      "leaveTitle": "Leave without saving what you scanned?",
+      "leaveBody": "{count, plural, one {1 serial number is} other {{count, number} serial numbers are}} scanned and not saved. If you leave now, scan {count, plural, one {it} other {them}} again."
     },
     "order": {
       "heading": "Dispatch",
@@ -15915,6 +15926,7 @@
       "panelsLabel": "Made-in-India (DCR) panels",
       "panels": {
         "ok": "Every panel is ready to go",
+        "asPicked": "Each panel is checked once it is picked",
         "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
         "listLabel": "Panel problems to fix"
       },

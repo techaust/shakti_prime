@@ -173,11 +173,20 @@ export const DispatchAsRead = z.object({
 });
 export type DispatchAsRead = z.infer<typeof DispatchAsRead>;
 
+/** What of a line is not picked, and so does not leave with the dispatch. */
+export const DispatchLeftSchema = z.object({ lineId: IdSchema, qty: StockQtySchema }).strict();
+export type DispatchLeft = z.infer<typeof DispatchLeftSchema>;
+
 /** Picked and packed: the challan is numbered and the packages recorded. */
 export const ReadyDispatchInput = z
   .object({
     entityId: EntityIdSchema,
     dispatchId: IdSchema,
+    /**
+     * Every line that is not picked whole and what of it stays, as the question before Mark ready
+     * named them. A dispatch that leaves something out, or something else, is refused without them.
+     */
+    without: z.array(DispatchLeftSchema).max(500).default([]),
     packages: z.array(DispatchPackageInput).max(999).default([]),
     ...vehicleFields,
     seen: DispatchAsRead.strict().optional(),
@@ -601,7 +610,7 @@ export const OrderDispatchesDto = z
   .strict();
 export type OrderDispatchesDto = z.infer<typeof OrderDispatchesDto>;
 
-/** What the picking screen asks of one scanned code for one line. */
+/** What the picking screen asks of one scanned code, with the line in hand. */
 export const ResolveDispatchScanInput = z
   .object({
     entityId: EntityIdSchema,
@@ -612,9 +621,12 @@ export const ResolveDispatchScanInput = z
   .strict();
 export type ResolveDispatchScanInput = z.input<typeof ResolveDispatchScanInput>;
 
-/** A serial of the line's item the company holds, by its number; or why not. */
+/**
+ * A serial the company holds of an item this dispatch carries, by its number, and the line it
+ * belongs to, which may be another than the one in hand; or why not.
+ */
 export const DispatchScanDto = z.discriminatedUnion('verdict', [
-  z.object({ verdict: z.literal('known'), value: z.string() }).strict(),
+  z.object({ verdict: z.literal('known'), value: z.string(), lineId: IdSchema }).strict(),
   z.object({ verdict: z.literal('unknown') }).strict(),
   z.object({ verdict: z.literal('wrong_pattern') }).strict(),
 ]);

@@ -18,7 +18,7 @@ import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print'
 import { readDispatchSheet } from '../../src/queries/inventory/dispatch';
 import { heldCommand, meets } from '../held-command';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
-import { gain, photo, run, type ReturnsWorld } from '../stock/returns-fixture';
+import { gain, notPicked, photo, run, type ReturnsWorld } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 
 afterAll(closeDb);
@@ -118,7 +118,12 @@ async function picked(
   return dispatchId;
 }
 
-const ready = (dispatchId: string) => run(w.manager, readyDispatch, { entityId: E, dispatchId });
+const ready = async (dispatchId: string) =>
+  run(w.manager, readyDispatch, {
+    entityId: E,
+    dispatchId,
+    without: await notPicked(dispatchId),
+  });
 
 const sheet = (who: Principal, dispatchId: string) =>
   asPrincipal(who, (ctx) => readDispatchSheet(ctx, { entityId: E, dispatchId }));

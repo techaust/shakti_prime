@@ -42,6 +42,8 @@ export interface DispatchFacts {
   challanNo: string | null;
   /** Every picked line, for the one package Ready packs them in. */
   picked: { lineId: string; qty: string }[];
+  /** What is not picked of each line, its quantity in words too, for the question before Ready. */
+  left: { lineId: string; qty: string; item: string; words: string }[];
 }
 
 interface DialogProps {
@@ -92,15 +94,23 @@ function VehicleFields({ id, dispatch }: { id: string; dispatch: DispatchFacts }
   );
 }
 
-export function ReadyDialog({ dispatch, returnFocusTo, onClose, onDone }: DialogProps) {
+/**
+ * Marks a dispatch ready. One that is not picked whole asks first: it names what does not leave,
+ * and sends exactly that, so a slip never prints a challan for a part (W21).
+ */
+export function ReadyDialog({ dispatch: now, returnFocusTo, onClose, onDone }: DialogProps) {
   const t = useTranslations('dispatch.actions');
   const ready = useCommand(readyDispatch);
+  // As the question was read, whatever the page is read again beneath it.
+  const [dispatch] = useState(now);
+  const { left } = dispatch;
+  const inPart = left.length > 0;
   return (
     <FormDialog
       id="dispatch-ready"
-      title={t('readyTitle', { number: dispatch.dispatchNo })}
+      title={t(inPart ? 'readyPartTitle' : 'readyTitle', { number: dispatch.dispatchNo })}
       intro={t('readyIntro')}
-      confirm={t('readyConfirm')}
+      confirm={t(inPart ? 'readyPartConfirm' : 'readyConfirm')}
       pending={ready.pending}
       failure={ready.failure}
       onClose={onClose}
@@ -111,6 +121,7 @@ export function ReadyDialog({ dispatch, returnFocusTo, onClose, onDone }: Dialog
           {
             entityId: dispatch.entityId,
             dispatchId: dispatch.id,
+            without: left.map(({ lineId, qty }) => ({ lineId, qty })),
             packages:
               dispatch.picked.length === 0
                 ? []
@@ -125,6 +136,27 @@ export function ReadyDialog({ dispatch, returnFocusTo, onClose, onDone }: Dialog
         );
       }}
     >
+      {inPart ? (
+        <div className="border-border flex flex-col gap-2 rounded-lg border p-4">
+          <h3 id="dispatch-ready-left" className="font-semibold">
+            {t('readyPartLeft')}
+          </h3>
+          <ul
+            aria-labelledby="dispatch-ready-left"
+            className="flex max-h-60 flex-col gap-1 overflow-y-auto"
+          >
+            {left.map((line) => (
+              <li key={line.lineId} className="flex justify-between gap-4">
+                <span className="min-w-0 break-words">{line.item}</span>
+                <span className="shrink-0 tabular-nums">{line.words}</span>
+              </li>
+            ))}
+          </ul>
+          {dispatch.kind === 'transfer' ? null : (
+            <p className="text-text-muted text-body-dense">{t('readyPartStays')}</p>
+          )}
+        </div>
+      ) : null}
       <Field id="dispatch-ready-weight" label={t('weight')} helper={t('weightHelper')}>
         <Input name="weightKg" inputMode="decimal" maxLength={10} autoComplete="off" />
       </Field>

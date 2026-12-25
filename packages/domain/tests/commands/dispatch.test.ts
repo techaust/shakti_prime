@@ -1513,6 +1513,100 @@ describe('the e-way bill watch (INV-05)', () => {
   });
 });
 
+describe('goods left behind at Mark ready (W21)', () => {
+  it('are named by exactly what is not picked, or the dispatch stays as it was', async () => {
+    const [cable, pump] = [await freshItem(), await freshItem()];
+    await gain(s.binA, cable, '5');
+    await gain(s.binA, pump, '1');
+    const { orderId } = await confirmedOrder([
+      { itemId: cable, qty: '5', total: '500.00' },
+      { itemId: pump, qty: '1', total: '900.00' },
+    ]);
+    const { dispatchId } = await create(manager, orderId);
+    const [first, second] = await linesOf(dispatchId);
+    if (!first || !second) throw new Error('no lines');
+    await pick(manager, dispatchId, first.id, { qty: '2.000' });
+    const left = [
+      { lineId: first.id, qty: '3.000' },
+      { lineId: second.id, qty: '1.000' },
+    ];
+    for (const without of [undefined, [], left.slice(0, 1), [left[0], { ...left[1], qty: '2.000' }]]) {
+      await expect(
+        ready(manager, dispatchId, without === undefined ? {} : { without }),
+      ).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'dispatch_not_all_picked' },
+      });
+    }
+    expect(await dispatchRow(dispatchId)).toMatchObject({ state: 'draft', consignmentValue: null });
+    // One more is picked by a colleague after the question was read: it is asked again.
+    await pick(manager, dispatchId, first.id, { qty: '1.000' });
+    await expect(ready(manager, dispatchId, { without: left })).rejects.toMatchObject({
+      details: { reason: 'dispatch_not_all_picked' },
+    });
+    const now = [{ lineId: first.id, qty: '2.000' }, left[1]];
+    expect(await ready(manager, dispatchId, { without: now })).toMatchObject({ state: 'ready' });
+  });
+
+  it('is not asked of a dispatch picked whole, and refuses a question about nothing', async () => {
+    const item = await freshItem();
+    await gain(s.binA, item, '1');
+    const { orderId } = await confirmedOrder([{ itemId: item, qty: '1', total: '900.00' }]);
+    const { dispatchId } = await create(manager, orderId);
+    const [line] = await linesOf(dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, dispatchId, line.id, { qty: '1.000' });
+    await expect(
+      ready(manager, dispatchId, { without: [{ lineId: line.id, qty: '1.000' }] }),
+    ).rejects.toMatchObject({ details: { reason: 'dispatch_not_all_picked' } });
+    expect(await ready(manager, dispatchId)).toMatchObject({ state: 'ready' });
+  });
+});
+
+describe('a scanned code of another line (W22)', () => {
+  it('answers the line it belongs to, the one in hand first', async () => {
+    const [cable, pump, panel] = [await freshItem(), await freshItem(true), await freshItem(true)];
+    await gain(s.binA, cable, '5');
+    await gain(s.binA, pump, '1', `AL-${f.tag}-P`);
+    await gain(s.binA, panel, '1', `AL-${f.tag}-S`);
+    // The makers of two items may print one number.
+    await gain(s.binA, pump, '1', `AL-${f.tag}-X`);
+    await gain(s.binA, panel, '1', `AL-${f.tag}-X`);
+    const elsewhere = await freshItem(true);
+    await gain(s.binA, elsewhere, '1', `AL-${f.tag}-E`);
+    const { orderId } = await confirmedOrder([
+      { itemId: cable, qty: '5', total: '500.00' },
+      { itemId: pump, qty: '2', total: '900.00' },
+      { itemId: panel, qty: '2', total: '900.00' },
+    ]);
+    const { dispatchId } = await create(manager, orderId);
+    const lines = await linesOf(dispatchId);
+    const lineOf = (itemId: string) => lines.find((l) => l.itemId === itemId)?.id ?? '';
+    const scan = (itemId: string, code: string, who = manager) =>
+      asPrincipal(who, (ctx) =>
+        resolveDispatchScan(ctx, { entityId: E, dispatchId, lineId: lineOf(itemId), code }),
+      );
+    // With the counted line in hand, and with another tracked one.
+    for (const inHand of [cable, panel]) {
+      expect(await scan(inHand, `al-${f.tag}-p`)).toEqual({
+        verdict: 'known',
+        value: `AL-${f.tag}-P`,
+        lineId: lineOf(pump),
+      });
+    }
+    for (const inHand of [pump, panel]) {
+      expect(await scan(inHand, `AL-${f.tag}-X`)).toMatchObject({ lineId: lineOf(inHand) });
+    }
+    // A serial of an item that is not on this dispatch, by its number and by our label.
+    expect(await scan(cable, `AL-${f.tag}-E`)).toEqual({ verdict: 'unknown' });
+    const other = await serialOf(elsewhere, `AL-${f.tag}-E`);
+    expect(await scan(cable, `SP1:S:${other?.id ?? ''}`)).toEqual({ verdict: 'wrong_pattern' });
+    await expect(scan(cable, `AL-${f.tag}-P`, managerOther)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
 describe('the dispatch screens’ reads', () => {
   it('list by section, read the sheet with the order’s facts, and resolve a scanned serial', async () => {
     const pump = await freshItem(true);
@@ -1552,7 +1646,11 @@ describe('the dispatch screens’ reads', () => {
           code,
         }),
       );
-    expect(await scan(`rd-${f.tag}-1`)).toEqual({ verdict: 'known', value: `RD-${f.tag}-1` });
+    expect(await scan(`rd-${f.tag}-1`)).toEqual({
+      verdict: 'known',
+      value: `RD-${f.tag}-1`,
+      lineId: line.id,
+    });
     expect(await scan('NOT-A-SERIAL')).toEqual({ verdict: 'unknown' });
     const [serial] = await asMigrator(
       (m) => m<{ id: string }[]>`select id from serials where serial_no = ${`RD-${f.tag}-1`}`,
@@ -1560,6 +1658,7 @@ describe('the dispatch screens’ reads', () => {
     expect(await scan(`SP1:S:${serial?.id ?? ''}`)).toEqual({
       verdict: 'known',
       value: `RD-${f.tag}-1`,
+      lineId: line.id,
     });
     expect(await scan(`SP1:B:${s.binA}`)).toEqual({ verdict: 'wrong_pattern' });
   });

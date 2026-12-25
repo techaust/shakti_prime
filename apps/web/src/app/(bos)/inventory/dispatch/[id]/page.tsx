@@ -201,7 +201,7 @@ export default async function DispatchPage({
 
   return (
     <DispatchTasks
-      dispatch={factsOf(dispatch)}
+      dispatch={await factsOf(dispatch)}
       packageIds={dispatch.packages.map((p) => p.id)}
       photoLimit={{ contentTypes: photo?.contentTypes ?? [], maxBytes: photo?.maxBytes ?? 0 }}
       start={actAsked((await searchParams).act, allowed)}

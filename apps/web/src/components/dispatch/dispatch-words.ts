@@ -2,6 +2,8 @@ import type { DispatchHold, DispatchSheetDto } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import { formatDate, formatTime } from '../../screens/format';
 import { istDay } from '../../screens/ist';
+import { stockQty } from '../../screens/dispatch';
+import { quantityWords } from '../../screens/quantity-words';
 import type { DispatchFacts } from './dispatch-dialogs';
 
 /** The holds an e-way bill recorded again lets go. */
@@ -25,7 +27,8 @@ export async function dayWords(now: Date) {
 }
 
 /** What a dispatch's forms need of it. */
-export function factsOf(dispatch: DispatchSheetDto): DispatchFacts {
+export async function factsOf(dispatch: DispatchSheetDto): Promise<DispatchFacts> {
+  const qtyWords = quantityWords(await getTranslations('procurement.qty'));
   return {
     id: dispatch.id,
     entityId: dispatch.entityId,
@@ -38,6 +41,12 @@ export function factsOf(dispatch: DispatchSheetDto): DispatchFacts {
     picked: dispatch.lines
       .filter((line) => Number(line.qtyPicked) > 0)
       .map((line) => ({ lineId: line.id, qty: line.qtyPicked })),
+    left: dispatch.lines.flatMap((line) => {
+      const qty = stockQty(Number(line.qty) - Number(line.qtyPicked));
+      return Number(qty) > 0
+        ? [{ lineId: line.id, qty, item: line.itemName, words: qtyWords(qty, line.unit) }]
+        : [];
+    }),
   };
 }
 

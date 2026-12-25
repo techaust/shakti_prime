@@ -10,6 +10,7 @@ import {
   DispatchChangedDto,
   DispatchPickedDto,
   DomainError,
+  type DispatchLeft,
   EwayBillRecordedDto,
   newId,
   PickDispatchInput,
@@ -17,7 +18,7 @@ import {
   RecordEwayBillInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
@@ -246,11 +247,36 @@ async function assertPicksAsRead(
 }
 
 /**
+ * Refuses a dispatch that leaves goods behind unless the person was asked about exactly these
+ * (`without`): what is not picked stays with its order, and a list half picked by a slip would
+ * leave with a challan (W21). Read under the lock `app.dispatch_ready()` holds.
+ */
+async function assertLeftAsAsked(
+  ctx: CommandContext,
+  dispatchId: string,
+  without: readonly DispatchLeft[],
+): Promise<void> {
+  const l = schema.dispatchLines;
+  const left = await ctx.tx
+    .select({ lineId: l.id, qty: sql<string>`(${l.qty} - ${l.qtyPicked})::text` })
+    .from(l)
+    .where(and(eq(l.dispatchId, dispatchId), lt(l.qtyPicked, l.qty)));
+  const asked = new Map(without.map((line) => [line.lineId, line.qty]));
+  if (left.length === asked.size && left.every((line) => asked.get(line.lineId) === line.qty)) {
+    return;
+  }
+  throw new DomainError('conflict', 'not picked as the question said', {
+    reason: 'dispatch_not_all_picked',
+  });
+}
+
+/**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
  * `challan` series in this transaction (no gaps), the packages recorded, and each line given what
  * it is worth (`dispatchShares()`), which decides whether an e-way bill is needed; the challan's PDF prints from `print.document.requested`. The packages' labels are
  * printed on their own, with `inventory.label.print`. The page sends what it showed picked
- * (`seen`), since the challan names what is picked by then.
+ * (`seen`), since the challan names what is picked by then, and names what is not picked
+ * (`without`), which stays with the order.
  * `inventory.dispatch.write`.
  */
 export const readyDispatch = defineCommand({
@@ -291,6 +317,7 @@ export const readyDispatch = defineCommand({
     );
     if (!row) throw new DomainError('internal', 'the dispatch answered no challan');
     if (input.seen !== undefined) await assertPicksAsRead(ctx, d.id, input.seen);
+    await assertLeftAsAsked(ctx, d.id, input.without);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
