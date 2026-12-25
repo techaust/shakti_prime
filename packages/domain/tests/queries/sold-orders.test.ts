@@ -14,6 +14,7 @@ import {
   createTestUser,
   principalFor,
   testTag,
+  withoutContext,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -164,6 +165,44 @@ describe.each(POOLS)('the projects of the orders a person sold, on %s', (pool) =
     }
   });
 
+  it('tells each seller of one customer of their own order alone, and says nothing of the other', async () => {
+    const base = { entityId: E, tag, manager, createdBy: maker, accountId: theirs.accountId };
+    const second = await soldOrder({ ...base, owner: colleague.id, team: teamA });
+    const customer = { accountId: theirs.accountId };
+    const mine = await projects(converter, customer, pool);
+    expect(mine.projects.map((p) => p.soNo)).toEqual([theirs.soNo]);
+    const goods = await warranty(converter, customer, pool);
+    expect(goods.goods.map((g) => g.soNo)).toEqual([theirs.soNo]);
+    expect(JSON.stringify([mine, goods])).not.toContain(second.soNo);
+    expect((await projects(colleague, customer, pool)).projects.map((p) => p.soNo)).toContain(
+      second.soNo,
+    );
+    // A lead with no owner sells for nobody but its team's lead.
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = null where id = ${second.leadId}`,
+    );
+    expect((await projects(colleague, customer, pool)).projects.map((p) => p.soNo)).not.toContain(
+      second.soNo,
+    );
+  });
+
+  it("tells whoever opens a dealer's order through a lead of that dealer nothing: they did not sell it", async () => {
+    const base = { entityId: E, tag, manager, createdBy: maker };
+    const own = await soldOrder({ ...base, dealer: true, owner: store.id, team: null });
+    const sold = await soldOrder({ ...base, accountId: own.accountId, owner: converter.id });
+    const [opens] = await asPrincipal(converter, (ctx) =>
+      ctx.tx.execute(sql`select id::text from sales_orders where id = ${own.orderId}::uuid`),
+    );
+    expect(opens).toEqual({ id: own.orderId });
+    expect(await projects(converter, { orderId: own.orderId }, pool)).toEqual({ projects: [] });
+    expect(await warranty(converter, { orderId: own.orderId }, pool)).toEqual({
+      goods: [],
+      claims: [],
+    });
+    const all = await projects(converter, { accountId: own.accountId }, pool);
+    expect(all.projects.map((p) => p.soNo)).toEqual([sold.soNo]);
+  });
+
   it('refuses every role without the right, and every agent', async () => {
     const denied: RoleKey[] = [
       'general_manager',
@@ -259,6 +298,22 @@ describe('the definers themselves, for a caller that goes past the queries', () 
         await expect(call(who, ask)).rejects.toMatchObject({ cause: { code: '42501' } });
       }
     }
+  });
+
+  it('refuse a connection with no request on it', async () => {
+    for (const name of ['sold_projects', 'sold_warranty_goods', 'sold_warranty_claims']) {
+      await expect(
+        withoutContext(
+          sql`select * from ${sql.raw(`app.${name}`)}(${E}::smallint, null, ${theirs.orderId}::uuid)`,
+        ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    expect(
+      await withoutContext(
+        sql`select app.may_claim_sold_goods(${E}::smallint, ${theirs.orderId}::uuid,
+              ${theirs.accountId}::uuid, ${theirs.itemId}::uuid) as may`,
+      ),
+    ).toEqual([{ may: false }]);
   });
 
   it('never answer every order: one that names neither a customer nor an order gets none', async () => {
