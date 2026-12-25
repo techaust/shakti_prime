@@ -137,6 +137,9 @@ const ADDED = {
   /** A sale from Tally nothing links, and a snapshot held for a person. */
   sale: matrixId(1, 0x3d),
   snapshot: matrixId(1, 0x3e),
+  /** A draft purchase order whose one line has its rate. */
+  draftOrder: matrixId(1, 0x96),
+  draftOrderLine: matrixId(1, 0x97),
 } as const;
 
 /** The fixture's matrix item, hub, bin, customer, site and owner, which the added rows name. */
@@ -175,6 +178,18 @@ async function addRecords(): Promise<void> {
       await tx`insert into goods_receipt_lines (id, receipt_id, entity_id, po_line_id, item_id, bin_id, qty,
                                                 stock_qty, is_serial_tracked, created_by)
         values (${ADDED.receiptLine}, ${ADDED.receipt}, 1, ${at.line}, ${at.item}, ${at.bin}, 1, 1, false, ${by})`;
+      await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+                                            drafted_by, place_of_supply_state_code, created_by)
+        select ${ADDED.draftOrder}, 1, 'MX1/PO/2098-99/0002', vendor_id, deliver_to_warehouse_id, 'draft',
+               ${by}, place_of_supply_state_code, ${by}
+          from purchase_orders where id = ${REC.order}`;
+      await tx`insert into po_lines (id, po_id, entity_id, line_no, item_id, qty, purchase_unit, unit_factor,
+                                     hsn, created_by)
+        select ${ADDED.draftOrderLine}, ${ADDED.draftOrder}, 1, 1, id, 2, coalesce(purchase_unit, unit),
+               coalesce(purchase_unit_factor, 1), hsn, ${by}
+          from items where id = ${at.item}`;
+      await tx`insert into po_line_rates (po_line_id, entity_id, unit_rate, amount, created_by)
+        values (${ADDED.draftOrderLine}, 1, 95.0000, 190.00, ${by})`;
       await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
         values (${ADDED.countHub}, 'MX-HUB-2', 'matrix count hub', 'godown', '08', '302001', ${by})`;
       await tx`insert into bins (id, warehouse_id, code, kind, created_by)
@@ -581,6 +596,12 @@ const CALLS: Readonly<Record<string, DefinerCall>> = {
   'app.goods_receipt_post(uuid,jsonb)': { args: () => [id(ADDED.receipt), sql`'{}'::jsonb`] },
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     args: () => [one, id(fixtureRows.importJob), noIds],
+  },
+  'app.po_lines_replace(uuid,jsonb)': {
+    args: () => [
+      id(ADDED.draftOrder),
+      sql`${JSON.stringify([{ item_id: fixtureRows.item, qty: '3' }])}::jsonb`,
+    ],
   },
   'app.purchase_order_for_print(uuid,integer)': {
     args: () => [id(REC.order), sql`1`],

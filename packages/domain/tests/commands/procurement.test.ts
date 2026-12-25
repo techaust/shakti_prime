@@ -24,6 +24,7 @@ import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox
 import {
   findVendorsNamed,
   readQuoteComparison,
+  getItemVendorFacts,
   getVendor,
   listVendors,
 } from '../../src/queries/procurement/vendor-queries';
@@ -917,15 +918,7 @@ describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
     await run(manager, start.command, start.input);
     const { told, answer } = await expectHeldToPage({
       reader: manager,
-      page: async (ctx) => {
-        const { items } = await getVendor(ctx, { vendorId: mine.id });
-        const shown = items.find((i) => i.itemId === itemB);
-        return {
-          supplies: shown !== undefined,
-          vendorItemCode: shown?.vendorItemCode ?? null,
-          isPreferred: shown?.isPreferred ?? false,
-        };
-      },
+      page: (ctx) => getItemVendorFacts(ctx, { vendorId: mine.id, itemId: itemB }),
       first: link(mine.id, true, 'M-2'),
       // Saved on the other vendor's sheet, which takes the mark from this one.
       second: link(theirs.id, true, 'T-1'),
@@ -941,7 +934,12 @@ describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
     });
     expect(told).toMatchObject({
       changed: ['vendorItemCode'],
-      now: { supplies: true, vendorItemCode: 'M-2', isPreferred: true },
+      now: {
+        supplies: true,
+        vendorItemCode: 'M-2',
+        isPreferred: true,
+        preferredVendor: { id: mine.id },
+      },
       by: { kind: 'person' },
     });
     expect(answer.link).toMatchObject({ vendorItemCode: 'M-3', isPreferred: false });

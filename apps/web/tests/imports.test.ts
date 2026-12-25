@@ -75,13 +75,13 @@ vi.mock('@upstash/qstash', async (original) => ({
 }));
 
 const {
-  commitImportJob,
+  commitImportJob: pressAdd,
   getImportJob,
   getImportReconciliation,
   listImportJobs,
   listImportTemplates,
   listImportRows,
-  mapImportJob,
+  mapImportJob: pressMatch,
   previewImportJob,
   readImportTabs,
   rollbackImportJob,
@@ -192,6 +192,23 @@ async function jobsOf(fileId: string): Promise<number> {
 function ok<T>(result: { ok: true; data: T } | { ok: false; error: string }): T {
   if (!result.ok) throw new Error(`the action failed with ${result.error}`);
   return result.data;
+}
+
+/** What the page of an import shows of it just now: how its columns are matched and its rows ready. */
+async function shownOf(job: { entityId: number; jobId: string }) {
+  const { mapping, validRows, committedRows } = ok(await getImportJob(job));
+  return { mapping, readyRows: validRows - committedRows };
+}
+
+/** Matches the columns from a page opened just now. */
+async function mapImportJob(input: { entityId: number; jobId: string } & Record<string, unknown>) {
+  const { mapping: shown } = await shownOf({ entityId: input.entityId, jobId: input.jobId });
+  return pressMatch({ ...input, seen: { mapping: shown } });
+}
+
+/** Adds the rows from a page opened just now. */
+async function commitImportJob(job: { entityId: number; jobId: string }, key: string) {
+  return pressAdd({ ...job, seen: await shownOf(job) }, key);
 }
 
 const mapping = {
@@ -961,6 +978,7 @@ describe('POST /api/v1/workers/imports/commit', () => {
     return executeCommand(gm, { entityIds: [1] }, commitImportJobCommand, {
       entityId: 1,
       jobId: job.id,
+      seen: await shownOf({ entityId: 1, jobId: job.id }),
     });
   }
 
@@ -1125,6 +1143,7 @@ describe('POST /api/v1/workers/imports/commit', () => {
     await executeCommand(importer, { entityIds: [1] }, commitImportJobCommand, {
       entityId: 1,
       jobId: job.id,
+      seen: await shownOf({ entityId: 1, jobId: job.id }),
     });
     await asMigrator((m) => m`update users set status = 'suspended' where id = ${user.id}`);
     const body = JSON.stringify({ jobId: job.id, entityId: 1, userId: user.id });

@@ -22,6 +22,7 @@ import {
   draftChanges,
   fieldOfColumn,
   fittingTemplate,
+  followedDraft,
   importStanding,
   isStalled,
   LEAD_IMPORT_FIELDS,
@@ -247,6 +248,36 @@ describe('the matching form', () => {
     });
     expect(changed).toHaveProperty('mapping');
     expect(changed).not.toHaveProperty('templateId');
+  });
+});
+
+describe('followedDraft', () => {
+  const columns = ['Name', 'Mobile', 'Phone', 'Village'];
+  const before = { columns: { contactName: 'Name', phone: 'Mobile' }, defaults: {} };
+  const theirs = {
+    columns: { contactName: 'Name', phone: 'Phone', village: 'Village' },
+    defaults: { pipelineKey: 'pumps', siteType: 'farm' as const },
+  };
+
+  it('is a colleague’s matching where nothing was changed here', () => {
+    expect(followedDraft(before, before, theirs, columns)).toEqual(theirs);
+  });
+
+  it('keeps what was changed here, and gives a column no second place', () => {
+    const mine = {
+      columns: { contactName: 'Name', phone: 'Mobile', accountName: 'Village' },
+      defaults: { pipelineKey: 'solar' },
+    };
+    expect(followedDraft(mine, before, theirs, columns)).toEqual({
+      columns: { contactName: 'Name', phone: 'Phone', accountName: 'Village' },
+      defaults: { pipelineKey: 'solar', siteType: 'farm' },
+    });
+    // A column taken out here stays out.
+    const less = { columns: { phone: 'Mobile' }, defaults: {} };
+    expect(followedDraft(less, before, theirs, columns).columns).toEqual({
+      phone: 'Phone',
+      village: 'Village',
+    });
   });
 });
 

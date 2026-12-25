@@ -352,7 +352,11 @@ describe('a purchase order’s PDF through the render route', () => {
   it('prints a cancelled order’s own version, marked cancelled', async () => {
     const po = await approved();
     await call(renderJobOf(await eventOf(po.id, 'print.document.requested')));
-    await run(manager, cancelPurchaseOrder, { purchaseOrderId: po.id, reason: 'Ordered twice' });
+    await run(manager, cancelPurchaseOrder, {
+      purchaseOrderId: po.id,
+      reason: 'Ordered twice',
+      seen: { state: 'approved' },
+    });
     const job = renderJobOf(await eventOf(po.id, 'print.document.requested'));
     expect(job.target).toMatchObject({ documentId: po.id, version: 2 });
     expect(PdfRenderResult.parse(await (await call(job)).json())).toMatchObject({
@@ -504,6 +508,7 @@ describe('a purchase order sent, through the render route', () => {
     await run(manager, cancelPurchaseOrder, {
       purchaseOrderId: cancelled.po.id,
       reason: 'Ordered twice',
+      seen: { state: 'sent' },
     });
     const answer = await call(purchaseOrderSentJobOf(cancelled.event));
     expect(answer.status).toBe(200);

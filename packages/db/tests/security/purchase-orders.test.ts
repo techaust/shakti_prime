@@ -411,6 +411,65 @@ describe('the receipt and reorder definers', () => {
     }
   });
 
+  it('keep the rates of a draft its writer may not read, and answer only that they did', async () => {
+    const writes = (id: string, grants: Principal['permissions'], entities = [1]) =>
+      principalFor('inventory_manager', entities, { id, permissions: grants });
+    const writer = writes(drafter.id, [{ key: 'procurement.po.write', scope: 'entity' }]);
+    const replace = (order: string, lines: object[]) =>
+      sql`select app.po_lines_replace(${order}::uuid, ${JSON.stringify(lines)}::jsonb) as kept`;
+    const line = (item: string, qty: string) => ({ item_id: item, qty });
+
+    // Nobody without the grant, no agent, nobody of another company, and no order that was sent.
+    for (const who of [
+      principalFor('general_manager', [1]),
+      principalFor('store_manager', [1]),
+      principalFor('agent:chief', [1]),
+      principalFor('inventory_manager', [2]),
+      writes(drafter.id, []),
+    ]) {
+      expect(await attempt(who, replace(ids.draft, [line(ids.item, '7')]))).toMatchObject({
+        code: '42501',
+      });
+    }
+    expect(await attempt(writer, replace(ids.order, [line(ids.item, '7')]))).toMatchObject({
+      constraint: 'purchase_order_not_draft',
+    });
+    // An order of no lines, and an item that is not in the catalogue: nothing is written.
+    expect(await attempt(writer, replace(ids.draft, []))).toMatchObject({ code: '23514' });
+    expect(await attempt(writer, replace(ids.draft, [line(newId(), '7')]))).toMatchObject({
+      constraint: 'purchase_order_item_unusable',
+    });
+
+    const read = async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ lines: { item: string; qty: string; rate: string; amount: string }[] }[]>`
+          select json_agg(json_build_object('item', l.item_id, 'qty', l.qty::text,
+                   'rate', r.unit_rate::text, 'amount', r.amount::text) order by l.line_no) as lines
+            from po_lines l left join po_line_rates r on r.po_line_id = l.id
+           where l.po_id = ${ids.draft}`,
+      );
+      return row?.lines;
+    };
+    const both = [line(ids.otherItem, '3'), line(ids.item, '7')];
+    const kept = await withRequestContext(writer, {}, async ({ tx }) => {
+      const rows = (await tx.execute(replace(ids.draft, both))) as unknown as { kept: boolean }[];
+      return rows;
+    });
+    expect(kept).toEqual([{ kept: true }]);
+    expect(await read()).toEqual([
+      { item: ids.otherItem, qty: '3.000', rate: null, amount: null },
+      { item: ids.item, qty: '7.000', rate: '12.5000', amount: '87.50' },
+    ]);
+    // The draft as this file made it, for the tests that count its rows.
+    await asMigrator(async (m) => {
+      await m`delete from po_lines where po_id = ${ids.draft}`;
+      await m`insert into po_lines (id, po_id, entity_id, line_no, item_id, qty, purchase_unit, unit_factor, hsn, created_by)
+        values (${ids.draftLine}, ${ids.draft}, 1, 1, ${ids.item}, 10, 'metre', 1, '8544', ${drafter.id})`;
+      await m`insert into po_line_rates (po_line_id, entity_id, unit_rate, amount, created_by)
+        values (${ids.draftLine}, 1, 12.5, 125.00, ${drafter.id})`;
+    });
+  });
+
   it('are executable by no reporting or reading role', async () => {
     const rows = await withoutContext<{ fn: string; reporter: boolean; reader: boolean }>(sql`
       select p.proname as fn,
@@ -420,8 +479,8 @@ describe('the receipt and reorder definers', () => {
        where n.nspname = 'app'
          and p.proname in ('goods_receipt_post', 'goods_receipt_unpost', 'reorder_shortfalls',
                            'reorder_draft_po', 'purchase_order_for_print',
-                           'purchase_order_mail_to')`);
-    expect(rows).toHaveLength(6);
+                           'purchase_order_mail_to', 'po_lines_replace')`);
+    expect(rows).toHaveLength(7);
     for (const row of rows) expect(row, row.fn).toMatchObject({ reporter: false, reader: false });
   });
 });
