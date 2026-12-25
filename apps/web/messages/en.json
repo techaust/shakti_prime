@@ -4949,7 +4949,7 @@
       "privacyItemChoose": "Choice made about one of the person's records",
       "privacyCopyChatChoose": "Choice made about a WhatsApp chat and the person's copy",
       "incentiveRuleResume": "Incentive rule's stop taken back",
-      "signInCloseLeft": "Sign-in closed because the person left",
+      "signInCloseLeft": "Sign-in marked as left",
       "taxRateTakenBack": "GST rate taken back",
       "compositeRuleTakenBack": "Goods and services split taken back"
     },
@@ -10424,7 +10424,7 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day is over and their sign-in is still open. Tap to open People, then suspend them or take away their role."
+      "body": "A person's last day has come and their sign-in is still open. Tap to open People, then suspend them or take away their role."
     },
     "erasure_ready": {
       "title": "An erasure can be finished now",

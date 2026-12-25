@@ -182,7 +182,11 @@ async function checkManager(
   }
 }
 
-/** `hr.employee.create`: a person on the staff of one company. */
+/**
+ * `hr.employee.create`: a person on the staff of one company. With a sign-in linked it takes the lock
+ * of every change of a sign-in first, as `hr.employee.reinstate` does: the night's closing waits for
+ * a record made while it runs, and leaves whoever has it.
+ */
 export const createEmployee = defineCommand({
   name: 'hr.employee.create',
   permission: 'hr.employee.write',
@@ -200,7 +204,10 @@ export const createEmployee = defineCommand({
       });
     }
     const id = newId();
-    if (input.userId !== null) await checkSignIn(ctx, input.userId, input.entityId);
+    if (input.userId !== null) {
+      await lockSignInChanges(ctx);
+      await checkSignIn(ctx, input.userId, input.entityId);
+    }
     if (input.shiftId !== null) await checkShift(ctx, input.shiftId, input.entityId);
     if (input.managerId !== null) {
       await lockManagerChain(ctx, input.entityId);
@@ -247,7 +254,8 @@ function formerSignIn(ctx: CommandContext, before: EmployeeRow, userId: string |
  * form was opened with, since it writes them all. A sign-in linked,
  * corrected or taken away moves the person's approved leave on the visit schedule
  * (`hr.employee.sign_in_changed`). The record keeps whose sign-in was taken off it last, and when:
- * if it ends within 30 days the Executives are told of that person too (`app.left_staff()`).
+ * if it ends within 30 days the Executives are told of that person too (`app.left_staff()`). To link
+ * a sign-in it takes the lock of every change of one first, as `hr.employee.create` does.
  */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
@@ -260,6 +268,9 @@ export const updateEmployee = defineCommand({
   auditInput: auditedInput,
   constraintReasons: { employees_user_entity_unique: 'employee_user_taken' },
   async handler(ctx, input) {
+    // Before the record's own lock, as every command that takes both. The form's own reading says
+    // whether a sign-in is linked: a record that holds another by now is refused below.
+    if (input.userId !== null && input.userId !== input.seen.userId) await lockSignInChanges(ctx);
     const before = await lockEmployee(ctx, input.id);
     if (!isOnStaff(before.leftOn, ctx.now)) {
       throw new DomainError('conflict', `employee ${input.id} has left`, {
@@ -341,9 +352,10 @@ export const updateEmployee = defineCommand({
 /**
  * `hr.employee.deactivate`: the person's last day; their record and leave history stay. Until that
  * day is over in India they are on the staff list and work as before, and it may be given another
- * day, never by themselves; from the day after, by the date alone, they are not. Their sign-in stays
- * open, which HR does not close: `hr.employee.left` has the Executives of the company told once the
- * last day has come, while the person can still sign in.
+ * day, never by themselves; from the day after, by the date alone, they are not. HR closes no
+ * sign-in: the night after the last day does (`hr.sign_in.close_left`), and of whoever it leaves,
+ * such as an Executive, `hr.employee.left` has the Executives of the company told once the last day
+ * has come.
  */
 export const deactivateEmployee = defineCommand({
   name: 'hr.employee.deactivate',

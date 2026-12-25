@@ -92,9 +92,10 @@ const Count = z.number().int().min(0);
  * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
  *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
  *   there is something to finish (fu-erase-own).
- * - `left_can_sign_in`: a person HR marked as left can still sign in after the night that closes such
- *   sign-ins, an Executive or somebody another company still has at work, for every Executive of a
- *   company where they still hold a role but the person themselves, once a last day.
+ * - `left_can_sign_in`: a person HR marked as left can still sign in and the night closes no such
+ *   sign-in, an Executive's or that of somebody another company still has at work, or its run did
+ *   not come; for every Executive of a company where they still hold a role but the person
+ *   themselves, once a last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',

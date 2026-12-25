@@ -255,12 +255,13 @@ describe('what waits: who left and can still sign in', () => {
     expect(await waiting(exec, p.id, morning(9))).toEqual(named);
   });
 
-  it('names whom the night left from the day after their last day in India, and nobody before it had its turn', async () => {
-    const p = await staff([{ entityId: E, roleKey: 'executive' }]);
+  it('names an Executive, whom no night closes, from their last day on, as soon as it is written down', async () => {
+    const roles = [{ entityId: E, roleKey: 'executive' as const }];
+    const p = await staff(roles);
     await leaves(p.employeeId, day(1));
-    // Midnight in India at the end of the last day.
-    const midnight = new Date(`${day(1)}T18:30:00Z`);
-    for (const early of [new Date(), morning(1), new Date(midnight.getTime() - 1000)]) {
+    // Midnight in India at the start of the last day.
+    const midnight = new Date(`${day(0)}T18:30:00Z`);
+    for (const early of [new Date(), new Date(midnight.getTime() - 1000)]) {
       expect(await waiting(exec, p.id, early)).toBeUndefined();
     }
     const named = {
@@ -273,11 +274,85 @@ describe('what waits: who left and can still sign in', () => {
     expect(await waiting(exec, p.id, midnight)).toBeUndefined();
     await run(exec, reactivateUser, { userId: p.id });
     expect(await waiting(exec, p.id, midnight)).toMatchObject(named);
+    // Sent away today, for a day gone by.
+    const late = await staff(roles);
+    await leaves(late.employeeId, day(-1));
+    expect(await waiting(exec, late.id, new Date())).toBeDefined();
+  });
+
+  it('names at once whoever another company still has at work, and whose sign-in was taken off the record', async () => {
+    const elsewhere = await staff(inCompany(E, OTHER));
+    const second = await onStaff(elsewhere.id, elsewhere.name, OTHER);
+    const takenOff = await staff();
+    await linked(takenOff.employeeId, null);
+    for (const p of [elsewhere, takenOff]) await leaves(p.employeeId, day(-1));
+    expect(await waiting(exec, elsewhere.id, new Date())).toMatchObject({ onStaffElsewhere: true });
+    expect(await waiting(exec, takenOff.id, new Date())).toMatchObject({ takenOff: true });
+    // On their last day at the other company they are the coming night's.
+    await leaves(second, day(1));
+    expect(await waiting(exec, elsewhere.id, new Date())).toBeDefined();
+    expect(await waiting(exec, elsewhere.id, morning(1))).toBeUndefined();
+    expect(await waiting(exec, elsewhere.id, morning(2))).toMatchObject({ onStaffElsewhere: false });
+  });
+
+  it('leaves out whoever a night still has its turn at, and names them the morning after one that did not come', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(1));
+    // Midnight in India at the end of the last day.
+    const midnight = new Date(`${day(1)}T18:30:00Z`);
+    for (const early of [new Date(), morning(1), new Date(midnight.getTime() - 1000)]) {
+      expect(await waiting(exec, p.id, early)).toBeUndefined();
+    }
+    expect(await waiting(exec, p.id, midnight)).toBeDefined();
     // Written down today for a day gone by: the coming night has its turn first.
     const late = await staff();
     await leaves(late.employeeId, day(-3));
     expect(await waiting(exec, late.id, new Date())).toBeUndefined();
     expect(await waiting(exec, late.id, morning(1))).toBeDefined();
+  });
+
+  it('leaves out whoever became the night’s since its last run, and names them again if the next does not come', async () => {
+    // Left long ago, as every night so far has known.
+    const longGone = async (roles?: Parameters<typeof staff>[0]) => {
+      const p = await staff(roles);
+      await leaves(p.employeeId, day(-9));
+      await asMigrator(async (m) => {
+        // Every change of a staff record is stamped; this one is of nine days ago.
+        await m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update employees set updated_at = now() - interval '9 days'
+                    where id = ${p.employeeId}`;
+        });
+      });
+      return p;
+    };
+    const now = new Date();
+    const failed = await longGone();
+    expect(await waiting(exec, failed.id, now)).toBeDefined();
+    // Roles saved again that never were an Executive's change nothing of it.
+    await run(exec, setUserRoles, { userId: failed.id, entityRoles: inCompany(E) });
+    expect(await waiting(exec, failed.id, now)).toBeDefined();
+
+    const opened = await longGone();
+    await run(exec, suspendUser, { userId: opened.id });
+    await run(exec, reactivateUser, { userId: opened.id });
+    const demoted = await longGone([{ entityId: E, roleKey: 'executive' }]);
+    expect(await waiting(exec, demoted.id, now)).toBeDefined();
+    await run(exec, setUserRoles, { userId: demoted.id, entityRoles: inCompany(E) });
+    const unlinked = await longGone(inCompany(E, OTHER));
+    const second = await onStaff(unlinked.id, unlinked.name, OTHER);
+    expect(await waiting(exec, unlinked.id, now)).toMatchObject({ onStaffElsewhere: true });
+    await linked(second, null);
+    for (const p of [opened, demoted, unlinked]) {
+      expect(await waiting(exec, p.id, now)).toBeUndefined();
+      expect(await waiting(exec, p.id, morning(1))).toBeDefined();
+    }
+    // Made an Executive, they are nobody's but another Executive's.
+    await run(exec, setUserRoles, {
+      userId: opened.id,
+      entityRoles: [{ entityId: E, roleKey: 'executive' }],
+    });
+    expect(await waiting(exec, opened.id, now)).toBeDefined();
   });
 
   it('goes whatever closed it: a sign-in closed outside the commands, or the person taken back', async () => {
@@ -554,19 +629,84 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(await scan(p.id, morning(0))).toEqual([]);
   });
 
-  it('asks the others for an Executive who left the morning after the night left them open, once, and never the person', async () => {
-    const p = await staff([{ entityId: E, roleKey: 'executive' }]);
+  it('asks the others for an Executive who left on the last day, or at once for one gone by, once, and never the person', async () => {
+    const roles = [{ entityId: E, roleKey: 'executive' as const }];
+    const p = await staff(roles);
     await leaves(p.employeeId, day(2));
-    // On the day it is written down, on the last day itself, and at one in the night after it.
+    // On the day it is written down, the day before the last, and at one in the night to it.
     expect(await tell(p.employeeId, new Date())).toEqual([]);
-    expect(await scan(p.id, morning(2))).toEqual([]);
-    expect(await scan(p.id, new Date(`${day(2)}T19:30:00Z`))).toEqual([]);
-    const told = await scan(p.id, morning(3));
-    expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
-    for (const other of [p.id, hr.id, gm.id]) expect(told).not.toContain(other);
-    expect(new Set(told).size).toBe(told.length);
-    expect(await scan(p.id, morning(3))).toEqual([]);
+    expect(await scan(p.id, morning(1))).toEqual([]);
+    expect(await scan(p.id, new Date(`${day(1)}T19:30:00Z`))).toEqual([]);
+    const asksOnce = async (told: string[]) => {
+      expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
+      for (const other of [p.id, hr.id, gm.id]) expect(told).not.toContain(other);
+      expect(new Set(told).size).toBe(told.length);
+    };
+    await asksOnce(await scan(p.id, morning(2)));
+    for (const later of [morning(2), morning(3), morning(9)]) {
+      expect(await scan(p.id, later)).toEqual([]);
+    }
     expect(await tell(p.employeeId, morning(4))).toEqual([]);
+
+    // Sent away today with yesterday as the last day: by the event, or by the scan where it is late.
+    const byEvent = await staff(roles);
+    const byScan = await staff(roles);
+    for (const x of [byEvent, byScan]) await leaves(x.employeeId, day(-1));
+    await asksOnce(await tell(byEvent.employeeId, new Date()));
+    const scanned = await scan(byScan.id, morning(0));
+    await asksOnce(scanned);
+    expect(scanned).not.toContain(byScan.id);
+    for (const x of [byEvent, byScan]) expect(await scan(x.id, morning(1))).toEqual([]);
+  });
+
+  it('tells nobody of whoever the coming night closes, and everybody once where it did not come', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    expect(await tell(p.employeeId, new Date())).toEqual([]);
+    expect(await scan(p.id, morning(0))).toEqual([]);
+    expect(await scan(p.id, morning(1))).toEqual(expect.arrayContaining([exec.id, single.id]));
+    expect(await scan(p.id, morning(2))).toEqual([]);
+  });
+
+  it('tells nobody of somebody let in again whom the night closes again', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    await run(workers(), closeLeftSignIns, { entityId: E });
+    await run(exec, reactivateUser, { userId: p.id });
+    expect(await scan(p.id, morning(0))).toEqual([]);
+    // Home names them once, as closed by the night and open again until tonight.
+    const lists = async (now: Date) => ({
+      asked: (await waiting(exec, p.id, now)) !== undefined,
+      closed: (await asPrincipal(exec, (ctx) => listNightClosed(ctx, now))).some(
+        (x) => x.userId === p.id,
+      ),
+    });
+    expect(await lists(new Date())).toEqual({ asked: false, closed: true });
+    // Where the next night did not come they are asked about, and still named once.
+    expect(await lists(morning(1))).toEqual({ asked: true, closed: false });
+    expect(await scan(p.id, morning(1))).toEqual(expect.arrayContaining([exec.id, single.id]));
+    // HR, who is asked about nobody, reads them all the while.
+    const byHr = await asPrincipal(hr, (ctx) => listNightClosed(ctx, morning(1)));
+    expect(byHr.filter((x) => x.userId === p.id)).toHaveLength(1);
+  });
+
+  it('tells nobody twice when somebody told of becomes the night’s, and tells when the night’s becomes an Executive', async () => {
+    const executive = [{ entityId: E, roleKey: 'executive' as const }];
+    const demoted = await staff(executive);
+    const promoted = await staff();
+    for (const p of [demoted, promoted]) await leaves(p.employeeId, day(-1));
+    expect(await scan(demoted.id, morning(0))).toContain(exec.id);
+    expect(await scan(promoted.id, morning(0))).toEqual([]);
+    await run(exec, setUserRoles, { userId: demoted.id, entityRoles: inCompany(E) });
+    await run(exec, setUserRoles, { userId: promoted.id, entityRoles: executive });
+    // The first is the coming night's: named no more, and told of no more even if it does not come.
+    expect(await waiting(exec, demoted.id, new Date())).toBeUndefined();
+    for (const when of [morning(0), morning(1)]) expect(await scan(demoted.id, when)).toEqual([]);
+    expect(await waiting(exec, demoted.id, morning(1))).toBeDefined();
+    const told = await scan(promoted.id, morning(0));
+    expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
+    expect(told).not.toContain(promoted.id);
+    expect(await scan(promoted.id, morning(1))).toEqual([]);
   });
 
   it('never tells the person who left, an Executive themselves', async () => {
@@ -578,6 +718,32 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     const own = principalFor('executive', [E], { id: p.id });
     const page = await asPrincipal(own, (ctx) => listNotices(ctx, { limit: 50 }));
     expect(page.items.filter((n) => n.subjectId === p.id)).toEqual([]);
+  });
+
+  it('asks nobody where the person who left is the only Executive, and names them to the next one', async () => {
+    const p = await staff([{ entityId: E, roleKey: 'executive' }]);
+    await leaves(p.employeeId, day(-1));
+    const undo = new Error('rolled back');
+    let told: unknown[] = [];
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`update users set status = 'suspended' where id <> ${p.id} and id in (
+                     select r.user_id from user_entity_roles r join roles o on o.id = r.role_id
+                      where o.key = 'executive' and r.entity_id = ${E})`;
+          const who = workers();
+          await tx`select set_config('app.user_id', ${who.id}, true),
+                          set_config('app.entity_ids', ${`{${E}}`}, true),
+                          set_config('app.permissions', ${serializeGrants(who.permissions)}, true)`;
+          told = await tx`select recipient_id from app.notice_left_sign_ins(
+                            ${E}::smallint, ${day(0)}::date, now(), null, 1000)
+                           where user_id = ${p.id}`;
+          throw undo;
+        }),
+      ),
+    ).rejects.toBe(undo);
+    expect(told).toEqual([]);
+    expect(await tell(p.employeeId, new Date())).toContain(exec.id);
   });
 
   it('waits for a last day still to come: the scan tells it that morning, once, or days later when it did not run, where nobody but they close it', async () => {
@@ -1086,8 +1252,7 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
     for (const id of [wide.id, narrow.id]) {
       expect(out.closedUserIds).not.toContain(id);
       expect(await statusOf(id)).toBe('active');
-      // Told from the day after: this night has had its turn.
-      expect(await waiting(exec, id, morning(1))).toBeDefined();
+      expect(await waiting(exec, id, new Date())).toBeDefined();
     }
     // By hand, an Executive does.
     await run(exec, suspendUser, { userId: narrow.id });
@@ -1134,6 +1299,40 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
     expect(met.waited).toBe(true);
     expect(met.other?.closedUserIds).not.toContain(p.id);
     expect(await statusOf(p.id)).toBe('active');
+  });
+
+  it('waits for a record made or linked at another company while it runs, and leaves whoever has one', async () => {
+    const made = await staff(inCompany(E, OTHER));
+    await leaves(made.employeeId, day(-1));
+    const record = { entityId: OTHER, name: made.name, joinedOn: '2024-04-01', userId: made.id };
+    const making = await meets(await heldCommand(hr, createEmployee, record), () => close());
+    expect(making.waited).toBe(true);
+    expect(making.other?.closedUserIds).not.toContain(made.id);
+    expect(await statusOf(made.id)).toBe('active');
+
+    const tied = await staff(inCompany(E, OTHER));
+    await leaves(tied.employeeId, day(-1));
+    const { id } = await run<EmployeeDto>(hr, createEmployee, { ...record, userId: null });
+    const seen = await formOf(id);
+    const linking = await meets(
+      await heldCommand(hr, updateEmployee, { id, ...seen, userId: tied.id, seen }),
+      () => close(),
+    );
+    expect(linking.waited).toBe(true);
+    expect(linking.other?.closedUserIds).not.toContain(tied.id);
+    expect(await statusOf(tied.id)).toBe('active');
+  });
+
+  it('holds back no change of a staff record that links no sign-in', async () => {
+    const p = await staff();
+    const none = { entityId: OTHER, name: `No sign-in ${testTag(8)}`, joinedOn: '2024-04-01' };
+    const seen = await formOf(p.employeeId);
+    for (const [command, input] of [
+      [createEmployee, none],
+      [updateEmployee, { id: p.employeeId, ...seen, office: 'Second floor', seen }],
+    ] as const) {
+      expect((await meets(await heldCommand(hr, command, input), () => close())).waited).toBe(false);
+    }
   });
 
   it('reads the staff record again before each one it closes', async () => {
@@ -1214,25 +1413,6 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
     expect(await statusOf(p.id)).toBe('active');
   });
 
-  it('has the Executives told only of whom a night has had its turn at and left', async () => {
-    const told = async (p: { id: string; employeeId: string }, now?: Date) => {
-      const batch = await run<NoticeBatchDto>(
-        workers(),
-        notifyEvent,
-        { event: 'hr.employee.left', entityId: E, eventId: newId(), employeeId: p.employeeId },
-        now,
-      );
-      return batch.notices.map((n) => n.userId);
-    };
-    const kept = await staff([{ entityId: E, roleKey: 'executive' }]);
-    // Written down today for a last day gone by: the coming night still has its turn.
-    await leaves(kept.employeeId, day(-4));
-    expect(await told(kept)).toEqual([]);
-    expect(await waiting(exec, kept.id, new Date())).toBeUndefined();
-    expect(await told(kept, morning(1))).toContain(exec.id);
-    expect(await waiting(exec, kept.id, morning(1))).toBeDefined();
-  });
-
   it.each(['close', 'tell'] as const)(
     'makes somebody suspended before they left read Left, and opens nothing, where the setting is %s',
     async (setting) => {
@@ -1256,7 +1436,8 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
       expect(rows).toEqual([
         {
           before_json: { status: 'suspended' },
-          after_json: { status: 'offboarded', personLeft: true },
+          // It was closed before, and for another reason.
+          after_json: { status: 'offboarded' },
         },
       ]);
       expect((await close()).settledUserIds).not.toContain(p.id);

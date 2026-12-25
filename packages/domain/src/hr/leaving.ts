@@ -5,22 +5,12 @@ import { WORKSHOP_DEFAULTS, type SignInAfterLeaving } from '../workshop-defaults
 const DAY_MS = 86_400_000;
 
 /**
- * The latest last day whose sign-ins the Executives have to close by hand, in India's calendar.
- * Where they are only told (`tell`), today: a person is named from their last day on. Where the
- * platform closes them itself the night after (`close`), yesterday: whoever is still open then is
- * one it could not close, or its run did not come, and they are told in its place.
- */
-export function leftSignInsDay(
-  now: Date,
-  after: SignInAfterLeaving = WORKSHOP_DEFAULTS.hr.signInAfterLeaving,
-): string {
-  return istCalendarDate(after === 'close' ? new Date(now.getTime() - DAY_MS) : now);
-}
-
-/**
- * Where the platform closes the sign-ins itself, only a leaving written down before today has had a
- * night's run since: one entered today is the next night's, and nobody is asked to close by hand
- * what closes by itself (review DR8). Null where the Executives are only told.
+ * Whom the Executives are asked about, from the last day on, where the platform closes the sign-ins
+ * itself (`close`): whom the night leaves (an Executive, whoever another company still has at work,
+ * a sign-in merely taken off a record), and whoever it should have closed and did not. The second
+ * is known by this moment, midnight in India, before the night's run: what was so before it, a run
+ * has had its turn at; what was written down since waits for the next (`app.left_to_close()`).
+ * Null where the Executives are only told (`tell`), and everybody is named.
  */
 export function leftSignInsRecordedBefore(
   now: Date,

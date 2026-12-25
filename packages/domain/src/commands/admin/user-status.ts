@@ -153,8 +153,9 @@ async function leaveArchivedTeams(ctx: CommandContext, userId: string): Promise<
  * a fresh one (`admin.user.invite`). Read from the password itself (`app.user_has_password()`), so
  * an invitation used while the sign-in was closed counts. Anyone whose sign-in is open is answered
  * as is. Whatever sign-in or phone of theirs is still open ends first: a website sign-in under way
- * while the suspension was saved leaves one behind, which would open with the person's sign-in. A
- * person still marked as left is among what waits for the Executives again.
+ * while the suspension was saved leaves one behind, which would open with the person's sign-in. The
+ * sign-in of a person still marked as left closes again that night, but an Executive's
+ * (`hr.sign_in.close_left`).
  */
 export const reactivateUser = defineCommand({
   name: 'admin.user.reactivate',

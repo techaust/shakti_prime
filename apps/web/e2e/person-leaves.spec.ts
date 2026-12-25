@@ -1,5 +1,4 @@
 import type { Browser, Locator, Page } from '@playwright/test';
-import { setClocks } from './support/clock';
 import {
   dataGrid,
   expect,
@@ -21,9 +20,9 @@ import { PERSON_LEAVES_JOURNEY, storageStatePath, type SignedInRole } from './su
 // record are made through the screens alone, in RCREF, where no journey counts people and no
 // picture of Home is taken. HR gives a last day still to come, which leaves them at work, gives it
 // another day and takes it back with one press; then one that has passed. The night closes a
-// person's sign-in by itself but an Executive's, which this person is: the day after, the other
-// Executive reads on Home who can still sign in and closes it there, and HR puts the person back on
-// the staff list. On the way each question is asked with no signal once, and Home is read before HR
+// person's sign-in by itself but an Executive's, which this person is: at once the other Executive
+// reads on Home who can still sign in and closes it there, and HR puts the person back on the staff
+// list. On the way each question is asked with no signal once, and Home is read before HR
 // changes its mind. Whom the night did close is the seed's (`e2e/setup/person-leaves.ts`).
 
 test.describe.configure({ mode: 'serial' });
@@ -38,9 +37,8 @@ function day(n: number): string {
   return `${d}-${m}-${y}`;
 }
 
-async function asRole(browser: Browser, role: SignedInRole, aheadMs = 0): Promise<Page> {
+async function asRole(browser: Browser, role: SignedInRole): Promise<Page> {
   const context = await browser.newContext({ storageState: storageStatePath(role) });
-  if (aheadMs > 0) await setClocks(context, aheadMs);
   return context.newPage();
 }
 
@@ -202,15 +200,8 @@ test.describe('HR and an Executive', () => {
     // The pressed button is gone: the focus is on what undoes it.
     await expect(putBack).toBeFocused();
 
-    // Until the night has had its turn, nobody is asked to close it by hand.
-    const today = await asRole(browser, 'executive');
-    await today.goto('/home');
-    await expect(today.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(today.getByRole('listitem').filter({ hasText: `${name} left on` })).toHaveCount(0);
-    await today.context().close();
-
-    // The day after, Home names them to the other Executive, who closes it from there.
-    const exec = await asRole(browser, 'executive', DAY_MS);
+    // No night closes an Executive: Home names them to the other one at once, who closes it there.
+    const exec = await asRole(browser, 'executive');
     await exec.goto('/home');
     const waiting = exec.getByRole('list', { name: 'Left, and can still sign in' });
     const line = waiting.getByRole('listitem').filter({ hasText: name });

@@ -3683,6 +3683,13 @@
       "when": 1798188500754,
       "tag": "0525_vs_customers_waiting",
       "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1798215357735,
+      "tag": "0526_fu_sign_in_closes",
+      "breakpoints": true
     }
   ]
 }

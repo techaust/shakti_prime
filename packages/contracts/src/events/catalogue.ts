@@ -379,13 +379,12 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },
-  // The Executives are told while the person can still sign in (`left_can_sign_in`), once the night
-  // that closes the sign-ins of people who left has had its turn: by the notification scan on the day
-  // after. Where the platform closes none itself (`WORKSHOP_DEFAULTS.hr.signInAfterLeaving`), at once
-  // when the last day has come.
+  // The Executives are told while the person can still sign in (`left_can_sign_in`), at once when the
+  // last day has come, but of whoever the coming night closes by itself
+  // (`WORKSHOP_DEFAULTS.hr.signInAfterLeaving`): of them only when its run did not come.
   'hr.employee.left': {
     meaning:
-      'HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in.',
+      'HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in and the night does not close it.',
     emittedBy: ['hr.employee.deactivate'],
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
@@ -652,7 +651,7 @@ const eventCatalogue = {
   },
   'admin.user.suspended': {
     meaning:
-      'The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere.',
+      'The sign-in of a person was closed and they were signed out everywhere: by an Executive, one event for each company they have a role in, or by the night because they left, one event alone, of the company whose turn it was.',
     emittedBy: ['admin.user.suspend', 'hr.sign_in.close_left'],
     subscribed: false,
     payload: z.object({ revokedSessions: z.number().int().min(0) }).strict(),

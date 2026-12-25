@@ -21,7 +21,7 @@ import {
   type NoticeSettingRow,
 } from '../../notifications/push-plan';
 import { istCalendarDate } from '../../numbering/financial-year';
-import { leftSignInsDay, leftSignInsRecordedBefore } from '../../hr/leaving';
+import { leftSignInsRecordedBefore } from '../../hr/leaving';
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -619,7 +619,7 @@ async function leftSignInDrafts(
 ): Promise<NoticeDraft[]> {
   const rows = (await ctx.tx.execute(
     sql`select recipient_id, user_id, dedupe_key
-          from app.notice_left_sign_ins(${entityId}::smallint, ${leftSignInsDay(ctx.now)}::date,
+          from app.notice_left_sign_ins(${entityId}::smallint, ${istCalendarDate(ctx.now)}::date,
                                         ${leftSignInsRecordedBefore(ctx.now)}::timestamptz,
                                         ${employeeId}::uuid,
                                         ${employeeId === null ? NOTICE_SCAN_LIMIT : null}::integer)`,

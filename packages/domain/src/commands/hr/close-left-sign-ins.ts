@@ -24,8 +24,9 @@ interface LeftRow {
  *   end with them. The definer finds the people itself, so no caller names one, and leaves an
  *   Executive, whom only another Executive closes, and whoever a company still has on its staff
  *   list; they stay among what waits for the Executives.
- * One audit row a person says what changed, and that it was because they left; the day stands on
- * HR's own row.
+ * One audit row a person says what changed, and of whoever it closed that it was because they left;
+ * the day stands on HR's own row. One event a person, of the company whose turn it was: the run sees
+ * that company alone, and the person's other companies are not its to name.
  */
 export const closeLeftSignIns = defineCommand({
   name: 'hr.sign_in.close_left',
@@ -48,7 +49,7 @@ export const closeLeftSignIns = defineCommand({
         aggregateId: row.user_id,
         entityId: null,
         before: { status: 'suspended' },
-        after: { status: 'offboarded', personLeft: true },
+        after: { status: 'offboarded' },
       });
     }
     const settledUserIds = settled.map((r) => r.user_id);
