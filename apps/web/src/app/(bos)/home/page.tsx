@@ -423,6 +423,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     ),
   };
 
+  /** Where the Project Manager books a visit from here: the first of their companies they may. */
+  const booksIn = entitiesOf('project').find((id) =>
+    reach.may(id, ['projects.schedule.write', 'entity']),
+  );
   const primary: Partial<Record<DaySection, ReactNode>> = {
     caller: (
       <Button asChild>
@@ -468,9 +472,9 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
       </Suspense>
     ),
     project:
-      entitiesOf('project')[0] === undefined ? null : (
+      booksIn === undefined ? undefined : (
         <Button asChild>
-          <Link href={bookVisitHref(entitiesOf('project')[0] ?? 0)}>
+          <Link href={bookVisitHref(booksIn)}>
             <VisitScheduleIcon />
             {t('actions.bookVisit')}
           </Link>
