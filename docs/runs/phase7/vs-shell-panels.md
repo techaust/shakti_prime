@@ -545,9 +545,9 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
   - Point 6: `Page`'s `actions` and `page-actions.test.ts` are out, with their line in `docs/08-design-system.md`.
   - Point 5: marks mended in the help of Orders, Customers and Warranty claims, with five cases in `help/registry.test.ts`. The cases have not been run; the panel and the pages were held against each other in the browser as all eleven roles, and agree.
   - Points 1, 2 and 3: read, and looked at in the browser on the build before the mend (nothing of theirs changed since). Nothing to mend.
-- **Failed last:** the new journey on the build before the mend, in all three projects, as it should. It has not passed yet on a build with the mend: the first typecheck and build failed on `page.test.tsx`, which still handed `Page` the empty `actions`; that word is out of it, and both run again.
-- **Not done:** the typecheck and the build of the mend (running), the journey on that build, lint, format:check, copy-lint, unit tests, js-budget, the six journeys.
-- **Next step:** build, start the app on 3031, run `shell-panels.spec.ts -g "show from the foot"`.
+- **Point 4 is proved:** the new journey failed on the build before the mend in all three projects, and passes on the build with it in all three. The build passes.
+- **Not done yet (running):** the lane's journeys, js-budget, the typecheck, the whole lint, format:check, copy-lint, the unit tests.
+- **Next step:** read those runs and write the table of the six points.
 - **Not on GitHub:** nothing of the worktree. The database on 54331 is seeded, and holds five or so quotes for the snapshot company's lead that a probe of mine made by mistake: a fresh database before anyone takes pictures on it.
 
 ## Review
