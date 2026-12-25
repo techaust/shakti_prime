@@ -5,9 +5,9 @@
 | Branch | `fix/fu-field-server` on GitHub, from `feat/vs-field-2` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): attendance and claims written by a phone, a policy and a check |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from "For the lead" in the fix report of [vs-field-2](vs-field-2.md); built on Opus 5.6 at high, seat 12 (lane 969) |
-| State | built; the report is under "done" below |
-| Next step | the review, then the three pictures of the notification settings |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from "For the lead" in the fix report of [vs-field-2](vs-field-2.md); built on Opus 5.6 at high, seat 12 (lane 969); the fix round by seat 12 (lane 1041) and Opus 5.6 at high, seat 20 (lane 1094) |
+| State | the fix round is done and the branch is ready for `main`; the report is under "seat 20" below |
+| Next step | seat 15's look at M1 to M4, the three pictures of the notification settings, then the pull request |
 
 ## Brief
 The phone sends the truth and the office refuses it, four times. Each is mended at the office; the app changes only where it then may say more.
@@ -130,7 +130,7 @@ M1 to M4 and L1 to L3 are mended, each with a test that fails without its mend. 
 | M1 | A check-in at a job whose site was entered meanwhile is taken with the project's own site, for review; the refusal and its words are gone | `1a7e86881`, `beea2bd30` | `attendance-expenses.test.ts` (domain): "is taken with the job's own site, for review, where the office entered one meanwhile"; `field-day.test.ts`: "is kept with the site the office entered before it arrived …" |
 | M2 | `app.attendance_open_visit()`: where the last check-in at or before the time is closed, the next open one after it; each check-out ends one check-in, by the same rule for "closed" | `1a7e86881` | "is of the check-in after it by a clock put back, also with a closed visit before it"; "is not ended beforehand by a check-out recorded before the person came" |
 | M3 | *Send for approval* takes an optional `seen` and holds to it under the claim's lock; the phone and the website send it | `93b35cfd6`, `2f9a87c41` | "is not sent for approval as another claim than the person saw", "is sent as it was seen or not at all …"; `field-day.test.ts`: "sent for approval is the one the person saw …"; `day-hands.test.tsx` |
-| M4 | The website's form, on `feat/vs-people`'s, sends `seen` with *Save for later* and *Send for approval*. When the claim changed elsewhere it stays as typed and shows each spend that differs, as it was read beside what stands now, with one button to take what is there | `2f9a87c41`, `298dc35e7`, `2389ec44b` | `claim-editor.test.tsx` (5 new), `expenses.test.ts` (contracts), `expenses.spec.ts`: "a claim changed elsewhere while it was open is shown, and never saved over unread" |
+| M4 | The website's form, on `feat/vs-people`'s, sends `seen` with *Save for later* and *Send for approval*. When the claim changed elsewhere it stays as typed and shows each spend that differs, as it was read beside what stands now, with one button to take what is there | `2f9a87c41`, `298dc35e7`, `2389ec44b`, `f9f85f2e1` | `claim-editor.test.tsx` (5 new), `expenses.test.ts` (contracts), `expenses.spec.ts`: "a claim changed elsewhere while it was open is shown, and never saved over unread" |
 | L1 | One lock a person before the id is looked for, so the same check-out sent twice at once has one answer | `1a7e86881` | "is one answer for one check-out sent twice at the same instant" |
 | L2 | A check-out more than 24 hours after its check-in is for review, on the job or off it | `1a7e86881` | "is for review more than a day after its check-in, on the job or off it" |
 | L3 | The spends are compared as text | `1a7e86881` | "reads what was bought as it is written, never as a number" |
@@ -163,7 +163,9 @@ Of L4 to L9: **L6** came with L1 (a check-in's id used again for another type, t
 
 | Check | On | Result |
 |---|---|---|
-| Typecheck, all packages | `f8072dbe7` | passed |
+| Typecheck, all packages | `f9f85f2e1` | passed |
+| Unit tests of `web` and `ui`; build; `js-budget`; lint of the folders changed | `f9f85f2e1` | 4,052 (1 skipped) and 275 passed; passed; 153 pages within; passed |
+| Typecheck of `web`, lint and Prettier of the last change (one journey) | `4c951c652` | passed |
 | Unit tests, all packages, none stopped early | `f8072dbe7` | web 4,052, domain 4,593, field 709, contracts 394, ui 275, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20 passed; 2 skipped as on `main` |
 | Build; `js-budget` | `f8072dbe7` | passed; all 153 pages within their budget |
 | `copy-lint`; `db:generate` | `f8072dbe7` | clean; nothing to migrate |
@@ -178,13 +180,24 @@ Of L4 to L9: **L6** came with L1 (a check-in's id used again for another type, t
 
 **The faults put back,** one at a time, on `298dc35e7`: M1, M2 (the function as it was), M3, M4 in three places, L1, L2, L3 and the reason a check-in waits; on `f8072dbe7`: the phone's `seen` at *Send for approval* and M5's call. Each was caught by 1 to 5 tests, and each was taken out again. The migration's number and #494's text in the export are all that changed in the code of the points since.
 
-**In the browser:** not yet; it waits for its turn.
+**In the browser** (a production build of `f9f85f2e1` against 54331, each run through the lock, no picture compared; the counts hold the sign-ins)
+- **Journeys in light, dark and phone:** `expenses`, `expense-approval`, `attendance`, `my-work` and `notifications` on `f8072dbe7`: 113 passed, 2 skipped (as written: "all read at once" runs in one project). `expenses`, `attendance` and `notifications` again on `f9f85f2e1`: 77 passed, one of them at its second try. The cause was in this slice's own journey: it reloaded the page at the words of the first save, before the second was kept. It now waits for the mark of what is unsaved to go (`4c951c652`); 4 rounds in each project passed with no second try, and so did `design` and `expenses` whole (193 passed), since the notice is a shared part.
+- **The claim, at 1280 and 400 wide, light and dark, text at twice its size, by the keyboard.** Changed elsewhere while it was open:
+  - *Save for later* and *Send for approval* save and send nothing, keep what was typed and take the focus to the notice. One Tab reaches "Use what is there now"; Enter takes it, and the focus goes to *Add a spend*.
+  - Pressed again after the notice, *Save* puts this page's claim in the place of the other, as the notice says.
+  - Changed between the save and the sending of one press: the same notice, and nothing is sent.
+  - Taken over with spends that have no receipt, *Send* names the two that lack one.
+  - Sent for approval elsewhere: "This claim has been sent for approval, so it can no longer be changed."
+- **Team attendance and one check-in at a job with no place,** the same widths and themes: the reasons read rightly, nothing is wider than the page, no accessibility fault, and the keyboard goes back, *Turn down*, *Accept*, photo.
+- **Found and mended (`f9f85f2e1`):** the spends in the notice stood at the far side, line by line; on a phone the notice began above the screen; the check-in said "Measured from: the site of a visit" though nothing was measured. All three were seen mended in the browser, and the second and third have an assertion (`claim-editor.test.tsx`, `people-pages.test.tsx`).
+- **Seen, and not this slice's:** with text at twice its size on a phone, the button "Choose a file" of the shared uploader and the company's box on Team attendance stand a little past their edge.
 
 **Pictures to make:** `notification-settings` in the three projects (one more kind of notice). No picture of the claims or the attendance pages should differ: their seeds hold no job without a site and no claim changed elsewhere.
 
 **Decided here, which the brief did not settle**
 - The two new reasons above and their words.
-- The button "Use what is there now" takes the office's spends into the form; saving again without it is refused again. There is no button that writes over.
+- The button "Use what is there now" takes the office's spends into the form. Pressing *Save* or *Send* again after the notice puts this page's claim in their place, since the person has then read them; one changed yet again meanwhile is shown anew.
+- The shared notice (`packages/ui/src/changed-facts.tsx`) brings its first line into sight, for every page that uses it.
 - A spend is matched by its id; one the other side added or removed is shown as such.
 
 **Not done, not checked**
