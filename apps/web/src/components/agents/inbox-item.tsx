@@ -198,7 +198,8 @@ export function InboxItem({
                           pipelineKey: item.segment ?? undefined,
                           show: 'open',
                         })}
-                        className={link}
+                        // In a sentence a colour alone does not make a link (WCAG 1.4.1).
+                        className="text-accent-text underline underline-offset-4"
                       >
                         {chunks}
                       </Link>

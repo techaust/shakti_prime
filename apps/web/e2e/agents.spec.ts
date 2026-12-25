@@ -92,6 +92,7 @@ test.describe('as a tele-caller', () => {
     await expect(question).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
+    await expect(item).toBeFocused();
     // R asks about leaving it, as A does about carrying it out.
     await page.keyboard.press('r');
     const leaving = page.getByRole('dialog', { name: 'Do not add?' });
