@@ -145,6 +145,7 @@ The seeds of the journeys have nine; each finds one record, made by a command of
 | B | domain | b928b0fab | 03:22:32 to 03:45:20 | 3774 passed, **2 failed** (exit 1) |
 | B | web | eedf7fef9 | 03:46:38 to 03:57:04 | 1028 passed, 3 skipped |
 | C | domain | 333a16ac2 | 04:07:05 to 04:29:40 | 3772 passed, **4 failed** (exit 1) |
+| C | db | d7c16a2d9 | 04:30:03 to 04:38:43 | 3970 passed |
 
 <!-- end of the rounds -->
 
