@@ -518,6 +518,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     toBinId: newId(),
     qty: '1',
   },
+  'inventory.receipt.put_away': {
+    entityId: 1,
+    receiptId: newId(),
+    lines: [{ receiptLineId: newId(), qty: '1.000', binId: newId() }],
+  },
   'inventory.stock.adjust': {
     entityId: 1,
     itemId: newId(),

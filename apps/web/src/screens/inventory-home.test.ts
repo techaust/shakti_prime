@@ -88,6 +88,9 @@ describe('the Inventory home (H4)', () => {
     expect(figureHref('noMovement', 1)).toBe(
       '/inventory/stock?company=1&view=items&only=no_movement',
     );
+    expect(figureHref('toPutAway', 1)).toBe(
+      '/inventory/stock?company=1&view=items&only=to_put_away',
+    );
     expect(figureHref('inQuarantine', 4)).toBe(
       '/inventory/stock?company=4&view=items&only=in_quarantine',
     );

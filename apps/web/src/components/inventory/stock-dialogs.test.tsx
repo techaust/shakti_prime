@@ -32,6 +32,7 @@ const bins = vi.hoisted(() => ({
   bins: [
     { id: '01990000-0000-7000-8000-0000000000a1', code: 'A1', kind: 'storage' },
     { id: '01990000-0000-7000-8000-0000000000b1', code: 'B1', kind: 'storage' },
+    { id: '01990000-0000-7000-8000-0000000000c1', code: 'RECEIVING', kind: 'receiving' },
   ],
   failure: undefined,
 }));
@@ -39,7 +40,7 @@ vi.mock('./use-hub-bins', () => ({ useHubBins: () => bins }));
 
 const words = en.inventory.dialogs;
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-const [A1, B1] = bins.bins.map((bin) => bin.id);
+const [A1, B1, RECEIVING] = bins.bins.map((bin) => bin.id);
 const HUB = id(0x10);
 const item = (facts: Partial<StockItemDto>): StockItemDto => ({
   id: id(1),
@@ -90,6 +91,32 @@ const chooseTo = (bin: string | undefined) =>
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, bin);
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
+
+describe('where a form starts', () => {
+  const row = (binId = '', binKind: 'storage' | 'receiving', onHand: string) => ({
+    hubId: HUB,
+    binId,
+    binKind,
+    onHand,
+  });
+  const stock = [
+    row(A1, 'storage', '0.000'),
+    row(B1, 'storage', '4.000'),
+    row(RECEIVING, 'receiving', '8.000'),
+  ];
+  const starts = (box: string) => (document.getElementById(box) as HTMLSelectElement).value;
+
+  it('is the bin that holds the goods: in receiving when they are moved, on a shelf when corrected', async () => {
+    await mount(<MoveDialog {...form} stock={stock} item={item({})} />);
+    expect(starts('stock-move-from')).toBe(RECEIVING);
+    await unmount();
+    await mount(<AdjustDialog {...form} stock={stock} item={item({})} />);
+    expect(starts('stock-adjust-bin')).toBe(B1);
+    await unmount();
+    await mount(<MoveDialog {...form} stock={stock.slice(0, 2)} item={item({})} />);
+    expect(starts('stock-move-from')).toBe(B1);
+  });
+});
 
 describe('Adjust stock', () => {
   it('says that a lost answer is lost and that trying again saves nothing twice', async () => {

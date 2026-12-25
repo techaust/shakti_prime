@@ -30,7 +30,7 @@ export const FIGURE_GROUPS = [
       'supplierClaims',
     ],
   },
-  { id: 'health', figures: ['belowReorder', 'noMovement', 'inQuarantine'] },
+  { id: 'health', figures: ['toPutAway', 'belowReorder', 'noMovement', 'inQuarantine'] },
 ] as const satisfies readonly { id: string; figures: readonly InventoryHomeFigure[] }[];
 
 export type FigureGroup = (typeof FIGURE_GROUPS)[number]['id'];
@@ -62,6 +62,7 @@ const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   claimsSerialIdentified: 'inventory-warranty',
   claimsReplacementIssued: 'inventory-warranty',
   supplierClaims: 'inventory-warranty',
+  toPutAway: 'inventory-stock',
   belowReorder: 'inventory-stock',
   noMovement: 'inventory-stock',
   inQuarantine: 'inventory-stock',
@@ -126,6 +127,8 @@ export function figureHref(figure: InventoryHomeFigure, entityId: number): Route
     case 'claimsReplacementIssued':
     case 'supplierClaims':
       return `/inventory/warranty?company=${company}&state=${CLAIM_STATE[figure] ?? ''}` as Route;
+    case 'toPutAway':
+      return `/inventory/stock?company=${company}&view=items&only=to_put_away` as Route;
     case 'belowReorder':
       return `/inventory/stock?company=${company}&view=low` as Route;
     case 'noMovement':

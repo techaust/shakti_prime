@@ -86,6 +86,8 @@ function figureSql(
     // The lists of Stock: what runs low, and the items of All items it is narrowed to.
     case 'belowReorder':
       return listedInStock(blind, 'running_low', entityId, now);
+    case 'toPutAway':
+      return listedInStock(blind, 'to_put_away', entityId, now);
     case 'noMovement':
       return listedInStock(blind, 'no_movement', entityId, now);
     case 'inQuarantine':

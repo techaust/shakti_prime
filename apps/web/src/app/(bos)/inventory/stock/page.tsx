@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   listHubNames,
+  listReceiptsToPutAway,
   listRunningLow,
   listStockItems,
   readStockTabs,
@@ -18,6 +19,7 @@ import {
   StockItemsList,
   type CompanyNames,
 } from '../../../../components/inventory/stock-lists';
+import { ReceiptsToPutAway } from '../../../../components/inventory/receipts-to-put-away';
 import { StockTabs } from '../../../../components/inventory/stock-tabs';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
@@ -94,8 +96,13 @@ export default async function StockPage({
   const several = principal.entityIds.length > 1;
   const companies: CompanyNames = several && asked === undefined ? names : undefined;
 
-  const [t, hubs, tabs, low, items] = await Promise.all([
+  // W8: over the items to put away, the receipts they came with, each put away with one press.
+  const receiving = (
+    onlyItems === 'to_put_away' && filters.hubId === undefined ? principal.entityIds : []
+  ).filter((id) => asked === undefined || id === asked);
+  const [t, receipts, hubs, tabs, low, items] = await Promise.all([
     getTranslations('inventory.stockPage'),
+    Promise.all(receiving.map((entityId) => listReceiptsToPutAway({ entityId }))),
     listHubNames(),
     readStockTabs({ ...scope, tabs: ['running_low', 'items'] }),
     view === 'low'
@@ -162,6 +169,16 @@ export default async function StockPage({
         <HiddenHubs hubs={answer.data.hiddenHubs} companies={companies} />
       ) : null}
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
+      {receipts.map((read, i) =>
+        read.ok ? (
+          <ReceiptsToPutAway
+            key={receiving[i]}
+            receipts={read.data.receipts}
+            more={read.data.more}
+            canMove={can('inventory.stock.move', 'entity')}
+          />
+        ) : null,
+      )}
       {low?.ok === true && low.data.items.length > 0 ? (
         <RunningLowList rows={low.data.items} companies={companies} list={list} />
       ) : null}

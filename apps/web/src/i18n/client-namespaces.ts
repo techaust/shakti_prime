@@ -78,7 +78,7 @@ export const CLIENT_SCOPES = {
   ],
   '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'formPage', 'listWait', 'procurement', 'scan', 'unsaved'],
+  '/procurement': ['common', 'files', 'formPage', 'listWait', 'procurement', 'putAway', 'scan', 'unsaved'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
@@ -91,6 +91,7 @@ export const CLIENT_SCOPES = {
     'files',
     'holds',
     'inventory',
+    'putAway',
     // R2: the return and leftover stock screens, and leftover stock on the dispatch screens.
     'returns',
     'scan',

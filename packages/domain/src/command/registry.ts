@@ -196,6 +196,7 @@ import {
   updateBin,
   updateHub,
 } from '../commands/inventory/hubs';
+import { putAwayReceipt } from '../commands/inventory/put-away';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
 // DP1 privacy rights requests, incidents and the grievance contact
 import {
@@ -655,6 +656,7 @@ export const commands = Object.freeze({
   [updateBin.name]: updateBin,
   [archiveBin.name]: archiveBin,
   [transferStock.name]: transferStock,
+  [putAwayReceipt.name]: putAwayReceipt,
   [adjustStock.name]: adjustStock,
   [reverseStock.name]: reverseStock,
   // H3 stock counts

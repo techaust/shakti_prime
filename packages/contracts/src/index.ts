@@ -55,6 +55,7 @@ export * from './inventory/reports';
 export * from './inventory/dcr';
 // vs-stock: the stock, dispatch and count screens' reads
 export * from './inventory/stock-work';
+export * from './inventory/put-away';
 export * from './inventory/dispatch-work';
 export * from './inventory/count-work';
 export * from './catalogue/serial-pattern';

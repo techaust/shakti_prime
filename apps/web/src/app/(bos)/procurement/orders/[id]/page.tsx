@@ -8,6 +8,8 @@ import { notFound } from 'next/navigation';
 import { readPurchaseArrivals } from '../../../../../actions/buying';
 import { getVendor } from '../../../../../actions/procurement';
 import { getPurchaseOrder } from '../../../../../actions/purchase-orders';
+import { listReceiptsToPutAway } from '../../../../../actions/stock-work';
+import { ReceiptsToPutAway } from '../../../../../components/inventory/receipts-to-put-away';
 import { ReadAgain } from '../../../../../components/procurement/read-again';
 import {
   OrderBadge,
@@ -58,8 +60,9 @@ export default async function PurchaseOrderPage({
   const { principal, access } = await screenAccess(navRequires('procurement'));
   const id = addressId((await params).id);
   if (id === undefined) notFound();
-  const [t, result, arrivals, query] = await Promise.all([
+  const [t, putAway, result, arrivals, query] = await Promise.all([
     getTranslations('buying'),
+    getTranslations('putAway'),
     getPurchaseOrder({ purchaseOrderId: id }),
     readPurchaseArrivals({ purchaseOrderId: id }),
     searchParams,
@@ -100,6 +103,12 @@ export default async function PurchaseOrderPage({
   const today = istToday(new Date());
   const receipts = powers.canReceive && arrivals.ok ? arrivals.data.receipts : [];
   const inStock = receipts.filter((receipt) => receipt.state === 'posted');
+  // W8: what came in and still stands in receiving, where no order can have it.
+  const cameIn = arrivals.ok && arrivals.data.receipts.some((r) => r.state === 'posted');
+  const toPutAway =
+    cameIn && hasGrant(grants, 'inventory.stock.read', 'entity')
+      ? await listReceiptsToPutAway({ entityId: order.entityId, purchaseOrderId: order.id })
+      : undefined;
   // With no rates yet the band itself leads to the draft.
   const changes = allowed.edit && !ratesMissing(order);
 
@@ -196,6 +205,18 @@ export default async function PurchaseOrderPage({
             today={today}
           />
         </OrderPlace>
+        {toPutAway === undefined ? null : toPutAway.ok ? (
+          <ReceiptsToPutAway
+            receipts={toPutAway.data.receipts}
+            more={toPutAway.data.more}
+            canMove={hasGrant(grants, 'inventory.stock.move', 'entity')}
+          />
+        ) : (
+          <ReadAgain
+            title={putAway('failed')}
+            failure={firstFailure(toPutAway) ?? { error: 'internal', attempt: 0 }}
+          />
+        )}
         <OrderSheet order={order} arrivals={arrivals.ok ? arrivals.data : undefined}>
           {arrivals.ok ? null : (
             <ReadAgain

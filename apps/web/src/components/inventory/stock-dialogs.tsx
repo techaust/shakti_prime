@@ -93,11 +93,21 @@ interface StockFormProps {
   onSaved: () => void;
 }
 
-/** The hub and bin a form opens on: a storage bin that holds the item, else the first hub. */
-function startPlace(hubs: readonly HubChoice[], stock: readonly BinStock[]) {
-  const held = stock.filter((row) => hubs.some((hub) => hub.id === row.hubId));
-  const first = held.find((row) => row.binKind === 'storage') ?? held[0];
-  return { hubId: first?.hubId ?? hubs[0]?.id ?? '', binId: first?.binId ?? '' };
+/**
+ * The hub and bin a form opens on: a bin of the first kind that holds some of the item, else any
+ * that does, else the first hub. Goods to move are first those in receiving, which wait for their
+ * shelf (W8), and never those of a bin that is empty.
+ */
+function startPlace(
+  hubs: readonly HubChoice[],
+  stock: readonly BinStock[],
+  first: 'storage' | 'receiving',
+) {
+  const held = stock.filter(
+    (row) => Number(row.onHand) > 0 && hubs.some((hub) => hub.id === row.hubId),
+  );
+  const place = held.find((row) => row.binKind === first) ?? held[0];
+  return { hubId: place?.hubId ?? hubs[0]?.id ?? '', binId: place?.binId ?? '' };
 }
 
 function HubField({
@@ -292,7 +302,7 @@ export function AdjustDialog({
   const t = useTranslations('inventory.dialogs');
   const common = useTranslations('common');
   const { quantity } = useCatalogueText();
-  const [place, setPlace] = useState(() => startPlace(hubs, stock));
+  const [place, setPlace] = useState(() => startPlace(hubs, stock, 'storage'));
   const { bins, failure: binsFailure } = useHubBins(place.hubId);
   const [adjustment, setAdjustment] = useState<StockAdjustment>('gain');
   const what = useWhat(entityId, item);
@@ -428,7 +438,7 @@ export function MoveDialog({
   const t = useTranslations('inventory.dialogs');
   const common = useTranslations('common');
   const { quantity } = useCatalogueText();
-  const [from, setFrom] = useState(() => startPlace(hubs, stock));
+  const [from, setFrom] = useState(() => startPlace(hubs, stock, 'receiving'));
   const [toBinId, setToBinId] = useState('');
   const { bins, failure: binsFailure } = useHubBins(from.hubId);
   const what = useWhat(entityId, item);
@@ -476,7 +486,12 @@ export function MoveDialog({
           hubs={hubs}
           value={from.hubId}
           onChange={(hubId) => {
-            setFrom({ hubId, binId: stock.find((row) => row.hubId === hubId)?.binId ?? '' });
+            const { binId } = startPlace(
+              hubs.filter((hub) => hub.id === hubId),
+              stock,
+              'receiving',
+            );
+            setFrom({ hubId, binId });
             setToBinId('');
           }}
         />

@@ -593,6 +593,9 @@
     "stock_bin_missing": "We couldn't find that bin. Refresh the page and choose the bin again.",
     "stock_bin_archived": "That bin or its hub is no longer in use. Choose another bin.",
     "stock_transit_pair": "Goods in transit can only move to or from the two hubs they travel between.",
+    "receipt_nothing_to_put_away": "Nothing of this receipt is left to put away. Refresh the page to see where the goods are.",
+    "receipt_put_away_changed": "Some of these goods were moved since this page opened. Refresh the page, then put away the rest.",
+    "receipt_shelf_unusable": "Goods go onto a shelf in use at the hub they came into. Choose another one.",
     "stock_transfer_hubs_differ": "Both bins must be in the same hub. To send stock to another hub, use a dispatch.",
     "stock_item_missing": "We couldn't find that item. Refresh the page and try again.",
     "stock_item_inactive": "This item is no longer sold, so its stock can't be moved.",
@@ -12334,6 +12337,7 @@
         "anyCategory": "Any category",
         "only": "Kind of stock",
         "anyStock": "Any stock",
+        "to_put_away": "To put away",
         "no_movement": "No movement in {days} days",
         "in_quarantine": "In quarantine"
       },
@@ -17498,6 +17502,7 @@
       "claimsSerialIdentified": "Claims with the serial identified",
       "claimsReplacementIssued": "Claims with a replacement given",
       "supplierClaims": "Claims with the supplier",
+      "toPutAway": "Items to put away",
       "belowReorder": "Running low",
       "noMovement": "No movement in {days} days",
       "inQuarantine": "Held in quarantine"
@@ -19355,6 +19360,21 @@
     "elsewhere": "{names}{more, plural, =0 {} other { and # more}} {count, plural, one {is} other {are}} on the staff of another company too: a day worked there counts as absent here.",
     "dueUnchecked": "It could not be checked whether anything has changed since.",
     "dueUnread": "What is still open could not be checked."
+  },
+  "putAway": {
+    "title": "{count, plural, one {Put 1 item on its shelf} other {Put {count, number} items on their shelves}}",
+    "about": "{number} came to {hub} on {date} and still stands in receiving. No order can have these goods until they are on a shelf.",
+    "shelf": "Shelf",
+    "shelfFor": "for {item}",
+    "chooseShelf": "Choose a shelf",
+    "shelfMissing": "Choose a shelf for it.",
+    "noShelves": "{hub} has no shelf yet. Add one under Godowns, then put the goods away.",
+    "putAway": "Put away",
+    "done": "{count, plural, one {1 item is on its shelf.} other {{count, number} items are on their shelves.}}",
+    "who": "The Inventory Manager puts them on their shelves.",
+    "receipts": "Receipts to put away",
+    "older": "Older receipts wait too. They show here once these are put away.",
+    "failed": "What is to be put away did not load"
   },
   "money": {
     "company": "Company",

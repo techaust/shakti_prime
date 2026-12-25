@@ -95,6 +95,7 @@ export const STOCK_COUNT_SCOPES = [
 
 /** What the overview counts of the items a company holds, each a filter of All items. */
 export const STOCK_ITEMS_ONLY = [
+  'to_put_away',
   'no_movement',
   'in_quarantine',
 ] as const satisfies readonly StockItemsOnly[];

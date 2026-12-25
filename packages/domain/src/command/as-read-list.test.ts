@@ -181,6 +181,7 @@ const SAFE: Readonly<Record<string, string>> = {
     crm.customer.unmerge crm.lead.merge crm.tag.archive crm.lead.tag crm.lead.untag
     crm.consent.record crm.consent.withdraw calls.recording.play messaging.voice_note.play
     voice.stop.set inventory.hub.archive inventory.bin.archive inventory.stock.transfer
+    inventory.receipt.put_away
     inventory.stock.reverse inventory.serial.dcr_certificate.set inventory.label.print
     inventory.label.reprint catalogue.item.archive catalogue.kit.archive admin.team.rename
     admin.team.archive admin.user.reactivate admin.session.revoke privacy.request.item.choose

@@ -10,6 +10,7 @@ import {
   GetStockCardInput,
   ListHubsInput,
   ListStockBalancesInput,
+  PutAwayReceiptInput,
   ReadStockValuationInput,
   ReverseStockInput,
   TransferStockInput,
@@ -37,6 +38,7 @@ import {
   listHubs as listHubsQuery,
   listStockBalances as listStockBalancesQuery,
   readStockValuation as readStockValuationQuery,
+  putAwayReceipt as putAwayReceiptCommand,
   reverseStock as reverseStockCommand,
   transferStock as transferStockCommand,
   updateBin as updateBinCommand,
@@ -145,6 +147,20 @@ export async function transferStock(
     'transferStock',
     TransferStockInput,
     transferStockCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** What a goods receipt left in receiving, onto the shelves chosen for it, all of it at once. */
+export async function putAwayReceipt(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<StockMovedDto>> {
+  return companyCommand(
+    'putAwayReceipt',
+    PutAwayReceiptInput,
+    putAwayReceiptCommand,
     rawInput,
     idempotencyKey,
   );

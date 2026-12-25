@@ -272,6 +272,7 @@ export {
   updateHub,
 } from './commands/inventory/hubs';
 export { adjustStock, reverseStock, transferStock } from './commands/inventory/stock';
+export { putAwayReceipt } from './commands/inventory/put-away';
 // R3 warranty claims
 export {
   identifyWarrantySerial,
@@ -301,6 +302,7 @@ export {
 } from './queries/inventory/stock';
 // vs-stock: the stock, dispatch and count screens' reads
 export { listRunningLow, listStockItems, readStockTabs } from './queries/inventory/stock-lists';
+export { listReceiptsToPutAway } from './queries/inventory/put-away';
 export { readItemOrders } from './queries/inventory/item-orders';
 export {
   findDispatches,

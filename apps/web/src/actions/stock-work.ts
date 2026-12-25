@@ -15,6 +15,7 @@ import {
   type ItemValueDto,
   type ItemVendorRatesDto,
   type PickBinsDto,
+  type ReceiptsToPutAwayDto,
   type RunningLowPageDto,
   type StockItemPageDto,
   type StockTabsDto,
@@ -28,6 +29,7 @@ import {
   listHubNames as listHubNamesQuery,
   listItemVendorRates as listItemVendorRatesQuery,
   listItemVendors as listItemVendorsQuery,
+  listReceiptsToPutAway as listReceiptsToPutAwayQuery,
   listRunningLow as listRunningLowQuery,
   listStockItems as listStockItemsQuery,
   readCountDifferences as readCountDifferencesQuery,
@@ -89,6 +91,17 @@ export async function listStockItems(rawInput: unknown): Promise<ActionResult<St
   return read('listStockItems', rawInput, (who, within) =>
     executeQuery(who, within, (ctx) => listStockItemsQuery(ctx, rawInput), {
       name: 'listStockItems',
+    }),
+  );
+}
+
+/** The goods receipts of a company that still stand in receiving, with the shelves of their hub. */
+export async function listReceiptsToPutAway(
+  rawInput: unknown,
+): Promise<ActionResult<ReceiptsToPutAwayDto>> {
+  return read('listReceiptsToPutAway', rawInput, (who, within) =>
+    executeQuery(who, within, (ctx) => listReceiptsToPutAwayQuery(ctx, rawInput), {
+      name: 'listReceiptsToPutAway',
     }),
   );
 }

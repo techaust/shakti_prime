@@ -71,18 +71,19 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
       offset 0)`;
 
 /**
- * An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`.
- * The quarantine bins' balances are read once and each item looked up among them, so a counter's
+ * An item with a balance above zero in a bin of this kind of the company of `e`, over `i` and `e`.
+ * Those bins' balances are read once and each item looked up among them, so a counter's
  * blind-count policy is weighed on those alone; asked item by item it was on every balance held.
  * `is true` keeps it such a look-up: as a join it was guessed at a few rows and read for each item.
  */
-const inQuarantine = (
+const standsIn = (
+  kind: 'receiving' | 'quarantine',
   companies: readonly number[],
   hubId: string | undefined,
 ): SQL => sql`((e.id, i.id) in (
       select b.entity_id, b.item_id from stock_balances b
        where b.entity_id = any(${companyArray(companies)}) and b.qty_on_hand > 0
-         and b.bin_id = any(array(select bn.id from bins bn where bn.kind = 'quarantine'))
+         and b.bin_id = any(array(select bn.id from bins bn where bn.kind = ${kind}))
          ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}) is true)`;
 
 /**
@@ -95,7 +96,8 @@ const itemListed = (
   only: StockItemsOnly | undefined,
   now: Date,
 ): SQL => {
-  if (only === 'in_quarantine') return inQuarantine(companies, hubId);
+  if (only === 'in_quarantine') return standsIn('quarantine', companies, hubId);
+  if (only === 'to_put_away') return standsIn('receiving', companies, hubId);
   return only === 'no_movement'
     ? sql`${heldBy(hubId)} and ${noMovementSince(sql`e.id`, noMovementCutoff(now))}`
     : heldBy(hubId);
@@ -180,7 +182,8 @@ async function lowAmong(
  * Stock › All items: each item a company holds, once, by name, with what is on hand, held for
  * orders and free, and the hubs it stands in; at one hub when it is named. The page's items are
  * found first and only theirs are summed, so no company's balances are added up as a whole.
- * `only` leaves what the overview counts: what has not moved, or stands in quarantine.
+ * `only` leaves what the overview counts: what is still to be put away, has not moved, or stands in
+ * quarantine.
  */
 export async function listStockItems(
   ctx: Ctx,
