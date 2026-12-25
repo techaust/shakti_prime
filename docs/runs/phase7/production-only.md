@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
-| State | part one is built (seat 12, lanes 962 and 991), reviewed by seats 18, 1 and 14; the first round of mends (E1, E2, E6 to E11, E14, E16) is built and reported (seat 12, lane 1130, Opus 5.6 at high, 25-12-2026 UTC); the second round and part two are still to come |
-| Next step | the full security suite on the tip; the owner reads the checks files; then the second round of mends (lane 1137), and part two after the last area has merged |
+| State | part one is built (seat 12, lanes 962 and 991), reviewed by seats 18, 1 and 14; the first round of mends (E1, E2, E6 to E11, E14, E16) is built and reported (seat 12, lane 1130, Opus 5.6 at high, 25-12-2026 UTC); the second round (N1 to N9, R1 to R9, the legal hold, the scope pack) is built by seat 12 (lane 1137, Opus 5.6 at high, 25-12-2026 UTC); part two is still to come |
+| Next step | the full security suite on the tip; seats 18 and 14 look once more, each at its own findings; the owner reads the checks files; part two after the last area has merged |
 
 **Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
@@ -800,7 +800,69 @@ The clean start refuses while a legal hold is on for any company or the group (t
 
 ### 25-12-2026, seat 12 (lane 1137): the second round of mends
 
-**Interim, while the lane runs.** Everything of the second round is built: N1 to N9, R1 to R9, the legal hold, the runbook ([DEPLOY §6](../../runbooks/deploy.md#6-the-clean-start-once-before-the-groups-first-real-record)) and the scope pack. The new tests were run on the first round's code first: 56 failed there, and pass now. The rehearsal's seven tests pass with PostgreSQL 17's own tools. Of 43 checks of this round, each taken out once, all those tried so far are noticed. **Still to come:** the whole way by hand once more, a stopped run with a release over it as a test, the last checks, the table.
+Opus 5.6 at high, in the cloud. No hosted service was called, and no checks file is changed. The code is that of `@@COMMIT@@`. **All of N1 to N9 and R1 to R9 is mended,** with the legal hold and the scope pack for the outside security test.
+
+#### For the lead first
+1. **SUITE PLEASE** on `@@COMMIT@@`. The clean start's own files are run (below), the full suite is not.
+2. **A project restored from a copy lacks the live screens' rules** ([DATABASE §10](../../05-database.md#10-backups-and-recovery), *A restored project becomes production*). The copy does not hold the schema `bos_realtime`, and its record of migrations says that the one that makes it has run. Readiness does not notice. That section is part two's: it needs a step that runs the text of `…_sr1_realtime_policies.sql` again. The test of the backup's schemas could not see it and now names it.
+3. **The way back may end before the first Executive.** The runbook closes it with step 13. I read the list of the schedules but did not run them on an empty database: one of the night's jobs may write a record itself, and then `back` refuses. So the runbook says to do steps 12 and 13 one after the other.
+4. **One point stands otherwise than the ruling's words.** The migrations are looked at with the tables already held, right before the emptying, and not as its last statement: by then their own table is emptied. Nobody can change it in between. The strangers are looked at last, as ruled.
+
+#### What was mended
+Each was seen on the first round's code by the new tests: 56 failed there (4 unit, 52 on databases). Line numbers are in `packages/db/src/clean-start/`. Tests: *R* refusals, *I* interrupted, *B* back, *L* look, *H* rehearsal, *U* unit.
+
+| Finding | Mend | Test | Seen before |
+|---|---|---|---|
+| N1, R1 | `bos_realtime` is the app's own and stays (`known.ts:30`); anything else in it is a stranger. The rehearsal's databases have stand-ins of Supabase's `auth` and `realtime` | R, H, U | the rehearsal refused `stranger`, as production would have |
+| N2 | Strangers are looked for as the last thing in the emptying, with every new table (`run.ts:217`), and before each step of the dropping (`run.ts:136`). No table is dropped with a record in it (`work.ts:64`) | R, five ways; H | the table went, nothing was said |
+| R6 | The first day asks for strangers and for the migrations in both directions, twice (`run.ts:252`) | I, five ways | "as on its first day" with each of them in it |
+| N3, R4 | Behind the note, what the owner's own login wrote is named by table with its number and asked for, in `empty` and `back` (`database.ts:251`). A copy put back is told by its rows' times and refused. After an ended clean start `back` has words of its own (`back.ts:51`) | I, B, L | `records-came-back` for the first Executive, and no way on |
+| N4, R3 | A view, key, trigger, column or publication outside the app's schemas that stands on something in them is a stranger, by name (`known.ts:170`). The look refuses without a company too | R, five kinds; L | the look: ready; the run: `work-failed`, or gone in silence |
+| R3, the rest | A record at `infinity` and another way of writing dates are read as anywhere (`database.ts:175`) | R, L | a bare error |
+| N5 | The look ends its questions at the first lost connection (`look.ts:122`) | L | 19 s and three reasons; now one |
+| N6 | `back` asks for the copy's line and opens it to its end before it touches anything. It takes only the copy that the note names, or one of the clean start's day (`back.ts:104`) | B, seven ways | it dropped without asking |
+| N7 | Every login barred and no note: words of its own (`database.ts:120`) | I, three ways; B | "a database that is whole" |
+| N8, R5 | `back` says that the bar may stand when that commit's answer is lost (`back.ts:131`) | B, through a proxy that loses it | "Nothing was changed", all logins barred |
+| R2 | A time without its zone and Windows' line ends are read (`copy.ts:80`, `contents.ts:21`). `look` opens a copy when one is named, one that goes after a day too (`look.ts:97`) | R, U, L | `copy-does-not-open` |
+| R7 | Every transaction reads committed rows, whatever the database's setting (`database.ts:450`) | R | with the setting alone put back, the colleague's row went |
+| R8 | The 30-day copy is named; a full disk has its own words; a release behind the question is called one | I, R, U | each in the wrong words |
+| N9 | none: the filter was right | U: stand-ins of `aws` and `pg_restore` write down what they are given | each filter taken out is noticed now |
+| R9 | none: the six guards were right | H (the jobs, three), R (the logins), B (two) | each taken out is noticed now |
+| The hold | `files.legal_hold` on for a company or the group refuses, with whose it is (`database.ts:313`), at the start, with the tables held, in `back` and in the look | R, L | it went by |
+
+**Found on the way:** a run cut while the companies' table was gone and the flags' was not could not be ended by the next one, in my own first version of the hold. The rehearsal showed it.
+
+**What a local database skips.** All 472 migrations were read for `to_reg…`, `if exists` and their like.
+- **Only where Supabase's own stands:** the whole of `…_sr1_realtime_policies.sql`; and inside two functions, at the time they are called, the wake-up of a ringing call (`…_t4_ringing_signal.sql`, `…_t4_fix_round.sql`), which does nothing without `realtime.send()`.
+- **Only in the rehearsal's databases:** the one line that makes the scheduler, which PostgreSQL allows in `postgres` alone. The run by hand below had the real one.
+- **The same everywhere:** the roles `anon`, `authenticated` and `service_role`, the partitions by month, the extensions.
+
+A test fails when a migration asks for something of Supabase's that the rehearsal lacks, and another when one makes a schema that the tool does not know.
+
+#### The runbook
+- **Order:** the lead's look and the copy by hand come before the site opens, and the first Executive is last (step 13).
+- **New:** the copy opened a week before on the owner's own computer; the copy's line kept in the record; no legal hold; nobody goes on before *The clean start is done*; nobody touches the two comments in between; the way out of a stopped run with a release over it; the way back with the copy first.
+- `pentest-scope.md` is rewritten for production behind the mark, with its window, stop call, ban on load, the retest and the clean start as its end. It names `pentest-enquiry.md` without a link, since that file is on the documents' branch.
+
+#### The checks
+| Check | Result |
+|---|---|
+| The clean start's seven files on 54332 | @@SEC@@ |
+| The rehearsal on 54336 with PostgreSQL 17.6's own tools | 8 passed, none skipped |
+| The checks of this round taken out one at a time | 42 of 43 noticed. The 43rd did nothing (a line end JavaScript already takes) and is gone |
+| The refusals whose code changed, taken out one at a time | @@MUT@@ |
+| Unit tests of `@shakti/db`; `one-environment` in `web` | @@UNIT@@ |
+| Lint, typecheck, format | @@LINT@@ |
+| Document links | two bad, neither of this round: `fu-label-files.md`, and the lead's note of 15:50 |
+
+**The whole way once more, by hand,** on 54336's own database `postgres`, with the real scheduler, Supabase's real schemas, PostgreSQL 17.6's own tools and rows in 196 tables, texts of tabs, `\.` and a false `COPY` line and a time at `infinity` among them:
+- The look: nothing, and the copy opens. **Cut after each single step of the dropping, one run after another:** 36 runs, each ended by the next, the look clean after each.
+- Against a first day made beside it no table, right, rule, function, job or row of the app differs, but for the one migration the rehearsal changes. What differs is Supabase's own set-up of that database, and its schemas are line for line as before.
+- **The way back:** 8,618 lines, 0 differ; the look finds nothing.
+- **A run stopped before its seed, with a row by the owner's own login:** `back` names it, asks for its number, and the copy brings everything back but the nine jobs, which the look now names.
+
+#### Not checked
+Windows itself, PowerShell and the AWS command line: a stand-in writes as PostgreSQL's source says Windows does. `realtime` of a real project: stand-ins. The schedules on an empty database (point 3). Journeys: no screen is changed.
 
 ## Review
 
