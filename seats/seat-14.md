@@ -1,7 +1,15 @@
 seat: 14
 max_agents: 2
-updated: 25-12-2026 01:34 UTC
+updated: 25-12-2026 01:39 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1095
+role: build
+branch: fix/fu-phone-empty
+run_file: docs/runs/phase7/fu-phone-empty.md
+wait_for: none
+done_when: report: fu-phone-empty done
+note: Start now. Moved here from seat 2, whose account waits for its limit; go on from what is pushed (cf23efa28). The app's part, now: fix/fu-phone-keeps is written and pushed, no need to wait for its report. The lead's word stands at the end of the report.
 
 lane: 1079
 role: fix

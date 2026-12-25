@@ -1,7 +1,15 @@
 seat: 20
 max_agents: 2
-updated: 25-12-2026 00:36 UTC
+updated: 25-12-2026 01:39 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1094
+role: fix
+branch: fix/fu-field-server
+run_file: docs/runs/phase7/fu-field-server.md
+wait_for: none
+done_when: report: fu-field-server ready
+note: Start now. Moved here from seat 12, whose account waits for its limit; go on from what is pushed (93b35cfd6). Your slice, its fix round: M1 to M4 and L1 to L3, then made ready for main. The review and the lead's word stand at the end of the run file.
 
 lane: 1009
 role: review
@@ -34,11 +42,3 @@ run_file: docs/runs/phase7/fu-told-whatsapp.md
 wait_for: report: fu-told-whatsapp fixes
 done_when: review: fu-told-whatsapp check
 note: The four ways of M1, M2, the notices once each, and your sixty lives again, compared first.
-
-lane: 1055
-role: review
-branch: fix/fu-erase-own
-run_file: docs/runs/phase7/fu-erase-own.md
-wait_for: report: fu-erase-own ready
-done_when: review: fu-erase-own last look
-note: N1 on two connections, N2 and N4 by the ways you found them, and nothing else.
