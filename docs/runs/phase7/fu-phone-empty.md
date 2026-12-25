@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | the join by seat 14 (lane 1166), Opus 5.6 at high, 25-12-2026; the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
-| State | joined with `join/two` twice; every check without a database passes; the suites and the journeys wait for a new one |
+| State | joined with `join/two` twice; every check without a database passes; the journeys, then the suites, are running on two new databases |
 | Next step | the suites and the journeys on a new database, then the lead takes it |
 
 ## Brief
