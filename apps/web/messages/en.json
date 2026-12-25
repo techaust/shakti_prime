@@ -15536,6 +15536,8 @@
     "choices": {
       "title": "Choose what happens to these records",
       "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "introNumber": "Someone else has the same phone number, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "sameNumber": "This chat is not on any customer. Someone else has the same phone number.",
       "introLeft": "These were written after this person's records were erased, while an order was open. Other people are on the same customer, and we can't tell whether these are about this person. Read each one, then choose. Nothing is erased until you press Erase what is left, and you can change a choice until then.",
       "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
       "saving": "Saving your choices. Stay on this page until they are saved.",

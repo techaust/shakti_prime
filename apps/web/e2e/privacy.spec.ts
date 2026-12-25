@@ -12,7 +12,12 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { PRIVACY_JOURNEY, privacyJourneyOf, privacySharedNotes } from './support/users';
+import {
+  PRIVACY_JOURNEY,
+  PRIVACY_NUMBER_CHAT,
+  privacyJourneyOf,
+  privacySharedNotes,
+} from './support/users';
 
 // DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
 // customer of company 1 with one person, and two more whose persons are erased, made again after a
@@ -117,7 +122,7 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(erase.getByText("This can't be undone.")).toBeVisible();
     await expect(
       erase.getByText(
-        'In a WhatsApp chat, the messages go, theirs and ours, and the files they sent.',
+        'In a WhatsApp chat, the messages go, theirs and ours, and the files they sent. The paper of an order or a quote we keep stays.',
       ),
     ).toBeVisible();
     // Which person of that name, what goes, and that the answer's address goes with it.
@@ -161,6 +166,10 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.getByRole('button', { name: 'Mark answered' }).click();
     const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    // The person is told where a name may still stand, in the words of the page.
+    await expect(answer.getByLabel('What they were told')).toHaveValue(
+      /We don't search free text for a name\.[\s\S]*is removed 90 days after it was last used\.$/,
+    );
     await answer
       .getByLabel('What they were told')
       .fill('Your records are erased; we keep only the record of changes the law requires.');
@@ -292,6 +301,43 @@ test.describe('as the Executive, privacy cases', () => {
       /We have erased your records\.[\s\S]*- Notes: we could not tell whether they are yours/,
     );
     await expectNoAxeViolations(page);
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
+  test('is asked about a chat on a phone somebody else has too, and tells the person it was kept', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'Erase their records', j.numberPerson, 'Asked by letter to be forgotten');
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(page.getByText('Someone else has the same phone number,')).toBeVisible();
+    await expect(page.getByText('Other people are on the same customer')).toHaveCount(0);
+    await expect(page.getByText('1 of 1 records still needs a choice.')).toBeVisible();
+    await expect(page.getByText(PRIVACY_NUMBER_CHAT)).toBeVisible();
+    await expect(page.getByText('This chat is not on any customer.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-chat-same-number', {
+      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
+    });
+    const chat = page.getByRole('group', { name: /Choose for: WhatsApp chat/ });
+    await (await hydrated(chat.getByText('Keep', { exact: true }))).click();
+    await expect(page.getByText('You have chosen for every record.')).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
+    const erase = page.getByRole('dialog', { name: "Erase this person's records" });
+    await expect(erase.getByText('You chose to keep: 1 WhatsApp chat.')).toBeVisible();
+    await erase.getByLabel("I understand the records can't be brought back.").check();
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await expect(answer.getByLabel('What they were told')).toHaveValue(
+      /- WhatsApp chats: we could not tell whether they are yours or belong to someone else/,
+    );
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-answer-draft', { element: answer });
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
   });

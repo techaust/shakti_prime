@@ -511,6 +511,28 @@ const draftOf = (erasure: PrivacyErasure, max = 2000) => {
     .replace(/<\/?pre>/g, '');
 };
 
+describe('a chat matched to no customer, on a number somebody else has too', () => {
+  const chat = item({ kind: 'chat', text: 'Is my pump ready?' });
+
+  it('is asked about for the number, never as a record of a customer others share', () => {
+    const { text } = section([chat]);
+    expect(text).toContain(en.privacy.choices.introNumber);
+    expect(text).not.toContain('Other people are on the same customer');
+    expect(text).toContain(en.privacy.choices.sameNumber);
+    expect(text).toContain('Is my pump ready?');
+  });
+
+  it('beside records of a shared customer, keeps their words and says so on its own line', () => {
+    const { text } = section([chat, item({})], {}, true, { others: ['Ravi'] });
+    expect(text).toContain(en.privacy.choices.intro);
+    expect(text.split(en.privacy.choices.sameNumber)).toHaveLength(2);
+    const onCustomer = item({ kind: 'chat', customer: { id: ORDER, name: 'Asha Farm' } });
+    expect(section([onCustomer], {}, true, { others: ['Ravi'] }).text).not.toContain(
+      en.privacy.choices.sameNumber,
+    );
+  });
+});
+
 describe('the answer to the person', () => {
   it('starts with what was erased, and names each kind kept with why, said to them', () => {
     expect(draftOf(ERASURE).split('\n')).toEqual([
