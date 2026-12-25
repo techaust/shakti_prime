@@ -723,11 +723,11 @@ For the first three `seen` stays optional for good, and the list says so. The pl
 7. **On `main` already:** somebody who may adjust stock but not read it cannot adjust at all (`internal`, the event has no movements to name). No role as seeded is one.
 
 #### Decided without the brief
-1. Turns of their own (an advisory lock by name) where no row can be locked first, or only a definer may lock it: a company's terms of a kind of order, a return, a caller's profile, the rates of a code or item, the splits of a line of business (under the name `feat/vs-settings` uses).
-2. Where a row that is waited for can drop out of the read, it is read a second time: a number replaced on its channel, a milestone joined to its template. The links of an item are locked together, in one order, since a save for another vendor takes the preferred mark away.
+1. Turns of their own (an advisory lock by name) where no row can be locked first, or only a definer may lock it: a company's terms of a kind of order, a return, a caller's profile, the numbers of a company's channel, the rates of a code or item, the splits of a line of business (under the name `feat/vs-settings` uses).
+2. Where a row that is waited for can drop out of the read, it is read a second time: a milestone joined to its template. The links of an item are locked together, in one order, since a save for another vendor takes the preferred mark away.
 3. `finance.milestone.plan` does not wait for terms being published. It plans from the terms it read and compared.
 4. `inventory.dispatch.cancel` and `inventory.surplus.unhold` compare after the definer has written, under its lock; a refusal takes that back.
-5. Out of the trail: the reason a return's form opened with. Rates and numbers of the vendors' people were kept out before and are.
+5. Out of the trail: the reason a return's form opened with, and what a vendor's form did. Rates and numbers of the vendors' people were kept out before and are.
 6. An import being added is answered as it was, whatever the page sends: nothing is changed by the press.
 
 #### The tests
@@ -741,6 +741,27 @@ Each through the lock. The code is that of `775be0597`; only this file changed a
 - **Green too:** typecheck; the unit tests (domain 4,550, web 3,656 and 1 skipped, contracts 392, `packages/db` 249, the kit 275); the whole lint; `format:check`; `copy-lint`; the build; `js-budget`, 139 pages within limits that are not changed.
 - **Not run:** the journeys (no screen changes here), and this branch together with any other than `main` at `23547e136`.
 - No list or search is new, so there is no `EXPLAIN`.
+
+### The fix round of fu-as-read-a (seat 9, lane 1096)
+
+25-12-2026, Opus 5.6 at high. The four points the lead gave to this branch are mended; the code is that of `09bf06c4e` and a lint of one test after it. Each assertion was written first and seen to fail: 3, 4 and 8 on the code as it was, the two of 5 with the line they hold taken out, since that code was right.
+
+| # | Mended | The test, and how it failed |
+|---|---|---|
+| 3 | `procurement.vendor.update` keeps `seen` out of the trail (`auditInput`) | `procurement.test.ts`: the row of the press that passed holds no `seen`. It held it |
+| 4 | `seen.lines.serialNos` is in `unmaskedFields` of `inventory.return.update`, `.receive` and `.send` | `returns.test.ts`: a serial of twelve digits, put in by hand, holds back neither a change nor a sending. The change was refused. `unmasked-fields.test.ts` has an example of each of the three: 4 of its cases failed |
+| 5 | nothing; two assertions | `returns.test.ts`: the reason the form opened with is not in the trail. `import-names.test.ts`: of five rows with four added, the page's number is 1, and a press that read 5 is told so |
+| 8 | `org.channel.set` takes a lock by name, company and kind of channel (as the unique index of numbers in use has it), before its one read, which was two | `update-entity.test.ts`: the press was told that there is no number; now it is told the number that stands |
+
+**On 8.** Two replacements that both wait ahead of the press did not show the fault: the one that waits locks the row it drops, so the press waits for it too and finds the last number. It takes a second replacement that comes in between the two reads of the press. The test makes that happen each time, with somebody else holding the first row for a moment, on four connections. No other command takes this name; taking a number out of use or bringing one back locks the row alone, and the trigger's own lock on the number comes last in all three. So no two take them in the other order.
+
+**On 4.** A serial is free text, and the test that lets no free text go unmasked does not see that here: the facts are a list that is put in order, and it tries the list, not a serial in it. Nothing is kept by it: a press passes only when the serials are those in stock, a refusal keeps nothing of `seen`, and the trail hides twelve digits by itself.
+
+**Not here, as ruled:** 1 and 7 go to `feat/vs-buying` with its form, 2 to whoever joins `feat/vs-settings` with this, and 6 is for the areas that make `seen` required.
+
+**Checks,** through the lock: typecheck (12 of 12); the whole lint, clean after two lines of the new test; `format:check`; `copy-lint`; the unit tests (domain 4,553, web 3,656 with 1 skipped; the other nine packages from Turbo's cache, their code being unchanged); on Postgres the suites touched, `procurement`, `returns`, `import-names`, `imports`, `update-entity` and `as-read`, 175 in 6 files, and the channel's again after the lint, 12; the list test; `db:generate` and `db:docs`, no change. `check-doc-links.py` names one path, in another slice's run file (`fu-label-files.md`).
+
+**Not run:** the full security suite, the build, `js-budget` and the journeys. `main` at 7044118d4 (#493) is not taken in; a trial merge has no conflict.
 
 ### Review of fu-as-read-a (seat 17, lane 1081)
 
