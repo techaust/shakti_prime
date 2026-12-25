@@ -68,6 +68,11 @@ export const privacyRequests = pgTable(
     /** An erasure request's erasure: when, and what was kept with why. */
     erasedAt: timestamp('erased_at', { withTimezone: true }),
     erasureJson: jsonb('erasure_json'),
+    /**
+     * When an order its records waited for was seen to have closed, so that the rest can be done;
+     * `due_on` is counted anew from that day. Null while every such order is open.
+     */
+    readyAt: timestamp('ready_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -142,6 +147,7 @@ export const privacyRequests = pgTable(
       sql`(${t.kind} = 'erasure' or ${t.erasedAt} is null)
           and ((${t.erasedAt} is null) = (${t.erasureJson} is null))`,
     ),
+    check('privacy_requests_ready_check', sql`${t.readyAt} is null or ${t.erasedAt} is not null`),
     // The register, open first by the day each is due, and every request newest first.
     index('privacy_requests_list_idx').on(t.entityId, t.state, t.dueOn, t.id),
     index('privacy_requests_entity_received_idx').on(t.entityId, t.receivedOn.desc(), t.id.desc()),

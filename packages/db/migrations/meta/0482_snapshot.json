@@ -21087,33 +21087,33 @@
         "notification_preferences_user_id_principals_id_fk": {
           "name": "notification_preferences_user_id_principals_id_fk",
           "tableFrom": "notification_preferences",
-          "tableTo": "principals",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "principals",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "notification_preferences_user_type_unique": {
           "name": "notification_preferences_user_type_unique",
-          "nullsNotDistinct": true,
           "columns": [
             "user_id",
             "type"
-          ]
+          ],
+          "nullsNotDistinct": true
         }
       },
       "policies": {},
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -21220,9 +21220,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "notifications_unread_idx": {
           "name": "notifications_unread_idx",
@@ -21241,10 +21241,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"notifications\".\"read_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"notifications\".\"read_at\" is null",
+          "concurrently": false
         },
         "notifications_push_pending_idx": {
           "name": "notifications_push_pending_idx",
@@ -21263,60 +21263,60 @@
             }
           ],
           "isUnique": false,
-          "where": "\"notifications\".\"channel_sent_json\" ->> 'push' = 'pending'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"notifications\".\"channel_sent_json\" ->> 'push' = 'pending'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "notifications_user_id_principals_id_fk": {
           "name": "notifications_user_id_principals_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "principals",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "principals",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "notifications_entity_id_entities_id_fk": {
           "name": "notifications_entity_id_entities_id_fk",
           "tableFrom": "notifications",
-          "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
           ],
+          "tableTo": "entities",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "notifications_user_dedupe_unique": {
           "name": "notifications_user_dedupe_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "user_id",
             "dedupe_key"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -26188,6 +26188,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -26245,9 +26251,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "privacy_requests_entity_received_idx": {
           "name": "privacy_requests_entity_received_idx",
@@ -26272,9 +26278,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "privacy_requests_opportunity_idx": {
           "name": "privacy_requests_opportunity_idx",
@@ -26287,10 +26293,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"privacy_requests\".\"opportunity_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"privacy_requests\".\"opportunity_id\" is not null",
+          "concurrently": false
         },
         "privacy_requests_contact_idx": {
           "name": "privacy_requests_contact_idx",
@@ -26303,10 +26309,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"privacy_requests\".\"contact_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"privacy_requests\".\"contact_id\" is not null",
+          "concurrently": false
         },
         "privacy_requests_employee_idx": {
           "name": "privacy_requests_employee_idx",
@@ -26319,10 +26325,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"privacy_requests\".\"employee_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"privacy_requests\".\"employee_id\" is not null",
+          "concurrently": false
         },
         "privacy_requests_export_file_idx": {
           "name": "privacy_requests_export_file_idx",
@@ -26335,10 +26341,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"privacy_requests\".\"export_file_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"privacy_requests\".\"export_file_id\" is not null",
+          "concurrently": false
         },
         "privacy_requests_handled_by_idx": {
           "name": "privacy_requests_handled_by_idx",
@@ -26351,133 +26357,133 @@
             }
           ],
           "isUnique": false,
-          "where": "\"privacy_requests\".\"handled_by\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"privacy_requests\".\"handled_by\" is not null",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "privacy_requests_entity_id_entities_id_fk": {
           "name": "privacy_requests_entity_id_entities_id_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
           ],
+          "tableTo": "entities",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_contact_id_contacts_id_fk": {
           "name": "privacy_requests_contact_id_contacts_id_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "contacts",
           "columnsFrom": [
             "contact_id"
           ],
+          "tableTo": "contacts",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_handled_by_principals_id_fk": {
           "name": "privacy_requests_handled_by_principals_id_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "principals",
           "columnsFrom": [
             "handled_by"
           ],
+          "tableTo": "principals",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_created_by_principals_id_fk": {
           "name": "privacy_requests_created_by_principals_id_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "principals",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "principals",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_updated_by_principals_id_fk": {
           "name": "privacy_requests_updated_by_principals_id_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "principals",
           "columnsFrom": [
             "updated_by"
           ],
+          "tableTo": "principals",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_opportunity_fk": {
           "name": "privacy_requests_opportunity_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "opportunities",
           "columnsFrom": [
             "opportunity_id",
             "entity_id"
           ],
+          "tableTo": "opportunities",
           "columnsTo": [
             "id",
             "entity_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_employee_fk": {
           "name": "privacy_requests_employee_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "employees",
           "columnsFrom": [
             "employee_id",
             "entity_id"
           ],
+          "tableTo": "employees",
           "columnsTo": [
             "id",
             "entity_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "privacy_requests_export_file_fk": {
           "name": "privacy_requests_export_file_fk",
           "tableFrom": "privacy_requests",
-          "tableTo": "files",
           "columnsFrom": [
             "export_file_id",
             "entity_id"
           ],
+          "tableTo": "files",
           "columnsTo": [
             "id",
             "entity_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "privacy_requests_id_entity_unique": {
           "name": "privacy_requests_id_entity_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "id",
             "entity_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -26525,6 +26531,10 @@
         "privacy_requests_erasure_check": {
           "name": "privacy_requests_erasure_check",
           "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))"
+        },
+        "privacy_requests_ready_check": {
+          "name": "privacy_requests_ready_check",
+          "value": "\"privacy_requests\".\"ready_at\" is null or \"privacy_requests\".\"erased_at\" is not null"
         }
       },
       "isRLSEnabled": false

@@ -41,6 +41,15 @@ function readGuard(ctx: Ctx, entityId: number): void {
 /** Today in India, which a case's due day is compared with. */
 const IST_TODAY = sql`(pg_catalog.now() at time zone 'Asia/Kolkata')::date`;
 
+/**
+ * What an erasure in hand stands at, over the alias `r`. The notice scan writes `ready_at` within
+ * minutes of the order's closing, and with it the day the case is due by from then on.
+ */
+const WAITS = sql`
+  case when r.state = 'in_progress'
+        and pg_catalog.jsonb_array_length(coalesce(r.erasure_json -> 'waiting', '[]'::jsonb)) > 0
+       then case when r.ready_at is null then 'order' else 'ready' end end`;
+
 /** A case's columns with its person as the viewer's row security shows them, over the alias `r`. */
 const ROW_SELECT = sql`
   r.id, r.entity_id as "entityId", r.kind, r.subject_kind as "subjectKind",
@@ -62,7 +71,9 @@ const ROW_SELECT = sql`
                           order by ac.account_id limit 1)
   end as "accountId",
   r.received_on::text as "receivedOn", r.due_on::text as "dueOn", r.state,
-  (r.state in ('received', 'in_progress') and r.due_on < ${IST_TODAY}) as overdue`;
+  ${WAITS} as waits,
+  (r.state in ('received', 'in_progress') and r.due_on < ${IST_TODAY}
+    and ${WAITS} is distinct from 'order') as overdue`;
 
 interface RowRecord {
   id: string;
@@ -76,6 +87,7 @@ interface RowRecord {
   dueOn: string;
   state: string;
   overdue: boolean;
+  waits: string | null;
 }
 
 function row(r: RowRecord) {
@@ -88,6 +100,7 @@ function row(r: RowRecord) {
     dueOn: r.dueOn,
     state: r.state,
     overdue: r.overdue,
+    waits: r.waits,
   };
 }
 

@@ -179,7 +179,8 @@ export function ErasureBefore({
 
 /**
  * What waits for which order and, once one of them has closed, what was written since and is
- * shown to be the person's, and who else is on the customer when some of it is asked about.
+ * shown to be the person's, and who else is on the customer: somebody typed in again meanwhile is
+ * one of them.
  */
 export function ErasureWaits({
   request,
@@ -219,7 +220,7 @@ export function ErasureWaits({
       </ul>
       {before === undefined ? null : (
         <>
-          {before.items.length === 0 ? null : <Others names={before.others} />}
+          <Others names={before.others} />
           <Own request={request} before={before} companies={companies} />
         </>
       )}
