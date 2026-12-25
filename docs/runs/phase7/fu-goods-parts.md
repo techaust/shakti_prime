@@ -19,10 +19,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 ### 25-12-2026, on the lead's VM
 
-**Where it stands:** `join/two` (`b80598ef2`) is taken in as `0de14c430`; steps 1 and 2 are done on a new database, step 3 runs. In this order, all through `bash tools/integration/heavy.sh`:
-1. `pnpm db:migrate`, `pnpm db:docs`, `pnpm --filter @shakti/domain machines:docs` (commit what they change; `docs/data` is `join/two`'s until then), `pnpm --filter @shakti/db exec vitest run`.
-2. `pnpm --filter @shakti/db test:security`, the same for `@shakti/domain` and `web`: one by one, since turbo stops at the first red.
-3. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed` once, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`.
+**Done**, on `join/two` (`b80598ef2`, taken in as `0de14c430`). The checks and their commits stand below; what is red is named there with whose it is.
 
 **Two departures from the plan, for the lead**
 1. **The dispatch gate keeps its own comparison.** §6 of the plan lets `app.dispatch_gate()` ask `app.dispatch_needs_eway()`. Built so, a caller outside the company was told of the e-way bill before anything else, and an existing test of the gate failed. The gate is as it was on `main`; both compare the same `consignment_value` with the same threshold.
@@ -68,7 +65,11 @@ Not yours: points 1 to 4, the payment gate, returns.
 | build; js-budget | passed; 201 pages, all within |
 | `kit-in-parts.spec.ts`: a kit in three parts, all six orders of sending, two on each of the three screens (app of `ef43276f8`, the journey of `af3c85ea9`) | 6 of 6 passed at the first try; an earlier start had stood still at its first step, since a dispatch is now made on the order's own view of them, and sent nothing |
 | 17 other journeys, desktop light, pictures ignored (`ef43276f8`) | 118 passed (sign-ins among them), 3 failed, 11 not run behind them. `dispatch-gates.spec.ts:94` and `reconciliation.spec.ts:117` are `join/two`'s and on the lead's list of journeys to mend: they read an order's page as it was. `inventory-home.spec.ts:147` met two links named *Running low*, a figure and a view; mended here, proven on dark and phone below |
+| the same 17, desktop dark | 117 passed, 2 failed, 11 not run: the lead's two above; `inventory-home.spec.ts` whole |
+| the same 17, phone | 116 passed, the same 2 failed, 11 not run, 1 flaky: `finance.spec.ts:81` missed the notice *Proforma issued* once and passed when run again; this branch touches neither it nor its page |
+| lint of the two journeys changed last, typecheck of web, format:check, copy-lint (`eb559ca5a`) | passed |
 
+- **Not proven end to end:** the 11 that did not run stand behind the lead's two reds. Seven are of `dispatch-gates.spec.ts`: a dispatch that waits for a loan, a payment or a certificate, from *Mark ready* on, which this branch changed. The commands behind them are proven on Postgres (`dcr-loan-gates`, `dispatch`, `field-jobs`). They want a run once line 41 of that journey opens the order's `?view=dispatch`, as `kit-in-parts.spec.ts` does. The other four are of `reconciliation.spec.ts`.
 - **The merge:** 11 conflicts, each read on both sides; `join/two`'s text everywhere, with what this branch added put back (the company before the search box in `list-filters.tsx`, two button names, the figure *Items to put away*). The migrations moved unchanged to `0526` and `0527`. None of its 15 new ones redefines a function, trigger or check of theirs: `app.dispatch_ready()` was last written in `0316`, `app.challan_for_print()` in `0475`; only `app.stock_return_set_lines()` (`0521`) reads `dispatch_lines`, and no value of it.
 
 **Before the merge, on Postgres**
@@ -97,7 +98,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 | `purchase-orders.spec.ts`, `inventory-home.spec.ts`, three screens | `041495935` | 15 failed, every first attempt by its pictures alone |
 | journeys with pictures ignored, desktop light: purchase-orders, inventory-home, dispatch, dispatch-gates, field-jobs, labels, inventory, orders-without-prices, collections, expense-approval, job-costs, margins, finance | `65d359471` | passed as far as they came before the VM started anew, but for the order sent by email: it can be sent once on a database, and an earlier run had sent it. The kit's journey was under way; `returns`, `reservations`, `reconciliation`, dark and phone did not start |
 
-- **The domain's 34:** the same 11 files, run at `b59f00737`, fail in all 34 tests too, so they are the base's. `join/two` has since mended `inbox-reads` (a real fault: the inner condition compared two columns of `calls`), `agent-refusals` and `187def5d7`'s files. `shared-writes.test.ts` of the domain (`agents.inbox.complete` stands in no list) was still open there when looked at; the run on the merged tree will say.
+- **The domain's 34** failed at `b59f00737` too, so they were the base's; on the merged tree none is left.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
 
 **Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
