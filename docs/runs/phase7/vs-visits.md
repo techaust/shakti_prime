@@ -713,6 +713,17 @@ Named by reading what each shows; none was made on this machine, which wrote not
 - **All three projects:** `schedule-book-clash`, `schedule-day-clash`, `schedule-visit-clash`, `schedule-week`, `visit-book-free-times`, `approvals`, `approvals-waiting`.
 - **Desktop light and dark:** `schedule-drop-asks`.
 
+### 25-12-2026, the lead: the last mends, and this slice goes onto the collecting branch by itself
+
+1. **N1 to N6 as the check proposes,** N1 and N2 with their tests. N1: an invited or a stopped person "cannot sign in yet"; only somebody without a role or `offboarded` leaves a crew by itself.
+2. **Papers and approvals to 9:** the search hint is not cut, and at 320 px the filter stays inside the page. *Who goes* does not cut its words on a computer.
+3. **Take in `origin/join/two` by one merge commit.** It holds `main` (#494, #492), prices, projects, a person who leaves, the settings of work and people, part one of what a page showed, the clean-up of old customers and purchasing: all that merges before this slice. Its last migration is the one before yours: `node tools/integration/renumber-migrations.mjs` moves this slice's behind it. The check's list "The joins still to come" is the list to work by. Three things no conflict shows:
+   - both checks of the notice kinds hold every kind of `join/two` **and** `visit_time_not_told`, `visit_person_away`; the same for any list a migration here writes whole;
+   - `seenAway` goes, `seen` says it (`as-read-list.test.ts`: this slice's four lines move from WAITS to ASKS, and the list names every command);
+   - whoever is on the staff is asked by `app.on_staff(left_on)`, never by `employees.active`.
+   `fix/fu-as-read-b` comes into `join/two` within the hour: take it in there, not from its own branch. `fix/fu-told-whatsapp` stays outside: it follows this slice, and the lane beside you joins it here afterwards.
+4. Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-visits ready`. No further review: the lead reads the difference and GitHub runs everything.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
