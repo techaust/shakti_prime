@@ -5,7 +5,7 @@
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893); last mends and `main` by seat 19 (lane 1053) |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893); last mends and `main` by seat 19 (lane 1053), room on the counting page by seat 19 (lane 1088) |
 | State | part A is built, reviewed and checked by seat 9, its last points mended, with `main` up to #491 in it (25-12-2026) |
 | Next step | the lead's pull request: the whole suites, the journeys and the pictures on Linux |
 
@@ -691,6 +691,42 @@ On a phone each row of *All items* reads "Where it is", then "300 on hand, 0 hel
 - **`inventory-home`** (`inventory-home.spec.ts`): figures at zero fold away, so the page changes with what other journeys do meanwhile: at 06:40 it had *Dispatch, Marked ready* and "11 figures are at zero", at 07:40 no *Dispatch* and 12. Picture it for a company no other journey writes to (`SNAPSHOT_COMPANY` or one the seed fills for this), so that the same figures stand in every run, or give the journey its own rows. The figures' own tests stay.
 
 The other pictures of run 51704229412 are in. With `report: vs-stock room`, or right after it.
+
+### 25-12-2026, seat 19 (lane 1088), in the cloud: room on the counting page, *All items* on a phone, two pictures
+
+**Room.** The counting page's first load is 188,682 bytes of 190,000, so 1,318 are free (35 before, at 189,965). No limit is raised and no page is over its own; *Calling* has 241 bytes free (198,759 of 199,000), as before this lane.
+
+| What comes later | How | Late, or with no signal |
+|---|---|---|
+| The dialog for an unlisted item, with the form for serial numbers | on the press, `usePartOnPress()` over `useDeferredPart()`; asked for ahead once something is counted | the button waits; no signal is said; what is typed and the keyboard's place stay; the next press opens it |
+| The question before *Send for review* | the same; asked for ahead once all is counted | the same |
+| Cancelling, with the reading before it (`cancel-count`) | the same, from *More* | the same; a count that cannot be read is said on the page |
+| Posting (`review-tasks`) | the same, and only the review page has it now | the same |
+| The form for serial numbers (`serial-count`) | React's `lazy`: it is in the server's page and its file follows | *Save* waits; a code typed meanwhile stays; Enter does not leave the page; with no signal a sentence and *Try again* stand in its place |
+| *The sheet could not be read* (`sheet-not-read`) | React's `lazy`, in the server's page | its words are there at once |
+
+**Why `lazy` for the serial form, and not `useDeferredPart()`:** an item with serial numbers can be the first to count, so its form has no press to wait for and must stand in the first page. Given by the server's page instead, the build counts it for every sheet (192,585 bytes, over the limit). `next/dynamic`, which it had, brings about 2 kB of its own and shows the page's error when the file does not come. **What it costs:** the browser asks for the form's file once the page runs, not beside the page's own files, so on a weak signal *Save* waits one more fetch on a sheet that starts with such an item.
+- *More* is in the page from the start again: a press before its file came was lost.
+- `serial-entry`, which picking shares, keeps a code that stood in its box before it was ready.
+
+**All items on a phone:** the name, the code, "300 on hand, 0 held, 300 free" with no label, then "Where it is Snapshot godown 300", a line for each hub. An item no hub holds has no *Where it is*. *Running low* stands by the figures; in the table by the hubs as before, and by the name where there is none.
+
+**The two pictures that would not hold:** the days of a dispatch's steps are `time` elements, which every picture covers by itself; `inventory-home` is the snapshot company's page, as the Executive, in the case that had its section already.
+
+| Check | Result |
+|---|---|
+| Web unit tests | 3,797 passed, 1 skipped (3,775 before) |
+| New cases | 22: 9 of the counting page and what comes later on it, late and with no signal; 7 of cancelling and posting; 1 of a sheet not read; 4 of *All items* (one hub, several, none, running low); 1 of the steps |
+| Whole `pnpm lint`; typecheck of `web`, `format:check`, `copy-lint`, build, `js-budget` | passed; after the two pictures' change lint again for its folders only |
+| `stock-counts`, three projects | 28 passed in each, sign-ins included; new: "loses nothing where the signal is slow or gone", on the real build |
+| `dispatch` and `inventory` (stock), three projects | 34 passed in each, before the steps' change |
+| `inventory-home`, three projects, after the change | passed in each |
+
+**Not run again:** `dispatch` after the steps' days became `time` elements. Its order can be delivered once per database and this one's is, so its first case stops at "No dispatch is made for this order yet." and 3 cases after it do not run. Looked at instead on the delivered dispatch, on a computer: both days are `time` elements and no other hour stands uncovered; a unit case holds the words. It needs a fresh database.
+
+**Pictures to draw:** `stock-list` on a phone (the table is meant to look as it did), `dispatch-sheet`, `inventory-home` in all three. None was written here.
+
+**`main` of the branch taken in:** the lead's documents and pictures only (`73cbb05e4`, `4d4cf241f`), by a merge. **Skills loaded:** none.
 
 ## Review
 
