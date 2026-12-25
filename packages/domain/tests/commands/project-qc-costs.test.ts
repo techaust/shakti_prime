@@ -30,7 +30,6 @@ import { rejectQc, signoffQc, submitQc } from '../../src/commands/projects/qc-in
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listContractors, getProjectCosts } from '../../src/queries/projects/cost-queries';
 import { listChecklists, getProjectQc } from '../../src/queries/projects/qc-queries';
-import { openedVersion } from '../fixtures/opened';
 
 // J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3,
 // PRD PRJ-05 and PRJ-02's QC step). Projects are made in company 2, with step keys no other suite
@@ -220,7 +219,6 @@ beforeAll(async () => {
     entityId: E,
     segment: SEGMENT,
     stepKey: STEP,
-    openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: STEP }),
     items: [
       { key: 'earthing', label: 'Earthing done', kind: 'yes_no' },
       { key: 'voltage', label: 'Output voltage', kind: 'number', min: 200, max: 250 },
@@ -241,14 +239,12 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
-      openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: AFTER }),
       items: [{ key: 'tidy', label: 'Site left tidy', kind: 'yes_no' }],
     });
     const third = await run<ChecklistDto>(executive, publishChecklist, {
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
-      openedVersion: second.version,
       items: [],
     });
     expect(third.version).toBe(second.version + 1);
@@ -264,7 +260,6 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
           entityId: E,
           segment: SEGMENT,
           stepKey: AFTER,
-          openedVersion: third.version,
           items: [],
         }),
       ).toMatchObject({ code: 'forbidden' });
@@ -274,7 +269,6 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: OTHER,
         segment: SEGMENT,
         stepKey: AFTER,
-        openedVersion: 0,
         items: [],
       }),
     ).toMatchObject({ code: 'forbidden' });
@@ -286,7 +280,6 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: E,
         segment: SEGMENT,
         stepKey: STEP,
-        openedVersion: checklist.version,
         items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: 1 }],
       }),
     ).toMatchObject({ code: 'validation_failed' });

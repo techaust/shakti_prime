@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react';
 import { readInventoryHome } from '../../actions/inventory-reports';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from '../screens/failure';
+import { FoldedFigures, HomeFigures, type HomeFigure } from './home-tile';
 import { settle } from '../screens/settle';
-import { HomeTile, TILE_LIST } from './home-tile';
 
 /**
  * The Inventory home's stock health (H4), read after the page through `readInventoryHome`: for a
@@ -23,6 +23,8 @@ export function HomeStockHealth({
   hrefs,
   loading,
   hiddenByCount,
+  title,
+  zero,
 }: {
   entityId: number;
   figures: readonly InventoryHomeFigure[];
@@ -30,6 +32,10 @@ export function HomeStockHealth({
   hrefs: Partial<Record<InventoryHomeFigure, Route>>;
   loading: string;
   hiddenByCount: string;
+  /** What these figures are about, for their list's name. */
+  title: string;
+  /** What the folded line of the figures of zero says, for one, two and so on. */
+  zero: readonly string[];
 }) {
   const [answer, setAnswer] = useState<ActionResult<InventoryHomeDto>>();
   const asked = figures.join(',');
@@ -45,9 +51,9 @@ export function HomeStockHealth({
 
   if (answer === undefined) {
     return (
-      <div role="status" aria-label={loading} className={TILE_LIST}>
+      <div role="status" aria-label={loading} className="flex flex-col gap-2">
         {figures.map((f) => (
-          <Skeleton key={f} className="h-24 rounded-lg" />
+          <Skeleton key={f} className="h-11 rounded-md" />
         ))}
       </div>
     );
@@ -57,20 +63,18 @@ export function HomeStockHealth({
       <FailureMessage failure={{ error: answer.error, reference: answer.reference, attempt: 1 }} />
     );
   }
+  const read = figures.flatMap((f): HomeFigure[] => {
+    const href = hrefs[f];
+    const count = answer.data.figures[f];
+    return href === undefined || count === undefined
+      ? []
+      : [{ key: f, label: labels[f] ?? '', count, href }];
+  });
   return (
     <>
-      {answer.data.hiddenByCount ? (
-        <p className="text-text-muted text-sm">{hiddenByCount}</p>
-      ) : null}
-      <ul className={TILE_LIST}>
-        {figures.map((f) => {
-          const href = hrefs[f];
-          const count = answer.data.figures[f];
-          return href === undefined || count === undefined ? null : (
-            <HomeTile key={f} label={labels[f] ?? ''} count={count} href={href} />
-          );
-        })}
-      </ul>
+      {answer.data.hiddenByCount ? <p className="text-text-muted">{hiddenByCount}</p> : null}
+      <HomeFigures label={title} figures={read} />
+      <FoldedFigures figures={read} names={zero} />
     </>
   );
 }

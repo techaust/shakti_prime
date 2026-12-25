@@ -1,36 +1,23 @@
-import {
-  SavePipelineInput,
-  ScoreRuleInput,
-  SetDispositionsInput,
-  SetScoreRulesInput,
-  type PipelineSettingsViewDto,
-} from '@shakti/contracts';
+import { ScoreRuleInput, SetDispositionsInput, SetScoreRulesInput } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   dispositionsInput,
   districtList,
+  edited,
   emptyRule,
+  hasUnsaved,
   moveItem,
   nextFreeKey,
   outcomeDrafts,
-  outcomeProblems,
-  pipelineForm,
-  pipelineFormChanges,
-  pipelineLabels,
-  pipelineProblems,
-  rowsChanged,
+  pipelineChanges,
   ruleDraft,
   ruleInput,
-  savedPipelineForm,
-  savePipelineInput,
+  savedAs,
+  scopeOf,
   scoreRulesInput,
-  stageStays,
-  typedOntoPipeline,
+  stageChanges,
   wholeOrEmpty,
-  withCodes,
-  withoutStage,
-  withStageBack,
-  type PipelineForm,
+  withStage,
   type RuleDraft,
 } from './pipeline-settings';
 
@@ -46,35 +33,38 @@ describe('moveItem', () => {
   });
 });
 
-describe('rowsChanged', () => {
+describe('hasUnsaved', () => {
   const rows = [
     { rowId: 'a', points: '5' },
     { rowId: 'b', points: '10' },
-    { rowId: 'c', points: '15' },
   ];
-  it('counts none as read, or once a change is put back by hand', () => {
-    expect(rowsChanged(rows, rows)).toBe(0);
-    expect(rowsChanged([], [])).toBe(0);
-    expect(
-      rowsChanged(
-        rows,
-        rows.map((r) => ({ ...r })),
-      ),
-    ).toBe(0);
+  it('has nothing to lose as read or saved, or once a change is put back by hand', () => {
+    expect(hasUnsaved(edited(rows))).toBe(false);
+    expect(hasUnsaved(edited([]))).toBe(false);
+    expect(hasUnsaved({ saved: rows, rows: rows.map((r) => ({ ...r })) })).toBe(false);
   });
-  it('counts each changed, added and removed row, and a new order once', () => {
+  it('has something to lose after a change, an added row, a removed one or a new order', () => {
     const changed = rows.map((r) => (r.rowId === 'b' ? { ...r, points: '11' } : r));
-    expect(rowsChanged(rows, changed)).toBe(1);
-    expect(rowsChanged(rows, [...changed, { rowId: 'd', points: '' }])).toBe(2);
-    expect(rowsChanged(rows, rows.slice(0, 2))).toBe(1);
-    expect(rowsChanged(rows, rows.toReversed())).toBe(1);
-    // A row in the middle that goes moves no other row.
-    expect(
-      rowsChanged(
-        rows,
-        rows.filter((r) => r.rowId !== 'b'),
-      ),
-    ).toBe(1);
+    expect(hasUnsaved({ saved: rows, rows: changed })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: [...rows, { rowId: 'c', points: '' }] })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: rows.slice(0, 1) })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: rows.toReversed() })).toBe(true);
+  });
+});
+
+describe('savedAs', () => {
+  const sent = [{ rowId: 'new', points: '11' }];
+  const stored = [{ rowId: 'stored', points: '11' }];
+  it('shows the rows as stored when nothing changed since Save was pressed', () => {
+    const after = savedAs({ rows: sent, saved: [] }, sent, stored);
+    expect(after).toEqual({ rows: stored, saved: stored });
+    expect(hasUnsaved(after)).toBe(false);
+  });
+  it('keeps what was typed since, as a change still to be saved', () => {
+    const typed = [{ rowId: 'new', points: '12' }];
+    const after = savedAs({ rows: typed, saved: [] }, sent, stored);
+    expect(after.rows).toBe(typed);
+    expect(hasUnsaved(after)).toBe(true);
   });
 });
 
@@ -113,48 +103,16 @@ describe('call outcomes', () => {
       },
     ]);
     drafts.push({ rowId: 'new', key: 2, label: '  Site visit booked ', nextAction: 'qualified' });
-    const input = dispositionsInput({ entityId: 2, segment: 'farmer_pumps' }, [ID], drafts);
+    const input = dispositionsInput({ entityId: 2, segment: 'farmer_pumps' }, drafts);
     expect(input).toEqual({
       entityId: 2,
       segment: 'farmer_pumps',
-      opened: [ID],
       dispositions: [
         { key: 1, code: 'interested', label: 'Interested', nextAction: 'callback' },
         { key: 2, label: 'Site visit booked', nextAction: 'qualified' },
       ],
     });
     expect(SetDispositionsInput.safeParse(input).success).toBe(true);
-  });
-});
-
-describe('what is wrong with the call results', () => {
-  const row = (rowId: string, key: number, label: string) => ({
-    rowId,
-    key,
-    label,
-    nextAction: 'callback' as const,
-  });
-  it('names one thing for each row: a name too short, one used twice, a key used twice', () => {
-    expect(outcomeProblems([row('a', 1, 'Interested'), row('b', 2, 'Busy')]).size).toBe(0);
-    expect([
-      ...outcomeProblems([
-        row('a', 1, 'Interested'),
-        row('b', 2, ' '),
-        row('c', 3, 'INTERESTED '),
-        row('d', 1, 'Busy'),
-      ]),
-    ]).toEqual([
-      ['b', 'labelShort'],
-      ['c', 'labelTwice'],
-      ['d', 'keyTwice'],
-    ]);
-  });
-  it('is saved once more under the codes the first save gave', () => {
-    const sent = [{ ...row('a', 1, 'Interested'), code: 'interested' }, row('b', 2, 'Busy')];
-    const typed = [...sent.map((d) => ({ ...d, label: `${d.label} now` })), row('c', 3, 'New')];
-    expect(
-      withCodes(typed, sent, [{ code: 'interested' }, { code: 'busy' }]).map((d) => d.code),
-    ).toEqual(['interested', 'busy', undefined]);
   });
 });
 
@@ -212,188 +170,95 @@ describe('score rules', () => {
       points: '-7',
     });
     expect(ruleInput(d)).toEqual({ factor: 'system_size', match: stored.match, points: -7 });
-    const input = scoreRulesInput({ entityId: 1, segment: null }, [ID], [d]);
+    const input = scoreRulesInput({ entityId: 1, segment: null }, [d]);
     expect(SetScoreRulesInput.safeParse(input).success).toBe(true);
   });
 });
 
-const stage = (n: number, name: string, kind: 'open' | 'won' | 'lost' = 'open', key = name) => ({
-  id: `01990000-0000-7000-8000-00000000d30${String(n)}`,
-  pipelineId: ID,
-  key: key.toLowerCase(),
-  name,
-  position: n,
-  kind,
-  requiredFields: [],
-  archived: false,
+describe('scopeOf', () => {
+  it('reads the pickers as the group or a company, and every segment or one', () => {
+    expect(scopeOf('group', 'all')).toEqual({ entityId: null, segment: null });
+    expect(scopeOf('3', 'dealer_wholesale')).toEqual({ entityId: 3, segment: 'dealer_wholesale' });
+  });
 });
 
-const VIEW: PipelineSettingsViewDto = {
-  pipeline: {
-    id: ID,
-    entityId: null,
-    key: 'farmer_pumps',
-    name: 'Farmer Pumps',
-    segment: 'farmer_pumps',
-    lockHours: 48,
-    firstContactSlaMinutes: null,
-    updatedAt: '2026-12-01T00:00:00.000Z',
-  },
-  stages: [
-    stage(1, 'New'),
-    { ...stage(2, 'Contacted'), requiredFields: ['village'] },
-    stage(3, 'Site seen'),
-    stage(4, 'Won', 'won'),
-    stage(5, 'Lost', 'lost'),
-  ],
-};
+describe('pipelineChanges', () => {
+  const pipeline = { name: 'Farmer pumps', lockHours: 48, firstContactSlaMinutes: null };
 
-describe('a pipeline changed as a whole', () => {
-  const opened = pipelineForm(VIEW);
-  const names = (form: PipelineForm) => form.stages.map((s) => s.name);
-  const change = (patch: Partial<PipelineForm>) => ({ ...opened, ...patch });
-  const added = {
-    rowId: 'new-1',
-    id: null,
-    key: null,
-    kind: 'open' as const,
-    name: 'Survey',
-    requiredFields: ['pin' as const],
-  };
-
-  it('opens with its open stages apart from Won and Lost, and nothing changed', () => {
-    expect(names(opened)).toEqual(['New', 'Contacted', 'Site seen']);
-    expect(opened.closing.map((s) => s.name)).toEqual(['Won', 'Lost']);
-    expect(opened.firstContactSlaMinutes).toBe('');
-    expect(pipelineFormChanges(opened, opened)).toBe(0);
-    expect(pipelineFormChanges(opened, change({ name: ' Farmer Pumps ' }))).toBe(0);
+  it('sends only what differs, trimmed, and nothing when nothing does', () => {
+    expect(
+      pipelineChanges(pipeline, {
+        name: ' Farmer pumps ',
+        lockHours: '48',
+        firstContactSlaMinutes: '',
+      }),
+    ).toBeUndefined();
+    expect(
+      pipelineChanges(pipeline, { name: 'Pumps', lockHours: '72', firstContactSlaMinutes: '30' }),
+    ).toEqual({ name: 'Pumps', lockHours: 72, firstContactSlaMinutes: 30 });
   });
 
-  it('counts each name, need, time, new and removed stage, and the order once', () => {
-    expect(pipelineFormChanges(opened, change({ name: 'Pumps', lockHours: '72' }))).toBe(2);
-    expect(pipelineFormChanges(opened, change({ stages: [...opened.stages, added] }))).toBe(1);
-    expect(pipelineFormChanges(opened, change({ stages: moveItem(opened.stages, 2, -1) }))).toBe(1);
-    expect(pipelineFormChanges(opened, withoutStage(opened, 1))).toBe(1);
-    const both = opened.stages.map((s) =>
-      s.name === 'Contacted' ? { ...s, name: 'Called', requiredFields: [] } : s,
-    );
-    expect(pipelineFormChanges(opened, change({ stages: both }))).toBe(2);
-    const won = opened.closing.map((s) => (s.name === 'Won' ? { ...s, name: 'Ordered' } : s));
-    expect(pipelineFormChanges(opened, change({ closing: won }))).toBe(1);
+  it('clears a time limit with an empty box and sends a box that is not a number as such', () => {
+    const withLimit = { ...pipeline, firstContactSlaMinutes: 30 };
+    expect(
+      pipelineChanges(withLimit, {
+        name: 'Farmer pumps',
+        lockHours: '48',
+        firstContactSlaMinutes: '',
+      }),
+    ).toEqual({ firstContactSlaMinutes: null });
+    const typed = { name: 'Farmer pumps', lockHours: '', firstContactSlaMinutes: 'soon' };
+    const changes = pipelineChanges(pipeline, typed);
+    expect(changes?.lockHours).toBeNaN();
+    expect(changes?.firstContactSlaMinutes).toBeNaN();
+  });
+});
+
+describe('withStage', () => {
+  const stage = (id: string, kind: 'open' | 'won' | 'lost') => ({
+    id,
+    pipelineId: ID,
+    key: id,
+    name: id,
+    position: 0,
+    kind,
+    requiredFields: [],
+    archived: false,
   });
 
-  it('takes a stage out and puts it back where it stood; a new one is simply gone', () => {
-    const without = withoutStage(opened, 1);
-    expect(names(without)).toEqual(['New', 'Site seen']);
-    expect(without.removed.map((s) => s.name)).toEqual(['Contacted']);
-    const back = withStageBack(opened, without, without.removed[0]?.rowId ?? '');
-    expect(names(back)).toEqual(['New', 'Contacted', 'Site seen']);
-    expect(pipelineFormChanges(opened, back)).toBe(0);
-    const withNew = change({ stages: [...opened.stages, added] });
-    expect(withoutStage(withNew, 3)).toEqual(opened);
-  });
-
-  it('says why a stage has to stay, for what the page can know', () => {
-    const [first, contacted, seen] = VIEW.stages;
-    const held = { [seen?.id ?? '']: 3 };
-    expect(stageStays({ id: first?.id ?? '', key: 'new' }, 2, held)).toEqual({ because: 'kept' });
-    expect(stageStays({ id: contacted?.id ?? '', key: 'contacted' }, 0, held)).toEqual({
-      because: 'first',
-    });
-    expect(stageStays({ id: seen?.id ?? '', key: 'site seen' }, 2, held)).toEqual({
-      because: 'leads',
-      count: 3,
-    });
-    expect(stageStays({ id: contacted?.id ?? '', key: 'contacted' }, 1, held)).toBeUndefined();
-    // Leads the person may not read cannot be counted, so the save says it.
-    expect(stageStays({ id: seen?.id ?? '', key: 'site seen' }, 2, null)).toBeUndefined();
-    expect(stageStays({ id: null, key: null }, 0, held)).toBeUndefined();
-  });
-
-  it('names what is wrong by its row or its box', () => {
-    expect(pipelineProblems(opened).size).toBe(0);
-    const wrong = change({
-      firstContactSlaMinutes: 'soon',
-      lockHours: '721',
-      stages: [...opened.stages, { ...added, name: 'won' }, { ...added, rowId: 'new-2', name: '' }],
-    });
-    const wonRow = opened.closing[0]?.rowId ?? '';
-    expect(Object.fromEntries(pipelineProblems(wrong))).toEqual({
-      [wonRow]: 'nameTwice',
-      'new-2': 'nameShort',
-      firstContactSlaMinutes: 'notMinutes',
-      lockHours: 'notHours',
-    });
-  });
-
-  it('sends the pipeline as it was opened and every stage once, the removed ones after the rest', () => {
-    const form = change({ ...withoutStage(opened, 1), lockHours: ' 72 ' });
-    form.stages = [added, ...form.stages];
-    const { input, rows } = savePipelineInput(VIEW, form);
-    expect(SavePipelineInput.safeParse(input).success).toBe(true);
-    expect(input).toMatchObject({ lockHours: 72, firstContactSlaMinutes: null });
-    expect(input.opened.stages.map((s) => s.name)).toEqual(VIEW.stages.map((s) => s.name));
-    expect(input.stages.map((s) => (s.removed ? 'removed' : s.name))).toEqual([
-      'Survey',
-      'New',
-      'Site seen',
-      'removed',
-      'Won',
-      'Lost',
+  it('places a new stage after the open stages and before Won and Lost', () => {
+    const list = [stage('new', 'open'), stage('won', 'won'), stage('lost', 'lost')];
+    expect(withStage(list, stage('site_visit', 'open')).map((s) => s.id)).toEqual([
+      'new',
+      'site_visit',
+      'won',
+      'lost',
     ]);
-    expect(rows).toHaveLength(input.stages.length);
-    expect(rows[0]).toBe('new-1');
-  });
-
-  it('keeps what was typed while it was saved, on top of the ids the new stages were given', () => {
-    const sent = change({ stages: [...opened.stages, added] });
-    const survey = { ...stage(6, 'Survey', 'open', 'custom_1'), requiredFields: ['pin' as const] };
-    const answer = {
-      ...VIEW,
-      stages: [...VIEW.stages.slice(0, 3), survey, ...VIEW.stages.slice(3)],
-    };
-    const stored = savedPipelineForm(sent, answer);
-    expect(stored.stages.at(-1)).toMatchObject({ rowId: 'new-1', id: survey.id });
-    const typed = {
-      ...sent,
-      stages: sent.stages.map((s) => (s.rowId === 'new-1' ? { ...s, name: 'Site survey' } : s)),
-    };
-    const next = typedOntoPipeline(typed, stored);
-    expect(next.stages.at(-1)).toMatchObject({ id: survey.id, name: 'Site survey' });
-    expect(pipelineFormChanges(stored, next)).toBe(1);
+    expect(withStage([], stage('only', 'open')).map((s) => s.id)).toEqual(['only']);
   });
 });
 
-describe('pipelineLabels', () => {
-  const line = (segment: string) => segment;
-  const own = (name: string, id: number) => `${name}, ${String(id)}`;
-  const pipeline = (
-    entityId: number | null,
-    segment: 'farmer_pumps' | 'residential_rooftop',
-    name: string,
-  ) => ({ ...VIEW.pipeline, entityId, segment, name });
+describe('stageChanges', () => {
+  const open = { name: 'Site visit', kind: 'open' as const, requiredFields: ['village' as const] };
 
-  it('gives the shared ones by their business line first, then a company’s own with its name', () => {
+  it('sends a new name and a new list of details, and nothing when both are as they were', () => {
     expect(
-      pipelineLabels(
-        [
-          pipeline(4, 'farmer_pumps', 'A'),
-          pipeline(null, 'residential_rooftop', 'B'),
-          pipeline(null, 'farmer_pumps', 'C'),
-        ],
-        line,
-        own,
-      ).map((p) => p.label),
-    ).toEqual(['farmer_pumps', 'residential_rooftop', 'farmer_pumps, 4']);
+      stageChanges(open, { name: 'Site visit ', requiredFields: ['village'] }),
+    ).toBeUndefined();
+    expect(stageChanges(open, { name: 'Survey', requiredFields: ['village', 'pin'] })).toEqual({
+      name: 'Survey',
+      requiredFields: ['village', 'pin'],
+    });
+    expect(stageChanges(open, { name: 'Site visit', requiredFields: [] })).toEqual({
+      requiredFields: [],
+    });
   });
 
-  it('tells two of one line apart by their own names', () => {
-    expect(
-      pipelineLabels(
-        [pipeline(null, 'farmer_pumps', 'Pumps'), pipeline(null, 'farmer_pumps', 'Boreholes')],
-        line,
-        own,
-      ).map((p) => p.label),
-    ).toEqual(['Boreholes', 'Pumps']);
+  it('never sends details for Won or Lost', () => {
+    const won = { name: 'Won', kind: 'won' as const, requiredFields: [] };
+    expect(stageChanges(won, { name: 'Won', requiredFields: ['pin'] })).toBeUndefined();
+    expect(stageChanges(won, { name: 'Order won', requiredFields: ['pin'] })).toEqual({
+      name: 'Order won',
+    });
   });
 });

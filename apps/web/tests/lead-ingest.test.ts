@@ -19,9 +19,7 @@ import {
 import {
   createIngestKey,
   executeCommand,
-  executeQuery,
   ingestIdempotencyKey,
-  listIngestSources,
   memoryKeyValue,
   newIngestKey,
   revokeIngestKey,
@@ -402,16 +400,7 @@ describe('a delivery of several leads', () => {
       'meta_leadgen',
       formA,
       { full_name: 'fullName', phone_number: 'phone', zip_code: 'pin' },
-      {
-        sourceId: source.id,
-        opened: {
-          name: source.name,
-          pipelineId: source.pipelineId,
-          fieldMap: source.fieldMap,
-          consent: source.consent,
-          pageTokenSet: source.pageTokenSet,
-        },
-      },
+      { sourceId: source.id },
     );
     await connect(
       'meta_leadgen',
@@ -750,78 +739,6 @@ describe('the website route', () => {
     });
     // This minute's enquiries with the key are counted; the health check itself is not.
     expect(allowance.rateLimit.remaining).toBeLessThanOrEqual(INGEST_PER_MINUTE - 1);
-  });
-
-  it('notes the website’s last lead with the lead, and with nothing else that arrives', async () => {
-    const lastLead = async () => {
-      const [row] = await asMigrator(
-        (m) => m<{ at: Date | null; questions: unknown }[]>`
-          select last_lead_at as at, last_questions_json as questions from ingest_sources
-           where id = ${key.dto.sourceId}`,
-      );
-      return row;
-    };
-    const forget = () =>
-      asMigrator(
-        (m) => m`update ingest_sources set last_lead_at = null where id = ${key.dto.sourceId}`,
-      );
-    await forget();
-    const phone = `+91${testPhone()}`;
-    const once = { 'idempotency-key': newId() };
-    const started = Date.now();
-    const body = enquiry(phone);
-    const made = await ingestLeadRoute(post(body, once), deps);
-    expect(await made.json()).toMatchObject({ outcome: 'created' });
-    const noted = await lastLead();
-    expect(noted?.at?.getTime()).toBeGreaterThanOrEqual(started - 1000);
-    expect(noted?.questions).toEqual([]);
-    // What the page shows is this moment.
-    const { sources } = await executeQuery(exec, { entityIds: [ENTITY] }, (ctx) =>
-      listIngestSources(ctx, { entityId: ENTITY }),
-    );
-    expect(sources.find((s) => s.id === key.dto.sourceId)?.lastLeadAt).toBe(
-      noted?.at?.toISOString(),
-    );
-
-    // The same enquiry sent twice, one more from the same person, and one that is refused.
-    await forget();
-    expect((await ingestLeadRoute(post(body, once), deps)).status).toBe(200);
-    const joined = await ingestLeadRoute(post(enquiry(phone)), deps);
-    expect(await joined.json()).toMatchObject({ outcome: 'attached' });
-    verdicts.push('bot');
-    expect((await ingestLeadRoute(post(enquiry(`+91${testPhone()}`)), deps)).ok).toBe(false);
-    const unknownLine = { ...enquiry(`+91${testPhone()}`), entityCode: 'NOT-OURS' };
-    expect((await ingestLeadRoute(post(unknownLine), deps)).ok).toBe(false);
-    expect((await lastLead())?.at).toBeNull();
-  });
-
-  it.each([
-    { names: 'its own line', segment: 'farmer_pumps' },
-    { names: 'another line', segment: 'residential_rooftop' },
-  ])('notes the website’s last lead when the enquiry names $names', async ({ segment }) => {
-    const siteId = key.dto.sourceId;
-    await asMigrator((m) => m`update ingest_sources set last_lead_at = null where id = ${siteId}`);
-    const phone = `+91${testPhone()}`;
-    const started = Date.now();
-    const answer = await ingestLeadRoute(post({ ...enquiry(phone), segment }), deps);
-    expect(await answer.json()).toMatchObject({ outcome: 'created' });
-    // The enquiry's line is the lead's, and the website is the one its key belongs to.
-    const [made] = await asMigrator(
-      (m) => m<{ line: string }[]>`
-        select pl.segment as line from opportunities o
-          join pipelines pl on pl.id = o.pipeline_id
-          join account_contacts ac on ac.account_id = o.account_id
-          join contact_phones cp on cp.contact_id = ac.contact_id
-         where cp.e164 = ${phone}`,
-    );
-    expect(made?.line).toBe(segment);
-    const noted = await asMigrator(
-      (m) => m<{ id: string }[]>`
-        select id from ingest_sources
-         where provider = 'website' and last_lead_at >= ${new Date(started - 1000)}
-           and entity_id = ${ENTITY}`,
-    );
-    expect(noted.map((s) => s.id)).toEqual([siteId]);
   });
 
   it('refuses a failed Turnstile check, another company, an unknown key and a revoked key, writing nothing', async () => {

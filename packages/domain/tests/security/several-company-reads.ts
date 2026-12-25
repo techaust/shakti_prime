@@ -204,9 +204,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
-        'listDispositions listDispositions, requestCoversAllCompanies',
-        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions',
+        'listScoreRules listScoreRules',
+        'pipelineSettings listPipelineSettings, listLeadSources',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -327,6 +327,23 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readReturnSheet readReturnSheet',
         'readReturnSource readReturnSource',
       ],
+      'apps/web/src/actions/stock-work.ts': [
+        'findDispatches findDispatches',
+        'getHub getHub',
+        'listCountWork listCountWork',
+        'listDispatchWork listDispatchWork',
+        'listHubNames listHubNames',
+        'listItemVendorRates listItemVendorRates',
+        'listItemVendors listItemVendors',
+        'listRunningLow listRunningLow',
+        'listStockItems listStockItems',
+        'readCountDifferences readCountDifferences',
+        'readCountTabs readCountTabs',
+        'readDispatchTabs readDispatchTabs',
+        'readItemValue readItemValue',
+        'readPickBins readPickBins',
+        'readStockTabs readStockTabs',
+      ],
       'apps/web/src/app/(bos)/procurement/orders/[id]/pdf/route.ts': ['GET getPurchaseOrderPdf'],
     },
   },
@@ -337,10 +354,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
+        'listCommissionRules listCommissionRules',
         'listReferralPartners listReferralPartners',
-        'pipelineSettings readPipelines',
-        'pipelinesToChange readPipelines',
       ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',
@@ -351,6 +366,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
+      'apps/web/src/actions/stock-work.ts': ['readItemOrders readItemOrders'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',

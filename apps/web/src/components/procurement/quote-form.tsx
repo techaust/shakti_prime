@@ -19,6 +19,7 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { recordVendorQuote } from '../../actions/procurement';
@@ -130,7 +131,7 @@ export function QuoteFormDialog({
     const data = new FormData(e.currentTarget);
     const chosen = picked?.id ?? itemId;
     const rate = rateFromTyped(formText(data, 'rate'));
-    const moqText = formText(data, 'moq').replaceAll(/[\s,]/g, '');
+    const moqText = withoutCommas(formText(data, 'moq').replaceAll(/\s/g, ''));
     const leadText = formText(data, 'leadTimeDays').trim();
     const validFrom = formText(data, 'validFrom');
     const validUntil = formText(data, 'validUntil');
@@ -139,7 +140,7 @@ export function QuoteFormDialog({
         ? 'item'
         : rate === undefined
           ? 'rate'
-          : moqText !== '' && !/^\d{1,9}(\.\d{1,3})?$/.test(moqText)
+          : moqText === undefined || !/^(\d{1,9}(\.\d{1,3})?)?$/.test(moqText)
             ? 'moq'
             : leadText !== '' && !/^\d{1,3}$/.test(leadText)
               ? 'leadTime'
@@ -151,7 +152,7 @@ export function QuoteFormDialog({
                     ? 'order'
                     : undefined;
     setProblem(found);
-    if (found !== undefined || rate === undefined) return;
+    if (found !== undefined || rate === undefined || moqText === undefined) return;
     run(
       {
         vendorId: vendor.id,

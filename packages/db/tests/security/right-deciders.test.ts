@@ -53,6 +53,7 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.record_knowledge_transcript(uuid,text)': 'P0002',
   'app.reset_two_factor(uuid)': REFUSED,
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
+  'app.stock_count_by_another(uuid,uuid,uuid)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',
   'app.whatsapp_thread_opted_out(uuid)': REFUSED,

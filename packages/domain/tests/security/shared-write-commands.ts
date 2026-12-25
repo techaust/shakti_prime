@@ -71,7 +71,6 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'agents.killswitch.set',
       'agents.promotion.signoff',
       'crm.disposition.set',
-      'crm.pipeline.save',
       'crm.pipeline.update',
       'crm.score_rule.set',
       'crm.stage.archive',

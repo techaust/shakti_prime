@@ -179,11 +179,6 @@ export const LeadIngestInput = z
     /** The website key the lead came with (`POST /ingest/leads`), stamped as used. */
     ingestKeyId: IdSchema.optional(),
     /**
-     * The connected website that key belongs to: a new lead is noted as the last one it sent,
-     * whichever business line the enquiry names (`sourceId` or `pipelineKey`).
-     */
-    siteId: IdSchema.optional(),
-    /**
      * What the person wrote, kept on the lead's timeline with identity numbers masked: cut to
      * 1,000 characters, and nothing when it is empty.
      */
@@ -208,10 +203,6 @@ export const LeadIngestInput = z
   .refine((v) => v.channel !== 'whatsapp' || v.consent === undefined, {
     error: 'a WhatsApp message carries no form consent',
     path: ['consent'],
-  })
-  .refine((v) => v.siteId === undefined || v.channel === 'website', {
-    error: 'only an enquiry of a website comes from one',
-    path: ['siteId'],
   });
 export type LeadIngestInput = z.infer<typeof LeadIngestInput>;
 

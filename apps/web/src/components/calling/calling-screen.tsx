@@ -234,7 +234,7 @@ export function CallingScreen({
     refreshQueue();
   }, [reread, headingRef, refreshQueue]);
 
-  const calling = useCallLogging(lead, leaving, saved, reread);
+  const calling = useCallLogging(lead, leaving, saved);
   const { pick, showNumber, picked, dial, saving } = calling;
 
   const goNext = useCallback(() => {

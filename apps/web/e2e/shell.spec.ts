@@ -1391,7 +1391,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(24);
+      await expect(settings(page)).toHaveCount(22);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

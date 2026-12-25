@@ -17,10 +17,10 @@ import {
   type Segment,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { lastDayBefore } from '../../tax/last-day';
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { toPipelineDto, toStageDto } from '../../commands/crm/pipeline-settings';
+import { toStageDto } from '../../commands/crm/pipeline-settings';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 
 type ReadContext = Pick<RequestContext, 'tx'>;
 
@@ -54,7 +54,16 @@ export async function listPipelineSettings(ctx: ReadContext): Promise<PipelineSe
     .orderBy(asc(st.position));
   return pipelines.map((row) =>
     PipelineSettingsViewDto.parse({
-      pipeline: toPipelineDto(row),
+      pipeline: {
+        id: row.id,
+        entityId: row.entityId,
+        key: row.key,
+        name: row.name,
+        segment: row.segment,
+        lockHours: row.lockHours ?? WORKSHOP_DEFAULTS.opportunity.handoverLockHours,
+        firstContactSlaMinutes: row.firstContactSlaMinutes,
+        updatedAt: row.updatedAt.toISOString(),
+      },
       stages: stages.filter((s) => s.pipelineId === row.id).map(toStageDto),
     }),
   );
@@ -204,10 +213,9 @@ export async function listCommissionRules(ctx: ReadContext): Promise<CommissionR
     .where(isNull(cr.archivedAt))
     .orderBy(sql`${a.name} nulls first`, desc(cr.effectiveFrom), asc(cr.id))
     .limit(500);
-  return rows.map(({ effectiveTo, ...r }) =>
+  return rows.map((r) =>
     CommissionRuleRowDto.parse({
       ...r,
-      lastDay: lastDayBefore(effectiveTo),
       basis: CommissionBasisSchema.parse(r.basis),
       trigger: CommissionTriggerSchema.parse(r.trigger),
       // Null for the default, and for a partner whose customer the request cannot read.
@@ -225,18 +233,15 @@ export interface ConfigScope {
 /**
  * The scopes whose call outcomes apply to a call in `entityId` and `segment`, most specific first:
  * the company's list for that segment, the company's list, the group's list for that segment, the
- * group's list. The settings ask for a scope that is itself wider (every company, or every
- * segment), which has only the scopes as wide as it after its own.
+ * group's list.
  */
-export function dispositionPrecedence(
-  entityId: number | null,
-  segment: Segment | null,
-): ConfigScope[] {
-  const companies = entityId === null ? [null] : [entityId, null];
-  const segments = segment === null ? [null] : [segment, null];
-  return companies.flatMap((company) =>
-    segments.map((kind) => ({ entityId: company, segment: kind })),
-  );
+export function dispositionPrecedence(entityId: number, segment: Segment): ConfigScope[] {
+  return [
+    { entityId, segment },
+    { entityId, segment: null },
+    { entityId: null, segment },
+    { entityId: null, segment: null },
+  ];
 }
 
 /**
@@ -245,8 +250,8 @@ export function dispositionPrecedence(
  */
 export function pickEffective<R extends ConfigScope>(
   rows: readonly R[],
-  entityId: number | null,
-  segment: Segment | null,
+  entityId: number,
+  segment: Segment,
 ): { scope: ConfigScope; rows: R[] } | undefined {
   for (const scope of dispositionPrecedence(entityId, segment)) {
     const own = rows.filter((r) => r.entityId === scope.entityId && r.segment === scope.segment);
@@ -258,13 +263,12 @@ export function pickEffective<R extends ConfigScope>(
 /**
  * The call outcomes a caller chooses from for a lead of `entityId` in `segment` (TEL-01): the most
  * specific list, replaced whole, never merged. The group's list for every segment is never empty
- * (`crm.disposition.set`), so a caller always has one. With no company, or no segment, it is the
- * list the settings show for that wider scope.
+ * (`crm.disposition.set`), so a caller always has one.
  */
 export async function effectiveDispositions(
   ctx: ReadContext,
-  entityId: number | null,
-  segment: Segment | null,
+  entityId: number,
+  segment: Segment,
 ): Promise<DispositionListDto> {
   const cd = schema.callDispositions;
   const rows = await ctx.tx
@@ -273,10 +277,8 @@ export async function effectiveDispositions(
     .where(
       and(
         isNull(cd.archivedAt),
-        entityId === null
-          ? isNull(cd.entityId)
-          : or(isNull(cd.entityId), eq(cd.entityId, entityId)),
-        segment === null ? isNull(cd.segment) : or(isNull(cd.segment), eq(cd.segment, segment)),
+        or(isNull(cd.entityId), eq(cd.entityId, entityId)),
+        or(isNull(cd.segment), eq(cd.segment, segment)),
       ),
     )
     .orderBy(asc(cd.position));

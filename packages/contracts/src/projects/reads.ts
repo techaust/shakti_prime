@@ -101,7 +101,7 @@ export const OrderProjectDto = z
   .nullable();
 export type OrderProjectDto = z.infer<typeof OrderProjectDto>;
 
-/** Settings › Project steps: each segment's current steps and their version. */
+/** Settings › Project steps: each segment's current checklist and how many versions it had. */
 export const ProjectTemplatesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ProjectTemplatesInput = z.input<typeof ProjectTemplatesInput>;
 
@@ -112,7 +112,6 @@ export const ProjectTemplatesDto = z
         .object({
           segment: ProjectSegmentSchema,
           current: ProjectTemplateDto.nullable(),
-          /** The newest version's number, 0 before the first. */
           versions: z.number().int().min(0),
         })
         .strict(),

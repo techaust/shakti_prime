@@ -336,7 +336,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await context.clock.resume();
 
     // The bar reads the call again and sees it end; the ended call outlives another tab too.
-    const ended = bar.getByText('The call has ended. Choose its result to save it.');
+    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
     await expect(ended).toBeVisible({ timeout: 30_000 });
     await tab('Sizing');
     await expect(ended).toBeVisible();
@@ -352,7 +352,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     });
     await page.keyboard.press('3');
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
     ).toBeVisible();
 
     const otherCustomer = await page
@@ -364,9 +364,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(ended).toBeVisible();
     const activity = page.getByRole('region', { name: 'Recent activity' });
     await expect(activity).toBeVisible();
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(0);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(0);
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     // The bar starts afresh: the saved call is not shown, nor sent with the next outcome.
     await expect(ended).toHaveCount(0);
@@ -383,7 +383,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       await own.goto(customer ?? '/customers');
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
       await own.goto(otherCustomer ?? '/customers');
-      await expect(own.getByText('Call result: Not reachable')).toHaveCount(1);
+      await expect(own.getByText('Outcome: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
       await executive.close();
@@ -469,7 +469,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(outcome).toBeEnabled();
     await expect(heading(third)).toBeVisible();
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(heading(third)).toBeVisible();
     expect(sends.outcomes()).toHaveLength(1);
     await expectNoAxeViolations(page);
@@ -490,7 +490,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const sends = await heldSends(page, '/converting');
     const bar = page.getByRole('region', { name: 'Call from the screen' });
     const status = bar.getByRole('status');
-    const ended = bar.getByText('The call has ended. Choose its result to save it.');
+    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
     const outcome = page
       .getByRole('region', { name: 'How did the call go?' })
       .getByRole('button', { name: 'Not reachable' });
@@ -516,7 +516,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await sends.held();
     await bar.getByRole('button', { name: /^Call/ }).click();
     await sends.release();
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     // The bar shows what came of the second press: the new call, or that the last one still rings
     // (another run's call of the same person).
     await expect(status.or(bar.getByRole('alert')).first()).toBeVisible();
@@ -524,7 +524,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(ended).toBeVisible({ timeout: 30_000 });
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(2);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(2);
     await expect(status).toHaveCount(0);
 
     // The second lead's call outlived both saves, and a saved call does not come back.
@@ -533,7 +533,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(ended).toBeVisible();
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(status).toHaveCount(0);
     await openLead(page, first);
     await expect(status).toHaveCount(0);
@@ -576,7 +576,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const bar = page.getByRole('region', { name: 'Call from the screen' });
     const call = bar.getByRole('button', { name: /^Call/ });
     const status = bar.getByRole('status');
-    const ended = bar.getByText('The call has ended. Choose its result to save it.');
+    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
     const outcome = page
       .getByRole('region', { name: 'How did the call go?' })
       .getByRole('button', { name: 'Not reachable' });
@@ -595,7 +595,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     // The second's is saved: the bar lets go of that call alone.
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(status).toHaveCount(0);
 
     // Back on the first, its own call still waits for its outcome, and saves as itself.
@@ -603,7 +603,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(ended).toBeVisible();
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
-    await expect(activity.getByText('Call result: Not reachable')).toHaveCount(1);
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(status).toHaveCount(0);
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     expect(sends.outcomes()).toHaveLength(2);

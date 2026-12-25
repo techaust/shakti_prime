@@ -23,6 +23,8 @@ const SOURCES = [
 const NAMES_A_FIELD = [
   // The file the caller gives, by the path the command names (`expenses.ts`, a claim's line).
   'packages/domain/src/files/own-upload.ts: { field }',
+  // The quantity of a pick, a count or a movement, where it is a part of a piece.
+  "packages/domain/src/stock/whole-pieces.ts: field: 'qty'",
   // A claim's line whose receipt is on another spend already.
   'packages/domain/src/commands/finance/expenses.ts: { field }',
   // A claim's line of a day still to come.

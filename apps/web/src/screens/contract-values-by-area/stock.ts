@@ -6,6 +6,7 @@ import type {
   StockCountLineState,
   StockCountScope,
   StockCountState,
+  StockItemsOnly,
   StockReason,
   WarehouseKind,
 } from '@shakti/contracts';
@@ -91,6 +92,12 @@ export const STOCK_COUNT_SCOPES = [
   'bins',
   'items',
 ] as const satisfies readonly StockCountScope[];
+
+/** What the overview counts of the items a company holds, each a filter of All items. */
+export const STOCK_ITEMS_ONLY = [
+  'no_movement',
+  'in_quarantine',
+] as const satisfies readonly StockItemsOnly[];
 
 /** Where an item in a bin stands for its counter. */
 export const STOCK_COUNT_LINE_STATES = [

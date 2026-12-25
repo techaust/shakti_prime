@@ -126,6 +126,8 @@ import { listVoiceCommands } from '../../src/queries/voice/commands';
 import {
   findVendorsNamed,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
   readQuoteComparison,
 } from '../../src/queries/procurement/vendor-queries';
@@ -246,7 +248,25 @@ import {
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
-import { listHubs } from '../../src/queries/inventory/hubs';
+import { getHub, listHubNames, listHubs } from '../../src/queries/inventory/hubs';
+// The stock, dispatch and count screens (vs-stock)
+import {
+  listCountWork,
+  readCountDifferences,
+  readCountTabs,
+} from '../../src/queries/inventory/count-work';
+import {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from '../../src/queries/inventory/dispatch-work';
+import { readItemOrders } from '../../src/queries/inventory/item-orders';
+import {
+  listRunningLow,
+  listStockItems,
+  readStockTabs,
+} from '../../src/queries/inventory/stock-lists';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
 import {
@@ -281,6 +301,7 @@ import {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
 // H3 stock counts
@@ -567,6 +588,8 @@ const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 
 /** R3: a claim and a customer no company has, the same on both pools. */
 const NO_CLAIM = newId();
+/** An id no record has, the same for both pools' answers. */
+const NO_RECORD = newId();
 const NO_CUSTOMER = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
@@ -923,6 +946,31 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // The stock, dispatch and count screens' reads (vs-stock).
+  listHubNames: (ctx) => listHubNames(ctx),
+  getHub: (ctx) => getHub(ctx, { hubId: NO_RECORD }),
+  readItemValue: (ctx) => readItemValue(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listItemVendors: (ctx) => listItemVendors(ctx, { itemId: NO_RECORD }),
+  listItemVendorRates: (ctx) =>
+    listItemVendorRates(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listStockItems: (ctx) => listStockItems(ctx, { limit: 20 }),
+  listRunningLow: (ctx) => listRunningLow(ctx, { limit: 20 }, QUOTES_AT),
+  readStockTabs: (ctx) => readStockTabs(ctx, { tabs: ['running_low', 'items'] }),
+  readItemOrders: (ctx) => readItemOrders(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listDispatchWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'on_the_road', 'delivered'] as const).map((view) =>
+        listDispatchWork(ctx, { view, limit: 20 }, QUOTES_AT),
+      ),
+    ),
+  readDispatchTabs: (ctx) => readDispatchTabs(ctx, {}),
+  readPickBins: (ctx) => readPickBins(ctx, { entityId: 1, dispatchId: NO_RECORD }),
+  listCountWork: async (ctx) =>
+    Promise.all(
+      (['open', 'finished'] as const).map((view) => listCountWork(ctx, { view, limit: 20 })),
+    ),
+  readCountTabs: (ctx) => readCountTabs(ctx, {}),
+  readCountDifferences: (ctx) => readCountDifferences(ctx, { countIds: [NO_RECORD] }),
   // H3 stock counts
   listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
   getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
@@ -1056,6 +1104,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  findDispatches: (ctx) => findDispatches(ctx, { q: 'pump' }, QUOTES_AT),
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.

@@ -187,8 +187,6 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'finance',
-    // The header of a page that is one form, and what these settings' own parts say.
-    'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
     'listWait',
@@ -196,7 +194,7 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'profile',
     'projectSteps',
-    'settingsWork',
+    'projects',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',

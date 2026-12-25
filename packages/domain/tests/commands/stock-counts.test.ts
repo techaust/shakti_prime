@@ -433,6 +433,54 @@ describe('a counter counts blind', () => {
   });
 });
 
+describe('what a counter saves', () => {
+  it('is what they typed, and never a part of a piece', async () => {
+    const f = await countFixture();
+    const bolt = newId();
+    await asMigrator(
+      (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
+        values (${bolt}, ${`CB-${f.tag}`}, ${`Count bolt ${f.tag}`}, 'other', '7318', 'set', false)`,
+    );
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const at = { countId: count.id, binId: f.binA };
+    await expect(
+      run(counter, recordStockCount, { ...at, itemId: bolt, qty: '7.5' }),
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'stock_qty_whole', field: 'qty' },
+    });
+    await run(counter, recordStockCount, { ...at, itemId: bolt, qty: '7' });
+    await run(counter, recordStockCount, { ...at, itemId: f.cable, qty: '7.5' });
+    const rows = (await sheet(counter, count.id)).rows;
+    expect(rows.find((r) => r.itemId === bolt)?.countedQty).toBe('7.000');
+    expect(rows.find((r) => r.itemId === f.cable)?.countedQty).toBe('7.500');
+  });
+
+  it('says when it takes the place of another person’s count, never what that one was', async () => {
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '10' });
+    const [no] = serialNos(f, 1);
+    await gain(f.binA, f.pump, { serialNos: [no ?? ''] });
+    const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
+    const cable = { countId: count.id, binId: f.binA, itemId: f.cable };
+    const pump = { countId: count.id, binId: f.binA, itemId: f.pump };
+    const save = (who: Principal, input: unknown) =>
+      run<{ replacedAnother: boolean }>(who, recordStockCount, input);
+    // Nobody had; then the same person again; then another one.
+    expect((await save(counter, { ...cable, qty: '10' })).replacedAnother).toBe(false);
+    expect((await save(counter, { ...cable, qty: '9' })).replacedAnother).toBe(false);
+    const second = await save(blindCounter, { ...cable, qty: '8' });
+    expect(second.replacedAnother).toBe(true);
+    expect(keysOf(second)).not.toContain('countedQty');
+    expect((await save(blindCounter, { ...pump, serialNos: [no] })).replacedAnother).toBe(false);
+    expect((await save(counter, { ...pump, serialNos: [] })).replacedAnother).toBe(true);
+    // Asked for again, it is a count of its own: the first one stays beside it.
+    await run(manager, recountStockCount, cable);
+    expect((await save(counter, { ...cable, qty: '8' })).replacedAnother).toBe(false);
+    expect((await save(blindCounter, { ...cable, qty: '10' })).replacedAnother).toBe(true);
+  });
+});
+
 describe('blind counting (owner, question B)', () => {
   it('lets the Store Manager count, with no stock of the counted bin to read until it posts', async () => {
     const f = await countFixture();

@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { listChecklists } from '../../../../actions/project-qc';
-import { ChecklistsOfLine } from '../../../../components/projects/checklists-view';
-import { ChoiceChips } from '../../../../components/settings-work/choice-chips';
-import { ReadFailed } from '../../../../components/settings-work/read-failed';
-import { SettingTabs } from '../../../../components/settings-work/setting-tabs';
+import { ChecklistsScreen } from '../../../../components/projects/checklists-screen';
+import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { screenAccess, screenTitle } from '../../../../screens/access';
-import { PROJECT_SEGMENTS } from '../../../../screens/contract-values';
+import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
-import { oneParam, settingHref } from '../../../../screens/setting-address';
-import { settingCompany } from '../../../../screens/setting-company';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,12 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-const PATH = '/settings/checklists';
-
 /**
  * Settings › Checklists (docs/03-roadmap-appendix/phase4.md §7.3, `projects.write` for every
- * company): for one company and business line, what is asked at each step. A step opens its own
- * checklist.
+ * company): each business line's steps with their quality checklist for one company, the one
+ * being viewed or chosen with `?company=`, and a new version published by the Executive.
  */
 export default async function ChecklistsPage({
   searchParams,
@@ -35,48 +30,27 @@ export default async function ChecklistsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const screen = await screenAccess(navRequires('settings-checklists'));
-  const search = await searchParams;
-  const { entityId, companies } = settingCompany(screen, search.company);
-  const segment = PROJECT_SEGMENTS.find((s) => s === oneParam(search.line)) ?? PROJECT_SEGMENTS[0];
+  const { principal, access, activeEntityId } = screen;
+  const asked = companyParam((await searchParams).company);
+  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
+  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
+  if (entityId === undefined) notFound();
   const t = await getTranslations('checklists');
-  const projects = await getTranslations('projects');
-  const shared = await getTranslations('settingsWork');
   const checklists = await listChecklists({ entityId });
-  const line = checklists.ok
-    ? checklists.data.segments.find((s) => s.segment === segment)
-    : undefined;
+  const names = companyNames(access);
   return (
-    <Page
-      title={t('title')}
-      description={t('intro')}
-      width="detail"
-      tabs={
-        companies.length < 2 ? undefined : (
-          <SettingTabs
-            label={shared('companies')}
-            tabs={companies.map((c) => ({
-              href: settingHref(PATH, { company: c.id, line: segment }),
-              label: c.name,
-              current: c.id === entityId,
-            }))}
-          />
-        )
-      }
-    >
-      <ChoiceChips
-        legend={shared('line')}
-        name="line"
-        value={segment}
-        choices={PROJECT_SEGMENTS.map((s) => ({
-          value: s,
-          label: projects(`segments.${s}`),
-          href: settingHref(PATH, { company: entityId, line: s }),
-        }))}
-      />
-      {line === undefined ? (
-        <ReadFailed failure={firstFailure(checklists)} />
+    <Page title={t('title')} description={t('intro')} width="detail">
+      {checklists.ok ? (
+        <ChecklistsScreen
+          key={entityId}
+          entityId={entityId}
+          initial={checklists.data}
+          companies={Object.fromEntries(
+            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
+          )}
+        />
       ) : (
-        <ChecklistsOfLine entityId={entityId} line={line} />
+        <FailureMessage failure={firstFailure(checklists)} />
       )}
     </Page>
   );

@@ -1,5 +1,4 @@
 export * from './errors';
-export * from './changed-meanwhile';
 export * from './as-read';
 export * from './ids';
 export * from './permissions';
@@ -52,6 +51,10 @@ export * from './inventory/returns';
 export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
+// vs-stock: the stock, dispatch and count screens' reads
+export * from './inventory/stock-work';
+export * from './inventory/dispatch-work';
+export * from './inventory/count-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

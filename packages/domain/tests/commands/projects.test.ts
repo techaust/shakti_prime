@@ -51,7 +51,6 @@ import {
 } from '../../src/queries/projects/list-projects';
 import { readProject } from '../../src/queries/projects/project-dto';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { openedVersion } from '../fixtures/opened';
 
 // J1 projects (docs/03-roadmap-appendix/phase4.md §6.1): drafting from a confirmed order per
 // segment and once per order, a project made by hand, the standard flow's moves, the people on a
@@ -367,7 +366,6 @@ describe('projects.template.publish: versioned checklists per company and segmen
     const v1 = await run<ProjectTemplateDto>(executive, publishProjectTemplate, {
       entityId: E,
       segment: 'residential_rooftop',
-      openedVersion: await openedVersion({ entityId: E, segment: 'residential_rooftop' }),
       steps: steps(['survey', 'install']),
     });
     const before = await read(
@@ -382,7 +380,6 @@ describe('projects.template.publish: versioned checklists per company and segmen
     const v2 = await run<ProjectTemplateDto>(executive, publishProjectTemplate, {
       entityId: E,
       segment: 'residential_rooftop',
-      openedVersion: await openedVersion({ entityId: E, segment: 'residential_rooftop' }),
       steps: steps(['survey', 'net_meter', 'install']),
     });
     expect(v2.version).toBe(v1.version + 1);
@@ -400,12 +397,7 @@ describe('projects.template.publish: versioned checklists per company and segmen
   });
 
   it('is for the Executive alone, in the companies of the request', async () => {
-    const input = {
-      entityId: E,
-      segment: 'farmer_pumps',
-      openedVersion: 0,
-      steps: steps(['survey']),
-    };
+    const input = { entityId: E, segment: 'farmer_pumps', steps: steps(['survey']) };
     for (const who of [gm, manager]) {
       expect(await failure(who, publishProjectTemplate, input)).toMatchObject({
         code: 'forbidden',
@@ -663,12 +655,7 @@ describe('every project command is refused without its grant, and for another co
       [completeProject, ref, engineer, manager],
       [cancelProject, { ...ref, reason: 'withdrawn' }, engineer, manager],
       [assignProject, { ...ref, ownerId: null, assigneeIds: [] }, engineer, manager],
-      [
-        publishProjectTemplate,
-        { entityId: E, segment: 'commercial_epc', openedVersion: 0, steps },
-        gm,
-        executive,
-      ],
+      [publishProjectTemplate, { entityId: E, segment: 'commercial_epc', steps }, gm, executive],
     ];
     for (const [command, input, without, holder] of cases) {
       expect({
