@@ -18737,7 +18737,11 @@
       "leaveAskedNote": "The days count as they stand until it is answered.",
       "leaveAskedLabel": "Answer the leave {name} asked for",
       "answer": "Answer",
-      "forOthers": "Somebody else in HR decides it."
+      "forOthers": "Somebody else in HR decides it.",
+      "neverIn": "{name} did not check in once in the month",
+      "neverInNote": "Every working day counts as absent. If they were at work, their days are corrected first.",
+      "seeMonth": "See the month",
+      "neverInLabel": "See the month's attendance, {name}"
     },
     "byPerson": "The month, person by person",
     "byPersonCaption": "{month}, person by person",

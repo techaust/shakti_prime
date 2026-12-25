@@ -2127,7 +2127,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     fields: words(`absentDays changed changedCount claimCount claimMonths claims counted
       currentVersion dayOffWorkedDays daysPresent employed employeeId entityId extraMinutes
       figures forOthers halfDays hasShift holidays incentiveAmount incentives joinedOn lateDays leaveAsked
-      leaveAskedPeople leftOn lines month monthOver name nextCursor noShift noShiftPeople office
+      leaveAskedPeople leftOn lines month monthOver name neverIn neverInPeople nextCursor noShift noShiftPeople office
       paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount scheduledDays totals undecided
       undecidedDays undecidedPeople unpaidLeaveDays userId waiting waitingPeople
       waitingRegularisations warnings weeklyOffDays`),

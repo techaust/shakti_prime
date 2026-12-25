@@ -249,6 +249,10 @@ export async function salarySheetMonth(
   /** Whoever has a check-in or check-out not decided on a day of theirs, and whether it counts. */
   const undecidedOf = new Map<string, { counted: boolean }>();
 
+  /** Whoever was due on a day of the month and stands in it with no check-in and no correction. */
+  const neverIn = new Set<string>();
+  const monthOver = salarySheetMonthClosed(monthEnd, now);
+
   const lines = people.map((p): SalarySheetLineDto => {
     const shift = p.shift_id === null ? null : (shifts.get(p.shift_id) ?? null);
     const own = checkIns.get(p.id) ?? [];
@@ -273,6 +277,14 @@ export async function salarySheetMonth(
     const waits = days.filter((d) => d.expected !== null && d.waiting);
     if (waits.length > 0) {
       undecidedOf.set(p.id, { counted: waits.every((d) => d.status !== 'waiting_review') });
+    }
+    if (
+      monthOver &&
+      p.shift_id !== null &&
+      days.some((d) => d.expected !== null && d.dayOff === null) &&
+      days.every((d) => d.checkInIds.length === 0 && d.regularisationId === null)
+    ) {
+      neverIn.add(p.id);
     }
     const figures = p.employed
       ? salarySheetDayFigures({
@@ -313,6 +325,7 @@ export async function salarySheetMonth(
   const noShift = lines.filter((l) => l.employed && !l.hasShift);
   const waiting = lines.filter((l) => corrections.has(l.employeeId));
   const asking = lines.filter((l) => leaveAsked.has(l.employeeId));
+  const neverSeen = lines.filter((l) => neverIn.has(l.employeeId));
   const named = (of: readonly SalarySheetLineDto[]) =>
     of.slice(0, SALARY_SHEET_WARNING_NAMES).map(({ employeeId, name }) => ({ employeeId, name }));
 
@@ -326,12 +339,14 @@ export async function salarySheetMonth(
       waitingPeople: waiting.length,
       waitingRegularisations: [...corrections.values()].flat().length,
       leaveAskedPeople: asking.length,
+      neverInPeople: neverSeen.length,
       undecided: named(undecided).map((p) => ({
         ...p,
         counted: undecidedOf.get(p.employeeId)?.counted === true,
         forOthers: theirs.has(p.employeeId),
       })),
       noShift: named(noShift),
+      neverIn: named(neverSeen),
       waiting: named(waiting).map((p) => ({
         ...p,
         forOthers:

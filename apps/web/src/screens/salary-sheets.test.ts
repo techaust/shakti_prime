@@ -78,11 +78,13 @@ describe('what to look at before a sheet is made', () => {
     waitingPeople: 0,
     waitingRegularisations: 0,
     leaveAskedPeople: 0,
+    neverInPeople: 0,
     payeesNotOnStaff: [],
     undecided: [],
     noShift: [],
     waiting: [],
     leaveAsked: [],
+    neverIn: [],
   };
 
   it('counts a person once for each thing, beyond the names the lists hold', () => {
@@ -100,9 +102,11 @@ describe('what to look at before a sheet is made', () => {
         waiting: [waiting(2)],
         leaveAskedPeople: 55,
         leaveAsked: [waiting(1)],
+        neverInPeople: 1,
+        neverIn: [person(4)],
         payeesNotOnStaff: [{ userId: 'u1', name: 'Person 3', employeeId: null }],
       }),
-    ).toBe(118);
+    ).toBe(119);
   });
 });
 

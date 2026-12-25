@@ -130,11 +130,13 @@ const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => 
     waitingPeople: 0,
     waitingRegularisations: 0,
     leaveAskedPeople: 0,
+    neverInPeople: 0,
     payeesNotOnStaff: [],
     undecided: [],
     noShift: [],
     waiting: [],
     leaveAsked: [],
+    neverIn: [],
   },
   lines: [
     line(),
@@ -157,11 +159,13 @@ const waits: SalarySheetCheckDto['warnings'] = {
   waitingPeople: 1,
   waitingRegularisations: 1,
   leaveAskedPeople: 1,
+  neverInPeople: 0,
   payeesNotOnStaff: [{ userId: newId(), name: 'Gopal Saini', employeeId: null }],
   undecided: [{ employeeId: newId(), name: 'Lata Soni', counted: false, forOthers: false }],
   noShift: [{ employeeId: newId(), name: 'Sunil Kumawat' }],
   waiting: [{ employeeId: newId(), name: 'Arjun Singh', forOthers: false }],
   leaveAsked: [{ employeeId: newId(), name: 'Pooja Sharma', forOthers: false }],
+  neverIn: [],
 };
 
 beforeEach(() => {
@@ -334,6 +338,26 @@ describe('a month of a company', () => {
     expect(html).toContain('The day counts as it stands until it is decided.');
     expect(html).not.toContain('Nothing waits');
     expect(html).not.toContain('not decided on the sheet');
+  });
+
+  it('names who was not in once the whole month, with the way to their days', async () => {
+    actions.checkSalarySheetMonth.mockReturnValue(
+      ok(
+        check({
+          warnings: {
+            ...check().warnings,
+            neverInPeople: 51,
+            neverIn: [{ employeeId: newId(), name: 'Mohan Lal' }],
+          },
+        }),
+      ),
+    );
+    const html = await month();
+    expect(html).toContain('Mohan Lal did not check in once in the month');
+    expect(html).toContain('Every working day counts as absent.');
+    expect(html).toMatch(/view=month[^"]*month=2026-11/);
+    expect(html).toContain('50 more people have something waiting.');
+    expect(html).not.toContain('Nothing waits');
   });
 
   it('leaves what is the reader’s own to somebody else in HR, without a button', async () => {

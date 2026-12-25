@@ -40,7 +40,8 @@ export const thingsToLookAt = (warnings: SalarySheetWarningsDto): number =>
   warnings.undecidedPeople +
   warnings.noShiftPeople +
   warnings.waitingPeople +
-  warnings.leaveAskedPeople;
+  warnings.leaveAskedPeople +
+  warnings.neverInPeople;
 
 /**
  * Who of a company's month is on another company's staff on one day of it at least. Somebody who

@@ -242,6 +242,11 @@ export const SalarySheetWarningsDto = z
     waitingRegularisations: z.number().int().min(0),
     /** People who asked for leave on days of the month, still waiting for an answer. */
     leaveAskedPeople: z.number().int().min(0),
+    /**
+     * People with a shift and working days in a month now over, and not one check-in or corrected
+     * day in it: each of those days counts as absent.
+     */
+    neverInPeople: z.number().int().min(0),
     payeesNotOnStaff: z.array(SalarySheetPayeeDto),
     /** The people the counts above are about, each once, by name. */
     undecided: z
@@ -255,6 +260,7 @@ export const SalarySheetWarningsDto = z
     noShift: WarningPeople,
     waiting: WaitingPeople,
     leaveAsked: WaitingPeople,
+    neverIn: WarningPeople,
   })
   .strict();
 export type SalarySheetWarningsDto = z.infer<typeof SalarySheetWarningsDto>;

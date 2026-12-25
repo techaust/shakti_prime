@@ -645,6 +645,42 @@ describe('what may still change the sheet is all said (a check before it is made
     expect(await undecidedOf(who)).toMatchObject({ counted: true });
   });
 
+  it('nobody in once: with a shift, days to come in on, and no check-in or corrected day', async () => {
+    const never = await here('never in');
+    const once = await here('in once');
+    await worked(once, aDay, '09:30', '18:00');
+    const unsure = await here('in, not looked at');
+    await checkIn(unsure, `${aDay}T09:30:00`, 'office_in', true);
+    const corrected = await here('corrected');
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                            requested_by, state, decided_by, decided_at)
+               values (${newId()}, ${E}, ${corrected.employeeId}, ${aDay}, ${`${aDay}T09:30:00+05:30`},
+                       'hr4 forgot', ${corrected.userId}, 'approved', ${hr.id},
+                       ${`${aDay}T12:00:00Z`})`,
+    );
+    const shiftless = await staff('hr4 no shift, never in', dayOf(M, 1), {
+      leftOn: dayOf(M, 27),
+      noShift: true,
+    });
+    const allLeave = await staff('hr4 one day, on leave', leaveDay, { leftOn: leaveDay });
+    await leaveOf(allLeave, leaveDay, 'approved');
+    const { warnings } = await checkOf(accounts);
+    const named = warnings.neverIn.map((p) => p.employeeId);
+    expect(warnings.neverIn).toContainEqual({
+      employeeId: never.employeeId,
+      name: 'hr4 never in',
+    });
+    for (const who of [once, unsure, corrected, shiftless, allLeave]) {
+      expect(named).not.toContain(who.employeeId);
+    }
+    expect(warnings.neverIn).toHaveLength(
+      Math.min(warnings.neverInPeople, SALARY_SHEET_WARNING_NAMES),
+    );
+  });
+
   it('a correction, once for each person and with how many people asked', async () => {
     const who = await here('correction asker');
     const before = (await checkOf(accounts)).warnings.waitingPeople;

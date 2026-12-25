@@ -149,6 +149,7 @@ export default async function SalarySheetMonthPage({
         <>
           <LookFirst
             company={param}
+            month={month}
             warnings={now.warnings}
             monthOver={now.monthOver}
             settles={{

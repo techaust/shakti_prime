@@ -35,12 +35,15 @@ export interface SheetSettles {
 /** What to look at first, each by name with the button that settles it. */
 export async function LookFirst({
   company,
+  month,
   warnings,
   monthOver,
   settles,
 }: {
   /** The company as the address names it. */
   company: string | undefined;
+  /** `YYYY-MM`. */
+  month: string;
   warnings: SalarySheetCheckDto['warnings'];
   /** While the month runs its sheet cannot be made, whatever waits. */
   monthOver: boolean;
@@ -48,13 +51,14 @@ export async function LookFirst({
 }) {
   const t = await getTranslations('salarySheet.look');
   const count = thingsToLookAt(warnings);
-  const { payeesNotOnStaff, waiting, undecided, leaveAsked, noShift } = warnings;
+  const { payeesNotOnStaff, waiting, undecided, leaveAsked, noShift, neverIn } = warnings;
   const named =
     payeesNotOnStaff.length +
     waiting.length +
     undecided.length +
     leaveAsked.length +
-    noShift.length;
+    noShift.length +
+    neverIn.length;
   const decide = teamAttendanceHref({ view: 'decide', company });
   const button = (may: boolean, href: Route, label: string, words: string): ReactNode =>
     may ? (
@@ -153,6 +157,20 @@ export async function LookFirst({
                 editPersonHref(employeeId, 'shift'),
                 t('setShiftLabel', { name }),
                 t('setShift'),
+              )}
+            />
+          ))}
+          {neverIn.map(({ employeeId, name }) => (
+            <TodoItem
+              key={`never in ${employeeId}`}
+              icon={<AttendanceIcon />}
+              title={t('neverIn', { name })}
+              detail={t('neverInNote')}
+              action={button(
+                settles.attendance,
+                teamAttendanceHref({ view: 'month', company, month }),
+                t('neverInLabel', { name }),
+                t('seeMonth'),
               )}
             />
           ))}
