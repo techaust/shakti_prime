@@ -277,4 +277,8 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 
 **The order from here:** this branch merges after Home, Visits, Projects, Stock, Buying, Money and People, whose lists and counts it opens. So do not chase the page sizes of others, nor their pictures. Mend what is yours, report `vs-home-work done` for the screens as they stand, and take the areas in once more when they are on `main`. The five pages over their size by some hundred bytes (kits, an order, two of Buying, Projects) are the areas'; `feat/vs-shell-panels` gives 2 to 4 kB back to several of them.
 
+### 25-12-2026, the lead: Home is on `main`
+
+#493 is merged. Take `main` in first: `homeReach()` in `screens/menu-access.ts` decides every link of Home (a page opens only where the grant is held in every company viewed), `ScreenLink` is the small part for it, and `links.test.ts` walks every address: your six homes join both. `Columns` in `home/page.tsx` has the forms `own`, `steers` and `lead`; use them, and add one only where none fits.
+
 ## Review
