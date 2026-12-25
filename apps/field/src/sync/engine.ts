@@ -2,6 +2,7 @@ import { Q, type Database, type Model } from '@nozbe/watermelondb';
 import {
   FIELD_STATUS_MAX_AGE_MINUTES,
   FIELD_STATUS_MAX_WAITING,
+  isSyncRetryLater,
   SYNC_RECORD_SCHEMAS,
   type FieldStatus,
   type FileCompleteResponse,
@@ -38,7 +39,7 @@ import { uuidv7 } from './uuid';
  * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
  *   they choose on the Conflicts screen. A later command for the same record waits behind it,
  *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
- *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
+ *   A refusal for now (`isSyncRetryLater`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
  * - Each command is the person's who made it. A sign-out empties the records pulled for them
  *   (`forgetRecords`), and so does another person's sign-in on a shared phone, never their
@@ -128,17 +129,6 @@ function failed(answer: { reason: string; retryAfterMs?: number }): SyncOutcome 
 export const PUSH_BATCH = 100;
 /** The changes asked for in one page of a pull. */
 export const PULL_PAGE = 500;
-
-/**
- * Refusals that say "not now" rather than "no": the command stays in the outbox and is sent with
- * the next sync, never shown as a conflict.
- */
-const RETRY_LATER = new Set([
-  'concurrent_change',
-  'internal',
-  'integration_unavailable',
-  'rate_limited',
-]);
 
 const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
@@ -872,7 +862,8 @@ export function createSyncEngine(
           );
         } else if (result.status === 'rejected') {
           const reason = result.error.reason ?? result.error.code;
-          const later = RETRY_LATER.has(reason) || RETRY_LATER.has(result.error.code);
+          // "Not now" rather than "no": it stays, is sent with the next sync, and is no conflict.
+          const later = isSyncRetryLater(result.error);
           if (later) retryLater = true;
           operations.push(
             row.prepareUpdate((r) => {

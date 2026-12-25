@@ -1,18 +1,17 @@
 import {
+  answerSyncFailure,
   isDomainError,
+  isSyncCommandName,
+  syncAnswerRule,
   type Principal,
   type SyncCommand,
   type SyncCommandResult,
+  type SyncFailureAnswer,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import {
-  answerFailure,
-  FIELDS_NEWER_ON_SERVER,
-  isRetryLater,
-  type FailureAnswer,
-} from './conflicts';
+import { FIELDS_NEWER_ON_SERVER, isRetryLater, syncFailureOf } from './conflicts';
 import { pushableCommand, type SyncCollectionSpec } from './collections';
 import { readSyncRecords } from './pull';
 
@@ -124,7 +123,7 @@ export async function syncPush(
       continue;
     }
     const pushable = pushableCommand(command.name);
-    if (pushable === undefined) {
+    if (pushable === undefined || !isSyncCommandName(command.name)) {
       blocked.set(command.id, command.idempotencyKey);
       results.push({
         ...base,
@@ -165,18 +164,17 @@ export async function syncPush(
       continue;
     }
 
-    let answer: FailureAnswer;
+    let answer: SyncFailureAnswer;
     let server: Record<string, unknown> | null;
     if (failure === undefined) {
       answer = FIELDS_NEWER_ON_SERVER;
       server = await serverRecord(collection, command.id, entityIds);
     } else {
       server = await serverRecord(collection, command.id, entityIds);
-      answer = answerFailure(
-        failure,
-        spec.conflict ?? collection.conflict,
+      answer = answerSyncFailure(
+        syncFailureOf(failure),
+        syncAnswerRule(command.name),
         server !== null,
-        spec.refusals,
       );
       if (answer.status === 'rejected' && answer.code === 'internal' && !isDomainError(failure)) {
         options.execute.logger?.log('error', 'sync.push_command_failed', {

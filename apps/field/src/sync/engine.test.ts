@@ -304,26 +304,10 @@ describe('pushing the outbox', () => {
     ]);
 
     const office2 = fakeOffice();
-    const busy = createSyncEngine(
-      memoryDatabase(`busy-${String(n)}`),
-      {
-        pull: (since, limit) => office2.transport().pull(since, limit),
-        push: (_key, commands) =>
-          Promise.resolve({
-            ok: true,
-            data: {
-              results: commands.map((c) => ({
-                idempotencyKey: c.idempotencyKey,
-                id: c.id,
-                status: 'rejected' as const,
-                error: { code: 'conflict' as const, reason: 'concurrent_change' },
-              })),
-              serverTime: '2026-11-28T06:00:00.000Z',
-            },
-          }),
-      },
-      { owner: PERSON },
-    );
+    const busy = createSyncEngine(memoryDatabase(`busy-${String(n)}`), office2.transport(), {
+      owner: PERSON,
+    });
+    office2.refuseNext('projects.milestone.complete', 'concurrent_change');
     await busy.enqueue({
       recordId: officeId(),
       collection: 'project_milestones',
@@ -393,40 +377,14 @@ describe('pushing the outbox', () => {
     }
     const transport = office.transport();
     const sent: string[][] = [];
-    let busyOnce = true;
+    office.refuseNext('projects.milestone.complete', 'concurrent_change');
     const watched = createSyncEngine(
       engine.database,
       {
         pull: (since, limit) => transport.pull(since, limit),
-        async push(key, commands) {
+        push(key, commands) {
           sent.push(commands.map((c) => c.idempotencyKey));
-          const [head, ...rest] = commands;
-          if (!busyOnce || head === undefined) return transport.push(key, commands);
-          busyOnce = false;
-          // The office answers the first command "not now" and holds the rest of its project.
-          const answer = await transport.push(
-            key,
-            rest.filter((c) => c.input.projectId !== head.input.projectId),
-          );
-          if (!answer.ok) return answer;
-          const results = commands.map(
-            (c) =>
-              answer.data.results.find((r) => r.idempotencyKey === c.idempotencyKey) ??
-              (c === head
-                ? {
-                    idempotencyKey: c.idempotencyKey,
-                    id: c.id,
-                    status: 'rejected' as const,
-                    error: { code: 'conflict' as const, reason: 'concurrent_change' },
-                  }
-                : {
-                    idempotencyKey: c.idempotencyKey,
-                    id: c.id,
-                    status: 'held' as const,
-                    blockedBy: head.idempotencyKey,
-                  }),
-          );
-          return { ok: true, data: { ...answer.data, results } };
+          return transport.push(key, commands);
         },
       },
       { owner: PERSON, now: office.now },

@@ -3,8 +3,11 @@ import logger from '@nozbe/watermelondb/utils/common/logger';
 import { AppUpdateRequiredError, createSyncEngine, type SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
+import { t } from '../i18n';
+import { describeConflict } from '../sync/describe';
 import { ENTITY, fakeOffice, officeId, PERSON } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
+import { withUploads } from '../test/with-uploads';
 import type { Position } from './capture';
 import { recordCheckIn, sendLeftCheckIns } from './check-in';
 import { closeDrafts, keptDrafts } from './drafts';
@@ -171,6 +174,24 @@ describe('a check-in under way', () => {
     );
     expect(await sendLeftCheckIns(engineOf())).toBe(0);
     expect(await outbox(database)).toHaveLength(1);
+  });
+});
+
+describe('a check-in whose photo the office cleared', () => {
+  it('is refused with what to do: take the photo again', async () => {
+    const { office, engineOf } = phone();
+    const engine = withUploads(engineOf(), office.transport().photos, { now: office.now });
+    await checkIn(engine, Promise.resolve(HERE));
+    // The photo lands, and what names it does not come for weeks.
+    await engine.uploader.runOnce(true);
+    const [upload] = [...office.uploads.values()];
+    office.checkFile(upload?.fileId ?? '', 'rejected');
+    await engine.syncOnce();
+    const [item, ...more] = await engine.toCheck();
+    expect(more).toEqual([]);
+    expect(item).toMatchObject({ status: 'rejected', reason: 'attendance_selfie_missing' });
+    if (item === undefined) return;
+    expect(t(describeConflict(item).why)).toMatch(/Take the photo again and check in\.$/);
   });
 });
 

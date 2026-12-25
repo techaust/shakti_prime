@@ -1,4 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
+import { isSyncCommandName } from '@shakti/contracts';
 import { createSyncEngine, type SyncTransport } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
 import { ENTITY, fakeOffice, officeId, PERSON } from '../test/fake-office';
@@ -51,8 +52,8 @@ async function run(seed: number): Promise<void> {
   const office = fakeOffice();
   const real = office.transport();
   const database = memoryDatabase(`random-claim-${String(seed)}`);
-  let refuse = false;
   let losePull = false;
+  let refuse = false;
   const transport: SyncTransport = {
     ...real,
     pull: (...args) => {
@@ -64,29 +65,12 @@ async function run(seed: number): Promise<void> {
       const [first] = commands;
       // A first sending whose answer was lost is the office's already: it is not refused.
       const again = first?.name === 'finance.expense.claim.create' && office.records.has(first.id);
-      if (!refuse || first === undefined || again) {
-        return real.push(key, commands);
+      if (refuse && first !== undefined && isSyncCommandName(first.name) && !again) {
+        refuse = false;
+        const sending = first.name === 'finance.expense.claim.submit';
+        office.refuseNext(first.name, sending ? 'own_employee_missing' : 'expense_project_missing');
       }
-      refuse = false;
-      const results = commands.map((c) =>
-        c === first
-          ? {
-              id: c.id,
-              idempotencyKey: c.idempotencyKey,
-              status: 'rejected' as const,
-              error: { code: 'not_found' as const, reason: 'expense_project_missing' },
-            }
-          : {
-              id: c.id,
-              idempotencyKey: c.idempotencyKey,
-              status: 'held' as const,
-              blockedBy: first.idempotencyKey,
-            },
-      );
-      return Promise.resolve({
-        ok: true,
-        data: { serverTime: new Date(office.now()).toISOString(), results },
-      });
+      return real.push(key, commands);
     },
   };
   const open = () =>
@@ -182,7 +166,15 @@ async function run(seed: number): Promise<void> {
       const [some] = record.lines;
       office.put('expense_claims', id, {
         ...record,
-        lines: [...record.lines, { ...some, id: officeId(), description: word }],
+        lines: [
+          ...record.lines,
+          {
+            ...some,
+            id: officeId(),
+            description: word,
+            receiptFileId: office.websiteReceipt(),
+          },
+        ],
       });
       await Promise.resolve();
     },

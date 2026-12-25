@@ -228,8 +228,13 @@
       "expense_change_project_missing": "One of the jobs is not one you can claim against, so your change to this claim was not saved. Choose another job, or office spending.",
       "qc_not_signed_off": "It could not be marked done. The checklist of this step has to be signed off first.",
       "expense_receipts_missing": "A receipt photo was missing on one of the spends, so the claim was not sent. Add the photo, then send the claim.",
-      "expense_claim_missing": "This claim is not at the office, so it was not sent. Make the claim again.",
-      "expense_claim_not_draft": "This claim was already sent for approval, so this change to it was not made."
+      "expense_claim_missing": "The office does not have this claim, so it was not sent. Open it again, or make a new claim.",
+      "expense_claim_not_draft": "This claim was already sent for approval, so this change to it was not made.",
+      "record_id_taken": "The office could not tell this apart from something it already has, so it was not recorded. Do it again.",
+      "attendance_selfie_used": "This photo is already on another check-in, so this one was not recorded. Take a new photo and check in.",
+      "qc_photo_repeated": "One photo was given for two checklist items, so the checklist was not sent. Take a photo for each.",
+      "expense_id_taken": "One of these spends is already on another claim, so this claim was not saved. Remove that spend, or start a new claim.",
+      "expense_details": "Some details of this claim were not right, so it was not saved. Open it and check each spend."
     },
     "claimWords": "₹{total}: {spends}",
     "spendWords": "{what} ₹{amount}",

@@ -1,5 +1,9 @@
-import { FIELD_STATUS_HEADER, parseFieldStatus, type SyncCommandResult } from '@shakti/contracts';
-import { RETRY_LATER_CODES, RETRY_LATER_REASONS } from '@shakti/domain';
+import {
+  FIELD_STATUS_HEADER,
+  isSyncRetryLater,
+  parseFieldStatus,
+  type SyncCommandResult,
+} from '@shakti/contracts';
 import type { MobileCaller } from './mobile-bearer';
 import type { SyncRecord } from './mobile-devices';
 import { withCaller, type MobileRouteDeps } from './mobile-routes';
@@ -13,7 +17,7 @@ import { withCaller, type MobileRouteDeps } from './mobile-routes';
  *   minute per phone (the key-value store holds the minute; a failure ends it, so the first success
  *   after one is always kept);
  * - a call that answered a server failure (5xx, a throw included), or a push whose first command
- *   was refused for now (`RETRY_LATER_CODES`, `RETRY_LATER_REASONS`), counts one more failure;
+ *   was refused for now (`isSyncRetryLater`), counts one more failure;
  * - any other answer (a refusal for good, a conflict, a validation or sign-in refusal) is the
  *   person's or the app's to act on, and is not counted;
  * - the `x-field-status` header, when it is readable, is kept on every answer recorded, within the
@@ -31,11 +35,7 @@ const recordKey = (caller: MobileCaller) =>
 /** Whether a push's answer says the phone could not get through: its first command refused for now. */
 export function pushRefusedForNow(results: readonly SyncCommandResult[]): boolean {
   const first = results[0];
-  if (first?.status !== 'rejected') return false;
-  return (
-    RETRY_LATER_CODES.includes(first.error.code) ||
-    (RETRY_LATER_REASONS as readonly string[]).includes(first.error.reason ?? '')
-  );
+  return first?.status === 'rejected' && isSyncRetryLater(first.error);
 }
 
 /** What a sync route answered, and whether its answer still counts as a failure (a push's). */

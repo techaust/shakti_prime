@@ -1,7 +1,9 @@
 import {
   describeEventCatalogue,
   hasGrant,
+  isSyncCommandName,
   NoticePayloadSchema,
+  syncAnswerRule,
   type PermissionKey,
   type Principal,
 } from '@shakti/contracts';
@@ -649,7 +651,10 @@ describe('a movement the stock cannot cover is answered stock_short (point 2, th
   it('no collection a phone pushes to follows the stock rule yet: the end-to-end case waits', () => {
     const stockRules = SYNC_REGISTRY.flatMap((c) =>
       c.commands
-        .filter((s) => (s.conflict ?? c.conflict) === 'stock')
+        .filter(
+          ({ command: { name } }) =>
+            isSyncCommandName(name) && syncAnswerRule(name).rule === 'stock',
+        )
         .map((s) => `${c.collection}:${s.command.name}`),
     );
     // When this fails, the first pushable stock command has come: point 2's case moves to

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ErrorCodeSchema } from '../errors';
 import { IdempotencyKeySchema, IdSchema } from '../ids';
 import { CursorSchema } from './common';
+import { SYNC_CONFLICT_REASONS } from './sync-refusals';
 
 /**
  * Field app sync (docs/06-api.md §3.2, docs/04-architecture.md §10, docs/01-blueprint.md §8.7). Pull brings
@@ -137,7 +138,7 @@ const SyncConflict = z
   .object({
     ...ResultBase,
     status: z.literal('conflict'),
-    reason: z.enum(['state_changed', 'field_newer_on_server', 'record_removed', 'stock_short']),
+    reason: z.enum(SYNC_CONFLICT_REASONS),
     server: z.record(z.string(), z.unknown()).nullable(),
     /** `field_newer_on_server`: the fields of the edit the server kept as it has them. */
     fields: z

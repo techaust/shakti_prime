@@ -524,7 +524,6 @@ export { syncPull, SYNC_OVERLAP_MS, type SyncPullOutcome, type SyncPullRequest }
 export { syncPush, type SyncPushOptions } from './sync/push';
 export { SYNC_REGISTRY, pushableCommand, type SyncCollectionSpec } from './sync/collections';
 // G4: what a push refused for now is, for the phones' sync record.
-export { RETRY_LATER_CODES, RETRY_LATER_REASONS } from './sync/conflicts';
 export { replayDeadLetter } from './commands/integrations/replay-dead-letter';
 export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';

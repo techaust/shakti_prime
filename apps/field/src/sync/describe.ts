@@ -80,9 +80,17 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   forbidden: 'conflicts.refused.forbidden',
   not_found: 'conflicts.refused.not_found',
   validation_failed: 'conflicts.refused.validation_failed',
+  database_rejected: 'conflicts.refused.validation_failed',
   conflict: 'conflicts.refused.conflict',
   sync_command_unknown: 'conflicts.refused.sync_command_unknown',
   site_edit_no_fields: 'conflicts.refused.site_edit_no_fields',
+  // The job, the step, the visit or the site itself, no longer the person's.
+  project_missing: 'conflicts.reasons.record_removed',
+  milestone_missing: 'conflicts.reasons.record_removed',
+  slot_missing: 'conflicts.reasons.record_removed',
+  site_missing: 'conflicts.reasons.record_removed',
+  // The phone's own id for it is another record's.
+  record_id_taken: 'conflicts.refused.record_id_taken',
   documents_missing: 'conflicts.refused.documents_missing',
   qc_not_signed_off: 'conflicts.refused.qc_not_signed_off',
   // F4: the phone no longer has the photo the change names.
@@ -107,6 +115,7 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   qc_checklist_changed: 'conflicts.refused.qc_checklist_changed',
   qc_answers_missing: 'conflicts.refused.qc_answers_missing',
   qc_photo_missing: 'conflicts.refused.qc_photo_missing',
+  qc_photo_repeated: 'conflicts.refused.qc_photo_repeated',
   qc_already_submitted: 'conflicts.refused.qc_already_submitted',
   qc_step_closed: 'conflicts.refused.qc_step_closed',
   qc_project_not_active: 'conflicts.refused.qc_project_not_active',
@@ -116,6 +125,7 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   own_employee_missing: 'conflicts.refused.own_employee_missing',
   attendance_visit_missing: 'conflicts.refused.attendance_visit_missing',
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
+  attendance_selfie_used: 'conflicts.refused.attendance_selfie_used',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_project_missing',
   expense_receipt_used: 'conflicts.refused.expense_receipt_used',
@@ -124,10 +134,18 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
 };
 
-/** What a claim's refusal says of a photo: the claim opens again, with everything but that. */
+/** What a claim's refusal says in the claim's own words: it opens again, to be put right there. */
 const CLAIM_REFUSALS: Readonly<Record<string, MessageKey>> = {
+  record_id_taken: 'conflicts.refused.expense_id_taken',
+  validation_failed: 'conflicts.refused.expense_details',
+  database_rejected: 'conflicts.refused.expense_details',
   photo_missing: 'conflicts.refused.expense_photo_missing',
   file_unused: 'conflicts.refused.expense_photo_missing',
+};
+/** A claim's conflicts: one moved on is one sent for approval. */
+const CLAIM_CONFLICTS: Readonly<Record<string, MessageKey>> = {
+  field_newer_on_server: 'conflicts.reasons.claim_changed',
+  state_changed: 'conflicts.refused.expense_claim_not_draft',
 };
 /** A change refused to a claim the office has. */
 const CLAIM_CHANGE_REFUSALS: Readonly<Record<string, MessageKey>> = {
@@ -287,20 +305,17 @@ export function describeConflict(item: {
     item.status === 'conflict' &&
     item.name === 'projects.milestone.complete' &&
     item.server?.state === 'done';
+  const ofClaim = item.name.startsWith('finance.expense.claim.');
+  const reason = item.reason ?? '';
   const why = alreadyDone
     ? 'conflicts.reasons.step_already_done'
-    : item.status === 'conflict'
-      ? item.name.startsWith('finance.expense.claim.') && item.reason === 'field_newer_on_server'
-        ? 'conflicts.reasons.claim_changed'
-        : (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
-      : ((item.name === 'finance.expense.claim.update'
-          ? CLAIM_CHANGE_REFUSALS[item.reason ?? '']
-          : undefined) ??
-        (item.name.startsWith('finance.expense.claim.')
-          ? CLAIM_REFUSALS[item.reason ?? '']
-          : undefined) ??
-        REFUSALS[item.reason ?? ''] ??
-        'conflicts.refused.other');
+    : ((item.status === 'conflict'
+        ? ((ofClaim ? CLAIM_CONFLICTS[reason] : undefined) ?? REASONS[reason])
+        : ((item.name === 'finance.expense.claim.update'
+            ? CLAIM_CHANGE_REFUSALS[reason]
+            : undefined) ??
+          (ofClaim ? CLAIM_REFUSALS[reason] : undefined) ??
+          REFUSALS[reason])) ?? 'conflicts.refused.other');
   const rows: ConflictRow[] = [];
   const server = item.server;
   if (item.status === 'conflict' && item.name === 'projects.milestone.complete' && !alreadyDone) {
@@ -330,7 +345,7 @@ export function describeConflict(item: {
     rows.push(...surveyRows(item.input, server, item.kept ?? []));
   }
   const claim = item.status === 'conflict' && item.reason === 'field_newer_on_server';
-  if (claim && item.name.startsWith('finance.expense.claim.')) {
+  if (claim && ofClaim) {
     rows.push({
       field: 'lines',
       label: 'conflicts.fields.claim',
@@ -365,4 +380,5 @@ const CHECKLIST_REFUSALS: ReadonlySet<string> = new Set([
   'qc_checklist_changed',
   'qc_answers_missing',
   'qc_photo_missing',
+  'qc_photo_repeated',
 ]);

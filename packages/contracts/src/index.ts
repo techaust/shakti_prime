@@ -164,6 +164,7 @@ export * from './voice-spend';
 export * from './commands/voice/commands';
 export * from './api/sync';
 export * from './api/sync-records';
+export * from './api/sync-refusals';
 // G4: what waits on a phone, sent with every pull.
 export * from './api/field-status';
 export * from './api/files';

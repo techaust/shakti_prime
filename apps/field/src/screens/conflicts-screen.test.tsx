@@ -245,25 +245,11 @@ describe('Changes to check', () => {
     });
     const transport = office.transport(PERSON);
     n += 1;
-    const engine = createSyncEngine(
-      memoryDatabase(`screen-${String(n)}`),
-      {
-        ...transport,
-        push: (_key, commands) =>
-          Promise.resolve({
-            ok: true,
-            data: {
-              results: commands.map((c) => ({
-                idempotencyKey: c.idempotencyKey,
-                id: c.id,
-                status: 'rejected' as const,
-                error: { code: 'invalid_state', reason: 'qc_not_signed_off' },
-              })),
-            },
-          }) as never,
-      },
-      { owner: PERSON, now: office.now },
-    );
+    const engine = createSyncEngine(memoryDatabase(`screen-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    });
+    office.refuseNext('projects.milestone.complete', 'qc_not_signed_off');
     await engine.syncOnce();
     await engine.enqueue({
       recordId: stepId,

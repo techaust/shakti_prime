@@ -96,10 +96,8 @@ class MockDriver {
 }
 jest.mock('better-sqlite3', () => MockDriver, { virtual: true });
 // The preset takes the phone's native half of the adapter; these tests run its Node half.
-jest.mock(
-  '@nozbe/watermelondb/adapters/sqlite/makeDispatcher',
-  () =>
-    jest.requireActual('@nozbe/watermelondb/adapters/sqlite/makeDispatcher/index.js'),
+jest.mock('@nozbe/watermelondb/adapters/sqlite/makeDispatcher', () =>
+  jest.requireActual('@nozbe/watermelondb/adapters/sqlite/makeDispatcher/index.js'),
 );
 
 /**

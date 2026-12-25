@@ -1,4 +1,9 @@
-import { SYNC_COLLECTIONS, SYNC_RECORD_SCHEMAS } from '@shakti/contracts';
+import {
+  SYNC_COLLECTIONS,
+  SYNC_RECORD_SCHEMAS,
+  SYNC_REFUSALS,
+  isSyncCommandName,
+} from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { isRegistered } from '../command/registry';
 import { pushableCommand, SYNC_REGISTRY } from './collections';
@@ -34,9 +39,15 @@ describe('the sync collections registry', () => {
         expect(isRegistered(spec.command)).toBe(true);
         expect(collection.conflict).not.toBe('none');
         // A field merge belongs to a command that merges fields, and only there.
-        expect(spec.merge !== undefined).toBe((spec.conflict ?? collection.conflict) === 'fields');
+        const { name } = spec.command;
+        const rule = isSyncCommandName(name) ? SYNC_REFUSALS[name].rule : undefined;
+        expect(spec.merge !== undefined).toBe(rule === 'fields');
+        // Its collection's rule, or a transition among edits that merge by field.
+        expect([collection.conflict, 'state']).toContain(rule);
       }
     }
+    // The list of what each is refused for has them all, and none that no phone may push.
+    expect(Object.keys(SYNC_REFUSALS).sort()).toEqual(names.sort());
     expect(pushableCommand('projects.milestone.complete')?.collection.collection).toBe(
       'project_milestones',
     );

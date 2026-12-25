@@ -15,6 +15,7 @@ import {
   SyncSurveyPhotoRecord,
   SyncSurveyRecord,
   type BuiltSyncCollection,
+  type SyncConflictRule,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { asc, inArray, sql, type SQL } from 'drizzle-orm';
@@ -36,7 +37,7 @@ import { doneSlot } from '../commands/projects/schedule-slots';
 import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 import { materialIssueOf, type JobDispatchRow } from '../queries/inventory/job-dispatches';
-import { fieldStamps, type ConflictRule } from './conflicts';
+import { fieldStamps } from './conflicts';
 import { isoText, memberProjects } from './source';
 
 /**
@@ -45,7 +46,7 @@ import { isoText, memberProjects } from './source';
  * - its record (the strict DTO a pull's upsert and a conflict's server record carry);
  * - its scope rule, in words and as its source (`source.ts`): the rows of the person's working set,
  *   read under the person's own row security;
- * - its conflict rule (`conflicts.ts`);
+ * - its conflict rule (`SYNC_REFUSALS` in the contracts, which names each command's);
  * - the commands the app may push for it, each run through `executeCommand()` as the person.
  *
  * F2 registers `reference`, `projects`, `project_milestones` and `customer_sites`; F4
@@ -72,22 +73,7 @@ export interface FieldMerge {
 export interface SyncCommandSpec {
   command: AnyCommand;
   merge?: FieldMerge;
-  /**
-   * F3: the rule this command follows when it is not its collection's (`projects.survey.submit`
-   * is a transition, `state`, in the `surveys` collection, whose edits merge by `fields`).
-   */
-  conflict?: ConflictRule;
-  /**
-   * F3: the command's own `conflict` refusals that say something other than its record moving on
-   * (a newer checklist published, the job put on hold). Each is answered as a refusal with its
-   * reason, which the phone names in a sentence of its own, never as `state_changed`: the record
-   * the phone holds would show nothing to compare (a quality check is sent under its step's id).
-   */
-  refusals?: readonly string[];
 }
-
-/** F3: the survey's commands refused because its job is on hold or closed. */
-const SURVEY_REFUSALS = ['survey_project_not_active'] as const;
 
 export interface SyncCollectionSpec {
   collection: BuiltSyncCollection;
@@ -99,7 +85,8 @@ export interface SyncCollectionSpec {
   source: () => SQL;
   /** The records of a page's rows, in the rows' order. */
   toRecords: (tx: RequestTx, rows: readonly SourceRow[]) => Promise<unknown[]>;
-  conflict: ConflictRule;
+  /** How a command that failed is read; one that is not its collection's names its own there. */
+  conflict: SyncConflictRule;
   commands: readonly SyncCommandSpec[];
 }
 
@@ -303,13 +290,7 @@ const projectMilestones: SyncCollectionSpec = {
   },
   conflict: 'state',
   // F3: the customer's signature at handover is pushed with the steps.
-  commands: [
-    { command: completeMilestone },
-    {
-      command: signHandover,
-      refusals: ['signature_project_not_active', 'signature_no_handover_step'],
-    },
-  ],
+  commands: [{ command: completeMilestone }, { command: signHandover }],
 };
 
 // ---- customer_sites ---------------------------------------------------------------------------
@@ -664,19 +645,7 @@ const qcInspections: SyncCollectionSpec = {
       })),
     ),
   conflict: 'state',
-  // J6's refusals of a quality check, each with its own sentence on the phone.
-  commands: [
-    {
-      command: submitQc,
-      refusals: [
-        'qc_project_not_active',
-        'qc_step_closed',
-        'qc_no_checklist',
-        'qc_checklist_changed',
-        'qc_already_submitted',
-      ],
-    },
-  ],
+  commands: [{ command: submitQc }],
 };
 
 /**
@@ -757,8 +726,9 @@ const surveys: SyncCollectionSpec = {
   },
   conflict: 'fields',
   commands: [
-    { command: saveSurvey, merge: surveyMerge, refusals: SURVEY_REFUSALS },
-    { command: submitSurvey, conflict: 'state', refusals: SURVEY_REFUSALS },
+    { command: saveSurvey, merge: surveyMerge },
+    // A transition, unlike the collection's edits, which merge by field.
+    { command: submitSurvey },
   ],
 };
 
@@ -794,10 +764,7 @@ const surveyPhotos: SyncCollectionSpec = {
       })),
     ),
   conflict: 'state',
-  commands: [
-    { command: addSurveyPhoto, refusals: SURVEY_REFUSALS },
-    { command: removeSurveyPhoto, refusals: SURVEY_REFUSALS },
-  ],
+  commands: [{ command: addSurveyPhoto }, { command: removeSurveyPhoto }],
 };
 
 /**

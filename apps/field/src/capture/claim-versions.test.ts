@@ -100,7 +100,16 @@ function onWebsite(p: Phone, id: string, what: string): void {
   const [some] = record.lines;
   p.office.put('expense_claims', id, {
     ...record,
-    lines: [...record.lines, { ...some, id: officeId(), description: what, amount: '500.00' }],
+    lines: [
+      ...record.lines,
+      {
+        ...some,
+        id: officeId(),
+        description: what,
+        amount: '500.00',
+        receiptFileId: p.office.websiteReceipt(),
+      },
+    ],
   });
 }
 const outbox = async ({ database }: Phone) =>
@@ -450,7 +459,11 @@ describe('a claim whose first sending was refused', () => {
     async (when) => {
       const p = phone();
       const id = p.engine.newRecordId();
-      const spend = { ...(await line(p.engine, '640', 'Diesel')), receiptFileId: officeId() };
+      const spend = {
+        ...(await line(p.engine, '640', 'Diesel')),
+        // One the office does not have.
+        receiptFileId: officeId(),
+      };
       changeClaim(
         p.engine,
         {

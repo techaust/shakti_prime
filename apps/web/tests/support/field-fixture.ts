@@ -168,10 +168,11 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
                     'farm', ${site}, ${tierId('dealer')}, ${priceList}, '08', 'intra', 'confirmed', 0, 0, 0, 0,
                     0, 0, 0, now(), ${by}, ${by})`;
           await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
-                     segment, scheme, flow, state, owner_id, created_by)
+                     segment, scheme, flow, state, hold_reason, owner_id, created_by)
             values (${project}, ${entityId}, ${`G4/PRJ/2098-99/${inLetters(project.slice(-6))}`}, '2098-99',
                     ${order}, ${account}, ${site}, ${rooftop ? 'residential_rooftop' : 'farmer_pumps'},
-                    ${rooftop ? 'pm_surya_ghar' : 'none'}, ${flow}, ${state}, ${by}, ${by})`;
+                    ${rooftop ? 'pm_surya_ghar' : 'none'}, ${flow}, ${state},
+                    ${state === 'on_hold' ? 'waiting for the customer' : null}, ${by}, ${by})`;
           for (const [i, key] of steps.entries()) {
             await tx`insert into project_milestones (id, entity_id, project_id, position, key)
               values (${ids[key] ?? ''}, ${entityId}, ${project}, ${i + 1}, ${key})`;

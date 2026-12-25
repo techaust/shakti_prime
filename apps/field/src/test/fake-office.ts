@@ -1,10 +1,18 @@
 import {
+  answerSyncFailure,
+  ERROR_CODES,
+  isSyncCommandName,
+  isSyncRetryLater,
+  syncAnswerRule,
+  syncRefusal,
   SyncPullResponse,
   SyncPushRequest,
   SyncPushResponse,
   type SyncChange,
   type SyncCommand,
+  type SyncCommandName,
   type SyncCommandResult,
+  type SyncFailure,
 } from '@shakti/contracts';
 import type { ApiResult } from '../auth/api';
 import type { PhotoTransport, PhotoUpload, SignedUpload, SyncTransport } from '../sync/engine';
@@ -16,7 +24,9 @@ import type { PhotoTransport, PhotoUpload, SignedUpload, SyncTransport } from '.
  * §7.4): pages and a cursor, `cursor_expired` when a record left the person's work, each
  * command acting once per key, `state_changed` for a step already done, `record_removed` for a
  * record gone, and a site's edit merged field by field, only the fields it names in `editedAt`. The server's own behaviour is proved on
- * Postgres in `apps/web/tests/sync.test.ts`; this plays it for the phone.
+ * Postgres in `apps/web/tests/sync.test.ts`; this plays it for the phone. What it refuses a command
+ * for, and how that is answered, is read from the one list the real push reads (`SYNC_REFUSALS`), so
+ * a refusal the office does not give is an error here.
  */
 
 export const ENTITY = 2;
@@ -252,6 +262,8 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   const uploads = new Map<string, Upload>();
   /** Every PUT of bytes, by file id; one to a file already complete would write it back. */
   const sends: { fileId: string; afterComplete: boolean }[] = [];
+  /** The receipts the person put on the website, by file id. */
+  const fromWebsite = new Set<string>();
   const missingOnPhone = new Set<string>();
   /** The ids of surveys the office has that are not in the person's work. */
   const takenIds = new Set<string>();
@@ -264,11 +276,12 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
    * refused them, the checks still running or not.
    */
   const fileIds = () =>
-    new Set(
-      [...uploads.values()]
+    new Set([
+      ...fromWebsite,
+      ...[...uploads.values()]
         .filter((u) => u.status !== 'pending' && u.status !== 'rejected')
         .map((u) => u.fileId),
-    );
+    ]);
   /** F5: how long a signed address lasts, as `PRESIGN_SECONDS` sets it (15 minutes). */
   const ADDRESS_MS = 15 * 60_000;
   let addresses = 0;
@@ -323,21 +336,83 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     );
   }
 
+  /** The office's record of a command as the person holds it, or null: a check-in and a checklist
+   * are sent under an id that is no record's of the collection they are pushed for. */
+  const recordOf = ({ id, name }: SyncCommand) =>
+    name === 'hr.attendance.check_in' || name === 'projects.qc.submit'
+      ? null
+      : (records.get(id)?.record ?? null);
+
+  /** A command refused, as the push answers it: for a reason of the list, or for a plain code. */
+  function refuse(command: SyncCommand, why: string): SyncCommandResult {
+    const { name } = command;
+    if (!isSyncCommandName(name)) throw new Error(`no phone pushes ${name}`);
+    const plain = ERROR_CODES.find((code) => code === why);
+    const listed = syncRefusal(name, why);
+    const failure: SyncFailure | undefined =
+      why === 'concurrent_change'
+        ? { code: 'conflict', reason: why }
+        : plain !== undefined
+          ? { code: plain }
+          : listed && { code: listed.code, reason: why };
+    if (failure === undefined) throw new Error(`the office never refuses ${name} for ${why}`);
+    const base = { idempotencyKey: command.idempotencyKey, id: command.id };
+    const record = recordOf(command);
+    const answer = answerSyncFailure(failure, syncAnswerRule(name), record !== null);
+    return answer.status === 'conflict'
+      ? {
+          ...base,
+          ...answer,
+          server: answer.reason === 'record_removed' ? null : record,
+        }
+      : {
+          ...base,
+          status: 'rejected',
+          error: {
+            code: answer.code,
+            ...(answer.reason === undefined ? {} : { reason: answer.reason }),
+          },
+        };
+  }
+
+  /** What a claim's spends are refused for, the first of them, as `checkLineRefs` finds it. */
+  function spendRefusal(claimId: string, lines: readonly Record<string, unknown>[]) {
+    const elsewhere = new Set(
+      [...records.values()]
+        .filter((r) => r.collection === 'expense_claims' && r.id !== claimId)
+        .filter((r) => r.record.state !== 'rejected')
+        .flatMap((r) => (r.record.lines as Record<string, unknown>[]).map((l) => l.receiptFileId)),
+    );
+    for (const line of lines) {
+      const { spentOn, receiptFileId } = line as { spentOn: string; receiptFileId: string | null };
+      if (spentOn > new Date(clock + 330 * 60_000).toISOString().slice(0, 10)) {
+        return 'expense_day_to_come';
+      }
+      if (receiptFileId === null) continue;
+      if (!fileIds().has(receiptFileId)) return 'expense_receipt_missing';
+      if (elsewhere.has(receiptFileId)) return 'expense_receipt_used';
+      elsewhere.add(receiptFileId);
+    }
+    return lines.some((l) => typeof l.projectId === 'string' && !records.has(l.projectId))
+      ? 'expense_project_missing'
+      : undefined;
+  }
+
   /** F4: a check-in and an expense claim's commands, as the office plays them. */
   function runCapture(command: SyncCommand): SyncCommandResult | undefined {
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
     const input = command.input;
     const effect = () =>
       effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
-    const missing = (reason: string): SyncCommandResult => ({
-      ...base,
-      status: 'rejected',
-      error: { code: 'not_found', reason },
-    });
     switch (command.name) {
       case 'hr.attendance.check_in': {
-        if (!fileIds().has(String(input.selfieFileId))) return missing('attendance_selfie_missing');
         if (!checkIns.has(command.id)) {
+          if (!fileIds().has(String(input.selfieFileId))) {
+            return refuse(command, 'attendance_selfie_missing');
+          }
+          if ([...checkIns.values()].some((c) => c.selfieFileId === input.selfieFileId)) {
+            return refuse(command, 'attendance_selfie_used');
+          }
           checkIns.set(command.id, input);
           put('attendance_events', command.id, {
             entityId: input.entityId,
@@ -354,23 +429,16 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       case 'finance.expense.claim.create':
       case 'finance.expense.claim.update': {
         const lines = (input.lines ?? []) as Record<string, unknown>[];
-        for (const line of lines) {
-          const receipt = line.receiptFileId;
-          if (typeof receipt === 'string' && !fileIds().has(receipt)) {
-            return missing('expense_receipt_missing');
-          }
-        }
         const stored = records.get(command.id);
         if (command.name === 'finance.expense.claim.create' && stored !== undefined) {
           return { ...base, status: 'applied', output: { id: command.id } };
         }
         if (command.name === 'finance.expense.claim.update') {
-          if (stored === undefined)
-            return { ...base, status: 'conflict', reason: 'record_removed', server: null };
-          if (stored.record.state !== 'draft') {
-            return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
-          }
+          if (stored === undefined) return refuse(command, 'expense_claim_missing');
+          if (stored.record.state !== 'draft') return refuse(command, 'expense_claim_not_draft');
         }
+        const refusal = spendRefusal(command.id, lines);
+        if (refusal !== undefined) return refuse(command, refusal);
         put('expense_claims', command.id, {
           entityId: input.entityId,
           state: 'draft',
@@ -388,18 +456,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       }
       case 'finance.expense.claim.submit': {
         const stored = records.get(command.id);
-        if (stored === undefined)
-          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+        if (stored === undefined) return refuse(command, 'expense_claim_missing');
         if (stored.record.state !== 'draft') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
+          return refuse(command, 'expense_claim_transition_not_allowed');
         }
         const lines = stored.record.lines as Record<string, unknown>[];
         if (lines.length === 0 || lines.some((l) => l.receiptFileId === null)) {
-          return {
-            ...base,
-            status: 'rejected',
-            error: { code: 'validation_failed', reason: 'expense_receipts_missing' },
-          };
+          return refuse(command, 'expense_receipts_missing');
         }
         put('expense_claims', command.id, {
           ...stored.record,
@@ -425,14 +488,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       status: 'applied',
       output,
     });
-    const refused = (
-      code: 'validation_failed' | 'not_found' | 'conflict',
-      reason: string,
-    ): SyncCommandResult => ({
-      ...base,
-      status: 'rejected',
-      error: { code, reason },
-    });
+    const refused = (reason: string) => refuse(command, reason);
     const surveyOf = (projectId: unknown) =>
       [...records.values()].find(
         (r) => r.collection === 'surveys' && r.record.projectId === projectId,
@@ -441,13 +497,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       case 'projects.survey.save': {
         const found = surveyOf(input.projectId);
         if (found !== undefined && found.record.state !== 'open') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+          return refused('survey_transition_not_allowed');
         }
         // A survey's id is the office's primary key: another job's survey under it is refused for
         // now (`concurrent_change`), however often it is sent.
         const surveyId = String(input.surveyId);
         if (found === undefined && (records.has(surveyId) || takenIds.has(surveyId))) {
-          return refused('conflict', 'concurrent_change');
+          return refused('concurrent_change');
         }
         const id = found?.id ?? String(input.surveyId);
         const answers = { ...((found?.record.answers ?? {}) as Record<string, unknown>) };
@@ -500,13 +556,11 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       }
       case 'projects.survey.submit': {
         const found = surveyOf(input.projectId);
-        if (found === undefined) return refused('not_found', 'survey_missing');
-        if (found.record.state !== 'open') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
-        }
+        if (found === undefined) return refused('survey_missing');
+        if (found.record.state !== 'open') return refused('survey_transition_not_allowed');
         const answers = found.record.answers as Record<string, unknown>;
         if (PUMP_FIELDS.some((f) => answers[f] === undefined)) {
-          return refused('validation_failed', 'survey_incomplete');
+          return refused('survey_incomplete');
         }
         put('surveys', found.id, {
           ...found.record,
@@ -520,13 +574,11 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       case 'projects.survey.photo.add':
       case 'projects.survey.photo.remove': {
         const found = surveyOf(input.projectId);
-        if (found === undefined) return refused('not_found', 'survey_missing');
-        if (found.record.state !== 'open') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: null };
-        }
+        if (found === undefined) return refused('survey_missing');
+        if (found.record.state !== 'open') return refused('survey_transition_not_allowed');
         if (command.name === 'projects.survey.photo.add') {
           if (!fileIds().has(String(input.fileId))) {
-            return refused('validation_failed', 'survey_photo_file');
+            return refused('survey_photo_file');
           }
           if (!records.has(String(input.photoId))) {
             put('survey_photos', String(input.photoId), {
@@ -544,7 +596,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           return applied();
         }
         const photo = records.get(String(input.photoId));
-        if (photo === undefined) return refused('not_found', 'survey_photo_missing');
+        if (photo === undefined) return refused('survey_photo_missing');
         put('survey_photos', photo.id, {
           ...photo.record,
           removedAt: new Date(clock).toISOString(),
@@ -559,14 +611,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           .filter((r) => r.collection === 'checklists' && r.record.stepKey === input.milestoneKey)
           .map((r) => r.record.checklistId);
         if (newest.length > 0 && !newest.includes(input.checklistId)) {
-          return refused('conflict', 'qc_checklist_changed');
+          return refused('qc_checklist_changed');
         }
         const answers = (input.answers ?? []) as { key: string; value: unknown }[];
         const photos = answers.flatMap((a) =>
           Array.isArray(a.value) ? (a.value as string[]) : [],
         );
-        if (photos.some((p) => !fileIds().has(p)))
-          return refused('validation_failed', 'qc_photo_missing');
+        if (photos.some((p) => !fileIds().has(p))) return refused('qc_photo_missing');
         const id = officeId();
         put('qc_inspections', id, {
           entityId: ENTITY,
@@ -585,13 +636,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       }
       case 'inventory.dispatch.arrive': {
         const found = records.get(String(input.dispatchId));
-        if (found === undefined)
-          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
-        if (found.record.state !== 'in_transit') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
-        }
+        if (found === undefined) return refused('dispatch_missing');
+        if (found.record.state !== 'in_transit') return refused('dispatch_transition_not_allowed');
         if (!fileIds().has(String(input.arrivalPhotoFileId))) {
-          return refused('validation_failed', 'arrival_photo_missing');
+          return refused('arrival_photo_missing');
         }
         put('material_issues', found.id, {
           ...found.record,
@@ -603,8 +651,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         return applied({ dispatchId: found.id, state: 'delivered' });
       }
       case 'projects.handover.sign': {
-        if (!fileIds().has(String(input.fileId)))
-          return refused('validation_failed', 'signature_file');
+        if (!fileIds().has(String(input.fileId))) return refused('signature_file');
         if (!signatures.has(String(input.signatureId))) {
           signatures.set(String(input.signatureId), input);
           effect();
@@ -613,10 +660,9 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       }
       case 'projects.slot.done': {
         const found = records.get(String(input.slotId));
-        if (found === undefined)
-          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+        if (found === undefined) return refused('slot_missing');
         if (found.record.state !== 'confirmed') {
-          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+          return refused('schedule_slot_transition_not_allowed');
         }
         put('schedule_slots', found.id, {
           ...found.record,
@@ -636,12 +682,9 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     if (captured !== undefined) return captured;
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
     const stored = records.get(command.id);
-    if (stored === undefined)
-      return { ...base, status: 'conflict', reason: 'record_removed', server: null };
     if (command.name === 'projects.milestone.complete') {
-      if (stored.record.state !== 'open') {
-        return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
-      }
+      if (stored === undefined) return refuse(command, 'milestone_missing');
+      if (stored.record.state !== 'open') return refuse(command, 'milestone_out_of_order');
       put('project_milestones', command.id, {
         ...stored.record,
         state: 'done',
@@ -653,6 +696,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       return { ...base, status: 'applied', output: { id: stored.record.projectId } };
     }
     if (command.name === 'crm.site.upsert') {
+      if (stored === undefined) return refuse(command, 'site_missing');
       const kept: string[] = [];
       const next = { ...stored.record };
       const fieldStamps = stamps.get(command.id) ?? new Map<string, Stamp>();
@@ -695,13 +739,25 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     };
   }
 
+  /** What the office is told to refuse, by the command's name: each the next one it is given. */
+  const refusals: { name: string; why: string }[] = [];
+  function refusedNext(command: SyncCommand): SyncCommandResult | undefined {
+    const at = refusals.findIndex(({ name }) => command.name === name);
+    // A claim it already has is answered as it stands, whatever it would refuse of a new one.
+    const has = command.name === 'finance.expense.claim.create' && records.has(command.id);
+    const refusal = at === -1 || has ? undefined : refusals.splice(at, 1)[0];
+    return refusal === undefined ? undefined : refuse(command, refusal.why);
+  }
+
   function push(by: string, commands: readonly SyncCommand[]): ApiResult<SyncPushResponse> {
     if (!online) return { ok: false, reason: 'offline' };
     const request = SyncPushRequest.parse({ commands });
     pushes.push(request.commands);
     const failed = new Map<string, string>();
     const results = request.commands.map((command): SyncCommandResult => {
-      const blocker = failed.get(command.id);
+      const { projectId } = command.input;
+      const project = typeof projectId === 'string' ? `project:${projectId}` : command.id;
+      const blocker = failed.get(command.id) ?? failed.get(project);
       if (blocker !== undefined) {
         return {
           idempotencyKey: command.idempotencyKey,
@@ -711,15 +767,23 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         };
       }
       const earlier = answers.get(command.idempotencyKey);
-      let result: SyncCommandResult;
-      if (earlier !== undefined) {
-        result = earlier.status === 'applied' ? { ...earlier, status: 'replayed' } : earlier;
-      } else {
-        result = run(command, by);
-        answers.set(command.idempotencyKey, result);
-      }
+      const result: SyncCommandResult =
+        earlier === undefined
+          ? (refusedNext(command) ?? run(command, by))
+          : earlier.status === 'applied'
+            ? { ...earlier, status: 'replayed' }
+            : earlier;
+      // A key is used once its command ran. One refused ran nothing, and is tried anew.
+      const ran =
+        result.status === 'applied' ||
+        (result.status === 'conflict' && result.reason === 'field_newer_on_server');
+      if (ran) answers.set(command.idempotencyKey, result);
       if (result.status === 'conflict' || result.status === 'rejected') {
         failed.set(command.id, command.idempotencyKey);
+      }
+      // One refused for now holds what comes after it of its job.
+      if (result.status === 'rejected' && isSyncRetryLater(result.error)) {
+        failed.set(project, command.idempotencyKey);
       }
       return result;
     });
@@ -837,6 +901,12 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     takeSurveyId(id: string) {
       takenIds.add(id);
     },
+    /** A receipt the person put on a claim on the website; its file id. */
+    websiteReceipt(): string {
+      const id = officeId();
+      fromWebsite.add(id);
+      return id;
+    },
     /** The office changes a field of a site, as a person at the office does. */
     editSite(id: string, fields: Record<string, unknown>) {
       const stored = records.get(id);
@@ -859,6 +929,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         ...stored.record,
         answers: { ...(stored.record.answers as Record<string, unknown>), ...fields },
       });
+    },
+    /**
+     * The next command of this name is refused, for a reason of the list (`SYNC_REFUSALS`), as `not
+     * now` (`concurrent_change`), or by a plain code.
+     */
+    refuseNext(name: SyncCommandName, why: string) {
+      refusals.push({ name, why });
     },
     setOnline(value: boolean) {
       online = value;

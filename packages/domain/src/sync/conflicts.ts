@@ -1,99 +1,45 @@
 import {
+  answerSyncFailure,
   isDomainError,
-  type ErrorCode,
-  type ReservationRefusal,
-  type StockRefusal,
+  isSyncRecordRemoved,
+  isSyncRetryLater,
+  isSyncStateChanged,
+  isSyncStockShort,
+  type SyncConflictRule,
+  type SyncFailure,
+  type SyncFailureAnswer,
 } from '@shakti/contracts';
 
 /**
  * The conflict rules of the field app's push (ADR 0012, docs/03-roadmap-appendix/phase4.md §7.4),
- * each a pure function. A collection names the rule its commands follow (`collections.ts`); the
- * push applies it to the command's outcome and answers `conflict` with the server's record, or
- * `rejected` with the error's code and reason. Nothing here decides for the person: a conflict
- * goes to the app's Conflicts screen, where they choose.
+ * each a pure function. A command's rule and its own refusals are the contracts' (`SYNC_REFUSALS`),
+ * which the phone's side reads too; the push applies them to the command's outcome and answers
+ * `conflict` with the server's record, or `rejected` with the error's code and reason. Nothing here
+ * decides for the person: a conflict goes to the app's Conflicts screen, where they choose.
  */
 
-export type SyncConflictReason =
-  'state_changed' | 'field_newer_on_server' | 'record_removed' | 'stock_short';
-
-/**
- * - `state`: transitions are the server's; a move the record's state no longer allows is
- *   `state_changed`.
- * - `fields`: an edit merges field by field by `clientTime`; a field someone else changed on the
- *   server after the engineer did is `field_newer_on_server`, and the others apply; an edit the
- *   record's state no longer allows (a survey submitted since) is `state_changed`.
- * - `stock`: a movement the stock cannot cover is `stock_short`.
- * - `none`: the collection takes no command (reference data).
- */
-export type ConflictRule = 'state' | 'fields' | 'stock' | 'none';
-
-/**
- * Reasons that say the call may succeed when sent again unchanged, not that the record moved on:
- * the app keeps such a command waiting and sends it with the next sync.
- */
-export const RETRY_LATER_REASONS = ['concurrent_change'] as const;
-
-/** Codes that say the same: the server or a service it needs could not answer just then. */
-export const RETRY_LATER_CODES: readonly ErrorCode[] = [
-  'internal',
-  'integration_unavailable',
-  'rate_limited',
-];
-
-function reasonOf(error: unknown): string | undefined {
-  if (!isDomainError(error)) return undefined;
+/** A failure as the contracts' rules read it: a fault that is no domain error is `internal`. */
+export function syncFailureOf(error: unknown): SyncFailure {
+  if (!isDomainError(error)) return { code: 'internal' };
   const reason = error.details?.reason;
-  return typeof reason === 'string' ? reason : undefined;
+  return { code: error.code, ...(typeof reason === 'string' ? { reason } : {}) };
 }
 
-/**
- * `state_changed`: the server refused the move as the record stands now, a step already done or
- * out of order, a project on hold. The record's machine answers `conflict` for those; a retry
- * reason or a reused key is not a change of state.
- */
-export function isStateChanged(error: unknown): boolean {
-  if (!isDomainError(error) || error.code !== 'conflict') return false;
-  const reason = reasonOf(error);
-  return (
-    reason !== 'idempotency_mismatch' &&
-    !(RETRY_LATER_REASONS as readonly string[]).includes(reason ?? '')
-  );
-}
+/** `state_changed`: the server refused the move as the record stands now. */
+export const isStateChanged = (error: unknown): boolean => isSyncStateChanged(syncFailureOf(error));
 
-/**
- * The reasons a stock movement is refused for want of stock: the ledger's own, and a reservation's
- * (H2's `reservation_stock_short`), each checked against the refusals `@shakti/contracts` names.
- */
-export const STOCK_SHORT_REASONS = [
-  'stock_insufficient',
-  'reservation_stock_short',
-] as const satisfies readonly (StockRefusal | ReservationRefusal)[];
+/** `record_removed`: the record is not found, and the person no longer reads it. */
+export const isRecordRemoved = (error: unknown, recordStillReadable: boolean): boolean =>
+  isSyncRecordRemoved(syncFailureOf(error), recordStillReadable);
 
 /** `stock_short`: the stock could not cover the movement or its reservation. */
-export function isStockShort(error: unknown): boolean {
-  return (STOCK_SHORT_REASONS as readonly string[]).includes(reasonOf(error) ?? '');
-}
+export const isStockShort = (error: unknown): boolean => isSyncStockShort(syncFailureOf(error));
 
 /**
- * A refusal that says "not now" (`RETRY_LATER_REASONS`, `RETRY_LATER_CODES`): the command may run
- * when sent again unchanged, so the push holds the later commands of its project behind it.
+ * A refusal that says "not now": the command may run when sent again unchanged, so the push holds
+ * the later commands of its project behind it.
  */
-export function isRetryLater(error: unknown): boolean {
-  if (!isDomainError(error)) return true;
-  return (
-    (RETRY_LATER_CODES as readonly string[]).includes(error.code) ||
-    (RETRY_LATER_REASONS as readonly string[]).includes(reasonOf(error) ?? '')
-  );
-}
-
-/**
- * `record_removed`: the command could not find its record, and the person no longer reads it:
- * removed, or taken off the project. A record still there with something else missing is a
- * rejection the person can act on, not a removal.
- */
-export function isRecordRemoved(error: unknown, recordStillReadable: boolean): boolean {
-  return isDomainError(error) && error.code === 'not_found' && !recordStillReadable;
-}
+export const isRetryLater = (error: unknown): boolean => isSyncRetryLater(syncFailureOf(error));
 
 /** When a field last changed on the server, and by whom (`customer_sites.field_changed_at`). */
 export interface FieldStamp {
@@ -161,41 +107,15 @@ function canonical(value: unknown): unknown {
 }
 
 /** The answer to an edit whose fields someone else changed later: the rest of it applied. */
-export const FIELDS_NEWER_ON_SERVER: FailureAnswer = {
+export const FIELDS_NEWER_ON_SERVER: SyncFailureAnswer = {
   status: 'conflict',
   reason: 'field_newer_on_server',
 };
 
-/** How a push answers a command that failed. */
-export type FailureAnswer =
-  | { status: 'conflict'; reason: SyncConflictReason }
-  | { status: 'rejected'; code: ErrorCode; reason?: string };
-
-/**
- * The answer to a command that failed, by its collection's rule: a removed record first (any
- * collection), then the rule's own conflict, else a rejection with the error's code and reason.
- * A reason the command names in `refusals` (F3) is always a rejection with that reason.
- */
-export function answerFailure(
+/** The answer to a command that failed, by its rule and the refusals that are its own. */
+export const answerFailure = (
   error: unknown,
-  rule: ConflictRule,
+  rule: SyncConflictRule,
   recordStillReadable: boolean,
-  refusals: readonly string[] = [],
-): FailureAnswer {
-  if (isRecordRemoved(error, recordStillReadable)) {
-    return { status: 'conflict', reason: 'record_removed' };
-  }
-  const ownRefusal = refusals.includes(reasonOf(error) ?? '');
-  // F3: a record whose edits merge by field may also have moved on in its state (a survey
-  // submitted since), which no edit may change.
-  if ((rule === 'state' || rule === 'fields') && !ownRefusal && isStateChanged(error))
-    return { status: 'conflict', reason: 'state_changed' };
-  if (rule === 'stock' && isStockShort(error)) return { status: 'conflict', reason: 'stock_short' };
-  if (!isDomainError(error)) return { status: 'rejected', code: 'internal' };
-  const reason = reasonOf(error);
-  return {
-    status: 'rejected',
-    code: error.code,
-    ...(reason !== undefined && /^[a-z_]+$/.test(reason) ? { reason } : {}),
-  };
-}
+  own: readonly string[] = [],
+): SyncFailureAnswer => answerSyncFailure(syncFailureOf(error), { rule, own }, recordStillReadable);

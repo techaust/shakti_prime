@@ -1,4 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
+import { isSyncCommandName } from '@shakti/contracts';
 import { keepReceipt, saveClaim, type DraftLine } from '../capture/capture';
 import { ENTITY, fakeOffice, PERSON } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
@@ -33,21 +34,12 @@ function phone(during: {
     async push(...args) {
       calls.push += 1;
       const [, commands] = args;
-      const answer: Awaited<ReturnType<SyncTransport['push']>> =
-        during.notNow === true
-          ? {
-              ok: true,
-              data: {
-                serverTime: new Date(office.now()).toISOString(),
-                results: commands.map(({ id, idempotencyKey }) => ({
-                  id,
-                  idempotencyKey,
-                  status: 'rejected' as const,
-                  error: { code: 'conflict' as const, reason: 'concurrent_change' },
-                })),
-              },
-            }
-          : await real.push(...args);
+      if (during.notNow === true) {
+        for (const { name } of commands) {
+          if (isSyncCommandName(name)) office.refuseNext(name, 'concurrent_change');
+        }
+      }
+      const answer = await real.push(...args);
       await during.push?.();
       return answer;
     },
