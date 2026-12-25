@@ -100,6 +100,21 @@ async function ensureCatalogue(executiveId: string): Promise<void> {
   );
 }
 
+/** Puts a customer on a price tier, or on none, from their page as it stands. */
+export async function giveTier(
+  owner: Principal,
+  entityId: number,
+  accountId: string,
+  tierId: string | null,
+): Promise<void> {
+  const [now] = await asMigrator(
+    (m) => m<{ tier: string | null }[]>`
+      select tier_id::text as tier from accounts where id = ${accountId}`,
+  );
+  const seen = { tierId: now?.tier ?? null };
+  await executeCommand(owner, {}, setAccountTier, { entityId, accountId, tierId, seen });
+}
+
 const ROOFTOP = { monthlyUnitsKwh: 300, roofAreaSqm: 40, sanctionedLoadKw: 5 } as const;
 
 /**
@@ -138,11 +153,7 @@ export async function ensureSizedLead(
     await sizeRooftop(owner, entityId, leadId);
   }
   // The journeys set the tier themselves on Account 360, so it is cleared for every run.
-  await executeCommand(owner, {}, setAccountTier, {
-    entityId,
-    accountId,
-    tierId: tier ? QUOTE_JOURNEY_IDS.tier : null,
-  });
+  await giveTier(owner, entityId, accountId, tier ? QUOTE_JOURNEY_IDS.tier : null);
   return { leadId, accountId };
 }
 
@@ -175,11 +186,7 @@ export async function freshLead(
     site: { type: pipelineKey === 'farmer_pumps' ? 'borewell' : 'rooftop', village, pin: '302029' },
     sourceCode: 'walk_in',
   });
-  await executeCommand(owner, {}, setAccountTier, {
-    entityId,
-    accountId: lead.account.id,
-    tierId: QUOTE_JOURNEY_IDS.tier,
-  });
+  await giveTier(owner, entityId, lead.account.id, QUOTE_JOURNEY_IDS.tier);
   return { leadId: lead.id, accountId: lead.account.id };
 }
 

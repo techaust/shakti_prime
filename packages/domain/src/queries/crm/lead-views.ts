@@ -17,7 +17,7 @@ import { istDayStart } from '../../numbering/financial-year';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { useNameSimilarity } from '../name-match';
 import { parseQueryInput } from '../parse-input';
-import { LEAD_CAMPAIGN_SQL } from '../reports/funnel';
+import { LEAD_CAMPAIGN_SQL } from '../reports/lead-figures';
 import { matchesBySimilarity, phoneDigits, reversedDigits } from '../search-text';
 import { scopeFilter } from './list-leads';
 

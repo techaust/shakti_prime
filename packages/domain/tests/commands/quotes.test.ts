@@ -50,6 +50,7 @@ import {
 } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { quoteValidUntil } from '../../src/state-machines/machines/quote';
+import { asJustRead } from '../as-just-read';
 import { asShown } from '../sales-shown';
 
 // Quotes are made in company 2: the catalogue fixture resets company 1's quote series for the
@@ -181,7 +182,8 @@ async function run<T = QuoteDto>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  const pressed = await asShown(principal, {}, command, input);
+  const read = await asJustRead(command.name, input);
+  const pressed = await asShown(principal, {}, command, read);
   return asPrincipal(principal, (context) =>
     runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;

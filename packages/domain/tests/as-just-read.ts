@@ -52,6 +52,15 @@ export async function customerNow(accountId: unknown): Promise<Row> {
     : { ...account };
 }
 
+/** The price tier a customer is on. */
+export async function tierNow(accountId: unknown): Promise<Row> {
+  const [account] = await asMigrator(
+    (m) => m<Row[]>`
+      select tier_id::text as "tierId" from accounts where id = ${String(accountId)}`,
+  );
+  return { tierId: account?.tierId ?? null };
+}
+
 /** A person of a customer with their numbers, or one that is not there. */
 export async function contactNow(contactId: unknown): Promise<Row> {
   const [contact] = await asMigrator(
@@ -91,6 +100,8 @@ export async function asJustRead(command: string, input: unknown): Promise<unkno
       return { ...given, seen: await pairNow(given.checkId) };
     case 'crm.account.update':
       return { ...given, seen: await customerNow(given.accountId) };
+    case 'crm.account.tier.set':
+      return { ...given, seen: await tierNow(given.accountId) };
     case 'crm.contact.update':
       return { ...given, seen: await contactNow(given.contactId) };
     case 'knowledge.transcript.correct': {

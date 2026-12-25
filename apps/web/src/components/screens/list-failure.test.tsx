@@ -30,7 +30,6 @@ vi.mock('../../actions/profile', () => ({
 }));
 
 const nothing = { items: [], nextCursor: null };
-const many = { companies: { 1: 'Shakti Supreme' }, showCompany: false };
 
 const unpriced = {
   ...nothing,

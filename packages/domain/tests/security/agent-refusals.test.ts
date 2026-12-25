@@ -228,7 +228,7 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
     name: 'Refused customer name',
     seen: { name: 'Refused', type: 'farm', gstin: null, billingStateCode: null },
   },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   'crm.contact.add': {
     ...CUSTOMER,
     name: 'Refused second person',

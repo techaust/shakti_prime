@@ -27,7 +27,15 @@ const { updateAccount, updateContact, upsertSite } = vi.hoisted(() => ({
 vi.mock('../../actions/crm', () => ({ updateAccount, updateContact, upsertSite }));
 vi.mock('../../actions/customers', () => ({}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('../../actions/quotes', () => ({}));
+const setCustomerTier = vi.hoisted(() => vi.fn());
+const TIERS = [
+  { id: '01990000-0000-7000-8000-0000000000a1', code: 'retail', name: 'Retail' },
+  { id: '01990000-0000-7000-8000-0000000000a2', code: 'dealer', name: 'Dealer' },
+] as const;
+vi.mock('../../actions/quotes', () => ({
+  setCustomerTier,
+  listTierOptions: () => Promise.resolve({ ok: true, data: TIERS }),
+}));
 
 const id = '01990000-0000-7000-8000-000000000002';
 const phone = { id: `${id.slice(0, -1)}7`, e164: '+919876500001', isPrimary: true };
@@ -52,7 +60,7 @@ const well = {
   lat: 27.5,
   lng: 75.25,
 };
-const open = (dialog: CustomerDialogKind, gstin: string | null = null) =>
+const open = (dialog: CustomerDialogKind, gstin: string | null = null, tier = {}) =>
   mount(
     <CustomerDialog
       dialog={dialog}
@@ -60,7 +68,7 @@ const open = (dialog: CustomerDialogKind, gstin: string | null = null) =>
         {
           entityId: 1,
           canChangeDealer: false,
-          account: { id, name: 'Meena Farm', type: 'farm', gstin, billingStateCode: '08' },
+          account: { id, name: 'Meena Farm', type: 'farm', gstin, billingStateCode: '08', ...tier },
           contacts: [meena],
           sites: [well],
         } as unknown as Account360Dto
@@ -222,5 +230,39 @@ describe('the form of a customer’s site', () => {
     expect(upsertSite).not.toHaveBeenCalled();
     expect(field('site-lng').getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(field('site-lng'));
+  });
+});
+
+describe('the form of a customer’s price tier', () => {
+  const [retail, dealer] = TIERS;
+  const on = (tierId: string | null, tierName: string | null) =>
+    open({ kind: 'tier' }, null, { tierId, tierName });
+
+  it('says that a colleague changed the tier meanwhile, and saves over it only then', async () => {
+    setCustomerTier.mockResolvedValueOnce(changed({ tierId: dealer.id }));
+    await on(null, null);
+    await settled();
+    await choose(select('customer-tier'), retail.id);
+    await click(button('Save the tier'));
+    await settled();
+    expect(sent(setCustomerTier)).toMatchObject({ tierId: retail.id, seen: { tierId: null } });
+    expect(document.body.textContent).toContain(en.common.changed.heading);
+    expect(select('customer-tier').value).toBe(retail.id);
+    setCustomerTier.mockResolvedValue({ ok: true, data: {} });
+    await click(button('Save the tier'));
+    await settled();
+    expect(sent(setCustomerTier)).toMatchObject({
+      tierId: retail.id,
+      seen: { tierId: dealer.id },
+    });
+  });
+
+  it('shows the tier the customer is on, also when it is no longer in use', async () => {
+    const older = '01990000-0000-7000-8000-0000000000a3';
+    await on(older, 'Farmers 2025');
+    await settled();
+    const box = select('customer-tier');
+    expect(box.value).toBe(older);
+    expect(box.selectedOptions[0]?.textContent).toBe('Farmers 2025');
   });
 });

@@ -11,7 +11,7 @@ import { inPeriod } from './shared';
  * else the ad platform's `campaignId`; none for a lead whose personal details were removed
  * (BLUEPRINT §7.9), which counts under "No campaign".
  */
-const LEAD_CAMPAIGN_SQL = sql`
+export const LEAD_CAMPAIGN_SQL = sql`
   case when o.anonymised_at is null
        then coalesce(nullif(o.campaign_json #>> '{utm,campaign}', ''),
                      nullif(o.campaign_json ->> 'campaignId', ''))

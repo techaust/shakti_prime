@@ -150,7 +150,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
   // changes its autonomy or stops agents.
   'agents.config.set': {
@@ -830,7 +830,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
   'catalogue.item.restore': { itemId: newId() },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   'crm.sizing.record': {
     entityId: 1,
     opportunityId: newId(),

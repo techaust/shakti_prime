@@ -19,10 +19,9 @@ import {
   memoryLogger,
   recordSizing,
   runSizing,
-  setAccountTier,
 } from '@shakti/domain';
 import { PROJECTS, SIZING_AGENT } from '../support/users';
-import { QUOTE_JOURNEY_IDS } from './quotes';
+import { giveTier, QUOTE_JOURNEY_IDS } from './quotes';
 
 const E = SIZING_AGENT.company.entityId;
 const id = (n: number) => `0199e2e0-0000-7000-8000-00000000a9${n.toString(16).padStart(2, '0')}`;
@@ -93,11 +92,7 @@ async function ensureLead(
       sizing: { kind: 'rooftop', inputs: { ...ROOFTOP } },
     });
   }
-  await executeCommand(executive, scope, setAccountTier, {
-    entityId: E,
-    accountId,
-    tierId: IDS.tier,
-  });
+  await giveTier(executive, E, accountId, IDS.tier);
   return leadId;
 }
 

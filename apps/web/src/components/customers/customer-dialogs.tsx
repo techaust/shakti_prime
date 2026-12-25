@@ -3,6 +3,7 @@
 import type {
   Account360Dto,
   AccountAsRead,
+  AccountTierAsRead,
   ContactAsRead,
   CustomerContactDto,
   CustomerSiteDto,
@@ -226,9 +227,23 @@ const FORM = 'flex flex-col gap-4';
 function TierForm({ view, onDone, onCancel }: FormProps) {
   const t = useTranslations('quotes.tier');
   const { run, pending, failure } = useCommand(setCustomerTier);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['tierId']);
   const tiers = useQuery<PriceTierOptionDto[]>();
   const [options, setOptions] = useState<PriceTierOptionDto[] | undefined>();
+  // As the form was opened: the page may be read again under it.
+  const [{ tierId: openedTier, tierName }] = useState(view.account);
+  // A tier that is no longer in use is not among those to choose, and the customer may still be on it.
+  const nameOf = (id: string | null) =>
+    options?.find((tier) => tier.id === id)?.name ?? (id === openedTier ? tierName : null);
+  const { seen, changed, otherFailure } = useAsRead<AccountTierAsRead>(
+    { tierId: openedTier },
+    failure,
+    { tierId: { label: t('label'), show: nameOf } },
+  );
+  /** The tier the person chose, none among them; nothing chosen yet follows what is recorded. */
+  const [chosen, setChosen] = useState<string>();
+  const tierId = chosen ?? seen.tierId ?? '';
+  const keptName = nameOf(seen.tierId);
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['tierId']);
   const { load } = tiers;
 
   useEffect(() => {
@@ -237,13 +252,13 @@ function TierForm({ view, onDone, onCancel }: FormProps) {
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
-    const tierId = formText(new FormData(e.currentTarget), 'tierId');
+    if (pending || options === undefined) return;
     run(
       {
         entityId: view.entityId,
         accountId: view.account.id,
         tierId: tierId === '' ? null : tierId,
+        seen,
       },
       () => {
         toast.success(t('saved'));
@@ -262,8 +277,17 @@ function TierForm({ view, onDone, onCancel }: FormProps) {
         </p>
       ) : (
         <Field id="customer-tier" label={t('label')} error={fieldError('tierId')}>
-          <Select name="tierId" defaultValue={view.account.tierId ?? ''}>
+          <Select
+            name="tierId"
+            value={tierId}
+            onChange={(e) => {
+              setChosen(e.currentTarget.value);
+            }}
+          >
             <option value="">{t('none')}</option>
+            {seen.tierId === null || options.some((tier) => tier.id === seen.tierId) ? null : (
+              <option value={seen.tierId}>{keptName}</option>
+            )}
             {options.map((tier) => (
               <option key={tier.id} value={tier.id}>
                 {tier.name}
@@ -272,6 +296,7 @@ function TierForm({ view, onDone, onCancel }: FormProps) {
           </Select>
         </Field>
       )}
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submit')}
