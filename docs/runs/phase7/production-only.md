@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
-| State | building: part one's early check is reported (seat 12, lane 962, Opus 5.6 at high, 24-12-2026) |
-| Next step | the lead reads the brief and settles the points marked **(lead to confirm)**; the owner answers point 8; the build lane opens once every other slice but G7 has merged |
+| State | part one is built and reported (seat 12, lanes 962 and 991, Opus 5.6 at high, 24-12-2026 to 25-12-2026 UTC), with seat 18's review of its early check mended; part two, the documents, is still to come |
+| Next step | the lead reads *For the lead first* in part one's report; seat 18 reviews part one; then part two |
 
 **Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
@@ -552,10 +552,10 @@ Another seat now tries to get past the refusals, while you build the next stage.
 
 ### 24-12-2026, seat 12 (lane 991): part one
 
-Opus 5.6 at high, in the cloud, 24-12-2026 UTC. Built on the early check, with the lead's four answers and seat 18's review in. No hosted service was touched, and nothing was emptied but this lane's own databases on 127.0.0.1:54331 and 54336.
+Opus 5.6 at high, in the cloud, 24-12-2026 to 25-12-2026 UTC. Built on the early check, with the lead's four answers and seat 18's review in. No hosted service was touched, and nothing was emptied but this lane's own databases on 127.0.0.1:54331 and 54336.
 
 #### For the lead first
-1. **The way back that DATABASE §10 gives for a database in use does not work.** `pg_restore --clean --if-exists --single-transaction` stops at a partitioned table's inherited key (`cannot drop inherited constraint "whatsapp_messages_default_pkey"`), and nothing is put back. Tried with PostgreSQL 17's own tools on the whole schema. The cutover's way back (`cutover.md` §2.2) rests on it. The clean start has its own (below); **for a database the group works in, a way is still to be decided.** A warning stands in DATABASE §10.
+1. **The way back that DATABASE §10 gives for a database in use does not work.** `pg_restore --clean --if-exists --single-transaction` stops at a partitioned table's inherited key (`cannot drop inherited constraint "whatsapp_messages_default_pkey"`), and nothing is put back. **Confirmed twice, the second time by the seat session,** on another database, with PostgreSQL 17.6's own tools and the known entries taken from the list as the page says. **On it rests the cutover's way back** ([cutover](../../runbooks/cutover.md) §2.2 step 6), for a database the group works in, and for that a way is still to be decided. The clean start has its own (below). A warning stands in DATABASE §10.
 2. **H1, another way than the note's.** The writes that PostgreSQL counts are not used. Every row of every table is compared with the copy by a sum over its text, before the question and again with the tables held. That sees each added, changed or removed row; the counters arrive seconds late and would refuse a good run. **Confirm.**
 3. **Asked again when the numbers change** (lane 962) is now a refusal: a database that changed is no longer what the copy holds, so a new copy is needed first.
 4. `infra/aws/backups.yaml` has a second rule: what the owner puts under `clean-start/` is kept 30 days; the rule of one day now names `backups/`. The owner sees that file.
@@ -628,7 +628,7 @@ What a migration's own text creates by name is the app's (`madeByMigrations`), w
 | `files-left`, `locks-few`, `not-emptied`, `copy-missing` | 1 each |
 | `written-since-copy` | 12 |
 
-`stopped` is asked for by its own unit test. The run that takes the address refusals and the ten repeated checks out again was still going when this was written; its result follows with the suite's.
+The refusals of the start and the address, whose code changed, were taken out again as well: a test fails for each. So it does for each of ten repeated checks (the copy compared before the question and with the tables held; the marks read last; the session proved before the migrations and before the seed; the first day before the files; the day left behind; the files counted before the emptying; no record before the question and with the tables held, on the way back). Two of the ten had no test at first. `stopped` is asked for by its own unit test.
 
 #### Tests removed, with what covers the rule now
 | Removed | Now |
@@ -650,9 +650,20 @@ What a migration's own text creates by name is the app's (`madeByMigrations`), w
 The six readings of the early check, and besides: that Amplify hands a changed plain variable to a deployment started again; that its adapter runs the proxy before the API routes; that QStash can be paused and emptied; that `copy-object` keeps a copy locked for 30 days; that the Redis store is emptied by `FLUSHDB`. The PowerShell scripts were read and tested as text: no Windows machine is here.
 
 #### The checks
-The seat session's full suite is still to come on the final commit. So far: typecheck of `@shakti/db` and `web`; ESLint on every folder touched; unit tests `@shakti/db` 299, `web` 3,469; the clean start's own suites 145 passed, 2 skipped (5 more with the real tools); the restore drill's tests; the load test's 48; copy-lint; the page budgets of 139 pages. On the built server with the switch on, 213 addresses by five methods: none ran, and the database was the same before and after; the one delivery that writes when open wrote nothing. That build answered programs with the page for people; it is mended with a test, and a last build has still to show it. The one bad document link came with `main`.
+| Check | On | Result |
+|---|---|---|
+| `pnpm test:security` in full, by the seat session on `7a296c303`, each part on a fresh database | db | 129 files, 4,109 passed, 2 skipped (the two that need PostgreSQL 17's tools) |
+| | domain | 214 files, 3,635 passed |
+| | web | 80 files, 918 passed, 3 skipped (the three STATUS already counts) |
+| The five rehearsal tests with the real tools | 54331 | 5 passed |
+| Unit tests | `web`, `@shakti/db`, `@shakti/contracts` | 3,478 passed and 1 skipped; 299 passed; 382 passed |
+| Unit tests | the field app (after the one hosted name); the load test | 591 and 48 passed |
+| The restore drill's tests; copy-lint; the page budgets | | pass; clean; 139 pages within theirs |
+| Whole-repository lint, typecheck, format | | clean; 12 of 12; clean |
+| The built server with the switch on | 213 addresses by five methods | no route ran; programs get the error envelope, people the page; the database the same before and after, and a delivery that writes when open wrote nothing |
+| Links of the documents | all | one bad link, in `fu-label-files.md`, which came with `main` |
 
-**Not run:** the journeys.
+`one-environment.test.ts` stands among the unit tests of `web`, whose Turbo inputs lack `tools`, `apps/field`, `apps/voice-agent`, `.env.example` and the root's files: a change there alone can be answered from the cache. **Not run:** the journeys.
 
 ### 24-12-2026, the lead: the review that tried to get past it
 
