@@ -2,8 +2,10 @@
 
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { AfterPage } from '../screens/after-page';
+import { useEffect, useState } from 'react';
+import { noticeCount } from '../../actions/notifications';
+import { BELL_POLL_MS } from '../../screens/bell';
+import { settle } from '../screens/settle';
 import { CountBadge } from '../shell/count-badge';
 import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
@@ -11,8 +13,6 @@ import { preload, useShellPart } from '../shell/shell-part';
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
 const loadPanel = () => import('./notification-panel').then((m) => m.NotificationPanel);
 const preloadPanel = preload(loadPanel);
-/** Nor is asking for the count again. */
-const loadCount = () => import('./unread-count').then((m) => m.UnreadCount);
 
 /**
  * The bell in the top bar (docs/03-roadmap-appendix/phase1.md §8.1) with the unread count, asked for again
@@ -31,6 +31,26 @@ export function NotificationBell({
   const [count, setCount] = useState(initial);
   const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
 
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const result = await settle(noticeCount);
+      // A missed read waits for the next one; the count stays as it was.
+      if (alive && result.ok) setCount(result.data.unread);
+    };
+    const timer = window.setInterval(() => void refresh(), BELL_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const label =
     count === null || count === 0
       ? t('bell')
@@ -39,7 +59,6 @@ export function NotificationBell({
         : t('bellUnread', { count });
   return (
     <>
-      <AfterPage load={loadCount} onCount={setCount} />
       <Button
         variant="ghost"
         size="icon"

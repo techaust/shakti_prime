@@ -8,7 +8,7 @@ import { sentWith } from '../../opened-for';
 import { openedForHeader } from '../../opened-for-said';
 import { stubBrowser } from './mount-hook';
 import { PageOfProvider } from './opened-for';
-import { coverPage, isCovered, thisPage } from './this-page';
+import { thisPage } from './this-page';
 import { useCommand } from './use-command';
 
 const KEY = '0190e5a0-0000-4000-8000-000000000001';
@@ -66,20 +66,18 @@ describe('what a form sends beside its input', () => {
         await new Promise((resolve) => setImmediate(resolve));
       });
     await draw(ASHA, [1]);
-    expect(isCovered()).toBe(false);
-    await draw(BIRJU, [2]);
-    // The frame names the other person now: the page is covered before that is painted.
-    expect(isCovered()).toBe(true);
-    expect(thisPage()?.person).toBe(ASHA);
-    // Nothing is sent from under it. Were it lifted, this is what the forms would say.
-    coverPage(false);
+    await draw(ASHA, [2]);
     await send();
-    // A form opened afresh is of the company in view then, and still of the person whose tab it is:
-    // with the other's name on it, it would be saved as theirs.
-    await draw(BIRJU, [2], 'second');
-    coverPage(false);
+    // Drawn for somebody who signed in since: nothing of it enters the tab, no form either, which
+    // with the other's name on it would save as theirs.
+    await draw(BIRJU, [3], 'second');
+    expect(thisPage()).toMatchObject({ person: ASHA, companies: [2] });
+    await send();
+    // A form opened afresh is of the company in view then.
+    await draw(ASHA, [2], 'second');
     await send();
     expect(sent).toMatchObject([
+      { person: ASHA, openedFor: [1] },
       { person: ASHA, openedFor: [1] },
       { person: ASHA, openedFor: [2] },
     ]);

@@ -171,6 +171,22 @@ describe('a tab whose browser another person signed in on', () => {
     await tab.leave();
   });
 
+  it('is covered when the server draws its frame for the other person, until it draws hers', async () => {
+    const tab = await openTab();
+    browser.signedIn = BIRJU;
+    await tab.render({ person: BIRJU, drawnAt: 2_000 });
+    expect(isCovered()).toBe(true);
+    expect(tab.current().cover).toEqual({ is: 'other', name: 'BIRJU' });
+    // The other tabs are told by it too.
+    expect(lastPerson()).toEqual({ person: BIRJU, at: 2_000 });
+    othersPage(ASHA);
+    await tab.act(told);
+    await tab.render({ person: ASHA, drawnAt: browser.now + 1 });
+    expect(tab.current().cover).toBeUndefined();
+    await tab.leave();
+    expect(isCovered()).toBe(false);
+  });
+
   it('is covered when an answer was for the other person, and drops it, where nothing is kept', async () => {
     storageWorks = false;
     const tab = await openTab();

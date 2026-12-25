@@ -8,6 +8,7 @@ import {
   openVoice,
   projectName,
   signedInAs,
+  showCompany,
   signedOut,
   test,
 } from './support/fixtures';
@@ -158,7 +159,7 @@ test.describe('a tele-caller’s tab, once the team lead has signed in', () => {
     }
   });
 
-  test('is covered before the frame that names the other person is painted', async ({
+  test('never shows the frame that names the other person, though the server drew it', async ({
     page,
     context,
   }) => {
@@ -180,7 +181,6 @@ test.describe('a tele-caller’s tab, once the team lead has signed in', () => {
       (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh();
     });
     await expect(covered(page, 'teamLead')).toBeVisible();
-    await expect(page.locator('[data-shell]')).toContainText('Rakesh');
     expect(await page.evaluate(() => (window as unknown as { painted: string[] }).painted)).toEqual(
       [],
     );
@@ -427,18 +427,20 @@ test.describe('an Executive’s tab, once the General Manager has signed in', ()
 
     // A file on its way: its bytes go, and nothing is finished in the other's name.
     await page.goto('/imports/new');
-    await hydrated(page.locator('input[type="file"]'));
+    await showCompany(page, 'Shakti Supreme');
+    await page.goto('/imports/new');
+    const input = await hydrated(page.locator('input[type="file"]'));
     await page.waitForLoadState('networkidle');
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route('**/api/v1/files/local/**', async (route) => {
-      await held;
+    await page.route('**/*', async (route) => {
+      if (route.request().method() === 'PUT') await held;
       await route.continue();
     });
-    const sending = page.waitForRequest('**/api/v1/files/local/**');
-    await page.locator('input[type="file"]').setInputFiles({
+    const sending = page.waitForRequest((request) => request.method() === 'PUT');
+    await input.setInputFiles({
       name: 'two-people.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('Name,Phone\nMohan Lal,98765 43210\n'),

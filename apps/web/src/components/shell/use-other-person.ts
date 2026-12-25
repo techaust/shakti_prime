@@ -1,9 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { signedInNow } from '../../actions/signed-in';
-import { lookAgain } from '../screens/opened-for';
 import { LAST_PERSON, lastPerson, notePerson } from '../screens/last-person';
 import { coverPage, isCovered, PERSON_LOOK, personChanged } from '../screens/this-page';
 
@@ -53,9 +52,8 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
         coverPage(false);
         setCover(undefined);
         // What the server drew or left out meanwhile is drawn for this person again, around what
-        // they typed; and the company in view went with the other's sign-in.
+        // they typed, and for the company now in view, which went with the other's sign-in.
         router.refresh();
-        lookAgain();
       } else {
         setCover((now) => answer ?? (now?.is === 'other' ? now : { is: 'asking', tried: true }));
       }
@@ -74,7 +72,7 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
     if (isCovered() || (last !== undefined && last.person !== mine)) personChanged();
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const listeners = new AbortController();
     const { signal } = listeners;
     window.addEventListener(
@@ -123,11 +121,19 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
     };
   }, []);
 
-  // After the listeners, which hear what it finds.
-  useEffect(() => {
+  // After the listeners, which hear what it finds. A frame drawn for somebody else is not shown
+  // (`PageOfProvider`), and says that they are signed in.
+  useLayoutEffect(() => {
     notePerson(person, drawnAt);
-    look();
-  }, [person, drawnAt]);
+    if (person === mine) look();
+    else personChanged();
+  }, [person, mine, drawnAt]);
+  useEffect(
+    () => () => {
+      coverPage(false);
+    },
+    [],
+  );
 
   const on = cover !== undefined;
   useEffect(() => {

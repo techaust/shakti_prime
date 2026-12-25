@@ -5,12 +5,11 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from 'react';
 import type { OpenedFor } from '../../opened-for';
-import { coverPage, personChanged, showPage } from './this-page';
+import { personChanged, showPage } from './this-page';
 
 // What a page and its forms know of its person and the company in view. In one file, as every page of
 // the BOS carries it: apart, each page's own code held a copy of its smallest parts.
@@ -19,8 +18,10 @@ const PageOf = createContext<OpenedFor | undefined>(undefined);
 
 /**
  * Says whose page this is and which companies are in view: the `(bos)` layout's, as the frame
- * names them. A tab stays the person's it was opened for: when the server draws the frame again for
- * another one, who signed in since, nothing in it is theirs, and `other-person.tsx` covers it.
+ * names them. A tab stays the person's it was opened for. When the server draws the frame again for
+ * another one, who signed in since, the frame drawn last for its own person stays: nothing of the
+ * other's enters the tab, and nothing in it is lost with the frame that held it. `OtherPerson`, told
+ * by the layout too, covers it.
  */
 export function PageOfProvider({
   person,
@@ -31,24 +32,18 @@ export function PageOfProvider({
   companies: readonly number[];
   children: ReactNode;
 }) {
-  const [mine] = useState(person);
-  // A form opened after that redraw is still on this person's tab: were it to name the other one, it
-  // would be saved as theirs.
-  const page = useMemo(() => ({ person: mine, companies }), [mine, companies]);
-  // Before the effects of what stands in the page, which may already ask for something, and before
-  // the frame that names the other person is painted.
+  const [frame, setFrame] = useState({ person, companies, children });
+  if (person === frame.person && children !== frame.children) {
+    setFrame({ person, companies, children });
+  }
+  // Before the effects of what stands in the page, which may already ask for something.
   useLayoutEffect(() => {
-    showPage(page);
-    if (person !== mine) personChanged();
-  }, [page, person, mine]);
-  useLayoutEffect(
-    () => () => {
+    showPage(frame);
+    return () => {
       showPage(undefined);
-      coverPage(false);
-    },
-    [],
-  );
-  return <PageOf value={page}>{children}</PageOf>;
+    };
+  }, [frame]);
+  return <PageOf value={frame}>{frame.children}</PageOf>;
 }
 
 /**
@@ -108,11 +103,9 @@ export function InViewOnly({
   const [kept, setKept] = useState(children);
   if (same && !shown) setShown(true);
   if (own && kept !== children) setKept(children);
-  useLayoutEffect(() => {
-    if (!own) personChanged();
-  }, [own]);
   useEffect(() => {
-    if (own && !same) lookAgain();
+    if (!own) personChanged();
+    else if (!same) lookAgain();
   }, [own, same, companies]);
   return (
     <>
