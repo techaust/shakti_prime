@@ -257,11 +257,12 @@ export function ListFilters({
 
   return (
     <div role="search" aria-label={label} className="flex min-w-0 flex-col">
-      <div className="flex min-w-0 items-center max-md:-mr-4">
+      {/* Beside the row while the row keeps room to be read; with large text, on a line of its own. */}
+      <div className="flex min-w-0 flex-wrap items-center max-md:-mr-4">
         <div
           ref={row}
           data-slides
-          className="flex min-w-0 flex-1 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&_button]:max-w-none max-md:[&>*]:shrink-0"
+          className="flex min-w-0 grow basis-48 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&_button]:max-w-none max-md:[&>*]:shrink-0"
         >
           {controls.slice(0, -1)}
           {/* The last one and the button go to the next line together, so the button never stands alone

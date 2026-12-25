@@ -442,6 +442,35 @@ test.describe('on a phone', () => {
       }
     });
 
+    test('keep room to be read on Projects with large text and one on (N2)', async ({ page }) => {
+      await page.goto('/projects?view=going&work=commercial_epc');
+      const row = page.getByRole('search', { name: 'Find projects' });
+      const clear = row.getByRole('button', { name: 'Clear 1' });
+      const slides = row.locator('[data-slides]');
+      for (const [width, text, beside] of [
+        [320, 100, true],
+        [390, 100, true],
+        [390, 200, false],
+        [320, 200, false],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = `${String(size)}%`;
+        }, text);
+        const at = `${String(width)} px, ${String(text)} %`;
+        await expect(clear, at).toBeVisible();
+        const [boxes, button] = [await slides.boundingBox(), await clear.boundingBox()];
+        if (boxes === null || button === null) throw new Error(`no row at ${at}`);
+        expect(boxes.width, at).toBeGreaterThan(width / 2);
+        // The way to clear stands beside the row where both have room, and else under it.
+        expect(button.y < boxes.y + boxes.height, at).toBe(beside);
+        for (const words of await slides.locator('select').all()) {
+          expect(await words.evaluate((box) => box.scrollWidth - box.clientWidth), at).toBe(0);
+        }
+        expect(await tooWide(page), at).toBeLessThanOrEqual(0);
+      }
+    });
+
     test('say how many are chosen, with the way to clear them in sight (P14)', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(
