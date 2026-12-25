@@ -87,7 +87,7 @@ Each arrow into the BOS crosses a check: a session with its second factor, a pro
   - Before it opens anybody's sign-in, *Reactivate* ends every session and phone still open from before.
   - Marking a person as left does not close their sign-in; whoever is on no staff list any more has left, whatever roles they still hold elsewhere, and the Executives of each company where one remains are told while it is open ([phase 5 design §6.4](03-roadmap-appendix/phase5.md#64-hr1-employees-shifts-holidays-and-leave)). HR closes no sign-in, and learns of one only whether it is open.
   - An Executive's sign-in is closed by another Executive alone: the platform's own night run leaves it open and has the Executives told.
-  - Nobody whose last day is set puts it off, takes it back, or puts their own sign-in on a staff list again (`employee_own_return`); another person in HR does.
+  - Nobody whose last day is set puts it off, takes it back, or puts their own sign-in on a staff list again (`employee_own_return`); another person in HR does. A record of theirs in any company counts, whichever companies the request covers, and so does one their sign-in was the last to be taken off (`app.caller_has_left()`, a yes or no about the caller alone).
 - **Set-password links:**
   - Stored hashed; an invitation lasts 24 h and a forgotten-password link 1 h; a new link withdraws the person's earlier ones; attempts are capped per link and per address.
   - Staff ask for a new link on the "Forgot your password?" screen. An address that is not one is marked on its field before anything else runs; then Turnstile, and the same answer and the same wait whether or not the email has an account.
