@@ -68,13 +68,26 @@ const CLIENT = (() => {
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
     if (found.has(file) || file.startsWith('actions/')) continue;
     found.add(file);
-    for (const s of sources.get(file)?.statements ?? []) {
-      if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier)) continue;
-      if (s.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword) continue;
-      const base = join('/', dirname(file), s.moduleSpecifier.text).slice(1);
+    const from = file;
+    const follow = (specifier: ts.Node | undefined) => {
+      if (specifier === undefined || !ts.isStringLiteral(specifier)) return;
+      if (!specifier.text.startsWith('.')) return;
+      const base = join('/', dirname(from), specifier.text).slice(1);
       const target = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((f) => sources.has(f));
-      if (s.moduleSpecifier.text.startsWith('.') && target !== undefined) waiting.push(target);
-    }
+      if (target !== undefined) waiting.push(target);
+    };
+    walk(sources.get(file) as ts.SourceFile, (node) => {
+      if (ts.isImportDeclaration(node)) {
+        if (node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+          follow(node.moduleSpecifier);
+        }
+      } else if (
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword
+      ) {
+        follow(node.arguments[0]);
+      }
+    });
   }
   return found;
 })();
@@ -170,8 +183,7 @@ describe('an action that counts, pays or asks before its command', () => {
   const EARLY = /^(countRequest|withinUploadCap|aiProvider|dndRegistry|verifyPassword)$/;
   const LATER: Record<string, string> = {
     'actions/calling.ts: planCall': 'a read; the platform records what it learns, in its own name',
-    'actions/integrations.ts: processWebhookAgain':
-      'counts nothing: it hands on what its command left',
+    'actions/playbook.ts: playbookCheckWait': 'a read: asks the model’s day, and spends none of it',
   };
 
   it('is refused first, by signedInOnOwnPage()', () => {
@@ -297,7 +309,7 @@ describe('what a screen reads by an action', () => {
       // `const { load: ask } = useQuery()` and `const reload = page.load`.
       const loads = new Set<string>();
       walk(source, (node) => {
-        if (ts.isBindingElement(node) && node.propertyName?.getText() === 'load') {
+        if (ts.isBindingElement(node) && (node.propertyName ?? node.name).getText() === 'load') {
           loads.add(node.name.getText());
         }
         if (
@@ -405,6 +417,7 @@ describe('what goes by the browser’s sign-in without an action', () => {
     'components/files/send-file.ts: XMLHttpRequest': 'the store’s own signed address, for one file',
     'calls/realtime-channel.ts: WebSocket': 'the live updates, by the token of this page’s person',
     'i18n/error-words.ts: href': 'the sentences of refusals, which are nobody’s',
+    'auth/turnstile.ts: VERIFY_URL': 'the server’s own check that a person signs in',
     'calls/pop-transport.ts: fetcher': 'the ringing call, by the ticket that names the person',
   };
 
