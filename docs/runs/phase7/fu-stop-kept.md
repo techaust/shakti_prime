@@ -73,31 +73,91 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **Corrected at 16:50 UTC: the two tables above missed one command.** `crm.contact.update` (`commands/crm/customer.ts:346` and `359` on `df0cac485`) takes a person's numbers off and adds new ones. It names the table by a short name of its own, and my search looked for the full one, so "no statement changes a number" and "nobody today" were wrong. The trigger would have refused such an edit of a stopped number, so no STOP was lost, but the edit would have failed. It is now a way out (`keepStops()`, `app.whatsapp_stops_leave()`) and a way in (`lookUpStops()`), and `stop-signs.test.ts` finds every such statement by any name it gives the table.
 
+### 25-12-2026, seat 20 (lane 1210): the build
+
+Skills loaded: none. I worked from AGENTS §5 and §6 directly.
+
+#### Questions, with what I recommend
+1. **A lost key stops every intake of new numbers. Is that what we want?** Built this way because the brief says a missing key must never be read as "did not stop".
+   - **What the office sees.** A lead or a person typed in is refused with "New mobile numbers cannot be saved right now. Write the details down and tell your manager, so that it can be put right." An import stops as failed at that batch; the batches before it stay. Customers already on record are worked with as before, and their messages go out.
+   - **What waits and what is lost.** WhatsApp messages, Meta and Google forms and calls are stored first and tried again for about two and a half hours, ten tries; then they stand as failed under Integration Health, and *Process again* takes them in once the key is back. **An enquiry from a company's own website is not stored:** the website gets an error, and unless it keeps the enquiry itself, it is lost.
+   - **Who is told, and when.** The readiness check is down at once. Sentry's monitor on it asks every minute and emails the owner, so within minutes, once that monitor exists (DEPLOY §1). Each refused lead also writes an error line, which reaches Sentry. Nobody in the office is told but by the sentence.
+   - **How likely.** A key that is missing altogether stops the app from starting, so a release with that fault never serves anybody. What is left is an old key taken out too early.
+   - **The other way:** take the enquiry in and let its number stand as stopped until the key is back, then look it up. It would be **as safe for the customer**, since nothing can be sent meanwhile, and much kinder to the business. It needs a third state, "not looked up yet", which neither a consent nor START may clear by mistake, and a round that looks those numbers up later.
+   - **I recommend the other way, as a slice of its own before the first real enquiry,** because of the website's enquiries. Nothing hosted runs today, so it holds up no merge.
+2. **START is one word, "start".** STOP has Roman Hindi forms. Should START have some? They are the client's to give; until then a customer who writes another word stays stopped, and the office can record a consent.
+3. **START gives a consent again for service messages alone,** though a STOP withdraws the one for offers too. I recommend leaving it so.
+4. **An import does not say which of its numbers stopped.** A list of them would answer about thousands of numbers at once. I recommend leaving it so.
+5. **The answer to an erasure does not name the sign.** The notice does. If the lawyer wants it in each answer, it is one line in the case.
+
+#### What is built, by the brief's points
+
+| Point | What | Held by |
+|---|---|---|
+| 1 The key | `WHATSAPP_STOP_KEYS`, one or more `<id>:<secret>`; an HMAC-SHA256 of the number, read by the function that reads every stored number (`normaliseIndianPhone()`). `stop-signs.ts` | `stop-signs.test.ts`, `deps.test.ts` |
+| 2 The tables | `whatsapp_stops`, `whatsapp_stopped_phones`; forced row security, no policy, no grant | `whatsapp-stops.test.ts` |
+| 3 Leaving | An erasure, both parts of the night's clean-up, and a number a person takes off | `stop-kept.test.ts`, "a number that leaves" |
+| 4 Coming in | Seven ways, each looked up in the same transaction; START and consent; two at once | `stop-kept.test.ts`; `erased-chats.test.ts` with the real webhook handler and erasure |
+| 5 The words | One entry in the public notice; the sentence under the lead form and the two forms of a customer's person | `privacy-notice.test.tsx`, `new-lead-form.test.tsx`, `customer-dialogs.test.tsx` |
+
+#### The two tables of the early check, as they are now
+**Leaving:** the three of the early check, and `crm.contact.update` (`keepStops()`, then the delete). A direct change of the table is refused by the trigger.
+**Coming in:** the six statements of the early check, and `crm.contact.update` (`lookUpStops()` after the insert). `stop-signs.test.ts` finds every such statement in the domain package, whatever short name the file gives the table, and fails on one that does not call them.
+
+#### Who can call what, and what it answers
+All are definers with an empty search path, run by `app_user` alone.
+
+| Function | Who | Answers |
+|---|---|---|
+| `whatsapp_stops_arrived()` | who may write a customer, the lead intake, the WhatsApp platform; only for rows the same transaction and caller wrote | which of those rows stand as stopped |
+| `whatsapp_stops_leave()` | who may write that customer | nothing |
+| `privacy_subject_stops()` | the handler of an erasure in hand | the numbers of that case that stopped |
+| `stale_lead_stops()`, `stale_chat_stops()` | the nightly platform job | the same of its own batch |
+| `whatsapp_record_opt_in()`, `whatsapp_erased_word()`, `whatsapp_erased_sign()` | the WhatsApp platform | whether it changed something, or whether anything has the number |
+| `whatsapp_stop_keys_known()` | anybody signed in to the database as the app | whether every sign is of a key named; an empty list says yes too |
+
+**Asking about somebody's number** takes entering it: a row in one's own name that stays, with its audit row. The answer is the same whether the number was here before, is here at another customer, or stopped an hour ago.
+**The size of the list** is in no answer or error, and no plan can be asked for. Whoever holds the app's own database login could guess it from `pg_class`; Postgres shows that to every login.
+
+#### What is trusted, and to whom
+That a sign belongs to the row it comes with: the app's process, which alone has the key. The database decides which numbers stopped, under its own locks, and refuses: a stopped number without a sign, one sign for two numbers, a sign of a wrong shape, a lookup with fewer secrets than the list needs. **It cannot see a wrong sign of the right shape.** An app that signed wrongly would lose STOPs unseen; `stop-kept.test.ts` holds the whole way round for each way in.
+
+#### Changing the key
+Step by step in DEPLOY §5: add the new one last and deploy; when no old instance runs, put it first and deploy; keep the old one for as long as `app.whatsapp_stop_keys_known()` says it is needed. In the other order an instance on the old value refuses new numbers. A key lost for good: its signs are deleted by a migration on the owner's word, and those STOPs are gone.
+
+#### Each rule taken out once
+24 rules, each taken out of this slot's database or of its file, the test file run, and the rule put back. **22 were caught at the first try.** One was not: a chat opened by a number that only its phone marks as stopped; it has a test now, seen to fail. One told nothing: with the check on the case gone, my change refused everybody, so every test failed; who may ask is tested directly. A 25th, one sign for two numbers, was added and seen to fail.
+
+#### What the join must keep
+Tried with `git merge-tree`; nothing was merged.
+
+| Branch | Files that clash with mine | What must stay |
+|---|---|---|
+| `join/two` (`b80598ef2`) | none | – |
+| `fix/fu-files-certain` | the migrations' numbers and journal; the imports of `platform.ts` | both imports. No function in common |
+| `fix/fu-next-person` (`5584fa460`) | of its 14, mine are `en.json`, `domain/src/index.ts`, the two generated `docs/data` files and the journal; its other clashes are not with lines of mine | both sides. No function in common: it writes `record_notice_push()` and `write_notices()` |
+| `fix/fu-told-whatsapp` | behind `join/two` by a lot: 28 files, few of them mine | its `whatsapp_claim_send()`, `whatsapp_send_facts()`, `whatsapp_customer_chat()` all ask `app.whatsapp_number_opted_out()`, so they hold as they are. **That function must stay mine,** with the third line of `greatest()` |
+| `fix/fu-hold-stops` | nothing built yet | it will write `anonymise_stale_leads()` and `anonymise_stale_chats()` again: start from 0527, keep `p_signs`, the call of `app.keep_whatsapp_stops()` after the last `continue` and before anything is changed, and `unsigned` in the answer. A hold comes before it, so that no sign is made for somebody who stays |
+
+Whoever writes `erase_privacy_subject()` again: keep `p_signs` and the call after the chats are held, before the phones go. My migrations move behind the last of `join/two`; both tables, the trigger and the three `drop function` lines go with them.
+
+`turbo.json` is a file of the checks, so **the pull request needs the owner's `checks-ok`.**
+`infra/aws/app.yaml` is unchanged: it names no single secret. No limit was raised.
+
+#### Decisions I took
+- "Stopped" is what stops a send today: a STOP, or a WhatsApp consent withdrawn at the office with none given since. Both are kept.
+- Only the day of a STOP is kept, so a consent dated on that same day does not lift it, unless it was given in the last five minutes.
+- A STOP and a START in the same second: the STOP stands. WhatsApp gives times in whole seconds.
+- Where nothing is hosted and the variable is empty, a published phrase is used, so CI and the journeys need no new setting. A hosted runtime refuses that phrase.
+- A START that is a new customer's first word is greeted like any other.
+
+#### Checks
+On the way; the table comes with the last commit. So far, on this slot's used database: the whole db suite once (4,128 passed, 5 failed; those five files pass since), `stop-kept.test.ts` 32, `erased-chats`, `ready` and `lead-anonymise` 35. **The domain and web suites have not run whole, and the journey has not run at all.**
+
 ### Where it stands
-
-**Built, and green when last run by file on this slot's database (17:05 UTC):**
-- The schema (0526) and `0527_fu_stop_kept_rls.sql`; the lists and the register; `whatsapp-stops.test.ts`. The whole db suite ran once: 4,128 passed, 5 failed, all of them lists that had to learn the new names or my own new test; those five files pass since (578).
-- The sign and its key (`packages/domain/src/messaging/stop-signs.ts` with its test), and the key's places: `.env.example`, `turbo.json`, `hosted-secrets.ts`, `productionConfigProblems()`, the readiness check `stop_keys`, the owner's two PowerShell scripts. `infra/aws/app.yaml` names no single secret, so it needs no change.
-- The ways out and in, START, and a STOP or START whose chat was erased before it was handled: `stop-kept.test.ts` (domain), `erased-chats.test.ts` (web, 35 with its two neighbours).
-- The sentence, in the lead form and the two forms of a customer's person, with unit tests; the notice; SECURITY, DATABASE, API, DEPLOY.
-
-**Written, not run:** the last form of the two tests of `crm.contact.update` (their first form sent the page's facts wrongly); the journey in `leads.spec.ts` with its seed `e2e/setup/stopped-numbers.ts`, for which a browser must be asked.
-
-**Under way, waiting for the lock behind another builder's journeys:** each rule taken out once to see its test fail (`faults.py` in my scratch folder; it changes functions of this slot's database and, for a moment each, one source file).
-
-**Not begun:** the domain and web suites; typecheck, lint, build and page weights on the last commit.
-
-**Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
-
-**What the code does not tell:**
-- A STOP withdraws every WhatsApp consent of every holder, and a withdrawn consent stops the number by itself. So START must give a consent again (service only, source `whatsapp_opt_in`), or it changes nothing.
-- An erasure deletes the phones first and empties the chats after. A consent that had lifted a STOP is found by the phone, so between the two the number looks stopped again: the numbers are judged before either, and the trigger goes by that.
-- `ci-journeys.test.ts` holds the journeys' settings to `ci.yml`, which I may not touch. So the key is to have a published local phrase that a runtime which is not hosted falls back to, and a hosted one refuses.
-- A list of the stopped numbers in an import's result would let anybody ask about 20,000 numbers at once: only a typed number is to be told.
-- The size of the list can be guessed from the catalogue (`pg_class`) by whoever has the app's own database login. No person of the app can reach it.
-
-**The slot's database** holds 0526 and 0527 as I applied them by hand, noted in its journal. Whoever takes over needs a new one.
-
-**Next step:** the rules taken out one by one, then the last checks, then a new database for the whole suite and the journey.
+**Built whole;** nothing is half changed. Under way on this machine: typecheck, format, lint, unit tests, build with no `.env`, page weights.
+**Not done:** `pnpm test:security` on an empty database; then, on another new one, the journey (`leads.spec.ts`, "a number that asked for no WhatsApp messages", with `customers`, `privacy` and `public`).
+**The slot's database** holds 0526 and 0527 as I applied them by hand: it must be made new for either.
+**Next step:** those two runs, then the table of checks and `report: fu-stop-kept done`.
 
 ## Review
