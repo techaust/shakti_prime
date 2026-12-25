@@ -42,6 +42,7 @@ import { companyNames, screenAccess, screenTitle } from '../../../../screens/acc
 import { SEARCH_MIN_CHARS } from '../../../../screens/contract-values';
 import {
   companyParam,
+  customerHref,
   customerPageView,
   type CustomerPageView,
 } from '../../../../screens/customers';
@@ -54,6 +55,8 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** The rows of the history that Open now shows. */
 const LAST_ROWS = 3;
+/** The projects whose missing papers Papers names; each is a read of its own. */
+const PROJECTS_ASKED = 3;
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
 
@@ -226,10 +229,12 @@ async function Papers({
   if (!papers.ok) return <FailureMessage failure={firstFailure(papers)} />;
   const live = projects?.ok === true ? projects.data.filter(isLive) : [];
   const asks = await Promise.all(
-    mayAsk
-      ? live.map(({ entityId, id }) => loadProjectDocumentAsks({ entityId, projectId: id }))
-      : [],
+    (mayAsk ? live.slice(0, PROJECTS_ASKED) : []).map(({ entityId, id }) =>
+      loadProjectDocumentAsks({ entityId, projectId: id }),
+    ),
   );
+  const others = live.length - asks.length;
+  const t = await getTranslations('customerPage.papers');
   return (
     <>
       {asks.map((one, at) =>
@@ -243,6 +248,16 @@ async function Papers({
           />
         ) : null,
       )}
+      {mayAsk && others > 0 ? (
+        <p className="text-text-muted">
+          <Link
+            href={customerHref(header.accountId, header.entityId, 'orders')}
+            className="text-accent-text max-md:min-h-control-phone inline-flex items-center underline underline-offset-4"
+          >
+            {t('otherProjects', { count: others })}
+          </Link>
+        </p>
+      ) : null}
       <CustomerDocuments
         initial={papers.data}
         flow={live[0]?.flow ?? 'standard'}

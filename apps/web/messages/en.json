@@ -16247,7 +16247,8 @@
       "detail": "{papers}. Needed for: {step}.",
       "askTitle": "Ask {name} on WhatsApp?",
       "askDetail": "We send them the list of what is missing: {papers}. You can ask once a day for each step.",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "otherProjects": "{count, plural, one {See one more project of this customer} other {See {count} more projects of this customer}}"
     }
   }
 }
