@@ -689,6 +689,19 @@ If keeping the copy for 30 days needs a line in `infra/aws/backups.yaml`, write 
 - **`CLAUDE.md` line 137 and the skill `migrate-hosted`:** the lead changes them with this slice's pull request.
 - **Now:** seats 18 and 1 review part one, each with their own half. Nothing more is built here until both are in. Part two (the documents of section 1, and what the last merges bring) comes after the last area has merged.
 
+### 25-12-2026, the lead: seat 1's review, ruled
+
+The way of testing is exemplary. **All of E1 to E17 are mended in this slice,** in two rounds.
+
+**Now (nothing of what empties is touched; seats 18 and 14 are still at that):**
+- **E1.** The release's build alone installs its packages flat (`nodeLinker: hoisted`, given to that one install; the lockfile, the repository's own install and every other job stay as they are). Show it in a clean copy: the frozen lockfile, the adapter's build to its end, the packed server started and asked for the health address, a page and an API route, with the same versions as the ordinary install (list the two and compare). If the flat install changes a version or lets a package import what it does not declare, say so and stop.
+  **And it is seen before a release:** a job of its own in CI makes that build whenever `package.json`, the lockfile, `next.config`, `proxy.ts`, `amplify.jsonc`, `release.yml` or the job itself changes, and on `main` once a day by the clock and not at every push, since the minutes and the machines are few. It is no required check at first: say in the report what would make it one.
+- **E2** first of the rest. **E6** with the look before the migration. **E7** whole: the list names everything the server cannot work without, trimmed first, and the address must be the one site. **E9:** all twelve guards get their case. **E10:** the proxy gives the answer itself, and `/closed` goes. **E11, E14, E16** (the measure belongs to the load test, the line to the design). **E8:** the field app's words too, and for a save on the website a sentence of its own, *The site is closed for a short while. What you typed is still here. Try again in a few minutes.*
+
+**With part two (the documents, and what the last merges bring):** E3, E4, E5, E12, E13, E15, E17, the two PostgreSQL 17 tests as a step, and DATABASE §10. E3: part 4 asks *make a new one?*, and the step reads back that the version is newer. E12: no password on a command line, ever.
+
+The changed workflow files stand each in a commit of its own, with one line that says what the owner reads in it.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
