@@ -898,6 +898,16 @@ The runbook promises the way back "until the group's first real record". Step 11
 **Marks of go-live:** 24 forms. Every word on `public` or another schema of the app stops it, in any case and language, one space too. An empty comment does not, as the report says, nor does a word on a single table that is not `shakti live`, nor `shakti live` on a login.
 **Memory:** a copy with 1 GB of rows takes 120 MB above rest and 6 seconds each way.
 
+**N6, medium. `back` takes the tables away before anybody has seen that the copy is there and whole** (DEPLOY §6, *The way back*, steps 2 and 3; `back.ts`).
+Step 2 drops everything, step 3 then fetches the copy and compares its SHA-256. *Tried:* after `back`, `empty` answers `live` and `back` finds nothing more to do, so if the copy is gone (30 days), damaged or its line not at hand, production has no tables, its logins are barred, and none of the three words helps. Until then it had a good first day's database. Nor does a step say to keep the line of step 3 of the clean start, which alone names the SHA-256 once the note is off.
+*Smallest fix:* put step 3 before step 2, and "the line goes into the record" into the table's step 3.
+
+**N7, low. A stopped run whose note is written over or taken off by hand cannot be ended by any word, and is told untrue things** (`database.ts`, `phaseIn`). *Tried,* 12 ways (emptied, dropped or made again; the owner's mark set over the note, or no comment; `empty` and `back`): all 12 refuse, with every login barred. After the owner's mark, `back` says "this would remove the tables of a database that is whole", and with no comment both say "if it was emptied already, there is nothing to do". *Fix:* one line in the runbook, "between a stopped run and its end nobody touches the comments", and words for a database whose logins are barred: "a clean start was stopped here and its note is gone; ask the lead developer".
+
+**N8, low. "Nothing was changed" when `back` has just barred the logins** (`back.ts`, `standing`). *Tried:* the connection cut at the answer of the commit that bars them: five logins barred, and that sentence. The site would answer nobody and no one would know why. *Fix:* set `standing` before that commit, as `run.ts` does with `unknown`.
+
+*Counted since:* **`back`,** cut at every one of its 1,275 statements (1,323 cuts with those at each commit's answer): 37 states, the last run of each ended by `back` started again; no lock and no session was left once. **A stopped run and then a release with one migration more:** `empty` refuses for good, `back` goes through, so the way out is the copy, then the release, then a new clean start; the runbook should say so.
+
 ### 25-12-2026, seat 14 (lane 1059): part one
 
 Reviewer: Opus 5.6 at high. The code read is `98777b708`. **Seats 18 and 1 work beside me:** seat 18 (lane 1116) checks its own findings again and cuts `work.ts`, `back.ts` and `look.ts`; seat 1 (lane 1117) has the one hosted name, the shut site by every route, the workflows, the made-up data's loaders, DEPLOY on Windows and the removed tests. Mine: the real `pg_dump` and `pg_restore` 17.6, the cut at every statement, colleagues and releases at each lock, the look against the run, `main`'s new migrations, fifteen refusals taken out. **In work: the findings so far.**
