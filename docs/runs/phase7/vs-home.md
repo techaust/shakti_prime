@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | Built; the fix round of 24-12-2026 has all nineteen findings of the review and the lead's point about visits, with `main` up to #490 taken in |
-| Next step | the same reviewer looks again; then the integration, with the Linux pictures the fix round names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | Built; the round of 25-12-2026 has N1 to N7, N9, N10 and the rest of H1 of seat 20's check, in every link of Home |
+| Next step | seat 20 looks at that round; the prep makes the three `home-converter` pictures again; then the merge. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -589,6 +589,46 @@ The pictures are in (8a7834f2a); name those that change. `report: vs-home ready`
 - **N5.** For a General Manager and an Executive *Needs you* stands before the day, on a computer too, and a lane of the day draws three rows at most, then "and n more" (a link where the area's list opens). What waits then begins on the first screen with four companies.
 - **N10.** The page itself holds the parts in the order they are read: the keyboard never goes back up. What stands elsewhere on a computer is moved by the layout there.
 - **N6** here too: the figure is a link only where its list holds just these. **N7:** the quote's number and amount. **N9:** the place first. **N8** goes with N4. **N11** is the kit's, for `feat/vs-shell-panels`.
+
+### 25-12-2026, the round before the merge (lane 1063, in the cloud)
+
+| # | Mended | Where |
+|---|---|---|
+| N1, N2 | `homeReach()` takes the grants held in every company viewed. Every link of Home goes through it, the plain addresses too; `ScreenLink` is the one small part for words whose page may not open. Words that only name the way ("Open orders", "Open all leads", "See who", "All 10 in Converting") are left out there, names and counts stay as words | `screens/menu-access.ts`, `components/home/` |
+| N1b | `opens()` also asks, for each grant the screen's menu item names, that the scope held everywhere is as wide as in that company. This holds for all screens, not only the four of the check. `/hr/leave` asks `hr.leave.approve` beside its menu grant, since its list of requests goes by that | `homeReach()`, `KindRule.reads` |
+| The sentence | Under the day, on each view and list, only when several companies are viewed and that takes a page away or narrows it | `home.day.oneAtATime` |
+| N3 | `stepsOf()` gives the leads of all companies to `nextBestActions()`, the function Converting itself uses | `screens/home-day.ts` |
+| N4, N8 | "and n more" of the callbacks: to Converting for a converter, words alone for everybody else. A link in the lane and the one beside it look the same | `components/home/day.tsx` |
+| N5 | *Needs you* before the day for these two, on a computer too. A lane draws three rows at most, what is late first, then what is to come. "and n more" opens the day's schedule or the packed dispatches when the lane is of one company; it is words alone over several (both pages show one company) and for what has left (no page holds just those) | `inThreeRows()`, `restHref()` |
+| N6 | The held orders of Accounts are a link only while that one company is viewed, since the orders page holds every company viewed | `components/home/sections.tsx` |
+| N7, N9 | "Quote HM/Q/102, ₹1,98,000, ends at 18:00."; "Phulera, Installation" | `en.json` |
+| N10 | The page holds the parts in the order they are read. Only the team lead's day stands elsewhere on a computer, above *Needs you*; the grid moves it, and `reading-flow` (Chrome and Edge) takes the keyboard the same way. In a browser without it, the Tab key goes to *Needs you* first and once back up to the day | `Columns` in `home/page.tsx` |
+| H1 | Every period with a target shows, the page's own first; "No target" only with none in any | `TeamTargets` |
+
+**Where what waits begins**, measured on the journeys' data: the General Manager of one company at 210 px on a computer (1360 × 900) and 208 on a phone (390 × 844 and 320 × 640); the Executive of four companies at about 210 px on the computer by the picture. It was 597 to 1,145 and up to 2,858. Not measured with four full companies of the check's own world, but nothing that grows stands above it now.
+
+**Tests.** `app/(bos)/home/links.test.ts`, 36: the whole page drawn for each of the 20 pairs, with one and with several of everything, on all three views and every list with its rows, and each address held against the menu and against the scope its record is read at. Without the reach 25 of the tests fail, with the screen's name alone (N1b) 20. Also the steps' order, three rows, the team's targets, the late calls' address, the sentence; those of N3, N4 and H1 were seen to fail without their mend. One journey with a new person, General Manager of company 4 and Lead Converter of company 2 (`homeTwoRoles`): each address of Home and of its lists is opened, none is "not found"; with one company chosen the sentence is gone and the links are back. The journeys of the team lead and the General Manager press Tab through the page. The team lead's journey no longer expects a heading "Team target this month" after "This month": that team has a target of the day alone, and H1 now keeps that one in view.
+
+**Choices of mine.**
+- A person of several roles gets the layout of the longest day among them, so a caller who is a General Manager elsewhere sees *Needs you* first.
+- The Stock tab is offered only where the stock screens open for every company viewed: its figures are refused otherwise.
+- Because N1b counts every grant a screen asks, some pages that would open with less in them lose their link as well: a General Manager who is a team lead elsewhere has no "Open reports" until they choose a company. The sentence tells them.
+- `inThreeRows()` repeats the kit's least width of a mark (14 %), which the kit does not export. If the kit changes it, the rows are counted wrongly, not the marks.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Typecheck of web; `format:check`; `copy-lint` | passed |
+| `pnpm lint`, whole repository | LINTRESULT |
+| Unit tests of web | 3,738 passed, 1 skipped |
+| On Postgres, web: `home-day` | 24 passed |
+| Build and `js-budget` | passed, `/home` 183.6 of 185 kB as before |
+| Journeys, pictures not compared: `home` and `converting` | desktop-light 51 passed, phone 50 of 51. The one was the new keyboard check counting a choice inside a part as a part; mended, and `home` alone run again: 44 passed on each |
+
+No command, query, migration or file of `packages/` changed, so the domain's tests were not run again. `desktop-dark`, `inventory-home`, `targets`, the whole suites and every other journey are GitHub's.
+
+**Pictures of 8a7834f2a that change:** `home-converter`, in all three projects (the quotes' lines). The others show the same: `home-lead` looks as before, by eye against the committed one, and no picture is of the General Manager's or the Executive's day.
 
 ## Review
 
