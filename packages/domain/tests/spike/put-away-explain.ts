@@ -106,7 +106,8 @@ async function seed(by: string): Promise<void> {
        where i.sku like 'PAX-%'`;
   });
   await asMigrator(
-    (m) => m`analyze goods_receipts, goods_receipt_lines, stock_movements, stock_balances, po_lines, items`,
+    (m) =>
+      m`analyze goods_receipts, goods_receipt_lines, stock_movements, stock_balances, po_lines, items`,
   );
 }
 

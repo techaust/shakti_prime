@@ -319,7 +319,8 @@ describe('a code that no box takes', () => {
 });
 
 describe('leaving the page', () => {
-  const back = () => document.querySelector<HTMLElement>('a[href="/inventory/dispatch/' + id(1) + '"]');
+  const back = () =>
+    document.querySelector<HTMLElement>('a[href="/inventory/dispatch/' + id(1) + '"]');
 
   it('asks while something scanned is not saved, and goes at once when nothing is', async () => {
     await show(line({ tracked: true, unit: 'nos', qty: '2.000' }));

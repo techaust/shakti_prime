@@ -433,7 +433,9 @@ export async function resolveDispatchScan(ctx: Ctx, rawInput: unknown): Promise<
   if (parsed.kind === 'unknown') return { verdict: 'wrong_pattern' };
   if (parsed.kind === 'label' && parsed.labelKind !== 'serial') return { verdict: 'wrong_pattern' };
   const match =
-    parsed.kind === 'label' ? sql`s.id = ${parsed.id}` : sql`lower(s.serial_no) = lower(${input.code})`;
+    parsed.kind === 'label'
+      ? sql`s.id = ${parsed.id}`
+      : sql`lower(s.serial_no) = lower(${input.code})`;
   const [found] = (await ctx.tx.execute(sql`
     select s.serial_no as "serialNo", s.state, l.id as "lineId"
       from dispatch_lines l
@@ -448,7 +450,9 @@ export async function resolveDispatchScan(ctx: Ctx, rawInput: unknown): Promise<
       parsed.kind === 'label'
         ? ((await ctx.tx.execute(sql`
             select 1 as found from serials s
-             where s.entity_id = ${input.entityId} and ${match}`)) as unknown as { found: number }[])
+             where s.entity_id = ${input.entityId} and ${match}`)) as unknown as {
+            found: number;
+          }[])
         : [];
     return { verdict: other === undefined ? 'unknown' : 'wrong_pattern' };
   }

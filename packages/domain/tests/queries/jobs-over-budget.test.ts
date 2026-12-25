@@ -179,8 +179,18 @@ beforeAll(async () => {
   // Cancelled before anything was spent or invoiced, and cancelled after a cost or a sale.
   await job('kept', { budget: ['100.00', 0], onOrder: ['40.00'], day: '2097-08-01' });
   await job('dropped', { day: '2097-08-03', budget: ['91000.00', 0], state: 'cancelled' });
-  await job('dropped-undone', { day: '2097-08-03', budget: ['91000.00', 0], state: 'cancelled', sale: 'undone' });
-  await job('dropped-spent', { day: '2097-08-03', budget: ['1000.00', 0], state: 'cancelled', labour: '20.00' });
+  await job('dropped-undone', {
+    day: '2097-08-03',
+    budget: ['91000.00', 0],
+    state: 'cancelled',
+    sale: 'undone',
+  });
+  await job('dropped-spent', {
+    day: '2097-08-03',
+    budget: ['1000.00', 0],
+    state: 'cancelled',
+    labour: '20.00',
+  });
   await job('dropped-project', { day: '2097-08-03', state: 'cancelled', onProject: ['30.00'] });
   await job('dropped-sold', { day: '2097-08-03', state: 'cancelled', sale: 'matched' });
   await job('april', { budget: ['1.00', 0], onOrder: ['900.00'], day: '2097-04-02' });
@@ -198,7 +208,9 @@ describe('a cancelled order', () => {
   const left = ['dropped-project', 'dropped-sold', 'dropped-spent', 'kept'];
 
   it('is no job without a cost and a revenue, in the list, the counts and the totals alike', async () => {
-    const list = await asPrincipal(accounts, (ctx) => listJobCosts(ctx, { entityId: E, ...AUGUST }));
+    const list = await asPrincipal(accounts, (ctx) =>
+      listJobCosts(ctx, { entityId: E, ...AUGUST }),
+    );
     expect(keysOf(list.items).sort()).toEqual(left);
     expect((await over(accounts, AUGUST)).jobs).toBe(left.length);
     // The ₹91,000.00 set aside for each of the two that never began is in no total.

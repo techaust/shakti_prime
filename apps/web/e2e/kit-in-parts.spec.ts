@@ -85,13 +85,15 @@ async function markReady(page: Page, stays: readonly KitPart[]): Promise<void> {
   }
   await page.goto(page.url().replace(/\/pick$/, ''));
   await chooseMore(page, /^More about dispatch \d+$/, 'Mark ready with what is picked');
-  const asked = page.getByRole('dialog', { name: /^Mark dispatch \d+ ready without everything\?$/ });
+  const asked = page.getByRole('dialog', {
+    name: /^Mark dispatch \d+ ready without everything\?$/,
+  });
   const left = asked.getByRole('list', { name: 'Not picked, so it does not leave' });
   await expect(left.getByRole('listitem')).toHaveCount(stays.length);
   for (const part of stays) {
-    await expect(
-      left.getByRole('listitem').filter({ hasText: parts[part].name }),
-    ).toContainText(parts[part].words);
+    await expect(left.getByRole('listitem').filter({ hasText: parts[part].name })).toContainText(
+      parts[part].words,
+    );
   }
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await asked.getByRole('button', { name: 'Mark ready without it' }).click();

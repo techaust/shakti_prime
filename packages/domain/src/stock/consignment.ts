@@ -50,8 +50,7 @@ export interface ConsignmentLine {
 
 /** What a part this dispatch carries goes at: a value of its own, or the whole kit's. */
 export type PartShare = { itemId: string } & (
-  | { value: Money; kitValue: null }
-  | { value: null; kitValue: Money }
+  { value: Money; kitValue: null } | { value: null; kitValue: Money }
 );
 
 const priced = (part: ConsignmentPart): boolean =>

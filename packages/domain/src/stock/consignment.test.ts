@@ -124,9 +124,7 @@ describe('consignmentShares(): a kit in parts', () => {
     expect(valueOf(rooftop(FRAME, PANELS, picked(INVERTER, '1.000')))).toBe('45038.30');
     expect(valueOf(rooftop(FRAME, picked(PANELS, '3.000'), INVERTER))).toBe('43429.79');
     expect(
-      valueOf(
-        rooftop(picked(FRAME, '1.000'), picked(PANELS, '6.000'), picked(INVERTER, '1.000')),
-      ),
+      valueOf(rooftop(picked(FRAME, '1.000'), picked(PANELS, '6.000'), picked(INVERTER, '1.000'))),
     ).toBe('151200.00');
   });
 
@@ -150,10 +148,12 @@ describe('consignmentShares(): a kit in parts', () => {
       const values = order.map(([itemId, qty]) => [itemId, ...sending.send({ [itemId]: qty })]);
       expect(sending.kept()).toBe(15_120_000n);
       // The same goods are worth the same in any order; the second half takes the paisa.
-      expect(values.filter(([id]) => id !== 'b-panels').map(([, v]) => v).sort()).toEqual([
-        '19302.13',
-        '45038.30',
-      ]);
+      expect(
+        values
+          .filter(([id]) => id !== 'b-panels')
+          .map(([, v]) => v)
+          .sort(),
+      ).toEqual(['19302.13', '45038.30']);
       expect(values.filter(([id]) => id === 'b-panels').map(([, v]) => v)).toEqual([
         '43429.79',
         '43429.78',
@@ -257,9 +257,9 @@ describe('consignmentShares(): a part without a price', () => {
       expect(consignmentShares(rooftop(frame, picked(PANELS, '1.000'), INVERTER))).toEqual([
         { itemId: 'b-panels', value: null, kitValue: '151200.00' },
       ]);
-      expect(
-        valueOf(rooftop(picked(frame, '1.000'), picked(PANELS, '2.000'), INVERTER)),
-      ).toBe('151200.00');
+      expect(valueOf(rooftop(picked(frame, '1.000'), picked(PANELS, '2.000'), INVERTER))).toBe(
+        '151200.00',
+      );
     }
   });
 
@@ -267,10 +267,7 @@ describe('consignmentShares(): a part without a price', () => {
     const line = (pumps: string, pipes: string) => ({
       qty: '4.000',
       total: '100000.00',
-      parts: [
-        part('a-pump', '4.000', '9000.00', pumps),
-        part('b-pipe', '120.000', null, pipes),
-      ],
+      parts: [part('a-pump', '4.000', '9000.00', pumps), part('b-pipe', '120.000', null, pipes)],
     });
     expect(valueOf(line('1.000', '0.000'))).toBe('25000.00');
     // Thirty-one metres reach into a second kit.
@@ -292,7 +289,10 @@ describe('consignmentShares(): a part without a price', () => {
       }));
       const own = toPaise(valueOf({ ...drawn, parts: carried }));
       const whole = toPaise(
-        valueOf({ ...drawn, parts: carried.map((p, i) => (i === 0 ? { ...p, unitPrice: null } : p)) }),
+        valueOf({
+          ...drawn,
+          parts: carried.map((p, i) => (i === 0 ? { ...p, unitPrice: null } : p)),
+        }),
       );
       // A paisa a part, since each share is rounded.
       expect(whole + BigInt(parts.length)).toBeGreaterThanOrEqual(own);

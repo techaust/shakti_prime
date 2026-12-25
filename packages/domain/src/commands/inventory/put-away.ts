@@ -143,7 +143,10 @@ export const putAwayReceipt = defineCommand({
       return units
         .filter((unit) => unit.receiptLineId === line.receiptLineId)
         .map((unit) => {
-          const record: SerialRecord = { state: unit.state as SerialRecord['state'], binId: unit.binId };
+          const record: SerialRecord = {
+            state: unit.state as SerialRecord['state'],
+            binId: unit.binId,
+          };
           transition(serialMachine, record, 'transfer', {
             actor: { kind: 'principal', principal: ctx.principal },
             now: ctx.now,

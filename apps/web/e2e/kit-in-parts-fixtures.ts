@@ -81,8 +81,5 @@ export const KIT_SENDINGS: Record<JourneyProject, readonly [KitSending, KitSendi
     sending(3, ['panels', 'frame', 'inverter']),
     sending(4, ['panels', 'inverter', 'frame']),
   ],
-  phone: [
-    sending(5, ['inverter', 'frame', 'panels']),
-    sending(6, ['inverter', 'panels', 'frame']),
-  ],
+  phone: [sending(5, ['inverter', 'frame', 'panels']), sending(6, ['inverter', 'panels', 'frame'])],
 };

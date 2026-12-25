@@ -1,5 +1,11 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+} from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -183,7 +189,9 @@ async function newItem(name: string, tag: string): Promise<string> {
   const id = newId();
   itemSeq += 1;
   await asMigrator(
-    (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active, is_stocked)
+    (
+      m,
+    ) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active, is_stocked)
       values (${id}, ${`VX-${tag}-${String(itemSeq)}`}, ${`${name} ${tag} ${String(itemSeq)}`}, 'other', '8541',
               'nos', false, true, true)`,
   );
@@ -345,7 +353,8 @@ describe('a kit sent in three parts', () => {
     });
     await run(w.manager, receiveReturn, { entityId: E, returnId: back.returnId });
     const [returned] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from stock_return_lines where return_id = ${back.returnId}`,
+      (m) =>
+        m<{ id: string }[]>`select id from stock_return_lines where return_id = ${back.returnId}`,
     );
     await run(w.manager, disposeReturn, {
       entityId: E,
@@ -423,9 +432,9 @@ describe('a kit with a part without a price', () => {
       (await asPrincipal(w.manager, (ctx) => readDispatchHolds(ctx, { entityId: E, dispatchId })))
         .holds,
     ).toEqual(['eway_bill_required']);
-    await expect(
-      run(w.manager, departDispatch, { entityId: E, dispatchId }),
-    ).rejects.toMatchObject({ details: { reason: 'eway_bill_required' } });
+    await expect(run(w.manager, departDispatch, { entityId: E, dispatchId })).rejects.toMatchObject(
+      { details: { reason: 'eway_bill_required' } },
+    );
     await expect(
       asPrincipal(w.manager, ({ tx }) =>
         tx.execute(sql`select app.dispatch_depart(${dispatchId}::uuid, null, null, null)`),
@@ -469,7 +478,8 @@ describe('app.dispatch_ready()', () => {
     const orderId = await soldOrder({ kitId: kit });
     const dispatchId = await picked(orderId, { [frame.id]: '1' });
     const [line] = await asMigrator(
-      (m) => m<{ id: string }[]>`select id from sales_order_lines where sales_order_id = ${orderId}`,
+      (m) =>
+        m<{ id: string }[]>`select id from sales_order_lines where sales_order_id = ${orderId}`,
     );
     const share = { lineId: line?.id, itemId: frame.id, value: '10.00', kitValue: null };
     for (const shares of [
@@ -490,7 +500,9 @@ describe('app.dispatch_ready()', () => {
                        'V/DC/0001', '[]'::jsonb, null, null, null, ${JSON.stringify(shares)}::text::jsonb)`,
           );
         }),
-      ).rejects.toMatchObject({ cause: { message: expect.stringContaining('the shares') as unknown } });
+      ).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('the shares') as unknown },
+      });
     }
     await ready(dispatchId);
     expect((await sheet(w.manager, dispatchId)).consignmentValue).toBe(frame.worth);

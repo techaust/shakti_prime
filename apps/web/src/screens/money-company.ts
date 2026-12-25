@@ -11,9 +11,7 @@ export interface MoneyCompany {
   /** What `?company=` holds for this company: nothing for the one that shows without being asked. */
   param: string | undefined;
   /** The choice of company for the filter row; undefined where the top bar has settled it. */
-  choice:
-    | { first: true; all: string; options: { value: string; label: string }[] }
-    | undefined;
+  choice: { first: true; all: string; options: { value: string; label: string }[] } | undefined;
   /** The other companies the choice offers, for what waits in each (`CompaniesWaiting`). */
   others: readonly OtherCompany[];
 }

@@ -137,9 +137,7 @@ export function PickingScreen({
   });
 
   const lookUp = async (code: string, lineId: string) => {
-    const answer = await settle(() =>
-      resolveDispatchScan({ entityId, dispatchId, lineId, code }),
-    );
+    const answer = await settle(() => resolveDispatchScan({ entityId, dispatchId, lineId, code }));
     return answer.ok ? answer.data : ({ verdict: 'unchecked' } as const);
   };
   /** Brings the line of a code into hand with it, unless the line needs no more. */

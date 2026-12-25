@@ -1530,7 +1530,12 @@ describe('goods left behind at Mark ready (W21)', () => {
       { lineId: first.id, qty: '3.000' },
       { lineId: second.id, qty: '1.000' },
     ];
-    for (const without of [undefined, [], left.slice(0, 1), [left[0], { ...left[1], qty: '2.000' }]]) {
+    for (const without of [
+      undefined,
+      [],
+      left.slice(0, 1),
+      [left[0], { ...left[1], qty: '2.000' }],
+    ]) {
       await expect(
         ready(manager, dispatchId, without === undefined ? {} : { without }),
       ).rejects.toMatchObject({

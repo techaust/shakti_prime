@@ -113,7 +113,14 @@ describe('one press for a whole receipt', () => {
     // The cable stands on shelf B already, so that shelf is offered; the pump on none.
     await asPrincipal(w.exec, ({ tx }) =>
       stockMove(tx, [
-        { reason: 'adjust_gain', entityId: E, itemId: cable, toBinId: w.s.binB, qty: '1', unitCost: '100' },
+        {
+          reason: 'adjust_gain',
+          entityId: E,
+          itemId: cable,
+          toBinId: w.s.binB,
+          qty: '1',
+          unitCost: '100',
+        },
       ]),
     );
     const { poId } = await receivedOrder(w, [
@@ -249,9 +256,9 @@ describe('one press for a whole receipt', () => {
       [[first, { ...last, binId: w.s.otherBin }], 'receipt_shelf_unusable'],
       [[first, { ...last, binId: archived }], 'receipt_shelf_unusable'],
     ] as const) {
-      await expect(
-        run(w.manager, putAwayReceipt, { ...press, lines }),
-      ).rejects.toMatchObject(refusal(reason));
+      await expect(run(w.manager, putAwayReceipt, { ...press, lines })).rejects.toMatchObject(
+        refusal(reason),
+      );
     }
     expect(await onHand(w.s.receiving, cable)).toBe('4.000');
     expect(await onHand(w.s.receiving, pipe)).toBe('6.000');

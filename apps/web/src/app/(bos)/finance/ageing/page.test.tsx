@@ -227,7 +227,9 @@ describe('Payments due', () => {
 
   it('says what waits in the other companies the reader works in, and leads there', async () => {
     const owedIn: Record<number, unknown> = { 1: ok(NOTHING), 2: ok(SOME) };
-    due.listPaymentsDue.mockImplementation(({ entityId }: { entityId: number }) => owedIn[entityId]);
+    due.listPaymentsDue.mockImplementation(
+      ({ entityId }: { entityId: number }) => owedIn[entityId],
+    );
     expect(await list()).not.toContain('Also waiting in');
     expect(due.listPaymentsDue).toHaveBeenCalledTimes(1);
     as(READS, [1, 2]);

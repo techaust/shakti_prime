@@ -71,9 +71,7 @@ export const PutAwayReceiptInput = z
     entityId: EntityIdSchema,
     receiptId: IdSchema,
     lines: z
-      .array(
-        z.object({ receiptLineId: IdSchema, qty: StockQtySchema, binId: IdSchema }).strict(),
-      )
+      .array(z.object({ receiptLineId: IdSchema, qty: StockQtySchema, binId: IdSchema }).strict())
       .min(1)
       .max(500)
       .refine((list) => new Set(list.map((l) => l.receiptLineId)).size === list.length, {
