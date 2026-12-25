@@ -237,5 +237,5 @@ journey('homeHr', 'HR', async (page) => {
   await pictured(page, 'home-hr');
 
   await asks.getByRole('link', { name: /^Decide/ }).click();
-  await expect(page).toHaveURL(/\/hr\/leave$/);
+  await expect(page).toHaveURL(/\/hr\/leave\/[0-9a-f-]+$/);
 });

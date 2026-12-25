@@ -145,9 +145,9 @@ export function inThreeRows<M extends PlacedMark>(
 /** How many callers a team's day names; every other caller's calls stand in the queues. */
 const TEAM_LANES = 6;
 /** How many rows of marks they take together, so that what needs the lead stays in sight. */
-const TEAM_ROWS = 8;
+export const TEAM_ROWS = 8;
 /** The day line draws no mark narrower than about this many minutes of a working day. */
-const MARK_MINUTES = 85;
+export const MARK_MINUTES = 85;
 
 /** A caller on a team lead's day line. */
 export interface CallerLane {

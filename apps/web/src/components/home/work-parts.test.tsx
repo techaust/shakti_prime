@@ -479,6 +479,16 @@ describe('the Field Engineer', () => {
     expect(shown).toContain('18');
     expect(shown).toContain('₹860');
     expect(shown).toContain('₹500.50');
+    // A figure of nothing is left out, and a part with none of them.
+    answers.by.homeOwnWork = [
+      {
+        month: { totals: { daysPresent: 2, onLeave: 0, waitingReview: 0 }, days: [] },
+        claims: { waiting: [], toPay: '0.00', toPayCount: 0 },
+      },
+    ];
+    const little = await html(<OwnWork reach={reach} />);
+    expect(little).toContain('Days at work');
+    expect(little).not.toMatch(/Days on leave|₹/);
   });
 });
 

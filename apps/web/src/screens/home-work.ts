@@ -1,5 +1,5 @@
 import type { HomeMarkDto, HomePersonDto, HomeScheduledVisitDto } from '@shakti/contracts';
-import { addMoney, minutesToday } from './home-day';
+import { addMoney, MARK_MINUTES, minutesToday, TEAM_ROWS } from './home-day';
 import type { HomeReach } from './home-waiting';
 
 // The figures and lines of the homes of the work put together over the companies a person views
@@ -66,10 +66,25 @@ function people(days: readonly DayOfVisits[]): EngineerLane[] {
   return [...found.values()];
 }
 
+/** How many rows a person's marks take on the line: one where none stands over another. */
+function rowsOf({ visits, away }: EngineerLane): number {
+  const ends: number[] = [];
+  for (const { startsAt, endsAt } of [...visits, ...away].sort(byStart)) {
+    const from = Date.parse(startsAt);
+    const free = ends.findIndex((end) => end <= from);
+    ends[free === -1 ? ends.length : free] = Math.max(
+      Date.parse(endsAt),
+      from + MARK_MINUTES * 60_000,
+    );
+  }
+  return ends.length;
+}
+
 /**
  * A lane for each person on a visit or away, in the room above what needs somebody: first whoever
  * has a clash, then whoever is on a visit, by the hour of the next one, then who is away. A lane
- * keeps its clashes and what is still to come, and leaves out what is done first.
+ * keeps its clashes and what is still to come, and leaves out what is done first. Together they
+ * take no more rows than a team's day does, so that what needs somebody stays in sight.
  */
 export function engineerLanes(
   days: readonly DayOfVisits[],
@@ -95,7 +110,9 @@ export function engineerLanes(
     const [x, y] = [next(a), next(b)];
     return x === y ? a.person.name.localeCompare(b.person.name, 'en-IN') : x - y;
   });
-  return { lanes: all.slice(0, PEOPLE_SHOWN), more: Math.max(0, all.length - PEOPLE_SHOWN) };
+  let rows = 0;
+  const shown = all.slice(0, PEOPLE_SHOWN).filter((l) => (rows += rowsOf(l)) <= TEAM_ROWS);
+  return { lanes: shown, more: all.length - shown.length };
 }
 
 /** One clash to look at: who it is about, and their visits that clash, or the one they miss. */

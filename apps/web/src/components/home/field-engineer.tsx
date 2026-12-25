@@ -214,50 +214,42 @@ export async function OwnWork({ reach }: { reach: HomeReach }) {
   const claims = own.data.flatMap((o) => o.claims ?? []);
   const sum = (key: 'daysPresent' | 'onLeave' | 'waitingReview') =>
     totals.reduce((n, m) => n + m[key], 0);
-  const waiting = claims.flatMap((c) => c.waiting);
+  // A figure of nothing is left out, and a part with none of them.
+  const attendance = (
+    [
+      ['present', 'daysPresent'],
+      ['leave', 'onLeave'],
+      ['waits', 'waitingReview'],
+    ] as const
+  ).flatMap(([id, key]) =>
+    sum(key) === 0 ? [] : [{ id, label: t(id), value: formatCount(sum(key)), numeric: true }],
+  );
+  const money = [
+    { id: 'toPay', label: t('toPay'), amount: addMoney(claims.map((c) => c.toPay)) },
+    { id: 'waiting', label: t('waiting'), amount: addMoney(claims.flatMap((c) => c.waiting)) },
+  ].flatMap(({ amount, ...fact }) =>
+    Number(amount) === 0 ? [] : [{ ...fact, value: rupees(amount), numeric: true }],
+  );
   return (
     <>
-      {totals.length === 0 ? null : (
+      {attendance.length === 0 ? null : (
         <Section
           title={t('attendance')}
           {...(reach.page('field', 'hr-attendance')
             ? { link: <Link href={myAttendanceHref()}>{t('attendanceLink')}</Link> }
             : {})}
         >
-          <Facts
-            items={[
-              { id: 'present', label: t('present'), value: formatCount(sum('daysPresent')) },
-              { id: 'leave', label: t('leave'), value: formatCount(sum('onLeave')) },
-              ...(sum('waitingReview') === 0
-                ? []
-                : [{ id: 'waits', label: t('waits'), value: formatCount(sum('waitingReview')) }]),
-            ].map((item) => ({ ...item, numeric: true }))}
-          />
+          <Facts items={attendance} />
         </Section>
       )}
-      {claims.length === 0 ? null : (
+      {money.length === 0 ? null : (
         <Section
           title={t('claims')}
           {...(reach.page('field', 'my-expenses')
             ? { link: <Link href={MY_CLAIMS_HREF}>{t('claimsLink')}</Link> }
             : {})}
         >
-          <Facts
-            items={[
-              {
-                id: 'toPay',
-                label: t('toPay'),
-                value: rupees(addMoney(claims.map((c) => c.toPay))),
-                numeric: true,
-              },
-              {
-                id: 'waiting',
-                label: t('waiting'),
-                value: rupees(addMoney(waiting)),
-                numeric: true,
-              },
-            ]}
-          />
+          <Facts items={money} />
         </Section>
       )}
     </>
