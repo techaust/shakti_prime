@@ -71,7 +71,7 @@ const inDatabase = (address: string, name: string): string => {
  * The roles are the server's own, so the shared database is migrated first (`prepareDatabase()`).
  * Answers the addresses, for a server started beside.
  */
-export async function useEmptyDatabase(name: string): Promise<Record<string, string>> {
+export async function makeEmptyDatabase(name: string): Promise<Record<string, string>> {
   if (!/^[a-z][a-z_]{2,40}$/.test(name)) throw new Error(`not a database's name: ${name}`);
   const shared = requireEnv('DATABASE_URL_MIGRATOR');
   assertLocalDatabase(shared);

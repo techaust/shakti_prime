@@ -471,7 +471,7 @@ test.describe('an empty company', () => {
 
 test.describe('with the demo data', () => {
   test.skip(
-    ({ colorScheme, isMobile }) => colorScheme === 'dark' || isMobile === true,
+    ({ colorScheme, isMobile }) => colorScheme === 'dark' || isMobile,
     'one project walks through it',
   );
   let app: OwnApp;

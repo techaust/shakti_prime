@@ -103,38 +103,26 @@ The order, the words and the rule "a line stands while its command would refuse"
 
 **Skills loaded:** `vercel-react-best-practices`.
 
-#### Where it stands
+**Checks**
+- **The whole security suite** (by the coordinator, on 0aff0516d and a fresh database): db 4,055 of 4,055 (130 files); domain 4,715 of 4,716; web 1,071 of 1,075, 3 skipped. Both failures are mended; the two files passed again on a fresh database, `order-views` run after `demo-data`: 14 of 14 (with `demo-data`) and 8 of 8. The whole suite was not run a second time.
+  - `apps/web/tests/own-presences.test.ts` did not know `notSet`. False is right there: a store manager converts no leads.
+  - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. The clash is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a customer with a random tag such as "gopx12k" is 0.5 alike, so now and then another suite's tag is found. That this happened in that run is the likely reading, not proved, since its database is gone. The two customers and the search have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag); the exact counts stay.
+- **Page weights:** 189 pages, every one within its limit, no limit raised (625162aa2).
+- **Journeys** on 625162aa2, the 23 files below, pictures left out, one database seeded once, none failed and none flaky: desktop-light 254 passed and 14 skipped, desktop-dark 251 and 17, phone 258 and 10. What is skipped belongs to another project.
+  `first-morning`, `home`, `targets`, `inventory-home`, `settings-people`, `price-master`, `catalogue`, `handover`, `shell`, `my-work`, `procurement`, `purchase-orders`, `projects`, `reconciliation`, `hr`, `settings-hr`, `person-leaves`, `quotes`, `converting`, `chief-briefing`, `uat`, `imports`, `settings-safety` (each `.spec.ts`).
+- **Closing checks:** CLOSING
 
-- **Done:** the code, the words, the documents and the tests above. The whole security suite on 0aff0516d and a fresh database: db 4,055 of 4,055 (130 files), domain 4,715 of 4,716, web 1,071 of 1,075 with 3 skipped. Both failures are mended and their files pass again on a fresh database, `order-views` run after `demo-data`: 14 of 14 and 8 of 8.
-  - `apps/web/tests/own-presences.test.ts` did not know `notSet`; false is right there, since a store manager converts no leads.
-  - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. It is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a name with a random tag such as "gopx12k" is 0.5 alike, so now and then a tag of another suite is found; that this was the case in that run is the likely reading, not proved, since its database is gone. The two customers and the search now have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag), and the exact counts stay.
-  - On 625162aa2: the web typecheck, the build and the page weights (189 pages, every one within its limit).
-- **Not done:** the Linux screenshots, which the lead makes when the slice is integrated.
-- **Journeys** (the 23 listed files on 625162aa2, pictures left out, one database, seeded once, none failed or flaky): desktop-light 254 passed and 14 skipped, desktop-dark 251 and 17, phone 258 and 10. What is skipped belongs to another project.
-- **Next step:** one comparison of the pictures in desktop-light, then the report.
-- **Not on GitHub:** nothing.
+**Linux pictures for the lead to make at the integration: 13, in each of the three projects**
+- `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
+- `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`
+- `settings-people.spec.ts`: `person`, `person-fine`
+- `price-master.spec.ts`: `price-master-kits-empty`
 
-**Linux screenshots that show a page changed here** (found by reading, not by running; each in the three projects)
-- Surely changed, since the seed gives no split and most callers have "Taking new leads" off, so Home gains the new part:
-  - `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
-  - `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`
-  - `settings-people.spec.ts`: `person` (Geeta Kumari, a caller) and `person-fine` (a team lead), which gain "Taking leads"
-  - `price-master.spec.ts`: `price-master-kits-empty`, a new sentence
-- To look at, and expected the same: `price-master-item` and `catalogue-item` (a cable, which has no curve), `tax-rates`, `tax-rates-one-company`, `tax-split`, `person-menu` (an Executive, who converts no leads), `my-work-overview`, `purchase-orders-list`, `procurement-vendors`, `projects-attention`, `projects-engineer`, `projects-nothing-found`, `tally-to-match`, `hr-people`, `home-general-manager`, `home-executive` and `inventory-home-gm-view` (the Figures and Stock views, which do not hold the part), and the pictures of one element on Home: `inventory-home-section`, `chief-briefing-card`, `home-left-sign-in`, `orchestrator-late-notice`, `notification-centre`.
-- **A picture that would not hold still:** for whoever makes quotes or sets taxes the GST line counts items ("3 of 12 items have no rate"), and other journeys add items. In `home-converter`, `home-lead`, `home-quiet`, `home-team-lead`, `home-team-changed` and `home-accounts` the list "What is still missing" is masked.
+A comparison in desktop-light on this machine, which wrote none, showed 11 of them changed: `home-caller-with-target` did not come to its turn, since its group stops at the first failure, and `price-master-kits-empty` differs by its sentence. Pictures of buying, imports and tax rates differ as well, because `join/two` has drawn those pages anew since their baselines, or because the database had been used by the suites; none by this slice. The list "What is still missing" is masked in the six pictures where it counts items, since other journeys add items.
 
-**Older journeys that read what changed**
-- No older journey asserts a sentence whose words changed; I searched the specs for each old and new one.
-- These assert something on a page that now holds more, so they are where a failure would show:
-  - `home.spec.ts`: the order of the parts by keyboard, text at twice its size, a finger's room for each link, one main button, and the walk through every link on Home of a person with two roles. "Nothing waits for you right now." stays for the quiet converter, since a callback comes next.
-  - `targets.spec.ts`, `inventory-home.spec.ts`: Home of the other roles.
-  - `handover.spec.ts`, `shell.spec.ts`: the switch "Taking new leads" in the menu; a converter nobody has set now reads "On, but you are not set to take qualified leads yet".
-  - `catalogue.spec.ts`: the dialog of a split, which offers two business lines in place of all.
-  - `settings-people.spec.ts`, `price-master.spec.ts`, `my-work.spec.ts`: pages with a new part or sentence.
-
-**The split's line, checked by reading:** both journeys take, await and end "Set the split for solar" (`home.first.todo.split`), and look for "No split of goods and services is set for" (`home.first.why.split`). The component gives exactly these once a rate is in force and no item lacks one, and the button's name is "Open: Set the split for solar". Nothing to mend.
-
-**Spec files to run in the three projects**
-`first-morning.spec.ts`, `home.spec.ts`, `targets.spec.ts`, `inventory-home.spec.ts`, `settings-people.spec.ts`, `price-master.spec.ts`, `catalogue.spec.ts`, `handover.spec.ts`, `shell.spec.ts`, `my-work.spec.ts`, `procurement.spec.ts`, `purchase-orders.spec.ts`, `projects.spec.ts`, `reconciliation.spec.ts`, `hr.spec.ts`, `settings-hr.spec.ts`, `person-leaves.spec.ts`, `quotes.spec.ts`, `converting.spec.ts`, `chief-briefing.spec.ts`, `uat.spec.ts`; and `imports.spec.ts` and `settings-safety.spec.ts`, taken from `join/two`.
+**Not run, and left open**
+- The other journeys of the repository, and any journey on `main` or on the joined branches after this one is merged in: this branch stands behind `join/two`, which has to be merged in at the integration.
+- `first-morning.spec.ts` is not part of `e2e:snap`, whose runner has no second server.
+- A person's step of the walk from the staff list to a first check-in on a phone is not in the journey; the staff record, the shift and the leave are.
 
 ## Review

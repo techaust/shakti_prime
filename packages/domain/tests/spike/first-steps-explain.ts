@@ -7,7 +7,7 @@
 // as a Lead Converter, and the middle and the longest of 30 runs of the whole read. Local database
 // only; not part of CI.
 import { newId, type Principal } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, tierId, useEmptyDatabase } from '@shakti/db/testing';
+import { asMigrator, asPrincipal, closeDb, tierId, makeEmptyDatabase } from '@shakti/db/testing';
 import { createTestTeam, createTestUser, principalFor } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { firstStepFacts, homeFirstSteps } from '../../src/queries/home/first-steps';
@@ -78,7 +78,7 @@ async function time(label: string, principal: Principal): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  await useEmptyDatabase('first_steps_volume');
+  await makeEmptyDatabase('first_steps_volume');
   const team = await createTestTeam(E, 'volume team');
   const exec = await createTestUser([{ entityId: E, roleKey: 'executive' }]);
   const lc = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc', teamId: team }]);

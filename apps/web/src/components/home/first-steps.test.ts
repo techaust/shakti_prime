@@ -65,14 +65,9 @@ const say = (
 
 /** The section as the page draws it, and the words alone. */
 async function show(of: FirstStepsViewer, primary = true) {
-  const stream = await renderToReadableStream(
-    createElement(NextIntlClientProvider, {
-      locale: 'en',
-      messages: en,
-      timeZone: 'Asia/Kolkata',
-      children: createElement(FirstSteps, { viewer: of, primary }),
-    }),
-  );
+  const section = createElement(FirstSteps, { viewer: of, primary });
+  const english = { locale: 'en', messages: en, timeZone: 'Asia/Kolkata', children: section };
+  const stream = await renderToReadableStream(createElement(NextIntlClientProvider, english));
   await stream.allReady;
   const html = await new Response(stream).text();
   const words = html

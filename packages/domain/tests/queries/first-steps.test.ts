@@ -19,7 +19,7 @@ import {
   testGstin,
   testPhone,
   tierId,
-  useEmptyDatabase,
+  makeEmptyDatabase,
 } from '@shakti/db/testing';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -111,7 +111,7 @@ async function person(
 }
 
 beforeAll(async () => {
-  await useEmptyDatabase('first_steps');
+  await makeEmptyDatabase('first_steps');
   exec = await person('executive', ALL);
 });
 
