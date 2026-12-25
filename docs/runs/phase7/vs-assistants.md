@@ -348,6 +348,12 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 - **W2:** such an item says what is so: a new enquiry nobody has called, not "ready for a quote. Qualified lead with no Lead Converter free"; and the bell does not speak of "your customer" to somebody who never knew them.
 - **W3:** it goes away with the assignment.
 
+### 25-12-2026, seat 10 (lane 1126): fresh database needed
+
+`origin/join/two` is taken in twice, since it moved meanwhile: a0fca11eb, then 1c9389a03 with vs-visits. The two migrations stand behind its last: `0501_vs_assistants_decided_index` and `0502_vs_assistants_routed_work_rls`. The slot's database (54332) ran the index under its old number, so it is no longer true; it was not touched since.
+
+Built and pushed: the review's thirteen points and the lead's three (W18, W2, W3), with their tests. Passed on this branch: types, copy lint, the unit tests of web, the domain's `src/command` and the kit. Not run yet: every test that reads a database, the lint, the build, the journeys. Next, on the new database: those, the screens scored, the report.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
