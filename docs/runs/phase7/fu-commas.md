@@ -18,7 +18,7 @@
 
 ## Report
 
-### Report, 25-12-2026, seat 5's cloud VM (work in progress: the page sizes and the journeys are still to come)
+### Report, 25-12-2026, seat 5's cloud VM (work in progress: the journeys are still to come)
 **Where the rule stands, and why.** The rule is `withoutCommas()` and `commaProblem()`, as they were. It stands in `packages/contracts/src/commas.ts`, which the domain and the phone already depend on, and its equal copy stays in `packages/ui/src/commas.ts` for the browser.
 - `packages/ui` does not take it from the contracts because two things stop it. The fence `shakti/browser-contract-types` lets browser code, `packages/ui/src` included, take only types from `@shakti/contracts`, since every module of it is held to load Zod (AGENTS §3). And `packages/ui` does not depend on the contracts, so an import would need a new dependency and a changed lockfile, which the brief rules out.
 - A test compares the two files as text and tries both over the same spellings, so one cannot change alone. The same pattern holds the browser's copies of contract values (`contract-values.test.ts`).
