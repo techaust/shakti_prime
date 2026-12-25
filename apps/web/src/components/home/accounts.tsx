@@ -37,12 +37,14 @@ export async function readSums(): Promise<
   const works = days.data.map((d) => d.work);
   const toCheck = addSummed(works.map((w) => w.claimsToCheck));
   const toPay = addSummed(works.map((w) => w.claimsToPay));
+  const toGiveBack = addSummed(works.map((w) => w.toGiveBack));
   const receipts = addSummed(works.map((w) => w.receiptsUnmatched));
   const all = (sum: typeof toCheck, count: number) =>
     sum.count === count && count > 1 ? t('inAll', { amount: rupees(sum.total) }) : undefined;
   return (kind, count) => {
     if (kind === 'claims_to_check') return all(toCheck, count);
     if (kind === 'claims_to_pay') return all(toPay, count);
+    if (kind === 'money_to_give_back') return all(toGiveBack, count);
     // A purchase in Tally has no order either and is no money coming in: only receipts are summed.
     if (kind === 'tally_records_unmatched' && receipts.count > 0) {
       return t('receipts', { count: receipts.count, amount: rupees(receipts.total) });

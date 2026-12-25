@@ -2009,6 +2009,13 @@
           "detail": "{amount}, approved {when}.",
           "details": "The oldest was approved {when}."
         },
+        "money_to_give_back": {
+          "one": "The money of {who} is not settled",
+          "many": "{count, plural, one {# order has money to settle with its customer} other {# orders have money to settle with their customers}}",
+          "detail": "{amount} of order {number} is to be given back, waiting since {time}.",
+          "details": "The oldest has waited since {time}.",
+          "tooMuch": "More is recorded as settled for order {number} than was paid."
+        },
         "dealers_over_limit": {
           "one": "{who} is over the credit limit",
           "many": "{count, plural, one {# dealer is over the credit limit} other {# dealers are over the credit limit}}",

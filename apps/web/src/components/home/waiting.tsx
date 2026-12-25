@@ -108,7 +108,9 @@ async function recordWords(
           ? 'day'
           : kind === 'counts_to_check' && row.differ !== null
             ? 'differ'
-            : 'detail';
+            : kind === 'money_to_give_back' && row.amount === null
+              ? 'tooMuch'
+              : 'detail';
   const held = await heldBy(kind, row);
   const facts = [
     say(`kind.${kind}.${detail}`, values),

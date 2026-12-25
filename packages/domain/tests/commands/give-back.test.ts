@@ -1,5 +1,6 @@
 import {
   newId,
+  type HomeWaitingRowDto,
   type MoneyToGiveBackRowDto,
   type OrderMoneyLeftDto,
   type VoucherLinkDto,
@@ -23,6 +24,7 @@ import {
   readOrderMoney,
   readReceiptRest,
 } from '../../src/queries/finance/give-back';
+import { homeMoneyToGiveBack, homeMoneyWork } from '../../src/queries/home/accounts';
 import { listLinkedVouchers } from '../../src/queries/finance/reconciliation';
 import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { heldCommand, meets } from '../held-command';
@@ -237,6 +239,57 @@ describe('paid, then cancelled', () => {
         tx.execute(sql`delete from order_money_settlements where sales_order_id = ${o.id}`),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('the line on Accounts’ Home', () => {
+  it('holds the orders of To give back and no other, with their sum', async () => {
+    const o = await confirmed(w, '5000.00', { steps: HALVES });
+    await tally(w, 'receipt', '1200.50', o);
+    await cancel(o);
+    const home = async () => {
+      const rows: HomeWaitingRowDto[] = [];
+      let count = 0;
+      for (let cursor: string | undefined; ;) {
+        const page = await asPrincipal(w.accounts, (ctx) =>
+          homeMoneyToGiveBack(ctx, { limit: 2, ...(cursor === undefined ? {} : { cursor }) }),
+        );
+        rows.push(...page.rows);
+        count = page.count;
+        if (page.next === null) return { rows, count };
+        cursor = page.next;
+      }
+    };
+    const tab = (await asPrincipal(w.accounts, (ctx) =>
+      listMoneyToGiveBack(ctx, { entityId: E, limit: 100 }),
+    )) as { items: MoneyToGiveBackRowDto[]; nextCursor: string | null };
+    expect(tab.nextCursor).toBeNull();
+    const line = await home();
+    expect(line.rows.map((r) => r.id)).toEqual(tab.items.map((i) => i.orderId));
+    expect(line.count).toBe(tab.items.length);
+    expect(line.rows.find((r) => r.id === o.id)).toMatchObject({
+      number: o.soNo,
+      amount: '1200.50',
+    });
+    const work = await asPrincipal(w.accounts, (ctx) => homeMoneyWork(ctx));
+    const owed = tab.items.map((i) => Number(i.owed)).filter((x) => x > 0);
+    expect(work.toGiveBack.count).toBe(line.count);
+    expect(Number(work.toGiveBack.total)).toBeCloseTo(
+      owed.reduce((sum, x) => sum + x, 0),
+      2,
+    );
+    // Who matches Tally's records and settles no money has no sum of it, and no line.
+    const matcher = {
+      ...w.accounts,
+      permissions: w.accounts.permissions.filter((g) => g.key !== 'finance.payment.write'),
+    };
+    expect((await asPrincipal(matcher, (ctx) => homeMoneyWork(ctx))).toGiveBack).toEqual({
+      count: 0,
+      total: '0.00',
+    });
+    await expect(asPrincipal(matcher, (ctx) => homeMoneyToGiveBack(ctx))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
   });
 });
 

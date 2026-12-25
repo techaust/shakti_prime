@@ -57,7 +57,7 @@ export const moneyToGiveBack = (entityId: number, q: string | undefined): SQL =>
 };
 
 /** What orders with no receipt to date it by are placed by: the first of them all. */
-const SINCE = sql`coalesce(b.since, so.created_at)`;
+export const GIVE_BACK_SINCE = sql`coalesce(b.since, so.created_at)`;
 
 /** The query of one page, unexecuted, so its plan can be read. */
 export function moneyToGiveBackQuery(input: z.output<typeof ListMoneyToGiveBackInput>): SQL {
@@ -65,7 +65,7 @@ export function moneyToGiveBackQuery(input: z.output<typeof ListMoneyToGiveBackI
   return sql`
     select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
            so.account_id as "accountId", a.name as "customerName", b.owed::text as owed,
-           to_json(b.since)#>>'{}' as since, ${microsecondText(SINCE)} as at,
+           to_json(b.since)#>>'{}' as since, ${microsecondText(GIVE_BACK_SINCE)} as at,
            coalesce((
              select jsonb_agg(jsonb_build_object(
                       'voucherId', v.id, 'linkId', l.id, 'voucherNo', v.voucher_no,
@@ -78,8 +78,8 @@ export function moneyToGiveBackQuery(input: z.output<typeof ListMoneyToGiveBackI
               where l.sales_order_id = so.id and l.over > t.taken and b.owed > 0
                 and ${STANDING('l')}), '[]'::jsonb) as rests
       ${moneyToGiveBack(input.entityId, input.q)}
-       ${after === undefined ? sql`` : sql`and (${SINCE}, so.id) > (${cursorTime(after.at)}, ${after.id}::uuid)`}
-     order by ${SINCE}, so.id
+       ${after === undefined ? sql`` : sql`and (${GIVE_BACK_SINCE}, so.id) > (${cursorTime(after.at)}, ${after.id}::uuid)`}
+     order by ${GIVE_BACK_SINCE}, so.id
      limit ${input.limit + 1}`;
 }
 
@@ -123,7 +123,8 @@ export async function countMoneyToGiveBack(
 ): Promise<MoneyToGiveBackCountDto> {
   requireSettler(ctx, entityId);
   const [row] = (await ctx.tx.execute(sql`
-    select count(*)::int as orders, coalesce(sum(b.owed), 0)::numeric(14, 2)::text as owed
+    select count(*)::int as orders,
+           coalesce(sum(b.owed) filter (where b.owed > 0), 0)::numeric(14, 2)::text as owed
       ${moneyToGiveBack(entityId, undefined)}`)) as unknown as { orders: number; owed: string }[];
   return MoneyToGiveBackCountDto.parse({ entityId, ...row });
 }

@@ -2,6 +2,7 @@ import { HomePastDueDto } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { OPEN_PAYMENT } from '../finance/open-payments';
 import {
   byId,
   homeToday,
@@ -31,8 +32,7 @@ function pastDueSql(entityId: number, day: string): SQL {
                    m.amount - m.paid_amount as owed
               from payment_milestones m
               join sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
-             where m.entity_id = ${entityId} and m.state in ('due', 'part_paid')
-               and m.amount - m.paid_amount > 0 and m.due_on < ${day}::date) d
+             where m.entity_id = ${entityId} and ${OPEN_PAYMENT} and m.due_on < ${day}::date) d
      group by d.account_id`;
 }
 

@@ -251,6 +251,7 @@ export {
   homeClaimsToPay,
   homeDealersOverLimit,
   homeHadStock,
+  homeMoneyToGiveBack,
   homeMoneyWork,
   homeTallyHeld,
   homeTallyUnmatched,

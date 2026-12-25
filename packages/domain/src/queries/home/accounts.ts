@@ -11,6 +11,7 @@ import { checkPermission } from '../../command/run-command';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istMidnight } from '../../projects/schedule';
 import { countExpenseClaims, readClaimants } from '../finance/expense-approval';
+import { countMoneyToGiveBack, GIVE_BACK_SINCE, moneyToGiveBack } from '../finance/give-back';
 import { listPaymentsDue } from '../finance/payments-due';
 import { requireQueue } from '../finance/reconciliation';
 import { decodeCursor, encodeCursor } from '../parse-input';
@@ -109,6 +110,38 @@ export async function homeClaimsToPay(
 }
 
 /**
+ * The orders whose customer is owed money back, the longest waiting first, for who settles it
+ * (`finance.payment.write`): the rows of *To give back*. An order with more settled than was paid
+ * stands there too, with no amount to give.
+ */
+export async function homeMoneyToGiveBack(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+): Promise<HomeWaitingDto> {
+  const page = waitingPage(rawInput, 'home.money_to_give_back');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'finance.payment.write', 'entity');
+  const set = await readSet<{
+    id: string;
+    at: Date | string;
+    number: string;
+    name: string | null;
+    amount: string | null;
+  }>(
+    ctx,
+    sql`select so.id, ${GIVE_BACK_SINCE} as at, so.so_no as number, a.name,
+               case when b.owed > 0 then b.owed::text end as amount
+          ${moneyToGiveBack(entityId, undefined)}`,
+    page,
+  );
+  return waiting('money_to_give_back', entityId, set, ({ number, name, amount }) => ({
+    number,
+    name,
+    amount,
+  }));
+}
+
+/**
  * Who to ask first: the first five of Payments due by their oldest payment (`listPaymentsDue()`),
  * as far as they are past their date, with how many such customers there are and what of their money
  * is late. Under the viewer's own `finance.read`, as that page.
@@ -142,7 +175,7 @@ export async function homeWhoToAsk(ctx: HomeCtx, now: Date = new Date()): Promis
 
 /**
  * The day's sums for Accounts (`finance.recon.write`): the claims to check and to pay as their
- * tabs count them (`countExpenseClaims()`), the receipts of Tally with no order, and the reminders
+ * tabs count them (`countExpenseClaims()`), the money to give back, the receipts of Tally with no order, and the reminders
  * sent today in India. Only receipts are added up: a purchase's amount is a supplier's rate.
  */
 export async function homeMoneyWork(
@@ -152,6 +185,9 @@ export async function homeMoneyWork(
   const entityId = oneCompany(ctx);
   requireQueue(ctx, entityId);
   const claims = await countExpenseClaims(ctx, { entityId });
+  const back = hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity')
+    ? await countMoneyToGiveBack(ctx, entityId)
+    : { orders: 0, owed: '0.00' };
   const [row] = (await ctx.tx.execute(sql`
     select v.count, v.total, r.sent, r.first_at, r.last_at
       from (select count(*)::int as count, coalesce(sum(v.amount), 0)::numeric(14, 2)::text as total
@@ -174,6 +210,7 @@ export async function homeMoneyWork(
     entityId,
     claimsToCheck: { count: claims.waiting.claims, total: claims.waiting.total },
     claimsToPay: { count: claims.toPay.claims, total: claims.toPay.total },
+    toGiveBack: { count: back.orders, total: back.owed },
     receiptsUnmatched: { count: row?.count ?? 0, total: row?.total ?? '0.00' },
     reminders: { count: row?.sent ?? 0, from: at(row?.first_at), to: at(row?.last_at) },
   });

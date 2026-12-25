@@ -1,6 +1,7 @@
 import { HomeQuotesTodayDto, type HomeWaitingDto } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { OPEN_PAYMENT } from '../finance/open-payments';
 import { leadWords } from './calls';
 import { lane, MARK, readLane, type LaneRow } from './lanes';
 import {
@@ -176,8 +177,7 @@ const paymentsLateSql = (entityId: number, personId: string, day: string): SQL =
          ${day}::date - min(m.due_on) as days
     from payment_milestones m
     join sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
-   where m.entity_id = ${entityId} and m.state in ('due', 'part_paid')
-     and m.amount - m.paid_amount > 0 and m.due_on < ${day}::date
+   where m.entity_id = ${entityId} and ${OPEN_PAYMENT} and m.due_on < ${day}::date
      and case when so.opportunity_id is not null
               then exists (select 1 from opportunities o
                             where o.id = so.opportunity_id and o.owner_id = ${personId}::uuid)

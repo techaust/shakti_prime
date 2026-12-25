@@ -132,6 +132,7 @@ const READS: Record<
         ['tally_records_unmatched', TALLY],
         ['tally_checks_held', TALLY],
         ['claims_to_pay', TALLY],
+        ['money_to_give_back', TALLY],
         ['dealers_over_limit', TALLY],
         ['attendance_to_decide', [...PROJECTS, 'sales_team_lead', 'hr_admin']],
       ] satisfies [HomeWaitingKind, StaffRoleKey[]][]

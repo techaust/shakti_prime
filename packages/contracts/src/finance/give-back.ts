@@ -111,9 +111,12 @@ export const MoneyToGiveBackPageDto = z
   .strict();
 export type MoneyToGiveBackPageDto = z.infer<typeof MoneyToGiveBackPageDto>;
 
-/** How many orders of one company have money to give back, and how much in all, for Accounts' Home. */
+/**
+ * How many orders of one company stand under To give back, and how much is owed back in all, for
+ * Accounts' Home. An order with more settled than was paid is counted, and adds nothing to the sum.
+ */
 export const MoneyToGiveBackCountDto = z
-  .object({ entityId: EntityIdSchema, orders: z.number().int().min(0), owed: OwedBackSchema })
+  .object({ entityId: EntityIdSchema, orders: z.number().int().min(0), owed: MoneySchema })
   .strict();
 export type MoneyToGiveBackCountDto = z.infer<typeof MoneyToGiveBackCountDto>;
 

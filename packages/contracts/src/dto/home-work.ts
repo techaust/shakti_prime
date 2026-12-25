@@ -177,8 +177,8 @@ export type HomeWhoToAskDto = z.infer<typeof HomeWhoToAskDto>;
 const summed = z.object({ count, total: MoneySchema }).strict();
 
 /**
- * What the day's money comes to: the claims to check and to pay, the receipts in Tally that have no
- * order, and the reminders sent to customers today. A purchase in Tally has no order either, and is
+ * What the day's money comes to: the claims to check and to pay, the money to give back to customers,
+ * the receipts in Tally that have no order, and the reminders sent to customers today. A purchase in Tally has no order either, and is
  * never in the sum: its amount is a supplier's rate.
  */
 export const HomeMoneyWorkDto = z
@@ -186,6 +186,8 @@ export const HomeMoneyWorkDto = z
     entityId: EntityIdSchema,
     claimsToCheck: summed,
     claimsToPay: summed,
+    /** The orders with money to give back, for who settles it; none for anybody else. */
+    toGiveBack: summed,
     receiptsUnmatched: summed,
     reminders: z
       .object({

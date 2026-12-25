@@ -416,6 +416,15 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     needs: ['finance.payment.write', 'entity'],
     list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'approved' }) },
   },
+  money_to_give_back: {
+    icon: MoneyIcon,
+    late: false,
+    screen: 'reconciliation',
+    row: (r) => recordsHref(String(r.entityId), 'give-back', { q: r.number ?? undefined }),
+    button: 'open',
+    needs: ['finance.payment.write', 'entity'],
+    list: { one: (entityId) => recordsHref(String(entityId), 'give-back') },
+  },
   // Dealer credit's own tab also holds who is late, held or without a limit.
   dealers_over_limit: {
     icon: DealerCreditIcon,
@@ -483,6 +492,7 @@ export const KINDS_OF_SECTION: Record<DaySection, readonly HomeWaitingKind[]> = 
     'tally_checks_held',
     'claims_to_check',
     'claims_to_pay',
+    'money_to_give_back',
   ],
   // Each leave asked for is a line of its own (`LeavesAsked`).
   hr: ['attendance_to_decide'],

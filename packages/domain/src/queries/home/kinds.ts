@@ -2,6 +2,7 @@ import { HomeWaitingDto, type HomeWaitingKind } from '@shakti/contracts';
 import {
   homeClaimsToPay,
   homeDealersOverLimit,
+  homeMoneyToGiveBack,
   homeTallyHeld,
   homeTallyUnmatched,
 } from './accounts';
@@ -81,6 +82,7 @@ export const HOME_WAITING_READS: Record<
   tally_records_unmatched: (ctx, input) => homeTallyUnmatched(ctx, input),
   tally_checks_held: (ctx, input) => homeTallyHeld(ctx, input),
   claims_to_pay: (ctx, input) => homeClaimsToPay(ctx, input),
+  money_to_give_back: (ctx, input) => homeMoneyToGiveBack(ctx, input),
   dealers_over_limit: homeDealersOverLimit,
   // Without the two counts of its parts, which HR's own part shows.
   attendance_to_decide: async (ctx, input) =>

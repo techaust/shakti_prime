@@ -251,6 +251,7 @@ describe('where a line leads', () => {
     ['tally_checks_held', 'accounts', '/tally-checks?company=3'],
     ['claims_to_check', 'accounts', '/finance/expenses?company=3&view=waiting'],
     ['claims_to_pay', 'accounts', '/finance/expenses?company=3&view=approved'],
+    ['money_to_give_back', 'accounts', '/finance/reconciliation?company=3&view=give-back'],
     ['attendance_to_decide', 'hr_admin', '/hr/attendance/team?company=3&view=decide'],
     // No list of the area holds exactly these, so Home shows its own.
     ['dispatches_to_send', 'inventory_manager', '/home?list=dispatches_to_send'],

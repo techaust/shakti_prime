@@ -482,6 +482,7 @@ vi.mock('../../../actions/home-work', () => ({
       entityId,
       claimsToCheck: { count: 2, total: '2.00' },
       claimsToPay: { count: 2, total: '2.00' },
+      toGiveBack: { count: 2, total: '2.00' },
       receiptsUnmatched: { count: 2, total: '2.00' },
       reminders: { count: 1, from: NOW, to: NOW },
     },
