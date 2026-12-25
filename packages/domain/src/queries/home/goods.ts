@@ -219,7 +219,7 @@ interface OrderWords {
   vendor_state_code: string | null;
   place_of_supply_state_code: string;
   drafted_by: string;
-  vendor_active: boolean;
+  vendor_active: boolean | null;
 }
 
 interface RatedLine {
@@ -251,7 +251,7 @@ export async function homePurchaseOrdersToApprove(
     ids,
     (list) => sql`
       select p.id, p.po_no as number, v.name, p.vendor_state_code, p.place_of_supply_state_code,
-             p.drafted_by, coalesce(v.is_active, false) as vendor_active
+             p.drafted_by, v.is_active as vendor_active
         from purchase_orders p left join vendors v on v.id = p.vendor_id
        where p.id = any(${list})`,
   );
@@ -283,8 +283,8 @@ export async function homePurchaseOrdersToApprove(
         lineCount: own.length,
         linesComplete: totals !== null,
         grandTotalPaise: totals === null ? null : toPaise(totals.grandTotal),
+        vendorActive: o.vendor_active === true,
         draftedBy: o.drafted_by,
-        vendorActive: o.vendor_active,
       },
       principal,
       now,

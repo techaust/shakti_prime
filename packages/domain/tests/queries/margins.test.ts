@@ -286,14 +286,14 @@ describe('the job costs against budget', () => {
     as(who, (ctx) => readJobCostsAgainstBudget(ctx, { entityId: E, period: 'dates', filters }));
 
   it('lists the jobs over budget first, the furthest over first, and says what they come to', async () => {
-    const { j1, j2, j3, j4, j5 } = data.jobs;
+    const { j1, j2, j3, j4, j5, j6 } = data.jobs;
     for (const role of ['executive', 'accounts'] as const) {
       const who = data.people[role];
       const { answer, budget } = await page(who, data.june);
       // J1 is 1,000 over and J5 500; the rest stand newest first, as the report lists them.
-      expect(answer.rows.map((r) => r.orderId)).toEqual([j1, j5, j4, j3, j2]);
-      // J2's budget left an item out, and J3 and J4 have none: neither over nor under.
-      expect(budget).toEqual({ jobs: 5, over: 2, overBy: '1500.00', withoutFullBudget: 3 });
+      expect(answer.rows.map((r) => r.orderId)).toEqual([j1, j5, j6, j4, j3, j2]);
+      // J2's budget left an item out, and J3, J4 and J6 have none: neither over nor under.
+      expect(budget).toEqual({ jobs: 6, over: 2, overBy: '1500.00', withoutFullBudget: 4 });
       // The same rows and totals as the report and its download, in another order.
       const report = await as(who, (ctx) =>
         readJobCostVariance(ctx, { entityId: E, ...data.june }),
@@ -302,7 +302,7 @@ describe('the job costs against budget', () => {
         [...rows].sort((a, b) => a.orderId.localeCompare(b.orderId));
       expect(byId(answer.rows)).toEqual(byId(report.rows));
       expect(answer.totals).toEqual(report.totals);
-      expect(report.rows.map((r) => r.orderId)).toEqual([j5, j4, j3, j2, j1]);
+      expect(report.rows.map((r) => r.orderId)).toEqual([j6, j5, j4, j3, j2, j1]);
     }
   });
 
