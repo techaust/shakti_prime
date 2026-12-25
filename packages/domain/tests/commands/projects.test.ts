@@ -51,6 +51,7 @@ import {
 } from '../../src/queries/projects/list-projects';
 import { listProjectBoardPeople, readProjectBoard } from '../../src/queries/projects/project-board';
 import { readProject } from '../../src/queries/projects/project-dto';
+import { readOrderCancelEnds } from '../../src/queries/sales/order-cancel-ends';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { openedVersion } from '../fixtures/opened';
 
@@ -1111,17 +1112,26 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
   });
 
   it('does what the question before the cancellation says, whatever project the order has', async () => {
-    const { intro } = (
+    // The sentence of the question for each thing it can say of the project.
+    const { project: words } = (
       JSON.parse(
         readFileSync(new URL('../../../../apps/web/messages/en.json', import.meta.url), 'utf8'),
-      ) as { orders: { cancel: { intro: string } } }
+      ) as { orders: { cancel: { project: Record<string, string> } } }
     ).orders.cancel;
-    // What it says is kept, and what it says of any other project.
-    const kept = intro.indexOf(
-      'If the order has a PM Surya Ghar project, or a project with a step done, that is kept',
-    );
-    expect(kept).toBeGreaterThan(-1);
-    expect(intro.indexOf('Any other project is cancelled too')).toBeGreaterThan(kept);
+    expect(words).toEqual({
+      cancelled: expect.stringContaining('is cancelled with it') as string,
+      kept: expect.stringContaining(
+        'is not cancelled with it. Its Project Manager is told',
+      ) as string,
+      finished: expect.stringContaining('is finished and stays') as string,
+    });
+    /** What the question says of the order's project, to whoever cancels the order. */
+    const told = async (orderId: string) => {
+      const { project } = await asPrincipal(executive, (ctx) =>
+        readOrderCancelEnds(ctx, { entityId: E, orderId }),
+      );
+      return project === null || project === 'none' ? project : project.becomes;
+    };
 
     const steps = WORKSHOP_DEFAULTS.projects.standardSteps;
     const started = async (order: string, done: readonly string[]) => {
@@ -1166,13 +1176,21 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
       ],
     ];
     const outcomes: Record<string, string> = {};
+    const questions: Record<string, string | null> = {};
     for (const [name, options, start] of cases) {
       const order = await makeOrder(options);
       const projectId = await start(order);
       const before = projectId === undefined ? undefined : await read(manager, projectId);
+      const question = await told(order);
+      questions[name] = question;
       await cancelOrder(order);
       const { outcome } = await close(order);
       outcomes[name] = outcome;
+      // Word for word what then happens: a finished project is kept too.
+      expect({ name, question: question === 'finished' ? 'kept' : question }).toEqual({
+        name,
+        question: outcome,
+      });
       const named =
         before?.scheme === 'pm_surya_ghar' ||
         before?.milestones.some((step) => step.state === 'done') === true;
@@ -1196,6 +1214,7 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
       finished: 'kept',
       'PM Surya Ghar, none done': 'kept',
     });
+    expect(questions).toEqual({ ...outcomes, finished: 'finished' });
   });
 
   it('is refused to every person and agent, and to the platform acting in another company', async () => {

@@ -91,7 +91,7 @@ describe('what ends with an order, before it is cancelled', () => {
   it('says that a project stays, and what the reader cannot see', async () => {
     const kept = await said({ ...NOTHING, project: { ...project, becomes: 'kept' } });
     expect(kept[0]).toBe(
-      'Work on project SS/PRJ/7 has begun, so the project stays. Its Project Manager is told to close it.',
+      'Project SS/PRJ/7 is not cancelled with it. Its Project Manager is told to close it.',
     );
     await unmount();
     expect((await said({ stock: null, project: null, commission: null })).slice(0, 2)).toEqual([

@@ -10286,7 +10286,7 @@
       "stockUnseen": "Any stock set aside for it is free again.",
       "project": {
         "cancelled": "Project {number} is cancelled with it.",
-        "kept": "Work on project {number} has begun, so the project stays. Its Project Manager is told to close it.",
+        "kept": "Project {number} is not cancelled with it. Its Project Manager is told to close it.",
         "finished": "Project {number} is finished and stays as it is."
       },
       "projectUnseen": "If it has a project, the project is cancelled too, or its Project Manager is told to close it.",

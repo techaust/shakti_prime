@@ -80,7 +80,7 @@ None of them was on `main` on 23-12-2026. If `customer_search_ranked` is not the
 **4. A quote** (`/quotes/[entityId]/[quoteId]`; S23 to S27, S47, S48). The page says who, what it waits for and how much, in that order.
 - **Header:** back to Quotes; the customer as title, the state as badge; number, day, company and maker below. The main action by state:
 
-| State | lane 1123, 25-12-2026: N1 to N12, D1 to D3, W5, W30, W33 and W34 are in, and `join/two` once; everything that needs no database is green. The database on 54332 has the numbers from before the join |
+| State | Main | Beside it | More |
 |---|---|---|---|
 | Not sent | Send | Open document | Quote again, Withdraw |
 | Sent | Record acceptance | Open document | Send again, Quote again, Withdraw |
