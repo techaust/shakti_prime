@@ -1351,6 +1351,14 @@ const PAST_GUARD: Readonly<Record<string, readonly { code: string; message: RegE
   'app.order_money_settle(uuid,uuid,numeric,text)': [
     { code: '23514', message: /no more is settled than is owed back/ },
   ],
+  // The fixture's payment is asked for at the confirmation, so no dispatch waits for it.
+  'app.payment_let_go(uuid,text)': [
+    { code: '23514', message: /the dispatch does not wait for this payment/ },
+  ],
+  // The matrix's credited goods are worth one rupee, which is Tally's rounding and needs no note.
+  'app.order_goods_never_invoiced(uuid,text,jsonb,numeric)': [
+    { code: '40001', message: /no credit note waits for these goods/ },
+  ],
   'app.incentive_cancel(jsonb)': [
     {
       code: '23514',

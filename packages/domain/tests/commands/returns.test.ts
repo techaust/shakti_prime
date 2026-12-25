@@ -1724,7 +1724,10 @@ describe('the returns and leftover stock reads (point 9)', () => {
     };
     const made = await run<ReturnChangedDto>(w.manager, createReturn, back);
     expect(made.state).toBe('draft');
-    await asMigrator((m) => m`update sales_orders set state = 'cancelled' where id = ${orderId}`);
+    await asMigrator(
+      (m) =>
+        m`update sales_orders set state = 'cancelled', cancel_reason = 'Not needed' where id = ${orderId}`,
+    );
     await expect(run(w.manager, createReturn, back)).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'return_order_state' },

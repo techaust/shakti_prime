@@ -441,7 +441,17 @@ import {
   listReconQueue,
   readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
-import { listMoneyToGiveBack, readOrderMoney } from '../../src/queries/finance/give-back';
+import {
+  countMoneyToGiveBack,
+  listMoneyToGiveBack,
+  readOrderMoney,
+  readReceiptRest,
+} from '../../src/queries/finance/give-back';
+import {
+  countCreditNotesDue,
+  listCreditNotesDue,
+  readOrderGoodsCredited,
+} from '../../src/queries/finance/goods-credited';
 import { readOrdersToFollow } from '../../src/queries/finance/orders-to-follow';
 // HR3 incentives
 import {
@@ -1326,7 +1336,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   listMoneyToGiveBack: (ctx) => listMoneyToGiveBack(ctx, { entityId: 1, limit: 20 }),
+  countMoneyToGiveBack: (ctx) => countMoneyToGiveBack(ctx, 1),
+  readReceiptRest: (ctx) => readReceiptRest(ctx, { entityId: 1, voucherId: newId() }),
   readOrderMoney: (ctx) => readOrderMoney(ctx, { entityId: 1, orderId: newId() }),
+  listCreditNotesDue: (ctx) => listCreditNotesDue(ctx, { entityId: 1, limit: 20 }),
+  countCreditNotesDue: (ctx) => countCreditNotesDue(ctx, 1),
+  readOrderGoodsCredited: (ctx) => readOrderGoodsCredited(ctx, { entityId: 1, orderId: newId() }),
   readOrdersToFollow: (ctx) => readOrdersToFollow(ctx, { entityId: 1, afterId: null }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),

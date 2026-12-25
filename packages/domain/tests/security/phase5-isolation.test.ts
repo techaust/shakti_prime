@@ -49,6 +49,7 @@ import * as ageingQ from '../../src/queries/finance/ageing';
 import * as expenseApprovalQ from '../../src/queries/finance/expense-approval';
 import * as financeDtoQ from '../../src/queries/finance/finance-dto';
 import * as giveBackQ from '../../src/queries/finance/give-back';
+import * as goodsCreditedQ from '../../src/queries/finance/goods-credited';
 import * as jobCostsQ from '../../src/queries/finance/job-costs';
 import * as orderPaymentsQ from '../../src/queries/finance/order-payments';
 import * as followQ from '../../src/queries/finance/orders-to-follow';
@@ -201,6 +202,27 @@ const QUERIES: Readonly<Record<string, Query>> = {
   readOrderMoney: {
     dto: 'OrderMoneyDto',
     run: (ctx) => giveBackQ.readOrderMoney(ctx, { entityId: 1, orderId: PHASE5_RECORDS.order }),
+  },
+  countMoneyToGiveBack: {
+    dto: 'MoneyToGiveBackCountDto',
+    run: (ctx) => giveBackQ.countMoneyToGiveBack(ctx, 1),
+  },
+  readReceiptRest: {
+    dto: 'ReceiptRestDto',
+    run: (ctx) => giveBackQ.readReceiptRest(ctx, { entityId: 1, voucherId: PHASE5_RECORDS.sale }),
+  },
+  listCreditNotesDue: {
+    dto: 'CreditNotesDuePageDto',
+    run: (ctx) => goodsCreditedQ.listCreditNotesDue(ctx, { entityId: 1 }),
+  },
+  countCreditNotesDue: {
+    dto: 'CreditNotesDueCountDto',
+    run: (ctx) => goodsCreditedQ.countCreditNotesDue(ctx, 1),
+  },
+  readOrderGoodsCredited: {
+    dto: 'OrderGoodsCreditedDto',
+    run: (ctx) =>
+      goodsCreditedQ.readOrderGoodsCredited(ctx, { entityId: 1, orderId: PHASE5_RECORDS.order }),
   },
   readOrdersToFollow: {
     dto: null,
@@ -508,6 +530,11 @@ const NOT_QUERIES = [
   'linkedVouchersQuery',
   'moneyToGiveBack',
   'moneyToGiveBackQuery',
+  'creditNotesDue',
+  'creditNotesDueQuery',
+  // The orders a match may name, and what is read of those found.
+  'linkableOrder',
+  'reconOrders',
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',

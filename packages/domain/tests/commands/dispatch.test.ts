@@ -1090,7 +1090,7 @@ describe('a split order across two hubs', () => {
       'inventory.dispatch.departed',
       'inventory.dispatch.delivered',
     ]);
-    expect(events[2]?.payload_json).toMatchObject({
+    expect(events[3]?.payload_json).toMatchObject({
       dispatchId: second.dispatchId,
       salesOrderId: orderId,
       orderComplete: true,

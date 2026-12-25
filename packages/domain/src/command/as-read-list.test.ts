@@ -42,7 +42,8 @@ const ASKS = `
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
     agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
-    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold`;
+    inventory.return.update inventory.return.receive inventory.return.answer inventory.return.send
+    inventory.surplus.unhold finance.order.never_invoiced`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The

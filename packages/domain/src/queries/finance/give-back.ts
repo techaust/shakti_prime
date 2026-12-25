@@ -168,7 +168,7 @@ export async function readReceiptRest(ctx: Ctx, raw: unknown): Promise<ReceiptRe
      limit ${RECON_ORDERS_MAX + 1}`)) as unknown as { orderId: string }[];
   return ReceiptRestDto.parse({
     ...rest,
-    orders: await reconOrders(ctx, found.slice(0, RECON_ORDERS_MAX)),
+    orders: await reconOrders(ctx, input.entityId, found.slice(0, RECON_ORDERS_MAX)),
     more: found.length > RECON_ORDERS_MAX,
   });
 }

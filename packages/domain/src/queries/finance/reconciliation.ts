@@ -340,16 +340,22 @@ export const linkableOrder = (entityId: number): SQL =>
  * works it out for the candidates: its open payments, or its whole total while none is planned),
  * the largest credit note it takes, what is due of it now and the payment a receipt pays first.
  */
-export async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconOrderDto[]> {
+export async function reconOrders(
+  ctx: Ctx,
+  entityId: number,
+  found: readonly OrderRow[],
+): Promise<ReconOrderDto[]> {
   if (found.length === 0) return [];
+  const ids = sql`${`{${found.map((f) => f.orderId).join(',')}}`}::uuid[]`;
   const rows = (await ctx.tx.execute(sql`
     select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
            a.name as "customerName", s.village,
            (case when p.planned > 0 then p.owed else so.grand_total end)::numeric(14, 2)::text as owed,
-           coalesce(app.recon_order(so.id, false) ->> 'noteRoom', '0.00') as "noteRoom",
+           coalesce(r.room, 0)::numeric(14, 2)::text as "noteRoom",
            p.due_now::numeric(14, 2)::text as "dueNow", p.payment
       from sales_orders so
       left join accounts a on a.id = so.account_id
+      left join app.order_note_rooms(${entityId}::smallint, ${ids}) r on r.order_id = so.id
       left join lateral (
         select cs.village from customer_sites cs
          where cs.account_id = so.account_id and cs.archived_at is null
@@ -367,7 +373,7 @@ export async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise
                   filter (where ${OWING} and m.amount > m.paid_amount))[1] as payment
           from payment_milestones m
          where m.sales_order_id = so.id and m.entity_id = so.entity_id) p on true
-     where so.id = any (${`{${found.map((f) => f.orderId).join(',')}}`}::uuid[])`)) as unknown as ReconOrderDto[];
+     where so.id = any (${ids})`)) as unknown as ReconOrderDto[];
   const byId = new Map(rows.map((r) => [r.orderId, r]));
   return found.flatMap((f) => {
     const row = byId.get(f.orderId);
@@ -413,7 +419,7 @@ export async function searchReconOrders(ctx: Ctx, raw: unknown): Promise<ReconOr
      order by o.confirmed_at desc, o.id desc
      limit ${RECON_ORDERS_MAX + 1}`)) as unknown as OrderRow[];
   return ReconOrderSearchDto.parse({
-    items: await reconOrders(ctx, found.slice(0, RECON_ORDERS_MAX)),
+    items: await reconOrders(ctx, input.entityId, found.slice(0, RECON_ORDERS_MAX)),
     more: found.length > RECON_ORDERS_MAX,
   });
 }
@@ -438,7 +444,7 @@ async function ordersNear(ctx: Ctx, entityId: number, amount: string) {
      order by least(abs(p.due_now - ${amount}::numeric), p.nearest), p.due_on, so.id
      limit ${RECON_NEAR_ORDERS_MAX}`)) as unknown as Required<OrderRow>[];
   const differences = new Map(found.map((f) => [f.orderId, f.difference]));
-  const orders = await reconOrders(ctx, found);
+  const orders = await reconOrders(ctx, entityId, found);
   return orders.map((o) => ({ ...o, difference: differences.get(o.orderId) }));
 }
 
@@ -453,7 +459,7 @@ async function notesNear(ctx: Ctx, entityId: number, amount: string): Promise<Re
      order by min(abs(d.amount - ${amount}::numeric)), min(d.since), d.sales_order_id
      limit ${RECON_NEAR_ORDERS_MAX}`)) as unknown as Required<OrderRow>[];
   const differences = new Map(found.map((f) => [f.orderId, f.difference]));
-  const orders = await reconOrders(ctx, found);
+  const orders = await reconOrders(ctx, entityId, found);
   return orders.map((o) => ({ ...o, difference: differences.get(o.orderId) }));
 }
 

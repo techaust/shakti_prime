@@ -959,6 +959,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   'app.order_line_left(uuid)': { slice: 'TC3', kind: 'internal' },
   'app.order_paid_kept(uuid)': { slice: 'TC3', kind: 'internal' },
   'app.order_note_room(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_note_rooms(smallint,uuid[])': {
+    slice: 'TC3',
+    kind: 'definer',
+    pools: BOTH,
+    callers: RECONCILER,
+  },
   'app.order_goods_gone(uuid)': { slice: 'TC3', kind: 'internal' },
   'app.order_goods_returned(uuid)': { slice: 'TC3', kind: 'internal' },
   'app.order_goods_credit_keep(uuid)': { slice: 'TC3', kind: 'internal' },
@@ -1897,13 +1903,14 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   TallyWorkCountsDto: {
     slice: 'TC3',
-    fields: words('entityId heldChecks matched months monthsToRecord oldest toGiveBack toMatch'),
+    fields: words(`creditNotes entityId heldChecks matched months monthsToRecord oldest toGiveBack
+      toMatch`),
   },
   TallyLastReadDto: { slice: 'TC3', fields: words('book entityId lastReadAt') },
   ReconQueuePageDto: {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName entityId items method nextCursor
-      number orderId orderState owed partyGstin partyName refId refType restricted soNo state
+      noteRoom number orderId orderState owed partyGstin partyName refId refType restricted soNo state
       tallyCompany type version voucherDate voucherId voucherNo`),
     // A purchase voucher (its row marked restricted) is a supplier's rate: only its readers see it.
     restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },
@@ -1911,7 +1918,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   LinkedVoucherPageDto: {
     slice: 'TC3',
     fields: words(`amount applied entityId items linkId linkedAt method nextCursor orderId over
-      partyName refType soNo type voucherDate voucherId voucherNo`),
+      partyName refType rest soNo type voucherDate voucherId voucherNo`),
   },
   MoneyToGiveBackPageDto: {
     slice: 'TC3',
@@ -1922,19 +1929,38 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC3',
     fields: words('amount at byName canSettle id note orderId owed settlements since takenBack'),
   },
+  ReceiptRestDto: {
+    slice: 'TC3',
+    fields:
+      words(`customerName dueNow label left linkId more noteRoom orderId orderState orders owed
+      payment soNo village voucherDate voucherId voucherNo`),
+  },
+  MoneyToGiveBackCountDto: { slice: 'TC3', fields: words('entityId orders owed') },
+  CreditNotesDuePageDto: {
+    slice: 'TC3',
+    fields: words(`accountId amount creditedId customerName invoiced items nextCursor orderId
+      orderState since soNo`),
+  },
+  CreditNotesDueCountDto: { slice: 'TC3', fields: words('amount entityId notes') },
+  OrderGoodsCreditedDto: {
+    slice: 'TC3',
+    fields: words(`amount at byName canAnswer creditedId due id invoiced neverInvoiced note orderId
+      since`),
+  },
   ReconCandidateDto: {
     slice: 'TC3',
-    fields: words('customerName method number orderId orderState owed refId refType soNo'),
+    fields: words('customerName method noteRoom number orderId orderState owed refId refType soNo'),
   },
   ReconOrderSearchDto: {
     slice: 'TC3',
-    fields: words(`customerName dueNow items label more orderId orderState owed payment soNo
+    fields:
+      words(`customerName dueNow items label more noteRoom orderId orderState owed payment soNo
       village`),
   },
   ReconVoucherDto: {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName difference dueNow entityId label
-      method near number orderId orderState owed partyGstin partyName payment refId refType
+      method near noteRoom number orderId orderState owed partyGstin partyName payment refId refType
       restricted soNo state tallyCompany type version village voucher voucherDate voucherId
       voucherNo`),
     restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },

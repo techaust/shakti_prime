@@ -496,7 +496,9 @@ describe('what a return is started from', () => {
       asMigrator((m) =>
         m.begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
-          await tx`update sales_orders set state = ${state} where id = ${id('firstOrder')}`;
+          await tx`update sales_orders set state = ${state},
+                     cancel_reason = ${state === 'cancelled' ? 'Not needed' : null}
+                    where id = ${id('firstOrder')}`;
         }),
       );
     for (const [state, takesOne] of [
@@ -515,12 +517,7 @@ describe('what a return is started from', () => {
     await expect(customerReturn(ONE, id('firstDelivery'), '1')).rejects.toMatchObject({
       details: { reason: 'return_order_state' },
     });
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`update sales_orders set state = 'dispatched' where id = ${id('firstOrder')}`;
-      }),
-    );
+    await orderIs('dispatched');
   });
 
   it('a delivery is found by its customer, its order or its own number, a transfer never', async () => {

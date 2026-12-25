@@ -176,6 +176,24 @@ $$;
 revoke all on function app.order_note_room(uuid)
   from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
+-- The same of the orders named, for the page that finds a credit note's order: who may match it.
+create function app.order_note_rooms(p_entity smallint, p_orders uuid[])
+returns table (order_id uuid, room numeric)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.recon_caller(p_entity);
+  return query
+    select so.id, app.order_note_room(so.id)
+      from public.sales_orders so
+     where so.id = any (p_orders) and so.entity_id = p_entity;
+end
+$$;
+--> statement-breakpoint
+revoke all on function app.order_note_rooms(smallint, uuid[])
+  from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+--> statement-breakpoint
+grant execute on function app.order_note_rooms(smallint, uuid[]) to app_user, app_reader;
+--> statement-breakpoint
 -- Whether the order has nothing left to invoice: all its goods came back, were credited and were never
 -- invoiced.
 create function app.order_goods_gone(p_order uuid) returns boolean
