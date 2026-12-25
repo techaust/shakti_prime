@@ -852,7 +852,8 @@ test.describe('the profile on a slow line', () => {
     await expect.poll(() => posts.length).toBe(1);
     const answer = await posts[0]?.response();
     expect(answer?.status()).toBe(200);
-    await answer?.finished();
+    // Time for the pages it goes through on the way there.
+    await page.waitForTimeout(2_000);
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(change).toBeVisible();
     await page.goto('/home');
