@@ -357,6 +357,37 @@ describe('a row of the list', () => {
     expect(JSON.stringify(await row(caller, 'later'))).not.toContain(phones.later);
   });
 
+  it('carries the main number’s last four digits, and no field the screen does not show', async () => {
+    const page = await asPrincipal(caller, (ctx) => listCustomers(ctx, { q: tag }, NOW));
+    const fresh = page.items.find((r) => r.accountId === account.fresh);
+    expect(fresh?.phoneLast4).toBe(phones.fresh?.slice(-4));
+    expect(page.items.find((r) => r.accountId === account.dealer)?.phoneLast4).toBeNull();
+    expect(fresh).not.toHaveProperty('contactName');
+    expect(fresh).not.toHaveProperty('openLeads');
+  });
+
+  it('offers no call to a number that is on the list by a colleague’s record, and marks it on the page', async () => {
+    const e164 = `+91${testPhone()}`;
+    const number = (key: string, onDnd: boolean) =>
+      asMigrator(
+        (m) => m`update contact_phones p set e164 = ${e164}, is_dnd = ${onDnd}
+                   from account_contacts ac
+                  where ac.contact_id = p.contact_id and ac.account_id = ${account[key] ?? ''}`,
+      );
+    await number('called', false);
+    await number('colleagues', true);
+    const input = { accountId: account.called, entityId: 1 };
+    const page = await asPrincipal(caller, (ctx) => listCustomers(ctx, { q: tag }, NOW));
+    expect(page.items.find((r) => r.accountId === account.called)?.callBlock).toBe('on_dnd');
+    const { header, people } = await inCompany(caller, 1, async (ctx) => ({
+      header: await loadCustomerHeader(ctx, input, NOW),
+      people: await loadCustomerPeople(ctx, input),
+    }));
+    expect(header.callBlock).toBe('on_dnd');
+    expect(people.contacts.flatMap((c) => c.phones.map((p) => p.isDnd))).toEqual([true]);
+    await number('colleagues', false);
+  });
+
   it('shows a dispatcher the orders without their prices, and no lead', async () => {
     const store = await createTestPrincipal('inventory_manager', [1]);
     const page = await asPrincipal(store, (ctx) => listCustomers(ctx, { q: tag }, NOW));

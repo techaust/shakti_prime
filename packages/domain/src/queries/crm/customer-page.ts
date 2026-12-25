@@ -120,9 +120,13 @@ export async function loadCustomerPeople(ctx: Ctx, rawInput: unknown): Promise<C
     sites: await sitesOf(ctx, id),
     consents: await consentsOf(ctx, id),
     details: { gstin, billingStateCode, tierId, tierName: tierNameOf(ctx, here) },
-    tagged: leads.flatMap(({ tags, id: leadId, pipelineName }) =>
-      tags.length === 0 ? [] : [{ id: leadId, pipelineName, tags }],
-    ),
+    leads: leads.map(({ id: leadId, pipelineName, village, createdAt, tags }) => ({
+      id: leadId,
+      pipelineName,
+      village,
+      createdAt,
+      tags,
+    })),
     tags: await tagsFor(ctx, here.entityId),
   });
 }

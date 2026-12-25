@@ -189,6 +189,65 @@ describe('crm.contact.add', () => {
     expect(await peopleOf(k.accountId)).toHaveLength(2);
   });
 
+  it('refuses it also when the two add it at once from two companies of the customer', async () => {
+    const k = await customerOf(caller);
+    const [here, there] = [
+      await createTestPrincipal('general_manager', [1]),
+      await createTestPrincipal('general_manager', [2]),
+    ];
+    await asMigrator(
+      (m) => m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+               values (${newId()}, ${k.accountId}, 2, ${there.id}, ${there.id})`,
+    );
+    const phone = testPhone();
+    const person = (name: string, entityId: number) => ({
+      entityId,
+      accountId: k.accountId,
+      name,
+      role: 'family',
+      phone,
+    });
+    let letGo = () => {};
+    const gate = new Promise<void>((open) => {
+      letGo = open;
+    });
+    let added = () => {};
+    const firstAdded = new Promise<void>((done) => {
+      added = done;
+    });
+    // The first has added the person and has not finished when the second begins.
+    const first = asPrincipal(here, async (context) => {
+      await runCommand(addContact, { context, audit, outbox }, person('Sunil', 1));
+      added();
+      await gate;
+    });
+    await firstAdded;
+    let settled = false;
+    const second = asPrincipal(there, (context) =>
+      runCommand(addContact, { context, audit, outbox }, person('Sunil C', 2)),
+    ).then(
+      () => 'added',
+      (error: unknown) => error,
+    );
+    void second.then(() => {
+      settled = true;
+    });
+    // The second is let on once it waits for the first, or has finished without waiting.
+    const waits = async () => {
+      const rows = await asMigrator(
+        (m) => m`select 1 from pg_locks l join pg_stat_activity a using (pid)
+                  where l.locktype = 'advisory' and not l.granted
+                    and a.datname = current_database()`,
+      );
+      return rows.length > 0;
+    };
+    await expect.poll(async () => settled || (await waits()), { timeout: 10_000 }).toBe(true);
+    letGo();
+    await first;
+    expect(await second).toMatchObject(reason('phone_already_on_customer'));
+    expect((await peopleOf(k.accountId)).filter((p) => p.e164 === `+91${phone}`)).toHaveLength(1);
+  });
+
   it('refuses a second owner, and takes one where the customer has none', async () => {
     const k = await customerOf(caller);
     await expect(add(caller, k.accountId, { role: 'owner' })).rejects.toMatchObject({

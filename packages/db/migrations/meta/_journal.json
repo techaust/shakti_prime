@@ -3347,6 +3347,13 @@
       "when": 1798112186813,
       "tag": "0477_vs_leads_chats_index",
       "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1798112188813,
+      "tag": "0479_vs_customers_numbers",
+      "breakpoints": true
     }
   ]
 }

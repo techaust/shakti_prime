@@ -19,7 +19,7 @@ import {
   type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
-import { callOptOutSql } from '../calls/consent';
+import { callOptOutSql, phoneOnDndSql } from '../calls/consent';
 import { toLeadDto } from './lead-dto';
 
 export interface ListLeadsOptions {
@@ -202,8 +202,8 @@ async function scoreChangers(
 
 /**
  * The customers of one page of leads: account, its one owner contact and that contact's main
- * phone, and whether the number may be offered for a call (not on the do-not-disturb list, and no
- * call consent withdrawn, as Account 360 reads them).
+ * phone, and whether the number may be offered for a call: not on the do-not-disturb list, and no
+ * call consent withdrawn, each asked of every record that holds the number.
  */
 export async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
   const a = schema.accounts;
@@ -227,7 +227,7 @@ export async function customersOf(ctx: LeadContext, accountIds: readonly string[
       contactId: c.id,
       contactName: c.name,
       phone: p.e164,
-      phoneIsDnd: p.isDnd,
+      phoneIsDnd: phoneOnDndSql(p.id),
       callConsentWithdrawn: callOptOutSql(sql`${a.id}`),
     })
     .from(a)
@@ -245,7 +245,7 @@ export async function customersOf(ctx: LeadContext, accountIds: readonly string[
           ? null
           : { id: row.contactId, name: row.contactName },
       phone: row.phone,
-      phoneIsDnd: row.phoneIsDnd === true,
+      phoneIsDnd: row.phoneIsDnd,
       callConsentWithdrawn: row.callConsentWithdrawn,
     });
   }

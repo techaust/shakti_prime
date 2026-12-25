@@ -372,6 +372,38 @@ describe('a row', () => {
     expect(barred?.callBlock).toBe('on_dnd');
     expect(JSON.stringify(barred)).not.toContain(phone[0]?.e164.slice(3));
   });
+
+  it('offers no call on the list or the board to a number another customer’s record has on the list', async () => {
+    const e164 = `+91${testPhone()}`;
+    const numberOf = (key: string, onDnd: boolean) =>
+      asMigrator(
+        (m) => m`update contact_phones p set e164 = ${e164}, is_dnd = ${onDnd}
+                   from account_contacts ac, opportunities o
+                  where ac.contact_id = p.contact_id and ac.account_id = o.account_id
+                    and o.id = ${id[key] ?? ''}`,
+      );
+    await numberOf('tomorrow', false);
+    // The colleague's customer, whom this caller does not see.
+    await numberOf('colleagues', false);
+    const row = async () => (await all(caller, 'open')).find((r) => r.id === id.tomorrow);
+    const card = async () => {
+      const board = await listBoardLeadsAcross(
+        caller,
+        (scope, fn) => withRequestContext(caller, scope, fn),
+        { pipelineKey: 'farmer_pumps' },
+        NOW,
+      );
+      return board.items.find((c) => c.id === id.tomorrow);
+    };
+    expect([(await row())?.callBlock, (await card())?.callBlock]).toEqual([null, null]);
+    await numberOf('colleagues', true);
+    expect([(await row())?.callBlock, (await card())?.callBlock]).toEqual(['on_dnd', 'on_dnd']);
+    // Nothing of the other customer is in the answer.
+    const shown = JSON.stringify([await row(), await card()]);
+    expect(shown).not.toContain('colleagues');
+    expect(shown).not.toContain(e164);
+    await numberOf('colleagues', false);
+  });
 });
 
 describe('the board', () => {
@@ -420,6 +452,13 @@ describe('the board', () => {
     const card = found.items.find((c) => c.id === id.qualifiedDue);
     expect(card).toMatchObject({ waitsFor: { kind: 'callback_due' }, mayCall: true });
     expect(JSON.stringify(found)).not.toMatch(/\+91|phone/i);
+    // A customer who may not be called says so on the card, in the list's words.
+    for (const listed of await all(lead1, 'open', { limit: 100 })) {
+      const shown = (await board(lead1, { q: tag })).items.find((c) => c.id === listed.id);
+      if (shown !== undefined) expect(shown.callBlock).toBe(listed.callBlock);
+    }
+    const barred = await board(lead1, { q: `Views fresh ${tag}` });
+    expect(barred.items.find((c) => c.id === id.fresh)?.callBlock).toBe('on_dnd');
     const accounts = await createTestPrincipal('accounts', [1]);
     const seen = await board(accounts, { q: tag });
     expect(seen.items.length).toBeGreaterThan(0);
