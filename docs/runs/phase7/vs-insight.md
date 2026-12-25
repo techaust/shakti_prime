@@ -635,14 +635,81 @@ The differences from the drawing that the builder names are true, and each has i
 
 ### 25-12-2026, seat 17 (lane 1100, Opus 5.6 at high): the check after the fix round
 
-**A draft while the check runs; no verdict yet.** So far:
+**It may merge, once the prep has made the two mends `main` asks for (below).** Nothing found is critical or high. F1 to F10 and F12 are closed; F11 is closed on the tables it named, and this round gave the same fault to one other table (N1). The lead's extra points are done but for the source that opens its leads. N1 and N2 are small and best go with the prep. This seat wrote neither the slice nor the first review, and judged the code of `6cf9e415f`.
 
-- **The second calculation:** own rows in companies 1 and 2, five moments in Indian time, 3,642 comparisons of the team's figures on Targets, the orders confirmed and the steps somebody waits at: none differs. With three rules broken on purpose in the calculation, 1,185 differ.
-- **The days:** each choice of days and the days before it, worked out again for every day from 25-12-2025 to 30-04-2028 at five moments of it: 51,480 comparisons, none differs.
-- **The merges of `main`:** nothing of `main` or of the slice is lost, by the keys of `en.json` and by both merges' own resolutions. A trial merge with `origin/main` (`dc077ccf3`) has no conflict.
-- **One low finding, by reading:** the line under Orders says "as Home counts them" to a General Manager, a Project Manager and Accounts, whose Home does not show that count.
-- **Run here on `6cf9e415f`:** `report-pages`, `reports`, `reader-parity`, `reports-export`, `targets` and `home` 122 passed; `report-companies` 119 passed; `pnpm build` passes; the journeys `reports`, `targets`, `margins` and `inventory-home` on the phone, on a new database: 69 passed, 1 skipped.
-- **Faults planted one at a time and put back:** F2, F3 (two), F4, F5 (two), F6, F8, F9 and F10 (two) each fail their own test.
-- **The journeys in the three projects,** each on a new database: light 70 passed, dark 69 and phone 69 passed with 1 skipped each.
-- **One medium finding, new with this round:** beside the menu, from 768 to 900 px, the table of Time to deliver orders runs on inside itself since it says "Under a day": Oldest open is out of sight, axe names it, and the keyboard cannot reach it.
-- **F1 is mended:** at the nine widths, as four people, light and dark, empty and typed in, no word stands under a box or runs out of the page.
+**For the prep: `main` breaks this branch where git sees no conflict**
+- `git merge-tree` with `origin/main` (`dc077ccf3`) has no conflict, but the merged tree fails its typecheck and 31 unit tests. All are in `main`'s new `apps/web/src/app/(bos)/home/links.test.ts:28,456`, which reads `REPORT_LIBRARY` of `screens/reports`; this slice took that away. With `REPORT_PATHS` and `opensReport()` of `screens/report-library` in its place (tried in a copy outside the repository) the file's 36 tests and the typecheck pass, so every link on the new Home still opens. The rest of the merged tree's unit tests pass: web 3,849, domain 4,583, and ui.
+- `apps/web/e2e/reports.spec.ts:196` opens `/home`, and has to open `/home?view=figures`, as the builder says.
+
+**Findings**
+
+| No. | Severity | Where | What is wrong, and when | How it is known | The mend |
+|---|---|---|---|---|---|
+| N1 | Medium, **new** | `components/reports/delivery-report.tsx:38,141` | Time to deliver orders, beside the menu from 768 to 900 px: its table runs on inside itself (635 px in 539 at 820). It is cut exactly after Still open, so it looks whole, and "Oldest open, days" is out of sight; at 768 px "Still open" too. Nothing in the table takes the keyboard, so it cannot be moved by keys. The words "Under a day" in the cells made it wider: with 0 in their place it fits. | Confirmed. Chromium at 13 widths; axe `scrollable-region-focusable` at 820 px, light and dark. No journey opens this report at a tablet's width | `OpenRows` where it does not fit, as the leads and the jobs have, and the report added to the case at 820 px |
+| N2 | Low, **new** | `en.json` `reportPages.notes.confirmed`, `confirmedLine`, `noneConfirmed`, `noneConfirmedLine`; `help/reports.md`; `queries/reports/leads-and-orders.ts:57` | The line under Orders says "as Home counts them" to the General Manager, the Project Manager and Accounts. Their Home shows no such count, here or on `main`: it stands in the Executive's part. The count is right and is one they may read. The builder's sentence, that whoever is shown no such count on Home is not shown the line, holds for the team lead only. | Confirmed. Both pages read as each role; `actions/home.ts` (`homeSales`, `homeSalesBySegment`) | Leave the four words out, and the clause in the help page |
+| N3 | Low, older | the stock reports' tables | F11's fault, in the kit's grid. Stock on hand hides "Free", the figure it is opened for, to 860 px; Stock that has not moved hides "Days since" to 900 px and "No movement" to 1024 px. The names stand in three or four lines that touch the row's edges. The keyboard does move these. | Confirmed, at 13 widths and by eye | The kit's sign that more stands at the side, or fewer columns there: a follow-up |
+| N4 | Low | `queries/reports/project-cycle.ts:220` | F4's rows go into the download of Days for each project step too: it now has steps where nobody of the chosen days stood, with nothing timed. The brief says "An export does not change". The file is then the page's, which is the better rule. The builder shows it only by the changed `reports-export.test.ts`. | Confirmed, from the test and the query | None; for the lead to know |
+| N5 | Low, the shell's | the header of `components/shell/page.tsx`, on Targets | With something typed, "Save 8 changes" runs out of the page at 768 px with text at 150 % and at 1024 px with twice the text (48 and 55 px sideways); at 820 px with twice the text the title stands a letter to a line. The builder says that no part of Targets runs past the page. | Confirmed, four people, light and dark | The header's buttons wrap: a follow-up of the shell |
+
+**A source that does not open its leads: the reason holds, but one part of it is not true.** `feat/vs-customers` has had the filter since 24-12-2026: `sourceId` and `campaign` in `packages/contracts/src/dto/lead-list.ts`, "set by the address alone, for a report". What is still missing is the days a lead came in, "no source", and a view of every state; without them the list is not what the row counts, which point 3 forbids. That slice's own report says the same. Leaving it out is right; what is left to build is less than the report says.
+
+**The points**
+
+| Point | Now | By what |
+|---|---|---|
+| F1 | Closed | The nine widths as four people, light and dark, untouched and typed in: no word under a box, none out of the page, no scrolling sideways. At 1280, 1360 and 1680 px with twice the text: the same. The case fails with the mend undone, by the builder's record; not repeated |
+| F2 | Closed | Orders waiting for stock as the Store Manager at 400 and 320 px: no button, axe clean. Fault planted: its test fails |
+| F3 | Closed, but N2 | The names say "from these leads"; the line and its link stand under the figures. The link leads to a page with the same count |
+| F4 | Closed | Farmer pumps with January 2025 chosen: "No projects of this kind started in these days. 27 projects that started on other days wait at a step now.", and the row Site survey with its 27. Fault planted: its test fails |
+| F5 | Closed | The General Manager made team lead in company 2, both in view: 10 rows in the company they manage, 6 in the other. Two faults planted: a test fails for each |
+| F6 | Closed | Twelve addresses as eleven roles: whoever may not read a report has "Shakti Prime" in the tab, and the page's source is that of an address that does not exist |
+| F7 | Closed | The code and `reports.test.tsx:477`; no loan or application of the seed is over, so not seen in the browser |
+| F8 | Closed | Every tab of the leads, quotes, jobs and Targets with no signal, on a desktop and a phone, by press and by Enter: the page and its figures stay and the sentence comes. A choice of days or of a list goes back to what it was. With the signal back the tab works |
+| F9 | Closed | Choose dates on four reports: `period`, `from` and `to`, and nothing else |
+| F10 | Closed | See "The clock" |
+| F11 | Closed for the jobs and the leads | All widths; N1 is the same fault in a table it did not name |
+| F12 | Closed | Names keep their width at twice the text; Targets has one line above its tabs, and the header's own only once scrolled |
+| "Under a day" | Done | Tables, figures and chart say the same; it made N1 |
+| "Nothing matches these filters" | Done | Only with a filter set; an empty company is told what is not there, on each of the five |
+
+**The figures this round changed,** worked out again in JavaScript from own rows in companies 1 and 2 (24 people with random changes of team, 5,200 calls, 1,000 orders, 520 projects; five moments, the ends of the calendar and the financial year among them): **3,642 comparisons, none differs.** With three rules broken on purpose in the calculation, 1,185 do.
+- **Targets, 1,995:** each team and person for a day, a week and a month, as the Executive, the General Manager and four team leads, one of them a caller in the other company; 216 are of people who moved inside the period. Every figure is Home's own (`teamProgress()`).
+- **In the browser too:** the seed's team whose people came and left within the month: 6 of 10 on Targets and on Home, and each person the same.
+- **Orders confirmed, 977:** four roles, five choices of days, each business line; the same as Home's count and as Time to deliver orders. A team lead is told nothing.
+- **Steps, 670:** who waits is the same whichever days are chosen, and 42 agree with the Projects list.
+
+**Rights.** The line under Orders is read by the Executive, the General Manager, the Project Manager and Accounts, who may all read the company's leads; the team lead sees the sentence without a count or a link; the other six do not open the report. A team lead reads the work of their callers in their own team, and no other team's. `report-companies` passes (119).
+
+**The clock.** The production server was run with its clock moved, on nine pages at the ends of November, December, February and March and on a plain day: standing on each side of midnight in India, and then passing it a thousand times as fast while the page was made. 495 pages; the header, the figures and the earlier days are always of one day. In two the oldest open order was a day older than beside it, as its 24 hours were full in that moment: an age, not a day of the report. The choices of days and the days before them, for each day from 25-12-2025 to 30-04-2028: 51,480 comparisons, none differs.
+
+**What the merges of `main` brought.** Both were done again by git and compared, and `en.json` by its keys: nothing of `main` or of the slice is lost. The keys that are gone were taken away by the slice before, or by `main` itself.
+
+**NFR-01 is met, and the year is no finding.** 50,000 leads, 100 runs each, no other heavy command running. The year by source as the Executive: 95th 207 ms as `app_user`, 201 as `app_reader`, longest 216. By campaign, caller and line at most 199. The orders confirmed 32. No read of the file is over 216. The builder's 311 to 390 were measured beside another browser.
+
+**The screens:** 384 scenes at 1280, 820, 400 and 320 px, light and dark; 144 with twice the text at 1280, 820 and 400 px; Targets 288 more. axe finds nothing but N1; no error in the console; no page scrolls sideways at the usual text size. By keyboard, five pages at 1280 and 820 px: each control in its order, each with its ring.
+
+| Screen | Before | Now | What keeps it from 10 |
+|---|---|---|---|
+| The library | 9 | 10 | |
+| Leads and orders | 8 | 9 | N2; on a phone four figures one under another before the chart; a source does not open its leads |
+| Quotes to orders | 9 | 9 | the same figures on a phone |
+| Time to deliver orders | 9 | 8 | N1; 9 at the other widths |
+| Project steps | 8 | 9 | a step only waited at says "None yet" twice beside its one figure |
+| Customer loans, subsidy applications | 8 | 9 | "3" with "3 of 3" under it says the same thing twice |
+| Job costs against budget | 9 | 9 | on a phone the fourth tab is cut at the edge |
+| The five stock reports | 7 | 8 | N3; at 1280 px a long code still breaks over two lines in a row made for one |
+| Wrong dates; a report that did not open | 9 | 9 | on a phone the dates to mend are one press away |
+| Targets | 6 | 9 | N5 |
+
+**Run here,** on `6cf9e415f`
+- `report-pages`, `reports`, `reader-parity`, `reports-export`, `targets`, `home`: 122 passed; `report-companies`: 119; `pnpm build`: passes.
+- Journeys `reports`, `targets`, `margins`, `inventory-home`, each project on its own new database, no second try, pictures not compared: light 70 passed; dark 69 and phone 69 passed, 1 skipped each.
+- Eleven faults planted one at a time and put back, for F2, F3 (two), F4, F5 (two), F6, F8, F9 and F10 (two): each fails its own test.
+
+**Not repeated exactly.** The first review's rows are not kept, so the figures stand on new ones; its 105 orders against 8 are 98 against 3 here.
+
+**Not checked**
+- The three security suites whole, the lint, `js-budget`, Lighthouse, the Linux pictures, a screen reader, a real phone: the builder's results were read.
+- The other seven files of journeys the builder ran.
+- The kit's lost sentence in a page's first 1.5 seconds: read, outside this slice.
+- The merged tree in a browser: only its typecheck and unit tests ran.
