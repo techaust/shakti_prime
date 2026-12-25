@@ -638,6 +638,21 @@ By the ten points: 1 Tokens and shared parts 9 (the phone's short rows are ours)
 
 `SalesOrderReasonInput` is gone, since nothing used it. Skills loaded: none; the brief names none.
 
+### 25-12-2026, the lead: seat 10's check, ruled
+
+**All twelve before the merge,** N1 to N4 and N10 each with a test that fails without it, and a journey for the two that block: a closed tab, and the press after *Look again*.
+
+- **N1:** the form names every order of this dealer in this company that is not confirmed yet, made by anybody the reader may see, with its number, day and total, and the way to open it. Making another stays possible, knowingly.
+- **N2:** one owner of the doubt. Whoever settles it (the press, *Look again*, a reload) settles it for the button too: found or none, the old key is spent, and the next press is a press of its own. No sentence says that something was done unless the answer belongs to this press. The stale red line goes with it.
+- **N3:** a second look a moment later before "nothing was saved" is said. Where an earlier press is opened in place of this one, the page says so and names what differs: *Your earlier order of 2 had been made. This page shows it.*
+- **N4:** an answer is told only when every company in it, however deep, is one of the request. Held by a test over all commands, not a list of 25.
+- **N6:** the person's id is part of the name, and nothing of the last person is read.
+- **N8:** words of its own: it may be saved already, and where to look.
+- **The typed reason** of a question whose answer was lost is kept while nobody knows, as in *Cancel a proforma*.
+- **Start project and Make a dispatch** move to the same way (`usePress()`); for the dispatch take only the button's part, since `feat/vs-stock` owns the screen.
+
+Seat 2 looks at the data beside this (lane 1113): read its findings before you report; medium and worse join this list. The screens this area scored under 9 are scored again by whoever checks. `main` is not taken in yet: the lead says when.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
