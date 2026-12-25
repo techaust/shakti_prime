@@ -161,7 +161,7 @@ function OrderLines({
     const pack = packWords(line);
     return before.qty === ''
       ? t('packNow', { pack })
-      : t('packWas', { qty: qtyWords(before.qty, before.unit), pack });
+      : t('packWas', { qty: packWords(before, qtyWords(before.qty, before.unit)), pack });
   };
   /** What is wrong in a line's box; of a comma that groups no thousands, what to write instead. */
   const wrongHere = (kind: 'qty' | 'rate', line: DraftLine, typed = '') => {

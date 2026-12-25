@@ -310,6 +310,16 @@ describe('a purchase order', () => {
     expect(server.updatePurchaseOrder).not.toHaveBeenCalled();
   });
 
+  it('says how many each held before, where only that changed', async () => {
+    const six = {
+      ...line('cable', 'Cable 6 sq mm', '20.000', null, { unit: 'set', factor: '12.000' }),
+    };
+    await form(true, { lines: [{ ...six, purchaseUnit: 'set', unitFactor: '6.000' }] });
+    expect(says()).toContain(
+      'Was 20 sets, 6 in each. Now bought in sets, 12 in each, so enter how many again.',
+    );
+  });
+
   it('takes a day off the box that a colleague gave and took off again', async () => {
     await form(true, { expectedAt: null });
     type('order-expected', '30-12-2026');
