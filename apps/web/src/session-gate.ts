@@ -99,7 +99,12 @@ export function expiredSignInPath(requestHeaders: Headers): string {
 }
 
 /** The header Next.js sends with a server action's call. */
-export const SERVER_ACTION_HEADER = 'next-action';
+const SERVER_ACTION_HEADER = 'next-action';
+
+/** Whether a request is a server action's call: a POST that names the action. */
+export function isServerAction(request: Pick<Request, 'method' | 'headers'>): boolean {
+  return request.method === 'POST' && request.headers.has(SERVER_ACTION_HEADER);
+}
 
 /**
  * The sign-in screen that brings the person back to `from` (a BOS screen; anything else goes

@@ -3,8 +3,8 @@ import en from '../../messages/en.json';
 import { REASONS } from './errors';
 import { SIGN_IN_REASONS } from './sign-in-reasons';
 
-/** The sentences the public forms set themselves (`actions/auth.ts`) rather than from an error. */
-export const AUTH_FORM_ERRORS = ['email_invalid', 'password_mismatch'] as const;
+/** The sentences the public forms set themselves (`actions/auth.ts`, `settleForm()`) rather than from an error. */
+export const AUTH_FORM_ERRORS = ['email_invalid', 'password_mismatch', 'site_closed_save'] as const;
 
 /**
  * The `errors.*` sentences a public page can show (WEB-1): every general one, every reason a

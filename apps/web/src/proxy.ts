@@ -6,8 +6,8 @@ import {
   mapTileOrigins,
   sentryIngestOrigin,
 } from './csp';
-import { needsSignIn, PATH_HEADER, SERVER_ACTION_HEADER, signInPath } from './session-gate';
-import { CLOSED_FOR_HEADER, closedAddress, siteShut } from './site-shut';
+import { isServerAction, needsSignIn, PATH_HEADER, signInPath } from './session-gate';
+import { closedFor, siteShut } from './site-shut';
 
 /**
  * What is no page: the JSON routes, the push service worker and a page the browser loads ahead.
@@ -24,9 +24,9 @@ function pageAsked(request: NextRequest): boolean {
 }
 
 /**
- * Runs before every request but those for static files. While the owner has shut the site, each gets
- * the closed answer here and no other part of the app runs, so a queue's or a provider's late
- * delivery writes nothing and is sent again later (`site-shut.ts`).
+ * Runs before every request but those for static files. While the owner has shut the site, the proxy
+ * gives the closed answer itself and no other part of the app runs, so a queue's or a provider's
+ * late delivery writes nothing and is sent again later (`site-shut.ts`).
  *
  * Before a page: a BOS screen asked for without a session cookie goes to
  * sign-in at once, which brings them back to it (ARCHITECTURE §4; only the cookie's presence is
@@ -36,18 +36,16 @@ function pageAsked(request: NextRequest): boolean {
  * scripts from the request header; a page reads it through `requestNonce()` for scripts it loads
  * itself.
  */
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<Response> {
   if (siteShut()) {
-    const closed = closedAddress(request);
-    if (closed === undefined) return NextResponse.next();
-    const headers = new Headers(request.headers);
-    headers.set(CLOSED_FOR_HEADER, closed.asker);
-    return NextResponse.rewrite(closed.address, { request: { headers } });
+    const asker = closedFor(request);
+    if (asker === undefined) return NextResponse.next();
+    const { closedAnswer } = await import('./closed-answer');
+    return closedAnswer(asker, request);
   }
   if (!pageAsked(request)) return NextResponse.next();
-  const serverAction = request.method === 'POST' && request.headers.has(SERVER_ACTION_HEADER);
   const { pathname } = request.nextUrl;
-  if (needsSignIn(pathname, (name) => request.cookies.get(name)?.value, serverAction)) {
+  if (needsSignIn(pathname, (name) => request.cookies.get(name)?.value, isServerAction(request))) {
     return NextResponse.redirect(new URL(signInPath(pathname), request.url));
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

@@ -207,6 +207,7 @@ describe('the error sentences of the staff pages', () => {
     // Whoever adds one adds it to every page: only what must be said without the file belongs here.
     expect(SHORT_ERROR_KEYS).toEqual([
       'connection_lost',
+      'site_closed_save',
       'unauthorized',
       'rate_limited',
       'internal',

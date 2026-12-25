@@ -20,6 +20,8 @@ describe('the copy helper', () => {
       'refresh_expired',
       'refresh_reused',
       'device_revoked',
+      // The owner has shut the site for a short while (`apps/web/src/closed-answer.ts`).
+      'site_closed',
     ]) {
       expect(errorKey(reason)).toBe(`errors.${reason}`);
     }

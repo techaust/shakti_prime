@@ -8,7 +8,7 @@ import { switchEntity } from '../../actions/auth';
 import type { FormState } from '../../actions/auth';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
-import { connectionDropped } from '../screens/settle';
+import { noAnswerKey } from '../screens/settle';
 import { noteSwitch } from './focus-after-switch';
 import { leavePage } from './leave-page';
 
@@ -19,7 +19,7 @@ async function answered(answer: Promise<FormState>): Promise<FormState> {
   } catch (error) {
     unstable_rethrow(error);
     // A press whose answer got lost is said too; the way to the new page is not a failure.
-    return { error: connectionDropped(error) ? 'connection_lost' : 'internal' };
+    return { error: noAnswerKey(error) };
   }
 }
 

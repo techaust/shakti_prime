@@ -98,6 +98,7 @@
     "conflict": "This changed while you were working on it. Refresh the page and try again.",
     "rate_limited": "Too many attempts in a short time. Please wait a minute and try again.",
     "site_closed": "The site is closed for a short while. Please try again later.",
+    "site_closed_save": "The site is closed for a short while. What you typed is still here. Try again in a few minutes.",
     "integration_unavailable": "Something went wrong on our side. Please try again in a minute.",
     "internal": "Something went wrong on our side. Please try again in a minute.",
     "lead_pipeline_missing": "This pipeline is not set up yet. Ask an Executive to add it.",

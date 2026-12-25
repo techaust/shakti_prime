@@ -1,6 +1,7 @@
 /**
  * The error sentences every staff page carries (`ClientMessages`), so a failure can be said also
- * when the file with all of them cannot be had (`error-words.ts`): the signal is gone, the sign-in
+ * when the file with all of them cannot be had (`error-words.ts`): the signal is gone, the site is
+ * shut (and the file with it), the sign-in
  * has ended, too many tries, our own side failed, and one sentence for every other refusal.
  *
  * That one says nothing was saved, so the two answers that come after something was saved stand
@@ -10,6 +11,7 @@
  */
 export const SHORT_ERROR_KEYS = [
   'connection_lost',
+  'site_closed_save',
   'unauthorized',
   'rate_limited',
   'internal',
