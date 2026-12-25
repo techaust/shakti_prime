@@ -995,7 +995,7 @@
     "salary_sheet_month_open": "This month's sheet can be made from the 2nd of the next month, once every check-in of its last day is in.",
     "salary_sheet_changed": "Someone made this month's sheet just now. Check the month again.",
     "salary_sheet_inputs_changed": "The month's figures changed while the sheet was being made. Check the month again.",
-    "salary_sheet_payee_not_on_staff": "Someone paid an incentive this month is not on the staff list. Ask HR to add them under Staff, then make the sheet.",
+    "salary_sheet_payee_not_on_staff": "An incentive was released to somebody whose sign-in no staff record is linked to. Settle it under To look at first.",
     "salary_sheet_reason_needed": "Say why this version replaces the one before it.",
     "salary_sheet_missing": "We couldn't find this sheet. Refresh the page to see the month's versions.",
     "salary_sheet_file_recorded": "This version's file is already stored. Refresh the page to download it.",

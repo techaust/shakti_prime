@@ -290,15 +290,25 @@ export type ReadSalarySheetStaffInput = z.input<typeof ReadSalarySheetStaffInput
 
 export const SalarySheetStaffDto = z
   .object({
-    /** Those with a sign-in, by name: the sign-in is what two companies' records share. */
-    people: z.array(SalarySheetWarningPersonDto.extend({ userId: IdSchema }).strict()),
+    /**
+     * Those with a sign-in, by name: the sign-in is what two companies' records share. `from` and
+     * `to` are the first and the last of the month's days on which they are on this staff.
+     */
+    people: z.array(
+      SalarySheetWarningPersonDto.extend({
+        userId: IdSchema,
+        from: CalendarDateSchema,
+        to: CalendarDateSchema,
+      }).strict(),
+    ),
   })
   .strict();
 export type SalarySheetStaffDto = z.infer<typeof SalarySheetStaffDto>;
+export type SalarySheetStaffPerson = SalarySheetStaffDto['people'][number];
 
 /**
- * Who of a month is on the staff of another company the viewer makes sheets for too: a day worked
- * there counts as a day absent here.
+ * Who of a month is on the staff of another company the viewer makes sheets for on the same day: a
+ * day worked there counts as a day absent here.
  */
 export const SalarySheetElsewhereDto = z
   .object({ count: z.number().int().min(0), people: WarningPeople })

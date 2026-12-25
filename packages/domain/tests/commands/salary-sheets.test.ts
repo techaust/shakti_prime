@@ -37,6 +37,7 @@ import {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
 
 beforeEach(({ onTestFailed }) => {
@@ -547,12 +548,18 @@ describe('what may still change the sheet is all said (a check before it is made
   const holidayId = newId();
 
   const here = (name: string) => staff(`hr4 ${name}`, dayOf(M, 1), { leftOn: dayOf(M, 27) });
-  const leaveOf = (who: Staff, date: string, state: 'approved' | 'requested', type = paidType) =>
+  const leaveOf = (
+    who: Staff,
+    date: string,
+    state: 'approved' | 'requested',
+    type = paidType,
+    askedBy = who.userId,
+  ) =>
     asMigrator(
       (m) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
                  to_date, days, state, note, requested_by, decided_by, decided_at)
                values (${newId()}, ${E}, ${who.employeeId}, ${type}, ${date}, ${date}, 1, ${state},
-                       'hr4 private words', ${who.userId}, ${state === 'approved' ? hr.id : null},
+                       'hr4 private words', ${askedBy}, ${state === 'approved' ? hr.id : null},
                        ${state === 'approved' ? `${date}T06:00:00Z` : null})`,
     );
   const checkOf = (who: Principal) =>
@@ -641,7 +648,7 @@ describe('what may still change the sheet is all said (a check before it is made
     expect(await undecidedOf(who)).toBeUndefined();
   });
 
-  it('says which of them the reader may not decide: their own, and a correction they asked for', async () => {
+  it('says which of them the reader may not decide: their own, and what they asked for in a name', async () => {
     const mine = await staff('hr4 hr herself', dayOf(M, 1), {
       leftOn: dayOf(M, 27),
       userId: hr.id,
@@ -657,14 +664,53 @@ describe('what may still change the sheet is all said (a check before it is made
                values (${newId()}, ${E}, ${other.employeeId}, ${aDay}, ${`${aDay}T09:30:00+05:30`},
                        'hr4 forgot', ${hr.id})`,
     );
+    // Leave in the person's name, and leave of somebody who asked for a day of their own too.
+    await leaveOf(other, asked, 'requested', paidType, hr.id);
+    const both = await here('asked for by both');
+    await leaveOf(both, asked, 'requested', paidType, hr.id);
+    await leaveOf(both, aDay, 'requested');
     const by = async (reader: Principal) => {
       const { undecided, waiting, leaveAsked } = (await checkOf(reader)).warnings;
       const of = (list: { employeeId: string; forOthers: boolean }[], who: Staff) =>
         list.find((p) => p.employeeId === who.employeeId)?.forOthers;
-      return [of(undecided, mine), of(leaveAsked, mine), of(waiting, other)];
+      return [
+        of(undecided, mine),
+        of(leaveAsked, mine),
+        of(waiting, other),
+        of(leaveAsked, other),
+        of(leaveAsked, both),
+      ];
     };
-    expect(await by(hr)).toEqual([true, true, true]);
-    expect(await by(exec)).toEqual([false, false, false]);
+    expect(await by(hr)).toEqual([true, true, true, true, false]);
+    expect(await by(exec)).toEqual([false, false, false, false, false]);
+    // Accounts reads no leave: nothing is theirs to decide, and nothing is said to be.
+    expect(await by(accounts)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe('the people of a month, to put beside another company’s', () => {
+  const M = 9;
+
+  it('gives the first and the last day of the month each is on the staff', async () => {
+    const [whole, joined, left, gone, later] = [
+      await staff('hr4 whole month', dayOf(1, 1)),
+      await staff('hr4 joined on', dayOf(M, 16)),
+      await staff('hr4 left on', dayOf(1, 1), { leftOn: dayOf(M, 15) }),
+      await staff('hr4 left before', dayOf(1, 1), { leftOn: dayOf(M - 1, daysIn(M - 1)) }),
+      await staff('hr4 joins after', dayOf(M + 1, 1)),
+    ];
+    const { people } = await asPrincipal(accounts, (ctx) =>
+      readSalarySheetStaff(ctx, { entityId: E, month: month(M) }),
+    );
+    const daysOf = (who: Staff) => {
+      const one = people.find((p) => p.employeeId === who.employeeId);
+      return one && [one.from, one.to];
+    };
+    const last = dayOf(M, daysIn(M));
+    expect(daysOf(whole)).toEqual([dayOf(M, 1), last]);
+    expect(daysOf(joined)).toEqual([dayOf(M, 16), last]);
+    expect(daysOf(left)).toEqual([dayOf(M, 1), dayOf(M, 15)]);
+    expect([daysOf(gone), daysOf(later)]).toEqual([undefined, undefined]);
   });
 });
 

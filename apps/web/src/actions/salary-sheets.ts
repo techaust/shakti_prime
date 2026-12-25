@@ -42,7 +42,7 @@ import { currentSession } from '../auth/current-principal';
 import { fileStore } from '../files/store';
 import { reportUnexpected } from '../log';
 import { formatDateTime } from '../screens/format';
-import { salarySheetFileName } from '../screens/salary-sheets';
+import { onBothStaffs, salarySheetFileName } from '../screens/salary-sheets';
 import { MONTH_KEYS, monthParts } from '../screens/stock-valuation';
 import { toResult, type ActionResult } from './result';
 import {
@@ -114,9 +114,9 @@ export async function checkSalarySheetMonth(
 }
 
 /**
- * Who of the month is on the staff of another company the caller views, among those they make
- * sheets for: each company's people are read as the caller acts there, and only who stands in both
- * is answered, never which other company.
+ * Who of the month is on the staff of another company the caller views on the same day, among those
+ * they make sheets for: each company's people are read as the caller acts there, and only who stands
+ * in both is answered, never which other company nor when.
  */
 export async function readSalarySheetElsewhere(
   rawInput: unknown,
@@ -138,8 +138,7 @@ export async function readSalarySheetElsewhere(
     };
     const here = await staffOf(input.entityId);
     const others = principal.entityIds.filter((id) => id !== input.entityId);
-    const there = new Set((await Promise.all(others.map(staffOf))).flat().map((p) => p.userId));
-    const both = here.filter(({ userId }) => there.has(userId));
+    const both = onBothStaffs(here, (await Promise.all(others.map(staffOf))).flat());
     return {
       count: both.length,
       people: both

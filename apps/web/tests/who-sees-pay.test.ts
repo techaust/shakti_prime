@@ -464,4 +464,35 @@ describe('pay and personal details, in what the server answers', () => {
     }
     expect(await names('general_manager', [OWN, OTHER])).toBe('forbidden');
   });
+
+  it('names nobody who left one company the day before they joined the other', async () => {
+    const mover = await createTestUser([{ entityId: OWN, roleKey: 'field_engineer' }]);
+    const here = await person('mover', OWN, mover.id, null, false);
+    const there = await person('mover', OTHER, mover.id, null, false);
+    const joins = (on: string) =>
+      asMigrator((m) => m`update employees set joined_on = ${on} where id = ${there.employeeId}`);
+    await asMigrator(
+      (m) => m`update employees set left_on = ${`${MONTH}-15`}, active = false
+                where id = ${here.employeeId}`,
+    );
+    request.principal = await createTestPrincipal('accounts', [OWN, OTHER], {
+      id: callers.get('accounts') ?? '',
+    });
+    const named = async () => {
+      const answer = await sheets.readSalarySheetElsewhere({ entityId: OWN, month: MONTH });
+      if (!answer.ok) throw new Error(answer.error);
+      expect(JSON.stringify(answer.data)).not.toContain(`${MONTH}-1`);
+      return answer.data.people.some((p) => p.employeeId === here.employeeId);
+    };
+    try {
+      await joins(`${MONTH}-16`);
+      expect(await named()).toBe(false);
+      // One day on both: a day worked there is a day absent here.
+      await joins(`${MONTH}-15`);
+      expect(await named()).toBe(true);
+    } finally {
+      // The day by which this file takes its own rows away.
+      await joins('1986-01-01');
+    }
+  });
 });

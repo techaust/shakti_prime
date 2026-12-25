@@ -2,7 +2,7 @@
 // addresses and the parts of the address they read. Pure functions, so the pages, the download
 // route and their tests share them; a month is `YYYY-MM`, as the contracts take it.
 
-import type { SalarySheetWarningsDto } from '@shakti/contracts';
+import type { SalarySheetStaffPerson, SalarySheetWarningsDto } from '@shakti/contracts';
 import type { Route } from 'next';
 import { withQuery } from './grown-list';
 
@@ -41,6 +41,16 @@ export const thingsToLookAt = (warnings: SalarySheetWarningsDto): number =>
   warnings.noShiftPeople +
   warnings.waitingPeople +
   warnings.leaveAskedPeople;
+
+/**
+ * Who of a company's month is on another company's staff on one day of it at least. Somebody who
+ * moved, off one staff the day before they joined the other, never was: no day counts twice.
+ */
+export const onBothStaffs = (
+  here: readonly SalarySheetStaffPerson[],
+  there: readonly SalarySheetStaffPerson[],
+): SalarySheetStaffPerson[] =>
+  here.filter((p) => there.some((o) => o.userId === p.userId && o.from <= p.to && p.from <= o.to));
 
 /**
  * The workbook's file name from the catalogue's words (the company's name, "salary inputs", the

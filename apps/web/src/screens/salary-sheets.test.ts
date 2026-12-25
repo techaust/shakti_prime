@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  onBothStaffs,
   salarySheetFileHref,
   salarySheetFileName,
   salarySheetMonthHref,
@@ -31,6 +32,40 @@ describe('the parts of the address the pages read', () => {
     for (const value of ['2026-13', '2026-1', '26-10', undefined, ['2026-10']]) {
       expect(salarySheetMonthParam(value)).toBeUndefined();
     }
+  });
+});
+
+describe('who is on two companies’ staff', () => {
+  const on = (userId: string, from: string, to: string) => ({
+    employeeId: `${userId} ${from}`,
+    name: userId,
+    userId,
+    from: `2026-11-${from}`,
+    to: `2026-11-${to}`,
+  });
+
+  it('is somebody with one day at least on both, and nobody who moved', () => {
+    const here = [on('a', '01', '15')];
+    const named = (...there: ReturnType<typeof on>[]) => onBothStaffs(here, there).length;
+    expect(named(on('a', '16', '30'))).toBe(0);
+    expect(named(on('a', '15', '30'))).toBe(1);
+    expect(named(on('a', '01', '30'))).toBe(1);
+    expect(named(on('a', '05', '06'))).toBe(1);
+    expect(named(on('b', '01', '30'))).toBe(0);
+    expect(named()).toBe(0);
+  });
+
+  it('holds the month’s first and last day, whichever staff came first', () => {
+    const [first, rest] = [on('a', '01', '01'), on('a', '02', '30')];
+    expect(onBothStaffs([first], [rest])).toEqual([]);
+    expect(onBothStaffs([rest], [first])).toEqual([]);
+    expect(onBothStaffs([first], [on('a', '01', '30')])).toEqual([first]);
+    expect(onBothStaffs([on('a', '30', '30')], [rest])).toHaveLength(1);
+  });
+
+  it('names somebody once who left and came back there', () => {
+    const here = [on('a', '01', '30')];
+    expect(onBothStaffs(here, [on('a', '01', '05'), on('a', '20', '30')])).toEqual(here);
   });
 });
 

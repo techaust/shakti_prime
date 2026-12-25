@@ -6,6 +6,7 @@ import {
   type SalarySheetDto,
 } from '@shakti/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../../../messages/en.json';
 import { pageMarkup } from '../../../../screens/render-page';
 
 // Salary sheets and one month of them, drawn from stand-in answers: the month due and those before
@@ -369,6 +370,15 @@ describe('a month of a company', () => {
     );
     actions.readSalarySheetElsewhere.mockReturnValue(ok({ count: 1, people: people.slice(0, 1) }));
     expect(await month()).toContain('Arjun Singh is on the staff of another company too');
+  });
+
+  it('refuses a sheet in the words of what is to be settled first', () => {
+    const { errors, salarySheet } = en;
+    const refusal = errors.salary_sheet_payee_not_on_staff;
+    expect(refusal).toContain('no staff record is linked');
+    expect(refusal).toContain(`under ${salarySheet.look.title}`);
+    expect(refusal).not.toMatch(/\bpaid\b|not on the staff list/);
+    expect(salarySheet.look.payee).toContain('No staff record is linked');
   });
 
   it('gives a reader who settles nothing the names without a button', async () => {

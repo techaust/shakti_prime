@@ -33,6 +33,7 @@ import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { approvedAway, othersAway, type AwaySpan } from '../../hr/leave-away';
 import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights';
+import { needSecondApprover } from '../../hr/leave-second-approver';
 import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
 import {
   toEmployeeDto,
@@ -182,32 +183,6 @@ async function requestRows(
       canCancel: request.state === 'approved' && mayCancelApprovedLeave(principal, people),
     };
   });
-}
-
-/**
- * Which of the waiting requests the caller typed for someone else and may not approve: a second
- * person approves them, but where an Executive is the only one there who could. Nothing for a caller
- * who approves no leave, of whom the database's question is refused.
- */
-async function needSecondApprover(
-  { tx, principal }: { tx: RequestTx; principal: Principal },
-  ids: readonly string[],
-): Promise<Set<string>> {
-  if (ids.length === 0 || !hasGrant(principal.permissions, 'hr.leave.approve', 'team')) {
-    return new Set();
-  }
-  const r = schema.leaveRequests;
-  const rows = await tx
-    .select({ id: r.id })
-    .from(r)
-    .where(
-      and(
-        inArray(r.id, [...ids]),
-        eq(r.requestedBy, principal.id),
-        sql`not app.leave_sole_approver(${r.id})`,
-      ),
-    );
-  return new Set(rows.map((row) => row.id));
 }
 
 /**

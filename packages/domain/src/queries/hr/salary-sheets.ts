@@ -37,6 +37,7 @@ import {
 import { attendanceShifts } from '../../hr/attendance-load';
 import { holidaysBetween } from '../../hr/calendar';
 import { datesBetween } from '../../hr/leave-days';
+import { needSecondApprover } from '../../hr/leave-second-approver';
 import {
   NOT_EMPLOYED_FIGURES,
   salarySheetChanges,
@@ -174,7 +175,7 @@ export async function salarySheetMonth(
   const regularisations = new Map<string, DayRegularisation[]>();
   const paidLeave = new Map<string, Map<string, boolean>>();
   const corrections = new Map<string, string[]>();
-  const leaveAsked = new Set<string>();
+  const leaveAsked = new Map<string, string[]>();
   for (const f of facts) {
     if (f.kind === 'check_in' && f.at !== null) {
       const list = checkIns.get(f.employee_id) ?? [];
@@ -202,7 +203,7 @@ export async function salarySheetMonth(
     } else if (f.kind === 'waiting') {
       corrections.set(f.employee_id, [...(corrections.get(f.employee_id) ?? []), f.id]);
     } else if (f.kind === 'leave_asked') {
-      leaveAsked.add(f.employee_id);
+      leaveAsked.set(f.employee_id, [...(leaveAsked.get(f.employee_id) ?? []), f.id]);
     } else if (f.kind === 'leave' && f.from_date !== null && f.to_date !== null) {
       const days = paidLeave.get(f.employee_id) ?? new Map<string, boolean>();
       // A day two approved requests cover is paid when either of them is of a paid type.
@@ -298,10 +299,12 @@ export async function salarySheetMonth(
     };
   });
 
-  // What the viewer may not decide: their own, and a correction they asked for themselves. Only
-  // somebody who reads the request finds one; to anyone else none is theirs to decide.
+  // What the viewer may not decide: their own, and a correction or leave they asked for in the
+  // person's name (the rule Leave to decide has). Only somebody who reads the request finds one; to
+  // anyone else none is theirs to decide.
   const theirs = new Set(people.flatMap((p) => (p.user_id === principal.id ? [p.id] : [])));
   const askedFor = await correctionsAskedBy(tx, principal.id, [...corrections.values()].flat());
+  const secondPerson = await needSecondApprover({ tx, principal }, [...leaveAsked.values()].flat());
 
   // Each warning's people, in the lines' order (by name).
   const undecided = lines.filter((l) => undecidedOf.has(l.employeeId));
@@ -333,7 +336,12 @@ export async function salarySheetMonth(
           theirs.has(p.employeeId) ||
           (corrections.get(p.employeeId) ?? []).every((id) => askedFor.has(id)),
       })),
-      leaveAsked: named(asking).map((p) => ({ ...p, forOthers: theirs.has(p.employeeId) })),
+      leaveAsked: named(asking).map((p) => ({
+        ...p,
+        forOthers:
+          theirs.has(p.employeeId) ||
+          (leaveAsked.get(p.employeeId) ?? []).every((id) => secondPerson.has(id)),
+      })),
       payeesNotOnStaff: payeesNotOnStaff
         .map((payee) => ({ ...payee, employeeId: recordOf(people, payee.name) }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId)),
@@ -366,7 +374,7 @@ function recordOf(people: readonly MonthPersonRow[], name: string): string | nul
 }
 
 /**
- * The people a company employs in a month who have a sign-in. The action puts two companies' beside
+ * The people a company employs in a month who have a sign-in, with their days there. The action puts two companies' beside
  * each other, each read as the viewer in that company, so nobody learns of a staff they may not read.
  */
 export async function readSalarySheetStaff(
@@ -375,10 +383,22 @@ export async function readSalarySheetStaff(
 ): Promise<SalarySheetStaffDto> {
   const input = parseQueryInput(ReadSalarySheetStaffInput, rawInput, 'hr.salary_sheet.staff');
   salarySheetGuard(ctx, input.entityId);
+  const { from, to } = monthSpan(input.month);
   const people = await monthPeople(ctx.tx, input.entityId, monthEndOf(input.month));
   return SalarySheetStaffDto.parse({
-    people: people.flatMap(({ id, name, user_id: userId, employed }) =>
-      employed && userId !== null ? [{ employeeId: id, name, userId }] : [],
+    people: people.flatMap(
+      ({ id, name, user_id: userId, employed, joined_on: joined, left_on: left }) =>
+        employed && userId !== null
+          ? [
+              {
+                employeeId: id,
+                name,
+                userId,
+                from: joined > from ? joined : from,
+                to: left !== null && left < to ? left : to,
+              },
+            ]
+          : [],
     ),
   });
 }
