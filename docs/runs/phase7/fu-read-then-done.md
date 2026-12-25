@@ -767,12 +767,10 @@ Judged at 7e4c2fdaa, 25-12-2026. *Confirmed* means run here on 54333, with the a
 
 #### Verdict
 
-**It may merge.** No critical and no high finding. Every command that takes `seen` refuses a page that has gone stale, also while the colleague's change stands open, and writes nothing but its one `failed` row in the trail. One medium finding (M1, the late WhatsApp message) is better mended before the Leads page sends `seen`; until then no screen meets it.
+**It may merge,** once `main` is taken in (one conflict, in a test file; "At the join"). No critical and no high finding. Every command that takes `seen` refuses a page that has gone stale, also while the colleague's change stands open, and writes nothing but its one `failed` row in the trail. One medium finding (M1, the late WhatsApp message) is better mended before the Leads page sends `seen`; until then no screen meets it.
 
 #### What was not checked
 
-- **Faults:** 17 of 32 were run. The other 15 wait for the heavy-command lock, which a restart of the VM at 03:25 UTC left held until 04:54 UTC. They are listed under "The tests' strength".
-- **The helper's unit tests** (`as-read`, `as-read-waits`, `unmasked-fields`) wait for the same lock.
 - The whole security suite, the web suites, journeys, pictures, lint, typecheck and build: not run here. The builder's own runs are above, and the whole suites run on GitHub, whose state I did not look at.
 - No other branch was merged and run with this one; "At the join" was judged by reading and by trial merges.
 
@@ -790,15 +788,15 @@ Each row was met by two people on two connections, with the colleague's change f
 | `projects.crew.save` | yes, the crew | who changed it last | sound; a new crew with `seen` is refused `conflict`; test gap L6 |
 | `crm.account.update` | yes, the customer | who changed it last | sound. A customer made a dealer meanwhile is not turned back by someone without the right: the database refuses it (tried) |
 | `crm.contact.update` | yes, the contact | who changed it last | sound; test gap L6 |
-| `crm.site.upsert` | yes, the site | who changed it last | sound; a new site with `seen` is refused `conflict` |
+| `crm.site.upsert` | yes, the site | who changed it last | sound; a new site with `seen` is refused `conflict`; test gap L6 |
 | `crm.opportunity.assign` | yes, the lead | who gave it, from the timeline, also when a third person changed something else since | sound; test gap L6 |
 | `crm.opportunity.stage.move` | yes, the lead | who moved it, in the same way | sound |
 | `crm.commission_rule.set` | yes, by a turn a partner | who changed it last | sound |
 | `calls.call.dial` | no; it does what was read | who saved the contact last | the number is right, the name can be untrue (L1) |
 | `documents.request.create` | no; it does what was read | nobody | sound |
-| `messaging.message.send` | yes, the chat | the colleague who answered; nobody for the customer or a template | M1 |
+| `messaging.message.send` | yes, the chat | the colleague who answered; nobody for the customer or a template | M1; test gap L6 |
 | `projects.subsidy.gate.approve` | yes, the gate | who sent it for approval | sound |
-| `hr.incentive.confirm_month` | yes; met while open it answers `concurrent_change`, then what changed | nobody | sound |
+| `hr.incentive.confirm_month` | yes; met while open it answers `concurrent_change`, then what changed | nobody | sound; test gap L6 |
 | `hr.salary_sheet.issue` | no; it does what was read | nobody | sound; test gap L6 |
 | `knowledge.playbook.edit`, `.approve`, `.retire`; `knowledge.transcript.correct`; `tally.connector.rotate` | yes, the rule, the file, the connector's turn | the rule's last writer, without a time; the transcript's time only; nobody for a connector | sound; test gap L6 for the connector |
 | `privacy.contact.set` | yes, by a turn a company | who changed it last | sound, by its own case and by reading; it was not in the run that counted rows |
@@ -834,24 +832,26 @@ No critical, no high.
 
 **L6, low, confirmed. Faults that no test sees.** The code is right in each; a later change could break it in silence. One assertion each:
 - `crm.opportunity.assign`: the check that the newest timeline row still tells of today's owner (`stands`, `packages/domain/src/commands/crm/opportunity-shared.ts`). Without it an older giver would be named.
-- `crm.contact.update`: `auditInput` taken off, so that the trail would keep the facts of `seen`.
-- `projects.crew.save`: `archived` not compared.
 - `hr.salary_sheet.issue`: the page's mark made of its 50 lines instead of the whole month. Every company with more than 50 people could then never issue a sheet.
-- `tally.connector.retire_key`: its turn taken out. The command itself is still held by the definer's row lock, but a new key made at that moment could be compared with keys that are gone.
+- `projects.crew.save`: `archived` not compared.
+- `messaging.message.send` with a template: another label of the template passes (its values are held by a case), and the refusal may name the last person in the chat for a change of the template.
+- What the trail must not keep (`auditInput` taken off): the facts of `seen` for `crm.contact.update`, `crm.site.upsert` and `hr.salary_sheet.issue`, and the amount for `hr.incentive.confirm_month`. The case of `knowledge.playbook.approve` holds the same thing and is the pattern.
+- `tally.connector.retire_key` and `.revoke`: their turn taken out. A new key made at that moment could be compared with keys that are gone.
 
 **For the lead, confirmed, as on `main` and not this branch's.** Triage's proposal to give a lead to somebody, approved in the Agent Inbox after a manager gave the lead to another person, takes it from the manager's choice without a word. Half a's list says of `agents.inbox.approve` that the state machine refuses a record that has moved on; for this action it does not. A follow-up: hold the approval to the owner the lead had when it was proposed.
 
 #### The tests' strength
 
 One fault at a time in a suite, put in, run and taken back.
-- **Seen to fail (11):** the kind of timeline row not asked; the customer read without a lock; the oldest message taken for the newest; the dial held only in the command; a commission rule that starts later closed too; the gate naming nobody; the order of the papers counted; the incentives' accruals counted for people; a playbook rule naming its maker; the transcript naming who saved the file; the first privacy contact without its turn.
-- **Not seen (6):** the five of L6, and the notices' `user_id` condition, which row-level security makes good by itself, so it needs no test.
-- **Not run yet (15):** `seen.email` masked in the trail; the site's trail; a new site said to be read; the chat not locked; another label of a template; a template naming the last writer; the dial held only before the command; the turn of a partner's commission rules; a revoke without its turn; the order of a crew's people; a visit booked or proposed not compared; the amount in the incentives' trail; the sheet's trail; the time in a playbook refusal; the words in the trail of a playbook approval.
+- **Seen to fail (20):** the kind of timeline row not asked; the customer read without a lock; `seen.email` masked; a new site said to be read; the oldest message taken for the newest; the chat not locked; the dial held only in the command, and only before it; a commission rule that starts later closed too, and no turn for a partner's rules; the order of a crew's people counted; a visit booked or proposed not compared; the gate naming nobody; the order of the papers counted; the incentives' accruals counted for people; a playbook rule naming its maker, telling a time, and its words kept in the trail; the transcript naming who saved the file; the first privacy contact without its turn.
+- **Not seen (12):** the eleven of L6, and the notices' `user_id` condition, which row-level security makes good by itself, so it needs no test.
+- The helper's unit tests (`as-read`, `as-read-waits`, `unmasked-fields`): 180 passed. No fault is left: the code is that of 7e4c2fdaa.
 
 #### At the join
 
 Read against each head and tried with `git merge-tree`; every statement of the report holds.
 - Conflicts are where it lists them for half a, Visits, Projects, Settings (work), People and Settings (systems); Customers, Leads, Assistants, the shell's panels and `main` (7044118d4) have none.
+- `main` has since taken `fix/fu-erase-own` (#494, dc077ccf3), so this branch now conflicts with `main` in one file, `packages/domain/tests/commands/privacy.test.ts`, as the report foretold: keep both. `unmasked-fields.test.ts`, `notifications.ts` and `privacy/index.ts` of the contracts, `AGENTS.md` and `docs/06-api.md` merge by themselves. I tried that merge for conflicts only: the privacy suites, `unmasked-fields.test.ts` and typecheck are to run on the two together.
 - Its three changes to half a's list are right: `shapeOf` reads one shape only, `projects.crew.save` is missing from the presses without a page, and the other seven are there.
 - The gap in `parseInput()` is mended on half a alone, as the report says, so half a goes first or with this one.
 - Only Visits sends these facts so far. For every other command the guard starts when its area's page sends `seen`.
