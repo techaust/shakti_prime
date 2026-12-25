@@ -856,3 +856,7 @@ L10, low: the last two need a test each (a stand-in site that answers 307 to a p
 - Kills of the process at each step: the builder's seven points were run as part of its tests, not repeated by other means; my own cuts were of the connection.
 - The builder's *look* (`look.ts`) and the files' store were read only where a finding led there; they need a review of their own with the part that empties.
 - Anything hosted: no request was made. What Supabase allows its `postgres` login stays with the six readings of the report.
+
+### Part one, one hosted name, seat 1, lane 1117, 25-12-2026
+
+Reviewer: Opus 5.6 at high. Work in progress; the findings and the verdict replace this paragraph. Read at `2caa9e3b2`. So far, each by running it: a localhost address is never asked for its mark, so the demo data and the load seed went into a database that carries the mark of go-live; the shut site answered 213 addresses by every method with nothing written; every other hosted name refused to start.
