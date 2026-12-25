@@ -11,7 +11,8 @@ import type * as Drafts from './drafts';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { ENTITY, fakeOffice, officeId, PERSON } from '../test/fake-office';
-import { memoryDatabase } from '../test/memory-database';
+import type * as Store from '../test/sqlite-database';
+import { storeFolder } from '../test/sqlite-database';
 import type { Position } from './capture';
 import type { SignatureDraft } from './draft-kinds';
 
@@ -31,6 +32,7 @@ const STROKES: Stroke[] = [
 ];
 /** Two runs of the app for each step, every module of it read afresh. */
 const TEST_MS = 60_000;
+const folder = storeFolder();
 let n = 0;
 
 const files: PhotoFiles = {
@@ -39,54 +41,6 @@ const files: PhotoFiles = {
   drop: () => undefined,
   list: () => [],
 };
-
-type Answer = (result: { value?: undefined }) => void;
-
-/**
- * Closes the app: at its nth write from `closeAt(n)`, or with `close()` at the next one. That write
- * and every later one of the run never end, until the next run is opened with `open()`. A write is
- * one transaction of the store, as on the phone: each batch and each local value, those inside one
- * `database.write()` too, which is only a queue. (On SQLite itself: `jobs/signature-kept.test.ts`.)
- */
-function closable(database: Database) {
-  let left = Infinity;
-  const store = database.adapter.underlyingAdapter;
-  const real = {
-    batch: store.batch.bind(store),
-    setLocal: store.setLocal.bind(store),
-    removeLocal: store.removeLocal.bind(store),
-  };
-  const gate = (write: () => void) => {
-    left -= 1;
-    if (left > 0) write();
-  };
-  store.batch = (operations, answer: Answer) => {
-    gate(() => {
-      real.batch(operations, answer);
-    });
-  };
-  store.setLocal = (key, value, answer: Answer) => {
-    gate(() => {
-      real.setLocal(key, value, answer);
-    });
-  };
-  store.removeLocal = (key, answer: Answer) => {
-    gate(() => {
-      real.removeLocal(key, answer);
-    });
-  };
-  return {
-    closeAt(last: number) {
-      left = last;
-    },
-    close() {
-      left = 0;
-    },
-    open() {
-      left = Infinity;
-    },
-  };
-}
 
 /** The modules as a new run of the app has them: nothing of the last run is in memory. */
 function nextRun() {
@@ -100,17 +54,41 @@ function nextRun() {
     engine: jest.requireActual('../sync/engine') as typeof Engine,
     actions: jest.requireActual('../jobs/job-actions') as typeof Actions,
     uploads: jest.requireActual('../test/with-uploads') as typeof Uploads,
+    store: jest.requireActual('../test/sqlite-database') as typeof Store,
   };
 }
 type Run = ReturnType<typeof nextRun>;
 
+/**
+ * A phone and its office. A run of the app is closed at its nth write from `closeAt(n)`, or with
+ * `close()`: nothing it still had to do is done. A write is one transaction of the store, as on the
+ * phone: each batch and each local value, those inside one `database.write()` too, which is only a
+ * queue.
+ */
 function phone() {
   n += 1;
+  const path = `${folder}/closed-${String(n)}.db`;
   const office = fakeOffice();
-  const database = memoryDatabase(`closed-${String(n)}`);
-  const engineOf = (run: Run) =>
-    run.engine.createSyncEngine(database, office.transport(), { owner: PERSON, now: office.now });
-  return { office, database, engineOf, app: closable(database) };
+  const open = async (run: Run) => {
+    let left = Infinity;
+    const { database, close } = await run.store.sqliteDatabase(path, () => {
+      left -= 1;
+      return left <= 0 ? 'closedBefore' : undefined;
+    });
+    const engine = run.engine.createSyncEngine(database, office.transport(), {
+      owner: PERSON,
+      now: office.now,
+    });
+    return {
+      database,
+      engine,
+      close,
+      closeAt: (last: number) => {
+        left = last;
+      },
+    };
+  };
+  return { office, open };
 }
 const outbox = (database: Database) =>
   database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
@@ -127,12 +105,13 @@ describe('the app closed at each step of a check-in', () => {
     async (found) => {
       const seen: string[] = [];
       for (const last of everyWrite) {
-        const { office, database, engineOf, app } = phone();
+        const { office, open } = phone();
         const run = nextRun();
+        const app = await open(run);
         app.closeAt(last);
         let kept = false;
         void run.checkIn
-          .recordCheckIn(engineOf(run), {
+          .recordCheckIn(app.engine, {
             type: 'office_in',
             entityId: ENTITY,
             photo: {
@@ -152,10 +131,11 @@ describe('the app closed at each step of a check-in', () => {
             kept = true;
           });
         await pass();
-        app.open();
+        app.close();
 
         const next = nextRun();
-        const engine = next.uploads.withUploads(engineOf(next), office.transport().photos, {
+        const { database, engine: opened } = await open(next);
+        const engine = next.uploads.withUploads(opened, office.transport().photos, {
           now: office.now,
         });
         await next.checkIn.sendLeftCheckIns(engine);
@@ -185,12 +165,13 @@ describe('the app closed at each step of a signature', () => {
     async (found) => {
       const seen: string[] = [];
       for (const last of everyWrite) {
-        const { office, database, engineOf, app } = phone();
+        const { office, open } = phone();
         const [projectId, stepId] = [officeId(), officeId()];
         const form = { kind: 'signature', projectId };
         // Drawn and named, as the screen keeps it; then Save, which gives it its id first.
         const run = nextRun();
-        const engine = engineOf(run);
+        const app = await open(run);
+        const { engine } = app;
         const signatureId = engine.newRecordId();
         run.drafts.changeDraft<SignatureDraft>(engine, form, () => ({
           strokes: STROKES,
@@ -225,10 +206,11 @@ describe('the app closed at each step of a signature', () => {
           run.drafts.changeDraft(engine, form, () => undefined);
         });
         await pass();
-        app.open();
+        app.close();
 
         const next = nextRun();
-        const again = next.uploads.withUploads(engineOf(next), office.transport().photos, {
+        const { database, engine: opened } = await open(next);
+        const again = next.uploads.withUploads(opened, office.transport().photos, {
           now: office.now,
         });
         const left = (await next.drafts.keptDrafts(again)).find((d) => d.kind === 'signature');
@@ -280,16 +262,17 @@ const STEPS = 9;
 /** A day of check-ins and signatures, the app closed at any write of any of it, answers lost. */
 async function playDay(seed: number): Promise<string[]> {
   const roll = dice(seed);
-  const { office, database, engineOf, app: closer } = phone();
+  const { office, open: openApp } = phone();
   const steps: string[] = [];
-  const open = () => {
+  const open = async () => {
     const run = nextRun();
-    const engine = run.uploads.withUploads(engineOf(run), office.transport().photos, {
+    const opened = await openApp(run);
+    const engine = run.uploads.withUploads(opened.engine, office.transport().photos, {
       now: office.now,
     });
-    return { run, engine };
+    return { ...opened, run, engine };
   };
-  let app = open();
+  let app = await open();
   /** What the person did, by the moment of the press, and whether the app said that it is kept. */
   const pressed: { at: string; what: 'check-in' | 'signature'; id?: string; kept: boolean }[] = [];
   const place = () =>
@@ -370,7 +353,7 @@ async function playDay(seed: number): Promise<string[]> {
     office.advance(60_000);
     // The app is closed at one of the next writes, or stays open.
     const closes = roll(2) === 0;
-    if (closes) closer.closeAt(1 + roll(8));
+    if (closes) app.closeAt(1 + roll(8));
     const name = names[roll(names.length)] ?? 'sync';
     steps.push(closes ? `${name}, closed` : name);
     acts[name]();
@@ -378,10 +361,9 @@ async function playDay(seed: number): Promise<string[]> {
     await pass();
     if (!closes) continue;
     // Closed at the latest now, whatever is still on its way.
-    closer.close();
+    app.close();
     await pass();
-    closer.open();
-    app = open();
+    app = await open();
     await goOn();
     await pass();
   }
@@ -413,7 +395,7 @@ async function playDay(seed: number): Promise<string[]> {
     'a check-in at another time than its press',
   );
   is((await app.engine.toCheck()).length === 0, 'something refused');
-  is((await outbox(database)).length === 0, 'something never sent');
+  is((await outbox(app.database)).length === 0, 'something never sent');
   return wrong;
 }
 

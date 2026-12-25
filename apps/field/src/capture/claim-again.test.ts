@@ -336,8 +336,8 @@ describe('a refused claim opened again', () => {
     const work = await p.typed(diesel, toll);
     const id = work.claim?.id ?? '';
     await handOverClaim(p.engine, id, { left: false });
-    // Taken out on the page as the refusal of it comes, and the page still has the claim as typed.
-    changeClaim(p.engine, work, (now) => ({
+    // A spend is taken out on the page as the refusal comes.
+    changeClaim(p.engine, (await p.workOf(id)) ?? work, (now) => ({
       ...now,
       claim: now.claim === null ? null : { ...now.claim, lines: [diesel] },
     }));
@@ -692,7 +692,8 @@ describe('the receipts of a claim nobody goes on with', () => {
       expect(p.office.uploads.size).toBe(when === 'before' ? 0 : 1);
       expect(p.engine.uploader.getStatus().waiting).toBe(0);
       // One already on its way lands, and nothing at the office names it: the files sweep takes it.
-      expect((await gone(p)).map((x) => x.id)).toEqual(when === 'during' ? [] : [receipt]);
+      // Here it is a photo taken off, whose row goes too.
+      expect((await gone(p)).map((x) => x.id)).toEqual([receipt]);
     },
   );
 

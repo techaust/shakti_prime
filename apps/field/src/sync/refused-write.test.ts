@@ -26,14 +26,13 @@ async function phone() {
   );
   const { database } = store;
   const transport = office.transport();
-  const engine = withUploads(
-    createSyncEngine(database, transport, { owner: PERSON, now: office.now }),
-    transport.photos,
-    { now: office.now },
-  );
+  const alone = createSyncEngine(database, transport, { owner: PERSON, now: office.now });
+  const engine = withUploads(alone, transport.photos, { now: office.now });
   return {
     office,
     engine,
+    /** The same without the uploader, which reads the rows again too. */
+    alone,
     database,
     steps: store.steps,
     /** The phone is full for the next `times` transactions that `match`. */
@@ -227,7 +226,8 @@ describe('a phone that is full at one write', () => {
     };
     // The hold's write is refused and its rows are not read; then the next sync cannot read either.
     await p.engine.syncOnce().catch(() => undefined);
-    await p.engine.syncOnce().catch(() => undefined);
+    expect(broken).toBe(1);
+    await expect(p.alone.syncOnce()).rejects.toThrow('cannot be read');
     expect(broken).toBe(0);
     expect(spendsAt(p, id)).toEqual(['Diesel', 'Toll']);
     await p.engine.syncOnce();

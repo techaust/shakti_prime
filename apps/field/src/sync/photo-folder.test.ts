@@ -134,9 +134,15 @@ describe('the folder of the photos', () => {
   it('is looked through once a day while the app stays open, and never over a photo being kept', async () => {
     const p = phone();
     const run = await p.open();
-    await run.engine.syncOnce();
+    // One engine, with no uploader beside it: the photos stay to be sent.
+    const engine = createSyncEngine(run.database, p.office.transport(), {
+      owner: PERSON,
+      now: p.office.now,
+      files: run.files,
+    });
+    await engine.syncOnce();
     p.inFolder.add('file:///documents/photos/x-old.jpg');
-    await run.engine.syncOnce();
+    await engine.syncOnce();
     expect(p.names()).toEqual(['old.jpg']);
 
     // A photo is being kept: its file is there, its row not yet.
@@ -149,20 +155,14 @@ describe('the folder of the photos', () => {
       });
       return to;
     };
-    const adding = run.engine.addPhoto(taken(p, 'new.jpg'));
+    const adding = engine.addPhoto(taken(p, 'new.jpg'));
     await new Promise((resolve) => setTimeout(resolve, 5));
     p.office.advance(DAY);
-    await run.engine.syncOnce();
+    await engine.syncOnce();
     expect(p.names()).toEqual(['new.jpg', 'old.jpg']);
     kept();
-    p.office.setOnline(false);
     await adding;
-    p.office.setOnline(true);
-    await createSyncEngine(run.database, p.office.transport(), {
-      owner: PERSON,
-      now: p.office.now,
-      files: run.files,
-    }).syncOnce();
+    await engine.syncOnce();
     expect(p.names()).toEqual(['new.jpg']);
   });
 
