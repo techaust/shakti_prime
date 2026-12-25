@@ -387,10 +387,9 @@ test.describe('as two Executives on one price list', () => {
       await (await hydrated(on.getByRole('button', { name: 'Set a price' }))).click();
       const form = on.getByRole('dialog', { name: `Set a price for ${panel}` });
       const lists = form.getByLabel('On which price list');
-      const [option = ''] = await lists
-        .getByRole('option', { name: `${list}, Draft from ${starts}` })
-        .allTextContents();
-      await lists.selectOption({ label: option });
+      // By its id: an attempt before this one may have left a draft of the same day.
+      await lists.selectOption(address.split('/').at(-1) ?? '');
+      await expect(lists.locator('option:checked')).toContainText(`${list}, Draft from ${starts}`);
       await expect(form.getByText('It is ₹12,900.00 on this list now.')).toBeVisible();
       return form;
     };
