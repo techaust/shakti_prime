@@ -1236,3 +1236,11 @@ So three mends have no test, all low: a case each for a sizing and an order made
 
 #### Verdict
 **Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the three missing tests can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
+
+### The data mends checked (seat 7, lane 1197), under way
+
+25-12-2026, Opus 5.6 at high, on `6073b3ead`. Written as it is found; ranked at the end.
+- An answer to "Who asked?" on a lead nobody was known for, put right afterwards, leaves the words in the copy of the one named by mistake (run).
+- With the lead kept at its person's erasure, that person's consumer number is in the copy of the customer's other person (run).
+- A site that is asked about on a customer erased before cannot be erased: the whole erasure is refused (run).
+- A person of the kept customer named on a lead that came by a join: the join can no longer be undone (run).
