@@ -46,18 +46,30 @@ export default async function PlaybookPage({
   const { principal, access, activeEntityId, can } = screen;
   const t = await getTranslations('playbook');
   const look = playbookLook(await searchParams, principal.entityIds);
-  const about = look.rule === undefined ? undefined : { directiveId: look.rule };
-  const [page, counts, review, people] = await Promise.all([
-    listPlaybook(rulesOf(look)),
+  const listed = listPlaybook(rulesOf(look));
+  // With none named, the first of the list stands beside it where there is room.
+  const about =
+    look.rule === undefined
+      ? listed.then((list) => (list.ok ? list.data.directives[0]?.id : undefined))
+      : Promise.resolve(look.rule);
+  const opened = about.then((directiveId) =>
+    directiveId === undefined
+      ? undefined
+      : Promise.all([loadPlaybookReview({ directiveId }), loadPlaybookPeople({ directiveId })]),
+  );
+  const [page, counts, open] = await Promise.all([
+    listed,
     countPlaybook({ type: look.type, company: look.company }),
-    about === undefined ? undefined : loadPlaybookReview(about),
-    about === undefined ? undefined : loadPlaybookPeople(about),
+    opened,
   ]);
+  const [review, people] = open ?? [];
   const rule = review?.ok === true ? review.data : undefined;
   const gone =
-    review?.ok === false && ['playbook_directive_missing', 'forbidden'].includes(review.error);
+    look.rule !== undefined &&
+    review?.ok === false &&
+    ['playbook_directive_missing', 'forbidden'].includes(review.error);
   // A link to a rule alone, from a file or an answer of Ask: its own list stands beside it.
-  if (look.state === undefined && rule !== undefined) {
+  if (look.state === undefined && look.rule !== undefined && rule !== undefined) {
     redirect(playbookHref({ ...look, state: rule.directive.state }));
   }
   const state = look.state ?? 'draft';
@@ -125,7 +137,11 @@ export default async function PlaybookPage({
           review={rule}
           people={people?.ok === true ? people.data : undefined}
           gone={gone}
-          ruleFailure={review === undefined || gone ? undefined : firstFailure(review)}
+          ruleFailure={
+            look.rule === undefined || review === undefined || gone
+              ? undefined
+              : firstFailure(review)
+          }
           writer={writer}
           canApprove={can('knowledge.playbook.approve', 'all')}
           empty={
