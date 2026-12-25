@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | the join by seat 14 (lane 1166), Opus 5.6 at high, 25-12-2026; the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
-| State | ready: reviewed by seat 3 (lane 906), 25-12-2026, and its eleven findings mended (lane 1122); every check passed but one line of a test's list, mended and run alone |
-| Next step | the lead's join with `main`, with the three notice lists written again, then the prep; no further review (the lead's ruling) |
+| State | joined with `join/two` twice; every check without a database passes; the suites and the journeys wait for a new one |
+| Next step | the suites and the journeys on a new database, then the lead takes it |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -411,7 +411,7 @@ The lead reads the difference of lane 1122 at the join. For seat 14, who mended 
 | Finding 1: whom to open, by name, or that it was somebody of another company | the question's refusal; the name comes as `heldBy`, which `result.ts` has for this already |
 | Finding 2: emptied under a colleague's sign-in, with what the phone last said | a line of the row, with no buttons |
 | Finding 3: the office took it back | the register's entry, unchanged |
-| Finding 4: the register's link at once for whoever may write it; the Executives are told, for others | a line of the row, from the order's own answer, also when the page read after it is lost |
+| Finding 4: the register's link at once for whoever may write it; the Executives are told, for others | a line of the row, from the order's own answer, before the page is read again. A read that is lost makes the browser load the page anew, and the line then comes from the office |
 | Finding 5: after a refusal the page says what is so | `router.refresh()` after every refusal |
 | Finding 9: buttons wrap at twice the text | the same classes |
 
@@ -440,6 +440,27 @@ A model of a join, thank you, seat 14: the table of the old sheet, and what will
 3. The kinds of notice: the union, in the schema and in **both** checks of your migration's text (the renumbering keeps your old text: compare the lists with the schema after it). `as-read-list.test.ts`: both lines.
 4. The migrations move behind 0510. The 32 failures you name are the assistants'; seat 10 has them mended soon.
 5. The field app's tests and its random days again, the suites of the phones, the journeys on your fresh database (`fresh-db.sh`, your own slot). `report: fu-phone-empty joined`, and I take it at once: say so also if `join/two` moved again meanwhile, without waiting for it.
+
+### 25-12-2026, seat 14 (lane 1166): `join/two` taken in once more
+
+- **Taken in:** `origin/join/two` at `d49054674` by one merge commit, `42bd920fb` (it holds the field server, Stock and the assistants' mended suites). `join/two` has moved to `d883ece27` since (fu-commas) and is not waited for.
+- **The claim's way is the field server's:** `crossed()`, `crossedSending()`, `waitingBehind()`, `nextSeq()`, `claimSeen()`; this slice's own way of sending the office's version on is gone, and its tests pass on the other. `refused` stays a standing of its own. `day-hands.test.tsx` has both sides' cases whole, 21.
+- **Every write of it goes through `write()`.** `claim-emptying.test.ts` (new, 12 cases) plays six moments of a claim and empties the phone before each write the app then makes, whichever it is: nothing reaches the store afterwards, and until then every command counts, the new sending behind a choice among them. Each of the four places was seen to fail when it goes round `write()`: the claim a pull finds changed; the office's answer to a change or a sending; a new command with its place in the order; the choice with the sending behind it. One more case holds that the engine has no `database.write(` of its own, so a later join cannot bring one back unseen.
+- **The random orders of a claim** (`claim-random.test.ts`) have a new step: the website changes the claim between a pull and its push. They hold that no spend is lost or sent unseen. They do not hold that a sending goes on after a choice; the field server's cases do, seen to fail with each of the two lines taken out.
+- **The kinds of notice:** the union in the schema and in both checks of `0515_fu_phone_register`; compared with the schema and the contract's list, no difference, and against 0504 the only one is `phone_being_emptied`. `as-read-list.test.ts` has both lines.
+- **Migrations:** the seven are 0511 to 0517, `db:generate` finds nothing, and no function is defined on both sides.
+- **The look at the new pages,** before this step, in light, dark and at 400 px, each also with twice the text (60 pictures): Admin › People › a person as an Executive; `/hr/phones` and `/hr/phones/<id>` as an Executive, a General Manager and a Project Manager; the question on each. Two faults, mended: on a computer the row's buttons were squeezed to one word a line; a date in a sentence broke at its hyphens (`keepDates()`, also in the question). Two that are not this slice's, open: at 400 px with twice the text, the search box of every list with `ListFilters` runs past the page (`w-52`), and the shell's bell with its count makes the page 4 px too wide.
+
+**Runs of the journeys before this step** (`b10378768`, a new database, three projects, pictures not compared)
+- settings-people, person-leaves, hr, admin, privacy, notifications, shell and sign-ins: 343 passed, 33 skipped, none failed. So none of GitHub's failures in these files, by name, showed here.
+- field-phones: 43 passed, **9 failed,** three cases in each project, all three the spec's own steps from before the pages: one asked for the old sheet's dialog; one read "Signed out from the website" where several phones say so now; one lost the page's read, which makes the browser load the page anew, where it now makes the read late.
+- field-phones again on `a5db22b1e`: 51 passed, **1 failed** (dark, twice): it measured the row at twice the text in the moment the table becomes a list. It waits for the row now; not run since.
+
+**Checks after this step**
+- On `2569ae7c9`: typecheck 12 of 12, `format:check` and copy-lint pass; the whole lint found one empty function in `field-phones.spec.ts`, mended, and the folder passes.
+- On `3e2b946ac`: the build; `js-budget`, 201 pages within their limits (`/hr/phones` 181.0 of 191, `/hr/phones/[id]` 188.8 of 199). Unit tests, none from a cache: field 838, contracts 405, ui 309, copy-lint 20, tokens 218, db 259, tally-connector 151 (1 skipped), voice-agent 72, web 5,154 (1 skipped); voice 50 of 51, where a test of Sarvam's time limit failed beside the others and its file passes alone; domain 4,862 of 4,863, where the as-read list lacked `knowledge.playbook.resolve_conflict`, a line I had dropped in the merge. With it back (`c8c806a30`) domain's 4,863 pass.
+- The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass.
+- **Not run yet:** `pnpm test:security` and every journey after this step. Both need a new database.
 
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
