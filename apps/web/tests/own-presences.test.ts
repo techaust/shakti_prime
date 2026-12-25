@@ -33,11 +33,13 @@ describe('ownPresences', () => {
         { entityId: 2, presence: 'away' },
         { entityId: 4, presence: 'present' },
       ],
+      inView: '2,4',
     });
     request.principal = { ...person, entityIds: [4] };
     expect(await ownPresences()).toEqual({
       ok: true,
       data: [{ entityId: 4, presence: 'present' }],
+      inView: '4',
     });
   });
 

@@ -261,7 +261,9 @@ const EVERY = { ...SALES, ...COMPANY, ...COSTS };
 async function ask(who: Who, read: (entityId: number) => Promise<Answer>, entityId: number) {
   request.who = who;
   try {
-    return await read(entityId);
+    const answer = await read(entityId);
+    // Which companies were in view differs between them, and what was read must not.
+    return answer.ok ? { ...answer, inView: undefined } : answer;
   } finally {
     request.who = undefined;
   }

@@ -175,12 +175,13 @@ describe('a form opened for the first company', () => {
               where user_id = ${person.id} and read_at is null order by entity_id`
         ).map((r) => r.id),
       );
+    const shown = { ids: [first, second], more: false };
     browser.cookie = 2;
-    const refused = await markAllNoticesRead(undefined, sent([1]));
+    const refused = await markAllNoticesRead(shown, sent([1]));
     expect(await unread()).toEqual([first, second]);
     expect(refused).toMatchObject({ ok: false, error: 'company_changed' });
     browser.cookie = undefined;
-    expect(await markAllNoticesRead(undefined, sent([1]))).toMatchObject({ ok: true });
+    expect(await markAllNoticesRead(shown, sent([1]))).toMatchObject({ ok: true });
     expect(await unread()).toEqual([second]);
     // By id, a notice of the first company is not in the second one's view: none is marked.
     browser.cookie = 1;
@@ -277,7 +278,11 @@ describe('a write that a screen sends without a form, opened for the first compa
       'taking new leads',
       (entityId, beside) => savePresence({ entityId, presence: 'present' }, beside),
     ],
-    ['a dial', (entityId, beside) => dialCall({ entityId, opportunityId: id }, beside)],
+    [
+      'a dial',
+      (entityId, beside) =>
+        dialCall({ entityId, opportunityId: id, seen: { phoneLast4: '0001' } }, beside),
+    ],
     [
       'listening to a call',
       (entityId, beside) => playRecording({ entityId, providerCallId: id }, beside),

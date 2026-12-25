@@ -260,7 +260,7 @@ describe('a person of two roles, over all their companies', () => {
     expect(names).not.toContain(customers.get(THREE)?.name);
 
     const accountId = customers.get(ONE)?.id ?? '';
-    expect(await reads.listCustomerProducts({ accountId })).toEqual({
+    expect(await reads.listCustomerProducts({ accountId })).toMatchObject({
       ok: true,
       data: { accountId, entityIds: [ONE], products: [], more: false },
     });

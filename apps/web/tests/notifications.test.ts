@@ -634,7 +634,7 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
                  from notifications where id = ${demoted}`,
     );
     const seen = { ids: page.items.map((n) => n.id), more: page.nextCursor !== null };
-    ok(await markAllNoticesRead(seen, newId()));
+    ok(await markAllNoticesRead(seen, { key: newId(), openedFor: [1] }));
     expect(ok(await noticeCount())).toEqual({ unread: 1 });
     ok(await markNoticesRead({ ids: [since] }, newId()));
     expect(ok(await noticeCount())).toEqual({ unread: 0 });

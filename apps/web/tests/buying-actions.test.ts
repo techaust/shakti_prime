@@ -151,7 +151,7 @@ describe('the ready-made file as the screen asks for it', () => {
       else expect(result.error, kind).toBe('forbidden');
     }
     expect(given).toEqual(['leads', 'accounts']);
-    expect(await imports.listImportKinds()).toEqual({ ok: true, data: given });
+    expect(await imports.listImportKinds()).toEqual({ ok: true, data: given, inView: '1' });
   });
 
   it('is refused to whoever imports nothing, and for a kind there is not', async () => {

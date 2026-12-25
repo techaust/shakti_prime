@@ -269,7 +269,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('a change of roles says what it was chosen from, and is refused over a newer one', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     const entityRoles = [{ entityId: 1, roleKey: 'store_manager' }];
     const sent = { key: newId(), openedFor: [...request.principal.entityIds] };

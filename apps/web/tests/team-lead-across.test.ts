@@ -310,7 +310,11 @@ describe('the duplicates of a team lead of two companies with All companies chos
     expect(previews[0]).toEqual(previews[1]);
     expect(previews[0]).toMatchObject({ contacts: 1, sites: 1, leads: 2, tasks: 1 });
     // Another team's customer is counted as nothing, as in the company.
-    const unseen = await views(async () => await previewCustomerMerge(pair('A', 'X')));
+    const unseen = await views(async () => ({
+      ...(await previewCustomerMerge(pair('A', 'X'))),
+      // Which companies were in view differs between them.
+      inView: undefined,
+    }));
     expect(unseen[0]).toEqual(unseen[1]);
     expect(JSON.stringify(unseen)).not.toContain('Zed');
 
