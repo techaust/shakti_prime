@@ -17,6 +17,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { expectAllInSight } from './support/in-sight';
 import { pickMore } from './support/more';
 import { AUTONOMY, KILL_SWITCH } from './support/users';
@@ -32,19 +33,20 @@ const { company } = KILL_SWITCH;
 const STOP = `Stop all at ${company.name}`;
 const STOPPED = `All assistants are stopped at ${company.name}`;
 
-/** The suggestion that waits for a decision at the company the stops are tried at. */
-const waiting = (page: Page) => page.getByRole('listitem').filter({ hasText: KILL_SWITCH.title });
-
-/** Tries to approve it, which is refused while the assistant that made it is stopped. */
-async function approvalRefused(page: Page): Promise<void> {
-  await page.goto('/inbox');
-  await (await hydrated(waiting(page).getByRole('button', { name: 'Approve' }))).click();
+/** Tries to carry out what waits there, which comes back while its assistant is stopped. */
+async function carryOutRefused(page: Page): Promise<void> {
+  await openInbox(page);
+  const item = await openSuggestion(page, KILL_SWITCH.title, /^Call to /);
+  await item.getByRole('button', { name: 'Add task' }).click();
+  await tenSeconds(page);
   await expect(
-    page.getByText('This assistant is stopped, so its suggestions cannot be approved now.', {
-      exact: false,
-    }),
+    page
+      .getByText('This assistant is switched off, so nothing it suggests can be carried out', {
+        exact: false,
+      })
+      .first(),
   ).toBeVisible();
-  await expect(waiting(page)).toHaveCount(1);
+  await expect(inboxRow(page, KILL_SWITCH.title)).toHaveCount(1);
 }
 
 test.describe('stopping the assistants, as an Executive', () => {
@@ -63,7 +65,7 @@ test.describe('stopping the assistants, as an Executive', () => {
     await expect(page.getByText(`Call notes is stopped at ${company.name}`)).toBeVisible();
     try {
       await expectNoAxeViolations(page);
-      await approvalRefused(page);
+      await carryOutRefused(page);
     } finally {
       await openAssistant(page, company.name, 'Call notes');
       await (await hydrated(page.getByRole('button', { name: 'Start it again' }))).click();
@@ -98,7 +100,7 @@ test.describe('stopping the assistants, as an Executive', () => {
     try {
       await expect(stop).toHaveCount(0);
       await expectNoAxeViolations(page);
-      await approvalRefused(page);
+      await carryOutRefused(page);
       // One assistant's page says so too, and leads back to where all are started.
       await page.goto(`/admin/agents/call-notes?company=${String(company.entityId)}`);
       await expect(band).toBeVisible();
@@ -117,9 +119,11 @@ test.describe('stopping the assistants, as an Executive', () => {
 
     // Working again, the same suggestion goes through, as the Executive.
     await page.goto('/inbox');
-    await (await hydrated(waiting(page).getByRole('button', { name: 'Approve' }))).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
-    await expect(waiting(page)).toHaveCount(0);
+    const item = await openSuggestion(page, KILL_SWITCH.title, /^Call to /);
+    await item.getByRole('button', { name: 'Add task' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('The task is added.', { exact: true })).toBeVisible();
+    await expect(inboxRow(page, KILL_SWITCH.title)).toHaveCount(0);
   });
 });
 

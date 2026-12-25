@@ -5,6 +5,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -207,24 +208,44 @@ test.describe('as HR, the incentive statements', () => {
     page,
     browser,
   }) => {
-    const { entityId } = seededUsers().incentives;
+    const { entityId, months } = seededUsers().incentives;
     await page.goto('/reports');
     const library = page.getByRole('list', { name: 'Reports you can open' });
     await expect(library.getByRole('link', { name: new RegExp(VARIANCE) })).toHaveCount(0);
     await library.getByRole('link', { name: new RegExp(STATEMENTS) }).click();
     await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
-    await page.goto(`/hr/incentives?company=${String(entityId)}`);
+    // A month of the seed that waits for HR's confirmation, which no journey gives.
+    const { month } = months[projectName()];
+    await page.goto(`/hr/incentives?company=${String(entityId)}&month=${month}`);
     await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirm the month' })).toBeVisible();
     await expectNoAxeViolations(page);
 
     const download = page.waitForEvent('download');
-    await (await hydrated(page.getByRole('button', { name: 'Download file' }))).click();
+    if (projectName() === 'phone') {
+      // The bar at the foot is Confirm the month's while the month waits, so the file is under More.
+      const more = await hydrated(page.getByRole('button', { name: 'More about incentives' }));
+      await more.click();
+      const line = page.getByRole('menuitem', { name: 'Download file' });
+      // Both are pressed with a finger. The menu grows as it opens, so its line is measured still.
+      for (const part of [more, line]) {
+        await expect
+          .poll(async () => {
+            const box = await part.boundingBox({ timeout: 5_000 });
+            return Math.min(box?.height ?? 0, box?.width ?? 0);
+          })
+          .toBeGreaterThanOrEqual(44);
+      }
+      await line.click();
+    } else {
+      await (await hydrated(page.getByRole('button', { name: 'Download file' }))).click();
+    }
     const file = await download;
     expect(file.suggestedFilename()).toMatch(
       new RegExp(`^${STATEMENTS} [A-Z][a-z]+ \\d{4}\\.csv$`),
     );
     const text = await readFile(await file.path(), 'utf8');
-    expect(text.split('\r\n')[0]).toBe('Name,Paid to,Left on,Earned,Released,Waiting,Taken back');
+    expect(text.split('\r\n')[0]).toBe('Name,Paid to,Last day,Earned,Released,Waiting,Taken back');
     expect(text.split('\r\n').length).toBeGreaterThan(2);
     // A statement carries names and amounts, never a phone number.
     expect(text).not.toMatch(/\+91|\b[6-9]\d{9}\b/);

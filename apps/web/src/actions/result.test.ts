@@ -72,6 +72,7 @@ describe('action results (review 3)', () => {
       personId: '01990000-0000-7000-8000-00000000c501',
       slotId: null,
       projectNo: null,
+      customerName: null,
       unavailabilityId: null,
       unavailabilityKind: 'leave',
       neededMin: null,
@@ -156,6 +157,19 @@ describe('action results (review 3)', () => {
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
   });
 
+  it('name the serial number a refusal is about, which the person scanned, and no other detail', () => {
+    const e = new DomainError('validation_failed', 'stock count refused', {
+      reason: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+      itemId: 'someone’s',
+    });
+    expect(actionFailure('x', e)).toEqual({
+      ok: false,
+      error: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+    });
+  });
+
   it('carry what changed on a money page, only as the contract words it', () => {
     const refused = (changed: unknown) =>
       actionFailure(
@@ -195,18 +209,30 @@ describe('action results (review 3)', () => {
     expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
   });
 
-  it('name the first field of an input problem', () => {
+  it('name the first field of an input problem, and each other field once with its own sentence', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [
         { path: 'contact.phone', message: 'x' },
         { path: 'account.type', message: 'y' },
+        { path: 'gstin', message: 'gstin_invalid' },
+        { path: 'gstin', message: 'gstin_state_mismatch' },
+        { path: 'contact.phone', message: 'z' },
+        { path: '', message: 'the whole input' },
       ],
     });
     expect(actionFailure('x', e)).toEqual({
       ok: false,
       error: 'validation_failed',
       field: 'contact.phone',
+      others: [
+        { field: 'account.type', error: 'validation_failed' },
+        { field: 'gstin', error: 'gstin_invalid' },
+      ],
     });
+    const one = new DomainError('validation_failed', 'bad', {
+      issues: [{ path: 'gstin', message: 'gstin_invalid' }],
+    });
+    expect(actionFailure('x', one)).toEqual({ ok: false, error: 'gstin_invalid', field: 'gstin' });
   });
 
   it('name the field a domain error names itself, whatever its code', () => {

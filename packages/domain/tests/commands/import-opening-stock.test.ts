@@ -372,3 +372,55 @@ describe('the opening stock import', () => {
     expect(seen).toEqual({ rows: 0, jobs: 1, files: 0 });
   });
 });
+
+describe('a comma in the opening stock', () => {
+  it('is taken between thousands and named with its row anywhere else, never read as another number', async () => {
+    await clearOpenings();
+    const before = {
+      a: Number(await onHand(ENTITY, f.binA, f.cable)),
+      b: Number(await onHand(ENTITY, f.binB, f.cable)),
+    };
+    const line = (bin: string, qty: string, cost: string) =>
+      `H${f.tag},${bin},SC-${f.tag},"${qty}","${cost}"`;
+    const job = await previewed(
+      [
+        'Hub,Bin,SKU,Qty,Cost',
+        line('A1', '1,25,000', '1,200.50'),
+        line('B1', '7.5', '80'),
+        line('A1', '7,5', '100'),
+        line('A1', '1,2', '100'),
+        line('A1', '12,34', '100'),
+        line('A1', '1,250,000', '100'),
+        line('A1', '0,75', '1.200,50'),
+        line('A1', '1', '7,5'),
+      ].join('\n'),
+    );
+    expect(job).toMatchObject({ state: 'previewed', validRows: 2, invalidRows: 6 });
+    const page = await asPrincipal({ ...exec, entityIds: [ENTITY] }, (ctx) =>
+      listImportRows(ctx, { entityId: ENTITY, jobId: job.id, state: 'invalid', limit: 50 }),
+    );
+    expect(page.rows.map((r) => [r.rowNo, r.errors.map((e) => `${e.field} ${e.code}`)])).toEqual([
+      [3, ['qty comma_unclear']],
+      [4, ['qty comma_unclear']],
+      [5, ['qty comma_unclear']],
+      [6, ['qty comma_unclear']],
+      [7, ['qty comma_unclear', 'unitCost comma_unclear']],
+      [8, ['unitCost comma_unclear']],
+    ]);
+
+    expect(await committed(job)).toMatchObject({ state: 'committed', committedRows: 2 });
+    expect(Number(await onHand(ENTITY, f.binA, f.cable)) - before.a).toBe(125000);
+    expect(Number(await onHand(ENTITY, f.binB, f.cable)) - before.b).toBe(7.5);
+    const costs = await asMigrator(
+      (m) => m<{ qty: string; cost: string }[]>`
+        select m.qty::text as qty, c.unit_cost::text as cost
+          from stock_movements m join stock_movement_costs c on c.movement_id = m.id
+         where m.entity_id = ${ENTITY} and m.reason = 'opening' and m.ref_id = ${job.id}
+         order by m.qty`,
+    );
+    expect(costs).toEqual([
+      { qty: '7.500', cost: '80.0000' },
+      { qty: '125000.000', cost: '1200.5000' },
+    ]);
+  });
+});

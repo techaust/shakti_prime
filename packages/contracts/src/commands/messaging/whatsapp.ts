@@ -410,17 +410,22 @@ export type WhatsAppMilestoneAsRead = z.infer<typeof WhatsAppMilestoneAsRead>;
 
 /**
  * `messaging.milestone.set`: an Executive maps a milestone of the company to one of its registered
- * templates (`templateId`), or stops it (`isActive` false), in Settings › WhatsApp templates.
+ * templates (`templateId`), or stops it (`isActive` false), in Settings › Message templates. A
+ * milestone can be stopped with no template, as in a new company; one that goes out has one.
  */
 export const SetWhatsAppMilestoneInput = z
   .object({
     entityId: EntityIdSchema,
     milestone: z.enum(WHATSAPP_LIVE_MILESTONES),
-    templateId: IdSchema,
+    templateId: IdSchema.nullable(),
     isActive: z.boolean().default(true),
     seen: WhatsAppMilestoneAsRead.strict().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.templateId !== null || !v.isActive, {
+    error: 'whatsapp_milestone_needs_template',
+    path: ['templateId'],
+  });
 export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput>;
 
 /**

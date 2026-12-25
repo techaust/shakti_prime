@@ -23,6 +23,7 @@ import { agentNameKey } from '../../screens/contract-values';
 import { formatRupees } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -86,6 +87,7 @@ export function AssistantForm({
   /** What was typed when a save went through, until the page has read the settings again. */
   const [saved, setSaved] = useState<Typed>();
   const [invalid, setInvalid] = useState(false);
+  const commaWords = useCommaWords();
   const {
     seen,
     changed: moved,
@@ -218,7 +220,7 @@ export function AssistantForm({
             id={limitId}
             label={t('limitLabel')}
             helper={<LimitNote setting={setting} company={company} canSet />}
-            error={invalid ? t('limitInvalid') : undefined}
+            error={invalid ? (commaWords(value(LIMIT)) ?? t('limitInvalid')) : undefined}
           >
             <span className="relative flex w-40">
               <span

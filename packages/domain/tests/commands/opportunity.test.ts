@@ -611,15 +611,16 @@ describe('a lead that a colleague gave away or moved meanwhile (AGENTS.md §5)',
     expect(answer).toMatchObject({ stageId: stageId(1, 2) });
     // The caller's own move stands now; the lead given away by another does not make it theirs.
     await run(gm, assignOpportunity, { ...lead, ownerId: converter });
+    const [person] = await asMigrator(
+      (m) =>
+        m<{ name: string }[]>`select display_name as name from principals where id = ${caller.id}`,
+    );
+    // Pressed here, so that its refusal is heard as it comes.
     const press = executeCommand(gm, {}, moveOpportunityStage, {
       ...lead,
       stageId: stageId(1, 3),
       seen: { stageId: stageId(1, 1) },
     });
-    const [person] = await asMigrator(
-      (m) =>
-        m<{ name: string }[]>`select display_name as name from principals where id = ${caller.id}`,
-    );
     expect(await toldOf(press)).toMatchObject({ by: { kind: 'person', name: person?.name } });
   });
 });

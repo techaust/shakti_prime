@@ -1,6 +1,6 @@
 {
-  "id": "a1c6e99f-467e-4df9-a7e6-20ea6f29ab39",
-  "prevId": "708efedf-fa32-46cd-aa24-c9d4b94e88f1",
+  "id": "4a76bed8-ebb9-4e8b-ab85-910639ce5f52",
+  "prevId": "abedcaf4-6f39-4fa7-92f8-c702e2034f27",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1395,24 +1395,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "stopped_at": {
-          "name": "stopped_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stopped_by": {
-          "name": "stopped_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "limit_raised_at": {
-          "name": "limit_raised_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1448,19 +1430,6 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "agent_configs_stopped_by_principals_id_fk": {
-          "name": "agent_configs_stopped_by_principals_id_fk",
-          "tableFrom": "agent_configs",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "stopped_by"
           ],
           "columnsTo": [
             "id"
@@ -40832,12 +40801,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "unreachable_since": {
-          "name": "unreachable_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reported_alter_id": {
           "name": "reported_alter_id",
           "type": "bigint",
@@ -47053,22 +47016,6 @@
           ],
           "isUnique": false,
           "where": "\"webhook_inbox\".\"failed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_inbox_unknown_number_idx": {
-          "name": "webhook_inbox_unknown_number_idx",
-          "columns": [
-            {
-              "expression": "received_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"webhook_inbox\".\"error_code\" = 'whatsapp_number_unknown'",
           "concurrently": false,
           "method": "btree",
           "with": {}

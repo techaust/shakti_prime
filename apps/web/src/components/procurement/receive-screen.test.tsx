@@ -119,7 +119,8 @@ const saved = { ok: true, data: { grnNo: 'SS/GRN/9' } };
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom measures nothing.
+  // jsdom scrolls nothing and measures nothing.
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     'ResizeObserver',
     class {

@@ -367,6 +367,10 @@ export const inboxItems = pgTable(
     index('inbox_items_entity_open_idx').on(t.entityId, t.state, t.createdAt, t.id),
     // The items about one lead or customer: the retention job reads and clears their notes.
     index('inbox_items_subject_idx').on(t.subjectId),
+    // What was decided lately, over one company or several, read backwards for the latest first.
+    index('inbox_items_done_idx')
+      .on(t.doneAt, t.id)
+      .where(sql`${t.state} = 'done'`),
   ],
 );
 

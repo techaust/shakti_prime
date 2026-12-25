@@ -358,7 +358,8 @@ export const stockBalances = pgTable(
     // Reserved never exceeds what the bin holds (H2): `app.stock_move()` refuses an outbound line
     // that would take it there, and the reservation definers reserve only free stock.
     check('stock_balances_reserved_on_hand_check', sql`${t.qtyReserved} <= ${t.qtyOnHand}`),
-    index('stock_balances_entity_item_idx').on(t.entityId, t.itemId),
+    // A company's stock of an item, and at one hub (what runs low is asked for each rule's hub).
+    index('stock_balances_entity_item_idx').on(t.entityId, t.itemId, t.warehouseId),
     index('stock_balances_bin_idx').on(t.binId),
   ],
 );

@@ -7,11 +7,11 @@ import {
   agentFieldName,
   agentSummaryName,
   formatShare,
-  inboxKeyAction,
   moneyFromPaise,
   paiseFromRupees,
   rupeesFromPaise,
 } from './agents';
+import { inboxKeyAction } from './inbox-keys';
 import { AGENT_ROLES, agentNameKey } from './contract-values';
 
 describe('the agents’ names on screen', () => {

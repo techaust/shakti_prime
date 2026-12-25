@@ -114,6 +114,7 @@ export async function ensureOrderJourneys(executiveId: string): Promise<OrderJou
           accountId: held.accountId,
           creditLimit: '1000.00',
           creditDays: 30,
+          seen: { creditLimit: null, creditDays: null },
         },
       );
     }
@@ -131,6 +132,7 @@ export async function ensureOrderJourneys(executiveId: string): Promise<OrderJou
       accountId: snapshot.accountId,
       creditLimit: '200000.00',
       creditDays: 30,
+      seen: { creditLimit: null, creditDays: null },
     });
     await executeCommand(executive, snapshotScope, recordDealerOutstanding, {
       entityId: SNAPSHOT_COMPANY.entityId,

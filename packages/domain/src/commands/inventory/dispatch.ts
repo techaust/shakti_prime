@@ -30,6 +30,7 @@ import { dispatchMachine, type DispatchRecord } from '../../state-machines/machi
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
 import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
+import { assertWholePieces } from '../../stock/whole-pieces';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   dispatchCall,
@@ -138,7 +139,7 @@ export const createDispatch = defineCommand({
 
 /**
  * `inventory.dispatch.pick`: part or all of a draft dispatch's line picked into the hub's dispatch
- * bin, by quantity or by serial; a delivery's only from its order line's reservations at the hub.
+ * bin, by quantity, whole where the item is counted in pieces, or by serial; a delivery's only from its order line's reservations at the hub.
  * Each movement is audited with its quantity and serial. `inventory.dispatch.write`.
  */
 export const pickDispatch = defineCommand({
@@ -156,6 +157,7 @@ export const pickDispatch = defineCommand({
       now: ctx.now,
       params: {},
     });
+    if (input.qty !== undefined) await assertPickable(ctx, input.lineId, input.qty);
     const serials =
       input.serialNos === undefined ? null : `{${input.serialNos.map(arrayItem).join(',')}}`;
     const [row] = await dispatchCall<{ ids: string[] }>(
@@ -190,6 +192,22 @@ export const pickDispatch = defineCommand({
     return { dispatchId: d.id, lineId: input.lineId, qtyPicked: line.qtyPicked, qty: line.qty };
   },
 });
+
+/**
+ * Refuses a part of a piece, unless it is all the line has left: an order made before pieces were
+ * checked may hold an odd part. More than is left, or a line that is not there, is the definer's to
+ * refuse.
+ */
+async function assertPickable(ctx: CommandContext, lineId: string, qty: string): Promise<void> {
+  const l = schema.dispatchLines;
+  const [line] = await ctx.tx
+    .select({ unit: schema.items.unit, left: sql<string>`(${l.qty} - ${l.qtyPicked})::text` })
+    .from(l)
+    .innerJoin(schema.items, eq(schema.items.id, l.itemId))
+    .where(eq(l.id, lineId))
+    .limit(1);
+  if (line !== undefined && Number(qty) < Number(line.left)) assertWholePieces(line.unit, qty);
+}
 
 /** A serial number as one element of a Postgres text array literal. */
 function arrayItem(value: string): string {

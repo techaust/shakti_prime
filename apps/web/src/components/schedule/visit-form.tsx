@@ -1,27 +1,19 @@
 'use client';
 
 import type {
+  PlannedSlotAsRead,
   ScheduleConflictDto,
   ScheduleSlotDto,
   SlotSuggestionsDto,
+  StepVisitsAsRead,
+  SubsidyVisitStage,
   VisitCheckDto,
 } from '@shakti/contracts';
-import {
-  Button,
-  DateInput,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  Select,
-  Textarea,
-} from '@shakti/ui';
+import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
+import { RadioField, type RadioOption } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   checkScheduleVisit,
   moveSlot,
@@ -29,344 +21,565 @@ import {
   suggestScheduleSlots,
 } from '../../actions/schedule';
 import { bookVisit } from '../../actions/visits';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatDateTime } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import {
-  checkInputOf,
+  addDays,
   istTime,
+  plannedAsRead,
   planProblem,
-  saveInputOf,
-  targetClashes,
-  targetPlan,
-  visitOf,
-  visitStep,
+  seenClashesIn,
   VISIT_LENGTHS,
+  visitHref,
+  visitOf,
+  weekdayOf,
+  type Assignees,
+  type SlotMove,
   type VisitPlan,
-  type VisitTarget,
 } from '../../screens/schedule';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
-import { formText } from '../screens/form-data';
+import { ActFailure } from '../projects/act-failure';
+import { toFirstWrong } from '../projects/to-first-wrong';
+import { useFieldFailure } from '../screens/failure';
+import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
-
-export type { VisitTarget };
+import { FormPage } from '../shell/form-page';
+import type { PageBack } from '../shell/page-header-parts';
+import { BookedToldLine } from './booked-told';
 import { ConflictList } from './conflict-list';
+import { DayOfWho } from './day-of-who';
+import type { Names } from './use-conflict-words';
+import { usePageForm } from './use-page-form';
+import { useVisitFacts } from './use-visit-as-read';
+import { useWhoWords, WhoOptions } from './who-options';
 
-/** Who may do a visit: the company's engineers and its crews, for the form's one choice. */
-export interface Assignees {
-  engineers: readonly { id: string; name: string }[];
-  crews: readonly { id: string; name: string }[];
+type FreeTime = SlotSuggestionsDto['suggestions'][number];
+type Holiday = SlotSuggestionsDto['holidays'][number];
+
+/** What the page showed: the visit that is moved, or the visits that stand for the step booked. */
+type Shown = PlannedSlotAsRead & StepVisitsAsRead;
+
+/** The facts of a visit that is not there yet: never sent. */
+const NO_VISIT: PlannedSlotAsRead = {
+  startsAt: '',
+  endsAt: '',
+  engineerId: null,
+  crewId: null,
+  state: 'proposed',
+};
+
+/** The choice of a time that is not one of the free ones. */
+const OTHER = 'other';
+const REASON_MAX = 300;
+
+const freeKey = (free: FreeTime) => `${free.engineerId}|${free.startsAt}`;
+
+/** What is booked: a step or a stage of a project, or a visit that is moved. */
+export type VisitTarget =
+  | {
+      mode: 'book';
+      entityId: number;
+      projectId: string;
+      milestoneId: string | null;
+      subsidyStage: SubsidyVisitStage | null;
+      /** The visits that stand for it already, as the page shows them. */
+      visits: StepVisitsAsRead['visits'];
+    }
+  | {
+      mode: 'move';
+      entityId: number;
+      projectId: string;
+      slotId: string;
+      /** The visit as the page shows it; once confirmed, the customer and whoever goes know of it. */
+      visit: PlannedSlotAsRead;
+    };
+
+export interface VisitFormProps {
+  target: VisitTarget;
+  title: string;
+  description: ReactNode;
+  back: PageBack;
+  /** A time that is already chosen: the visit's own, or where it was dropped. */
+  plan: VisitPlan | undefined;
+  /** The clashes of that time, when it was dropped on one. */
+  clashes: readonly ScheduleConflictDto[];
+  /** The first free times, from today on. */
+  free: readonly FreeTime[];
+  /** The public holidays of the days those times were looked for in. */
+  holidays: readonly Holiday[];
+  today: string;
+  assignees: Assignees;
+  names: Names;
+  /** What to know before the form is filled in: another visit is booked already. */
+  notice?: ReactNode;
+  /** The customer beside the form. */
+  beside: ReactNode;
 }
 
+/** The free times shown first; the rest are one press away. */
+const FIRST_FREE = 3;
+
 /**
- * Books a visit to a step from the queue, or moves one, by keyboard as well as by mouse: who does
- * it (an engineer or a crew), the day, the start and how long. Before saving, the visit's
- * conflicts are named by the same check the command makes; to save over them the person gives a
- * reason, which the visit keeps and the Activity log records. The save itself may find one more,
- * approved leave of somebody not on the board so far: it is named in the same list, and a reason
- * already typed does not carry the save over it. A new visit can take one
- * of the slot finder's free times.
+ * Book a visit, or move one, on a page of its own (docs/runs/phase7/vs-visits.md, points 6 and 9):
+ * the free times to choose from, or any other time, checked before it is saved. A clash is named
+ * and asks for a reason. A new visit has two endings, which say who is told: booked, or only kept.
+ * What a colleague changed since the page was read is told before anything is saved, and what was
+ * typed stays.
  */
 export function VisitForm({
   target,
-  assignees,
+  title,
+  description,
+  back,
+  plan,
+  clashes,
+  free: firstFree,
+  holidays: firstHolidays,
   today,
-  nameOf,
-  onClose,
-  onDone,
-}: {
-  target: VisitTarget;
-  assignees: Assignees;
-  today: string;
-  /** The name of a person or a crew, as the board gives it. */
-  nameOf: (id: string) => string;
-  onClose: () => void;
-  onDone: (saved: ScheduleSlotDto) => void;
-}) {
-  const t = useTranslations('schedule.visit');
-  const common = useTranslations('common');
-  const [plan, setPlan] = useState<VisitPlan>(() => targetPlan(target, today));
-  const [dayKey, setDayKey] = useState(0);
-  const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>(() =>
-    targetClashes(target),
-  );
-  const [reasonMissing, setReasonMissing] = useState(false);
-  const [invalid, setInvalid] = useState<'who' | 'day' | 'start' | undefined>();
+  assignees,
+  names,
+  notice,
+  beside,
+}: VisitFormProps) {
+  const t = useTranslations('schedule.form');
+  const whoWords = useWhoWords();
+  const form = usePageForm<{
+    /** A free time's key, or another; none when the free times read hold none. */
+    pick: string | undefined;
+    who: string;
+    day: string;
+    start: string;
+    length: number;
+    reason: string;
+  }>({
+    pick: plan === undefined ? firstFree.map(freeKey)[0] : OTHER,
+    who: plan?.who ?? '',
+    day: plan?.day ?? today,
+    start: plan?.start ?? '09:30',
+    length: plan?.length ?? 60,
+    reason: '',
+  });
+  const { values, set } = form;
+  const [free, setFree] = useState({
+    from: today,
+    times: firstFree,
+    holidays: firstHolidays,
+  });
+  const [allFree, setAllFree] = useState(false);
+  const [{ conflicts, before }, setClashes] = useState<{
+    conflicts: readonly ScheduleConflictDto[];
+    /** Those shown before the save found others. */
+    before: readonly ScheduleConflictDto[];
+  }>({ conflicts: clashes, before: [] });
+  const clashing = conflicts.length > 0;
+  const [wrong, setWrong] = useState<
+    'who' | 'gone' | 'day' | 'start' | 'pick' | 'reason' | undefined
+  >();
+  const [ending, setEnding] = useState<'book' | 'keep'>('book');
   const check = useQuery<VisitCheckDto>();
-  const suggestions = useQuery<SlotSuggestionsDto>();
-  const [offered, setOffered] = useState<SlotSuggestionsDto['suggestions'] | undefined>();
-  const propose = useCommand(proposeSlot);
-  const move = useCommand(moveSlot);
-  // J9: a new visit is proposed, or booked at once (proposed and confirmed in one save).
+  const looking = useQuery<SlotSuggestionsDto>();
   const book = useCommand(bookVisit);
-  const [intent, setIntent] = useState<'propose' | 'book'>('propose');
-  const command = target.mode === 'propose' ? (intent === 'book' ? book : propose) : move;
-  const { fieldError, formFailure } = useFieldFailure(command.failure, ['overrideReason']);
+  const keep = useCommand(proposeSlot);
+  const move = useCommand(moveSlot);
+  const command = target.mode === 'move' ? move : ending === 'book' ? book : keep;
+  // The facts the form was opened with, however the page is read again beside it.
+  const [opened] = useState<Shown>(() =>
+    target.mode === 'move'
+      ? { ...plannedAsRead(target.visit), visits: [] }
+      : { ...NO_VISIT, visits: target.visits },
+  );
+  const crewNames = Object.fromEntries(assignees.crews.map((one) => [one.id, one.name]));
+  const { seen, changed, otherFailure } = useAsRead(
+    opened,
+    command.failure,
+    useShownWords(names, crewNames),
+  );
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['overrideReason']);
+  const busy = command.pending || check.pending;
+  const chosen = free.times.find((time) => freeKey(time) === values.pick);
+  const other = values.pick === OTHER;
 
-  function change(next: Partial<VisitPlan>) {
-    setPlan((now) => ({ ...now, ...next }));
-    setConflicts(undefined);
-  }
+  const change = (next: Partial<typeof values>) => {
+    set(next);
+    setClashes({ conflicts: [], before: [] });
+    setWrong(undefined);
+  };
 
-  const projectId = target.mode === 'propose' ? target.projectId : target.slot.projectId;
-
-  function suggest() {
-    suggestions.load(
+  function look(from: string, length: number) {
+    looking.load(
       () =>
         suggestScheduleSlots({
           entityId: target.entityId,
-          projectId,
-          firstDay: plan.day === '' ? today : plan.day,
-          durationMin: plan.length,
+          projectId: target.projectId,
+          firstDay: from,
+          durationMin: length,
+          slotId: target.mode === 'move' ? target.slotId : null,
         }),
-      (answer) => {
-        setOffered(answer.suggestions);
+      ({ suggestions, holidays }) => {
+        setFree({ from, times: suggestions, holidays });
+        setAllFree(false);
+        // The times before are of another length or week, so none of them stays chosen.
+        if (!other) set({ pick: suggestions.map(freeKey)[0] });
       },
     );
   }
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (command.pending || check.pending) return;
-    const problem = planProblem(plan);
-    setInvalid(problem);
-    if (problem !== undefined) return;
-    const visit = visitOf(plan);
-    const reason = formText(new FormData(e.currentTarget), 'reason');
-    // Which button sent the form: Book visit books at once, Propose visit proposes.
-    const submitter = (e.nativeEvent as SubmitEvent).submitter;
-    const booking = submitter?.getAttribute('value') === 'book';
-    setIntent(booking ? 'book' : 'propose');
-    const save = (overrideReason: string | null) => {
-      const shown = overrideReason === null ? undefined : conflicts;
-      const input = saveInputOf(target, visit, overrideReason, shown);
-      const options = {
-        onFailed: (failure: CommandFailure) => {
-          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
-        },
-      };
-      if ('slotId' in input) move.run(input, onDone, options);
-      else if (booking) book.run(input, onDone, options);
-      else propose.run(input, onDone, options);
-    };
-    const step = visitStep(conflicts, reason);
-    setReasonMissing(step === 'askReason');
-    if (step === 'askReason') return;
-    if (step === 'saveWithReason') {
-      save(reason);
+  /** Whoever no new visit is given to: the visit's own person who left, or its old crew. */
+  const goneOf = (chosenWho: string) =>
+    (chosenWho.startsWith('c:') ? assignees.crews : assignees.engineers).find(
+      (one) => one.id === chosenWho.slice(2) && one.gone !== undefined,
+    );
+
+  /** The time as it is chosen, or what it lacks. */
+  function visitChosen(): SlotMove | undefined {
+    if (chosen !== undefined) {
+      const { engineerId, startsAt, endsAt } = chosen;
+      return { engineerId, crewId: null, startsAt, endsAt };
+    }
+    const typed: VisitPlan = values;
+    const chosenGone = goneOf(typed.who) !== undefined;
+    const lacks = other ? (planProblem(typed) ?? (chosenGone ? 'gone' : undefined)) : 'pick';
+    setWrong(lacks);
+    if (lacks === undefined) return visitOf(typed);
+    toFirstWrong();
+    return undefined;
+  }
+
+  function save(ends: 'book' | 'keep') {
+    if (busy) return;
+    const visit = visitChosen();
+    if (visit === undefined) return;
+    setEnding(ends);
+    const reason = values.reason.trim();
+    if (clashing) {
+      if (reason === '') {
+        setWrong('reason');
+        toFirstWrong();
+      } else send(ends, visit, reason);
       return;
     }
     check.load(
-      () => checkScheduleVisit(checkInputOf(target, visit)),
+      () =>
+        checkScheduleVisit({
+          entityId: target.entityId,
+          slotId: target.mode === 'move' ? target.slotId : null,
+          projectId: target.projectId,
+          ...visit,
+        }),
       (answer) => {
-        setConflicts(answer.conflicts);
-        if (answer.conflicts.length === 0) save(null);
+        setClashes({ conflicts: answer.conflicts, before: [] });
+        if (answer.conflicts.length === 0) send(ends, visit, null);
       },
     );
   }
 
-  const clashing = conflicts !== undefined && conflicts.length > 0;
-  // The visit's own person or crew, and the one a drop asked for, stay in the lists by the name the
-  // board gives, though they are no engineer or the crew is archived since.
-  const kept = target.mode === 'move' ? [target.slot, target.dropped ?? target.slot] : [];
-  const withKept = (
-    offered: readonly { id: string; name: string }[],
-    of: 'engineerId' | 'crewId',
-  ) => {
-    const ids = new Set(kept.map((k) => k[of]).filter((id) => id !== null));
-    for (const { id } of offered) ids.delete(id);
-    return [...offered, ...[...ids].map((id) => ({ id, name: nameOf(id) }))];
+  function send(ends: 'book' | 'keep', visit: SlotMove, overrideReason: string | null) {
+    const { entityId } = target;
+    // The reason was given for the clashes shown; the save asks again about any other.
+    const over = {
+      overrideReason,
+      seenClashes: overrideReason === null ? [] : seenClashesIn(conflicts),
+    };
+    const done = (words: 'booked' | 'kept' | 'moved') => (saved: ScheduleSlotDto) => {
+      toast.success(t(words));
+      form.done(visitHref(entityId, saved.id));
+    };
+    const options = {
+      onFailed: (failure: CommandFailure) => {
+        // What a colleague booked since the check, or leave the schedule does not hold yet.
+        if (failure.conflicts !== undefined) {
+          setClashes({ conflicts: failure.conflicts, before: conflicts });
+        }
+      },
+    };
+    if (target.mode === 'move') {
+      const { slotId } = target;
+      move.run(
+        { entityId, slotId, ...visit, ...over, seen: plannedAsRead(seen) },
+        done('moved'),
+        options,
+      );
+      return;
+    }
+    const { projectId, milestoneId, subsidyStage } = target;
+    const input = {
+      entityId,
+      projectId,
+      milestoneId,
+      subsidyStage,
+      ...visit,
+      ...over,
+      seen: { visits: seen.visits },
+    };
+    if (ends === 'book') book.run(input, done('booked'), options);
+    else keep.run(input, done('kept'), options);
+  }
+
+  const who = chosen === undefined ? (other ? values.who : '') : `e:${chosen.engineerId}`;
+  const day = chosen === undefined ? values.day : istDay(new Date(chosen.startsAt));
+  const crew = assignees.crews.find((one) => `c:${one.id}` === who);
+  const whoName = who === '' ? undefined : (crew?.name ?? names[who.slice(2)]);
+  const minutes = (length: number) =>
+    length < 60
+      ? t('minutes', { minutes: length })
+      : length % 60 === 0
+        ? t('hours', { hours: length / 60 })
+        : length % 60 === 30
+          ? t('hoursHalf', { hours: Math.floor(length / 60) })
+          : t('minutes', { minutes: length });
+  /** The road before a free time, and the holiday it is on: work is done on holidays too. */
+  const detailOf = (time: FreeTime) => {
+    const detail =
+      time.travelMin === null ? t('freeFirst') : t('freeRoad', { minutes: time.travelMin });
+    const on = istDay(new Date(time.startsAt));
+    const holiday = free.holidays.find((one) => one.day === on);
+    return holiday === undefined ? detail : t('freeHoliday', { detail, name: holiday.name });
   };
-  const engineers = withKept(assignees.engineers, 'engineerId');
-  const crews = withKept(assignees.crews, 'crewId');
+  // Nothing chosen leaves the list, whichever place it had in it.
+  const few =
+    !allFree && free.times.slice(FIRST_FREE).every((time) => freeKey(time) !== values.pick);
+  const shown = few ? free.times.slice(0, FIRST_FREE) : free.times;
+  const options: RadioOption<string>[] = [
+    ...shown.map((time) => ({
+      value: freeKey(time),
+      label: t('freeAt', {
+        weekday: weekdayOf(istDay(new Date(time.startsAt))),
+        day: formatDate(time.startsAt),
+        time: istTime(time.startsAt),
+        who: names[time.engineerId] ?? '',
+      }),
+      detail: detailOf(time),
+    })),
+    { value: OTHER, label: t('anotherTime') },
+  ];
+  const gone = other ? goneOf(values.who) : undefined;
+  const told = gone === undefined ? (whoName ?? t('whoGoes')) : t('whoGoes');
+  const tellsCustomer = target.mode === 'book' || seen.state === 'confirmed';
+
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent closeLabel={common('close')}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>
-              {target.mode === 'propose' ? t('proposeTitle') : t('moveTitle')}
-            </DialogTitle>
-            <DialogDescription>{target.label}</DialogDescription>
-          </DialogHeader>
-          <Field
-            id="visit-who"
-            label={t('who')}
-            error={invalid === 'who' ? t('whoMissing') : undefined}
+    <FormPage
+      title={title}
+      description={description}
+      back={back}
+      width="detail"
+      changes={form.changes}
+      cancel={
+        target.mode === 'book' ? (
+          <Button
+            variant="secondary"
+            pending={busy && ending === 'keep'}
+            onClick={() => {
+              save('keep');
+            }}
           >
-            <Select
-              value={plan.who}
-              onChange={(e) => {
-                change({ who: e.currentTarget.value });
-              }}
-            >
-              <option value="">{t('whoChoose')}</option>
-              {engineers.length > 0 ? (
-                <optgroup label={t('engineers')}>
-                  {engineers.map((p) => (
-                    <option key={p.id} value={`e:${p.id}`}>
-                      {p.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-              {crews.length > 0 ? (
-                <optgroup label={t('crews')}>
-                  {crews.map((c) => (
-                    <option key={c.id} value={`c:${c.id}`}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-            </Select>
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field
-              id="visit-day"
-              label={t('day')}
-              helper={t('dayHelper')}
-              error={invalid === 'day' ? t('dayMissing') : undefined}
-            >
-              <DateInput
-                key={dayKey}
-                defaultValue={plan.day}
-                onValueChange={(iso) => {
-                  change({ day: iso ?? '' });
-                }}
-              />
-            </Field>
-            <Field
-              id="visit-start"
-              label={t('start')}
-              error={invalid === 'start' ? t('startMissing') : undefined}
-            >
-              <Input
-                type="time"
-                value={plan.start}
-                onChange={(e) => {
-                  change({ start: e.currentTarget.value });
-                }}
-              />
-            </Field>
-            <Field id="visit-length" label={t('length')}>
+            {t('keepTime')}
+          </Button>
+        ) : undefined
+      }
+      save={
+        <Button
+          pending={busy && ending === 'book'}
+          onClick={() => {
+            save('book');
+          }}
+        >
+          {t(target.mode === 'book' ? 'bookIt' : 'submitMove')}
+        </Button>
+      }
+    >
+      <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-3">
+        <form
+          noValidate
+          className="flex min-w-0 flex-col gap-6 lg:col-span-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save('book');
+          }}
+        >
+          {notice}
+          <div className="max-w-56">
+            <Field id="visit-length" label={t('howLong')}>
               <Select
-                value={String(plan.length)}
-                onChange={(e) => {
-                  change({ length: Number(e.currentTarget.value) });
+                value={String(values.length)}
+                onChange={(event) => {
+                  const length = Number(event.currentTarget.value);
+                  change({ length });
+                  look(free.from, length);
                 }}
               >
-                {[...new Set([...VISIT_LENGTHS, plan.length])]
+                {[...new Set([...VISIT_LENGTHS, values.length])]
                   .sort((a, b) => a - b)
-                  .map((m) => (
-                    <option key={m} value={m}>
-                      {t('minutes', { minutes: m })}
+                  .map((length) => (
+                    <option key={length} value={length}>
+                      {minutes(length)}
                     </option>
                   ))}
               </Select>
             </Field>
           </div>
-          {target.mode === 'propose' ? (
-            <section className="flex flex-col gap-2" aria-label={t('suggestionsLabel')}>
-              <div>
-                <Button variant="secondary" pending={suggestions.pending} onClick={suggest}>
-                  {t('suggestTimes')}
-                </Button>
-              </div>
-              <FailureMessage failure={suggestions.failure} />
-              {offered === undefined ? null : offered.length === 0 ? (
-                <p className="text-text-muted text-sm">{t('noSuggestions')}</p>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {offered.map((s) => (
-                    <li key={`${s.engineerId}:${s.startsAt}`}>
-                      <Button
-                        variant="ghost"
-                        className="h-auto w-full min-w-0 justify-start py-2 text-left whitespace-normal"
-                        onClick={() => {
-                          change({
-                            who: `e:${s.engineerId}`,
-                            day: istDay(new Date(s.startsAt)),
-                            start: istTime(s.startsAt),
-                          });
-                          setDayKey((k) => k + 1);
-                        }}
-                      >
-                        {s.travelMin === null
-                          ? t('suggestionFirst', {
-                              person: nameOf(s.engineerId),
-                              day: formatDate(s.startsAt),
-                              time: istTime(s.startsAt),
-                            })
-                          : t('suggestionTravel', {
-                              person: nameOf(s.engineerId),
-                              day: formatDate(s.startsAt),
-                              time: istTime(s.startsAt),
-                              minutes: s.travelMin,
-                            })}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+          <div aria-busy={looking.pending} className="flex min-w-0 flex-col items-start gap-3">
+            {/* Too narrow for two cards side by side, so each time stands on lines of its own. */}
+            <div className="w-full max-w-104">
+              <RadioField
+                legend={t('freeTimes')}
+                look="cards"
+                name="visit-time"
+                value={values.pick}
+                onValueChange={(pick) => {
+                  change({ pick });
+                }}
+                options={options}
+                error={wrong === 'pick' ? t('timeMissing') : undefined}
+              />
+            </div>
+            {free.times.length === 0 ? (
+              <p role="status" className="text-text-muted">
+                {`${t('noFreeTitle')}. ${t('noFree')}`}
+              </p>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              pending={looking.pending}
+              onClick={() => {
+                if (shown.length < free.times.length) setAllFree(true);
+                else look(addDays(free.from, 7), values.length);
+              }}
+            >
+              {t(shown.length < free.times.length ? 'moreFree' : 'weekLater')}
+            </Button>
+            <ActFailure failure={looking.failure} />
+          </div>
+          {other ? (
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <Field
+                id="visit-who"
+                className="sm:col-span-2"
+                label={t('who')}
+                // Said whole on a phone, whose box is too narrow for a name and what became of them.
+                helper={
+                  gone === undefined ? undefined : (
+                    <span className="sm:hidden">{whoWords(gone)}</span>
+                  )
+                }
+                error={
+                  wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined
+                }
+              >
+                <Select
+                  value={values.who}
+                  onChange={(event) => {
+                    change({ who: event.currentTarget.value });
+                  }}
+                >
+                  <WhoOptions {...assignees} />
+                </Select>
+              </Field>
+              <Field
+                id="visit-day"
+                label={t('day')}
+                helper={t('dayHelper')}
+                error={wrong === 'day' ? t('dayMissing') : undefined}
+              >
+                <DateInput
+                  defaultValue={values.day}
+                  onValueChange={(typed) => {
+                    change({ day: typed ?? '' });
+                  }}
+                />
+              </Field>
+              <Field
+                id="visit-start"
+                label={t('start')}
+                error={wrong === 'start' ? t('startMissing') : undefined}
+              >
+                <Input
+                  type="time"
+                  value={values.start}
+                  onChange={(event) => {
+                    change({ start: event.currentTarget.value });
+                  }}
+                />
+              </Field>
+            </div>
           ) : null}
           {clashing ? (
             <>
-              <ConflictList conflicts={conflicts} nameOf={nameOf} />
+              <ConflictList conflicts={conflicts} before={before} names={names} />
               <Field
                 id="visit-reason"
                 label={t('reason')}
                 helper={t('reasonHelper')}
-                error={reasonMissing ? t('reasonMissing') : fieldError('overrideReason')}
+                error={wrong === 'reason' ? t('reasonMissing') : fieldError('overrideReason')}
               >
                 <Textarea
-                  name="reason"
                   rows={3}
-                  maxLength={300}
-                  onChange={() => {
-                    setReasonMissing(false);
+                  maxLength={REASON_MAX}
+                  value={values.reason}
+                  onChange={(event) => {
+                    set({ reason: event.currentTarget.value });
+                    setWrong(undefined);
                   }}
                 />
               </Field>
             </>
           ) : null}
-          <FailureMessage failure={check.failure} />
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            {target.mode === 'propose' ? (
-              <>
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  value="propose"
-                  pending={(propose.pending || check.pending) && intent === 'propose'}
-                >
-                  {clashing ? t('proposeAnyway') : t('proposeSubmit')}
-                </Button>
-                <Button
-                  type="submit"
-                  value="book"
-                  pending={(book.pending || check.pending) && intent === 'book'}
-                >
-                  {clashing ? t('bookAnyway') : t('bookSubmit')}
-                </Button>
-              </>
-            ) : (
-              <Button type="submit" pending={command.pending || check.pending}>
-                {clashing ? t('saveAnyway') : t('moveSubmit')}
-              </Button>
-            )}
-          </DialogFooter>
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <div className="text-text-muted flex flex-col gap-1">
+            <p>
+              {target.mode === 'book'
+                ? t('tellsBoth', { who: told })
+                : tellsCustomer
+                  ? t('tellsMove', { who: told })
+                  : t('tellsNobody')}
+            </p>
+            {tellsCustomer ? (
+              <BookedToldLine entityId={target.entityId} projectId={target.projectId} />
+            ) : null}
+          </div>
+          <ActFailure failure={check.failure} />
+          <ActFailure
+            // The time that was refused is no longer the one chosen.
+            failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
+          />
+          {/* Enter in a box of the form saves it, as the button in the header does. */}
+          <button type="submit" hidden />
         </form>
-      </DialogContent>
-    </Dialog>
+        <div className="flex min-w-0 flex-col gap-6">
+          {whoName === undefined || day === '' ? null : (
+            <DayOfWho
+              entityId={target.entityId}
+              who={who}
+              name={whoName}
+              day={day}
+              except={target.mode === 'move' ? target.slotId : undefined}
+            />
+          )}
+          {beside}
+        </div>
+      </div>
+      {form.question}
+    </FormPage>
   );
+}
+
+/** How each fact the form was opened with is said when it changed since. */
+function useShownWords(names: Names, crews: Names): AsReadWords<Shown> {
+  const t = useTranslations('schedule');
+  return {
+    ...useVisitFacts({ names, crews }),
+    visits: {
+      label: t('read.visits'),
+      show: (visits) =>
+        visits.length === 0
+          ? t('read.none')
+          : visits
+              .map((one) =>
+                t('read.visit', {
+                  when: formatDateTime(one.startsAt),
+                  who: names[one.engineerId ?? ''] ?? crews[one.crewId ?? ''] ?? t('someone'),
+                }),
+              )
+              .join('; '),
+    },
+  };
 }

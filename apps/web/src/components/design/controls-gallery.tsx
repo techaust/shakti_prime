@@ -8,6 +8,7 @@ import { PrintIcon } from '@shakti/ui/icons';
 import { join, roomForButtons } from '@shakti/ui/join';
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { NumberStepper } from '@shakti/ui/number-stepper';
+import { numberProblem } from '@shakti/ui/number-value';
 import { PhoneSort } from '@shakti/ui/phone-sort';
 import { Question } from '@shakti/ui/question';
 import { RadioField } from '@shakti/ui/radio-field';
@@ -88,7 +89,16 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: DesignCo
             {copy.filterMine}
           </FilterToggle>
         </div>
-        <Field id={`${panel}-pumps`} label={copy.quantity} helper={copy.quantityHint}>
+        <Field
+          id={`${panel}-pumps`}
+          label={copy.quantity}
+          helper={copy.quantityHint}
+          error={
+            pumps === null || numberProblem(pumps, { min: 1, max: 20, decimals: 0 }) !== undefined
+              ? copy.quantityWrong
+              : undefined
+          }
+        >
           <NumberStepper
             value={pumps}
             onValueChange={setPumps}

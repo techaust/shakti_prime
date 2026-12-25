@@ -9,7 +9,7 @@ import type {
   ScheduleConflictDto,
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
-import type { ActionResult } from '../../actions/result';
+import type { ActionResult, FieldProblem } from '../../actions/result';
 import { signInPath } from '../../session-gate';
 import { settle } from './settle';
 
@@ -20,8 +20,14 @@ export interface CommandFailure {
   sentence?: string | undefined;
   reference?: string | undefined;
   field?: string | undefined;
+  /** The other fields that are wrong too, for a form that marks them all (`useEveryFieldFailure()`). */
+  others?: readonly FieldProblem[] | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
+  /** Who holds what was asked for, when the refusal named them. */
+  name?: string | undefined;
+  /** The serial number the refusal is about, one the person scanned or typed. */
+  serialNo?: string | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
@@ -192,6 +198,8 @@ export function useQuery<T>(form?: string) {
             reference: result.reference,
             field: result.field,
             count: result.count,
+            name: result.name,
+            serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

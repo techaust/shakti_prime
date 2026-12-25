@@ -268,7 +268,7 @@ export const approvePriceList = defineCommand({
       });
     }
     await assertGroupScope(ctx, draft.entityId);
-    if (input.seen !== undefined) await assertDraftAsRead(ctx, draft.id, input.seen);
+    await assertDraftAsRead(ctx, draft.id, input.seen);
 
     // Every approved list of the series, read after the series lock and locked for the change.
     const approved = await ctx.tx
@@ -427,15 +427,13 @@ export const archivePriceList = defineCommand({
       });
     }
     await assertGroupScope(ctx, list.entityId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { state: priceListState(list, today) },
-        dto: PriceListAsRead,
-        // Only an approval changes the state of a list that may still be withdrawn.
-        by: { id: list.approvedBy, at: list.approvedAt },
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { state: priceListState(list, today) },
+      dto: PriceListAsRead,
+      // Only an approval changes the state of a list that may still be withdrawn.
+      by: { id: list.approvedBy, at: list.approvedAt },
+    });
 
     // Withdrawn first, so the list before it may take its days back under the one-live-list rule.
     await ctx.tx

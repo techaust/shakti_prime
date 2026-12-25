@@ -292,13 +292,24 @@ export {
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
 export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
-export { listHubs } from './queries/inventory/hubs';
+export { getHub, listHubNames, listHubs } from './queries/inventory/hubs';
 export {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from './queries/inventory/stock';
+// vs-stock: the stock, dispatch and count screens' reads
+export { listRunningLow, listStockItems, readStockTabs } from './queries/inventory/stock-lists';
+export { readItemOrders } from './queries/inventory/item-orders';
+export {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from './queries/inventory/dispatch-work';
+export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -444,6 +455,8 @@ export {
   findVendorsNamed,
   readQuoteComparison,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
@@ -482,11 +495,7 @@ export {
   rejectDocumentIntake,
   viewDocumentIntake,
 } from './commands/documents/queue';
-export {
-  listDocumentQueue,
-  readDocumentSettings,
-  waitingDocumentCounts,
-} from './queries/documents/queue';
+export { readDocumentSettings } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
@@ -507,6 +516,8 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
+export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
+export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
@@ -571,6 +582,7 @@ export {
 } from './commands/voice/commands';
 export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
 export { listVoiceCommands } from './queries/voice/commands';
+export { listVoiceCommandLinks } from './queries/voice/command-links';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -699,8 +711,8 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
-  accountEnding,
   bankCipherContext,
+  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,
@@ -803,7 +815,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { listUsers, listUserSessions } from './queries/admin/list-users';
+export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
 export {
   countOpenLeads,
   listTeamOptions,
@@ -862,6 +874,7 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
+  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,
@@ -1232,6 +1245,8 @@ export {
 } from './notifications/push-plan';
 export { saveAgentSettings, setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
+export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
+export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1280,6 +1295,7 @@ export {
   listKnowledgeFiles,
   searchKnowledge,
 } from './queries/knowledge/vault';
+export { readKnowledgeFileText } from './queries/knowledge/file-text';
 export { chunkText, KNOWLEDGE_CHUNKING } from './knowledge/chunk';
 export {
   extractWorkbook,
@@ -1316,6 +1332,11 @@ export {
   playbookSourcePassages,
 } from './queries/knowledge/playbook';
 export type { PlaybookSource } from './queries/knowledge/playbook';
+export {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from './queries/knowledge/playbook-rules';
 export { askCapReached, askTheBusiness, personSpendKey } from './ai/ask/ask';
 export { firstRecord, recordedAskTransport, STAND_IN_ASK } from './ai/ask/recorded';
 export type { AskRecording, LookupResults } from './ai/ask/recorded';
@@ -1351,6 +1372,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
@@ -1519,6 +1541,7 @@ export {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {
@@ -1698,6 +1721,7 @@ export {
 } from './queries/projects/project-board';
 export { readProjectPapers } from './queries/projects/project-papers';
 export { listProjectStaff } from './queries/projects/project-staff';
+export { readApprovalsQueue, readPaperToCheck } from './queries/projects/approvals-queue';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
@@ -1765,6 +1789,7 @@ export {
 } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
+  firstFreeTime,
   suggestSlots,
   travelMinutes,
   type SlotSuggestion,
@@ -1777,15 +1802,21 @@ export {
   listCrews,
   listUnavailability,
   scheduleBoard,
+  scheduleCounts,
   scheduleQueue,
   scheduleQueueQuery,
+  findVisitProjects,
+  visitProjectsQuery,
+  scheduleVisit,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
 export {
   projectVisits,
   projectVisitsQuery,
+  visitBookedCheck,
   visitCancelCheck,
   visitContact,
+  visitsOfStep,
   visitsToCome,
 } from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
@@ -1867,7 +1898,7 @@ export {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
-export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+export { getSubsidyFlow, readSubsidyFlow } from './queries/projects/subsidy';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export { exportReport } from './commands/reports/export-report';
 export {
@@ -1927,5 +1958,6 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

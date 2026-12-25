@@ -159,7 +159,7 @@ describe('POST /api/v1/ask', () => {
     expect(answer.status).toBe(429);
     expect(answer.body.error.details).toEqual({ reason: 'ask_person_cap_reached' });
     expect(answer.body.error.message).toBe(
-      "You have reached today's limit for Ask the Business. You can ask again tomorrow.",
+      'You have asked as many questions as one person can in a day. You can ask again tomorrow.',
     );
     expect(response.headers.get('retry-after')).toBe(String(secondsToIstMidnight(now)));
     expect(d.transport.calls).toBe(0);

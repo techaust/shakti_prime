@@ -7,6 +7,7 @@ import {
   test,
 } from './support/fixtures';
 import { openAssistant, openView, workLine } from './support/assistants';
+import { inboxRow } from './support/inbox';
 import { SNAPSHOT_COMPANY } from './support/users';
 import { TRIAGE_JOURNEY } from './setup/triage-journey';
 
@@ -83,12 +84,7 @@ test.describe('as an Executive', () => {
     // Nothing of it reached the Agent Inbox.
     await page.goto('/inbox');
     await expect(page.getByRole('heading', { name: 'Agent Inbox', level: 1 })).toBeVisible();
-    await expect(
-      page
-        .getByRole('listitem')
-        .filter({ hasText: 'Lead sorting: a suggestion' })
-        .filter({ hasText: TRIAGE_JOURNEY.customer }),
-    ).toHaveCount(0);
+    await expect(inboxRow(page, new RegExp(TRIAGE_JOURNEY.customer))).toHaveCount(0);
   });
 
   test('the details of the connections show the AI spend per agent and company', async ({

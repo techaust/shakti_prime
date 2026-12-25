@@ -27,7 +27,7 @@ export function appVersion(): string {
 /** The app's page on the Play Store, where the update gate sends the engineer. */
 export const STORE_URL = 'market://details?id=com.shaktiprime.field';
 
-/** The phone as a sign-in names it, so Admin › Team members can tell one person's phones apart. */
+/** The phone as a sign-in names it, so Admin › People can tell one person's phones apart. */
 export interface PhoneDetails {
   model?: string;
   osVersion?: string;

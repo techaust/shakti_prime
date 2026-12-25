@@ -38,6 +38,7 @@ export async function ensureDealerCreditJourneys(executiveId: string): Promise<v
     accountId,
     creditLimit,
     creditDays,
+    seen: { creditLimit: null, creditDays: null },
   });
   for (const dealer of [j.held, j.noLimit]) {
     await executeCommand(executive, scope, recordDealerOutstanding, {

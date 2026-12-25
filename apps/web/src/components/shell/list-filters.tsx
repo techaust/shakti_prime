@@ -55,7 +55,8 @@ const TYPING_REST_MS = 300;
 /**
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
- * of company keep what was chosen. On a phone the row slides sideways inside itself, or `wraps`.
+ * of company keep what was chosen. On a phone the row slides sideways inside itself, or with
+ * `wraps` stands on lines of its own, the search over the filters.
  */
 export function ListFilters({
   label,
@@ -73,7 +74,7 @@ export function ListFilters({
    * keeps its place there, since a list with other rows starts at its first.
    */
   startsOver?: readonly string[];
-  /** For a few choices on a page of their own: each stands in sight on a phone, on a second line. */
+  /** For a list of few filters: a phone shows them all, and none runs past the edge. */
   wraps?: boolean;
 }) {
   const t = useTranslations('shell.filters');
@@ -138,7 +139,7 @@ export function ListFilters({
         )}
       >
         {search === undefined ? null : (
-          <span className="relative flex w-60 max-md:w-52">
+          <span className={cn('relative flex', wraps ? 'w-72 max-md:w-full' : 'w-60 max-md:w-52')}>
             <SearchIcon
               aria-hidden
               className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -170,7 +171,11 @@ export function ListFilters({
           ) : (
             <span
               key={filter.param}
-              className={cn('flex', filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52')}
+              className={cn(
+                'flex',
+                filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52',
+                wraps && 'max-md:max-w-full max-md:grow',
+              )}
             >
               <Select
                 aria-label={filter.label}

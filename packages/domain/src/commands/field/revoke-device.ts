@@ -5,7 +5,7 @@ import { defineCommand } from '../../command/define-command';
 
 /**
  * `field.device.revoke` (docs/03-roadmap-appendix/phase4.md §4, §6.4): signs one phone out of the
- * field app from Admin › Team members, a lost or stolen phone above all. Its refresh token stops
+ * field app from Admin › People, a lost or stolen phone above all. Its refresh token stops
  * working at once and its next call, access token or refresh, is refused with `device_revoked`.
  * Row security decides whose phones the caller may sign out: those of people holding a role in a
  * company of the request, at either scope of the grant, and, with the grant at scope all in a

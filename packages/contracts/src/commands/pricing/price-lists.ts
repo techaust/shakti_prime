@@ -42,7 +42,7 @@ export type DraftAsRead = z.infer<typeof DraftAsRead>;
  * that date ends where it starts, and it ends itself where a later approved list starts.
  */
 export const ApprovePriceListInput = z
-  .object({ priceListId: IdSchema, seen: DraftAsRead.strict().optional() })
+  .object({ priceListId: IdSchema, seen: DraftAsRead.strict() })
   .strict();
 export type ApprovePriceListInput = z.infer<typeof ApprovePriceListInput>;
 
@@ -55,6 +55,6 @@ export type PriceListAsRead = z.infer<typeof PriceListAsRead>;
  * quotes were priced from it.
  */
 export const ArchivePriceListInput = z
-  .object({ priceListId: IdSchema, seen: PriceListAsRead.strict().optional() })
+  .object({ priceListId: IdSchema, seen: PriceListAsRead.strict() })
   .strict();
 export type ArchivePriceListInput = z.infer<typeof ArchivePriceListInput>;

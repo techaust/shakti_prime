@@ -6,6 +6,7 @@ import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
 import { editablePrice } from '../../screens/typed-price';
+import { useCommaWords } from '../screens/use-comma-words';
 import type { TypedPrices } from './use-typed-prices';
 
 /** Puts the keyboard in the box under this one, of those in sight; at the last it stays. */
@@ -24,11 +25,12 @@ function toNextBox(box: HTMLInputElement): boolean {
  */
 export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: TypedPrices }) {
   const t = useTranslations('priceMaster.sheet');
+  const commaWords = useCommaWords();
   const note = useId();
   const box = prices.boxes[row.id];
   const problem =
     box?.state === 'wrong'
-      ? t('wrong')
+      ? (commaWords(box.typed) ?? t('wrong'))
       : box?.state === 'emptied'
         ? t('emptied')
         : box?.state === 'failed'
@@ -39,7 +41,8 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      // Leaving the box saves it; the last one is not left.
+      // Leaving the box saves it, unless it asks for a press; the last one is not left.
+      if (box?.asks === true) void prices.save(row);
       if (!toNextBox(event.currentTarget)) void prices.save(row);
     } else if (event.key === 'Escape' && box !== undefined) {
       event.preventDefault();
@@ -72,7 +75,7 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
             }}
             onKeyDown={onKeyDown}
             onBlur={() => {
-              void prices.save(row);
+              void prices.leave(row);
             }}
           />
         </span>

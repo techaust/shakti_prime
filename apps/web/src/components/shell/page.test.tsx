@@ -28,6 +28,22 @@ describe('the bar of a page’s buttons', () => {
   });
 });
 
+describe('the bar of a phone with large text', () => {
+  it('lets its buttons go one under another, and the page keep its foot clear of them', () => {
+    const page = draw({
+      primary: <button type="button">Add order</button>,
+      secondary: <button type="button">Export</button>,
+    });
+    // The bar's own width decides, in the size of the text, so it is the box that is measured.
+    expect(page).toMatch(
+      /data-action-bar[^>]*foot-bar:\[container-type:inline-size\][^>]*><div class="[^"]*foot-bar:@max-\[15rem\]:flex-wrap/,
+    );
+    expect(page).toContain('data-bar-page');
+    // A page without a bar keeps no room for one.
+    expect(draw({})).not.toContain('data-bar-page');
+  });
+});
+
 describe('the page’s header', () => {
   it('has the other button, then the main one, and More last', () => {
     const page = draw({

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from './catalogue/enums';
+import { LeadQualificationFactsSchema } from './commands/crm/ingest';
 import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
@@ -480,6 +481,36 @@ export const InboxAnsweredMessageDto = z
   .strict();
 export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
 
+/** One of the two leads a suggestion would link, as far as the caller reads it. */
+export const InboxLeadDto = z
+  .object({
+    opportunityId: IdSchema,
+    /** The stage as the company names it, and who looks after the lead; null when nobody does. */
+    stageName: z.string(),
+    ownerName: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .strict();
+export type InboxLeadDto = z.infer<typeof InboxLeadDto>;
+
+/** How far a lead handed to a person has come: nobody called it, somebody did, or it is qualified. */
+export const HandedLeadStandsSchema = z.enum(['not_called', 'called', 'qualified']);
+export type HandedLeadStands = z.infer<typeof HandedLeadStandsSchema>;
+
+/**
+ * What a suggestion would do, for the kinds whose summary and fields do not say it, shown as read:
+ * the customer details it would save, or the two leads it would put forward as one enquiry (one
+ * lead when the caller reads only that one). Of a lead handed to a person, how far it has come.
+ */
+export const InboxDetailsDto = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('qualification'), facts: LeadQualificationFactsSchema }).strict(),
+  z
+    .object({ kind: z.literal('same_enquiry'), leads: z.array(InboxLeadDto).min(1).max(2) })
+    .strict(),
+  z.object({ kind: z.literal('handed_lead'), stands: HandedLeadStandsSchema }).strict(),
+]);
+export type InboxDetailsDto = z.infer<typeof InboxDetailsDto>;
+
 /** An open inbox item as the Agent Inbox lists it. Strict. */
 export const InboxItemDto = z
   .object({
@@ -517,6 +548,8 @@ export const InboxItemDto = z
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */
     fields: z.array(InboxFieldDto),
+    /** Left out for a kind whose summary and fields say it all, and when the caller reads no lead. */
+    details: InboxDetailsDto.optional(),
     /** Routed work only: the enquiry's interest and the note it came with. */
     segment: SegmentSchema.nullable(),
     note: z.string().nullable(),
@@ -537,6 +570,75 @@ export const INBOX_COUNT_LIMIT = 100;
 export const InboxCountDto = z.object({ open: z.number().int().min(0) }).strict();
 export type InboxCountDto = z.infer<typeof InboxCountDto>;
 
+/** What the inbox groups its items by: a suggestion's action type, or work a person passed on. */
+export const InboxGroupSchema = z.union([z.literal('routed_work'), AgentActionTypeSchema]);
+export type InboxGroup = z.infer<typeof InboxGroupSchema>;
+
+/** `countInboxWaiting`: every open item the caller may decide, by company and kind, none cut. */
+export const InboxWaitingDto = z
+  .object({
+    groups: z.array(
+      z
+        .object({
+          entityId: EntityIdSchema,
+          group: InboxGroupSchema,
+          open: z.number().int().min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type InboxWaitingDto = z.infer<typeof InboxWaitingDto>;
+
+/** How far back the Agent Inbox shows what was decided: today and the days before it, in India. */
+export const INBOX_DECIDED_DAYS = 30;
+
+/** What became of an item: `completed` is work passed on that a person marked done. */
+export const INBOX_OUTCOMES = ['approved', 'rejected', 'dismissed', 'completed'] as const;
+export const InboxOutcomeSchema = z.enum(INBOX_OUTCOMES);
+export type InboxOutcome = z.infer<typeof InboxOutcomeSchema>;
+
+/**
+ * An item that was decided: what it was, whom it was about as far as the caller reads them, what
+ * was done, by whom and when. Never the words that were sent, a note or a customer's message.
+ */
+export const InboxDecidedItemDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    group: InboxGroupSchema,
+    agent: AgentRoleKeySchema.nullable(),
+    outcome: InboxOutcomeSchema,
+    /** Approved after the person changed it. */
+    edited: z.boolean(),
+    subjectType: InboxSubjectTypeSchema,
+    subjectId: IdSchema,
+    /** The customer, when the caller reads the lead or customer; null otherwise. */
+    subjectName: z.string().nullable(),
+    accountId: IdSchema.nullable(),
+    /** The project's number, when it is about a project the caller reads; null otherwise. */
+    projectNo: z.string().nullable(),
+    decidedBy: IdSchema.nullable(),
+    decidedByName: z.string().nullable(),
+    decidedAt: z.iso.datetime(),
+  })
+  .strict();
+export type InboxDecidedItemDto = z.infer<typeof InboxDecidedItemDto>;
+
+export const InboxDecidedPageDto = z
+  .object({ items: z.array(InboxDecidedItemDto), nextCursor: z.string().nullable() })
+  .strict();
+export type InboxDecidedPageDto = z.infer<typeof InboxDecidedPageDto>;
+
+/** `listInboxDecided`: the last `INBOX_DECIDED_DAYS`, the latest first, keyset by time and id. */
+export const ListInboxDecidedInput = z
+  .object({
+    cursor: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(100),
+  })
+  .strict();
+export type ListInboxDecidedInput = z.infer<typeof ListInboxDecidedInput>;
+
 /** `listInbox`: the caller's open items, newest first, keyset by creation time and id. */
 export const ListInboxInput = z
   .object({
@@ -546,6 +648,12 @@ export const ListInboxInput = z
     subjectId: IdSchema.optional(),
     /** Only one agent's suggestions. */
     agent: AgentRoleKeySchema.optional(),
+    /** Only one kind: an action type's suggestions, or work passed on. */
+    group: InboxGroupSchema.optional(),
+    /** Only one company's items; a company outside the request has none. */
+    entityId: EntityIdSchema.optional(),
+    /** Only this item, while it is open: the one an address names, wherever it stands in the list. */
+    itemId: IdSchema.optional(),
   })
   .strict();
 export type ListInboxInput = z.infer<typeof ListInboxInput>;

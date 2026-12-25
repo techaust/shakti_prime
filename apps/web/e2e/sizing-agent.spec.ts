@@ -7,6 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { SIZING_AGENT } from './support/users';
 
 // The Sizing & Quote agent (AG1, docs/03-roadmap-appendix/phase6.md §5). The seed filed the agent's
@@ -17,20 +18,16 @@ import { SIZING_AGENT } from './support/users';
 // opens the builder filled in; Approve makes a draft quote at the tier's prices, never sent; a
 // change in the builder approves it with the person's lines; Reject makes nothing.
 
-const ACTION = 'Make a draft quote from a sizing';
 const MODULE = 'Solar module 540 Wp';
 const MODULE_PRICE = '₹11,800.00';
 
-/** The suggested quote's card for one customer. */
-function card(page: Page, customer: string): Locator {
-  return page
-    .getByRole('list', { name: 'Suggestions waiting for a decision' })
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: ACTION }) })
-    .filter({ hasText: `For ${customer}` });
+/** Opens the suggested quote for one customer, on a clock the journey can move. */
+async function openQuote(page: Page, customer: string): Promise<Locator> {
+  await openInbox(page);
+  return openSuggestion(page, customer, `Draft quote for ${customer}`);
 }
 
-/** The card's panel, once it has worked the quote out. */
+/** The suggestion's panel, once it has worked the quote out. */
 async function panelOf(item: Locator): Promise<Locator> {
   const panel = item.getByRole('region', { name: 'Suggested quote' });
   await expect(panel.getByText(MODULE).filter({ visible: true }).first()).toBeVisible({
@@ -46,9 +43,7 @@ test.describe('as the Lead Converter who owns the leads', () => {
     page,
   }) => {
     const lead = SIZING_AGENT.leads[projectName()].suggest;
-    await page.goto('/inbox');
-    const item = card(page, lead.name);
-    await expect(item).toBeVisible();
+    const item = await openQuote(page, lead.name);
     const panel = await panelOf(item);
     await expect(panel.getByText('Sizing it rests on')).toBeVisible();
     await expect(panel.getByText('2.7 kWp rooftop system')).toBeVisible();
@@ -58,7 +53,7 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await expect(
       panel.getByText('Solar cable 4 sq mm').filter({ visible: true }).first(),
     ).toBeVisible();
-    await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await expect(item.getByRole('button', { name: 'Make draft quote' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'sizing-suggestion-card', { element: item });
 
@@ -83,16 +78,16 @@ test.describe('as the Lead Converter who owns the leads', () => {
     page,
   }) => {
     const lead = SIZING_AGENT.leads[projectName()].approve;
-    await page.goto('/inbox');
-    const item = card(page, lead.name);
+    const item = await openQuote(page, lead.name);
     await panelOf(item);
     const customer = await item
       .getByRole('link', { name: 'Open customer' })
       .first()
       .getAttribute('href');
-    await item.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
-    await expect(item).toHaveCount(0);
+    await item.getByRole('button', { name: 'Make draft quote' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('The draft quote is made.', { exact: true })).toBeVisible();
+    await expect(inboxRow(page, lead.name)).toHaveCount(0);
 
     await page.goto(customer ?? '/inbox');
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
@@ -112,10 +107,9 @@ test.describe('as the Lead Converter who owns the leads', () => {
 
   test('one changed in the builder is approved with the person’s lines', async ({ page }) => {
     const lead = SIZING_AGENT.leads[projectName()].change;
-    await page.goto('/inbox');
-    const item = card(page, lead.name);
+    const item = await openQuote(page, lead.name);
     await panelOf(item);
-    await item.getByRole('link', { name: 'Change' }).click();
+    await item.getByRole('link', { name: 'Change it in the quote builder' }).click();
     await expect(
       page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
@@ -133,16 +127,16 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await page.getByRole('button', { name: 'Approve these lines' }).click();
     await expect(page.getByText('Suggestion approved. The draft quote is made.')).toBeVisible();
     await expect(page).toHaveURL(/\/inbox$/);
-    await expect(card(page, lead.name)).toHaveCount(0);
+    await expect(inboxRow(page, lead.name)).toHaveCount(0);
   });
 
   test('one rejected makes nothing', async ({ page }) => {
     const lead = SIZING_AGENT.leads[projectName()].reject;
-    await page.goto('/inbox');
-    const item = card(page, lead.name);
+    const item = await openQuote(page, lead.name);
     await panelOf(item);
-    await item.getByRole('button', { name: 'Reject' }).click();
-    await expect(page.getByText('Rejected. Nothing was changed.')).toBeVisible();
-    await expect(item).toHaveCount(0);
+    await item.getByRole('button', { name: 'Do not make' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('No quote was made.', { exact: true })).toBeVisible();
+    await expect(inboxRow(page, lead.name)).toHaveCount(0);
   });
 });
