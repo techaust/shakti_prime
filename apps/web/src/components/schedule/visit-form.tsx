@@ -455,8 +455,12 @@ export function VisitForm({
                 id="visit-who"
                 className="sm:col-span-2"
                 label={t('who')}
-                // Said whole: a phone's box is too narrow for a name and what became of them.
-                helper={gone === undefined ? undefined : whoWords(gone)}
+                // Said whole on a phone, whose box is too narrow for a name and what became of them.
+                helper={
+                  gone === undefined ? undefined : (
+                    <span className="sm:hidden">{whoWords(gone)}</span>
+                  )
+                }
                 error={
                   wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined
                 }

@@ -139,7 +139,7 @@ export function ListFilters({
         )}
       >
         {search === undefined ? null : (
-          <span className={cn('relative flex w-60', wraps ? 'max-md:w-full' : 'max-md:w-52')}>
+          <span className={cn('relative flex', wraps ? 'w-72 max-md:w-full' : 'w-60 max-md:w-52')}>
             <SearchIcon
               aria-hidden
               className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
