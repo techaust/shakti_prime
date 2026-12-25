@@ -22,9 +22,7 @@ describe('the bar of a page’s buttons', () => {
     expect(none).not.toContain('data-action-bar');
     // `may && <Button/>` for a person who may not.
     for (const nothing of [false, null, undefined, '']) {
-      expect(
-        draw({ primary: nothing, secondary: nothing, actions: nothing, description: nothing }),
-      ).toBe(none);
+      expect(draw({ primary: nothing, secondary: nothing, description: nothing })).toBe(none);
     }
   });
 });
