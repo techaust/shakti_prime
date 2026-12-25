@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDate } from '../../../screens/format';
 import { countHref, countReviewHref, countStateTone } from '../../../screens/stock-counts';
+import { ROW_NAME } from '../row-name';
 
 /** What the reader may do with the counts of one company. */
 export interface CountRights {
@@ -101,7 +102,7 @@ export async function CountsList({
                 {door === undefined ? (
                   <span className="font-semibold">{row.hubName}</span>
                 ) : (
-                  <Link href={door.href} className="font-semibold hover:underline">
+                  <Link href={door.href} className={ROW_NAME}>
                     {row.hubName}
                   </Link>
                 )}

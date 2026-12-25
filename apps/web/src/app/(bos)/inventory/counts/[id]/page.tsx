@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { getStockCountSheet } from '../../../../../actions/stock-counts';
 import { CountTasks } from '../../../../../components/inventory/counts/count-tasks';
 import { CountingScreen } from '../../../../../components/inventory/counts/counting-screen';
-import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { SheetNotRead } from '../../../../../components/inventory/counts/sheet-not-read';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -58,7 +58,7 @@ export default async function CountingPage({
         title={t('sheet.title')}
         back={{ href: '/inventory/counts', label: t('title') }}
       >
-        <ReadFailed
+        <SheetNotRead
           title={t('sheet.failed')}
           failure={firstFailure(sheet) ?? { error: 'internal', attempt: 0 }}
         />

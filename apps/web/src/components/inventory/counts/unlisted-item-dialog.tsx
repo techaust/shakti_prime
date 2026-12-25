@@ -16,6 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ItemFinder } from './item-finder';
+import type { Row } from './use-save-count';
 
 /** An item that stands in a bin where the count listed none: its bin, then the item itself. */
 export function UnlistedItemDialog({
@@ -30,7 +31,8 @@ export function UnlistedItemDialog({
   bin: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
-  onChoose: (bin: StockCountBinDto, item: ItemDto) => void;
+  /** The item as a line of the sheet, to be counted like the others. */
+  onChoose: (row: Row) => void;
 }) {
   const t = useTranslations('inventory.counts.sheet');
   const common = useTranslations('common');
@@ -66,7 +68,7 @@ export function UnlistedItemDialog({
           chooseLabel={(item) => t('countItem', { name: item.name })}
           onChoose={(item) => {
             const found = bins.find((b) => b.id === chosen);
-            if (found !== undefined) onChoose(found, item);
+            if (found !== undefined) onChoose(unlisted(found, item));
           }}
         />
         <DialogFooter>
@@ -78,3 +80,18 @@ export function UnlistedItemDialog({
     </Dialog>
   );
 }
+
+/** An item found in a bin the sheet did not list it in, to be counted like the others. */
+const unlisted = (bin: StockCountBinDto, item: ItemDto): Row => ({
+  binId: bin.id,
+  binCode: bin.code,
+  itemId: item.id,
+  itemName: item.name,
+  sku: item.sku,
+  unit: item.unit,
+  isSerialTracked: item.isSerialTracked,
+  serialPattern: null,
+  state: 'to_count',
+  countedQty: null,
+  serialNos: null,
+});

@@ -1,3 +1,4 @@
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
@@ -25,7 +26,7 @@ import { Page } from '../../../../components/shell/page';
 import { PageMore } from '../../../../components/shell/page-more';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { ITEM_CATEGORIES } from '../../../../screens/contract-values';
+import { ITEM_CATEGORIES, STOCK_ITEMS_ONLY } from '../../../../screens/contract-values';
 import { companyParam } from '../../../../screens/customers';
 import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list';
 import { firstFailure } from '../../../../screens/result';
@@ -53,11 +54,13 @@ function one(value: string | string[] | undefined): string | undefined {
 function filtersOf(query: Record<string, string | string[] | undefined>, entityId?: number) {
   const hub = one(query.hub);
   const category = one(query.category);
+  const only = one(query.only);
   const search = one(query.q)?.trim().slice(0, 80);
   return {
     ...(entityId === undefined ? {} : { entityId }),
     ...(hub !== undefined && UUID.test(hub) ? { hubId: hub } : {}),
     ...(category !== undefined && oneOf(ITEM_CATEGORIES, category) ? { category } : {}),
+    ...(only !== undefined && oneOf(STOCK_ITEMS_ONLY, only) ? { only } : {}),
     ...(search === undefined || search === '' ? {} : { search }),
   };
 }
@@ -66,7 +69,8 @@ function filtersOf(query: Record<string, string | string[] | undefined>, entityI
  * Stock (docs/03-roadmap-appendix/phase3.md §6.2): what runs low and what each item needs, or every
  * item with where it stands, over the companies in the top bar or the one `?company=` names. It
  * opens on what runs low for a person who can order, on every item for anyone else. `hub`,
- * `category` and `q` filter the list, and `show` says how far it has grown.
+ * `category` and `q` filter the list, `only` leaves of every item what the overview counts, and
+ * `show` says how far it has grown.
  */
 export default async function StockPage({
   searchParams,
@@ -81,8 +85,9 @@ export default async function StockPage({
   const view: View =
     query.view === 'low' || query.view === 'items' ? query.view : orders ? 'low' : 'items';
   const steps = stepsParam(query.show);
-  const filters = filtersOf(query, asked);
-  const filtered = filters.hubId ?? filters.category ?? filters.search;
+  const { only, ...filters } = filtersOf(query, asked);
+  const onlyItems = view === 'items' ? only : undefined;
+  const filtered = filters.hubId ?? filters.category ?? filters.search ?? onlyItems;
   const scope = asked === undefined ? {} : { entityId: asked };
 
   const names = companyNames(access);
@@ -97,7 +102,9 @@ export default async function StockPage({
       ? readGrown(steps, (page) => listRunningLow({ ...filters, ...page }))
       : Promise.resolve(undefined),
     view === 'items'
-      ? readGrown(steps, (page) => listStockItems({ ...filters, ...page }))
+      ? readGrown(steps, (page) =>
+          listStockItems({ ...filters, ...(only === undefined ? {} : { only }), ...page }),
+        )
       : Promise.resolve(undefined),
   ]);
   const answer = low ?? items;
@@ -107,8 +114,11 @@ export default async function StockPage({
     company: asked === undefined ? undefined : String(asked),
     hub: filters.hubId,
     category: filters.category,
+    only: onlyItems,
     q: filters.search,
   };
+  // What an item's page goes back to: this list, as it was filtered and as far as it had grown.
+  const list = withQuery('', { ...kept, show: steps > 1 ? String(steps) : undefined }).slice(1);
 
   return (
     <Page
@@ -143,6 +153,7 @@ export default async function StockPage({
         label={t('filters.label')}
         search={{ param: 'q', label: t('filters.search'), least: 1 }}
         filters={await filterRow({
+          view,
           hubs: hubs.ok ? hubs.data.hubs : [],
           companies: several ? principal.entityIds.map((id) => [id, names[id]] as const) : [],
         })}
@@ -152,10 +163,10 @@ export default async function StockPage({
       ) : null}
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {low?.ok === true && low.data.items.length > 0 ? (
-        <RunningLowList rows={low.data.items} companies={companies} />
+        <RunningLowList rows={low.data.items} companies={companies} list={list} />
       ) : null}
       {items?.ok === true && items.data.items.length > 0 ? (
-        <StockItemsList rows={items.data.items} companies={companies} />
+        <StockItemsList rows={items.data.items} companies={companies} list={list} />
       ) : null}
       {answer?.ok === true && answer.data.items.length === 0 ? (
         <Nothing view={view} filtered={filtered !== undefined} company={kept.company} />
@@ -199,11 +210,16 @@ async function moreItems(view: View, entityId: number | undefined): Promise<More
   ];
 }
 
-/** The filters: the company of a person who looks at several, the hub, the category. */
+/**
+ * The filters: the company of a person who looks at several, the hub, the category and, on every
+ * item, what the overview counts.
+ */
 async function filterRow({
+  view,
   hubs,
   companies,
 }: {
+  view: View;
   hubs: readonly { id: string; name: string; kind: string }[];
   companies: readonly (readonly [number, string | undefined])[];
 }): Promise<ListFilter[]> {
@@ -234,6 +250,19 @@ async function filterRow({
       all: t('anyCategory'),
       options: ITEM_CATEGORIES.map((c) => ({ value: c, label: catalogue(`categories.${c}`) })),
     },
+    ...(view === 'items'
+      ? [
+          {
+            param: 'only',
+            label: t('only'),
+            all: t('anyStock'),
+            options: STOCK_ITEMS_ONLY.map((only) => ({
+              value: only,
+              label: t(only, { days: WORKSHOP_DEFAULTS.stock.noMovementDays }),
+            })),
+          },
+        ]
+      : []),
   ];
 }
 

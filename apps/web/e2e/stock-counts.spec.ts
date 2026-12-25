@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   chooseMore,
   dataGrid,
@@ -65,8 +65,40 @@ async function countCable(page: Page, bin: string, qty: string): Promise<void> {
   await expect(lineIn(page, 'Counted', bin, cable.name)).toContainText(`You entered ${qty} metres`);
 }
 
-/** Starts a count of the project's whole hub from the list, which opens its counting screen. */
-async function startCount(page: Page): Promise<void> {
+/**
+ * On a phone with the text at double size, a narrow one too: nothing runs off the side of the
+ * screen, no button of the bar at its foot either, which the page's width does not count; and
+ * `name` keeps its room.
+ */
+async function expectRoomForLargeText(page: Page, name?: Locator): Promise<void> {
+  const own = page.viewportSize();
+  if (projectName() !== 'phone' || own === null) return;
+  const text = (size: string) =>
+    page.evaluate((to) => {
+      document.documentElement.style.fontSize = to;
+    }, size);
+  await text('200%');
+  for (const width of [own.width, 400, 320]) {
+    await page.setViewportSize({ width, height: own.height });
+    // Against the width that was set: on a phone the window's own grows with what runs off it.
+    const beyond = await page.evaluate(
+      (screen) => [
+        ...(document.documentElement.scrollWidth > screen ? ['the page'] : []),
+        ...[...document.querySelectorAll('main :is(button, a, input, select, h1, h2, li)')]
+          .filter((part) => part.getBoundingClientRect().right > screen + 0.5)
+          .map((part) => part.textContent),
+      ],
+      width,
+    );
+    expect(beyond, `off a screen of ${String(width)} px`).toEqual([]);
+  }
+  await page.setViewportSize(own);
+  if (name !== undefined) expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+  await text('');
+}
+
+/** Starts a count of the project's whole hub, or of one bin, from the list, which opens it. */
+async function startCount(page: Page, bin?: string): Promise<void> {
   const { hub } = journey();
   await page.goto('/inventory/counts');
   await (await hydrated(page.getByRole('button', { name: 'Start a count' }))).click();
@@ -74,6 +106,10 @@ async function startCount(page: Page): Promise<void> {
   await start.getByLabel('Hub', { exact: true }).selectOption({ label: hub.name });
   await expect(start.getByLabel('The whole hub')).toBeChecked();
   await expectNoAxeViolations(page);
+  if (bin !== undefined) {
+    await start.getByLabel('Chosen bins').check();
+    await start.getByLabel(new RegExp(`^${bin} `)).check();
+  }
   await start.getByRole('button', { name: 'Start count' }).click();
   await expect(page.getByText('Count started.')).toBeVisible();
   await expect(page.getByRole('heading', { name: hub.name, level: 1 })).toBeVisible();
@@ -95,13 +131,6 @@ async function sendForReview(page: Page): Promise<void> {
   await expect(page.getByText('Sent for review.')).toBeVisible();
   await expect(page.getByText('This count is sent for review')).toBeVisible();
 }
-
-/** An item of a bin as the counting screen before vs-stock listed it. */
-const itemIn = (page: Page, bin: string, name: string) =>
-  page
-    .getByRole('list', { name: `Items in bin ${bin}` })
-    .getByRole('listitem')
-    .filter({ hasText: name });
 
 const MORE = 'More about this count';
 const reviewOf = (countingUrl: string) =>
@@ -176,6 +205,69 @@ test.describe('a stock count', () => {
       await counting.close();
     });
 
+    test('loses nothing where the signal is slow or gone', async ({ page }) => {
+      const { cable, pump, serials } = journey();
+      const [first] = STOCK_COUNT_JOURNEY.bins;
+      const code = '**/_next/static/chunks/**';
+      await startCount(page, first);
+      await takeUp(page, first, cable.name);
+      const qty = await hydrated(cardOf(page, cable.name).getByLabel('How many metres are here?'));
+      await qty.fill('38');
+
+      // The form for an unlisted item is fetched on the press: with no signal that is said, what is
+      // typed stays, and the next press opens it.
+      await page.waitForLoadState('networkidle');
+      await page.route(code, (route) => route.abort('internetdisconnected'));
+      const add = page.getByRole('button', { name: 'Add an unlisted item' });
+      await add.click();
+      await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
+      await expect(qty).toHaveValue('38');
+      await expect(add).toBeFocused();
+      await page.unroute(code);
+      await add.click();
+      const unlisted = page.getByRole('dialog');
+      await expect(unlisted).toBeVisible();
+      await unlisted.getByRole('button', { name: 'Not now' }).click();
+      await expect(qty).toHaveValue('38');
+      await countCable(page, first, '38');
+
+      // The pump is next. Its box stands in the server's own page.
+      const html = await (await page.request.get(page.url())).text();
+      expect(html).toContain('id="count-serial"');
+      const known = new Set(html.match(/\/_next\/static\/chunks\/[^"'\\?]+/g));
+      let release: () => void = () => undefined;
+      const signal = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(code, async (route) => {
+        // What the server's page does not name itself comes late.
+        if (!known.has(new URL(route.request().url()).pathname)) await signal;
+        await route.continue();
+      });
+      await page.goto(page.url(), { waitUntil: 'commit' });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await hydrated(page.getByRole('button', { name: 'Add an unlisted item' }));
+      await expect(save).toHaveAttribute('aria-busy', 'true');
+      const serial = cardOf(page, pump.name).getByLabel('Or type the serial number');
+      const address = page.url();
+      await serial.fill(serials[0]);
+      await serial.press('Enter');
+      await save.click({ force: true });
+      release();
+      await expect(save).not.toHaveAttribute('aria-busy', 'true');
+      expect(page.url()).toBe(address);
+      await expect(serial).toHaveValue(serials[0]);
+      await serial.press('Enter');
+      await expect(cardOf(page, pump.name).getByText('1 serial number so far.')).toBeVisible();
+      await page.unroute(code);
+
+      await chooseMore(page, MORE, 'Cancel the count');
+      const cancel = page.getByRole('dialog', { name: 'Cancel this count' });
+      await cancel.getByLabel('Reason').fill('Started to try the signal');
+      await cancel.getByRole('button', { name: 'Cancel the count' }).click();
+      await expect(page.getByText('Count cancelled.')).toBeVisible();
+    });
+
     test('is started for a hub', async ({ page }) => {
       const { hub, cable } = journey();
       // The cable's page, to open again as the counter.
@@ -208,6 +300,10 @@ test.describe('a stock count', () => {
       // It says the stock is being counted.
       await expect(page.getByText('Some of this stock is being counted')).toBeVisible();
       await expect(page.getByRole('main')).not.toContainText(hub.name);
+      // Hidden is said to be hidden, in one place: nothing beside it says that there is none.
+      await expect(page.getByRole('main')).not.toContainText(
+        /None on hand|No stock is held|No movements yet|Nothing has moved/,
+      );
       await expectBlind(page);
       await expectNoAxeViolations(page);
 
@@ -224,6 +320,10 @@ test.describe('a stock count', () => {
       await expectBlind(page);
       await snap(page, 'count-to-count');
       await expectNoAxeViolations(page);
+
+      // With the text at double size on a phone the item's name keeps its room beside or under its
+      // bin, and nothing runs off the screen.
+      await expectRoomForLargeText(page, page.getByRole('heading', { level: 2 }).first());
 
       // The cable in the first bin: 38 metres on the shelf. Nothing typed is no count.
       await takeUp(page, first, cable.name);
@@ -258,6 +358,8 @@ test.describe('a stock count', () => {
       await expect(lineIn(page, 'Counted', first, pump.name)).toContainText(
         'You found 2 serial numbers',
       );
+      // Nor with everything counted, each line with its button.
+      await expectRoomForLargeText(page);
 
       await expect(page.getByText('Every item is counted.')).toBeVisible();
       await expectBlind(page);
@@ -303,13 +405,21 @@ test.describe('a stock count', () => {
       await question(stale).getByLabel('Why the stock differs').fill('Too early');
 
       // The first bin's cable again: back to counting, then counted at 40 on the counting screen.
-      await (
-        await hydrated(
-          page
-            .getByRole('button', { name: `Count again: ${cable.name} in bin ${first}` })
-            .filter({ visible: true }),
-        )
-      ).click();
+      const countAgain = await hydrated(
+        page
+          .getByRole('button', { name: `Count again: ${cable.name} in bin ${first}` })
+          .filter({ visible: true }),
+      );
+      await countAgain.click();
+      // It asks first: the count goes back to its counter.
+      const again = page.getByRole('alertdialog', { name: `Count ${cable.name} again?` });
+      await expect(again).toBeVisible();
+      await expectNoAxeViolations(page);
+      await again.getByRole('button', { name: 'Keep what was counted' }).click();
+      await expect(again).toHaveCount(0);
+      await expect(countAgain).toBeFocused();
+      await countAgain.click();
+      await again.getByRole('button', { name: 'Count again' }).click();
       await expect(page.getByText('Asked for that item to be counted again.')).toBeVisible();
       await expect(page.getByText('1 item is being counted again')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Post the count' })).toHaveCount(0);
@@ -390,63 +500,50 @@ test.describe('a stock count', () => {
       test.use(signedInAs('inventoryManager'));
 
       test('says where the records had it, on the review and once posted', async ({ page }) => {
-        const { hub, cable, pump, serials } = journey();
+        const { hub, pump, serials } = journey();
         const [first, second] = STOCK_COUNT_JOURNEY.bins;
-        const sentence = `The records had it in bin ${first}, ${hub.name}.`;
-        await page.goto('/inventory/counts');
-        await (await hydrated(page.getByRole('button', { name: 'Start a count' }))).click();
-        const start = page.getByRole('dialog', { name: 'Start a stock count' });
-        await start.getByLabel('Hub', { exact: true }).selectOption({ label: hub.name });
-        await start.getByLabel('Chosen bins').check();
-        await start.getByLabel(new RegExp(`^${second} `)).check();
-        await start.getByRole('button', { name: 'Start count' }).click();
-        await expect(
-          page.getByRole('heading', { name: `Count ${hub.name}`, level: 1 }),
-        ).toBeVisible();
+        const sentence = `The records had ${serials[0]} in bin ${first}, ${hub.name}.`;
+        await startCount(page, second);
 
         // The cable as the records have it, and a pump found that nothing here lists.
-        const cableRow = itemIn(page, second, cable.name);
-        await (
-          await hydrated(cableRow.getByRole('button', { name: `Count ${cable.name}` }))
-        ).click();
-        await cableRow.getByLabel('Quantity counted').fill('9');
-        await cableRow.getByRole('button', { name: 'Save count' }).click();
-        await expect(cableRow).toContainText('You entered 9 metres');
-        await page.getByLabel('Find an item').fill(pump.sku);
-        await page.getByRole('button', { name: 'Find', exact: true }).click();
-        const found = page.getByRole('region', { name: "Found an item that isn't listed?" });
+        await countCable(page, second, '9');
+        await (await hydrated(page.getByRole('button', { name: 'Add an unlisted item' }))).click();
+        const found = page.getByRole('dialog', { name: 'Add an unlisted item' });
+        await found.getByLabel('Find an item').fill(pump.sku);
+        await found.getByRole('button', { name: 'Find', exact: true }).click();
         await found.getByRole('button', { name: `Count ${pump.name}` }).click();
-        const serial = found.getByLabel('Serial number', { exact: true });
+        const card = cardOf(page, pump.name);
+        const serial = await hydrated(card.getByLabel('Or type the serial number'));
         await serial.fill(serials[0]);
         await serial.press('Enter');
-        await found.getByRole('button', { name: 'Save count' }).click();
-        const pumpRow = itemIn(page, second, pump.name);
-        await expect(pumpRow).toContainText('You found 1 serial number');
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(lineIn(page, 'Counted', second, pump.name)).toContainText(
+          'You found 1 serial number',
+        );
         // Whoever counts is told nothing of the other bin.
         await expect(page.getByRole('main')).not.toContainText(first);
-        await expect(page.getByRole('main')).not.toContainText('The records had it');
-        await page.getByRole('button', { name: 'Send for review' }).click();
-        await expect(page.getByText('Sent for review.')).toBeVisible();
+        await expect(page.getByRole('main')).not.toContainText('The records had');
+        await sendForReview(page);
 
-        await page.getByRole('link', { name: 'Review this count' }).click();
-        const lines = dataGrid(page, 'What was counted, against the records');
-        await expect(rowOf(lines, serials[0])).toContainText('+1');
-        await expect(rowOf(lines, serials[0])).toContainText(sentence);
-        await expect(rowOf(lines, cable.name)).not.toContainText('The records had it');
+        await chooseMore(page, MORE, 'Review this count');
+        const lines = dataGrid(page, 'Differences');
+        await expect(rowOf(lines, pump.name)).toContainText('+1');
+        await expect(rowOf(lines, pump.name)).toContainText(sentence);
         // The Inventory Manager sees no value, so nothing is said of the company's total.
         await expect(page.getByText(/Some items were found here/)).toHaveCount(0);
         await expectNoAxeViolations(page);
 
-        const post = page.getByRole('region', { name: 'Post this count' });
-        await post.getByLabel('Note for the records').fill('One pump stood in the wrong bin');
-        await post.getByRole('button', { name: 'Post count' }).click();
-        const confirm = page.getByRole('dialog', { name: 'Post this count now' });
-        await expect(confirm).toContainText('1 line changes stock. This cannot be undone.');
-        await confirm.getByRole('button', { name: 'Post count' }).click();
+        await (await hydrated(page.getByRole('button', { name: 'Post the count' }))).click();
+        const question = page.getByRole('dialog', { name: 'Post this count?' });
+        await expect(question).toContainText('The stock of 1 item changes');
+        await question.getByLabel('Why the stock differs').fill('One pump stood in the wrong bin');
+        await question.getByRole('button', { name: 'Post the count' }).click();
         await expect(
           page.getByText('Count posted. The stock now matches what was counted.'),
         ).toBeVisible();
-        await expect(rowOf(lines, serials[0])).toContainText(sentence);
+        await expect(rowOf(dataGrid(page, 'What was corrected'), pump.name)).toContainText(
+          sentence,
+        );
         const url = new URL(page.url());
         reviewPath = `${url.pathname}${url.search}`;
       });
@@ -458,22 +555,26 @@ test.describe('a stock count', () => {
       test('says beside the net value that the total did not change, and on the sheet', async ({
         page,
       }) => {
-        const { hub, serials } = journey();
+        const { hub, pump, serials } = journey();
         const [first] = STOCK_COUNT_JOURNEY.bins;
-        const sentence = `The records had it in bin ${first}, ${hub.name}.`;
+        const sentence = `The records had ${serials[0]} in bin ${first}, ${hub.name}.`;
         const total =
           "Some items were found here but recorded in another bin. Moving them does not change the company's total stock.";
         expect(reviewPath).not.toBe('');
         await page.goto(reviewPath);
-        const lines = dataGrid(page, 'What was counted, against the records');
-        await expect(rowOf(lines, serials[0])).toContainText(sentence);
+        await expect(rowOf(dataGrid(page, 'What was corrected'), pump.name)).toContainText(
+          sentence,
+        );
+        await page.goto(`${reviewPath.replace(/\?.*$/, '')}?view=value`);
         await expect(page.getByText(/Net value of the differences/)).toBeVisible();
         await expect(page.getByText(total)).toBeVisible();
         await expectNoAxeViolations(page);
 
         await page.goto(reviewPath.replace('/review', '/sheet'));
         const sheet = page.frameLocator('iframe[title="Stock count sheet"]');
-        await expect(sheet.getByText(sentence)).toBeVisible();
+        await expect(
+          sheet.getByText(`The records had it in bin ${first}, ${hub.name}.`),
+        ).toBeVisible();
         await expect(sheet.getByText(total)).toBeVisible();
         await expectNoAxeViolations(page, { removeFrames: 'iframe[title="Stock count sheet"]' });
       });

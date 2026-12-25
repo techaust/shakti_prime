@@ -59,11 +59,12 @@ export async function DispatchSteps({
   // How many steps are behind it: picked, cleared to leave, on the road, delivered.
   const done = { draft: 0, ready: held ? 1 : 2, in_transit: 3, delivered: 4 }[state];
   const left = linesLeft(dispatch);
-  const details: (string | undefined)[] = [
+  const at = (when: string) => <time dateTime={when}>{day(when)}</time>;
+  const details: ReactNode[] = [
     done === 0 ? (left === 0 ? t('allPicked') : t('left', { count: left })) : undefined,
     done === 1 ? t('waits') : undefined,
-    dispatch.departedAt === null ? undefined : day(dispatch.departedAt),
-    dispatch.deliveredAt === null ? undefined : day(dispatch.deliveredAt),
+    dispatch.departedAt === null ? undefined : at(dispatch.departedAt),
+    dispatch.deliveredAt === null ? undefined : at(dispatch.deliveredAt),
   ];
   const names = [
     t('picked'),
@@ -72,7 +73,7 @@ export async function DispatchSteps({
     t('delivered'),
   ];
   const stateOf = (i: number): StepState => (i < done ? 'done' : i === done ? 'now' : 'next');
-  const at = Math.min(done, names.length - 1);
+  const reached = Math.min(done, names.length - 1);
   const next = names[done + 1];
   return (
     <StepLine
@@ -88,9 +89,9 @@ export async function DispatchSteps({
         };
       })}
       progressText={t('progress', {
-        step: at + 1,
+        step: reached + 1,
         steps: names.length,
-        name: names[at] ?? '',
+        name: names[reached] ?? '',
       })}
       {...(next === undefined ? {} : { nextText: t('next', { name: next }) })}
       allLabel={t('all')}
@@ -99,7 +100,7 @@ export async function DispatchSteps({
 }
 
 /** What a dispatch carries: each line with its serial numbers, and how much of it is picked. */
-async function Carries({
+export async function Carries({
   dispatch,
   bins,
 }: {
@@ -110,10 +111,7 @@ async function Carries({
   const t = await getTranslations('dispatch.sheet');
   const picking = dispatch.state === 'draft';
   const valued = dispatch.lines.some((line) => line.value !== null);
-  const binsOf = (line: DispatchLineDto) =>
-    (bins?.lines.find((entry) => entry.lineId === line.id)?.bins ?? [])
-      .map((bin) => bin.code)
-      .join(', ');
+  const shelfOf = (line: DispatchLineDto) => bins?.lines.find((entry) => entry.lineId === line.id);
   return (
     <Section title={t('linesCaption')} note={String(dispatch.lines.length)}>
       <PlainTable
@@ -156,11 +154,13 @@ async function Carries({
                   id: 'bin',
                   header: t('bin'),
                   cell: (line: DispatchLineDto) => {
-                    const from = binsOf(line);
-                    return from === '' ? (
-                      <span className="text-text-muted">{t('noBin')}</span>
-                    ) : (
-                      from
+                    const shelf = shelfOf(line);
+                    const from = shelf?.bins.map((bin) => bin.code).join(', ') ?? '';
+                    if (from !== '') return from;
+                    return (
+                      <span className="text-text-muted">
+                        {shelf?.counted === true ? t('beingCounted') : t('noBin')}
+                      </span>
                     );
                   },
                 },

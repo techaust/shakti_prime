@@ -3,6 +3,7 @@
 
 import type { Route } from 'next';
 import { groupIndian } from '../print/group-indian';
+import { withQuery } from './grown-list';
 
 export { quantityFromTyped } from './typed-quantity';
 
@@ -12,6 +13,16 @@ export function formatQty(qty: string): string {
   const kept = fraction.replace(/0+$/, '');
   const grouped = groupIndian(whole.replace(/^0+(?=\d)/, ''));
   return kept === '' ? grouped : `${grouped}.${kept}`;
+}
+
+/**
+ * What is on hand and neither held for orders nor free, as people read it: picked and waiting to
+ * leave, or in quarantine. Undefined when there is none, and the other two make up the whole.
+ */
+export function setApart(onHand: number, held: number, free: number): string | undefined {
+  // To the ledger's three decimals, without the stray digits of binary fractions.
+  const rest = (onHand - held - free).toFixed(3);
+  return Number(rest) > 0 ? formatQty(rest) : undefined;
 }
 
 /**
@@ -26,9 +37,31 @@ export function rupeesOfRate(rate: string): string {
   return `${(paise / 100n).toString()}.${(paise % 100n).toString().padStart(2, '0')}`;
 }
 
-/** An item's stock card in a company. */
-export function stockCardHref(entityId: number, itemId: string): Route {
-  return `/inventory/stock/${String(entityId)}/${itemId}` as Route;
+/**
+ * An item's page in a company; `list` is the address of the Stock list it is opened from, without
+ * its path, so that the way back finds the list as it was.
+ */
+export function stockCardHref(entityId: number, itemId: string, list?: string): Route {
+  return withQuery(`/inventory/stock/${String(entityId)}/${itemId}`, { list });
+}
+
+/** What of the Stock list's address its way back keeps. */
+const LIST_ADDRESS = ['view', 'company', 'hub', 'category', 'only', 'q', 'show'] as const;
+
+/**
+ * The Stock list an item's page goes back to: as it was, when the item was opened from it, else
+ * the list of the item's company. Only what the list's own address holds is taken.
+ */
+export function stockListHref(entityId: number, list: string | string[] | undefined): string {
+  const was = new URLSearchParams(typeof list === 'string' ? list : '');
+  const kept = LIST_ADDRESS.flatMap((name) => {
+    const value = was.get(name);
+    return value === null ? [] : [[name, value] as const];
+  });
+  return withQuery(
+    '/inventory/stock',
+    kept.length === 0 ? { company: String(entityId) } : Object.fromEntries(kept),
+  );
 }
 
 /** A serial's page in a company. */

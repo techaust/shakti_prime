@@ -9,6 +9,7 @@ import type {
   StockCountState,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 
 /** The counting screen of a count, in its company, on one bin when one is named. */
@@ -114,8 +115,8 @@ export function linesChangingStock(lines: readonly { variance: string | null }[]
 
 /** A counted quantity as the record command takes it: zero or more, up to three decimals. */
 export function countedQtyFromTyped(typed: string): string | undefined {
-  const text = typed.trim().replaceAll(',', '');
-  return /^\d{1,9}(\.\d{1,3})?$/.test(text) ? text : undefined;
+  const text = withoutCommas(typed);
+  return text !== undefined && /^\d{1,9}(\.\d{1,3})?$/.test(text) ? text : undefined;
 }
 
 /**
@@ -187,8 +188,10 @@ export interface ReviewItem {
   /** Serial numbers the records have and the shelf had not, and the other way round. */
   missing: string[];
   extra: string[];
-  /** The serial numbers found here that the records had in another bin, and which bin that is. */
-  found: { serialNo: string; binCode: string; hubName: string; inCount: boolean }[];
+  /** Of those too many: the other bin the records had one in, where its find moves it from. */
+  foundFrom: { serialNo: string; bin: string; hub: string }[];
+  /** One of those bins is not part of the count, so moving it changes no total. */
+  foundElsewhere: boolean;
   value: string | null;
   refusal: StockCountPostRefusal | null;
 }
@@ -258,18 +261,18 @@ export function reviewItems(lines: readonly StockCountReviewLineDto[]): ReviewIt
         differs: linesChangingStock(group) > 0,
         missing: serials(-1),
         extra: serials(1),
-        found: group.flatMap(({ serialNo, foundFrom }) =>
-          serialNo === null || foundFrom === null
+        foundFrom: group.flatMap((line) =>
+          line.foundFrom === null || line.serialNo === null
             ? []
             : [
                 {
-                  serialNo,
-                  binCode: foundFrom.binCode,
-                  hubName: foundFrom.hubName,
-                  inCount: foundFrom.inCount,
+                  serialNo: line.serialNo,
+                  bin: line.foundFrom.binCode,
+                  hub: line.foundFrom.hubName,
                 },
               ],
         ),
+        foundElsewhere: group.some((line) => line.foundFrom?.inCount === false),
         value: sumOrNull(
           group.map((line) => line.value),
           2,
@@ -279,10 +282,3 @@ export function reviewItems(lines: readonly StockCountReviewLineDto[]): ReviewIt
     ];
   });
 }
-
-/**
- * Whether something was found here that the records had in a bin this count leaves out: moving it
- * leaves the company's stock as it was, which the net value of the differences then does not say.
- */
-export const foundOutsideCount = (items: readonly ReviewItem[]): boolean =>
-  items.some((item) => item.found.some((place) => !place.inCount));

@@ -23,8 +23,8 @@ import {
 } from '../../actions/dispatch';
 import { dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import type { UploadLimitView } from '../companies/branding-dialog';
 import { useSayError } from '../../i18n/use-error-words';
+import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';

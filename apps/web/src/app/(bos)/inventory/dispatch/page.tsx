@@ -100,7 +100,7 @@ export default async function DispatchesPage({
           listDispatchWork({
             ...scope,
             view,
-            ...(kind === undefined ? {} : { kind }),
+            ...(kind === undefined ? {} : kind === 'bill_ends' ? { billEnds: true } : { kind }),
             ...(hubId === undefined ? {} : { hubId }),
             ...(since === undefined ? {} : { from: deliveredFrom(since, now) }),
             ...page,
@@ -260,6 +260,16 @@ async function filterRow({
               { value: 'to_pick', label: t('toPick') },
               { value: 'ready', label: t('ready') },
             ],
+          },
+        ]
+      : []),
+    ...(view === 'on_the_road'
+      ? [
+          {
+            param: 'kind',
+            label: t('bills'),
+            all: t('anyBill'),
+            options: [{ value: 'bill_ends', label: t('billEnds') }],
           },
         ]
       : []),

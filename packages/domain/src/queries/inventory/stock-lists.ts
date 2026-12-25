@@ -10,6 +10,7 @@ import {
   type ItemWaitingDto,
   type LowStockNeed,
   type RunningLowRowDto,
+  type StockItemsOnly,
   type StockItemRowDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -20,13 +21,13 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { openPurchaseOrder, purchaseOrderOverdueSql } from '../procurement/order-queries';
 import { containsPattern, startsWithPattern } from '../search-text';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
-import { belowReorderFor, freeAtRule, freeQty } from './reports';
+import { belowReorderFor, freeAtRule, freeQty, noMovementCutoff, noMovementSince } from './reports';
 import {
+  blindCompanies,
   companiesOf,
   companyArray,
   companyItemKey,
   companyItems,
-  countsBlind,
   hiddenHubsOf,
   type CompanyItem,
 } from './work-scope';
@@ -69,8 +70,42 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
          ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
       offset 0)`;
 
-/** A reorder rule that says its item runs low to this person, over `rr`, at one hub when asked. */
-const lowRule = (ctx: Ctx, hubId: string | undefined): SQL => sql`${belowReorderFor(ctx.principal)}
+/**
+ * An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`.
+ * The quarantine bins' balances are read once and each item looked up among them, so a counter's
+ * blind-count policy is weighed on those alone; asked item by item it was on every balance held.
+ * `is true` keeps it such a look-up: as a join it was guessed at a few rows and read for each item.
+ */
+const inQuarantine = (
+  companies: readonly number[],
+  hubId: string | undefined,
+): SQL => sql`((e.id, i.id) in (
+      select b.entity_id, b.item_id from stock_balances b
+       where b.entity_id = any(${companyArray(companies)}) and b.qty_on_hand > 0
+         and b.bin_id = any(array(select bn.id from bins bn where bn.kind = 'quarantine'))
+         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}) is true)`;
+
+/**
+ * An item on the All items list, over `i` (items) and `e` (the companies): held, and of what the
+ * overview counts when only that is asked for.
+ */
+const itemListed = (
+  companies: readonly number[],
+  hubId: string | undefined,
+  only: StockItemsOnly | undefined,
+  now: Date,
+): SQL => {
+  if (only === 'in_quarantine') return inQuarantine(companies, hubId);
+  return only === 'no_movement'
+    ? sql`${heldBy(hubId)} and ${noMovementSince(sql`e.id`, noMovementCutoff(now))}`
+    : heldBy(hubId);
+};
+
+/** A reorder rule that says its item runs low, over `rr` (`blind`: `blindCompanies()`), at one hub when asked. */
+const lowRule = (
+  blind: readonly number[],
+  hubId: string | undefined,
+): SQL => sql`${belowReorderFor(blind)}
     ${hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${hubId}`}`;
 
 interface Figures {
@@ -128,6 +163,7 @@ async function lowAmong(
   hubId: string | undefined,
 ): Promise<Set<string>> {
   if (items.length === 0) return new Set();
+  const blind = await blindCompanies(ctx);
   const rows = (await ctx.tx.execute(sql`
     select w.entity_id as "entityId", w.item_id as "itemId"
       from ${companyItems(items)}
@@ -136,7 +172,7 @@ async function lowAmong(
                       and n.qty_backordered > 0)
         or exists (select 1 from reorder_rules rr
                     where rr.entity_id = w.entity_id and rr.item_id = w.item_id
-                      and ${lowRule(ctx, hubId)})`)) as unknown as CompanyItem[];
+                      and ${lowRule(blind, hubId)})`)) as unknown as CompanyItem[];
   return new Set(rows.map(companyItemKey));
 }
 
@@ -144,8 +180,13 @@ async function lowAmong(
  * Stock › All items: each item a company holds, once, by name, with what is on hand, held for
  * orders and free, and the hubs it stands in; at one hub when it is named. The page's items are
  * found first and only theirs are summed, so no company's balances are added up as a whole.
+ * `only` leaves what the overview counts: what has not moved, or stands in quarantine.
  */
-export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<StockItemPageDto> {
+export async function listStockItems(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<StockItemPageDto> {
   const input = parseQueryInput(ListStockItemsInput, rawInput, 'inventory.stock.items');
   const companies = companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
@@ -153,7 +194,7 @@ export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<Stock
   const rows = (await ctx.tx.execute(sql`
     select e.id as "entityId", ${ITEM_COLUMNS}
       from items i cross join unnest(${companyArray(companies)}) as e(id)
-     where ${heldBy(input.hubId)} ${itemFilters(input)}
+     where ${itemListed(companies, input.hubId, input.only, now)} ${itemFilters(input)}
        ${
          after === undefined
            ? sql``
@@ -179,9 +220,36 @@ export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<Stock
 }
 
 /** The items below a reorder level, once each, over the companies given. */
-const lowItems = (ctx: Ctx, companies: readonly number[], hubId?: string): SQL => sql`
+const lowItems = (
+  blind: readonly number[],
+  companies: readonly number[],
+  hubId?: string,
+): SQL => sql`
       select distinct rr.entity_id, rr.item_id from reorder_rules rr
-       where rr.entity_id = any(${companyArray(companies)}) and ${lowRule(ctx, hubId)}`;
+       where rr.entity_id = any(${companyArray(companies)}) and ${lowRule(blind, hubId)}`;
+
+/** What runs low in these companies: below a level, or waited for by an order; each item once. */
+const runningLowItems = (blind: readonly number[], companies: readonly number[]): SQL => sql`(
+      select n.entity_id, n.item_id from reservation_needs n
+       where n.entity_id = any(${companyArray(companies)}) and n.qty_backordered > 0
+      union ${lowItems(blind, companies)})`;
+
+/**
+ * How many rows each list the overview's stock health opens has in a company, by the list's own
+ * rule: a figure and the list it opens count the same.
+ */
+export function listedInStock(
+  blind: readonly number[],
+  list: 'running_low' | StockItemsOnly,
+  entityId: number,
+  now: Date,
+): SQL {
+  const companies = [entityId];
+  return list === 'running_low'
+    ? sql`(select count(*)::int from ${runningLowItems(blind, companies)} y)`
+    : sql`(select count(*)::int from items i cross join unnest(${companyArray(companies)}) as e(id)
+            where ${itemListed(companies, undefined, list, now)})`;
+}
 
 /** Where a need stands in the list, for the SQL that ranks it. */
 const rankOf = (need: LowStockNeed): SQL => sql.raw(String(LOW_STOCK_NEEDS.indexOf(need)));
@@ -210,7 +278,7 @@ export async function listRunningLow(
   const after = input.cursor === undefined ? undefined : decodeCursor(NeedCursor, input.cursor);
   const mine = companyArray(companies);
   const rows = (await ctx.tx.execute(sql`
-    with low as materialized (${lowItems(ctx, companies, input.hubId)}),
+    with low as materialized (${lowItems(await blindCompanies(ctx), companies, input.hubId)}),
     waiting as materialized (
       select distinct n.entity_id, n.item_id from reservation_needs n
        where n.entity_id = any(${mine}) and n.qty_backordered > 0),
@@ -277,6 +345,7 @@ async function lowRowsOf(
   if (page.length === 0) return [];
   const figures = await figuresOf(ctx, page, hubId);
   const supply = await itemSupplyOf(ctx.tx, page, now, hubId);
+  const blind = await blindCompanies(ctx);
   const details = (await ctx.tx.execute(sql`
     select w.entity_id as "entityId", w.item_id as "itemId",
            (select json_build_object('orders', count(distinct n.sales_order_id),
@@ -292,11 +361,9 @@ async function lowRowsOf(
                      'reorderLevel', ${QTY(sql`rr.reorder_level`)}) order by h.code, h.id), '[]')
               from reorder_rules rr join warehouses h on h.id = rr.warehouse_id
              where rr.entity_id = w.entity_id and rr.item_id = w.item_id
-               and ${lowRule(ctx, hubId)}) as "lowAt",
+               and ${lowRule(blind, hubId)}) as "lowAt",
            ${
-             countsBlind(ctx.principal)
-               ? sql`app.stock_count_hides(w.entity_id, w.item_id)`
-               : sql`false`
+             blind.length > 0 ? sql`app.stock_count_hides(w.entity_id, w.item_id)` : sql`false`
            } as "hiddenByCount"
       from ${companyItems(page)}`)) as unknown as (CompanyItem & LowDetail)[];
   const detailOf = new Map(details.map((d) => [companyItemKey(d), d]));
@@ -333,22 +400,20 @@ export async function readStockTabs(ctx: Ctx, rawInput: unknown): Promise<StockT
   const input = parseQueryInput(ReadStockTabsInput, rawInput, 'inventory.stock.tabs');
   const companies = companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-  const mine = companyArray(companies);
   const counted = (tab: ReadStockTabsInput['tabs'][number], rows: SQL): SQL =>
     input.tabs.includes(tab)
       ? sql`(select count(*)::int from (${rows} limit ${TAB_COUNT_LIMIT}) x)`
       : sql`null::int`;
+  const blind = input.tabs.includes('running_low') ? await blindCompanies(ctx) : [];
   const [row] = (await ctx.tx.execute(sql`
     select ${counted(
       'running_low',
-      sql`select 1 from (
-            select n.entity_id, n.item_id from reservation_needs n
-             where n.entity_id = any(${mine}) and n.qty_backordered > 0
-            union ${lowItems(ctx, companies)}) y`,
+      sql`select 1 from ${runningLowItems(blind, companies)} y`,
     )} as "runningLow",
     ${counted(
       'items',
-      sql`select 1 from items i cross join unnest(${mine}) as e(id) where ${heldBy(undefined)}`,
+      sql`select 1 from items i cross join unnest(${companyArray(companies)}) as e(id)
+           where ${itemListed(companies, undefined, undefined, new Date())}`,
     )} as items`)) as unknown as StockTabsDto[];
   return StockTabsDto.parse(row);
 }

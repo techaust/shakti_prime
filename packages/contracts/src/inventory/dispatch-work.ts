@@ -27,6 +27,8 @@ export const ListDispatchWorkInput = z
     view: DispatchWorkViewSchema,
     /** Only what is to be picked, or only what is ready (*To do* alone). */
     kind: DispatchToDoKindSchema.optional(),
+    /** Only an e-way bill that has run out or is about to (*On the road* alone). */
+    billEnds: z.boolean().optional(),
     /** The hub it leaves from. */
     hubId: IdSchema.optional(),
     /** Days in India it was delivered on, both included (*Delivered* alone). */
@@ -37,6 +39,7 @@ export const ListDispatchWorkInput = z
   })
   .strict()
   .refine((v) => v.kind === undefined || v.view === 'to_do', { path: ['kind'] })
+  .refine((v) => v.billEnds !== true || v.view === 'on_the_road', { path: ['billEnds'] })
   .refine((v) => (v.from === undefined && v.to === undefined) || v.view === 'delivered', {
     path: ['from'],
   })
@@ -115,6 +118,11 @@ export const PickBinsDto = z
           bins: z.array(
             z.object({ binId: IdSchema, code: z.string(), qty: StockQtySchema }).strict(),
           ),
+          /**
+           * Whether a live count of the hub covers the item and hides its bins from this reader, so
+           * that no bin here does not mean that none holds it.
+           */
+          counted: z.boolean(),
         })
         .strict(),
     ),

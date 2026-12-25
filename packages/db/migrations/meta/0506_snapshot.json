@@ -1,6 +1,6 @@
 {
-  "id": "23a4c1e7-0e1c-4076-a987-944e01a8950c",
-  "prevId": "2caf1261-b868-4778-97b2-5190b7342612",
+  "id": "10e17938-b61c-4606-8a3a-157803564adf",
+  "prevId": "511e3005-2c99-4e69-bb87-0ee95912eaaf",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9748,34 +9748,6 @@
           "method": "btree",
           "with": {}
         },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "dispatches_in_transit_idx": {
           "name": "dispatches_in_transit_idx",
           "columns": [
@@ -18541,27 +18513,6 @@
           "columns": [
             {
               "expression": "category",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -36633,12 +36584,6 @@
             },
             {
               "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

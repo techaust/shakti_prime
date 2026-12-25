@@ -37,7 +37,7 @@ import {
 import { readsRates } from '../procurement/vendor-read';
 import { reportPeriod } from '../reports/shared';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
-import { countsBlind, liveCount } from './work-scope';
+import { blindCompanies, companyArray, liveCount } from './work-scope';
 
 /**
  * The stock reports (H4, docs/03-roadmap-appendix/phase3.md §8.2, brief point 4): stock on hand,
@@ -96,10 +96,7 @@ const ORDER_OPEN_STATES = ['draft', 'approved', 'sent', 'partially_received'] as
  * A balance report 1 shows, over `b` (stock_balances) and `bn` (its bin): above zero, in the hub
  * and the bin kind asked for.
  */
-export function balanceShown(filters: {
-  hubId?: string | undefined;
-  binKind?: string | undefined;
-}): SQL {
+function balanceShown(filters: { hubId?: string | undefined; binKind?: string | undefined }): SQL {
   return sql`(b.qty_on_hand > 0 or b.qty_reserved > 0)
     ${filters.hubId === undefined ? sql`` : sql`and b.warehouse_id = ${filters.hubId}`}
     ${filters.binKind === undefined ? sql`` : sql`and bn.kind = ${filters.binKind}`}`;
@@ -125,15 +122,16 @@ export const freeAtRule: SQL = sql`coalesce((
 const belowReorder: SQL = sql`${freeAtRule} < rr.reorder_level`;
 
 /**
- * The rules below their level for this person, over `rr`, for the reports, the overview and the
+ * The rules below their level for the caller, over `rr` (`blind`: `blindCompanies()`), for the reports, the overview and the
  * Stock list alike. For a counter a live count hides the hub's balances from, the rules it covers
  * are left out: an item would else read as low because its stock cannot be seen.
  */
-export function belowReorderFor(principal: Principal): SQL {
-  if (!countsBlind(principal)) return belowReorder;
+export function belowReorderFor(blind: readonly number[]): SQL {
+  if (blind.length === 0) return belowReorder;
   return sql`${belowReorder} and not exists (
       select 1 from stock_counts c
-       where c.entity_id = rr.entity_id and c.warehouse_id = rr.warehouse_id and ${liveCount}
+       where c.entity_id = any(${companyArray(blind)})
+         and c.entity_id = rr.entity_id and c.warehouse_id = rr.warehouse_id and ${liveCount}
          and (c.scope_item_ids is null or rr.item_id = any(c.scope_item_ids)))`;
 }
 
@@ -142,7 +140,7 @@ export function belowReorderFor(principal: Principal): SQL {
  * stops at its first balance on hand, so a counter's blind-count policy (H3) is weighed on that
  * row rather than on every balance of the company (point 8's plans).
  */
-export function heldItem(entityId: number): SQL {
+function heldItem(entityId: number): SQL {
   return sql`exists (select 1 from stock_balances b
                       where b.entity_id = ${entityId} and b.item_id = i.id and b.qty_on_hand > 0
                      offset 0)`;
@@ -170,7 +168,7 @@ export function lastMovement(entityId: number): SQL {
  * join over every movement of the window, so a counter's blind-count policy is weighed on that
  * one row.
  */
-export function noMovementSince(entityId: number, cutoff: string): SQL {
+export function noMovementSince(entityId: number | SQL, cutoff: string): SQL {
   return sql`not exists (select 1 from stock_movements m
                           where m.entity_id = ${entityId} and m.item_id = i.id
                             and m.moved_at >= ${cutoff}::timestamptz
@@ -222,10 +220,11 @@ async function stockOnHandRows(
   if (filters.belowReorder) {
     // One row per reorder rule below its level, its quantities at its hub: the rules below their
     // level are found first (one sum of the hub's storage bins each), then their items.
+    const blind = await blindCompanies(ctx);
     const rows = (await ctx.tx.execute(sql`
       with rr as materialized (
         select rr.* from reorder_rules rr
-         where rr.entity_id = ${entityId} and ${belowReorderFor(ctx.principal)}
+         where rr.entity_id = ${entityId} and ${belowReorderFor(blind)}
            ${filters.hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${filters.hubId}`}
       )
       select i.id as "itemId", i.sku, i.name as "itemName", i.unit, i.category,
@@ -267,13 +266,14 @@ async function stockOnHandRows(
     });
   }
   // The page's items first (in category and code order, each holding a balance the report
-  // shows), then their hubs: the items are found by the company's balances of each, so no scan
-  // of the company's balances is needed.
+  // shows), then their hubs. `offset 0` keeps the balances a probe per item that stops at the first
+  // one shown, as in `heldItem()`, so a counter's blind-count policy is weighed on that row alone.
   const items = (await ctx.tx.execute(sql`
     select i.id, i.category::text as category, i.sku
       from items i
      where exists (select 1 from stock_balances b join bins bn on bn.id = b.bin_id
-                    where b.entity_id = ${entityId} and b.item_id = i.id and ${balanceShown(filters)})
+                    where b.entity_id = ${entityId} and b.item_id = i.id and ${balanceShown(filters)}
+                   offset 0)
        ${category}
        ${
          after === undefined
@@ -343,7 +343,13 @@ async function movementRows(
   const period = reportPeriod(filters, now);
   const inPeriod = sql`m.entity_id = ${entityId}
     and m.moved_at >= ${period.start}::timestamptz and m.moved_at < ${period.end}::timestamptz`;
-  const base = { report: 'movements' as const, entityId, from: period.from, to: period.to };
+  const base = {
+    report: 'movements' as const,
+    entityId,
+    from: period.from,
+    to: period.to,
+    hiddenByCount: await hiddenByCount(ctx, entityId),
+  };
   const valued = readsCosts(ctx.principal);
   if (filters.reason === undefined) {
     const rows = (await ctx.tx.execute(

@@ -13,7 +13,6 @@ import {
   formatSignedQty,
   linesChangingStock,
   resolveSerial,
-  foundOutsideCount,
   reviewItems,
   shownBin,
   statesOf,
@@ -206,24 +205,6 @@ describe('reviewItems()', () => {
       value: '-300.00',
     });
     expect(items[1]).toMatchObject({ binCode: 'B1', differs: false, value: null });
-  });
-
-  it('names the bin the records had a serial number in, and whether that bin is counted too', () => {
-    const found = (serialNo: string, inCount: boolean) =>
-      reviewed({
-        lineId: serialNo,
-        serialId: BIN_B,
-        serialNo,
-        foundFrom: { binCode: 'A2', hubCode: 'SH-1', hubName: 'Roadside shed', inCount },
-      });
-    const [item] = reviewItems([found('SP-004', false)]);
-    expect(item?.found).toEqual([
-      { serialNo: 'SP-004', binCode: 'A2', hubName: 'Roadside shed', inCount: false },
-    ]);
-    // Counted too: its own line takes it out of the old bin, so the net value needs no words.
-    expect(foundOutsideCount(reviewItems([found('SP-004', false)]))).toBe(true);
-    expect(foundOutsideCount(reviewItems([found('SP-004', true)]))).toBe(false);
-    expect(foundOutsideCount(reviewItems([reviewed({})]))).toBe(false);
   });
 
   it('gives no sum while a part is not counted, and keeps why it cannot post', () => {

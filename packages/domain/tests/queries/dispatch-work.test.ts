@@ -28,7 +28,9 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { cancelStockCount, startStockCount } from '../../src/commands/inventory/counts';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import { readInventoryHome } from '../../src/queries/inventory/home';
 import { listLapsingDispatches } from '../../src/queries/inventory/dispatch';
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
@@ -57,6 +59,8 @@ import { everyPage } from '../stock/work-fixture';
 
 const [ONE, TWO, THREE] = [1, 2, 3];
 const HOUR = 3_600_000;
+/** What tells of money, an amount of this file by itself: an id may hold its digits by chance. */
+const MONEY = /value|amount|cost|lender|\b(?:60000|75000)\b/i;
 
 let exec: Principal;
 let lenderId: string;
@@ -239,6 +243,27 @@ describe('To do', () => {
       linesPicked: 1,
       customerName: `Reservation farm ${worldOf(ONE).f.tag}`,
       ewayLapsing: false,
+    });
+  });
+
+  it('takes the bills that run out alone, as the overview counts them', async () => {
+    const who = await both();
+    const { items } = await list(who, { view: 'on_the_road', billEnds: true });
+    expect(names(items)).toEqual(['roadSooner', 'roadSoon']);
+    const counted = async (entityId: number) =>
+      (
+        await asPrincipal(who, (ctx) =>
+          readInventoryHome(ctx, { entityId, figures: ['ewayLapsing'] }),
+        )
+      ).figures.ewayLapsing;
+    for (const entityId of [ONE, TWO]) {
+      const listed = await asPrincipal(who, (ctx) =>
+        listDispatchWork(ctx, { entityId, view: 'on_the_road', billEnds: true, limit: 100 }),
+      );
+      expect(listed.items).toHaveLength((await counted(entityId)) ?? -1);
+    }
+    await expect(list(who, { view: 'to_do', billEnds: true })).rejects.toMatchObject({
+      code: 'validation_failed',
     });
   });
 
@@ -517,7 +542,7 @@ describe('the bins to pick from', () => {
     const { manager, s } = worldOf(ONE);
     const [line] = await dispatchLinesOf(ids.toPick ?? '');
     expect((await bins(manager, ids.toPick)).lines).toEqual([
-      { lineId: line?.id, bins: [{ binId: s.binA, code: 'A1', qty: '1.000' }] },
+      { lineId: line?.id, bins: [{ binId: s.binA, code: 'A1', qty: '1.000' }], counted: false },
     ]);
     expect((await bins(manager, ids.transfer)).lines[0]?.bins).toEqual([
       { binId: s.binB, code: 'B1', qty: '9.000' },
@@ -597,6 +622,28 @@ describe('the holds that take a loan turned down, panels not checked or a day go
   });
 });
 
+describe('while its hub is counted', () => {
+  it('says of a line that its bins are being counted, to whom the count is blind', async () => {
+    const { manager, s } = worldOf(ONE);
+    const store = await createTestPrincipal('store_manager', [ONE]);
+    const linesFor = async (who: Principal, dispatchId: string | undefined) =>
+      (await asPrincipal(who, (ctx) => readPickBins(ctx, { entityId: ONE, dispatchId }))).lines;
+    const count = await run<{ id: string }>(manager, startStockCount, {
+      entityId: ONE,
+      hubId: s.hub,
+      scope: 'hub',
+    });
+    for (const dispatchId of [ids.toPick, ids.transfer]) {
+      expect(await linesFor(store, dispatchId)).toMatchObject([{ bins: [], counted: true }]);
+      const [line] = await linesFor(manager, dispatchId);
+      expect(line?.bins).not.toEqual([]);
+      expect(line?.counted).toBe(false);
+    }
+    await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Not today' });
+    expect((await linesFor(store, ids.toPick))[0]?.counted).toBe(false);
+  });
+});
+
 describe('who opens it', () => {
   it('is for people: an agent and a voice session are refused, whatever they read', async () => {
     const reads: ((ctx: RequestContext) => Promise<unknown>)[] = [
@@ -634,7 +681,7 @@ describe('who opens it', () => {
       const own = await asPrincipalOn(manager, 'app_user', query);
       expect(own.items, name).not.toEqual([]);
       expect(await asPrincipalOn(manager, 'app_reader', query), name).toEqual(own);
-      expect(JSON.stringify(own), name).not.toMatch(/value|amount|cost|lender|60000|75000/i);
+      expect(JSON.stringify(own), name).not.toMatch(MONEY);
     }
   });
 });

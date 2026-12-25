@@ -19,7 +19,8 @@ import { useState, type SyntheticEvent } from 'react';
 import { extendReservation, moveReservation, releaseReservation } from '../../actions/reservations';
 import { formatDateTime } from '../../screens/format';
 import { plainQuantity } from '../../screens/quotes';
-import { SaveFailure, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 

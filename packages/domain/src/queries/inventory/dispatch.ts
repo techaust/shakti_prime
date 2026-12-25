@@ -313,7 +313,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
   }
   const transfer = row.kind === 'transfer';
   const lines = (await ctx.tx.execute(sql`
-    select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName", i.hsn,
+    select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName", i.hsn, i.unit,
            i.is_serial_tracked as tracked,
            (select sol.description from sales_order_lines sol
              where sol.id = l.sales_order_line_id and sol.kit_id is not null) as "kitName",

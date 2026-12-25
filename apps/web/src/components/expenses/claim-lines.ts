@@ -5,7 +5,7 @@ import type {
   UpdateExpenseClaimInput,
 } from '@shakti/contracts';
 import { clientId } from '../../screens/client-id';
-import { moneyFromTyped } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { istDay } from '../../screens/ist';
 
 /** A company the person may claim in, by name. */

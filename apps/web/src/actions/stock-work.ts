@@ -39,11 +39,12 @@ import {
   readStockTabs as readStockTabsQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn } from './support';
+import { parseInput, requestMeta, signedIn, signedInIn } from './support';
 
 // Thin wrappers (docs/06-api.md §4) for the reads of the stock, dispatch and stock count screens
 // (vs-stock): request context → query → DTO. A read that names a company runs in a request narrowed
-// to it; a list without one reads every company of the caller's request. Each query checks its input
+// to it, with the rights the caller's role holds there, as its page reads them; a list without one
+// reads every company of the caller's request, with the rights held in each of them. Each query checks its input
 // and the caller's rights. A rate and a value at cost come in answers of their own, never in a list.
 
 type Request = Parameters<typeof executeQuery>;
@@ -56,15 +57,18 @@ function companyOf(rawInput: unknown): number | undefined {
   return parseInput(EntityIdSchema.optional(), rawInput.entityId);
 }
 
-/** Runs one read for the signed-in person, in a request narrowed to the company its input names. */
+/**
+ * Runs one read for the signed-in person: in the company its input names, with the rights they hold
+ * there and no others, or over every company they view.
+ */
 async function read<T>(
   name: string,
   rawInput: unknown,
   run: (who: Request[0], within: Request[1]) => Promise<T>,
 ): Promise<ActionResult<T>> {
   return toResult(name, async () => {
-    const principal = await signedIn();
     const entityId = companyOf(rawInput);
+    const principal = entityId === undefined ? await signedIn() : await signedInIn(entityId);
     const { requestId } = await requestMeta();
     return run(principal, {
       requestId,

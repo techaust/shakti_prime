@@ -11,7 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { INVENTORY_HOME_JOURNEY } from './support/users';
+import { INVENTORY_HOME_JOURNEY, SNAPSHOT_COMPANY } from './support/users';
 
 // H4's Inventory home and stock reports (docs/03-roadmap-appendix/phase3.md §8.2). The seed gives
 // each project a godown of company 1 with a cable (25 metres in the counted bin, 5 in the other,
@@ -25,6 +25,19 @@ const J = INVENTORY_HOME_JOURNEY;
 /** A figure's link on the home, by its words. */
 function figure(page: Page, label: string | RegExp): Locator {
   return page.getByRole('link', { name: label });
+}
+
+/** Opens the line that folds the figures of zero, where the figure of these words stands in it. */
+async function unfold(page: Page, label: RegExp): Promise<void> {
+  const link = page.locator('li > a').filter({ hasText: label }).first();
+  const fold = page.locator('details:not([open])').filter({
+    has: page.locator('li > a').filter({ hasText: label }),
+  });
+  // The figures come after the page, so where one stands is asked until it is seen.
+  await expect(async () => {
+    if (await fold.isVisible()) await fold.locator('summary').click({ timeout: 2_000 });
+    await expect(link).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** The count a figure shows. */
@@ -48,17 +61,14 @@ interface FigureList {
   caption: string;
   /** What it says when it holds nothing. */
   empty: RegExp;
-  /** The rows the figure counts, of a list that shows others under them. */
-  only?: RegExp;
 }
 
 /** How many of a list's rows are the figure's (cards on the phone), none when it says so. */
-async function rowsShown(page: Page, { caption, empty, only }: FigureList): Promise<number> {
+async function rowsShown(page: Page, { caption, empty }: FigureList): Promise<number> {
   const grid = dataGrid(page, caption);
   await expect(grid.or(page.getByText(empty)).first()).toBeVisible();
   if (await page.getByText(empty).first().isVisible()) return 0;
-  const rows = grid.locator('tbody tr').or(grid.getByRole('listitem'));
-  return (only === undefined ? rows : rows.filter({ hasText: only })).count();
+  return grid.locator('tbody tr').or(grid.getByRole('listitem')).count();
 }
 
 /** A row's cell under a column heading: in the table, or the card's field on the phone. */
@@ -90,6 +100,7 @@ const DISPATCHES = {
   heading: 'Dispatch',
   empty: /^(No dispatch matches|Nothing to pick or send|Nothing is on the road)$/,
 };
+const STOCK = { heading: 'Stock', empty: /^(No item matches|Nothing runs low)$/ };
 const ORDERS = report('Purchase orders and receipts');
 const COUNTS: FigureList = {
   heading: 'Stock counts',
@@ -105,12 +116,8 @@ const CLAIMS: FigureList = {
 /** Each figure on the home, then the list it opens. */
 const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Dispatches to pick$/, { ...DISPATCHES, caption: 'To do' }],
-  [/Ready to leave$/, { ...DISPATCHES, caption: 'To do' }],
-  // On the road, the ones whose bill runs out stand first.
-  [
-    /E-way bills running out$/,
-    { ...DISPATCHES, caption: 'On the road', only: /E-way bill (runs|has run) out/ },
-  ],
+  [/Marked ready$/, { ...DISPATCHES, caption: 'To do' }],
+  [/E-way bills running out$/, { ...DISPATCHES, caption: 'On the road' }],
   [/Reorder alerts$/, ORDERS],
   [/Orders waiting for approval$/, ORDERS],
   [/Purchase orders overdue$/, ORDERS],
@@ -122,9 +129,9 @@ const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Claims with the serial identified$/, CLAIMS],
   [/Claims with a replacement given$/, CLAIMS],
   [/Claims with the supplier$/, CLAIMS],
-  [/Below reorder level$/, report('Stock on hand')],
-  [/No movement in \d+ days$/, report('Stock ageing')],
-  [/Held in quarantine$/, report('Stock on hand')],
+  [/Running low$/, { ...STOCK, caption: 'Items running low, the most pressing first' }],
+  [/No movement in \d+ days$/, { ...STOCK, caption: 'Stock by item' }],
+  [/Held in quarantine$/, { ...STOCK, caption: 'Stock by item' }],
 ];
 
 test.describe('the Inventory home', () => {
@@ -134,7 +141,9 @@ test.describe('the Inventory home', () => {
     test('shows each figure as a link to the list it counts, and each count matches', async ({
       page,
     }) => {
-      // Home names only what needs a hand (`home-work.spec.ts`); the whole set stands here.
+      // Seventeen figures, each read here and again on its list. Home names only what needs a hand
+      // (`home-work.spec.ts`); the whole set stands here.
+      test.setTimeout(180_000);
       await page.goto('/inventory');
       // The stock health figures come after the page.
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
@@ -147,8 +156,9 @@ test.describe('the Inventory home', () => {
       for (const [label, list] of FIGURE_LISTS) {
         await expect(async () => {
           await page.goto('/inventory');
+          await unfold(page, label);
           const link = figure(page, label);
-          await expect(link).toBeVisible({ timeout: 30_000 });
+          await expect(link).toBeVisible();
           const count = await countOf(link);
           await link.click();
           await expect(page.getByRole('heading', { name: list.heading, level: 1 })).toBeVisible();
@@ -176,7 +186,6 @@ test.describe('the Inventory home', () => {
         page.getByRole('heading', { name: 'Inventory overview', level: 1 }),
       ).toBeVisible();
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
-      await snap(page, 'inventory-home', { mask: [counts(page)] });
       await expectNoAxeViolations(page);
       await (
         await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
@@ -206,10 +215,9 @@ test.describe('the Inventory home', () => {
       );
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main')).not.toContainText('₹');
-      await snap(page, 'inventory-home-gm-view', {
-        // The day stands under the page's name.
-        mask: [counts(page), page.getByText(/\b20\d\d\b/)],
-      });
+      // Which figures are at zero changes with every journey beside this one: the overview's own
+      // picture is the snapshot company's.
+      await snap(page, 'inventory-home-gm-view', { element: views });
       await expectNoAxeViolations(page);
 
       for (const slug of ['ageing', 'movements', 'purchase-orders']) {
@@ -224,6 +232,32 @@ test.describe('the Inventory home', () => {
 
   test.describe('as the Executive', () => {
     test.use(signedInAs('executive'));
+
+    test('sees what waits, with the figures of zero folded in one line', async ({ page }) => {
+      await page.goto(`/inventory?company=${String(SNAPSHOT_COMPANY.entityId)}`);
+      const company = page.getByRole('region', { name: SNAPSHOT_COMPANY.name });
+      await expect(company).toBeVisible();
+      // The company the other tabs of Stock are of, alone, and they stay on it.
+      await expect(page.locator('section[aria-labelledby^="inventory-home-"] > h2')).toHaveCount(1);
+      await expect(page.getByRole('link', { name: 'All items', exact: true })).toHaveAttribute(
+        'href',
+        `/inventory/stock?view=items&company=${String(SNAPSHOT_COMPANY.entityId)}`,
+      );
+      // Its overdue order waits; the two folded lines are the page's own and, later, stock health's.
+      await expect(figure(page, /Purchase orders overdue$/)).toBeVisible();
+      await expect(company.locator('summary', { hasText: /at zero$/ })).toHaveCount(2, {
+        timeout: 30_000,
+      });
+      await expect(figure(page, /^0/)).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      // The whole page too, of this company alone: no journey beside this one writes to it, so the
+      // same figures stand at zero in every run.
+      await snap(page, 'inventory-home', { mask: [counts(page)] });
+      await snap(page, 'inventory-home-section', { element: company, mask: [counts(page)] });
+      await unfold(page, /Dispatches to pick$/);
+      await expect(figure(page, /^0/).first()).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
 
     test('reads the reports with values, downloads one, and finds it on the Activity log', async ({
       page,

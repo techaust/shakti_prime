@@ -35,7 +35,10 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const result = await readDispatchOf(principal, access, id);
   if (result === undefined) notFound();
-  const t = await getTranslations('dispatch');
+  const [t, shelf] = await Promise.all([
+    getTranslations('dispatch'),
+    getTranslations('inventory.shelf'),
+  ]);
   if (!result.ok) {
     return (
       <Page
@@ -70,13 +73,18 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
       : undefined,
   ]);
   const binsOf = new Map(
-    (bins.ok ? bins.data.lines : []).map((line) => [line.lineId, line.bins.map((b) => b.code)]),
+    (bins.ok ? bins.data.lines : []).map((line) => [
+      line.lineId,
+      // A bin a live count hides is said to be hidden, not that there is none.
+      line.bins.length === 0 && line.counted ? [shelf('counted')] : line.bins.map((b) => b.code),
+    ]),
   );
   const lines = dispatch.lines
     .map((line) => ({
       id: line.id,
       itemName: line.itemName,
       sku: line.sku,
+      unit: line.unit,
       tracked: line.tracked,
       qty: line.qty,
       qtyPicked: line.qtyPicked,

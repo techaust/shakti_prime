@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
-import { FailureWords, SaveFailure, useFieldFailure } from './failure';
+import { useFieldFailure } from './failure';
+import { FailureWords, SaveFailure } from './save-failure';
 import type { CommandFailure } from './use-command';
 
 function PhoneForm({ failure }: { failure: CommandFailure | undefined }) {
@@ -48,9 +49,11 @@ describe('a save that failed', () => {
     );
 
   it('names the connection when no answer arrived', () => {
-    const html = words({ error: 'internal', attempt: 1 });
-    expect(html.split(en.errors.answer_lost)).toHaveLength(3);
-    expect(html).not.toContain(en.errors.internal);
+    for (const error of ['internal', 'connection_lost'] as const) {
+      const html = words({ error, attempt: 1 });
+      expect(html.split(en.errors.answer_lost)).toHaveLength(3);
+      expect(html).not.toContain(en.errors[error]);
+    }
   });
 
   it('keeps the sentence and the reference of an answer that did', () => {

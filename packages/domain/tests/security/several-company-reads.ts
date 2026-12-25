@@ -381,8 +381,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readReturnSource readReturnSource',
       ],
       'apps/web/src/actions/stock-work.ts': [
+        'findDispatches findDispatches',
         'getHub getHub',
         'listCountWork listCountWork',
+        'listDispatchWork listDispatchWork',
         'listHubNames listHubNames',
         'listItemVendorRates listItemVendorRates',
         'listItemVendors listItemVendors',
@@ -429,13 +431,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
-      // The dispatches and an item's orders are read by the stock; the customer's name on them, and
-      // what a payment or a loan holds back, by the order's own rule.
-      'apps/web/src/actions/stock-work.ts': [
-        'findDispatches findDispatches',
-        'listDispatchWork listDispatchWork',
-        'readItemOrders readItemOrders',
-      ],
+      'apps/web/src/actions/stock-work.ts': ['readItemOrders readItemOrders'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',

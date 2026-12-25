@@ -344,14 +344,14 @@ test.describe('a dispatch above the e-way bill threshold', () => {
  * marked cancelled, and says that an earlier one was printed.
  */
 async function cancelAndOpenChallan(page: Page): Promise<void> {
-  const open = page.getByRole('button', { name: 'Open challan' });
+  const open = page.getByRole('button', { name: 'Open the challan' });
   // No queue on this machine: the worker prints in the app itself, a moment after the answer.
   await expect(async () => {
     await page.reload();
     await expect(open).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 45_000 });
   await expect(page.getByText(/also printed before the dispatch was cancelled/)).toHaveCount(0);
-  await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
+  await chooseMore(page, MORE, 'Cancel the dispatch');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Why').fill('The customer asked for another day');
   await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();

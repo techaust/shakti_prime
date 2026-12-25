@@ -1,6 +1,5 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form-error';
@@ -20,40 +19,6 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
       reference={failure?.reference}
       attempt={failure?.attempt ?? 0}
     />
-  );
-}
-
-/**
- * A save whose answer never arrived (`settle()`'s `internal`, which carries no reference): the
- * phone lost its signal, so the sentence says that, not that something is wrong here. Every try of
- * a form carries its key, so trying again never saves twice.
- */
-function savedOrLost(failure: CommandFailure): CommandFailure {
-  return failure.error === 'internal' && failure.reference === undefined
-    ? { ...failure, error: 'answer_lost' }
-    : failure;
-}
-
-/** `FailureMessage` for a save, which tells a lost connection apart. */
-export function SaveFailure({ failure }: { failure: CommandFailure | undefined }) {
-  return <FailureMessage failure={failure === undefined ? undefined : savedOrLost(failure)} />;
-}
-
-/**
- * The same sentence for a place that announces its own failure, such as a question (`Question`'s
- * `error`): an alert inside an alert is read out twice.
- */
-export function FailureWords({ failure: answer }: { failure: CommandFailure }) {
-  const failure = savedOrLost(answer);
-  const words = useErrorWords(failure.error);
-  const app = useTranslations('app');
-  return (
-    <span key={failure.attempt}>
-      {words(failure.error, { reference: failure.reference })}
-      {failure.reference === undefined ? null : (
-        <span className="block">{app('reference', { reference: failure.reference })}</span>
-      )}
-    </span>
   );
 }
 

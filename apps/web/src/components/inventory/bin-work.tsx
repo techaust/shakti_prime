@@ -44,12 +44,13 @@ export function WorkCard({
       aria-label={name}
       className="border-border flex flex-col gap-4 rounded-xl border p-4"
     >
-      <div className="flex items-center gap-4">
+      {/* With large text the bin stands above the name, which then has the card's whole width. */}
+      <div className="flex flex-wrap items-center gap-4">
         <span className="bg-accent-soft text-accent-text flex min-h-18 max-w-28 min-w-18 shrink-0 flex-col items-center justify-center rounded-lg px-2 text-center">
           <span className="text-body-dense">{t('bin')}</span>
           <span className="text-h2 break-all">{bin ?? t('noBin')}</span>
         </span>
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 basis-32 flex-col">
           <h2 className="text-h3 break-words">{name}</h2>
           {about}
         </div>

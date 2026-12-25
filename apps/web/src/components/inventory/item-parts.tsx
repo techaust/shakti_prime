@@ -12,7 +12,7 @@ import type {
 } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
-import { Figure, Figures } from '@shakti/ui/figure';
+import { Figure } from '@shakti/ui/figure';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -26,12 +26,14 @@ import {
   istDate,
   rupeesOfRate,
   serialHref,
+  setApart,
   stockCardHref,
 } from '../../screens/inventory';
 import { orderHref } from '../../screens/orders';
 import { STOCK_REASONS } from '../../screens/contract-values';
 import { oneOf, wordsOf } from '../../screens/words';
 import { HoldActions, ReverseButton, type ItemRights } from './item-tasks';
+import { ROW_NAME } from './row-name';
 import { supplyWords } from './supply-words';
 
 const muted = 'text-text-muted text-body-dense';
@@ -108,34 +110,47 @@ export async function ItemBand({
   );
 }
 
-/** Free now, due in and waiting, each with what it means. */
+/**
+ * Free now, due in and waiting, each with what it means; three across on a phone too, until the
+ * text is too large for it. While a count hides some of the stock, what is free is not all there
+ * is, and with nothing else to show it is left out: the page says that it is being counted.
+ */
 export async function ItemFigures({
   stock,
   orders,
+  hidden,
 }: {
   stock: readonly StockBalanceRowDto[];
   orders: ItemOrdersDto;
+  /** A live count hides some of the item's stock from the reader. */
+  hidden: boolean;
 }) {
   const t = await getTranslations('inventory.itemPage.figures');
   const free = sum(stock.map((row) => row.free ?? '0'));
   const onHand = sum(stock.map((row) => row.onHand));
   const held = sum(stock.map((row) => row.reserved));
+  const other = setApart(onHand, held, free);
   const { supply, waiting } = orders;
   return (
-    <Figures>
-      <Figure
-        label={t('free')}
-        value={plain(free)}
-        comparison={{
-          text:
-            onHand === 0
-              ? t('noneOnHand')
-              : held === onHand
-                ? t('allHeld', { onHand: plain(onHand) })
-                : t('onHand', { onHand: plain(onHand), held: plain(held) }),
-          sense: free === 0 ? 'worse' : 'same',
-        }}
-      />
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-5 gap-y-6">
+      {hidden && onHand === 0 ? null : (
+        <Figure
+          label={t('free')}
+          value={plain(free)}
+          comparison={{
+            text: hidden
+              ? t('withoutCounted')
+              : onHand === 0
+                ? t('noneOnHand')
+                : held === onHand
+                  ? t('allHeld', { onHand: plain(onHand) })
+                  : other === undefined
+                    ? t('onHand', { onHand: plain(onHand), held: plain(held) })
+                    : t('onHandOther', { onHand: plain(onHand), held: plain(held), other }),
+            sense: free === 0 && !hidden ? 'worse' : 'same',
+          }}
+        />
+      )}
       <Figure
         label={t('due')}
         value={formatQty(supply.dueIn)}
@@ -159,7 +174,7 @@ export async function ItemFigures({
           sense: waiting.orders > 0 ? 'worse' : 'same',
         }}
       />
-    </Figures>
+    </dl>
   );
 }
 
@@ -173,7 +188,7 @@ async function forWhom(
   if (soNo === null) return <span className="text-text-muted">{t('otherOrder')}</span>;
   return (
     <span className="flex flex-col">
-      <Link href={orderHref(entityId, row.orderId)} className="font-semibold hover:underline">
+      <Link href={orderHref(entityId, row.orderId)} className={ROW_NAME}>
         {customerName ?? soNo}
       </Link>
       {customerName === null ? null : <span className={`${muted} tabular-nums`}>{soNo}</span>}
@@ -184,20 +199,27 @@ async function forWhom(
 const daysTo = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
-/** The stock held for orders, soonest to end first, each with what may be done with it. */
+/**
+ * The stock held for orders, soonest to end first, each with what may be done with it. While a
+ * count hides some of it, none to show does not mean that none is held.
+ */
 export async function ItemHolds({
   orders,
   rights,
   now,
+  hidden,
 }: {
   orders: ItemOrdersDto;
   rights: ItemRights;
   now: Date;
+  /** A live count hides some of the item's stock, and what is held of it, from the reader. */
+  hidden: boolean;
 }) {
   const t = await getTranslations('inventory.itemPage.holds');
   const other = await getTranslations('inventory.itemPage');
   const { holds, entityId } = orders;
   if (holds.length === 0) {
+    if (hidden) return null;
     return (
       <Section title={t('title')}>
         <p className="text-text-muted">{t('none')}</p>
@@ -223,7 +245,10 @@ export async function ItemHolds({
   };
   const may = rights.adjust || (rights.extend !== null && holds.some((hold) => !hold.extended));
   return (
-    <Section title={t('title')} note={plain(sum(holds.map((hold) => hold.qty)))}>
+    <Section
+      title={t('title')}
+      {...(hidden ? {} : { note: plain(sum(holds.map((hold) => hold.qty))) })}
+    >
       <PlainTable
         caption={t('title')}
         rows={holds}
@@ -384,7 +409,7 @@ export async function ItemVendors({
                   {doors.vendors ? (
                     <Link
                       href={`/procurement/vendors/${row.vendorId}` as Route}
-                      className="font-semibold hover:underline"
+                      className={ROW_NAME}
                     >
                       {row.vendorName}
                     </Link>
@@ -457,9 +482,17 @@ export async function ItemVendors({
 }
 
 /** What each hub holds: how much is held for orders and how much is free, then all of it. */
-export async function ItemPlaces({ stock }: { stock: readonly StockBalanceRowDto[] }) {
+export async function ItemPlaces({
+  stock,
+  hidden,
+}: {
+  stock: readonly StockBalanceRowDto[];
+  /** A live count hides some of the item's stock from the reader, so these are not all. */
+  hidden: boolean;
+}) {
   const t = await getTranslations('inventory.itemPage.places');
   if (stock.length === 0) {
+    if (hidden) return null;
     return (
       <Section title={t('title')}>
         <p className="text-text-muted">{t('none')}</p>
@@ -476,7 +509,7 @@ export async function ItemPlaces({ stock }: { stock: readonly StockBalanceRowDto
             const [first] = bins;
             const held = sum(bins.map((bin) => bin.reserved));
             const free = sum(bins.map((bin) => bin.free ?? '0'));
-            const other = sum(bins.map((bin) => bin.onHand)) - held - free;
+            const other = setApart(sum(bins.map((bin) => bin.onHand)), held, free);
             const hub = first?.hubName ?? '';
             return {
               id: first?.hubId ?? '',
@@ -486,18 +519,14 @@ export async function ItemPlaces({ stock }: { stock: readonly StockBalanceRowDto
                   : t('bins', { hub, count: bins.length }),
               numeric: true,
               value:
-                other > 0
-                  ? t('heldFreeOther', {
-                      held: plain(held),
-                      free: plain(free),
-                      other: plain(other),
-                    })
-                  : t('heldFree', { held: plain(held), free: plain(free) }),
+                other === undefined
+                  ? t('heldFree', { held: plain(held), free: plain(free) })
+                  : t('heldFreeOther', { held: plain(held), free: plain(free), other }),
             };
           }),
           {
             id: 'all',
-            label: t('onHand'),
+            label: hidden ? t('withoutCounted') : t('onHand'),
             numeric: true,
             value: plain(sum(stock.map((row) => row.onHand))),
           },
@@ -624,18 +653,28 @@ export async function LastMovements({
   itemId,
   movements,
   hubs,
+  hidden,
+  counting = false,
+  list,
 }: {
   entityId: number;
   itemId: string;
   movements: readonly StockMovementRowDto[];
   hubs: HubNames;
+  /** A live count hides some of the item's stock, and the page says so at its top. */
+  hidden: boolean;
+  /** A live count of a hub hides what moved there, so none to show does not mean there is none. */
+  counting?: boolean;
+  /** The Stock list the item was opened from, for the way back. */
+  list?: string | undefined;
 }) {
+  if (hidden && movements.length === 0) return null;
   const t = await getTranslations('inventory.itemPage.last');
   const words = await movementWords(hubs);
   return (
     <Section title={t('title')}>
       {movements.length === 0 ? (
-        <p className="text-text-muted">{t('none')}</p>
+        <p className="text-text-muted">{counting ? t('counted') : t('none')}</p>
       ) : (
         <>
           <ul className="flex flex-col">
@@ -655,8 +694,14 @@ export async function LastMovements({
             ))}
           </ul>
           <div>
-            <Button asChild variant="secondary" size="sm">
-              <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all' })}>
+            {/* Its words wrap in the narrow column, where large text would push the page wide. */}
+            <Button
+              asChild
+              variant="secondary"
+              size="sm"
+              className="max-md:min-h-control-phone h-auto min-h-8 max-w-full py-1 whitespace-normal max-md:h-auto"
+            >
+              <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all', list })}>
                 {t('all')}
               </Link>
             </Button>

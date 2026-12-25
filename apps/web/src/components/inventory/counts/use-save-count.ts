@@ -5,7 +5,6 @@ import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { recordStockCount } from '../../../actions/stock-counts';
-import { useFieldFailure } from '../../screens/failure';
 import { useCommand } from '../../screens/use-command';
 
 /** An item in a bin as the counter counts it: one of the sheet, or one found where none was listed. */
@@ -25,22 +24,28 @@ export interface CountFormProps {
   onSaved: () => void;
 }
 
+/** What the form of an item with serial numbers takes besides. */
+export type SerialCountProps = CountFormProps & {
+  onRemoved: () => void;
+  /** Asks for the form again, where its file did not come. */
+  onAgain: () => void;
+};
+
 /** Saves what was counted of one item in one bin. What was typed stays when it fails. */
 export function useSaveCount({ entityId, countId, row, onPending, onSaved }: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
   const record = useCommand(recordStockCount, keyOf(row));
-  const { fieldError, formFailure } = useFieldFailure(record.failure, ['qty', 'serialNos']);
   useEffect(() => {
     onPending(record.pending);
   }, [onPending, record.pending]);
   return {
-    fieldError,
-    formFailure,
+    failure: record.failure,
     save: (what: { qty: string } | { serialNos: readonly string[] }) => {
       if (record.pending) return;
-      record.run({ entityId, countId, binId: row.binId, itemId: row.itemId, ...what }, () => {
+      record.run({ entityId, countId, binId: row.binId, itemId: row.itemId, ...what }, (answer) => {
         onPending(false);
-        toast.success(t('saved', { item: row.itemName }));
+        // The place of another person's count is taken: that is said, never by how much.
+        toast.success(t(answer.replacedAnother ? 'savedOver' : 'saved', { item: row.itemName }));
         onSaved();
       });
     },

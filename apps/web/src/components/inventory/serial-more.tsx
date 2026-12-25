@@ -2,13 +2,13 @@
 
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
+import { usePartOnPress } from '../screens/use-part-on-press';
 
 // Loaded when one is asked for, so the page's own script stays inside its budget.
-const LabelsDialog = dynamic(() => import('./labels-dialog').then((m) => m.LabelsDialog));
-const CertificateDialog = dynamic(() => import('./serial-dcr').then((m) => m.CertificateDialog));
+const loadLabels = () => import('./labels-dialog');
+const loadCertificate = () => import('./serial-dcr');
 
 /**
  * What a serial's page does beside its button: prints its label (Q1), the first one or a new one
@@ -31,12 +31,11 @@ export function SerialMore({
   const t = useTranslations('inventory.serial');
   const labels = useTranslations('inventory.labels');
   const shell = useTranslations('shell');
-  const [open, setOpen] = useState<'label' | 'certificate' | undefined>();
+  const label = usePartOnPress(loadLabels);
+  const number = usePartOnPress(loadCertificate);
+  // The item that was chosen goes with the menu: the forms belong to the menu's button.
   const button = useRef<HTMLButtonElement>(null);
   const returnFocusTo = () => [button.current];
-  const close = () => {
-    setOpen(undefined);
-  };
   return (
     <>
       <MoreMenu
@@ -51,7 +50,7 @@ export function SerialMore({
                   id: 'label',
                   label: labels('firstLabel'),
                   onSelect: () => {
-                    setOpen('label');
+                    if (button.current !== null) label.open(button.current);
                   },
                 },
               ]
@@ -63,14 +62,14 @@ export function SerialMore({
                   id: 'certificate',
                   label: certificate.current === null ? t('dcrRecord') : t('dcrChange'),
                   onSelect: () => {
-                    setOpen('certificate');
+                    if (button.current !== null) number.open(button.current);
                   },
                 },
               ]),
         ]}
       />
-      {open === 'label' ? (
-        <LabelsDialog
+      {label.opened === undefined ? null : (
+        <label.opened.part.LabelsDialog
           mode="either"
           entityId={entityId}
           labelKind="serial"
@@ -78,16 +77,16 @@ export function SerialMore({
           title={labels('printSerialTitle', { serial: serialNo })}
           intro={labels('printSerialIntro')}
           returnFocusTo={returnFocusTo}
-          onClose={close}
+          onClose={label.close}
         />
-      ) : null}
-      {open === 'certificate' && certificate !== undefined ? (
-        <CertificateDialog
+      )}
+      {number.opened !== undefined && certificate !== undefined ? (
+        <number.opened.part.CertificateDialog
           entityId={entityId}
           serials={[{ id: serialId, serialNo }]}
           current={certificate.current}
           returnFocusTo={returnFocusTo}
-          onClose={close}
+          onClose={number.close}
         />
       ) : null}
     </>
