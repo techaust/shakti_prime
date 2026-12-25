@@ -29,6 +29,7 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { openedSource } from '../src/screens/lead-sources';
 import { fieldCipher, resetFieldCipher } from '../src/crypto/kms-cipher';
 import leadFixture from '../src/integrations/meta-leadgen/fixtures/lead.json';
 import { logger } from '../src/log';
@@ -414,6 +415,7 @@ describe('Lead Ads', () => {
       {
         ...input,
         sourceId: first.data.source.id,
+        opened: openedSource(first.data.source),
         fieldMap: { full_name: 'fullName', phone_number: 'phone' },
       },
       newId(),

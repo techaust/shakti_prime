@@ -948,7 +948,7 @@ describe('the leads that waited for a form', () => {
     const again = await run<SavedIngestSourceDto>(
       exec,
       setIngestSource,
-      form(id, { sourceId: one.id }),
+      form(id, { sourceId: one.id, opened: openedOf(one) }),
     );
     expect(again.readAgain).toEqual([]);
     expect(await standing(waited)).toBe('waiting');
@@ -964,17 +964,20 @@ describe('the leads that waited for a form', () => {
     const same = await run<SavedIngestSourceDto>(exec, setIngestSource, {
       ...base,
       sourceId: made.id,
+      opened: openedOf(made),
     });
     expect(same.readAgain).toEqual([]);
     const matched = await run<SavedIngestSourceDto>(exec, setIngestSource, {
       ...base,
       sourceId: made.id,
+      opened: openedOf(made),
       fieldMap: { full_name: 'fullName', phone_number: 'phone' },
     });
     expect(matched.readAgain).toEqual([unmatched]);
     const opened = await run<SavedIngestSourceDto>(exec, setIngestSource, {
       ...base,
       sourceId: made.id,
+      opened: openedOf(matched),
       pageToken: `EAAG${'x'.repeat(24)}`,
     });
     expect(opened.readAgain).toEqual([refused]);

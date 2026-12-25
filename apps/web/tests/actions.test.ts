@@ -111,6 +111,7 @@ const {
 } = await import('../src/actions/messaging');
 const { registerTallyConnector, revokeTallyConnector, rotateTallyConnectorKey } =
   await import('../src/actions/tally');
+const { tallyComputers } = await import('../src/actions/tally-computers');
 const { resetFieldCipher } = await import('../src/crypto/kms-cipher');
 const { listOrders } = await import('../src/actions/orders');
 const { listQuotes } = await import('../src/actions/quotes');

@@ -585,7 +585,7 @@ async function Details({
           : {
               link: (
                 <Link className="print:hidden" href={sampleHref(sample, company, from, to)}>
-                  {t('else.look')}
+                  {t('else.lookAt')}
                 </Link>
               ),
             })}

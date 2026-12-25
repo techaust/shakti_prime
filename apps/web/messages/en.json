@@ -16998,9 +16998,17 @@
         "name": "Pipelines and stages",
         "about": "The stages a lead goes through, and its times"
       },
+      "callResults": {
+        "name": "Call results and scores",
+        "about": "What a caller records, and which leads come first"
+      },
       "leadSources": {
         "name": "Lead sources",
         "about": "Lead forms and websites that send leads here"
+      },
+      "referralPartners": {
+        "name": "Referral partners",
+        "about": "Their codes, and what they earn"
       },
       "projectSteps": {
         "name": "Project steps",
@@ -17061,14 +17069,6 @@
       "assistants": {
         "name": "Assistants",
         "about": "What each assistant may do, and its cost"
-      },
-      "callResults": {
-        "name": "Call results and scores",
-        "about": "What a caller records, and which leads come first"
-      },
-      "referralPartners": {
-        "name": "Referral partners",
-        "about": "Their codes, and what they earn"
       }
     }
   },
@@ -17356,7 +17356,7 @@
       "else": {
         "title": "Where people did something else",
         "count": "{count, plural, =0 {None in this period} one {# in this period} other {# in this period}}",
-        "look": "Look at a few",
+        "lookAt": "Look at a few",
         "sample": "Look at a few to see each suggestion beside what the team did."
       },
       "spend": "{total} on {runs, plural, one {# piece of work} other {# pieces of work}} in this period. This is the assistant’s own AI spending only, never the cost of an item."

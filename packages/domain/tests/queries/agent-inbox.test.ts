@@ -371,7 +371,7 @@ describe('loadAgentSettings', () => {
         actionType: null,
         entityId: 1,
         dailySpendCapPaise: 8_000_000,
-        seen: { autonomy: null, dailySpendCapPaise: 9_000_000 },
+        seen: { autonomy: null, dailySpendCapPaise: null },
       });
       expect((await at(1))?.stop).toEqual(stop);
       await press(stopper, null, 1, true);
