@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  partitionsOfEarlierMonths,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -51,6 +52,7 @@ async function failure(promise: Promise<unknown>): Promise<string> {
 }
 
 beforeAll(async () => {
+  await partitionsOfEarlierMonths();
   team = await createTestTeam(1, 'activities team');
   x = await createTestPrincipal('tele_caller_cc', [1], { teamId: team });
   y = await createTestPrincipal('tele_caller_cc', [1], { teamId: team });

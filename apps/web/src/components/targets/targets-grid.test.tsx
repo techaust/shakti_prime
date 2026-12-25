@@ -143,6 +143,22 @@ describe('the Targets grid while its boxes are saved', () => {
     ]);
   });
 
+  it('says how to write a number whose comma stands for a point, and sends nothing of it', async () => {
+    await saved(0);
+    await saved(1);
+    await settled();
+    setTarget.mockClear();
+    await type('orders', '7,5');
+    const [button] = saveButtons();
+    if (button === undefined) throw new Error('no Save button');
+    await click(button);
+    await settled();
+    expect(setTarget).not.toHaveBeenCalled();
+    const why = document.getElementById(`target-${CALLER}-orders-error`);
+    expect(why?.textContent).toBe('Write 7.5, with a point.');
+    expect(box('orders').value).toBe('7,5');
+  });
+
   it('does not call a box wrong that was mended while the others were on their way', async () => {
     await type('orders', '40');
     await saved(0);

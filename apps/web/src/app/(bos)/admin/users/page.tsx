@@ -1,19 +1,18 @@
-import { hasGrant, STAFF_ROLE_KEYS } from '@shakti/contracts';
+import { STAFF_ROLE_KEYS, StaffRoleKeySchema } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { listUsers } from '../../../../actions/admin';
-import { listLeftSignIns, listNightClosed, readPersonStanding } from '../../../../actions/hr';
+import { redirect } from 'next/navigation';
+import { countUsers, listUsers, readUser } from '../../../../actions/admin';
 import { listTeamOptions } from '../../../../actions/teams';
-import { ClosedLastNight, LeftSignIns } from '../../../../components/leaving/leaving-lists';
-import { StandingSection } from '../../../../components/leaving/standing';
-import { FailureMessage } from '../../../../components/screens/failure';
-import { Page } from '../../../../components/shell/page';
-import { UsersScreen } from '../../../../components/users/users-screen';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { ReadFailed } from '../../../../components/companies/read-failed';
+import { InviteForm } from '../../../../components/users/person-forms';
+import { PeopleFrame, PeopleScreen } from '../../../../components/users/people-screen';
 import { navRequires } from '../../../../nav';
-import { handsOver, standingLinks } from '../../../../screens/leaving';
-import { visibleNav } from '../../../../screens/menu-access';
+import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { companyParam } from '../../../../screens/customers';
+import { peopleView, type PeopleFilters } from '../../../../screens/people';
 import { firstFailure } from '../../../../screens/result';
+import { personHref } from '../../../../screens/user-roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,82 +22,93 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('admin-users'), (await getTranslations('users'))('title'));
 }
 
+/** The filters of the address; one that names nothing being viewed is left out. */
+function filtersOf(
+  search: Record<string, string | string[] | undefined>,
+  viewed: readonly number[],
+): PeopleFilters {
+  const q = typeof search.q === 'string' ? search.q.trim().slice(0, 80) : '';
+  const entityId = companyParam(search.company);
+  const role = StaffRoleKeySchema.safeParse(search.role);
+  return {
+    ...(q === '' ? {} : { q }),
+    ...(entityId === undefined || !viewed.includes(entityId) ? {} : { entityId }),
+    ...(role.success ? { roleKey: role.data } : {}),
+  };
+}
+
 /**
- * Admin › Team members: for a user administrator (`admin.users.write` for the whole group) only;
- * anyone else meets the not-found screen. Invitations and role changes cover the companies being
- * viewed, as the commands require. `?invite=1` (the ⌘K palette's "Invite a person") opens the
- * invite dialog straight away; `?person=` (the Teams page's people, or a team member the palette
- * found) shows them alone. Above the list, whoever left and can still sign in, and whose sign-in
- * the night closed; for one person who left, what still stands in their name.
+ * Admin › People: for a user administrator (`admin.users.write` for the whole group) only; anyone
+ * else meets the not-found screen. The page opens on who needs somebody, or on who is at work when
+ * nobody does. `?invite=1` (the search box's "Invite a person") is the form of an invitation, which
+ * covers the companies being viewed, as its command requires; `?person=`, from links made before a
+ * person had a page, leads to that page.
  */
-export default async function TeamMembersPage({
+export default async function PeoplePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { principal, access, can } = await screenAccess(navRequires('admin-users'));
   const t = await getTranslations('users');
-  const { invite, person } = await searchParams;
-  const only = typeof person === 'string' && UUID.test(person) ? person : undefined;
-  const [page, teams, left, closed, standing] = await Promise.all([
-    listUsers({ limit: 50, ...(only === undefined ? {} : { userId: only }) }),
+  const search = await searchParams;
+  const names = companyNames(access);
+  const companies = principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }));
+  const canOpenRoles = can('admin.roles.write', 'all');
+
+  if (search.invite === '1') {
+    const teams = await listTeamOptions();
+    return teams.ok ? (
+      <InviteForm companies={companies} roleKeys={[...STAFF_ROLE_KEYS]} teamOptions={teams.data} />
+    ) : (
+      <PeopleFrame canOpenRoles={canOpenRoles}>
+        <ReadFailed failure={firstFailure(teams)} />
+      </PeopleFrame>
+    );
+  }
+
+  const person = search.person;
+  let notice: string | undefined;
+  if (typeof person === 'string') {
+    if (UUID.test(person) && (await readUser({ userId: person })).ok) redirect(personHref(person));
+    notice = t('onlyEmpty');
+  }
+
+  const filters = filtersOf(search, principal.entityIds);
+  const asked = peopleView(search.view);
+  const [counts, whole, teams] = await Promise.all([
+    countUsers(filters),
+    // The view it opens on is chosen from everyone, so that a filter never moves the page.
+    asked === undefined && Object.keys(filters).length > 0 ? countUsers({}) : undefined,
     listTeamOptions(),
-    listLeftSignIns(),
-    listNightClosed(),
-    only === undefined ? undefined : readPersonStanding({ userId: only }),
   ]);
-  const shown = page.ok ? page.data.items.find((u) => u.id === only) : undefined;
-  const leftShown = !left.ok
-    ? undefined
-    : only === undefined
-      ? left.data
-      : { people: left.data.people.filter((p) => p.userId === only), more: false };
-  const leaves = shown !== undefined && handsOver(shown, leftShown?.people ?? []);
-  const viewed = access.entities
-    .filter((e) => principal.entityIds.includes(e.entityId))
-    .map((e) => ({ id: e.entityId, name: e.entityName }));
+  const everyone = whole ?? counts;
+  const needsYou = everyone.ok ? everyone.data.needsYou : 0;
+  const view = asked ?? (needsYou > 0 ? 'needs_you' : 'working');
+  const page = await listUsers({ limit: 50, view, ...filters });
+  if (!counts.ok || !page.ok || !teams.ok) {
+    return (
+      <PeopleFrame canOpenRoles={canOpenRoles}>
+        <ReadFailed failure={firstFailure(counts, page, teams)} />
+      </PeopleFrame>
+    );
+  }
+  const roles = await getTranslations('roles');
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {left.ok && closed.ok && standing?.ok !== false ? null : (
-        <FailureMessage
-          failure={firstFailure(left, closed, ...(standing === undefined ? [] : [standing]))}
-        />
-      )}
-      {leftShown === undefined ? null : (
-        <LeftSignIns left={leftShown} companies={companyNames(access)} />
-      )}
-      {only === undefined && closed.ok ? (
-        <ClosedLastNight
-          closed={closed.data}
-          companies={companyNames(access)}
-          canPutBack={can('hr.employee.write', 'all')}
-          canOpen
-        />
-      ) : null}
-      {leaves && standing?.ok === true ? (
-        <StandingSection
-          name={shown.displayName}
-          standing={standing.data}
-          companies={companyNames(access)}
-          links={standingLinks(visibleNav(principal.permissions), shown.id)}
-        />
-      ) : null}
-      {page.ok && teams.ok ? (
-        <UsersScreen
-          key={only ?? 'everyone'}
-          initial={page.data}
-          selfId={principal.id}
-          companies={viewed}
-          companyNames={companyNames(access)}
-          roleKeys={[...STAFF_ROLE_KEYS]}
-          teamOptions={teams.data}
-          only={only}
-          startInviting={invite === '1'}
-          canRevokePhones={hasGrant(principal.permissions, 'field.device.revoke', 'entity')}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(page, teams)} />
-      )}
-    </Page>
+    <PeopleScreen
+      view={view}
+      chosen={asked !== undefined}
+      filters={filters}
+      counts={counts.data}
+      initial={page.data}
+      selfId={principal.id}
+      companies={companies}
+      companyNames={names}
+      roles={STAFF_ROLE_KEYS.map((key) => ({ value: key, label: roles(key) }))}
+      teamNames={Object.fromEntries(teams.data.teams.map((team) => [team.id, team.name]))}
+      canOpenRoles={canOpenRoles}
+      canPutBack={can('hr.employee.write', 'all')}
+      notice={notice}
+    />
   );
 }

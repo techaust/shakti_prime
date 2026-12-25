@@ -32,10 +32,12 @@ import {
   replaceWarranty,
   settleWarrantyClaim,
 } from '../../actions/warranty';
-import { formatDate, moneyFromTyped } from '../../screens/format';
+import { formatDate } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 /** A dialog of the warranty screens (R3), opened from a button and closed back to it. */
 function Frame({
@@ -310,11 +312,13 @@ export function SettleDialog({
   const { run, pending, failure } = useCommand(settleWarrantyClaim);
   const { fieldError, formFailure } = useFieldFailure(failure, ['creditAmount']);
   const [problem, setProblem] = useState(false);
+  const commas = useSentCommas();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const creditAmount = moneyFromTyped(formText(new FormData(e.currentTarget), 'creditAmount'));
+    commas.keep(e.currentTarget, ['creditAmount']);
     if (creditAmount === undefined || Number(creditAmount) <= 0) {
       setProblem(true);
       return;
@@ -337,7 +341,11 @@ export function SettleDialog({
           id="claim-credit"
           label={t('credit')}
           helper={t('creditHelper')}
-          error={problem ? t('creditInvalid') : fieldError('creditAmount')}
+          error={
+            problem
+              ? (commas.said('creditAmount') ?? t('creditInvalid'))
+              : fieldError('creditAmount')
+          }
         >
           <Input name="creditAmount" inputMode="decimal" autoComplete="off" maxLength={16} />
         </Field>

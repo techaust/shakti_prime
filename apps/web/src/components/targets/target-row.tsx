@@ -8,6 +8,7 @@ import { memo, useState, type ReactNode } from 'react';
 import type { ErrorKey } from '../../i18n/types';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { boxText, isChanged, type RowEdits } from '../../screens/target-edits';
+import { useCommaWords } from '../screens/use-comma-words';
 import type { TargetBars } from './target-bars';
 
 /** Why a box was not saved: a sentence of `errors`, or that what is typed is no target. */
@@ -100,6 +101,7 @@ function TargetBox({
   onType: (rowId: string, metric: TargetMetric, text: string) => void;
 }) {
   const t = useTranslations('targets');
+  const commaWords = useCommaWords();
   const errorWords = useErrorWords(refused === 'wrong' ? undefined : refused);
   const id = boxId(row.id, metric);
   const changed = isChanged(text, target);
@@ -140,7 +142,7 @@ function TargetBox({
           id={`${id}-error`}
           className="text-danger text-body-dense col-span-full @max-4xl:[order:3]"
         >
-          {refused === 'wrong' ? t('wrong') : errorWords(refused)}
+          {refused === 'wrong' ? (commaWords(text ?? '') ?? t('wrong')) : errorWords(refused)}
         </p>
       )}
     </div>

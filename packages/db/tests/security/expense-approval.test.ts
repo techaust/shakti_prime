@@ -192,7 +192,7 @@ async function freeMonth(from: number, span: number): Promise<string> {
   );
   for (;;) {
     const year = from + Math.floor(Math.random() * span);
-    const month = `${String(year)}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
+    const month = `${String(year).padStart(4, '0')}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
     if (!taken.has(month)) return month;
   }
 }
@@ -535,10 +535,13 @@ describe('FN5 job cost entries and runs', () => {
     });
     expect(costed).toBe(1);
     const run = newId();
+    // A month is paid once: one drawn blind from 499 met an earlier run's now and then.
+    const month = await freeMonth(500, 499);
     await asMigrator(
       (m) => m`insert into expense_reimbursements (id, entity_id, month_end, claim_count, total,
                                                   created_by)
-               values (${run}, ${E}, ${`0${String(500 + Math.floor(Math.random() * 499))}-01-31`},
+               values (${run}, ${E},
+                       (${`${month}-01`}::date + interval '1 month' - interval '1 day')::date,
                        1, 150, ${accounts.p.id})`,
     );
     const [row] = await asMigrator(

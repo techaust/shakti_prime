@@ -12,7 +12,7 @@ export async function LeavingPart({
   keepsStaffList,
 }: {
   companies: Readonly<Record<number, string>>;
-  /** `admin.users.write` in every company viewed, as Team members asks. */
+  /** `admin.users.write` in every company viewed, as People asks. */
   managesPeople: boolean;
   /** `hr.employee.write` in every company viewed, as the staff list asks. */
   keepsStaffList: boolean;

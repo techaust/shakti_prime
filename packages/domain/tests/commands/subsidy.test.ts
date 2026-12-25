@@ -67,12 +67,9 @@ import { heldCommand, meets } from '../held-command';
 import { readProject } from '../../src/queries/projects/project-dto';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
-import {
-  getSubsidyFlow,
-  listSubsidyQueue,
-  readSubsidyFlow,
-} from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { expectHeldToPage } from '../held-to-page';
+import { asShownNow } from '../schedule-shown';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -202,13 +199,13 @@ async function makeOrder(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'pm_surya_ghar'}, '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -263,9 +260,15 @@ async function fileSurvey(order: Order): Promise<void> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 async function failure(
@@ -1352,35 +1355,6 @@ describe('the Subsidy tab and the approvals waiting', () => {
       getSubsidyFlow(context, { entityId: E, projectId }),
     );
     expect(view.flow).toBeNull();
-  });
-
-  it('lists the gates waiting at their stage per company, for its readers only', async () => {
-    const order = await makeOrder();
-    const projectId = await drafted(order);
-    await fileSurvey(order);
-    await run(manager, completeSubsidySurvey, { entityId: E, projectId });
-    const flow = await flowOf(manager, projectId);
-    const gateId = gateOf(flow, 'portal_registration');
-    const queue = await asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: E }));
-    expect(queue.gates).toContainEqual(
-      expect.objectContaining({ gateId, gate: 'portal_registration', state: 'pending', projectId }),
-    );
-    // The feasibility and net meter gates wait for their own stages and are not listed.
-    expect(queue.gates.filter((g) => g.projectId === projectId)).toHaveLength(1);
-    expect(queue.stages.find((s) => s.stage === 'portal_registration')?.count).toBeGreaterThan(0);
-    // An engineer on no project of company 2 sees none of its gates; another company is refused.
-    const engineers = await asPrincipal(strangerEngineer, (context) =>
-      listSubsidyQueue(context, { entityId: E }),
-    );
-    expect(engineers.gates.filter((g) => g.projectId === projectId)).toEqual([]);
-    await expect(
-      asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: OTHER })),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      asPrincipal(principalFor('tele_caller_cc', [E]), (context) =>
-        listSubsidyQueue(context, { entityId: E }),
-      ),
-    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 

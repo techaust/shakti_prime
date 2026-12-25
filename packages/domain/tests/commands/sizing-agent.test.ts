@@ -16,6 +16,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -451,7 +452,7 @@ describe('the Sizing & Quote agent on a recorded sizing', () => {
 
     if (answer === undefined) throw new Error('the agent ran');
     const written = await writtenBy(answer);
-    for (const figure of PRICE_FIGURES) expect(written).not.toContain(figure);
+    for (const figure of PRICE_FIGURES) expect(withoutIds(written)).not.toContain(figure);
     expect(written).not.toMatch(/price|amount|subtotal|grandTotal/i);
     // The prompt named the candidates by label, never by id, and with no price.
     const [request] = transport.requests;

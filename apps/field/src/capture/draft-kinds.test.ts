@@ -1,5 +1,5 @@
 import { NO_CLAIM, type ClaimWork, type DraftLine } from './capture';
-import { carriedOver, leftUnsaved, type WaitingCommand } from './draft-kinds';
+import { carriedOver, leftUnsaved, surveyAnswer, type WaitingCommand } from './draft-kinds';
 
 // A draft an earlier run of the app left beside the command that holds it (the app was closed
 // between the two): what the command holds is not unsaved, and what it does not hold stays.
@@ -30,6 +30,24 @@ describe('what is left of a draft beside the waiting commands', () => {
     expect(left('survey', { drive: typed.drive }, saves)).toBeUndefined();
     // Another job's save holds nothing of this one's.
     expect(left('survey', typed, saves, 'job-b')).toEqual(typed);
+  });
+
+  it('knows what an earlier version sent of a comma, and keeps 1,200 that it sent as 1.2', () => {
+    const at = 1;
+    const typed = {
+      staticLevelM: { text: '30,5', at },
+      flowLph: { text: '1,200', at },
+      drawdownM: { text: '6,5', at },
+    };
+    const save = command('projects.survey.save', {
+      answers: { staticLevelM: 30.5, flowLph: 1.2 },
+    });
+    // The first is what was meant; the second is saved again, as 1200; the third waits, as typed.
+    expect(left('survey', typed, [save])).toEqual({
+      flowLph: typed.flowLph,
+      drawdownM: typed.drawdownM,
+    });
+    expect(surveyAnswer('flowLph', typed.flowLph.text)).toBe(1200);
   });
 
   it('keeps what a number box holds that is no number, as typed, whatever waits', () => {

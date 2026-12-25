@@ -332,7 +332,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     servicesRatePct: '18.00',
     effectiveFrom: '2031-04-01',
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
   'tax.rate.set': { hsn: '8413', ratePct: '18.00', effectiveFrom: '2031-04-01' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
   'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
@@ -366,6 +368,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     audience: 'staff',
     title: 'Refused rule',
     text: 'Refused rule text',
+    seen: { type: 'faq', audience: 'staff', title: 'Refused', text: 'Refused edit' },
   },
   // Ask the Business (docs/03-roadmap-appendix/phase2.md §4): a person's own conversation.
   'knowledge.ask.record': {
@@ -380,13 +383,39 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     costPaise: 0,
   },
   'knowledge.ask.delete': { conversationId: newId() },
-  'knowledge.playbook.approve': { entityId: 1, directiveId: newId() },
-  'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
+  'knowledge.playbook.approve': {
+    entityId: 1,
+    directiveId: newId(),
+    seen: { type: 'policy', audience: 'staff', title: 'Refused', text: 'Refused approve' },
+  },
+  'knowledge.playbook.retire': {
+    entityId: 1,
+    directiveId: newId(),
+    reason: 'Refused retire',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused retire',
+      state: 'approved',
+    },
+  },
   'knowledge.playbook.resolve_conflict': {
     entityId: 1,
     checkId: newId(),
     resolution: 'not_a_conflict',
     note: 'Refused note',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused draft',
+      otherType: 'policy',
+      otherAudience: 'staff',
+      otherTitle: 'Refused other',
+      otherText: 'Refused other text',
+      otherState: 'approved',
+    },
   },
   'knowledge.playbook.draft_from_file': {
     entityId: 1,
@@ -471,6 +500,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
 
 /** J5: a crew's lead, who must be among its members. */
 const J5_PERSON = newId();
+
+/** J5: what a page showed of a visit that is moved or cancelled. */
+const J5_VISIT_AS_READ = {
+  startsAt: '2097-03-10T04:30:00.000Z',
+  endsAt: '2097-03-10T05:30:00.000Z',
+  engineerId: J5_PERSON,
+  crewId: null,
+  state: 'proposed',
+};
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
@@ -788,6 +826,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     knowledgeFileId: newId(),
     transcript: 'Refused correction',
+    seen: { transcriptCorrectedAt: null },
   },
   // Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): a person's decisions.
   'sales.quote.accept': { entityId: 1, quoteId: newId(), signedFileId: newId() },
@@ -845,6 +884,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     snapshotId: newId(),
     shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -937,6 +978,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     shiftId: null,
     office: null,
     joinedOn: '2030-01-01',
+    seen: {
+      userId: null,
+      name: 'Staff member',
+      phone: null,
+      managerId: null,
+      shiftId: null,
+      office: null,
+      joinedOn: '2030-01-01',
+    },
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
   'hr.employee.leaving.cancel': { id: newId() },
@@ -1112,10 +1162,19 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     metric: 'orders',
     expectedVersion: 1,
   },
-  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.confirm_month': {
+    entityId: 1,
+    month: '2026-01',
+    seen: { people: 0, amount: '0.00' },
+  },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // HR4: the monthly sheet for the CA is made, recorded and downloaded by people alone.
-  'hr.salary_sheet.issue': { entityId: 1, month: '2026-01', seenVersion: 0 },
+  'hr.salary_sheet.issue': {
+    entityId: 1,
+    month: '2026-01',
+    seenVersion: 0,
+    seen: { figures: 'x'.repeat(43) },
+  },
   'hr.salary_sheet.file.record': {
     entityId: 1,
     sheetId: newId(),
@@ -1145,8 +1204,14 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: J5_VISIT_AS_READ,
   },
-  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.cancel': {
+    entityId: 1,
+    slotId: newId(),
+    reason: 'customer away',
+    seen: J5_VISIT_AS_READ,
+  },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
   // F3 field jobs in the app.
   'projects.survey.save': {
@@ -1269,6 +1334,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: { visits: [] },
   }, // AG2: a late step's alert is marked Not needed by a person, never by the agent that raised it.
   'projects.sla.dismiss': { entityId: 1, alertId: newId(), reason: 'in_hand' },
 };

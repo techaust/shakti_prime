@@ -3,6 +3,7 @@
 // and its tests share it.
 
 import type { TargetMetric, TargetsGridRowDto } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 import { TARGET_VALUE_MAX } from './contract-values';
 
 /** What is typed in the boxes of one person or team, by measure; a box left alone is not here. */
@@ -52,12 +53,13 @@ const TYPED = /^\d+(?:\.\d{1,2})?$/;
 
 /**
  * What a box holds: a target, null for none (an empty box, or nought), or undefined for what is no
- * target: letters, a minus, more than two decimals, or more than a target may be.
+ * target: letters, a minus, a comma that parts no thousands, more than two decimals, or more than a
+ * target may be.
  */
 export function typedTarget(text: string): number | null | undefined {
-  const plain = text.replaceAll(/[\s,]/g, '');
+  const plain = withoutCommas(text);
   if (plain === '') return null;
-  if (!TYPED.test(plain)) return undefined;
+  if (plain === undefined || !TYPED.test(plain)) return undefined;
   const value = Number(plain);
   if (value > TARGET_VALUE_MAX) return undefined;
   return value === 0 ? null : value;

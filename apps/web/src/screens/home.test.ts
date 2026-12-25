@@ -5,11 +5,8 @@ import {
   hasInventoryTab,
   homeSections,
   metricNumber,
-  parseSubject,
-  parseTargetValue,
   periodParam,
   sectionEntities,
-  subjectValue,
   targetPeriods,
   teamStay,
 } from './home';
@@ -117,28 +114,6 @@ describe('metricNumber', () => {
     expect(metricNumber('kw', 3.5)).toBe('3.5');
     expect(metricNumber('kw', 12.345)).toBe('12.35');
     expect(metricNumber('orders', 2)).toBe('2');
-  });
-});
-
-describe('the Targets form', () => {
-  it('names a person or a team in one value and reads it back', () => {
-    expect(subjectValue('team', 'abc')).toBe('team:abc');
-    expect(parseSubject('caller:abc')).toEqual({ scope: 'caller', id: 'abc' });
-    expect(parseSubject('team:abc')).toEqual({ scope: 'team', id: 'abc' });
-    expect(parseSubject('other:abc')).toBeUndefined();
-    expect(parseSubject('caller:')).toBeUndefined();
-    expect(parseSubject('')).toBeUndefined();
-  });
-
-  it('reads a typed figure with up to two decimals and refuses the rest', () => {
-    expect(parseTargetValue('25')).toBe(25);
-    expect(parseTargetValue(' 7.5 ')).toBe(7.5);
-    expect(parseTargetValue('1,200')).toBe(1200);
-    expect(parseTargetValue('0')).toBe(0);
-    expect(parseTargetValue('-3')).toBeUndefined();
-    expect(parseTargetValue('2.555')).toBeUndefined();
-    expect(parseTargetValue('many')).toBeUndefined();
-    expect(parseTargetValue('')).toBeUndefined();
   });
 });
 

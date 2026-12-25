@@ -66,7 +66,7 @@ function restHref(
   if (entityId === undefined || others.length > 0) return undefined;
   if (lane === 'visits') {
     return reach.opens(entityId, 'projects-schedule')
-      ? scheduleHref({ entityId, tab: 'board', day, range: 'day', view: 'crew' })
+      ? scheduleHref({ entityId, tab: 'day', day })
       : undefined;
   }
   return lane === 'to_leave' && reach.opens(entityId, 'inventory-dispatch')

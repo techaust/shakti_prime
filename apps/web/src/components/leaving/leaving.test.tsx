@@ -66,7 +66,7 @@ describe('who left and can still sign in', () => {
     // Neither the date nor the area to press breaks on a phone.
     expect(html).toContain('<span class="whitespace-nowrap">30-11-2026</span>');
     expect(html).toMatch(/<a class="[^"]*max-md:min-h-control-phone/);
-    expect(html).toContain(`href="/admin/users?person=${USER}"`);
+    expect(html).toContain(`href="/admin/users/${USER}"`);
     expect(html).toMatch(button('Suspend Mohan Lal'));
   });
 
@@ -74,6 +74,7 @@ describe('who left and can still sign in', () => {
     const html = list(person({ onStaffElsewhere: true }));
     expect(html).not.toMatch(button('Suspend Mohan Lal'));
     expect(html).toContain('Change roles');
+    expect(html).toContain(`href="/admin/users/${USER}?change=roles"`);
     expect(html).toContain('Take away their role in First.');
   });
 
@@ -123,7 +124,7 @@ describe('whose sign-in the night closed', () => {
     expect(show([row()], true, false)).toMatch(putBack);
     const back = show([row({ backOnStaff: true })], true, false);
     expect(back).not.toMatch(open);
-    expect(back).toContain('Ask an Executive to open their sign-in.');
+    expect(back).toContain('Ask an Executive to reactivate their sign-in.');
   });
 
   it('lets an Executive open the sign-in once they are back, and not before', () => {
@@ -240,7 +241,7 @@ describe('putting a person back on the staff list', () => {
     );
     expect(html).toContain('10-12-2026 to 12-12-2026 and 20-12-2026');
     expect(html).toContain('after their last day on 05-12-2026');
-    expect(html).toContain('an Executive reactivates it on Team members');
+    expect(html).toContain('an Executive reactivates it in People');
     expect(html).toContain('check them in attendance and in the salary sheet');
     expect(html).toContain('reason needed');
   });
@@ -254,7 +255,7 @@ describe('what stands in the name of a person who left', () => {
           name="Mohan Lal"
           standing={standing}
           companies={COMPANIES}
-          links={{ openLeads: `/admin/users?person=${USER}` as Route }}
+          links={{ openLeads: `/admin/users/${USER}` as Route }}
         />,
       );
     const html = show({

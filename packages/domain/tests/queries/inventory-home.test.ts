@@ -8,7 +8,13 @@ import {
   type StockCountState,
   type WarrantyClaimState,
 } from '@shakti/contracts';
-import { asPrincipal, closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+} from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeQuery } from '../../src/command/execute';
@@ -24,6 +30,7 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { listRunningLow, listStockItems } from '../../src/queries/inventory/stock-lists';
 import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
 import { listPurchaseOrders } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
@@ -45,6 +52,8 @@ const E = 1;
 let d: InventoryHomeData;
 let exec: Principal;
 let manager: Principal;
+/** When the fixture's receipt was posted: the "today" and the days around it these tests read by. */
+let receivedAt: Date;
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -141,16 +150,16 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
         }),
       (p) => p.items,
     );
-  const report = (filters: Record<string, unknown>) =>
+  // Stock health opens the Stock list: Running low, and All items narrowed.
+  const stock = (only: 'no_movement' | 'in_quarantine') =>
     countPages(
       (c) =>
-        readStockOnHand(ctx, {
-          entityId: E,
-          limit: 100,
-          ...filters,
-          ...(c === undefined ? {} : { cursor: c }),
-        }),
-      (p) => p.rows,
+        listStockItems(
+          ctx,
+          { entityId: E, only, limit: 50, ...(c === undefined ? {} : { cursor: c }) },
+          now,
+        ),
+      (p) => p.items,
     );
   return {
     toPick: await dispatchCount('to_pick'),
@@ -167,17 +176,13 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
     claimsSerialIdentified: await claims(CLAIM_FIGURE_STATES.claimsSerialIdentified),
     claimsReplacementIssued: await claims(CLAIM_FIGURE_STATES.claimsReplacementIssued),
     supplierClaims: await claims(CLAIM_FIGURE_STATES.supplierClaims),
-    belowReorder: await report({ belowReorder: true }),
-    noMovement: await countPages(
+    belowReorder: await countPages(
       (c) =>
-        readStockAgeing(
-          ctx,
-          { entityId: E, noMovement: true, limit: 100, ...(c === undefined ? {} : { cursor: c }) },
-          now,
-        ),
-      (p) => p.rows,
+        listRunningLow(ctx, { entityId: E, limit: 50, ...(c === undefined ? {} : { cursor: c }) }),
+      (p) => p.items,
     ),
-    inQuarantine: await report({ binKind: 'quarantine' }),
+    noMovement: await stock('no_movement'),
+    inQuarantine: await stock('in_quarantine'),
   };
 }
 
@@ -185,6 +190,12 @@ beforeAll(async () => {
   exec = await createTestPrincipal('executive');
   manager = await createTestPrincipal('inventory_manager', [E]);
   d = await seedInventoryHome(E, exec, manager);
+  const [receipt] = await asMigrator(
+    (m) => m<{ at: Date }[]>`
+      select received_at as at from goods_receipts where grn_no = ${`H${d.tag}/GRN/1`}`,
+  );
+  if (receipt === undefined) throw new Error('the fixture posted no receipt');
+  receivedAt = receipt.at;
 });
 
 afterAll(async () => {
@@ -199,7 +210,7 @@ describe('the Inventory home', () => {
       principalFor('general_manager', [E]),
       { ...exec, entityIds: [E] },
     ]) {
-      for (const now of [new Date(), LATER]) {
+      for (const now of [receivedAt, LATER]) {
         const { home, lists } = await asPrincipal(who, async (ctx) => ({
           home: await readInventoryHome(
             ctx,
@@ -256,7 +267,7 @@ describe('the Inventory home', () => {
     expect(waiting).not.toContain(reorderDraft);
     expect(await allOf('overdue')).toContain(overdue);
     const today = await asPrincipal(manager, (ctx) =>
-      readPurchaseOrderReport(ctx, { entityId: E, view: 'received_today', limit: 100 }),
+      readPurchaseOrderReport(ctx, { entityId: E, view: 'received_today', limit: 100 }, receivedAt),
     );
     expect(today.rows).toEqual(
       expect.arrayContaining([
@@ -329,7 +340,11 @@ describe('the Inventory home', () => {
 });
 
 describe('the stock reports', () => {
-  const thisMonth = { from: `${istCalendarDate(new Date()).slice(0, 8)}01` };
+  /** The day before the fixture was made to the day after, wherever the month ends. */
+  const aroundIt = () => ({
+    from: istCalendarDate(new Date(receivedAt.getTime() - 86_400_000)),
+    to: istCalendarDate(new Date(receivedAt.getTime() + 86_400_000)),
+  });
 
   /** Each report as `who` reads it, on one pool, every shape the report has. */
   async function everyReport(who: Principal, pool: 'reader' | 'app_user') {
@@ -339,16 +354,16 @@ describe('the stock reports', () => {
     const answers = [
       await read('onHand', (c) => readStockOnHand(c, { entityId: E, hubId: d.hub })),
       await read('below', (c) => readStockOnHand(c, { entityId: E, belowReorder: true })),
-      await read('reasons', (c) => readMovements(c, { entityId: E, ...thisMonth })),
+      await read('reasons', (c) => readMovements(c, { entityId: E, ...aroundIt() })),
       await read('opening', (c) =>
-        readMovements(c, { entityId: E, ...thisMonth, reason: 'opening' }),
+        readMovements(c, { entityId: E, ...aroundIt(), reason: 'opening' }),
       ),
       await read('ageing', (c) => readStockAgeing(c, { entityId: E })),
       await read('backorders', (c) => readBackorders(c, { entityId: E })),
       await read('vendors', (c) =>
         readPurchaseOrderReport(c, { entityId: E, from: '2020-01-01', to: '2020-12-31' }),
       ),
-      await read('vendorsNow', (c) => readPurchaseOrderReport(c, { entityId: E, ...thisMonth })),
+      await read('vendorsNow', (c) => readPurchaseOrderReport(c, { entityId: E, ...aroundIt() })),
       await read('overdue', (c) => readPurchaseOrderReport(c, { entityId: E, view: 'overdue' })),
     ];
     return { answers, logger };
@@ -380,7 +395,7 @@ describe('the stock reports', () => {
 
   it('values the fixture at its own costs and rates for a holder of both grants', async () => {
     const reasons = await asPrincipal({ ...exec, entityIds: [E] }, (c) =>
-      readMovements(c, { entityId: E, ...thisMonth }),
+      readMovements(c, { entityId: E, ...aroundIt() }),
     );
     expect(reasons.withValues).toBe(true);
     // Both lists are read on to the fixture's own row: the longest without movement comes first and
@@ -404,7 +419,7 @@ describe('the stock reports', () => {
         asPrincipal(manager, (c) =>
           readPurchaseOrderReport(c, {
             entityId: E,
-            ...thisMonth,
+            ...aroundIt(),
             limit: 100,
             ...(cursor === undefined ? {} : { cursor }),
           }),

@@ -41,7 +41,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'across',
     reason: 'A list, a count or one record of a team’s rows, read through its `…Across` query.',
     calls: {
-      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'inboxPage companyRead'],
+      'apps/web/src/actions/agents.ts': [
+        'inboxCount.count companyRead',
+        'inboxPage companyRead',
+        'inboxWaiting companyRead',
+        'listInboxDecided companyRead',
+      ],
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
@@ -128,7 +133,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/incentives.ts': [
         'listIncentiveMonth listIncentiveMonth',
         'listIncentiveMonths listIncentiveMonths',
+        'listIncentivePayees listIncentivePayees',
         'listIncentiveRules listIncentiveRules',
+        'readIncentiveMonthSummary readIncentiveMonthSummary',
         'readIncentiveStatement readIncentiveStatement',
       ],
       'apps/web/src/actions/salary-sheets.ts': [
@@ -194,11 +201,20 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     },
   },
   {
+    word: 'own rows',
+    reason:
+      'What the person’s own spoken requests made. The customer beside one stands only while the request that lists the requests reads the lead, so a colleague’s lead gives no link, as its card gives no name.',
+    calls: {
+      'apps/web/src/actions/voice.ts': ['readVoiceCommandLinks listVoiceCommandLinks'],
+    },
+  },
+  {
     word: 'no team rule',
     reason:
       'The group’s own rows, or the company’s settings: people, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
     calls: {
       'apps/web/src/actions/admin.ts': [
+        'countUsers countUsers',
         'getRoleGrants getRoleGrants',
         'inviteUser.facts invitationFacts',
         'listAuditLog queryAudit',
@@ -206,6 +222,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listRoles listRoles',
         'listUserSessions listUserSessions',
         'listUsers listUsers',
+        'readUser readUser',
       ],
       'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
       'apps/web/src/actions/catalogue.ts': [
@@ -346,6 +363,23 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readReturnSheet readReturnSheet',
         'readReturnSource readReturnSource',
       ],
+      'apps/web/src/actions/stock-work.ts': [
+        'findDispatches findDispatches',
+        'getHub getHub',
+        'listCountWork listCountWork',
+        'listDispatchWork listDispatchWork',
+        'listHubNames listHubNames',
+        'listItemVendorRates listItemVendorRates',
+        'listItemVendors listItemVendors',
+        'listRunningLow listRunningLow',
+        'listStockItems listStockItems',
+        'readCountDifferences readCountDifferences',
+        'readCountTabs readCountTabs',
+        'readDispatchTabs readDispatchTabs',
+        'readItemValue readItemValue',
+        'readPickBins readPickBins',
+        'readStockTabs readStockTabs',
+      ],
       'apps/web/src/app/(bos)/procurement/orders/[id]/pdf/route.ts': ['GET getPurchaseOrderPdf'],
     },
   },
@@ -380,6 +414,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
+      'apps/web/src/actions/stock-work.ts': ['readItemOrders readItemOrders'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',
@@ -415,10 +450,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'listStaff listStaff',
         'readDaysOff readDaysOff',
         'readLeaveAway readLeaveAway',
         'readLeavePreview readLeavePreview',
         'readLeaveRequest readLeaveRequest',
+        'readPersonFigures readPersonFigures',
       ],
     },
   },
@@ -445,9 +482,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'loadFinishedProjects listFinishedProjects',
         'loadProjectBoard readProjectBoard',
       ],
-      'apps/web/src/actions/document-collection.ts': [
-        'loadWaitingDocumentCounts waitingDocumentCounts',
+      'apps/web/src/actions/approvals.ts': [
+        'loadApprovalsQueue readApprovalsQueue',
+        'loadPaperToCheck readPaperToCheck',
       ],
+      'apps/web/src/actions/schedule.ts': ['scheduleCounts scheduleCounts'],
       'apps/web/src/actions/field-jobs.ts': [
         'getArrivalRecord readArrivalRecord',
         'getHandoverSignature readHandoverSignature',
@@ -467,12 +506,16 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'openKnowledgeFile.file openVaultFile',
         'playKnowledgeRecording.file openVaultFile',
         'readFile.file getKnowledgeFile',
+        'readText.text readKnowledgeFileText',
         'searchKnowledge.hits searchKnowledge',
       ],
       'apps/web/src/actions/playbook.ts': [
+        'countPlaybook countPlaybook',
         'draftFromVaultFile.source playbookSourcePassages',
         'listPlaybook listPlaybook',
         'listPlaybookSources listPlaybookSources',
+        'listRulesFromFile listRulesFromFile',
+        'loadPlaybookPeople loadPlaybookPeople',
         'loadPlaybookReview loadPlaybookReview',
         'recheckPlaybookReview loadPlaybookReview',
       ],

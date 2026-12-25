@@ -2,7 +2,13 @@
 // a company's office person, customers with a confirmed order and its active project, the people
 // on it, visits, an open survey, a published checklist and a delivery on the road, written with
 // the migrator connection under ids of one prefix, and removed with them. Values are synthetic.
-import { newId, type FilePurpose, type Principal, type StaffRoleKey } from '@shakti/contracts';
+import {
+  newId,
+  type FilePurpose,
+  type Principal,
+  type StaffRoleKey,
+  type SyncChange,
+} from '@shakti/contracts';
 import {
   asMigrator,
   createTestTeam,
@@ -11,11 +17,37 @@ import {
   principalFor,
   tierId,
 } from '@shakti/db/testing';
-import type { FileStore } from '@shakti/domain';
+import { executeQuery, syncPull, type FileStore } from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { completeRoute, presignRoute, type FileRouteDeps } from '../../src/files/routes';
 import { completeUploadFor, presignUpload } from '../../src/files/uploads';
 import { FIELD_ISSUER, fieldHeaders, type SignedInPhone } from './field-phone';
+
+/**
+ * A person's first whole pull of a company, straight from one pool: every page of it, since the
+ * company's items come first and fill more than one on a database that has had many runs.
+ */
+export async function wholePull(
+  principal: Principal,
+  entityId: number,
+  pool: 'app_user' | 'reader',
+): Promise<SyncChange[]> {
+  const changes: SyncChange[] = [];
+  const cursorKey = new Uint8Array(32);
+  let since: string | undefined;
+  for (;;) {
+    const page = await executeQuery(
+      principal,
+      { requestId: newId(), entityIds: [entityId] },
+      syncPull({ limit: 1000, cursorKey, ...(since === undefined ? {} : { since }) }),
+      { name: 'fieldWholePull', pool },
+    );
+    if (page.kind !== 'changes') throw new Error('no changes');
+    changes.push(...page.response.changes);
+    if (!page.response.hasMore) return changes;
+    since = page.response.nextCursor;
+  }
+}
 
 export interface FieldJob {
   id: string;

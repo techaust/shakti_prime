@@ -4,7 +4,7 @@ import type {
   TargetMetric,
   TargetPeriod,
 } from '@shakti/contracts';
-import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
+import { TARGET_PERIODS } from './contract-values';
 import { formatDate } from './format';
 
 /** The parts of the home page a role adds to the shortcuts (docs/03-roadmap-appendix/phase1.md §9). */
@@ -137,28 +137,4 @@ export function teamStay({
   return joined === left
     ? { words: 'oneDay', date: joined }
     : { words: 'between', from: joined, to: left };
-}
-
-/** The metrics in the order the screens list them. */
-export const METRIC_ORDER: readonly TargetMetric[] = TARGET_METRICS;
-
-/**
- * The value of the Targets form's "For" choice, `scope:id`, and back: one field names both
- * whether it is a person or a team and which.
- */
-export function subjectValue(scope: 'caller' | 'team', id: string): string {
-  return `${scope}:${id}`;
-}
-
-export function parseSubject(value: string): { scope: 'caller' | 'team'; id: string } | undefined {
-  const [scope, id] = value.split(':');
-  if ((scope !== 'caller' && scope !== 'team') || id === undefined || id === '') return undefined;
-  return { scope, id };
-}
-
-/** A typed target figure: digits with up to two decimals, or nothing for the form to refuse. */
-export function parseTargetValue(typed: string): number | undefined {
-  const text = typed.trim().replaceAll(',', '');
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(text)) return undefined;
-  return Number(text);
 }

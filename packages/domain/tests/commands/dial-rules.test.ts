@@ -1,5 +1,6 @@
 import {
   newId,
+  STAFF_ROLE_KEYS,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DialPlanDto,
   type EntityChannelDto,
@@ -238,6 +239,18 @@ describe('org.channel.restore', () => {
       code: 'not_found',
       reason: 'channel_missing',
     });
+  });
+
+  it('lists the numbers out of use to who may bring one back, and to no other role', async () => {
+    const c = await channel(ENTITY, { channel: 'ivr', number: number(), dltHeader: 'SHAKTI' });
+    await archive(c);
+    expect((await outOfUse()).map((x) => x.id)).toContain(c.id);
+    for (const role of STAFF_ROLE_KEYS.filter((r) => r !== 'executive')) {
+      expect(await refusal(outOfUse(principalFor(role, [ENTITY]))), role).toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    expect(await refusal(outOfUse(execElsewhere))).toMatchObject({ code: 'forbidden' });
   });
 
   it('brings a number back as it was, once, audited, and lists what may come back', async () => {

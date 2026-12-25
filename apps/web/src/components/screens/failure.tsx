@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
-import { FormError } from '../form';
+import { FormError } from '../form-error';
 import type { CommandFailure } from './use-command';
 
 /**

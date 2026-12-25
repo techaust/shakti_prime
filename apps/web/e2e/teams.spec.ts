@@ -40,7 +40,7 @@ const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '-')}@sh
 /** A mobile number no earlier run used. */
 const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 
-/** Team members, narrowed to the company; the switcher keeps it for the pages after. */
+/** People, narrowed to the company; the switcher keeps it for the pages after. */
 async function openAdmin(page: Page, path: '/admin/teams' | '/admin/users'): Promise<void> {
   await page.goto(path);
   const showing = page.getByRole('button', { name: `Showing ${COMPANY}. Choose a company` });
@@ -50,9 +50,10 @@ async function openAdmin(page: Page, path: '/admin/teams' | '/admin/users'): Pro
 /** Invites a person with a role, and with a team when one is named. */
 async function invite(page: Page, name: string, role: string, team?: string): Promise<void> {
   await openAdmin(page, '/admin/users');
-  await page.getByRole('button', { name: 'Invite a person' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Invite a person' });
-  await dialog.getByLabel('Full name').fill(name);
+  await page.getByRole('link', { name: 'Invite a person' }).click();
+  await expect(page.getByRole('heading', { name: 'Invite a person', level: 1 })).toBeVisible();
+  const dialog = page.getByRole('main');
+  await (await hydrated(dialog.getByLabel('Full name'))).fill(name);
   await dialog.getByLabel('Work email').fill(emailOf(name));
   await dialog.getByLabel(COMPANY, { exact: true }).selectOption({ label: role });
   const choice = dialog.getByLabel(`Team in ${COMPANY}`);
@@ -61,11 +62,12 @@ async function invite(page: Page, name: string, role: string, team?: string): Pr
     await expect(
       dialog.getByText('Without a team, this person sees only their own work.'),
     ).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page);
   }
   if (team !== undefined) await choice.selectOption({ label: team });
   await dialog.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`Invitation sent to ${emailOf(name)}.`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
 }
 
 /** A new person's first sign-in: the password from the mailed link, then the sign-in screen. */
@@ -114,13 +116,13 @@ test.describe('a company’s first team, made through the screens alone', () => 
     const dialog = page.getByRole('dialog', { name: 'Add a team' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    await dialog.getByRole('button', { name: 'Add team' }).press('Enter');
+    await dialog.getByRole('button', { name: 'Add the team' }).press('Enter');
     await expect(dialog.getByText('Enter a name for the team.')).toBeVisible();
     await dialog.getByLabel('Team name').fill(run.team);
     await dialog.getByLabel('Team name').press('Enter');
     await expect(page.getByText(`${run.team} is added.`)).toBeVisible();
     await expect(add).toBeFocused();
-    const teams = dataGrid(page, 'Teams');
+    const teams = dataGrid(page, `Teams of ${COMPANY}`);
     await expect(rowOf(teams, run.team)).toContainText('No team lead');
 
     // Its people, by invitation.
@@ -129,23 +131,20 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await openAdmin(page, '/admin/teams');
     // Nobody leads the team until the invited team lead has signed in.
     await expect(rowOf(teams, run.team)).toContainText(`${run.lead} (invited)`);
-    await rowOf(teams, run.team)
-      .getByRole('button', { name: /2 people in/ })
-      .click();
+    await expect(rowOf(teams, run.team)).toContainText('2 people');
+    await page.getByRole('button', { name: `Open the people of ${run.team}` }).click();
     const people = page.getByRole('dialog', { name: `People in ${run.team}` });
     await expect(people.getByRole('link', { name: run.caller })).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    // A person's name opens them alone in Team members, ready to be changed.
+    // A person's name opens their own page, where the team is changed.
     await people.getByRole('link', { name: run.caller }).press('Enter');
-    await page.waitForURL('**/admin/users?person=*');
-    await expect(page.getByRole('button', { name: /^Actions for / })).toHaveAccessibleName(
-      `Actions for ${run.caller}`,
-    );
-    await expect(rowOf(dataGrid(page, 'Team members'), run.caller)).toContainText(run.team);
+    await expect(page.getByRole('heading', { name: run.caller, level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Change roles' })).toBeVisible();
+    await expect(page.getByRole('link', { name: `In the team ${run.team}` })).toBeVisible();
 
     // A new name shows on the list at once, with the people still in the team.
     await openAdmin(page, '/admin/teams');
-    await page.getByRole('button', { name: `Actions for ${run.team}` }).click();
+    await page.getByRole('button', { name: `More actions for ${run.team}` }).click();
     await page.getByRole('menuitem', { name: 'Rename' }).click();
     const rename = page.getByRole('dialog', { name: `Rename ${run.team}` });
     await expect(rename.getByLabel('Team name')).toHaveValue(run.team);
@@ -157,16 +156,18 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await expect(rowOf(teams, run.team)).toContainText(run.lead);
 
     // A team with people in it is not archived, and the refusal says how many.
-    await page.getByRole('button', { name: `Actions for ${run.team}` }).click();
+    await page.getByRole('button', { name: `More actions for ${run.team}` }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
-    const archive = page.getByRole('dialog', { name: `Archive ${run.team}` });
+    const archive = page.getByRole('alertdialog', { name: `Archive ${run.team}?` });
     await expect(archive).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
-    await archive.getByRole('button', { name: 'Archive team' }).click();
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    // The question says so before it is pressed, and the refusal says it again.
     await expect(archive.getByText('2 people are still in this team.')).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await archive.getByRole('button', { name: 'Archive team' }).click();
+    await expect(archive.getByRole('alert')).toContainText('2 people are still in this team.');
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: `Actions for ${run.team}` })).toBeFocused();
+    await expect(page.getByRole('button', { name: `More actions for ${run.team}` })).toBeFocused();
 
     // The caller adds a lead; the team lead sees it and sets the caller's target.
     const customer = mine('Kheti');
@@ -214,21 +215,33 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await expect(dataGrid(lead, 'Leads')).toBeVisible();
     await expect(lead.getByText(customer)).toHaveCount(0);
     await openAdmin(page, '/admin/teams');
-    const without = page.getByRole('region', { name: /needs? a team/ });
-    await expect(without.getByText('No target can be set for them')).toBeVisible();
+    const without = page.getByRole('list', { name: 'People who need a team' });
+    await expect(page.getByText('No target can be set for them')).toBeVisible();
     await expectNoAxeViolations(page);
+    // The band leads to them, and each name to its own page.
+    await page.getByRole('link', { name: 'See them in People' }).click();
+    await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Needs you/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page).toHaveURL(/view=needs_you&company=\d+$/);
+    await page.goBack();
     await without.getByRole('link', { name: run.later }).click();
+    await expect(page.getByText(`${run.later} needs a team at ${COMPANY}`)).toBeVisible();
 
     // Change roles: the role stays, the team is chosen, and the form says what goes along.
-    await page.getByRole('button', { name: `Actions for ${run.later}` }).click();
-    await page.getByRole('menuitem', { name: 'Change roles' }).click();
-    const dialog = page.getByRole('dialog', { name: `Change roles for ${run.later}` });
+    await page.getByRole('link', { name: 'Choose a team' }).click();
+    const later = page.getByRole('heading', { name: `Change roles for ${run.later}`, level: 1 });
+    await expect(later).toBeVisible();
+    const dialog = page.getByRole('main');
     await dialog.getByLabel(`Team in ${COMPANY}`).selectOption({ label: run.team });
     await expect(dialog.getByText('Their 1 open lead goes along')).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save roles' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(rowOf(dataGrid(page, 'Team members'), run.later)).toContainText(run.team);
+    await expect(later).toHaveCount(0);
+    await expect(page.getByRole('link', { name: `In the team ${run.team}` })).toBeVisible();
+    await expect(page.getByText(/needs a team at/)).toHaveCount(0);
 
     await lead.goto('/leads');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
@@ -243,28 +256,30 @@ test.describe('a company’s first team, made through the screens alone', () => 
     const add = page.getByRole('dialog', { name: 'Add a team' });
     await expect(add.getByText(`The team will belong to ${COMPANY}.`)).toBeVisible();
     await add.getByLabel('Team name').fill(second);
-    await add.getByRole('button', { name: 'Add team' }).click();
+    await add.getByRole('button', { name: 'Add the team' }).click();
     await expect(page.getByText(`${second} is added.`)).toBeVisible();
 
     // The caller goes to it with their lead, and then to another company without it.
     const rolesOf = async () => {
-      await page.getByRole('button', { name: `Actions for ${run.caller}` }).click();
-      await page.getByRole('menuitem', { name: 'Change roles' }).click();
-      return page.getByRole('dialog', { name: `Change roles for ${run.caller}` });
+      await page.getByRole('link', { name: 'Change roles' }).click();
+      await expect(changing).toBeVisible();
+      return page.getByRole('main');
     };
+    const changing = page.getByRole('heading', {
+      name: `Change roles for ${run.caller}`,
+      level: 1,
+    });
     const people = (team: string) => page.getByRole('dialog', { name: `People in ${team}` });
-    const openPeople = async (team: string, count: RegExp) => {
-      await openAdmin(page, '/admin/teams');
-      await rowOf(dataGrid(page, 'Teams'), team).getByRole('button', { name: count }).click();
-    };
-    await openPeople(run.team, /3 people in/);
+    const teams = dataGrid(page, `Teams of ${COMPANY}`);
+    await openAdmin(page, '/admin/teams');
+    await expect(rowOf(teams, run.team).filter({ hasNotText: second })).toContainText('3 people');
+    await page.getByRole('button', { name: `Open the people of ${run.team}`, exact: true }).click();
     await people(run.team).getByRole('link', { name: run.caller }).click();
-    await page.waitForURL('**/admin/users?person=*');
     let dialog = await rolesOf();
     await dialog.getByLabel(`Team in ${COMPANY}`).selectOption({ label: second });
     await expect(dialog.getByText('This team has no team lead yet')).toBeVisible();
     await dialog.getByRole('button', { name: 'Save roles' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(changing).toHaveCount(0);
     await showCompany(page, 'All companies');
     dialog = await rolesOf();
     await dialog
@@ -272,25 +287,26 @@ test.describe('a company’s first team, made through the screens alone', () => 
       .selectOption({ label: 'Tele-Caller (Cold Calling)' });
     await dialog.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'No access' });
     await dialog.getByRole('button', { name: 'Save roles' }).click();
-    await expect(dialog).toBeHidden();
+    await expect(changing).toHaveCount(0);
 
     // The lead is in the way of the archive, which says so and what to do.
     await openAdmin(page, '/admin/teams');
-    const row = rowOf(dataGrid(page, 'Teams'), second);
+    const row = rowOf(teams, second);
     await expect(row).toContainText('1 open lead left behind');
-    const archive = page.getByRole('dialog', { name: `Archive ${second}` });
+    const archive = page.getByRole('alertdialog', { name: `Archive ${second}?` });
     const openArchive = async () => {
-      await page.getByRole('button', { name: `Actions for ${second}` }).click();
+      await page.getByRole('button', { name: `More actions for ${second}` }).click();
       await page.getByRole('menuitem', { name: 'Archive' }).click();
       await archive.getByRole('button', { name: 'Archive team' }).click();
     };
     await openArchive();
     await expect(archive.getByText('1 open lead is still on this team.')).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await page.keyboard.press('Escape');
 
     // Moved from the people of the team, though the person works in another company now.
-    await row.getByRole('button', { name: `No one in ${second}` }).click();
+    await expect(row).toContainText('No one');
+    await page.getByRole('button', { name: `Open the people of ${second}` }).click();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await people(second)
       .getByRole('button', { name: `Move all leads of ${run.caller}` })
@@ -299,7 +315,11 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await move.getByLabel('Give the leads to').selectOption({ label: run.later });
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await move.getByRole('button', { name: 'Move leads' }).click();
-    await expect(page.getByText(`1 lead moved from ${run.caller}.`)).toBeVisible();
+    const moved = page.getByText(`1 lead moved from ${run.caller}.`);
+    await expect(moved).toBeVisible();
+    // It goes by itself once no pointer rests on it, and would lie across the menu opened next.
+    await page.mouse.move(0, 0);
+    await expect(moved).toHaveCount(0);
     await expect(row).not.toContainText('left behind');
 
     // Archived, and focus is where the next team is added.
@@ -316,7 +336,9 @@ test.describe('the Teams page of the snapshot company', () => {
   test('lists its team and who has none', async ({ page }) => {
     await page.goto('/admin/teams');
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    await expect(dataGrid(page, 'Teams').getByText(SNAPSHOT_TEAM.name)).toBeVisible();
+    await expect(
+      dataGrid(page, `Teams of ${SNAPSHOT_COMPANY.name}`).getByText(SNAPSHOT_TEAM.name),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Geeta Kumari' })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'teams');

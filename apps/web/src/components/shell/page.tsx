@@ -81,23 +81,21 @@ export function PageLayout({
   children,
 }: PageProps & { form?: FormHeader }) {
   const hasBar = drawn(primary) || drawn(secondary);
-  const buttons = (
-    <>
+  const row = (
+    // In the bar of a phone the buttons share one line, over two lines of words where they must;
+    // where large text leaves even that no room, they go one under another (`globals.css` keeps the
+    // page's foot clear of the bar then).
+    <div className="foot-bar:flex-nowrap foot-bar:@max-[15rem]:flex-wrap flex min-w-0 flex-wrap items-center gap-2 max-md:items-stretch">
       {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
       {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
       {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
-    </>
+    </div>
   );
   return (
     <div
       data-form-page={form ? '' : undefined}
-      className={cn(
-        'mx-auto flex w-full flex-col gap-5',
-        // The last line of the page ends above the bar of actions.
-        hasBar && !form && 'foot-bar:pb-18',
-        WIDTHS[width],
-        className,
-      )}
+      data-bar-page={hasBar && !form ? '' : undefined}
+      className={cn('mx-auto flex w-full flex-col gap-5', WIDTHS[width], className)}
     >
       <div
         ref={form?.headerRef}
@@ -141,11 +139,12 @@ export function PageLayout({
               ref={form?.barRef}
               data-action-bar
               className={cn(
-                'foot-bar:bg-surface foot-bar:border-border flex max-w-full min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
-                form && 'foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1',
+                'foot-bar:bg-surface foot-bar:border-border max-w-full min-w-0 shrink-0 foot-bar:fixed foot-bar:[container-type:inline-size] foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
+                form &&
+                  'foot-bar:flex-col foot-bar:flex-nowrap foot-bar:items-stretch flex flex-wrap items-center gap-2 md:flex-col-reverse md:items-end md:gap-1',
                 // A button may be one that this person does not get and draws nothing: More then
                 // stands beside the title, never alone in the bar.
-                'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
+                'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:[container-type:normal] foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
               )}
             >
               {form ? (
@@ -158,10 +157,10 @@ export function PageLayout({
                       {form.note}
                     </p>
                   ) : null}
-                  <div className="page-buttons">{buttons}</div>
+                  {row}
                 </>
               ) : (
-                buttons
+                row
               )}
             </div>
           ) : (

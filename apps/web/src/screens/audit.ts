@@ -193,7 +193,9 @@ const ACTIONS = {
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
+  'tax.rate.take_back': 'taxRateTakenBack',
   'tax.composite.set': 'compositeRuleSet',
+  'tax.composite.take_back': 'compositeRuleTakenBack',
   'imports.job.create': 'importCreate',
   'imports.job.map': 'importMap',
   'imports.job.preview': 'importPreview',
@@ -732,6 +734,7 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  'projects.project.site_missing': 'projectSiteMissing',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.opened': 'subsidyOpened',
   'projects.subsidy.stage_moved': 'subsidyStageMoved',
@@ -767,6 +770,9 @@ const EVENT_NAMES = {
   'projects.sla.alerted': 'slaAlerted',
   // F5: a confirmed visit cancelled, told to its people.
   'projects.visit.cancelled': 'visitCancelled',
+  // The visits' fix round: a visit taken from people or joined by them; leave over a booked visit.
+  'projects.visit.people_changed': 'visitGivenOrTaken',
+  'projects.visit.person_away': 'visitPersonAway',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
@@ -959,6 +965,7 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  'bankPart',
   // HR2 attendance review and regularisation
   'regularisationState',
   'checkInReview',
@@ -1063,7 +1070,8 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
-  ['bankAccount', 'text'],
+  ['bankRecorded', 'yesNo'],
+  ['bankParts', 'bankParts'],
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
@@ -1152,6 +1160,7 @@ const FIELD_KINDS = [
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
   ['lastDay', 'date'],
+  ['takenBackReason', 'text'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1929,6 +1938,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
+  }
+  if (kind === 'bankParts' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'bankPart', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

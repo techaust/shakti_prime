@@ -13,6 +13,7 @@ import {
   executeQuery,
   notifyEvent,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   sendWhatsAppMilestone,
   visitMilestoneValues,
@@ -139,6 +140,9 @@ export async function handleQuoteSent(
  * project: who comes and when (`visitMilestoneValues()`), once per visit and confirmed time. The
  * values are made from the visit as it stands; a visit moved since its event is not due here, and
  * its own move tells the customer; a cancelled one is `handleVisitCancelled()`'s.
+ *
+ * When the customer cannot be told, whoever booked or moved it is told to call them, or the
+ * project's people (`visit_time_not_told`), once for each time the visit is given.
  */
 export async function handleVisitBooked(
   event: DeliveredEvent,
@@ -183,6 +187,28 @@ export async function handleVisitBooked(
     subjectId: projectId,
     outcome: sent.outcome,
   });
+  if ((NOT_TOLD as readonly string[]).includes(sent.outcome)) {
+    // Asked only while the visit stands as it was booked: one changed since has its own event.
+    const startsAt = subject.visit.startsAt.toISOString();
+    const by = await executeQuery(
+      ctx.principal,
+      scope,
+      (tx) => readVisitBookedBy(tx, { entityId: event.entityId, slotId, startsAt }),
+      { name: 'messaging.visit_booked_by' },
+    );
+    if (by !== null) {
+      const batch = await executeCommand(ctx.principal, scope, notifyEvent, {
+        event: 'projects.visit.time_not_told',
+        entityId: event.entityId,
+        eventId: event.id,
+        projectId,
+        slotId,
+        startsAt,
+        changedBy: by.changedBy,
+      });
+      await deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId });
+    }
+  }
   return sent.outcome;
 }
 

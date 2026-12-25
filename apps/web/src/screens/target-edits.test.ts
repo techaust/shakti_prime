@@ -24,6 +24,13 @@ describe('what a box holds', () => {
     expect(typedTarget('1000000')).toBe(1_000_000);
   });
 
+  it('takes a comma between thousands alone, and never reads 7,5 as 75', () => {
+    expect(typedTarget('1,25,000')).toBe(125_000);
+    for (const typed of ['7,5', '12,34', '1,250,000', '0,75', '1,', '9 00']) {
+      expect(typedTarget(typed), typed).toBeUndefined();
+    }
+  });
+
   it('is no target when it is empty or nought', () => {
     for (const none of ['', '  ', '0', '0.00']) expect(typedTarget(none), none).toBeNull();
   });

@@ -38,6 +38,7 @@ import {
 } from '../../screens/incentive-rules';
 import type { CompanyInView } from '../../screens/setting-company';
 import { useFieldFailure } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { EffectOfRule, RuleInWords } from './incentive-rule-words';
 import { useSettingValues } from './setting-lists';
@@ -106,6 +107,7 @@ export function IncentiveRuleForm({
   });
   const nextId = useRef(values.levels.length + 1);
   const [tried, setTried] = useState(false);
+  const commaWords = useCommaWords();
   const { role, metric, levels, mode, month } = values;
   // Only an order can wait for its own payment; everything else waits for HR.
   const release =
@@ -115,16 +117,19 @@ export function IncentiveRuleForm({
     'rule-role': role === '' ? t('form.roleMissing') : undefined,
     'rule-metric': metric === undefined ? t('form.metricMissing') : undefined,
     ...Object.fromEntries(
-      levels.flatMap(({ id }) => [
+      levels.flatMap(({ id, fromPct, perUnit }) => [
         [
           levelBox(id, 'from'),
           wrongLevels[id]?.fromPct === undefined
             ? undefined
-            : t(`form.${wrongLevels[id].fromPct}`, { most: INCENTIVE_SLAB_PCT_MAX }),
+            : (commaWords(fromPct) ??
+              t(`form.${wrongLevels[id].fromPct}`, { most: INCENTIVE_SLAB_PCT_MAX })),
         ],
         [
           levelBox(id, 'rate'),
-          wrongLevels[id]?.perUnit === undefined ? undefined : t(`form.${wrongLevels[id].perUnit}`),
+          wrongLevels[id]?.perUnit === undefined
+            ? undefined
+            : (commaWords(perUnit) ?? t(`form.${wrongLevels[id].perUnit}`)),
         ],
       ]),
     ),
