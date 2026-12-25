@@ -126,11 +126,20 @@ export function ProcessAgain({
 }
 
 /** Sends the updates that were held back again. */
-export function SendHeldAgain({ ids, first }: { ids: readonly string[]; first: boolean }) {
+export function SendHeldAgain({
+  ids,
+  label,
+  first,
+}: {
+  ids: readonly string[];
+  label: string;
+  first: boolean;
+}) {
   const t = useTranslations('integrations.held');
   return (
     <EachAgain
       ids={ids}
+      label={label}
       first={first}
       done={t('sent')}
       act={(eventId, key) => replayDeadLetter({ eventId }, key)}

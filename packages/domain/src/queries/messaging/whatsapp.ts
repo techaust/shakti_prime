@@ -2,6 +2,7 @@ import {
   DomainError,
   IdSchema,
   ListAccountThreadsInput,
+  LOST_FOR_DAYS,
   ReadThreadInput,
   ThreadViewDto,
   WaitingThreadDto,
@@ -367,7 +368,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
 /**
  * Integration Health's counts from the database (the quality, limit and budget come from the
  * key-value store): each company's active WhatsApp number with its templates waiting for Meta's
- * review or turned down, and the last day's messages refused (by reason) and failed in the
+ * review or turned down, and the messages of the last `LOST_FOR_DAYS` days refused (by reason) and failed in the
  * request's companies, as the caller reads them.
  */
 export async function readWhatsAppCounts(ctx: Ctx): Promise<{
@@ -400,7 +401,7 @@ export async function readWhatsAppCounts(ctx: Ctx): Promise<{
   const counts = (await ctx.tx.execute(sql`
     select coalesce(m.refusal, 'failed') as reason, count(*)::int as n
       from whatsapp_messages m
-     where m.created_at > now() - interval '1 day'
+     where m.created_at > now() - make_interval(days => ${LOST_FOR_DAYS}::int)
        and m.entity_id = any(${companies}::int[])
        and m.status in ('refused', 'failed')
      group by 1 order by 1`)) as unknown as { reason: string; n: number }[];

@@ -1,4 +1,3 @@
-import { LOST_FOR_DAYS } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { integrationHealth } from '../../../../actions/integrations';
@@ -14,6 +13,7 @@ import {
 } from '../../../../observability/connections';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { momentValues } from '../../../../components/date-time';
+import { LIMITS } from '../../../../screens/connection-limits';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -66,7 +66,7 @@ async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
     ),
   });
   // It works again, and what was turned away meanwhile is still not here.
-  const missed = verdict.lost ? [t('answer.lost', { days: LOST_FOR_DAYS })] : [];
+  const missed = verdict.lost ? [t('answer.lost', { days: LIMITS.lostForDays })] : [];
   const words = () => {
     if (checkedAt === null) return [t('answer.notRead')];
     if (answer === 'none') return [t('answer.none')];

@@ -7616,9 +7616,11 @@
       "budget": "{used} of today's {limit} new chats started by the companies are used.",
       "budgetStarting": "{used} of {limit} new chats started by the companies are used today. The limit is the starting one until WhatsApp reports the companies' own.",
       "noNumbers": "No company has a WhatsApp number yet. An Executive adds them in Settings › Companies.",
-      "notSentHeading": "Messages not sent in the last 24 hours",
+      "notSentHeading": "Messages not sent in the last {days, number} days",
       "noneHeld": "Every message was sent.",
       "failed": "Not delivered:",
+      "waiting": "Waiting to go out:",
+      "heldBack": "Held back after ten tries:",
       "never": "Not yet",
       "columns": {
         "company": "Company",
@@ -19974,12 +19976,14 @@
         "computer_not_linked": "{computer} reads no company yet",
         "tally_closed_long": "Tally is closed on {computer}",
         "records_set_aside": "{count, plural, one {# record was set aside on {computer}} other {# records were set aside on {computer}}}",
-        "updates_stuck": "Updates have waited over an hour"
+        "updates_stuck": "Updates have waited over an hour",
+        "messages_waiting": "Messages to customers are not being sent",
+        "messages_held": "{count, plural, one {# message to a customer was held back} other {# messages to customers were held back}}"
       },
       "detail": {
         "number_quality_low": "Customers block or report its messages. Send fewer until it goes up, or WhatsApp may stop the number.",
         "budget_nearly_full": "When they run out, no new chat can be started until tomorrow. Answers to customers still go out.",
-        "messages_failed": "{connection}, in the last 24 hours. Open the chats to see which, and write again.",
+        "messages_failed": "{connection}, in the last {days, number} days. Open the chats to see which, and write again.",
         "computer_silent": "{count, plural, =0 {} other {Records of {companies} are not coming in. }}Ask the office to switch the computer on and open Tally.",
         "computer_never_heard": "Finish its setup at the office computer.",
         "company_problem": "It answers, but one Tally company is not read. The Tally page says why.",
@@ -20001,6 +20005,8 @@
         "computer_not_linked": "It answers, but nothing comes in from it. Choose the companies it reads.",
         "tally_closed_long": "The computer answers, but records of {companies} are not coming in. Ask the office to open Tally on it.",
         "records_set_aside": "They could not be sent as they are and do not come in by themselves. Tell the developer.",
+        "messages_waiting": "Answers written here have waited over an hour, and the customers do not have them. Call those who wait for one, and tell the developer.",
+        "messages_held": "They were tried ten times and did not go out, so the customers do not have them. Send them again once the cause is gone, and tell the developer if it goes on.",
         "updates_stuck": "What one screen passes on to another does not arrive. Tell the developer."
       },
       "open": {
@@ -20013,6 +20019,7 @@
         "link": "Choose companies",
         "companies": "Open Companies"
       },
+      "sendAgainLabel": "Send again: {connection}",
       "processAgainLabel": "Process again: {connection}",
       "chooseAll": "Choose All companies at the top to handle them again. If you do not work in every company, ask an Executive who does.",
       "detailsTitle": "Connections in detail",
@@ -20074,8 +20081,8 @@
     "chooseAll": "To start them again, choose All companies at the top.",
     "askExecutive": "To start them again, ask someone who works in every company.",
     "chooseOne": "Choose one company at the top to stop its assistants or change what they may do.",
-    "earned": "{agent} may now do this on its own: {action}",
-    "earnedDetail": "At {company} people approved {unedited} of its last {decided} suggestions as they were, in {days} days.",
+    "earned": "{agent} may now do this on its own at {company}: {action}",
+    "earnedDetail": "People there approved {unedited} of its last {decided} suggestions as they were, in {days} days.",
     "earnedMore": "{count, plural, one {# more has earned this} other {# more have earned this}}",
     "seeRecord": "See its record",
     "executiveDecides": "An Executive decides",

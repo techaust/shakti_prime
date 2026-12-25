@@ -332,8 +332,8 @@ export type WhatsAppNumberHealth = z.infer<typeof WhatsAppNumberHealth>;
 /**
  * The portfolio's WhatsApp messaging (docs/03-roadmap-appendix/phase2.md §6.1): the limit Meta
  * reports (or the starting tier until it does), the business-initiated conversations to distinct
- * customers in the rolling 24 hours, and the last day's messages refused, by the check that refused
- * them, and failed.
+ * customers in the rolling 24 hours, and the messages of the last `LOST_FOR_DAYS` days refused, by the
+ * check that refused them, and failed.
  */
 export const WhatsAppBudgetHealth = z
   .object({

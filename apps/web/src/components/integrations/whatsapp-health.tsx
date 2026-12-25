@@ -1,6 +1,10 @@
 'use client';
 
-import type { WhatsAppBudgetHealth, WhatsAppNumberHealth } from '@shakti/contracts';
+import type {
+  OutboxTypeHealth,
+  WhatsAppBudgetHealth,
+  WhatsAppNumberHealth,
+} from '@shakti/contracts';
 import {
   DataGrid,
   EmptyState,
@@ -11,6 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { MESSAGING_REFUSALS } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
+import { LIMITS } from '../../screens/connection-limits';
 import { formatCount } from '../../screens/format';
 import { DateTime } from '../date-time';
 
@@ -24,17 +29,21 @@ const QUALITY_TONE: Record<WhatsAppNumberHealth['quality'], StatusTone> = {
 /**
  * Integration health › WhatsApp (docs/03-roadmap-appendix/phase2.md §6.1): each company's number
  * with its quality and its templates waiting for review or turned down; the portfolio's daily limit
- * and how much of it is used; the last day's messages not sent, by the check that held them back.
+ * and how much of it is used; the last days' messages not sent, by the check that held them back, and
+ * those that wait to go out.
  * Counts change from minute to minute, so screenshots mask them.
  */
 export function WhatsAppHealth({
   numbers,
   budget,
+  outgoing,
   unread,
   companies,
 }: {
   numbers: WhatsAppNumberHealth[];
   budget: WhatsAppBudgetHealth;
+  /** The messages that still wait to go out, or were held back; undefined when there is none. */
+  outgoing: OutboxTypeHealth | undefined;
   /** What went out today could not be read, so nothing is said of it. */
   unread: boolean;
   companies: Record<number, string>;
@@ -79,6 +88,11 @@ export function WhatsAppHealth({
       ),
     },
   ];
+  const notSent = [
+    { why: 'failed', n: budget.failed },
+    { why: 'waiting', n: outgoing?.pending ?? 0 },
+    { why: 'heldBack', n: outgoing?.deadLettered ?? 0 },
+  ] as const;
   const refused = budget.refusals.filter((r) => isOneOf(MESSAGING_REFUSALS, r.refusal));
   return (
     <section aria-labelledby="integrations-whatsapp" className="flex flex-col gap-3">
@@ -107,10 +121,10 @@ export function WhatsAppHealth({
         />
       )}
       {/* Further from the list it follows than from what it heads. */}
-      <h3 className="pt-4 font-medium">{t('notSentHeading')}</h3>
+      <h3 className="pt-4 font-medium">{t('notSentHeading', { days: LIMITS.lostForDays })}</h3>
       {unread ? (
         <p className="text-text-muted">{parts('partUnread')}</p>
-      ) : refused.length === 0 && budget.failed === 0 ? (
+      ) : notSent.every(({ n }) => n === 0) && refused.length === 0 ? (
         <p className="text-text-muted text-sm">{t('noneHeld')}</p>
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
@@ -119,10 +133,12 @@ export function WhatsAppHealth({
               {thread(`refusal.${r.refusal}`)} {count(r.count)}
             </li>
           ))}
-          {budget.failed === 0 ? null : (
-            <li>
-              {t('failed')} {count(budget.failed)}
-            </li>
+          {notSent.map(({ why, n }) =>
+            n === 0 ? null : (
+              <li key={why}>
+                {t(why)} {count(n)}
+              </li>
+            ),
           )}
         </ul>
       )}

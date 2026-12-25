@@ -257,6 +257,51 @@ describe('Is everything working?', () => {
     expect(page).toContain('No office computer reads this company yet.');
   });
 
+  it('says at WhatsApp that customers get no answers, and sends again what was held back', async () => {
+    const outbox = (changed: Partial<IntegrationHealthResponse['outbox']['byType'][number]>) => ({
+      outbox: {
+        ...HEALTHY.outbox,
+        byType: [
+          {
+            type: 'messaging.message.requested',
+            pending: 0,
+            due: 0,
+            deadLettered: 0,
+            oldestPendingAt: null,
+            ...changed,
+          },
+        ],
+      },
+    });
+    const waiting = await over(outbox({ pending: 4, due: 4, oldestPendingAt: minutesAgo(120) }));
+    expect(answerOf(waiting)).toMatch(/^No\. WhatsApp needs a person\./);
+    expect(waiting).toContain('Messages to customers are not being sent');
+    expect(waiting).toContain('Answers written here have waited over an hour');
+    expect(waiting).not.toContain('Updates have waited');
+    const held = await over({
+      ...outbox({ deadLettered: 2 }),
+      deadLetters: {
+        total: 2,
+        items: [1, 2].map((n) => ({
+          eventId: `0197a000-0000-7000-8000-00000000010${String(n)}`,
+          type: 'messaging.message.requested',
+          entityId: 1,
+          aggregateType: 'whatsapp_thread',
+          aggregateId: 't',
+          attempts: 10,
+          errorCode: 'integration_unavailable',
+          createdAt: minutesAgo(400),
+          deadLetteredAt: minutesAgo(90),
+        })),
+        nextCursor: null,
+      },
+    });
+    expect(answerOf(held)).toMatch(/^No\. WhatsApp needs a person\./);
+    expect(held).toContain('2 messages to customers were held back');
+    expect(held).toContain('aria-label="Send again: WhatsApp"');
+    expect(held).not.toContain('updates were held back');
+  });
+
   it('gives no number of late updates that it does not know', async () => {
     const page = await over({
       outbox: {

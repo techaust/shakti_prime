@@ -3,6 +3,8 @@
 // work. The owner's own alert limits stand with their alerts and are used as they are. No contracts
 // values, so browser code may read it.
 
+import type { LOST_FOR_DAYS } from '@shakti/contracts';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -12,7 +14,9 @@ export const LIMITS = {
   provenFor: DAY,
   /** Messages with a wrong secret one after another, with none let in between: ours is wrong. */
   turnedAwayInARow: 3,
-  /** So many turned away in the last days (`LOST_FOR_DAYS`) are told of, though one was let in since. */
+  /** How long what was lost is told of: the counts are read over the same days. */
+  lostForDays: 3 satisfies typeof LOST_FOR_DAYS,
+  /** So many turned away in those days are told of, though one was let in since. */
   turnedAwayLately: 3,
   /** How long each system may be silent and still be quiet rather than unknown. */
   quietFor: { whatsapp: 3 * DAY, calls: 3 * DAY, forms: 14 * DAY, voice: 14 * DAY },
@@ -24,3 +28,6 @@ export const LIMITS = {
   roundEvery: 15 * MINUTE,
   updateWaits: HOUR,
 } as const;
+
+/** The update that a WhatsApp message to a customer goes out by: while it waits, they have no answer. */
+export const TO_CUSTOMERS = 'messaging.message.requested';

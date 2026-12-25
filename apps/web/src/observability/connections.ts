@@ -6,7 +6,7 @@ import type {
 } from '@shakti/contracts';
 import { PHASE2_ALERT_THRESHOLDS } from '../workers/phase2-alerts';
 import { PHASE5_ALERT_THRESHOLDS } from '../workers/phase5-alerts';
-import { LIMITS } from '../screens/connection-limits';
+import { LIMITS, TO_CUSTOMERS } from '../screens/connection-limits';
 import { noRecordComes } from '../screens/tally-standing';
 
 // "Is everything working?" (docs/runs/phase7/vs-settings-systems.md point 1 and its fix round): the
@@ -71,7 +71,7 @@ export type ConnectionProblem =
   | 'number_quality_low'
   /** The day's WhatsApp conversations are near Meta's limit. */
   | 'budget_nearly_full'
-  /** WhatsApp messages did not reach their customers in the last day. */
+  /** WhatsApp messages did not reach their customers in the last days. */
   | 'messages_failed'
   /** A Tally computer has stopped answering, has never answered, or reads no company. */
   | 'computer_silent'
@@ -87,6 +87,9 @@ export type ConnectionProblem =
   | 'computer_backlog'
   /** Its last change to a newer version failed. */
   | 'update_failed'
+  /** Messages to customers have waited an hour to go out, or were held back after their tries. */
+  | 'messages_waiting'
+  | 'messages_held'
   /** Updates were held back after their tries: Send again. */
   | 'updates_held'
   /** Updates have waited an hour, though a round runs every minute. */
@@ -141,7 +144,7 @@ export interface ConnectionTask {
   companies: number[];
   /** Since when, where the read knows. */
   since: string | null;
-  /** The messages Process again may put back, of those this request may act on. */
+  /** What Process again or Send again may put back, of what this request may act on. */
   again: string[];
   /** False when this request may not act on any of them: the note stands there. */
   canAct: boolean;
@@ -601,21 +604,38 @@ const TALLY: Rule[] = [
 
 // The system's own -------------------------------------------------------------------------------
 
+// A message to a customer is told of at WhatsApp, and not among the updates between screens.
+const toCustomers = (health: Health) => health.outbox.byType.find((t) => t.type === TO_CUSTOMERS);
+const waitsTooLong = (world: World, oldest: string | null) =>
+  oldest !== null && age(world, oldest) >= LIMITS.updateWaits;
+
+/** The updates of some kinds that were held back after their tries, for Send again. */
+function heldBack(
+  connection: Connection,
+  id: 'updates_held' | 'messages_held',
+  count: number,
+  { deadLetters }: Health,
+  ofThese: (type: string) => boolean,
+): ConnectionTask[] {
+  if (count <= 0) return [];
+  const listed = deadLetters.items.filter((i) => ofThese(i.type));
+  return [
+    task(connection, id, {
+      count,
+      // The list holds the newest only: with more behind it, the oldest is not known.
+      since: listed.length < count ? null : earliest(listed.map((i) => i.deadLetteredAt)),
+      again: listed.map((i) => i.eventId),
+    }),
+  ];
+}
+
 const UPDATES: Rule[] = [
   {
     answer: 'needs_person',
     id: 'updates_held',
     tasks: ({ health }) => {
-      const { total, items } = health.deadLetters;
-      return total === 0
-        ? []
-        : [
-            task('updates', 'updates_held', {
-              count: total,
-              // The list holds the newest only: with more behind it, the oldest is not known.
-              since: items.length < total ? null : earliest(items.map((i) => i.deadLetteredAt)),
-            }),
-          ];
+      const count = health.deadLetters.total - (toCustomers(health)?.deadLettered ?? 0);
+      return heldBack('updates', 'updates_held', count, health, (type) => type !== TO_CUSTOMERS);
     },
   },
   {
@@ -623,7 +643,7 @@ const UPDATES: Rule[] = [
     id: 'updates_stuck',
     tasks: (world) => {
       const stuck = world.health.outbox.byType.filter(
-        (t) => t.oldestPendingAt !== null && age(world, t.oldestPendingAt) >= LIMITS.updateWaits,
+        (t) => t.type !== TO_CUSTOMERS && waitsTooLong(world, t.oldestPendingAt),
       );
       return stuck.length === 0
         ? []
@@ -727,6 +747,28 @@ export const PROOFS: Readonly<Record<Connection, readonly Rule[]>> = {
   whatsapp: [
     ...messagesAsk('whatsapp'),
     failedFor('whatsapp', 'number_unknown', 'number_unknown'),
+    {
+      answer: 'needs_person',
+      id: 'messages_waiting',
+      tasks: (world) => {
+        const oldest = toCustomers(world.health)?.oldestPendingAt ?? null;
+        return waitsTooLong(world, oldest)
+          ? [task('whatsapp', 'messages_waiting', { since: oldest })]
+          : [];
+      },
+    },
+    {
+      answer: 'needs_person',
+      id: 'messages_held',
+      tasks: ({ health }) =>
+        heldBack(
+          'whatsapp',
+          'messages_held',
+          toCustomers(health)?.deadLettered ?? 0,
+          health,
+          (type) => type === TO_CUSTOMERS,
+        ),
+    },
     {
       answer: 'needs_person',
       id: 'number_quality_low',

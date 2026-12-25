@@ -1,4 +1,4 @@
-import { LOST_FOR_DAYS, type IntegrationHealthResponse } from '@shakti/contracts';
+import type { IntegrationHealthResponse } from '@shakti/contracts';
 import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
 import { LeadsIcon, MessagesIcon, TallyIcon, WentWrongIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
@@ -15,6 +15,7 @@ import {
   type ConnectionTask,
   type ConnectionsVerdict,
 } from '../../observability/connections';
+import { LIMITS } from '../../screens/connection-limits';
 import { formatCount, formatRupees } from '../../screens/format';
 import { DateTime, momentValues } from '../date-time';
 import { ProcessAgain, SendHeldAgain } from './connection-acts';
@@ -52,6 +53,7 @@ const LEADS_TO = {
     label: 'details',
   },
   messages_failed: { href: '/messages', label: 'messages' },
+  messages_waiting: { href: '/messages', label: 'messages' },
   computer_silent: { href: '/admin/integrations/tally', label: 'computer' },
   computer_never_heard: { href: '/admin/integrations/tally', label: 'computer' },
   computer_not_linked: { href: '/admin/integrations/tally', label: 'link' },
@@ -60,6 +62,9 @@ const LEADS_TO = {
   company_problem: { href: '/admin/integrations/tally', label: 'computer' },
   update_failed: { href: '/admin/integrations/tally', label: 'computer' },
   computer_backlog: { href: '/admin/integrations/tally', label: 'computer' },
+  // Where the list of the first page names none of them; else its button sends them again.
+  messages_held: { href: '/admin/integrations/details#integrations-held', label: 'details' },
+  updates_held: { href: '/admin/integrations/details#integrations-held', label: 'details' },
   updates_stuck: { href: '/admin/integrations/details#integrations-waiting', label: 'details' },
   task_not_run: { href: '/admin/integrations/details#integrations-jobs', label: 'details' },
 } as const satisfies Partial<Record<ConnectionProblem, { href: string; label: string }>>;
@@ -147,14 +152,14 @@ export async function ConnectionsOverview({
                     {t(`detail.${task.problem}`, {
                       connection: t(`names.${task.connection}`),
                       system: task.connection,
-                      days: LOST_FOR_DAYS,
+                      days: LIMITS.lostForDays,
                       count: task.companies.length,
                       companies: namesOf(task.companies),
                     })}
                     {onlyRead(task) ? <span className="block">{t('chooseAll')}</span> : null}
                   </>
                 }
-                action={<Act task={task} health={health} first={place === 0} />}
+                action={<Act task={task} first={place === 0} />}
               />
             ))}
           </TodoList>
@@ -222,7 +227,7 @@ export async function ConnectionsOverview({
 
 /** Whether a row's reason is a problem, whose words stand on its line of What to do. */
 const isProblem = (reason: ConnectionRow['reason']): reason is ConnectionProblem =>
-  reason === 'not_handled' || reason === 'updates_held' || reason in LEADS_TO;
+  reason === 'not_handled' || reason in LEADS_TO;
 
 const wordsOf = (task: ConnectionTask, companies: Record<number, string>) => ({
   count: task.count ?? 0,
@@ -233,14 +238,15 @@ const wordsOf = (task: ConnectionTask, companies: Record<number, string>) => ({
 /** Messages that came in for the whole group are not handled again from one company. */
 const onlyRead = (task: ConnectionTask) => task.problem === 'not_handled' && !task.canAct;
 
+const isHeldBack = (problem: ConnectionProblem) =>
+  problem === 'updates_held' || problem === 'messages_held';
+
 /** The one button of a row: it does it, or opens the page where it is done. */
 async function Act({
   task,
-  health,
   first,
 }: {
   task: ConnectionTask;
-  health: IntegrationHealthResponse | null;
   /** The first thing to do is the page's main button. */
   first: boolean;
 }) {
@@ -255,9 +261,13 @@ async function Act({
       />
     );
   }
-  if (task.problem === 'updates_held') {
+  if (task.again.length > 0 && isHeldBack(task.problem)) {
     return (
-      <SendHeldAgain first={first} ids={(health?.deadLetters.items ?? []).map((e) => e.eventId)} />
+      <SendHeldAgain
+        first={first}
+        label={t('sendAgainLabel', { connection: t(`names.${task.connection}`) })}
+        ids={task.again}
+      />
     );
   }
   // A company's own number for calls is a setting; WhatsApp's is the developer's to connect.

@@ -2,6 +2,9 @@ import {
   DATABASE_JOBS,
   INTEGRATION_HEALTH_STORE_PARTS,
   SCHEDULED_JOB_STATES,
+  TallyCompanyProblemSchema,
+  WEBHOOK_FAILURE_CAUSES,
+  WEBHOOK_PROVIDERS,
   type IntegrationHealthResponse,
   type ScheduledJobState,
   type WebhookFailureCause,
@@ -16,6 +19,7 @@ import {
   type ConnectionState,
   type ConnectionTask,
 } from './connections';
+import { TO_CUSTOMERS } from '../screens/connection-limits';
 import { COMPUTER, HEALTHY, minutesAgo, NOW } from './connections.fixture';
 
 type Health = IntegrationHealthResponse;
@@ -85,6 +89,33 @@ const round = (change: Partial<NonNullable<Health['outbox']['lastPublisherRun']>
       ...change,
     },
   },
+});
+/** The updates by which messages to customers go out. */
+const outgoing = (change: Partial<Health['outbox']['byType'][number]>): Partial<Health> => ({
+  outbox: {
+    ...HEALTHY.outbox,
+    byType: [
+      {
+        type: TO_CUSTOMERS,
+        pending: 0,
+        due: 0,
+        deadLettered: 0,
+        oldestPendingAt: null,
+        ...change,
+      },
+    ],
+  },
+});
+const held = (type: string, eventId = 'e-1'): Health['deadLetters']['items'][number] => ({
+  eventId,
+  type,
+  entityId: 1,
+  aggregateType: 'whatsapp_thread',
+  aggregateId: 't',
+  attempts: 10,
+  errorCode: 'integration_unavailable',
+  createdAt: minutesAgo(400),
+  deadLetteredAt: minutesAgo(90),
 });
 const verdict = (change: Partial<Health> = {}) => connectionsVerdict({ ...HEALTHY, ...change });
 const rowOf = (v: ReturnType<typeof verdict>, connection: Connection) => {
@@ -283,6 +314,24 @@ const LINES: Record<Connection, Lines> = {
         name: 'the day’s chats used up',
         change: budget({ used: 1_000 }),
         task: { problem: 'budget_nearly_full' },
+      },
+    ],
+    // N: an answer written in a chat that waits for the updates to be sent.
+    messages_waiting: [
+      {
+        name: 'messages to customers wait an hour',
+        change: outgoing({ pending: 3, due: 3, oldestPendingAt: minutesAgo(60) }),
+        task: { problem: 'messages_waiting', count: null, since: minutesAgo(60) },
+      },
+    ],
+    messages_held: [
+      {
+        name: 'messages to customers were held back',
+        change: {
+          ...outgoing({ deadLettered: 1 }),
+          deadLetters: { total: 1, items: [held(TO_CUSTOMERS)], nextCursor: null },
+        },
+        task: { problem: 'messages_held', count: 1, since: minutesAgo(90), again: ['e-1'] },
       },
     ],
     messages_failed: [
@@ -605,6 +654,32 @@ describe('the table of what proves each answer', () => {
     if (!fine(answer)) expect(v.answer).not.toBe('yes');
   });
 
+  /** Where each cause can stand. A cause added to the health check and not here does not compile. */
+  const CAUSES_AT = {
+    form_not_connected: ['meta_leadgen', 'google_leadform'],
+    form_not_matched: ['meta_leadgen', 'google_leadform'],
+    page_access: ['meta_leadgen', 'google_leadform'],
+    number_unknown: ['meta_whatsapp', 'exotel_incoming'],
+    number_shared: ['exotel_incoming'],
+    call_unreadable: ['exotel_incoming'],
+    other: WEBHOOK_PROVIDERS,
+  } as const satisfies Record<WebhookFailureCause, readonly WebhookProvider[]>;
+  const placed = WEBHOOK_FAILURE_CAUSES.flatMap((cause) =>
+    CAUSES_AT[cause].map((provider) => [cause, provider] as const),
+  );
+  it.each(placed)('asks for a person over %s at %s, whatever else is well', (cause, provider) => {
+    const v = verdict(
+      providers([provider], {
+        failures: [{ cause, count: 1, oldestAt: minutesAgo(70 * HOUR), again: [] }],
+      }),
+    );
+    expect(v).toMatchObject({ answer: 'no', tasks: [{ count: 1 }] });
+  });
+
+  it.each(TallyCompanyProblemSchema.options)('asks for a person over %s at Tally', (problem) => {
+    expect(verdict(computer({ problem })).answer).toBe('no');
+  });
+
   it('knows every state a nightly task can be in', () => {
     // A state added to the health check without a line above fails here.
     const lines = LINES.upkeep;
@@ -682,6 +757,24 @@ describe('connectionsVerdict', () => {
       'messages_failed',
     ]);
     expect(v.tasks[0]).toMatchObject({ companies: [1, 2, 3], since: one.lastHeartbeatAt });
+  });
+
+  it('sends again the messages to customers at WhatsApp, and the others at the updates', () => {
+    const v = verdict({
+      ...outgoing({ deadLettered: 1 }),
+      deadLetters: {
+        total: 2,
+        items: [held(TO_CUSTOMERS, 'e-1'), held('crm.lead.created', 'e-2')],
+        nextCursor: null,
+      },
+    });
+    expect(v.tasks).toMatchObject([
+      { connection: 'whatsapp', problem: 'messages_held', count: 1, again: ['e-1'] },
+      { connection: 'updates', problem: 'updates_held', count: 1, again: ['e-2'] },
+    ]);
+    // A message that waits a moment is on its way.
+    const moment = outgoing({ pending: 1, due: 1, oldestPendingAt: minutesAgo(2) });
+    expect(verdict(moment).tasks).toEqual([]);
   });
 
   it('puts a computer that went silent before one that never answered', () => {

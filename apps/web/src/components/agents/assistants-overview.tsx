@@ -72,9 +72,12 @@ export async function AssistantsOverview({
     <WaitBand
       key={`${String(e.entityId)} ${e.agent} ${e.actionType}`}
       tone={canSignOff ? 'you' : 'others'}
-      title={t('earned', { agent: name(e.agent), action: kind(e.actionType) })}
-      detail={t('earnedDetail', {
+      title={t('earned', {
+        agent: name(e.agent),
         company: companies[e.entityId] ?? '',
+        action: kind(e.actionType),
+      })}
+      detail={t('earnedDetail', {
         unedited: formatCount(e.unedited),
         decided: formatCount(e.decided),
         days: formatCount(rule.windowDays),

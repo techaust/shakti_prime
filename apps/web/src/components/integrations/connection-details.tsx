@@ -25,6 +25,7 @@ import { replayDeadLetter } from '../../actions/admin';
 import { eventNameKey } from '../../screens/audit';
 import { formatCount, formatDateTime, formatRupees } from '../../screens/format';
 import { CHECK_POLL_MS, CHECK_POLL_TRIES, heldReason } from '../../screens/integrations';
+import { TO_CUSTOMERS } from '../../screens/connection-limits';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
@@ -131,6 +132,7 @@ export function ConnectionDetails({
       <WhatsAppHealth
         numbers={initial.whatsapp}
         budget={initial.whatsappBudget}
+        outgoing={initial.outbox.byType.find((r) => r.type === TO_CUSTOMERS)}
         unread={initial.unread.includes('messaging')}
         companies={companies}
       />
