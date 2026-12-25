@@ -465,9 +465,10 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       const away = await employee('Vikram Rathore', { in: false });
       const leave = async (who: string, from: number, to: number, state: string) => {
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state,
-                                             requested_by, decided_by, decided_at)
+                                             requested_by, decided_by, decided_at, created_at)
           values (${next()}, ${E}, ${who}, ${leaveType}, ${day(from)}, ${day(to)}, ${to - from + 1}, ${state}, ${by},
-                  ${state === 'requested' ? null : by}, ${state === 'requested' ? null : t(-3 * DAY)})`;
+                  ${state === 'requested' ? null : by}, ${state === 'requested' ? null : t(-3 * DAY)},
+                  ${t(state === 'requested' ? -2 * HOUR : -4 * DAY)})`;
       };
       await leave(away, -1, 1, 'approved');
       await leave(asks, 5, 6, 'requested');
