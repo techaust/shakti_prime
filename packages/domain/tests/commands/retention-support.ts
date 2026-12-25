@@ -160,6 +160,7 @@ export interface CleanUp {
   joined: string[];
   kept: number;
   failed: number;
+  unsigned: number;
   error: string | null;
 }
 
@@ -178,7 +179,9 @@ export async function answerOf(leads: string[], kept: string[] = []): Promise<Cl
                                                     ${list(kept)}::uuid[]) as result`),
   )) as unknown as { result: CleanUp }[];
   expect(row?.result).toMatchObject({ failed: 0, error: null });
-  return row?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: 'no answer' };
+  return (
+    row?.result ?? { leads: [], joined: [], kept: 0, failed: 0, unsigned: 0, error: 'no answer' }
+  );
 }
 
 /** What the window says of a lead (`app.stale_leads()`), or that it passes the lead by. */

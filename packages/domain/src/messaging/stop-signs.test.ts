@@ -10,8 +10,8 @@ import {
 
 // The sign a stopped number is remembered by (docs/07-security.md §5). The phrases below are words, so
 // that the scan of the repository never takes one for a real secret.
-const OLD = { id: 'old', phrase: 'the phrase that signed before today, in words' };
-const NOW = { id: 'now', phrase: 'the phrase that signs from today on, in words' };
+const OLD = { id: 'old', phrase: 'the phrase that signed before today' };
+const NOW = { id: 'now', phrase: 'the phrase that signs from today on' };
 const listOf = (...keys: { id: string; phrase: string }[]) =>
   keys.map((k) => `${k.id}:${k.phrase}`).join(',');
 

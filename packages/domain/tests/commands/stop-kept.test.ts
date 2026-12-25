@@ -38,6 +38,7 @@ import {
   recordWhatsAppOptIn,
   recordWhatsAppOptOut,
 } from '../../src/commands/messaging/platform';
+import { erasePrivacyRequest } from '../../src/commands/privacy/requests';
 import { commitAccountBatch } from '../../src/imports/commit-accounts';
 import { commitLeadBatch } from '../../src/imports/commit-leads';
 import { stopSignsOf } from '../../src/messaging/stop-signs';
@@ -51,6 +52,7 @@ import {
   inHand,
   placesOf,
   reasonOf,
+  seenNow,
   type Customer,
 } from './erasure-support';
 import { age, answerOf } from './retention-support';
@@ -84,7 +86,7 @@ function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T>
 
 beforeAll(async () => {
   exec = await erasureExecutive();
-  caller = await createTestPrincipal('sales_exec', [1], { teamId: await createTestTeam(1) });
+  caller = await createTestPrincipal('tele_caller_cc', [1], { teamId: await createTestTeam(1) });
   for (const id of COMPANIES) channels.set(id, await whatsappChannel(id));
 });
 
@@ -510,7 +512,8 @@ describe('a stopped number that comes back', () => {
       process.env.WHATSAPP_STOP_KEYS = 'after:a phrase of words that signs from now on';
       const number = freshNumber();
       await expect(run(caller, createLead, leadInput(number))).rejects.toMatchObject({
-        message: expect.stringContaining('whatsapp_stop_key_missing') as string,
+        code: 'internal',
+        cause: { cause: { constraint_name: 'whatsapp_stop_key_missing' } },
       });
       expect(await placesOf([number.slice(-10)])).toEqual([]);
       process.env.WHATSAPP_STOP_KEYS =
@@ -522,6 +525,8 @@ describe('a stopped number that comes back', () => {
     } finally {
       if (saved === undefined) Reflect.deleteProperty(process.env, 'WHATSAPP_STOP_KEYS');
       else process.env.WHATSAPP_STOP_KEYS = saved;
+      // Nobody else has that secret, and the intake refuses every number while a sign needs it.
+      await asMigrator((m) => m`delete from whatsapp_stops where key_id = 'after'`);
     }
   });
 });
@@ -550,12 +555,12 @@ describe('two at once', () => {
   it('is stopped when it comes in while its old customer is being erased', async () => {
     const c = await whoStopped();
     const requestId = await inHand('erasure', { kind: 'contact', id: c.person });
-    const page = await import('./erasure-support');
-    const erasing = await heldCommand(
-      exec,
-      (await import('../../src/commands/privacy/requests')).erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true, seen: await page.seenNow(requestId) },
-    );
+    const erasing = await heldCommand(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId),
+    });
     const coming = receive(c.phone, 2);
     await waitUntilOneWaitsOn(erasing.pid);
     await erasing.commit();

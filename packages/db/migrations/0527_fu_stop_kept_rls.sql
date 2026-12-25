@@ -260,11 +260,11 @@ begin
                       where k ->> 1 ~ '^[A-Za-z0-9_-]{43}$')
                     is distinct from greatest(pg_catalog.cardinality(v_keys), 1)) then
     raise exception 'a number came without its sign'
-      using errcode = 'check_violation', constraint = 'whatsapp_stop_unsigned';
+      using errcode = 'internal_error', constraint = 'whatsapp_stop_unsigned';
   end if;
   if not app.whatsapp_stop_keys_known(v_keys) then
     raise exception 'the list of stopped numbers holds signs of a secret this app does not have'
-      using errcode = 'check_violation', constraint = 'whatsapp_stop_key_missing';
+      using errcode = 'internal_error', constraint = 'whatsapp_stop_key_missing';
   end if;
   -- Held shared by all who bring numbers in; `app.whatsapp_erased_word()` holds it alone.
   perform pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended('whatsapp-stops', 0));
@@ -635,7 +635,7 @@ declare
 begin
   if p_signs -> 0 ->> 1 is null then
     raise exception 'a number came without its sign'
-      using errcode = 'check_violation', constraint = 'whatsapp_stop_unsigned';
+      using errcode = 'internal_error', constraint = 'whatsapp_stop_unsigned';
   end if;
   if p_stop then
     insert into public.whatsapp_stops as s (key_id, sign, stopped_on)
