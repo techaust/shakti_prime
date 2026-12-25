@@ -452,9 +452,14 @@ The slice is built as the brief says; the sections above hold what, where and wh
 
 Take `main` in when #490 is there (its rows and #487's frame), the suites once, and the list of pictures: `report: vs-insight fixes`. Seat 7 looks at the points again, not at the figures.
 
-### 24-12-2026, seat 20 (lane 1016, Opus 5.6 at high): the fix round after the review
+### 25-12-2026, seat 20 (lane 1016, Opus 5.6 at high): the fix round after the review
 
 F1 to F12 and the lead's extra points are built, each with a test, but for one: a source does not open its leads. `main` is taken in with pull request 490.
+
+**For the lead, first**
+- **A team's figures on Targets are now Home's,** the one figure changed that no finding asked for. `main` counts a team's work by the days each caller was in it, and refuses a team lead the reading the grid used. So the grid takes a team from `teamWorkOf()` (`packages/domain/src/queries/sales/targets.ts:212`); a team lead reads a caller's work in their own team, and who sets the company's targets reads the caller's whole period. Held by `packages/domain/tests/commands/targets.test.ts:736`.
+- **A year of leads and orders is at the edge of NFR-01's 300 ms,** by itself and before this round's count: see "How fast".
+- **Two sentences of this round were untrue and are mended.** An empty Reorder alerts said "No item is at its reorder level.", but that report lists drafted orders, not items: "No reorder alert is open." Waiting for approval, which leaves the alerts out: "Besides the reorder alerts, no purchase order waits for approval."
 
 **Not done**
 - **A source opens its leads.** The Leads page has no filter that could hold it, on `main` or on any branch: `ListLeadsInput` (`packages/contracts/src/dto/reads.ts:60`) takes a page, a size and an order. Point 3 allows no link to a list that is not what the row counts, so the source stays plain text. It needs a filter by company, source (and "no source") and the first and last day the lead came in, and it must treat archived and merged leads as the report does. The Leads list is `vs-leads`'; the link is then one line in `leads-report.tsx`.
@@ -463,55 +468,75 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 
 | Point | What was done | Where | The test that holds it |
 |---|---|---|---|
-| F1 | The grid's columns go by the room its own box has against the size of the text; with less, a person's targets stand under each other | `components/targets/targets-grid.tsx:275`, `target-row.tsx:48` | `e2e/targets.spec.ts:491`: nine widths, and text at twice its size |
-| F2 | No choices are drawn where there is nothing to choose | `components/reports/report-page.tsx:201` | `report-page.test.tsx:140` |
-| F3 | "Orders from these leads" and "Value of orders from these leads"; a line under them gives the orders confirmed in the days and their value by Home's own rule (`salesBySegmentSql()`), with a link to Time to deliver orders for the same days for whoever may open it. Who is shown no such count on Home, a team lead for one, is not shown the line | `packages/domain/src/queries/reports/leads-and-orders.ts:70`, `components/reports/leads-report.tsx:251` | `report-pages.test.ts:367`, `:384`, `:398`; `reports.test.tsx:141`; `e2e/reports.spec.ts:190`, beside Home |
-| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:519`, `reports.test.tsx:451` |
+| F1 | The grid's columns go by the room its own box has against the size of the text; with less, a person's targets stand under each other | `components/targets/targets-grid.tsx:275`, `target-row.tsx:48` | `e2e/targets.spec.ts:497`: nine widths, and text at twice its size |
+| F2 | No choices are drawn where there is nothing to choose | `components/reports/report-page.tsx:201` | `report-page.test.tsx:144` |
+| F3 | "Orders from these leads" and "Value of orders from these leads"; a line under them gives the orders confirmed in the days and their value by Home's own rule (`salesBySegmentSql()`), with a link to Time to deliver orders for the same days for whoever may open it. It is read beside the report, which does not wait for it. Who is shown no such count on Home, a team lead for one, is not shown the line | `packages/domain/src/queries/reports/leads-and-orders.ts:63`, `components/reports/leads-report.tsx:261` | `report-pages.test.ts:365`, `:382`, `:396`; `reports.test.tsx:142`; `e2e/reports.spec.ts:190`, beside Home |
+| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:520`, `reports.test.tsx:477` |
 | F5 | `signedInIn()` for the grid and for setting a target; the sentence of an empty grid goes by the company's own grants | `actions/targets.ts:40`, `:98`; `app/(bos)/targets/page.tsx:44` | `report-companies.test.ts:372` to `:412`, `targets/page.test.tsx:56` |
-| F6 | The tab names a report only to whoever may open it | `app/(bos)/reports/[report]/page.tsx:54` | `report-page.test.tsx:168` |
-| F7 | A dash where a loan or an application is over | `components/reports/standing-report.tsx:37`, `:54` | `reports.test.tsx:464` |
+| F6 | The tab names a report only to whoever may open it | `app/(bos)/reports/[report]/page.tsx:54` | `report-page.test.tsx:180` |
+| F7 | A dash where a loan or an application is over | `components/reports/standing-report.tsx:37`, `:54` | `reports.test.tsx:477` |
 | F8 | A tab with no signal keeps the page and says why, on the reports, the jobs and Targets | `components/reports/view-link.tsx:12` | `view-link.test.tsx:55`, `:60`, `:66`; `e2e/reports.spec.ts:290` |
-| F9 | Choose dates puts two dates in the address and nothing else | `components/reports/report-page.tsx:46` | `report-page.test.tsx:118` |
-| F10 | The page asks the clock once, and each read is sent that day | `components/reports/report-page.tsx:68`, `period-report-page.tsx:244`, `stock-report-page.tsx:70`; `packages/domain/src/queries/reports/shared.ts:98` | `report-page.test.tsx:98`, `report-pages.test.ts:408` |
-| F11 | Where the table does not fit, each row opens to all its figures. The table of leads had the same fault at 820 px and has the same mend | `components/reports/open-rows.tsx`, used at `jobs-report.tsx:167`, `:308` and `leads-report.tsx:200` | `reports.test.tsx:302`, `e2e/reports.spec.ts:218` |
-| F12 | The library's rows go by their own room; the header of Targets has its line only once the page is scrolled | `components/reports/find-report.tsx:85`, `components/targets/targets-grid.tsx` (`useScrolled()`) | `e2e/reports.spec.ts:218`, `e2e/targets.spec.ts:491` |
-| "Under a day" | The tables say it in the chart's words | `steps-report.tsx:55`, `delivery-report.tsx` | `reports.test.tsx:421` |
-| "Nothing matches these filters" | Only where a filter is set; else each stock report says what is not there | `stock-report-page.tsx:273`, `:311` | `report-page.test.tsx:149` |
+| F9 | Choose dates puts two dates in the address and nothing else | `components/reports/report-page.tsx:46` | `report-page.test.tsx:122` |
+| F10 | The page asks the clock once, and each read is sent that day | `components/reports/report-page.tsx:68`, `period-report-page.tsx:245`, `stock-report-page.tsx:70`; `packages/domain/src/queries/reports/shared.ts:98` | `report-page.test.tsx:102`, `report-pages.test.ts:405` |
+| F11 | Where the table does not fit, each row opens to all its figures. The table of leads had the same fault at 820 px and has the same mend | `components/reports/open-rows.tsx`, used at `jobs-report.tsx:167`, `:308` and `leads-report.tsx:210` | `reports.test.tsx:315`, `e2e/reports.spec.ts:218` |
+| F12 | The library's rows go by their own room; the header of Targets has its line only once the page is scrolled | `components/reports/find-report.tsx:85`, `components/targets/targets-grid.tsx` (`useScrolled()`) | `e2e/reports.spec.ts:218`, `e2e/targets.spec.ts:497` |
+| "Under a day" | The tables say it in the chart's words | `steps-report.tsx:55`, `delivery-report.tsx` | `reports.test.tsx:434` |
+| "Nothing matches these filters" | Only where a filter is set; else each stock report says what is not there | `stock-report-page.tsx:273`, `:311` | `report-page.test.tsx:153` |
 
-**`main`, by two merge commits** (`bebc02d1d`, then `dd15d0152` with pull request 490). Every conflict was compared on both sides, and `en.json` key by key: nothing of `main` is lost. What it asked for beyond the conflicts:
-- **A team's figures on Targets are now Home's.** `main` counts a team's work by the days each caller was in it, and refuses a team lead the reading the grid used. The grid takes the team from `teamWorkOf()` (`packages/domain/src/queries/sales/targets.ts:212`). A team lead reads a caller's work in their own team; who sets the company's targets reads the caller's whole period. Held by `packages/domain/tests/commands/targets.test.ts:736`. **For the reviewer:** this is the one change to a figure that no finding asked for.
+**`main`, by two merge commits** (`bebc02d1d`, then `dd15d0152` with pull request 490). Every conflict was compared on both sides, and `en.json` key by key: nothing of `main` is lost. What it asked for beyond the conflicts and the team figures:
 - **On a phone** the tables are the kit's new rows. At the right stands what the report is opened for: the usual days, what is free, the value.
 - **The weight of `/targets`** rose to 189.4 kB with `main`'s frame, over its limit of 189. The limit stands. The grid's days are written on the server (`components/targets/target-days.ts`) and `formatCount` has a file of its own, still exported by `screens/format.ts`: 188.6 kB.
 
 **The other figures.** No calculation changed but F3's added count, F4's rows, F10's clock and the team figures above. The report suites before the round: 7 files, 120 passed. After the change the same files and `reports-export.test.ts`: 8 files, 147 passed.
 
-**The new tests were seen to fail** on the old code: 12 unit tests, 2 of `report-companies.test.ts` and F4's.
+**The new tests were seen to fail** on the old code: 12 unit tests, 2 of `report-companies.test.ts`, F4's, and the case at nine widths, which on a production build with F1's mend undone fails at 768 px with the reviewer's own fault.
 
 **Checks**
 
 | Check | On | Result |
 |---|---|---|
-| Whole typecheck and lint, `format:check`, `copy-lint` | `dd15d0152` | pass; after the last commits the web's typecheck, the lint of the folders they touch, format and copy again: pass |
-| Unit tests | `08bcd0fa8` | web 3,732 passed, 1 skipped; domain 4,571, ui 275, contracts 392, db 249 passed |
-| `pnpm build`, `js-budget` | `08bcd0fa8` | pass; 139 pages within their limits |
-| `check-doc-links.py` | `dd15d0152` | `bad 1`, `main`'s run file of fu-label-files |
-| `pnpm test:security`, whole, once, on a new empty database | `08bcd0fa8` | db 122 files, 3,970 passed; web 85 files, 1,118 passed, 3 skipped; domain 217 files, 3,723 passed, **6 failed** (below) |
-| The three files of the six, alone, on that same database | `b38754481` | 78 passed |
-| Journeys on the production build | | JOURNEYS |
+| Whole typecheck | `dd15d0152`; after it the workspaces that changed, each whole | pass |
+| Whole lint, `format:check`, `copy-lint` | `0a323763a` | pass |
+| Unit tests | `0a323763a` | web 3,732 passed, 1 skipped; domain 4,571, ui 275, contracts 392, db 249, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20 passed |
+| `pnpm build`, `js-budget` | `0a323763a` | BUILD |
+| `check-doc-links.py` | the last commit | `bad 1`, `main`'s run file of fu-label-files |
+| `pnpm test:security`, whole, on a new empty database | `08bcd0fa8` | db 122 files, 3,970 passed; web 85 files, 1,118 passed, 3 skipped; domain 217 files, 3,723 passed, **6 failed** (below) |
+| The domain suite whole again, on another new empty database | `0a323763a` | DOMAIN |
+| The report files after the last change: `report-pages`, `reports`, `reader-parity`, `reports-export`, `home`; `report-companies` | as `0a323763a` but for an unused import | 94 passed; 119 passed |
+| Journeys on the production build, new database, the three projects, pictures not compared: `reports`, `targets`, `margins`, `inventory-home`, `job-costs`, `phase6-reports`, `help`, `teams`, `team-lead-across`, `shell`, `deferred-menus` | `2d60bfce4` | light 150 passed, 3 failed, 1 on its second try; dark 149 passed, 2 failed; phone 151 passed, 2 failed (below) |
+| `inventory-home` after the mends, the three projects | `1d318c769` | passed |
+| `targets` after the mends, the three projects | `1d318c769` | 37 passed each |
 
-**The six failures were this round's own,** in `report-pages.test.ts` (4), `reports.test.ts` and `reports-export.test.ts`, all on the project steps. Since F4 a step where anybody waits now is a row whichever days are chosen, and the files run before these leave 12 active projects at another step of the same company. The tests expected the steps of their own projects and no other row, which holds only while nobody else waits. The code does what F4 asks, so the tests were wrong and are mended: they compare the steps of their own days, and each further row must have somebody waiting and time nothing (`stepsOfTheDays()` in `tests/fixtures/report-data.ts`). On the same database the six fail as they were and pass as they are, and F4's test still fails on the code before F4. **The whole domain suite was not run again after the mend;** only tests changed.
+**The failures of the journeys** were all in `inventory-home` and `targets`; "keep their figures with no signal" passes in the three projects.
+- `inventory-home` waited for "Nothing matches these filters.", which this round took away where no filter is set. It names each list's own sentence now, and showed that two of those were untrue (above).
+- `targets` looked for a box as soon as it was in the page. A production build sends the grid hidden first, so the journey took a box in plain sight for a hidden one and waited for "Add a target", which is rightly not there. It waits for the grid now.
+- `targets`, on the phone: `main`'s rows put the new target before what it replaced. The journey looks for the same words in any order.
+- "Copies the targets that stood before" then failed once in each project, on what the runs before it had left: a target of 900 for the next month. Those were taken away through the screen and the unchanged case passed.
+- **Skipped:** cases for the other size of screen, for one theme or for another project's role. The cases behind a failed step of `targets` have run since.
+- **Not run again after `0a323763a`:** the journeys. That change moves F3's count into a reading of its own; the page's component tests and the suites hold it, and no browser has shown it.
 
-**How fast,** `EXPLAIN (ANALYZE)` at 50,000 leads, 100 runs, the 95th in milliseconds as `app_user` / `app_reader`, measured before the second merge
+**The six failures were this round's own,** in `report-pages.test.ts` (4), `reports.test.ts` and `reports-export.test.ts`, all on the project steps. Since F4 a step where anybody waits now is a row whichever days are chosen, and the files run before these leave 12 active projects at another step of the same company. The tests expected the steps of their own projects and no other row, which holds only while nobody else waits. The code does what F4 asks, so the tests were wrong and are mended: they compare the steps of their own days, and each further row must have somebody waiting and time nothing (`stepsOfTheDays()` in `tests/fixtures/report-data.ts`). On the same database the six fail as they were and pass as they are, and F4's test still fails on the code before F4.
+
+**How fast,** at 50,000 leads and 100 runs each, the 95th in milliseconds as `app_user` / `app_reader`, with `EXPLAIN (ANALYZE)` of every statement read. The first four rows were measured before the second merge, on a quiet machine
 
 | Read | Time |
 |---|---|
-| Leads and orders by source, an Executive: this month; last 3 months; a year | 92 / 84; 121 / 129; **318 / 317** |
-| A year by campaign; caller; business line | 284 / **307**; 277 / **310**; **310** / **304** |
-| The same by source, a team lead: this month; last 3 months; a year | 36 / 43; 94 / 84; 177 / 183 |
+| Leads and orders by source with F3's count in the same reading, an Executive: this month; last 3 months | 92 / 84; 121 / 129 |
+| The same, a team lead: this month; last 3 months; a year | 36 / 43; 94 / 84; 177 / 183 |
 | Project steps, a year; farmer pumps | 168 / 195; 150 / 149 |
 | The Targets grid, a team lead | 98; `app.team_actuals()` for 25 callers 26.5 |
 
-**A whole year of leads and orders is just over the 300 ms of NFR-01.** It was 235 / 234 by source before. The added count is the cause: an index scan on `sales_orders_entity_confirmed_idx`, 4,859 rows, 45 ms. It could be moved into the page's second read, that of the earlier days; that is a choice for the lead.
+**The year, an Executive, in turns** (two rounds; a reviewer's browser worked on the machine meanwhile, so each figure is set only beside its neighbour)
+
+| A year by source | Median | 95th | Longest |
+|---|---|---|---|
+| Without F3's count | 213 to 235 | 270 to 314 | 312 to 370 |
+| With it, in the same reading, as it was | 266 to 279 | 319 to 342 | 357 to 410 |
+| The report alone, as it is now | 245 to 284 | 311 to 390 | 336 to 455 |
+| The report with the count read beside it, as it is now | 235 to 262 | 292 to 358 | 343 to 416 |
+
+- **The count took 21 to 66 ms of the median,** by source, campaign, caller and business line; most of it is row security finding which of the 50,000 leads the reader sees; the orders themselves are an index scan (`sales_orders_entity_confirmed_idx`, 4,860 rows). It is a reading of its own now, started with the report, and over 16 pairs the report's median is 4 ms higher on average, between 49 lower and 29 higher: nothing that can be told from the noise.
+- **The report by itself is what is left:** 235 / 234 on a quiet machine before this round, up to 390 with a browser beside it. By campaign, caller and business line it lies between 264 and 339. For less, the statement itself would have to change; that is a slice of its own.
 
 **Pictures for the prep.** None was made here: this machine's own Chromium draws them otherwise than the Linux image.
 - **New:** `targets.spec.ts/targets-tablet.png` in desktop-light and desktop-dark.
@@ -519,6 +544,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - **In conflict with `main`, this branch's kept only until they are made again:** `inventory-report-stock-on-hand` in desktop-light and phone, `targets` in phone.
 
 **Assumptions**
+- A count of orders confirmed that could not be read is left out, and the report stands.
 - The orders confirmed keep to the page's company, days and business line. A campaign, a caller or a source does not narrow them, since an order without a lead has none.
 - The line leads to Time to deliver orders, the one report that counts the orders confirmed in the days.
 - In the stock reports on a phone, "Free", "Days since" and "Quantity" are the figures at the right.
