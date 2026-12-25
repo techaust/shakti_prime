@@ -102,6 +102,17 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
+      'apps/web/src/actions/home-day.ts': [
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeOrdersMonth homeOrdersByDay',
+        'homePastDues homePastDue',
+        'homePeopleToday homePeople',
+        'homeProjectsLate',
+        'homeSteps loadConvertingBoard',
+        'homeTeamQueues listTeamQueues',
+        'homeWaiting whereAllowed',
+        'homeWeeks homeWeek',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
@@ -355,6 +366,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'packages/domain/src/ai/ask/tools.ts': ['dealerCredit.run.rows listDealerCredit'],
     },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
+    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
   },
   {
     word: 'no team rule',

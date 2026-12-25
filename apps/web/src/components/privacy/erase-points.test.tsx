@@ -10,7 +10,7 @@ vi.mock('../../actions/privacy', () => ({}));
 function points(joined: PrivacyJoinedCustomers | null): string[] {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <ErasePoints joined={joined} />
+      <ErasePoints joined={joined} page={{ own: [], people: 1, orders: [] }} />
     </NextIntlClientProvider>,
   );
   return [...html.matchAll(/<li>(.*?)<\/li>/g)].map((m) => (m[1] ?? '').replaceAll('&#x27;', "'"));
@@ -36,7 +36,7 @@ describe('what an erasure does, before it is confirmed', () => {
   });
 
   it('says neither with no merge', () => {
-    expect(points({ erased: 0, reached: 0 })).toHaveLength(3);
-    expect(points(null)).toHaveLength(3);
+    expect(points({ erased: 0, reached: 0 })).toHaveLength(4);
+    expect(points(null)).toHaveLength(4);
   });
 });
