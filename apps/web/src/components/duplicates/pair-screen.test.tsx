@@ -162,6 +162,7 @@ describe('a pair of customers', () => {
     await show(shared);
     await settled();
     expect(text()).toContain('Ask an Executive, or someone who works for both companies');
+    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(0);
     expect(() => button('Join them')).toThrow();
     expect(button('Not the same')).toBeDefined();
     expect(sent.preview).not.toHaveBeenCalled();

@@ -91,7 +91,7 @@ export function LeadsList({
           <span className="flex max-w-full flex-wrap items-baseline gap-x-2">
             <Link
               href={leadPageHref(lead.entityId, lead.id)}
-              className="font-semibold underline-offset-4 hover:underline"
+              className="font-semibold underline-offset-4 hover:underline max-md:-my-3 max-md:py-3"
             >
               {lead.customerName}
             </Link>

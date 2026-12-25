@@ -439,7 +439,10 @@ function Card({
   return (
     <BoardCard
       title={
-        <Link href={href} className="hover:underline focus-visible:underline">
+        <Link
+          href={href}
+          className="hover:underline focus-visible:underline max-md:-my-3 max-md:inline-block max-md:py-3"
+        >
           {lead.customerName}
         </Link>
       }

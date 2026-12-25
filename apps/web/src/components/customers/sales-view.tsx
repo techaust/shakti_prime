@@ -91,7 +91,8 @@ export async function SalesView({
         <span className="flex flex-col">
           <Link
             href={row.href}
-            className="font-semibold tabular-nums underline-offset-4 hover:underline"
+            // As high as a finger needs, also where the rows still stand as a table.
+            className="font-semibold tabular-nums underline-offset-4 hover:underline max-md:-my-3 max-md:py-3"
           >
             {row.number}
           </Link>

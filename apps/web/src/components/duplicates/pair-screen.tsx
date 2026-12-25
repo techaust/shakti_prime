@@ -73,8 +73,10 @@ export function PairScreen({
   const elsewhere = maySwitch ? 'otherCompanySwitch' : 'otherCompany';
   const notYours = pair.mergeByManager ? 'byManager' : otherCompany ? elsewhere : undefined;
   const joins = notYours === undefined;
+  // Whoever may not join them is asked nothing about which one to keep.
+  const chooses = open && joins;
   useEffect(() => {
-    if (!customers || !open || !joins) return;
+    if (!customers || !chooses) return;
     load(
       () =>
         previewCustomerMerge({
@@ -86,7 +88,7 @@ export function PairScreen({
         setCounted({ kept: kept.accountId, moved });
       },
     );
-  }, [load, customers, open, joins, entityId, kept.accountId, other.accountId]);
+  }, [load, customers, chooses, entityId, kept.accountId, other.accountId]);
   const moved = counted?.kept === kept.accountId ? movesNamed(counted.moved) : undefined;
   const moves =
     moved === undefined
@@ -206,7 +208,7 @@ export function PairScreen({
           <thead>
             <tr className="align-top">
               <td className="text-text-subtle py-3 pr-3 max-md:hidden">
-                {open ? t('keepLabel') : null}
+                {chooses ? t('keepLabel') : null}
               </td>
               {sides.map((which) => (
                 <th
@@ -214,19 +216,19 @@ export function PairScreen({
                   scope="col"
                   className={cn(
                     'rounded-t-lg px-3 py-3 text-left font-normal',
-                    which === keep && open && 'bg-accent-soft',
+                    which === keep && chooses && 'bg-accent-soft',
                   )}
                 >
                   <Link
                     href={customerHref(pair[which].accountId, entityId)}
-                    className="font-semibold break-words underline-offset-4 hover:underline"
+                    className="font-semibold break-words underline-offset-4 hover:underline max-md:-my-3 max-md:inline-block max-md:py-3"
                   >
                     {pair[which].accountName}
                   </Link>
                   <span className="text-text-muted text-body-dense block">
                     {t(which === older ? 'addedFirst' : 'addedLater')}
                   </span>
-                  {open && forced === undefined ? (
+                  {chooses && forced === undefined ? (
                     <label className="max-md:min-h-control-phone mt-2 flex cursor-pointer items-center gap-2 font-medium">
                       <input
                         type="radio"
@@ -275,7 +277,7 @@ export function PairScreen({
                       key={which}
                       className={cn(
                         'px-3 py-2.5 break-words tabular-nums',
-                        which === keep && open && 'bg-accent-soft',
+                        which === keep && chooses && 'bg-accent-soft',
                         same ? 'text-text-muted' : 'font-medium',
                       )}
                     >
@@ -287,7 +289,7 @@ export function PairScreen({
             );
           })}
         </table>
-        {open && customers && joins ? (
+        {customers && chooses ? (
           <p className="text-text-muted max-w-form" aria-live="polite">
             {t('after', { name: kept.accountName, moves })}
           </p>

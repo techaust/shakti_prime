@@ -81,14 +81,17 @@ export function PageLayout({
   children,
 }: PageProps & { form?: FormHeader }) {
   const hasBar = drawn(primary) || drawn(secondary);
+  // Two that do not fit side by side stand under one another, at every width and text size: the other
+  // button has the first line to itself, and the main one stands beside More.
   const buttons = (
     <>
-      {/* Two that do not fit side by side stand under one another, at every width and text size. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:flex-1 max-md:items-stretch not-has-[[data-action]:not(:empty)]:hidden">
-        {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
-        {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
-      </div>
-      {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
+      {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
+      {drawn(primary) || drawn(more) ? (
+        <div className="flex max-w-full min-w-0 items-end gap-2 max-md:has-[[data-action]:not(:empty)]:flex-auto">
+          {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
+          {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
+        </div>
+      ) : null}
     </>
   );
   return (
@@ -140,9 +143,9 @@ export function PageLayout({
               ref={form?.barRef}
               data-action-bar
               className={cn(
-                'foot-bar:bg-surface foot-bar:border-border flex max-w-full min-w-0 shrink-0 gap-2 foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
+                'foot-bar:bg-surface foot-bar:border-border flex max-w-full min-w-0 shrink-0 flex-wrap gap-2 foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
                 form
-                  ? 'items-center foot-bar:flex-col foot-bar:items-stretch md:flex-col-reverse md:items-end md:gap-1'
+                  ? 'items-center foot-bar:flex-col foot-bar:flex-nowrap foot-bar:items-stretch md:flex-col-reverse md:items-end md:gap-1'
                   : 'items-end',
                 // A button may be one that this person does not get and draws nothing: More then
                 // stands beside the title, never alone in the bar.
@@ -159,7 +162,7 @@ export function PageLayout({
                       {form.note}
                     </p>
                   ) : null}
-                  <div className="flex min-w-0 items-end gap-2">{buttons}</div>
+                  <div className="flex min-w-0 flex-wrap items-end gap-2">{buttons}</div>
                 </>
               ) : (
                 <>

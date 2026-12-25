@@ -322,7 +322,7 @@ function Agreed({ canEdit, view }: { canEdit: boolean; view: CustomerPeopleDto }
         <Button
           size="sm"
           variant="secondary"
-          className="self-start"
+          className="h-auto min-h-8 max-w-full shrink self-start py-1 whitespace-normal max-md:h-auto max-md:min-h-control-phone"
           onClick={(event) => {
             ask({ kind: 'consent' }, event.currentTarget);
           }}
