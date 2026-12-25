@@ -15,7 +15,7 @@ import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { answerLost, settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
-import { useLeaveGuard } from '../screens/use-leave-guard';
+import type { KeyGuard as KeyGuardType } from './key-guard';
 import { useTellUncopied } from './uncopied-key';
 
 /** The question before a key is turned off, fetched when it is first asked. */
@@ -24,11 +24,18 @@ const ConfirmCommand = dynamic(
   { loading: () => null },
 ) as typeof ConfirmCommandType;
 
+/** What holds the page for a key nobody has copied, with its question's own code. */
+const loadKeyGuard = () =>
+  Promise.all([import('./key-guard'), import('../screens/leave-question')]).then(
+    ([m]) => m.KeyGuard,
+  );
+
 /**
  * The keys one website sends its enquiries with, or the ones that are for no website: made here
  * (each is shown once) and turned off, which says what stops and asks first. A key on the page that
- * has not been copied holds the page. When the answer to a new key is lost the list is read again,
- * and a key that was made meanwhile is named in it as one nobody has.
+ * has not been copied holds the page: what holds it is fetched before the first key is made, so no
+ * key is ever shown that could be left without a word. When the answer to a new key is lost the
+ * list is read again, and a key that was made meanwhile is named in it as one nobody has.
  */
 export function WebsiteKeys({
   entityId,
@@ -52,10 +59,11 @@ export function WebsiteKeys({
   /** The keys made here and not copied yet, the newest last. */
   const [shown, setShown] = useState<readonly { id: string; label: string; secret: string }[]>([]);
   const inForm = useTellUncopied(shown.length > 0);
-  const guard = useLeaveGuard(shown.length > 0 && !inForm, {
-    title: t('keyLeaveTitle'),
-    body: t('keyLeaveBody'),
-  });
+  // On a source's page the form's own guard asks; a page of keys alone fetches one.
+  const [Guard, setGuard] = useState<typeof KeyGuardType>();
+  const [fetching, startFetching] = useTransition();
+  // Counts the presses that made no key, as the guard did not come.
+  const [unmade, setUnmade] = useState(0);
   // Each lost answer: the name that was sent, and the keys there were before it.
   const [lost, setLost] = useState<readonly { label: string; before: ReadonlySet<string> }[]>([]);
   // The list read after a lost answer, until the page brings its own again.
@@ -92,9 +100,28 @@ export function WebsiteKeys({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (make.pending) return;
+    if (make.pending || fetching) return;
     const form = e.currentTarget;
     const label = formText(new FormData(form), 'label').trim();
+    if (inForm || Guard !== undefined) {
+      makeKey(form, label);
+      return;
+    }
+    startFetching(async () => {
+      const guard = await loadKeyGuard().catch(() => undefined);
+      // Gone from the page meanwhile: no key is made that nobody would see.
+      if (heading.current === null) return;
+      if (guard === undefined) {
+        setUnmade((times) => times + 1);
+        return;
+      }
+      setGuard(() => guard);
+      setUnmade(0);
+      makeKey(form, label);
+    });
+  }
+
+  function makeKey(form: HTMLFormElement, label: string) {
     make.run(
       { entityId, label, sourceId: siteId },
       (made) => {
@@ -211,14 +238,27 @@ export function WebsiteKeys({
           label={t('keyLabel')}
           helper={t('keyLabelHelper')}
           actions={
-            <Button type="submit" variant="secondary" pending={make.pending}>
+            <Button type="submit" variant="secondary" pending={make.pending || fetching}>
               {t('makeKey')}
             </Button>
           }
         >
-          <Input name="label" required maxLength={80} autoComplete="off" />
+          <Input
+            name="label"
+            required
+            maxLength={80}
+            autoComplete="off"
+            onFocus={() => {
+              // Early, so that the press waits for nothing; one that fails is tried again by it.
+              if (!inForm) loadKeyGuard().catch(() => undefined);
+            }}
+          />
         </Field>
-        {make.failure !== undefined && answerLost(make.failure) ? (
+        {unmade > 0 ? (
+          <FailureMessage
+            failure={{ error: 'not_saved', sentence: t('keyNotMade'), attempt: unmade }}
+          />
+        ) : make.failure !== undefined && answerLost(make.failure) ? (
           <div className="flex flex-col items-start gap-1">
             <p key={make.failure.attempt} role="alert" className="text-danger">
               {t('keyLost')}
@@ -254,7 +294,7 @@ export function WebsiteKeys({
           }}
         />
       )}
-      {guard.question}
+      {Guard === undefined ? null : <Guard waiting={shown.length > 0} />}
     </section>
   );
 }

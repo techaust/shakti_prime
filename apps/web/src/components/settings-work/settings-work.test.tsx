@@ -304,4 +304,77 @@ describe('a website key', () => {
     });
     expect(leave).toHaveBeenCalledTimes(1);
   });
+
+  /** Holds back the code that guards the page, as a slow line does, until it is let through. */
+  const slowLine = () => {
+    let end: (arrived: boolean) => void = () => undefined;
+    const line = new Promise<boolean>((resolve) => {
+      end = resolve;
+    });
+    vi.doMock('../lead-sources/key-guard', async (load) => {
+      if (!(await line)) throw new TypeError('the line is gone');
+      return load<object>();
+    });
+    return async (arrived: boolean) => {
+      await acted(() => {
+        end(arrived);
+      });
+      await settled();
+    };
+  };
+
+  it('is not made before the page can hold it, however slow the line, and is held at once', async () => {
+    held.makeKey = heldAction();
+    const arrives = slowLine();
+    await mount(<WebsiteKeys entityId={1} siteId={null} keys={[]} />);
+    await make('Dealer form');
+    await settled();
+    // Nothing can be lost yet: no key was asked for, and the button says that it is on its way.
+    expect(sent()).toHaveLength(0);
+    expect(button('Make a key').getAttribute('aria-busy')).toBe('true');
+    await arrives(true);
+    expect(sent()).toHaveLength(1);
+    // Left in the very moment the key is shown, and by closing the tab.
+    const leave = vi.fn();
+    await held.makeKey.answer(0, {
+      ok: true,
+      data: { key: key(3, 'Dealer form'), secret: 'shown-once' },
+    });
+    await acted(() => {
+      askBeforeLeaving(leave);
+    });
+    expect(leave).not.toHaveBeenCalled();
+    expect(text()).toContain('Leave without copying the key?');
+    expect(text()).toContain('shown-once');
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(true);
+  });
+
+  it('is not made on a line that is gone, which is said, and the next press makes it', async () => {
+    held.makeKey = heldAction();
+    const arrives = slowLine();
+    await mount(<WebsiteKeys entityId={1} siteId={null} keys={[]} />);
+    await make('Dealer form');
+    await arrives(false);
+    expect(sent()).toHaveLength(0);
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      'No key was made. Check your internet connection and try again.',
+    );
+    await slowLine()(true);
+    await click(button('Make a key'));
+    await settled();
+    expect(sent()).toHaveLength(1);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('is not made for a page that was left before it could be held', async () => {
+    held.makeKey = heldAction();
+    const arrives = slowLine();
+    await mount(<WebsiteKeys entityId={1} siteId={null} keys={[]} />);
+    await make('Dealer form');
+    await unmount();
+    await arrives(true);
+    expect(sent()).toHaveLength(0);
+  });
 });

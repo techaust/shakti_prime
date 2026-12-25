@@ -795,6 +795,35 @@ describe('the website route', () => {
     expect((await lastLead())?.at).toBeNull();
   });
 
+  it.each([
+    { names: 'its own line', segment: 'farmer_pumps' },
+    { names: 'another line', segment: 'residential_rooftop' },
+  ])('notes the website’s last lead when the enquiry names $names', async ({ segment }) => {
+    const siteId = key.dto.sourceId;
+    await asMigrator((m) => m`update ingest_sources set last_lead_at = null where id = ${siteId}`);
+    const phone = `+91${testPhone()}`;
+    const started = Date.now();
+    const answer = await ingestLeadRoute(post({ ...enquiry(phone), segment }), deps);
+    expect(await answer.json()).toMatchObject({ outcome: 'created' });
+    // The enquiry's line is the lead's, and the website is the one its key belongs to.
+    const [made] = await asMigrator(
+      (m) => m<{ line: string }[]>`
+        select pl.segment as line from opportunities o
+          join pipelines pl on pl.id = o.pipeline_id
+          join account_contacts ac on ac.account_id = o.account_id
+          join contact_phones cp on cp.contact_id = ac.contact_id
+         where cp.e164 = ${phone}`,
+    );
+    expect(made?.line).toBe(segment);
+    const noted = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from ingest_sources
+         where provider = 'website' and last_lead_at >= ${new Date(started - 1000)}
+           and entity_id = ${ENTITY}`,
+    );
+    expect(noted.map((s) => s.id)).toEqual([siteId]);
+  });
+
   it('refuses a failed Turnstile check, another company, an unknown key and a revoked key, writing nothing', async () => {
     const phone = `+91${testPhone()}`;
     verdicts.push('bot');

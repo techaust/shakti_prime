@@ -512,6 +512,53 @@ describe('crm.lead.ingest', () => {
       ),
     ).toMatchObject({ code: 'validation_failed', reason: 'lead_source_missing' });
   });
+
+  it("notes a website's last lead by the website, never on a line's or another company's source", async () => {
+    await onlyPresent(callerA.id);
+    const website = (who: Principal, entityId: number) =>
+      run<IngestSourceDto>(who, setIngestSource, {
+        entityId,
+        provider: 'website',
+        externalId: `site-${newId()}.example`,
+        name: 'Website',
+        pipelineId: PUMPS.id,
+        fieldMap: {},
+        consent: null,
+      });
+    const [own, gone, theirs] = [
+      await website(exec, ENTITY),
+      await website(exec, ENTITY),
+      await website(execElsewhere, 1),
+    ];
+    await run(exec, archiveIngestSource, { entityId: ENTITY, sourceId: gone.id });
+    const noted = async () => {
+      const rows = await asMigrator(
+        (m) => m<{ id: string }[]>`
+          select id from ingest_sources
+           where id in (${own.id}, ${gone.id}, ${theirs.id}) and last_lead_at is not null`,
+      );
+      return rows.map((r) => r.id);
+    };
+    const from = (siteId: string, over: Record<string, unknown> = {}) =>
+      run<LeadIngestResultDto>(
+        // A caller that acts for both companies, so that the lead's own company decides.
+        workers([1, ENTITY]),
+        ingestLead,
+        lead({ channel: 'website', siteId, ...over }),
+      );
+
+    // Another company's website and one disconnected meanwhile: the lead is taken, nothing noted.
+    expect((await from(theirs.id)).outcome).toBe('created');
+    expect((await from(gone.id)).outcome).toBe('created');
+    expect(await noted()).toEqual([]);
+
+    // The mark is the lead's: a lead that is refused leaves none.
+    await expect(from(own.id, { pipelineKey: 'no_such_line' })).rejects.toThrow();
+    expect(await noted()).toEqual([]);
+
+    expect((await from(own.id, { pipelineKey: 'residential_rooftop' })).outcome).toBe('created');
+    expect(await noted()).toEqual([own.id]);
+  });
 });
 
 describe('crm.source.record_questions', () => {

@@ -9731,6 +9731,7 @@
     "endsWith": "Ends with {hint}",
     "neverUsed": "Made on <time>{when}</time>, not used yet.",
     "neverCopied": "Made on <time>{when}</time>, never copied.",
+    "keyNotMade": "No key was made. Check your internet connection and try again.",
     "keyLost": "The answer did not arrive, so a key may have been made that nobody has. If it is in the list, turn it off and make another.",
     "readKeys": "Check the list again",
     "keyLeaveTitle": "Leave without copying the key?",
