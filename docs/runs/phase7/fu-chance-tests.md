@@ -118,7 +118,7 @@ Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values
 |---|---|
 | db | 3970 passed |
 | domain | 3682 passed, those of #491 among them |
-| web | WEBFORCED |
+| web | 1004 passed, 3 skipped as always |
 
 So row 22 was the only one of its kind. The two runs of `main`'s file beside it show that the forcing finds it.
 
