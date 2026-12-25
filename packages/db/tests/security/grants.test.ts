@@ -235,6 +235,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     privacy_requests: { i: true, u: false },
     privacy_incidents: { i: true, u: false },
     privacy_contacts: { i: true, u: false },
+    // fu-erase-own: written only by the erasure's definers (privacy-items.test.ts).
+    privacy_request_items: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -693,6 +695,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
+      // Yes or no: whether an erasure of one of a customer's people waits for an open order.
+      'app.customer_erasure_waits(uuid)',
       // R2: what of an item stays with a customer of an order or dispatch, the one bound of a
       // return and a leftover, read by the return source's screen.
       'app.customer_item_left(uuid,uuid,uuid)',
@@ -811,9 +815,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
+      // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
+      // Yes or no: whether an erasure about a lead must name the person instead.
+      'app.privacy_lead_has_several(smallint,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
@@ -831,9 +839,6 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
       'app.project_search_ids(text,real,integer)',
-      // Whether the goods of many projects left the hub, and the papers their steps still need.
-      'app.projects_goods(uuid[])',
-      'app.projects_missing_documents(uuid[])',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',

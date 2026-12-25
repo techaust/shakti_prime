@@ -50,25 +50,6 @@ export const DOCUMENT_REQUIREMENT_KEYS = [
 export const DocumentRequirementKeySchema = z.enum(DOCUMENT_REQUIREMENT_KEYS);
 export type DocumentRequirementKey = z.infer<typeof DocumentRequirementKeySchema>;
 
-/** Who gives a paper: the customer, the electricity company, or our own team at the site. */
-export type PaperGiver = 'customer' | 'authority' | 'team';
-
-/**
- * Who gives each paper a step asks for. A customer is asked for the customer's own only
- * (`documents.request.create`); the others are filed by whoever may file them.
- */
-export const PAPER_GIVERS: Readonly<Record<DocumentRequirementKey, PaperGiver>> = {
-  electricity_bill: 'customer',
-  identity_proof: 'customer',
-  property_papers: 'customer',
-  site_photos: 'team',
-  sanctioned_load_letter: 'authority',
-  agreement: 'customer',
-  commissioning_report: 'team',
-  net_meter_certificate: 'authority',
-  bank_proof: 'customer',
-};
-
 /** A project's flow (phase4 §5): the standard install flow or PM Surya Ghar. */
 export const DOCUMENT_FLOWS = ['standard', 'surya_ghar'] as const;
 export const DocumentFlowSchema = z.enum(DOCUMENT_FLOWS);

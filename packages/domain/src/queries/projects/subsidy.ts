@@ -133,7 +133,6 @@ export async function readSubsidyFlow(
       stateChangedAt: g.stateChangedAt.toISOString(),
       submittedAt: g.submittedAt?.toISOString() ?? null,
       submittedBy: g.submittedBy,
-      handedInOn: g.handedInOn,
       decidedAt: g.decidedAt?.toISOString() ?? null,
       decidedBy: g.decidedBy,
       rejectionReason: g.rejectionReason,

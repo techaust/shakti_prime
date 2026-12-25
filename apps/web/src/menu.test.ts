@@ -83,7 +83,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
   projects: [
     ['projects', 'E G LC PM FE AC'],
     ['visitSchedule', 'E G PM'],
-    ['papersAndApprovals', 'E G PM FE'],
+    ['papersAndApprovals', 'E G PM FE AC'],
   ],
   money: [
     ['paymentsDue', 'E G TL LC AC'],
@@ -110,7 +110,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
 const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines: number }> = {
   executive: { entries: 32, pins: ['orders', 'paymentsDue', 'leads'], lines: 14 },
   general_manager: { entries: 27, pins: ['leads', 'orders', 'visitSchedule'], lines: 14 },
-  accounts: { entries: 21, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
+  accounts: { entries: 22, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
   project_manager: {
     entries: 19,
     pins: ['visitSchedule', 'projects', 'papersAndApprovals'],

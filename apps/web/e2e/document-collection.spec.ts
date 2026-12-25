@@ -7,7 +7,6 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { onProject, tabsOf } from './support/projects';
 import { DOCUMENT_COLLECTION_JOURNEY } from './support/users';
 
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): the Project
@@ -16,7 +15,7 @@ import { DOCUMENT_COLLECTION_JOURNEY } from './support/users';
 // switches the company's trial off and on again.
 
 // One after the other: the other companies' papers are looked for before any is filed or rejected,
-// and the ask comes before the filing and the rejection, which change the project's Papers tab,
+// and the ask comes before the filing and the rejection, which change the project's Documents tab,
 // so its picture is taken before them.
 test.describe.configure({ mode: 'serial' });
 
@@ -47,40 +46,40 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
   test.use(signedInAs('projectManager'));
 
   test('asks the customer on WhatsApp for a step’s papers, once a day', async ({ page }) => {
-    const { projectNo, customer } = journey();
-    await page.goto(`/projects?view=going&q=${encodeURIComponent(projectNo)}`);
+    const { projectNo } = journey();
+    // Its rooftop projects only: the journeys' projects of company 1 fill more than the list's
+    // first 50 rows.
+    await page.goto('/projects?segment=residential_rooftop');
+    await page.getByRole('link', { name: projectNo }).first().click();
+    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
     await page
-      .getByRole('link', { name: new RegExp(`^${customer}`) })
-      .filter({ visible: true })
-      .first()
+      .getByRole('navigation', { name: 'Project sections' })
+      .getByRole('link', { name: 'Documents' })
       .click();
-    await onProject(page, customer, projectNo);
-    await (await hydrated(tabsOf(page).getByRole('link', { name: /^Papers/ }))).click();
-    const now = page.getByRole('region', { name: 'Needed now' });
-    await expect(now.getByText('The customer gives it.').first()).toBeVisible();
-    // Papers that came in wait to be checked, and the way to them stands here.
-    await expect(page.getByText('2 papers of this project wait to be checked')).toBeVisible();
-    await expect(page.getByText('No paper is filed yet.')).toBeVisible();
+    const tab = page.getByRole('region', { name: 'Documents asked for on WhatsApp' });
+    await expect(tab).toBeVisible();
+    const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
+    await expect(survey.getByText(/^Still needed: /)).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-papers');
 
-    const ask = now.getByRole('button', { name: /^Ask on WhatsApp/ });
-    // A later test of this file that fails runs it again on the same database, where the step has
-    // been asked for today already.
-    if ((await ask.count()) > 0) {
-      await (await hydrated(ask)).click();
-      const question = page.getByRole('alertdialog', { name: `Ask ${customer} for papers?` });
-      await expect(question).toContainText('You can ask again tomorrow.');
-      // Our own photos of the site are not asked of the customer, and the question says so.
-      await expect(question).toContainText('do not come from the customer: Site photos.');
-      await expectNoAxeViolations(page);
-      await question.getByRole('button', { name: 'Ask on WhatsApp' }).click();
-      await expect(page.getByText('The message is on its way.')).toBeVisible();
+    const ask = await hydrated(survey.getByRole('button', { name: 'Ask on WhatsApp for Survey' }));
+    // The seed's ask is of 1 April. When a later test of this file fails, the whole file runs again
+    // on the same database, where this one has already asked today: the tab then holds that ask's
+    // time, and another ask is refused, so the picture and the first ask belong to the seed's state.
+    if (await survey.getByText(/^Asked on 01-04-2026 10:00\./).isVisible()) {
+      await snap(page, 'project-documents', { element: tab });
+      await ask.click();
+      await expect(page.getByText('Asked the customer on WhatsApp.')).toBeVisible();
     }
-    // Once a day: the button is gone, and the page says since when and what comes next.
-    await expect(now.getByText(/^Asked on /)).toContainText('You can ask again tomorrow.');
-    await expect(ask).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expect(survey.getByText(/^Asked on /)).toBeVisible();
+    await expect(survey.getByText(/^Asked on 01-04-2026/)).toHaveCount(0);
+    // A second ask for the step the same day is refused, with what to do instead.
+    await ask.click();
+    await expect(
+      page.getByText("You already asked the customer for this step's documents today", {
+        exact: false,
+      }),
+    ).toBeVisible();
   });
 
   test('opens a masked copy, files one paper and rejects another', async ({ page }) => {

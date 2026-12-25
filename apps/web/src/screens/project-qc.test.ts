@@ -10,6 +10,7 @@ import {
   quantityFromTyped,
   quantityShown,
 } from './project-qc';
+import { visibleProjectTabs } from './projects';
 
 const VOLTAGE = {
   key: 'voltage',
@@ -38,7 +39,29 @@ function inspection(state: QcInspectionDto['state'], submittedBy = 'a'): QcInspe
   };
 }
 
-describe('the Checks and Costs tabs', () => {
+describe('the QC and Costs tabs', () => {
+  it('shows the Costs tab only with the cost grant', () => {
+    // J4's Subsidy tab is in both; the page leaves it out on a standard project. F3's Survey tab,
+    // after the steps, J7's Documents tab and J11's Handover tab are in both.
+    expect(visibleProjectTabs(true)).toEqual([
+      'milestones',
+      'survey',
+      'documents',
+      'subsidy',
+      'qc',
+      'costs',
+      'handover',
+    ]);
+    expect(visibleProjectTabs(false)).toEqual([
+      'milestones',
+      'survey',
+      'documents',
+      'subsidy',
+      'qc',
+      'handover',
+    ]);
+  });
+
   it('reads a quantity above zero with at most three decimals', () => {
     expect(quantityFromTyped('2.5')).toBe('2.5');
     expect(quantityFromTyped(' 1,000 ')).toBe('1000');

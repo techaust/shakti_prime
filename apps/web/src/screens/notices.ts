@@ -6,6 +6,7 @@ import type { Route } from 'next';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
+import { privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
 
@@ -82,6 +83,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // fu-erase-own: the case, where the rest of the erasure is done.
+    case 'erasure_ready':
+      return privacyCaseHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';

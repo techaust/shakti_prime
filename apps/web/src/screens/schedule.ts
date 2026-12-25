@@ -11,10 +11,8 @@ import type {
   SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import type { Route } from 'next';
 import { IST_OFFSET_MS, istDay } from './ist';
-import { istTime } from './visit-links';
-
-export { bookVisitHref, istTime, scheduleHref, visitDayHref, type BoardState } from './visit-links';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -39,6 +37,33 @@ export function scheduleTab(value: string | undefined): ScheduleTab {
   return (SCHEDULE_TABS as readonly string[]).includes(value ?? '')
     ? (value as ScheduleTab)
     : SCHEDULE_TABS[0];
+}
+
+/** What the board shows, as the address carries it. */
+export interface BoardState {
+  entityId: number;
+  tab: ScheduleTab;
+  day: string;
+  range: 'day' | 'week';
+  view: ScheduleView;
+}
+
+/** The address of the board in a state. */
+export function scheduleHref(state: BoardState): Route {
+  const q = new URLSearchParams({
+    company: String(state.entityId),
+    tab: state.tab,
+    day: state.day,
+    range: state.range,
+    view: state.view,
+  });
+  return `/projects/schedule?${q.toString()}` as Route;
+}
+
+/** The queue of a project's company with Book a visit open for the project, from its page. */
+export function bookVisitHref(entityId: number, projectId: string): Route {
+  const q = new URLSearchParams({ company: String(entityId), tab: 'queue', project: projectId });
+  return `/projects/schedule?${q.toString()}` as Route;
 }
 
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
@@ -85,6 +110,11 @@ export function boardDays(day: string, range: 'day' | 'week'): string[] {
 /** An instant from a day and a time typed in IST (`HH:MM`). */
 export function istInstant(day: string, time: string): Date {
   return new Date(Date.parse(`${day}T${time}:00Z`) - IST_OFFSET_MS);
+}
+
+/** The time of day in IST of an instant, `HH:MM`. */
+export function istTime(at: Date | string): string {
+  return new Date(new Date(at).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
 }
 
 /**
