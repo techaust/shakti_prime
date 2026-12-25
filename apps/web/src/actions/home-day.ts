@@ -3,6 +3,7 @@
 import {
   HomeListInput,
   type ConvertingBoardDto,
+  type HomeFirstStepsDto,
   type HomeLaneDto,
   type HomeOrdersByDayDto,
   type HomePastDueDto,
@@ -17,6 +18,7 @@ import {
   HOME_WAITING_READS,
   homeCallbacks,
   homeDispatches,
+  homeFirstSteps as homeFirstStepsQuery,
   homeOrdersByDay,
   homePastDue,
   homePeople,
@@ -26,12 +28,13 @@ import {
   homeWeek,
   listTeamQueues,
   loadConvertingBoard,
+  requestCoversAllCompanies,
 } from '@shakti/domain';
 import { DAY_SECTIONS, type DaySection } from '../screens/home';
 import { KINDS_OF_SECTION, LINE_ONLY_KINDS, type WaitingPart } from '../screens/home-waiting';
 import { inEach, whereAllowed } from './home-support';
 import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedInIn, testNow } from './support';
+import { parseInput, requestMeta, signedIn, signedInIn, testNow } from './support';
 
 /**
  * The reads of Home's day (docs/runs/phase7/vs-home.md): thin wrappers over the queries of
@@ -239,4 +242,40 @@ export async function homeSteps(): Promise<ActionResult<ConvertingBoardDto[]>> {
       }),
     ),
   );
+}
+
+/** What the companies in view still lack, for the person's own work in each. */
+export interface HomeFirstStepsRead {
+  parts: HomeFirstStepsDto[];
+  /** Whether every active company is in view, as a change to what they share needs. */
+  coversGroup: boolean;
+}
+
+/**
+ * What comes first while a company is not ready, once in each company in view as the person acts
+ * there. For every role, so it goes by the companies viewed and not by a section of Home.
+ */
+export async function homeFirstSteps(): Promise<ActionResult<HomeFirstStepsRead>> {
+  return toResult('homeFirstSteps', async () => {
+    const now = (await testNow()) ?? new Date();
+    const viewer = await signedIn();
+    const { requestId } = await requestMeta();
+    const parts = await Promise.all(
+      viewer.entityIds.map(async (entityId) =>
+        executeQuery(
+          await signedInIn(entityId),
+          { entityIds: [entityId], requestId },
+          (context) => homeFirstStepsQuery(context, now),
+          { name: 'homeFirstSteps' },
+        ),
+      ),
+    );
+    // Asked only while something is left to say: on most days nothing is.
+    const coversGroup =
+      parts.every((p) => p.steps.length === 0) ||
+      (await executeQuery(viewer, { requestId }, (context) => requestCoversAllCompanies(context), {
+        name: 'homeFirstStepsScope',
+      }));
+    return { parts, coversGroup };
+  });
 }

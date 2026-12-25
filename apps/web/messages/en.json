@@ -1778,6 +1778,116 @@
       "nothing": "New leads and callbacks show here as they come in.",
       "nothingTeam": "What needs you shows here as soon as it comes up."
     },
+    "first": {
+      "title": "What comes first",
+      "titleWork": "What your work still needs",
+      "label": "What is still missing",
+      "later": "What comes after that",
+      "open": "Open",
+      "more": "{names} and {count} more",
+      "widen": "Choose All companies at the top first.",
+      "todo": {
+        "company_details": "Fill in the companies’ details",
+        "gst_rates": "Set the GST rates",
+        "people": "Invite the people",
+        "teams": "Put everybody in a team",
+        "items": "Add the items you sell",
+        "price_list": "Approve a price list",
+        "pump_curve": "Give a pump its curve",
+        "hub": "Add a hub",
+        "vendor": "Add a vendor",
+        "staff_list": "Start the staff list",
+        "converter": "Choose who takes qualified leads",
+        "lead_sources": "Connect where leads come from"
+      },
+      "missing": {
+        "company_details": "The companies’ details are not complete",
+        "gst_rates": "GST rates are missing",
+        "people": "Nobody is invited yet",
+        "items": "No item is on sale yet",
+        "price_list": "A price list is missing",
+        "pump_curve": "No pump has a curve yet",
+        "hub": "There is no hub yet",
+        "vendor": "There is no vendor yet",
+        "staff_list": "The staff list is not ready",
+        "converter": "Nobody takes qualified leads",
+        "converterOff": "Nobody takes qualified leads now",
+        "lead_sources": "No lead comes in by itself"
+      },
+      "papers": {
+        "address": "address",
+        "gstin": "GST number",
+        "bank": "bank account"
+      },
+      "staffGaps": {
+        "shift": "a shift",
+        "leave_type": "a kind of leave",
+        "person": "the first person"
+      },
+      "why": {
+        "details": "Missing for {companies}: {missing}.",
+        "detailsSome": "Something is missing for {companies}.",
+        "detailsStop": "Quotes and proformas go out without it.",
+        "noRates": "No rate is set, so nothing can be quoted and no purchase order approved.",
+        "someRates": "{count, plural, one {# of {items} items has no rate, so it can’t be quoted or bought.} other {# of {items} items have no rate, so they can’t be quoted or bought.}}",
+        "split": "No split of goods and services is set for {work}, so supply and installation can’t be quoted there as one job.",
+        "nobody": "Nobody but an Executive can sign in for {companies}.",
+        "invited": "Everybody invited for {companies} has still to sign in for the first time.",
+        "noTeam": "In {companies} some have no team, so they see only their own work or can’t be given a target.",
+        "items": "There is nothing to quote or buy until one is on sale.",
+        "noList": "None is in use for {companies}, so no quote can be made there.",
+        "noTier": "Customers of {companies} buy at {tiers}, and no such list is in use.",
+        "drafts": "{count, plural, one {One list waits for approval.} other {# lists wait for approval.}}",
+        "curve": "{count, plural, one {The only pump on sale has none} other {None of the # pumps on sale has one}}, so no farmer can be quoted a pump.",
+        "hub": "Goods have nowhere to arrive, so nothing can be bought.",
+        "vendor": "A purchase order needs one.",
+        "staff": "Missing for {companies}: {missing}.",
+        "staffSome": "Something is missing for {companies}.",
+        "staffStop": "Check-ins and leave wait for it.",
+        "converter": "Nobody is set to in {companies}, so each one goes to the Sales Team Lead.",
+        "converterOff": "{count, plural, one {{names} is set to take them but has} other {{names} are set to take them but have}} “Taking new leads” off. They turn it on in the menu under their own name.",
+        "sources": "No lead form and no number is set for {companies}, so every lead is typed in by hand."
+      },
+      "who": {
+        "company_details": "You do this.",
+        "gst_rates": "You or Accounts do this, with the CA’s figures.",
+        "people": "You do this.",
+        "items": "You or the Inventory Manager do this.",
+        "price_list": "You do this.",
+        "pump_curve": "You or the Inventory Manager do this.",
+        "hub": "You do this.",
+        "vendor": "You or the Inventory Manager do this.",
+        "staff_list": "You or HR do this.",
+        "converter": "You or the Sales Team Lead do this.",
+        "lead_sources": "You do this.",
+        "orExecutive": "You or an Executive do this."
+      },
+      "ask": {
+        "company_details": "Ask an Executive.",
+        "gst_rates": "Ask an Executive or Accounts.",
+        "people": "Ask an Executive.",
+        "items": "Ask an Executive or the Inventory Manager.",
+        "price_list": "Ask an Executive.",
+        "pump_curve": "Ask an Executive or the Inventory Manager.",
+        "hub": "Ask an Executive.",
+        "vendor": "Ask an Executive or the Inventory Manager.",
+        "staff_list": "Ask HR.",
+        "converter": "Ask your Sales Team Lead.",
+        "lead_sources": "Ask an Executive."
+      },
+      "own": {
+        "leadsTitle": "New leads do not come to you",
+        "qualifiedTitle": "Qualified leads do not come to you",
+        "off": "{several, select, yes {“Taking new leads” is off for you in {companies}.} other {“Taking new leads” is off for you.}}",
+        "notSet": "{several, select, yes {You are not set to take qualified leads in {companies}. Ask your Sales Team Lead.} other {You are not set to take qualified leads. Ask your Sales Team Lead.}}",
+        "turnOn": "Turn it on",
+        "turnOnFor": "{several, select, yes {Turn on taking new leads in {companies}} other {Turn on taking new leads}}",
+        "on": "New leads can come to you now.",
+        "onNotSet": "It is on. Your Sales Team Lead has still to set you to take qualified leads.",
+        "staffTitle": "You are not on the staff list",
+        "staff": "So you can’t check in, ask for leave or claim what you spent. Ask HR to add you."
+      }
+    },
     "waiting": {
       "label": "What waits for you",
       "customer": "A customer",
@@ -2107,7 +2217,8 @@
         "stuck": "the late projects",
         "briefing": "this morning’s summary",
         "leaving": "who has left",
-        "list": "this list"
+        "list": "this list",
+        "first": "what comes first"
       }
     },
     "roles": {

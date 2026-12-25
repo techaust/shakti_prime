@@ -1,7 +1,13 @@
 import { cache } from 'react';
 import { inboxCount } from '../../actions/agents';
 import { homeCaller } from '../../actions/home';
-import { homeDayLanes, homeSteps, homeTeamQueues, homeWaiting } from '../../actions/home-day';
+import {
+  homeDayLanes,
+  homeFirstSteps,
+  homeSteps,
+  homeTeamQueues,
+  homeWaiting,
+} from '../../actions/home-day';
 import { testNow } from '../../actions/support';
 import { stepsOf } from '../../screens/home-day';
 
@@ -13,6 +19,7 @@ export const readWaiting = cache(homeWaiting);
 export const readLanes = cache(homeDayLanes);
 export const readCaller = cache(homeCaller);
 export const readInbox = cache(inboxCount);
+export const readFirstSteps = cache(homeFirstSteps);
 
 export const readTeamQueues = cache(homeTeamQueues);
 

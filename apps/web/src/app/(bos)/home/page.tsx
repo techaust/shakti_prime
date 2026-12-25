@@ -22,6 +22,7 @@ import {
   ManagerPart,
   MarginsPart,
 } from '../../../components/home/figures';
+import { FirstSteps, type FirstStepsViewer } from '../../../components/home/first-steps';
 import { HomePart } from '../../../components/home/home-part';
 import { Callers, TeamTargets } from '../../../components/home/lead';
 import { LeavingPart } from '../../../components/home/leaving-part';
@@ -69,9 +70,18 @@ type Query = Record<string, string | string[] | undefined>;
 function viewerOf({ principal, access }: Access) {
   const viewed = access.entities.filter((e) => principal.entityIds.includes(e.entityId));
   const reach = homeReach(viewed, principal.entityIds, principal.id, principal.permissions);
+  const companies = companyNames(access);
+  /** Whose first morning it may be, for the list of what a company still lacks. */
+  const first: FirstStepsViewer = {
+    reach,
+    companies,
+    mayWiden: access.entities.length > viewed.length,
+    roles: viewed.map((e) => e.roleKey),
+  };
   return {
     viewed,
-    companies: companyNames(access),
+    companies,
+    first,
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     // The stock figures answer only where the stock screens open.
@@ -421,6 +431,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
                   sections={sections}
                   reach={reach}
                   primaryHere={mainButton === undefined}
+                  viewer={viewer.first}
                 />
               </HomePart>
               <WhoLeft viewer={viewer} />
@@ -527,6 +538,10 @@ async function CardsHome({ access: screen }: { access: Access }) {
       }
     >
       <WhoLeft viewer={viewer} />
+      {/* Nothing on most days, so no grey shape stands in its place. */}
+      <Suspense fallback={null}>
+        <FirstSteps viewer={viewer.first} primary />
+      </Suspense>
       <OtherRoles viewer={viewer} level={2} />
       <section aria-labelledby="home-shortcuts" className="flex flex-col gap-3">
         <h2 id="home-shortcuts" className="text-h3">

@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -8,7 +7,6 @@ import {
   signedInAs,
   snap,
   test,
-  snap,
   tableOrCards,
   rowOf,
 } from './support/fixtures';
@@ -21,19 +19,6 @@ import { companyTab, takeOutOfUse } from './support/settings';
 // of unsaved changes ask first, Save always answers, and a screen opens at the company chosen at
 // the top. The Tally connector's and a website key's questions are in tally.spec.ts and
 // lead-sources.spec.ts, an incident's buttons in privacy.spec.ts.
-
-const LOADING = 'Loading the list';
-const NOT_LOADED = 'The list is not shown because it did not load.';
-
-/** What every list says while the chosen company's own is being read. */
-function loading(page: Page) {
-  return page.getByRole('status').filter({ hasText: LOADING });
-}
-
-/** What every list says when its read failed. */
-function notLoaded(page: Page) {
-  return page.getByText(NOT_LOADED);
-}
 
 test.describe('Settings › Papers to collect, for the Executive', () => {
   test.use(signedInAs('executive'));

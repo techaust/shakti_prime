@@ -22,6 +22,7 @@ import {
   type WaitingPerson,
 } from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';
+import { FirstSteps, somethingComesFirst, type FirstStepsViewer } from './first-steps';
 import { FailedPart } from './home-part';
 import {
   readCaller,
@@ -201,11 +202,14 @@ export async function HomeWaits({
   sections,
   reach,
   primaryHere,
+  viewer,
 }: {
   sections: readonly DaySection[];
   reach: HomeReach;
   /** Whether the first line carries the page's main button, for a header without one. */
   primaryHere: boolean;
+  /** Whose Home it is, for what still comes before their first quote, purchase or day. */
+  viewer: FirstStepsViewer;
 }) {
   const has = (section: DaySection) => sections.includes(section);
   const suggests = has('executive') && reach.answers('inbox');
@@ -218,7 +222,16 @@ export async function HomeWaits({
     has('converter') ? readSteps() : undefined,
     suggests ? readInbox() : undefined,
   ]);
-  if (!waiting.ok) return <FailedPart part="waiting" failure={firstFailure(waiting)} />;
+  /** Under what waits, which carries the page's main button. */
+  const comesFirst = <FirstSteps viewer={viewer} primary={false} />;
+  if (!waiting.ok) {
+    return (
+      <>
+        <FailedPart part="waiting" failure={firstFailure(waiting)} />
+        {comesFirst}
+      </>
+    );
+  }
   const t = await getTranslations('home');
   const words = await homeWords(now);
   const lines = listedLines(waitingLines(waiting.data), sections);
@@ -253,16 +266,24 @@ export async function HomeWaits({
       next === null
         ? undefined
         : t('quiet.callback', { who: words.who(next), when: words.when(next.at) });
+    const comes =
+      callback ??
+      (visit === undefined ? undefined : t('quiet.visit', { time: formatTime(visit.startsAt) }));
+    const unanswered = sum(lines.filter((l) => l.kind === 'quotes_unanswered').map((l) => l.count));
+    // "Nothing waits for you" is no word for a company with nothing in it.
+    const first = await somethingComesFirst(viewer);
     return (
-      <Quiet
-        sections={sections}
-        next={
-          callback ??
-          (visit === undefined ? undefined : t('quiet.visit', { time: formatTime(visit.startsAt) }))
-        }
-        reports={reach.answers('reports')}
-        unanswered={sum(lines.filter((l) => l.kind === 'quotes_unanswered').map((l) => l.count))}
-      />
+      <>
+        {first && comes === undefined && unanswered === 0 ? null : (
+          <Quiet
+            sections={sections}
+            next={comes}
+            reports={reach.answers('reports')}
+            unanswered={unanswered}
+          />
+        )}
+        {first ? <FirstSteps viewer={viewer} primary={primaryHere} /> : null}
+      </>
     );
   }
 
@@ -299,6 +320,7 @@ export async function HomeWaits({
             </TodoList>
           </Section>
         )}
+        {comesFirst}
       </>
     );
   }
@@ -335,80 +357,86 @@ export async function HomeWaits({
       ? thingsIn(lines) + suggestions
       : 0;
   return (
-    <Section
-      title={title}
-      {...total(things)}
-      {...(links.length === 0
-        ? {}
-        : { link: <span className="flex flex-wrap gap-x-4">{links}</span> })}
-    >
-      {found + lines.length === 0 && next === null ? null : (
-        <TodoList label={t('waiting.label')}>
-          {has('lead') ? (
-            <CallersDue people={callersDue} reach={reach} primary={primaryHere} />
-          ) : null}
-          {has('converter') ? (
-            <Steps reach={reach} primary={primaryHere && callersDue.length === 0} />
-          ) : null}
-          {late.map((l, i) => item(l, i))}
-          {next === null ? null : (
-            <TodoItem
-              icon={<CallIcon />}
-              title={t('waiting.nextCallback', { who: words.who(next), when: words.when(next.at) })}
-              detail={t('waiting.nextCallbackDetail')}
-              {...(next.accountId === null || !reach.opens(next.entityId, 'customers')
-                ? {}
-                : {
-                    action: (
-                      <LineButton
-                        href={customerHref(next.accountId, next.entityId)}
-                        word={t('waiting.button.open')}
-                        what={words.who(next)}
-                      />
-                    ),
-                  })}
-            />
-          )}
-          {lines.length === 0 && toCall > 0 ? (
-            <TodoItem
-              icon={<CallIcon />}
-              title={t('waiting.toCall', { count: toCall })}
-              detail={t('waiting.toCallDetail')}
-              {...(reach.page('caller', 'calling')
-                ? {
-                    action: (
-                      <LineButton
-                        href="/calling"
-                        word={t('waiting.button.queue')}
-                        what={t('waiting.toCall', { count: toCall })}
-                      />
-                    ),
-                  }
-                : {})}
-            />
-          ) : null}
-          {other.map((l, i) => item(l, i, linesLead && late.length === 0))}
-          {suggestions === 0 ? null : (
-            <TodoItem
-              icon={<InboxIcon />}
-              title={asked}
-              detail={t('waiting.suggestionsDetail')}
-              action={
-                <LineButton
-                  href="/inbox"
-                  word={t('waiting.button.inbox')}
-                  what={asked}
-                  primary={linesLead && lines.length === 0}
-                />
-              }
-            />
-          )}
-        </TodoList>
-      )}
-      {failures.map(({ part, failure }) => (
-        <FailedPart key={part} part={part} failure={failure} />
-      ))}
-    </Section>
+    <>
+      <Section
+        title={title}
+        {...total(things)}
+        {...(links.length === 0
+          ? {}
+          : { link: <span className="flex flex-wrap gap-x-4">{links}</span> })}
+      >
+        {found + lines.length === 0 && next === null ? null : (
+          <TodoList label={t('waiting.label')}>
+            {has('lead') ? (
+              <CallersDue people={callersDue} reach={reach} primary={primaryHere} />
+            ) : null}
+            {has('converter') ? (
+              <Steps reach={reach} primary={primaryHere && callersDue.length === 0} />
+            ) : null}
+            {late.map((l, i) => item(l, i))}
+            {next === null ? null : (
+              <TodoItem
+                icon={<CallIcon />}
+                title={t('waiting.nextCallback', {
+                  who: words.who(next),
+                  when: words.when(next.at),
+                })}
+                detail={t('waiting.nextCallbackDetail')}
+                {...(next.accountId === null || !reach.opens(next.entityId, 'customers')
+                  ? {}
+                  : {
+                      action: (
+                        <LineButton
+                          href={customerHref(next.accountId, next.entityId)}
+                          word={t('waiting.button.open')}
+                          what={words.who(next)}
+                        />
+                      ),
+                    })}
+              />
+            )}
+            {lines.length === 0 && toCall > 0 ? (
+              <TodoItem
+                icon={<CallIcon />}
+                title={t('waiting.toCall', { count: toCall })}
+                detail={t('waiting.toCallDetail')}
+                {...(reach.page('caller', 'calling')
+                  ? {
+                      action: (
+                        <LineButton
+                          href="/calling"
+                          word={t('waiting.button.queue')}
+                          what={t('waiting.toCall', { count: toCall })}
+                        />
+                      ),
+                    }
+                  : {})}
+              />
+            ) : null}
+            {other.map((l, i) => item(l, i, linesLead && late.length === 0))}
+            {suggestions === 0 ? null : (
+              <TodoItem
+                icon={<InboxIcon />}
+                title={asked}
+                detail={t('waiting.suggestionsDetail')}
+                action={
+                  <LineButton
+                    href="/inbox"
+                    word={t('waiting.button.inbox')}
+                    what={asked}
+                    primary={linesLead && lines.length === 0}
+                  />
+                }
+              />
+            )}
+          </TodoList>
+        )}
+        {failures.map(({ part, failure }) => (
+          <FailedPart key={part} part={part} failure={failure} />
+        ))}
+      </Section>
+      {comesFirst}
+    </>
   );
 }
 
