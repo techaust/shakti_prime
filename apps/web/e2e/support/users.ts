@@ -148,6 +148,66 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // Home (home.spec.ts, HOME_JOURNEY): a person of each role whose Home opens on the day, one for
+  // whom little waits, and one a part of whose Home cannot be read.
+  {
+    key: 'homeCaller',
+    name: 'Meera Sharma',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeConverter',
+    name: 'Kiran Joshi',
+    roleKey: 'tele_caller_lc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeLead',
+    name: 'Vijay Tanwar',
+    roleKey: 'sales_team_lead',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeManager',
+    name: 'Nirmala Joshi',
+    roleKey: 'general_manager',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeExecutive',
+    name: 'Mohan Lal Gupta',
+    roleKey: 'executive',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeQuiet',
+    name: 'Suman Kanwar',
+    roleKey: 'tele_caller_lc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeFailing',
+    name: 'Dilip Verma',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  // A General Manager who looks after a few leads as a Lead Converter of the journeys' company
+  // (OTHER_ROLES): with both companies in view, much of the first opens nothing (home.spec.ts).
+  {
+    key: 'homeTwoRoles',
+    name: 'Rekha Solanki',
+    roleKey: 'general_manager',
+    entityIds: [4],
+    twoFactor: true,
+  },
   // The team lead of the journeys' company whose team people joined and left this month
   // (TEAM_DAY_JOURNEY, targets.spec.ts).
   {
@@ -159,6 +219,11 @@ export const SIGNED_IN_ROLES = [
   },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
+
+/** The role somebody of `SIGNED_IN_ROLES` has in a further company, beside their own. */
+export const OTHER_ROLES = {
+  homeTwoRoles: { 2: 'tele_caller_lc' },
+} as const satisfies Partial<Record<SignedInRole, Record<number, string>>>;
 
 /**
  * H1's stock journeys (inventory.spec.ts), written by the seed (`e2e/setup/stock.ts`): a hub with
@@ -826,6 +891,8 @@ export const HR_JOURNEY = {
 } as const;
 
 export interface SeededUsers {
+  /** The moment Home's journeys move their clocks to: 11:00 of the day the seed made. */
+  homeAt: string;
   /** Authenticator secrets (base32) of the enrolled roles, keyed by role key. */
   totpSecrets: Record<string, string>;
   /** Per project: a set-password link for an invited person. */
@@ -1824,4 +1891,25 @@ export const PROJECT_VISIT_JOURNEY = {
   },
   customer: 'Journey rooftop visit customer',
   village: 'Journey rooftop visit village',
+} as const;
+
+/**
+ * Home (home.spec.ts): one working day of a company, written by the seed (`e2e/setup/home.ts`) for
+ * the people of SIGNED_IN_ROLES whose keys begin with `home`, and two callers of their team who do
+ * not sign in. The narrative stands for what the Chief of Staff wrote that morning.
+ */
+export const HOME_JOURNEY = {
+  entityId: 4,
+  company: 'RCREF',
+  team: 'Home journey team',
+  quietTeam: 'Home journey quiet team',
+  people: {
+    lead: 'Vijay Tanwar',
+    caller: 'Meera Sharma',
+    converter: 'Kiran Joshi',
+    second: 'Rohit Yadav',
+    third: 'Priya Nair',
+  },
+  briefing:
+    'One dealer order is held for credit and two leads came in without an owner. The cable for two orders is late.',
 } as const;

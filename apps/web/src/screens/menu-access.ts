@@ -1,4 +1,4 @@
-import { hasGrant, type PermissionGrant, type RoleKey } from '@shakti/contracts';
+import { hasGrant, type PermissionGrant, type RoleKey, type StaffRoleKey } from '@shakti/contracts';
 import type {
   StaffMenu,
   StaffMenuEntry,
@@ -20,6 +20,8 @@ import {
 } from '../menu';
 import type { KeptMessages } from '../i18n/client-messages';
 import { NAV_ITEMS, type NavItem } from '../nav';
+import { sectionEntities } from './home';
+import type { HomeReach } from './home-waiting';
 import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette';
 
 // What the principal's grants open in the shell: the menu's screens, the palette's actions and
@@ -158,4 +160,52 @@ export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
     hasGrant(grants, 'admin.users.write', 'all')
     ? 'records'
     : 'pages';
+}
+
+/**
+ * What a person may open and do from Home, company by company. A page asks for the grants held in
+ * every company viewed (`held`, the principal's own; `screenAccess()`), each at the narrowest scope
+ * of them, and its reads go by these too. So a screen opens for a company's records only where the
+ * person holds there no more than they hold everywhere: a General Manager who is a tele-caller in
+ * another company would else be led to pages that answer "not found" until they choose one company.
+ */
+export function homeReach(
+  entities: readonly {
+    entityId: number;
+    roleKey: StaffRoleKey;
+    grants: readonly PermissionGrant[];
+  }[],
+  viewed: readonly number[],
+  me: string,
+  held: readonly PermissionGrant[],
+): HomeReach {
+  const own = new Map(entities.map((e) => [e.entityId, e.grants]));
+  const screens = new Map(entities.map((e) => [e.entityId, visibleNav(e.grants)]));
+  const everywhere = new Set(visibleNav(held).map((item) => item.id));
+  const answers = (screen: string) => everywhere.has(screen);
+  const opens: HomeReach['opens'] = (entityId, screen, reads = []) => {
+    const item = screens.get(entityId)?.find((i) => i.id === screen);
+    if (item === undefined || !answers(screen)) return false;
+    const asked = new Set(
+      [...item.requires, ...(item.anyOf ?? [])].map((g) => g.key).concat(reads),
+    );
+    return (own.get(entityId) ?? []).every(
+      // "All" is every company's, and of one company's records that is all of the company's.
+      (g) => !asked.has(g.key) || hasGrant(held, g.key, g.scope === 'all' ? 'entity' : g.scope),
+    );
+  };
+  return {
+    me,
+    viewed,
+    answers,
+    opens,
+    page: (section, screen) => {
+      const of = sectionEntities(entities, section);
+      return of.length > 0 && of.every((id) => opens(id, screen));
+    },
+    oneAtATime:
+      viewed.length > 1 &&
+      viewed.some((id) => (screens.get(id) ?? []).some((item) => !opens(id, item.id))),
+    may: (entityId, [key, scope]) => hasGrant(own.get(entityId) ?? [], key, scope),
+  };
 }
