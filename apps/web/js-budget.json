@@ -591,7 +591,7 @@
     },
     "/hr/people/[id]": {
       "maxKb": 194,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one person's record, with HR's More, whose menu loads when it is reached and each question when it is asked for, and the band of a last day still to come. Measured 186.3 kB on 25-12-2026; the limit is the one it had."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one person's record, with HR's More, whose menu loads when it is reached and each question when it is asked for, and the band of a last day still to come. Measured 188.2 kB on 25-12-2026; the limit is the one it had."
     },
     "/hr/people/new": {
       "maxKb": 196,

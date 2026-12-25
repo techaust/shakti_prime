@@ -308,6 +308,48 @@ The last mends are read and right. Now this slice comes onto the collecting bran
 4. **`seen` on the salary sheet:** `checkSalarySheetMonth()` answers `figures` beside `totals`, and the form sends it: `hr.salary_sheet.issue`, `hr.incentive.confirm_month` and `hr.employee.update` move from WAITS to ASKS in `as-read-list.test.ts`, `seen` required. Finding 3 of the first review (two HR Admins on one form) is that rule.
 5. `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget` (the person's page stands at 210 of 210 kB on `join/two` before the last mend, so look at it early), the journeys `hr`, `person-leaves`, `people-hr`, `salary-sheets`, `incentives`, and `report: vs-people-hr joined`, with the person's page scored again. The lead reads the difference.
 
+### 25-12-2026, seat 6 (lane 1133): the join with a person who leaves
+`origin/join/two` is taken in at **`60a45858b`**, by one merge commit (`49568554e`). It has moved on since, by 190 commits; those are not here.
+
+**1. The merge.** 0477 is now `0495_hr4_sheet_leave_asked`, and against `60a45858b` the migrations folder differs by that file, its snapshot and its journal line. No other migration of `join/two` redefines a function it does. `en.json` was merged key by key and every key compared with both parents: the only ones not as one parent has them are those named under 2 to 4.
+
+**2. The person's page** has what the old one was given (`components/hr/person-leaving.tsx`, `person-more.tsx`, the page; `components/leaving/` as it was):
+
+| What | Where it stands now |
+|---|---|
+| "Leaves on 31-01-2027", "Left on 30-11-2026" | the badge beside the name, for every reader; "Leaves on" on the staff list too |
+| *Take it back* | the band at the top, HR alone |
+| *Mark as left*, *Change last day* | last under More, with the join's own question word for word; it is fetched when it is asked for. *Link their sign-in* opens the form on that box |
+| *Put back on the list* | the header's button, where *Change* stands for somebody at work. It is the one act left there, so it is no menu of one line, and the keyboard finds it at once |
+| What still stands in their name | under the header of somebody who left |
+| The keyboard afterwards | on *Put back on the list* once they left, on the name once the day is taken back |
+
+*Has left*, its question and the old two screens are gone, with the balance dialog and the helpers that only they used. Every case of `person-screen.test.tsx` stands on the new page, in `staff-pages.test.tsx`; the case of the fields to ask for leave had moved there before.
+
+**3. On the staff** is the date's to say. `listStaff`, `readPersonFigures` and the attendance reads had it from the join's own functions; `recordOf()` of the salary sheet asked for no last day at all and now asks `isOnStaff()`. "Left on" beside a payee of a month's incentives and on the salary sheet reads "Last day", as `join/two` had made it, since the day may be to come.
+
+**4. What the page showed.** `seen` is required on the three commands and they stand on ASKS (`as-read-waits.test.ts` had two of them too). *Confirm the month* sends the people and the sum its question named; when they changed it shows both, and the next press agrees to the new ones. *Make the sheet* sends the check's word for all its rows; those are too many to read in a question, so it says that the days or the money changed and has the page opened again.
+
+**Tests new here:** `person-leaving.test.tsx` (5) and `press-sends-read.test.tsx` (2) in a browser's document; `staff-pages.test.tsx` 7 more; on Postgres one in `staff.test.ts` (a last day in 30 days, today, yesterday, in all three views and the figures) and more in `salary-sheets.test.ts` (a record with a last day to come is found, one gone by is not). Every test that makes a sheet or confirms a month now sends what its check read.
+
+**The person's page weighs 188.2 kB** (`fc648361d`'s code) of its own 194; it was 191.4 of 210 on `join/two`.
+
+**Not this slice's, found on the way:**
+- `/procurement/orders/[id]/edit` weighs 188.1 kB of 188 and fails `js-budget`. I built `60a45858b` alone, without this slice: the same 188.1. No limit is raised.
+- `document-collection.test.ts`, "asks for the papers the page showed", fails on `60a45858b`'s test as it stands: its project has no steps, so the read names nothing. `join/two` has mended it since, in `ef4df357a`.
+
+**Checks so far,** each with the commit it ran on. After `dcd921e11` only the web changed: what the old person's page alone used is gone (`fc648361d`), one line of a list of folders and the shape of one test (`98e2d5f8c`), and this entry.
+
+| Check | On | Result |
+|---|---|---|
+| Typecheck of `contracts`, `db`, `domain` | the merge, then `domain` again on `dcd921e11` | passed |
+| Typecheck of `web` | `fc648361d` | passed |
+| **The whole of `pnpm test:security --continue`** on an empty database | `dcd921e11` | `db` 4,045 passed; `domain` 4,656 passed and 1 failed, the one named above; `web` 1,084 passed, 3 skipped (its part ended after the clean-up of `fc648361d` was in the tree) |
+| Unit tests of every workspace | `fc648361d` | passed, but for the list of folders that still hold old text sizes: `components/hr` has none left, so its line went; that file and `components/hr` again on `98e2d5f8c`, 85 passed |
+| Whole lint | `fc648361d` | one error, in a test of mine; mended, `components/hr` again on `98e2d5f8c`, passed |
+| `format:check`, `copy-lint`, `db:generate`, `db:docs`, `machines:docs` | `fc648361d` | passed, nothing changed |
+| `pnpm build`, `js-budget` | `98e2d5f8c`, and `60a45858b` alone | every page within its limit but the one named above, on both |
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
