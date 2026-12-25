@@ -45,10 +45,12 @@ import { writeWav } from '@shakti/voice/recording';
 import { readWordText } from '../../src/workers/knowledge/read-word';
 import { converterKey, CONVERTER_NAME } from '../converting-fixtures';
 import { POP_CALLER_NAME, popCallerKey } from '../screen-pop-fixtures';
+import { AWAY_JOURNEY } from '../booked-and-away-fixtures';
 import { ACROSS_CALLERS, ACROSS_COMPANIES, ACROSS_LEAD } from '../team-lead-across-fixtures';
 import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
+import { ensureBookedAndAway } from './booked-and-away';
 import { ensureTeamLeadAcross } from './team-lead-across';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
@@ -1265,6 +1267,23 @@ await ensureScheduleJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// Somebody booked who is away: a planner, and two Field Engineers per project, in company 2.
+progress('the journeys of booking somebody who is away');
+const awayPerson = ({ key, name }: { key: string; name: string }, role = 'field_engineer') =>
+  ensureUser(emailFor(key), name, role, [AWAY_JOURNEY.entityId]);
+const awayPeople = async (of: Record<ProjectName, { key: string; name: string }>) => ({
+  'desktop-light': await awayPerson(of['desktop-light']),
+  'desktop-dark': await awayPerson(of['desktop-dark']),
+  phone: await awayPerson(of.phone),
+});
+const awayPlanner = await awayPerson(AWAY_JOURNEY.planner, 'project_manager');
+await setPassword(emailFor(AWAY_JOURNEY.planner.key));
+await ensureBookedAndAway({
+  executive: ids.executive ?? '',
+  planner: awayPlanner,
+  engineers: await awayPeople(AWAY_JOURNEY.engineers),
+  others: await awayPeople(AWAY_JOURNEY.others),
 });
 // F5: a visit proposed for the Field Engineer, which the journey confirms.
 progress('the field notice journeys');
