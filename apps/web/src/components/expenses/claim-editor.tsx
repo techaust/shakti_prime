@@ -146,7 +146,8 @@ export function ClaimEditor({
     sent: ReturnType<typeof createExpenseClaim>,
   ): ReturnType<typeof createExpenseClaim> => {
     const answer = await sent;
-    const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
+    if (answer.ok) return answer;
+    const about = refusedSpend(answer.field, claim.lines);
     if (about === undefined) return answer;
     const { line, part } = about;
     const name = partName(line, part);
