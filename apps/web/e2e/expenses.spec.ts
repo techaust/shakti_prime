@@ -148,8 +148,11 @@ test.describe('your claims', () => {
     await expect(page.getByLabel(what).last()).toHaveValue('Toll to Chomu');
     await expect(page.getByLabel('Amount in rupees').first()).toHaveValue(/^90/);
     await page.getByLabel('Amount in rupees').first().fill('95');
+    // The words of the first save may still stand, so the mark of what is unsaved tells this one.
+    const unsaved = page.getByText('1 change not saved').filter({ visible: true });
+    await expect(unsaved).toBeVisible();
     await page.getByRole('button', { name: save }).click();
-    await expect(page.getByText('Claim saved. You can finish it later.').last()).toBeVisible();
+    await expect(unsaved).toHaveCount(0);
     await expect(notice).toHaveCount(0);
     await page.reload();
     await expect(page.getByLabel(what)).toHaveCount(2);
