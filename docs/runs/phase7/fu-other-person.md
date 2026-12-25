@@ -28,3 +28,42 @@ Two people use one computer. The first has a page open. The second signs in in a
 The sign-in itself, how long a session lasts, how many a person may have, SECURITY's rules of the second step. If one of them must change, stop and say so in the report.
 
 ## Report
+
+### 25-12-2026, seat 12 (cloud worktree, lane 1118): the early check
+Opus 5.6 at high. The server's side is built and tested; the frame's part follows. Nothing of the sign-in, the length or number of sessions, or the second step was changed.
+
+#### The decisions
+1. **What the page sends, and what it is compared with.** The id of the person the page was drawn for, taken from the frame the server drew. The server compares it with the person the session names, which it has read itself, and never takes it as who is acting: naming the second person from the first one's page gives what the second person's own page gives, no more.
+   - Somebody else, a name made up, an empty one, or none at all: refused, `person_changed`. An older page (a key alone, or a key with the companies): refused the same way.
+   - The same person with a new session, a new password or the code passed has the same id: nothing is asked.
+2. **It travels in the value that already carries the key and the companies** (`SentWith`), so no action takes another argument than before but the ones that took none: ten that open a paper, download, dial, or decide on a spoken command. A call by `fetch` says it in the header that names the companies. Three plain forms and addresses say it in a field, `drawnFor`: the change of password, the company switch, a salary sheet's file.
+3. **One place of the refusal:** `assertDrawnFor()` in `executeCommand()`, before the stored answers, the key, the transaction and the part that records refusals.
+   - **The trail says nothing.** Every other refusal leaves a line under the caller's name; this one must not, since the second person tried nothing. The application's own log line of the call keeps it, with its request id.
+   - Five actions do something before their command, and ask the same function first: a sign-in or a phone ended (the password is checked before, and the first person's password would count as a wrong try of the second), a call placed (the DND register is asked), a salary sheet's file made again (the file is stored first), and the company brought back into view (a cookie). The change of password and the company switch too.
+   - What no page sends (the field app, the Tally connector, webhooks, workers, the voice worker) passes `callerOptions()` and is not asked.
+4. **Reads: an answer says whom it was given for** (`ActionResult.person`), and `settle()`, through which the screens call the actions, hands on none that is for somebody else. So the second person's lists, search and counts are never put into the first one's page, not even under a cover, where the first would find them on coming back.
+   - **An answer on its way** when the person changes: one given to the first person is theirs and is kept; one given to the second is dropped.
+   - Refusing reads at the server was weighed too. It would need every one of the 330 reads to take another argument, or a change to the browser's own `fetch`; the answer that names its person needs neither.
+
+#### Tests, seen to fail first
+| Test | What it holds |
+|---|---|
+| `company-of-a-write.test.ts`, four new cases, Postgres | **Every command a page sends** (the reads the trail keeps, and those of no company, included), from a page of A in the session of B: `person_changed`, no event, and **every table of the database the same before and after**, the trail and the keys among them. Null, empty, made-up. The key is free for A, whose press then acts once. The answer kept in front of the table is not given. **With the rule taken out, 113 commands saved** and the rest reached their own refusals |
+| `apps/web/tests/whose-page.test.ts`, 100 cases, Postgres | The answers of all 82 files of actions say whom they are for. Sixteen ways out of a page through the real actions, and the routes of a question, a talk and the live updates: refused, every table the same |
+| `apps/web/src/whose-page.test.ts`, 5 cases | Reads the source: every command an action runs, every action a screen calls, every read, every place that asks who is signed in on the browser, every call by `fetch`. A new one that goes round fails, or stands in a list with why |
+| `auth-actions`, `actions`, `realtime-token`, `opened-for`, `salary-sheets`, `downloads-signed-out` | A password of the first person is not tried for the second and leaves no line; the switch; the live updates' token; the file by its address |
+
+#### Checks so far
+- Postgres, web, the 23 suites whose calls changed: every case passed after the change but one, below. The suites' calls now send what a page sends (`tests/support/from-page.ts`), and expect whom the answer is for; one expected answer changed, a page of company 1 that names company 2 is told `company_changed`, as a page is since fu-two-tabs, where the bare key of before was told `forbidden`.
+- Unit tests, `web`: 3,866 passed, 1 skipped. Typecheck: contracts and db pass; `web` had one error in a test, mended since, and is run again with the next commit; `domain` had errors in the new test alone, mended since.
+- **The typecheck of `web`:** 8 to 9.5 minutes, 7.9 of 8.1 of them checking, 3.75 GB at a limit of 4.6 GB and 4.37 GB at 6 GB, 10.7 million instantiations. It did not run out of memory. Whether it is as slow on the untouched base was not measured.
+
+#### What is wrong on this seat's database, by my doing
+To see the test over every command fail I took the rule out, and 113 commands then saved into the shared database of the slot. The matrix fixture can no longer be cleared there (`project_cost_lines_project_fk`), and company 1 is now called "Refused brand", for which one case of `notifications.test.ts` fails. No row was edited by hand. So `company-of-a-write.test.ts` was last run whole with the four new cases **before** that; since then its helper moved to `@shakti/db/testing` and it has not run. **It needs a fresh database.**
+
+#### Left as it is, and why
+- **Signing out** from a page of the first person signs out whoever is signed in. It ends a sign-in and gives nothing away, and signing out is not to change.
+- **An order's PDF by its address:** read under the rights of whoever is signed in, shown in a page of its own, and not in the trail.
+- **`planCall`:** a read that may have the platform record a check of the DND register, in the platform's name.
+- **`/api/v1/files/*`, the capture routes and the integrations' two routes** take the browser's sign-in too, but no page calls them.
+- `sessions.last_seen_at`: a press on the first person's page counts as use of the second's session, as any press on that browser does.
