@@ -99,6 +99,15 @@ The definer that keeps the rates is the find of this slice. The room in the form
 - **`formatRupees()` on a rate of three or four decimals** (`order-lines.tsx`): mend it here, with `rupeesOfRate()` as Stock has it.
 - Send the reviews' findings through the same round. `report: fu-seen-buying joined`. No limit is raised.
 
+### 25-12-2026, 17:59, the lead: seat 11's first findings, into the same round
+
+Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not wait. All in this branch, before or after the join as it falls:
+
+1. **1, high:** the unit and its factor belong to what the page showed: `seen` holds them for each line, a line whose item is bought in another pack since is told ("was 10 pieces, is now bought in sets of 6"), and it is written only as the person then says. `writeLines()` lets a rate go with the unit, as `app.po_lines_replace()` does, and says that the rate is to be typed again. The same where the unit changed **before** the form was opened: the line shows the pack it was ordered in beside today's. Look at the other places that turn a typed quantity into packs: the receipt, a vendor's quote, the reorder draft. Say which hold and mend those that do not.
+2. **2 and 3** as proposed; for 3 the form goes on when the matching now is the one it sends.
+3. **4, 5, 6** as proposed: they are small, and each says something untrue.
+4. **7** is the whole app's. `feat/vs-sales` brings the cure for a lost answer (`record-watch`, `use-press`); the rest of the forms follow it in a slice of its own, not here.
+
 ## Review
 
 ### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa` (being written)
