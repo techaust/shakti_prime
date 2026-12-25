@@ -1025,7 +1025,7 @@ L10, low: the last two need a test each (a stand-in site that answers 307 to a p
 
 Reviewer: Opus 5.6 at high. The code reviewed is `199ba1e29`; what came after it on this branch is not judged here. Every trial ran on databases of my own on 127.0.0.1:54331, with PostgreSQL 17.6's own tools; no request left the VM. "Tried" means that the whole tool ran, with the real `work.ts`, on a database made by every migration, with rows in 174 tables.
 
-**Verdict: no, the owner may not press it yet.** Not because it could empty the wrong database or lose a record: I found no way to do either by a cut, a kill, a second run or a bad copy. Two things stand in the way:
+**Verdict: no, the owner may not press it yet.** Not because it could empty the wrong database or lose a record: I found no way to do either by a cut, a kill, a second run or a bad copy; the one way to lose a row is N2. Two things stand in the way:
 1. **On production it would only refuse** (N1; and on Windows perhaps also over the copy, seat 14's R2).
 2. **On a bad day it leaves the owner stuck or misinformed:** a way back that ends earlier than promised (N3) and that drops before it has seen the copy (N6), and rows of a table made during the comparison that go unsaid (N2).
 
@@ -1065,7 +1065,7 @@ Step 2 drops everything, step 3 then fetches the copy and compares its SHA-256. 
 
 **N7, low. A stopped run whose note is written over or taken off by hand cannot be ended by any word, and is told untrue things** (`database.ts`, `phaseIn`). *Tried,* 12 ways (emptied, dropped or made again; the owner's mark set over the note, or no comment; `empty` and `back`): all 12 refuse, with every login barred. After the owner's mark, `back` says "this would remove the tables of a database that is whole", and with no comment both say "if it was emptied already, there is nothing to do". *Fix:* one line in the runbook, "between a stopped run and its end nobody touches the comments", and words for a database whose logins are barred: "a clean start was stopped here and its note is gone; ask the lead developer".
 
-**N8, low. "Nothing was changed" when `back` has just barred the logins** (`back.ts`, `standing`). *Tried:* the connection cut at the answer of the commit that bars them: five logins barred, and that sentence. The site would answer nobody and no one would know why. *Fix:* set `standing` before that commit, as `run.ts` does with `unknown`.
+**N8, low. "Nothing was changed" when `back` has just barred the logins** (`back.ts`, `standing`). *Tried:* the connection cut at the answer of the commit that bars them: the logins barred, and that sentence. The site would answer nobody and no one would know why. *Fix:* set `standing` before that commit, as `run.ts` does with `unknown`.
 
 #### The findings of the early check, again
 | | State | How, this time |
