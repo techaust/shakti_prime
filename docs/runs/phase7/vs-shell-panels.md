@@ -551,3 +551,6 @@ Answered twice or by two people at once (the same key, two tabs, two people five
 W1 passes its unit tests too, and the long question's scroll those of the kit, but each has its own keeper: with W1 or W2 taken out the pages would stand at about `main`'s weight, over their new limits, and `design.spec.ts` has a journey for the question. I read these two and did not run them.
 
 **Not run, and left behind:** no journeys but their sign-in (28 passed); no typecheck or lint of mine; the moved, erased and finished states were set by hand in the database. The database on 54332 holds my records, 42,000 customers among them, so **it needs to be made anew before any journey or suite.**
+
+### People, the check of the fixes (seat 16, lane 1022)
+In progress, 25-12-2026: no verdict yet. So far the fixes were read, and the production build of `c693362b4` passed. The seed waits for the shared lock behind lane 1103's suite; the points, the new words and the panels are then tried in the browser. Nothing below this line is a finding until it is written here.
