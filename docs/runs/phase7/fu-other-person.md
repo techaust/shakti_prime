@@ -75,9 +75,9 @@ The four decisions stand. **All eight findings now, before the frame's part is c
 One more, from the renewal: a page that is drawn anew for somebody else is never shown under the first one's typing. The frame notices it before the paint, not after.
 
 ### 25-12-2026, seat 12 (cloud worktree, lane 1118): the frame's part
-**Not done yet. Open:**
-1. The journeys on the phone and on the computer in the dark have not run.
-2. The unit tests of `contracts` failed one case on `340902ce7`: the API document names `person_changed`, which the contracts' list of reasons did not hold. Both reasons are in the list now (`packages/contracts/src/api/common.ts`), **and nothing has run on that change**: the heavy-command lock was held by another run for the 40 minutes it waited.
+**Done, but for 3, which waits for another lane.** The three points that stood open:
+1. The journeys on the phone and on the computer in the dark have run on a fresh database, on `24ef71000`, by the seat session: 13 files, `other-person` and `two-tabs` among them, pictures not compared. Dark 171 passed, 12 skipped. Phone 174 passed, 8 skipped, and 1 failed: `profile.spec.ts`, "the profile switches the theme", which loaded the page again before the choice "As the device" was saved. The screen changes at once and the save follows, as meant, so the haste was the journey's. With the save held back half a second it failed 2 of 2 times, and with a wait for the answer it passed 2 of 2; the wait is in, no assertion changed.
+2. The unit tests of `contracts` failed one case on `340902ce7`: the API document names `person_changed`, which the contracts' list of reasons did not hold. Both reasons are in the list (`packages/contracts/src/api/common.ts`), and on `24ef71000` the unit tests of `contracts`, its lint, the format check, the typecheck of all workspaces, the build and `js-budget` pass (153 pages, no limit raised; `/calling` stands at its limit, 199.0 of 199 kB).
 3. `join/two` is not in.
 
 Opus 5.6 at high, on `340902ce7` unless a line says otherwise. Paths are under `apps/web/src` unless they say otherwise.
@@ -164,7 +164,7 @@ Seat 11 measured `/calling` at 198.8 without this slice. What made room: one wor
 | `db:generate` | `67a04bcc6` | no schema change |
 | Document links | `67a04bcc6` | one bad path, in `docs/runs/phase7/fu-label-files.md`; it is on `main` too, and this slice does not touch it |
 | Whole lint | `340902ce7` | passed |
-| Unit tests | `340902ce7` | `web` 4,166 passed, 1 skipped; `domain` 4,592 passed; `db` 249 passed; **`contracts` 391 passed, 1 failed**, mended after and not run again |
+| Unit tests | `340902ce7` | `web` 4,166 passed, 1 skipped; `domain` 4,592 passed; `db` 249 passed; `contracts` 391 passed and 1 failed, mended and passed on `24ef71000` |
 | The security suite, run by the lead, each part on a fresh database | `340902ce7` | `db` 124 files, 3,986 passed; `domain` 226 files, 4,461 passed; `web` 87 files, 1,170 passed, 3 skipped; all exit 0 |
 | Journeys, computer in dark and phone | | **not run**; they need a fresh database |
 
@@ -178,9 +178,9 @@ From `e99dd80a9` to `340902ce7` only one unit test, one line of a suite's list a
 #### Where it stands
 Written as the lead closed the day, 25-12-2026.
 - **Done:** the code, the tests, the documents, seat 13's eight findings, each rule taken out once, the weight, the probe of Back, and the journeys on the computer in light.
-- **Left, in this order:** 1. on the tip: the unit tests, typecheck and lint of `contracts`, the typechecks of what imports it, `next build` and `js-budget` (`/calling` had 5 bytes left before the two reasons were added; should it go over, the list must stay out of the first load, no limit raised); 2. on a fresh database on 54331, the journeys on `desktop-dark` and `phone`, `other-person` and `two-tabs` first, then the specs of the screens this touches; 3. `join/two`, through seat 11's branch, once that lane reports.
-- **How to go on:** ask the lead for the fresh database, build, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test e2e/other-person.spec.ts e2e/two-tabs.spec.ts --ignore-snapshots --project=phone`, each through `heavy.sh`. Name the specs by file path: the bare word `other-person` matches the worktree's folder and runs them all.
-- **Seen and not mended:** nothing known; the mend of `contracts` waits for its proof. Not known: how it does on a phone and in the dark, where only the widths and themes that one journey sets by itself have run.
+- **Left:** `join/two`, through seat 11's branch, once that lane reports; the second review.
+- **For the next journeys:** name the specs by file path: the bare word `other-person` matches the worktree's folder and runs them all.
+- **Seen and not mended:** nothing known.
 - **Which check ran on which commit:** the table "Checks" above. After `340902ce7` this file and the list of reasons have changed.
 
 ## Review
