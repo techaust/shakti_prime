@@ -33,8 +33,7 @@ import {
   reviseStockValuation,
 } from '../../actions/stock-valuation';
 import { STOCK_CHECK_NOTE_MAX, STOCK_CHECK_REASON_MAX } from '../../screens/contract-values';
-import { formatRupees } from '../../screens/format';
-import { moneyFromTyped } from '../../screens/typed-money';
+import { formatRupees, moneyFromTyped } from '../../screens/format';
 import {
   MONTH_KEYS,
   monthIsOver,

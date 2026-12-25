@@ -8,17 +8,52 @@ import type {
   ReservationListDto,
   ReservationRowDto,
 } from '@shakti/contracts';
-import { Button, DataGrid, EmptyState, StatusBadge, toast, type DataGridColumn } from '@shakti/ui';
+import {
+  Button,
+  DataGrid,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  Field,
+  Select,
+  StatusBadge,
+  Textarea,
+  toast,
+  type DataGridColumn,
+  type ReturnFocusTo,
+} from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState } from 'react';
-import { listReservations } from '../../actions/reservations';
+import { useState, type SyntheticEvent } from 'react';
+import {
+  extendReservation,
+  listReservations,
+  moveReservation,
+  releaseReservation,
+} from '../../actions/reservations';
 import { formatDate, formatDateTime } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { plainQuantity } from '../../screens/quotes';
-import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
-import { ChangeDialog, type HoldChange, type OpenHoldChange } from './hold-change-dialog';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand, useQuery } from '../screens/use-command';
+
+type Change = 'extend' | 'release' | 'move';
+
+interface Open {
+  change: Change;
+  row: ReservationRowDto;
+  returnFocusTo: ReturnFocusTo;
+}
+
+/** A reason a person gives: 3 to 300 characters, as the commands take it. */
+function reasonProblem(reason: string): boolean {
+  return reason.length < 3 || reason.length > 300;
+}
 
 /**
  * The stock held for an order, or for orders of one item (H2, docs/03-roadmap-appendix/phase3.md
@@ -44,7 +79,7 @@ export function ReservationsPanel({
 }) {
   const t = useTranslations('holds.reservations');
   const [list, setList] = useState(initial);
-  const [open, setOpen] = useState<OpenHoldChange | undefined>();
+  const [open, setOpen] = useState<Open | undefined>();
   const { load, failure } = useQuery<ReservationListDto>();
   const byOrder = 'orderId' in scope;
 
@@ -52,7 +87,7 @@ export function ReservationsPanel({
     load(() => listReservations({ entityId, ...scope }), setList);
   }
 
-  function ask(change: HoldChange, row: ReservationRowDto, button: HTMLButtonElement) {
+  function ask(change: Change, row: ReservationRowDto, button: HTMLButtonElement) {
     setOpen({ change, row, returnFocusTo: () => [button] });
   }
 
@@ -187,6 +222,134 @@ export function ReservationsPanel({
         />
       )}
     </section>
+  );
+}
+
+function ChangeDialog({
+  open,
+  hubs,
+  extendAuthority,
+  onClose,
+  onDone,
+}: {
+  open: Open;
+  hubs: readonly HubDto[];
+  extendAuthority: ExtendAuthority | null;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const t = useTranslations('holds.reservations');
+  const common = useTranslations('common');
+  const extend = useCommand(extendReservation);
+  const release = useCommand(releaseReservation);
+  const move = useCommand(moveReservation);
+  const current = open.change === 'extend' ? extend : open.change === 'release' ? release : move;
+  const { fieldError, formFailure } = useFieldFailure(current.failure, ['reason', 'hubId']);
+  const [problem, setProblem] = useState<'reason' | 'hub' | undefined>();
+  const { row } = open;
+  const copy = {
+    extend: { title: t('extendTitle'), intro: t('extendIntro'), submit: t('extendSubmit') },
+    release: { title: t('releaseTitle'), intro: t('releaseIntro'), submit: t('releaseSubmit') },
+    move: { title: t('moveTitle'), intro: t('moveIntro'), submit: t('moveSubmit') },
+  }[open.change];
+  const otherHubs = hubs.filter(
+    (h) => h.id !== row.hubId && h.kind !== 'transit' && h.archivedAt === null,
+  );
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (current.pending) return;
+    const data = new FormData(e.currentTarget);
+    const base = { entityId: row.entityId, reservationId: row.id };
+    if (open.change === 'move') {
+      const hubId = formText(data, 'hubId');
+      if (hubId === '') {
+        setProblem('hub');
+        return;
+      }
+      setProblem(undefined);
+      move.run({ ...base, hubId }, () => {
+        onDone(t('moved'));
+      });
+      return;
+    }
+    const reason = formText(data, 'reason').trim();
+    if (reasonProblem(reason)) {
+      setProblem('reason');
+      return;
+    }
+    setProblem(undefined);
+    if (open.change === 'extend' && extendAuthority !== null) {
+      extend.run({ ...base, authority: extendAuthority, reason }, () => {
+        onDone(t('extendedToast'));
+      });
+    } else if (open.change === 'release') {
+      release.run({ ...base, reason }, () => {
+        onDone(t('released'));
+      });
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')} returnFocusTo={open.returnFocusTo}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription>
+              {copy.intro}{' '}
+              <span className="tabular-nums">
+                {`${row.itemName} · ${plainQuantity(row.qty)} · `}
+                <time dateTime={row.expiresAt}>{formatDateTime(row.expiresAt)}</time>
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          {open.change === 'move' ? (
+            <Field
+              id="reservation-hub"
+              label={t('hub')}
+              error={problem === 'hub' ? t('hubRequired') : fieldError('hubId')}
+            >
+              <Select name="hubId" defaultValue="">
+                <option value="">{t('chooseHub')}</option>
+                {otherHubs.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <Field
+              id="reservation-reason"
+              label={t('reason')}
+              helper={t('reasonHelper')}
+              error={problem === 'reason' ? t('reasonInvalid') : fieldError('reason')}
+            >
+              <Textarea name="reason" rows={3} maxLength={300} />
+            </Field>
+          )}
+          <FailureMessage failure={formFailure} />
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose}>
+              {common('notNow')}
+            </Button>
+            <Button
+              type="submit"
+              variant={open.change === 'release' ? 'danger' : 'primary'}
+              pending={current.pending}
+            >
+              {copy.submit}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

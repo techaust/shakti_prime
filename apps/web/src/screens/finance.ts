@@ -2,7 +2,6 @@
 // docs/03-roadmap-appendix/phase5.md §6.1). Browser code: types only from the contracts.
 import type { PaymentMilestoneState, ProformaState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
-import { withoutCommas } from '@shakti/ui/commas';
 import { OPEN_MILESTONE_STATES } from './contract-values';
 
 /** How each state of a payment reads as a badge. */
@@ -62,7 +61,7 @@ export function percentTotal(values: readonly string[]): number {
 
 /** A typed percentage or amount with two decimals, as the contracts take it: `50` → `50.00`. */
 export function twoDecimals(value: string): string | null {
-  const trimmed = withoutCommas(value) ?? '';
+  const trimmed = value.trim().replaceAll(',', '');
   if (!/^\d{1,12}(\.\d{1,2})?$/.test(trimmed)) return null;
   const [whole = '0', fraction = ''] = trimmed.split('.');
   return `${String(Number(whole))}.${fraction.padEnd(2, '0')}`;

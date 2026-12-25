@@ -941,9 +941,6 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: FINANCE_READ,
   },
-  // The payment gate's answer without its question of who asks, for that gate and for
-  // app.dispatch_waits_on_accounts() (vs-stock), which both ask it.
-  'app.order_payment_gate_now(uuid)': { slice: 'FN1', kind: 'internal' },
   'app.order_dispatch_payment_gate(uuid)': {
     slice: 'TC3',
     kind: 'definer',

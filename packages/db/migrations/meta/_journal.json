@@ -3345,42 +3345,21 @@
       "idx": 477,
       "version": "7",
       "when": 1798112186813,
-      "tag": "0477_vs_stock_dispatch_find_rls",
+      "tag": "0477_vs_projects_handed_in",
       "breakpoints": true
     },
     {
       "idx": 478,
       "version": "7",
       "when": 1798112187813,
-      "tag": "0478_vs_stock_list_indexes",
+      "tag": "0478_vs_projects_reads",
       "breakpoints": true
     },
     {
       "idx": 479,
       "version": "7",
       "when": 1798112188813,
-      "tag": "0479_vs_stock_count_by_another",
-      "breakpoints": true
-    },
-    {
-      "idx": 480,
-      "version": "7",
-      "when": 1798112189813,
-      "tag": "0480_vs_stock_accounts_hold",
-      "breakpoints": true
-    },
-    {
-      "idx": 481,
-      "version": "7",
-      "when": 1798112190813,
-      "tag": "0481_vs_stock_count_review_probes",
-      "breakpoints": true
-    },
-    {
-      "idx": 482,
-      "version": "7",
-      "when": 1798127245251,
-      "tag": "0482_vs_stock_blind_by_company",
+      "tag": "0479_vs_projects_fix_round",
       "breakpoints": true
     }
   ]

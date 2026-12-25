@@ -129,11 +129,6 @@ export const DispatchGatesDto = z
     loan: LoanGateAnswerDto.nullable(),
     /** The panels, for a reader of the dispatch's stock or its dispatcher; null otherwise. */
     dcr: DcrProblemsDto.nullable(),
-    /**
-     * A payment or a loan holds the dispatch and the reader may be told of neither: they are told
-     * that Accounts sees to it. False when nothing does, or when the reader is told which.
-     */
-    accounts: z.boolean(),
   })
   .strict();
 export type DispatchGatesDto = z.infer<typeof DispatchGatesDto>;

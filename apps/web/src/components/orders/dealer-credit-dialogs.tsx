@@ -18,8 +18,13 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { dealerCreditHistory, recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
-import { formatCount, formatDate, formatDateTime, formatRupees } from '../../screens/format';
-import { moneyFromTyped } from '../../screens/typed-money';
+import {
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatRupees,
+  moneyFromTyped,
+} from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';

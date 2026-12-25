@@ -564,8 +564,6 @@ const CLOSED: Readonly<Record<string, string>> = {
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
-  'app.order_loan_gate_now(uuid)':
-    'vs-stock: a loan’s answer, for app.order_loan_gate() and app.dispatch_waits_on_accounts(), which check their callers',
   'app.on_visit_board(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.sync_leave_unavailability(smallint,uuid[])':
@@ -864,10 +862,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
-  'app.order_loan_gate(uuid)': {
-    of: 'J2',
-    beside: 'it answers by app.order_loan_gate_now(), which reads the loan',
-  },
+  'app.order_loan_gate(uuid)': { of: 'J2' },
   'app.package_labels_due(text,timestamp with time zone,integer)': {
     of: 'the files’ hourly sweep',
     beside: 'it answers where a company’s package labels past their days are kept',
@@ -923,6 +918,22 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       0: sql`${`MX1/PRJ/2098-99/000${r.project === ids.projectA ? '1' : '2'}`}::text`,
       1: sql`null::real`,
     }),
+  },
+  'app.project_changed_by(uuid,text,text[])': {
+    of: 'the project screens',
+    people: true,
+    // No change of the matrix project is recorded, so the control is refused past its checks.
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '22023', message: /unknown part of a project/ },
+    },
+    args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
+  },
+  'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
+  'app.projects_missing_documents(uuid[])': {
+    of: 'the project screens',
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',

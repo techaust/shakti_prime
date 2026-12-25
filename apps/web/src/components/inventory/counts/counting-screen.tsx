@@ -1,69 +1,67 @@
 'use client';
 
-import type { StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
-import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
-import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
-import { roomForButtons } from '@shakti/ui/join';
-import { useTranslations } from 'next-intl';
+import type {
+  ItemDto,
+  StockCountBinDto,
+  StockCountSheetDto,
+  StockCountSheetRowDto,
+} from '@shakti/contracts';
+import { Button, Field, Input, Select, StatusBadge, toast } from '@shakti/ui';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type SyntheticEvent,
-} from 'react';
+import { useState, type SyntheticEvent } from 'react';
+import { recordStockCount, submitStockCount } from '../../../actions/stock-counts';
 import {
   countedQtyFromTyped,
   countHref,
   countReviewHref,
+  resolveSerial,
   type CountBin,
+  type SerialResolution,
 } from '../../../screens/stock-counts';
-import { partOfPiece } from '../../../screens/whole-pieces';
-import { useFieldFailure } from '../../screens/failure';
-import { SaveFailure } from '../../screens/save-failure';
-import { useCommaWords } from '../../screens/use-comma-words';
-import { usePartOnPress } from '../../screens/use-part-on-press';
-import { Page } from '../../shell/page';
-import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
-import { CountMore } from './count-more';
-import { CountFailure } from './count-tasks';
-import { loadSerialCount } from './load-serial-count';
-import {
-  COUNT_FORM,
-  keyOf,
-  useSaveCount,
-  type CountFormProps,
-  type Row,
-  type SerialCountProps,
-} from './use-save-count';
+import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { formText } from '../../screens/form-data';
+import { useCommand } from '../../screens/use-command';
+import { useCatalogueText } from '../../catalogue/use-spec-text';
+import { ItemFinder } from './item-finder';
+
+/** What a counter counts: an item in a bin, from the sheet or found where none was listed. */
+interface Target {
+  binId: string;
+  binCode: string;
+  itemId: string;
+  itemName: string;
+  sku: string;
+  unit: StockCountSheetRowDto['unit'];
+  isSerialTracked: boolean;
+  serialPattern: string | null;
+  /** What the counter entered before, shown again to change it; empty for a recount. */
+  serialNos: readonly string[];
+}
+
+const keyOf = (t: Pick<Target, 'binId' | 'itemId'>) => `${t.binId}/${t.itemId}`;
+
+function targetOf(row: StockCountSheetRowDto): Target {
+  return {
+    binId: row.binId,
+    binCode: row.binCode,
+    itemId: row.itemId,
+    itemName: row.itemName,
+    sku: row.sku,
+    unit: row.unit,
+    isSerialTracked: row.isSerialTracked,
+    serialPattern: row.serialPattern,
+    serialNos: row.serialNos ?? [],
+  };
+}
 
 /**
- * The form of an item with serial numbers. It stands in the server's page, so the first item has it
- * from the start, and its own file follows; one that did not come says so and is asked for again.
- */
-const newSerialForm = () =>
-  lazy(() =>
-    loadSerialCount().then(
-      (m) => ({ default: m.SerialCount }),
-      () => ({ default: SerialNotHere }),
-    ),
-  );
-
-// Nobody needs these for the first item. An item found where none was listed may have serial
-// numbers on a sheet that has none, so the form for them comes with the dialog.
-const loadUnlisted = () =>
-  Promise.all([import('./unlisted-item-dialog'), loadSerialCount()]).then(([dialog]) => dialog);
-const loadSendQuestion = () => import('./send-count-question');
-
-/**
- * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3): one item in
- * one bin at a time, then the next, with what is counted under it to change. It shows what the counter
- * entered, never what the records expect; a recount shows nothing of the first count. Stock found
- * where none was listed is added by its bin. A large count comes one bin at a time.
+ * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3): each bin
+ * of the count with its items, one form at a time under the item being counted, its buttons at
+ * the thumb's reach. It shows what the counter entered, never what the records expect; a recount
+ * shows nothing of the first count. Stock found where none was listed is counted by choosing the
+ * bin and finding the item. A large count is shown one bin at a time, chosen at the top.
  */
 export function CountingScreen({
   sheet,
@@ -72,7 +70,6 @@ export function CountingScreen({
   allBins,
   bins,
   canReview,
-  ended,
 }: {
   /** The count, with the rows of the bin shown (or of every bin). */
   sheet: StockCountSheetDto;
@@ -85,159 +82,54 @@ export function CountingScreen({
   /** The bins of the count's hub a counter may count in, for stock found where none was listed. */
   bins: readonly StockCountBinDto[];
   canReview: boolean;
-  /** What became of a count that is no longer counted. */
-  ended?: ReactNode;
 }) {
   const t = useTranslations('inventory.counts.sheet');
-  const list = useTranslations('inventory.counts');
+  const states = useTranslations('inventory.counts.states');
   const router = useRouter();
   const { count, rows, progress } = sheet;
-  const [chosen, setChosen] = useState<Row | undefined>();
-  const unlisted = usePartOnPress(loadUnlisted);
-  const question = usePartOnPress(loadSendQuestion);
-  const card = useRef<HTMLElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const sendButton = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<Target | undefined>();
+  const [foundBin, setFoundBin] = useState(bins[0]?.id ?? '');
+  const submit = useCommand(submitStockCount);
+  const counting = count.state === 'open' || count.state === 'counting';
 
-  const live = count.state === 'open' || count.state === 'counting';
-  const left = progress.toCount + progress.recountOpen;
-  const waiting = rows.filter((row) => row.state !== 'counted');
-  const counted = rows.filter((row) => row.state === 'counted');
-  const current = live ? (chosen ?? waiting[0]) : undefined;
-  const currentKey = current === undefined ? undefined : keyOf(current);
-  const [SerialCount, setSerialCount] = useState(newSerialForm);
-  // The page's button waits while the item is saved, and until the form it saves is here.
-  const [waits, setWaits] = useState(current?.isSerialTracked === true);
+  const byBin = new Map<string, StockCountSheetRowDto[]>();
+  for (const row of rows) byBin.set(row.binCode, [...(byBin.get(row.binCode) ?? []), row]);
 
-  // The next item takes the keyboard's place once it stands there, never on arriving.
-  const shown = useRef(currentKey);
-  useEffect(() => {
-    if (shown.current === currentKey) return;
-    shown.current = currentKey;
-    (card.current ?? sendButton.current)?.focus();
-  }, [currentKey]);
-
-  // Enter in a box whose form is not here yet would leave the page, and lose what is in it.
-  useEffect(() => {
-    const stay = (e: Event) => {
-      e.preventDefault();
-    };
-    const item = card.current;
-    item?.addEventListener('submit', stay);
-    return () => item?.removeEventListener('submit', stay);
-  }, []);
-
-  // Here before they are needed, with the signal there is now.
-  const hasSerials = live && rows.some((row) => row.isSerialTracked);
-  useEffect(() => {
-    if (hasSerials) loadSerialCount().catch(() => undefined);
-  }, [hasSerials]);
-  const started = live && counted.length > 0;
-  useEffect(() => {
-    if (started) loadUnlisted().catch(() => undefined);
-  }, [started]);
-  const canSend = left === 0 && count.state === 'counting';
-  useEffect(() => {
-    if (canSend) loadSendQuestion().catch(() => undefined);
-  }, [canSend]);
-
-  const saved = () => {
-    setChosen(undefined);
-    // The last one of a bin chosen at the top: on to the next bin that has something left.
-    const binDone = waiting.every((row) => keyOf(row) === currentKey);
-    if (shownBin !== null && binDone) router.push(countHref(count.entityId, count.id));
+  function saved() {
+    setOpen(undefined);
     router.refresh();
-  };
-  const enteredText = (row: Row) =>
-    row.isSerialTracked
-      ? t('youFound', { count: row.serialNos?.length ?? 0 })
-      : t('youEntered', { unit: row.unit, count: Number(row.countedQty ?? '0') });
-  const howText = (row: Row) =>
-    row.state === 'recount'
-      ? t('recount')
-      : row.isSerialTracked
-        ? t('scanEach')
-        : t('countIn', { unit: row.unit });
+  }
 
-  const primary = !live ? undefined : current !== undefined ? (
-    <Button type="submit" form={COUNT_FORM} pending={waits}>
-      <DoneIcon aria-hidden />
-      {waiting.some((row) => keyOf(row) !== currentKey) || left > rows.length
-        ? t('saveNext')
-        : t('save')}
-    </Button>
-  ) : left > 0 ? (
-    <Button asChild>
-      <Link href={countHref(count.entityId, count.id)}>{t('nextBin')}</Link>
-    </Button>
-  ) : count.state === 'counting' ? (
-    <Button
-      ref={sendButton}
-      pending={question.pending}
-      onClick={(e) => {
-        question.open(e.currentTarget);
-      }}
-    >
-      <SendIcon aria-hidden />
-      {t('submit')}
-    </Button>
-  ) : undefined;
-
-  const addUnlisted = (
-    <div className={roomForButtons}>
-      <Button
-        ref={addButton}
-        variant={rows.length === 0 ? 'secondary' : 'ghost'}
-        pending={unlisted.pending}
-        onClick={(e) => {
-          unlisted.open(e.currentTarget);
-        }}
-      >
-        <AddIcon aria-hidden />
-        {t('addUnlisted')}
-      </Button>
-    </div>
-  );
+  function send() {
+    submit.run({ entityId: count.entityId, countId: count.id }, () => {
+      toast.success(t('submitted'));
+      router.refresh();
+    });
+  }
 
   return (
-    <Page
-      width="form"
-      back={{ href: '/inventory/counts', label: list('title') }}
-      title={count.hubName}
-      description={
-        live
-          ? left === 0
-            ? t(progress.itemsInBins === 0 ? 'noneListed' : 'allCounted')
-            : t('progress', { count: left, all: progress.itemsInBins })
-          : t('closed')
-      }
-      {...(primary === undefined ? {} : { primary })}
-      more={
-        canReview ? (
-          <CountMore
-            label={t('more')}
-            links={[
-              {
-                id: 'review',
-                label: t('reviewLink'),
-                href: countReviewHref(count.entityId, count.id),
-              },
-            ]}
-            cancels={live}
-          />
-        ) : undefined
-      }
-    >
-      <WorkProgress done={progress.itemsInBins - left} all={progress.itemsInBins} />
-      <CountFailure />
-      {ended}
-      {live && binChoices.length > 1 ? (
+    <div className="flex min-w-0 flex-col gap-6">
+      <div role="status" className="flex flex-col gap-1">
+        {counting ? (
+          <>
+            <p className="font-medium">{t('progress', { count: progress.toCount })}</p>
+            {progress.recountOpen > 0 ? (
+              <p className="text-warning">
+                {t('recountProgress', { count: progress.recountOpen })}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p>{t('closed', { state: states(count.state) })}</p>
+        )}
+      </div>
+
+      {binChoices.length > 1 ? (
         <Field id="count-bin" label={t('chooseBin')}>
           <Select
             value={shownBin ?? ''}
             onChange={(e) => {
               const bin = e.currentTarget.value;
-              setChosen(undefined);
               router.push(countHref(count.entityId, count.id, bin === '' ? undefined : bin));
             }}
           >
@@ -250,205 +142,325 @@ export function CountingScreen({
           </Select>
         </Field>
       ) : null}
-      {current === undefined ? null : (
-        <WorkCard
-          ref={card}
-          bin={current.binCode}
-          name={current.itemName}
-          about={
-            <>
-              <p className="text-text-muted">{current.sku}</p>
-              {current.state === 'recount' ? (
-                <StatusBadge tone="warning">{t('recount')}</StatusBadge>
-              ) : (
-                <p className="text-text-muted">{t('look')}</p>
-              )}
-            </>
-          }
-        >
-          {current.isSerialTracked ? (
-            <Suspense fallback={<SerialOnItsWay onPending={setWaits} />}>
-              <SerialCount
-                key={currentKey}
+
+      {rows.length === 0 ? <p className="text-text-muted">{t('empty')}</p> : null}
+      {[...byBin.entries()].map(([binCode, items]) => (
+        <section key={binCode} aria-labelledby={`bin-${binCode}`} className="flex flex-col gap-2">
+          <h2 id={`bin-${binCode}`} className="text-h3">
+            {t('bin', { bin: binCode })}
+          </h2>
+          <ul aria-label={t('binList', { bin: binCode })} className="flex flex-col gap-2">
+            {items.map((row) => {
+              const target = targetOf(row);
+              const isOpen = open !== undefined && keyOf(open) === keyOf(target);
+              return (
+                <li key={keyOf(target)} className="border-border rounded-md border p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{row.itemName}</p>
+                      <p className="text-text-muted text-sm">{row.sku}</p>
+                      <RowState row={row} />
+                    </div>
+                    {counting && !isOpen ? (
+                      <Button
+                        variant={row.state === 'counted' ? 'secondary' : 'primary'}
+                        aria-label={
+                          row.state === 'counted'
+                            ? t('change', { name: row.itemName })
+                            : t('countItem', { name: row.itemName })
+                        }
+                        onClick={() => {
+                          setOpen(target);
+                        }}
+                      >
+                        {row.state === 'counted' ? t('changeButton') : t('countButton')}
+                      </Button>
+                    ) : null}
+                  </div>
+                  {isOpen ? (
+                    <CountForm
+                      entityId={count.entityId}
+                      countId={count.id}
+                      target={target}
+                      onClose={() => {
+                        setOpen(undefined);
+                      }}
+                      onSaved={saved}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      {counting && bins.length > 0 ? (
+        <section aria-labelledby="count-found" className="flex flex-col gap-3">
+          <h2 id="count-found" className="text-h3">
+            {t('found')}
+          </h2>
+          <p className="text-text-muted text-sm">{t('foundIntro')}</p>
+          <Field id="count-found-bin" label={t('foundBin')}>
+            <Select
+              value={foundBin}
+              onChange={(e) => {
+                setFoundBin(e.currentTarget.value);
+              }}
+            >
+              {bins.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <ItemFinder
+            id="count-found-item"
+            chooseLabel={(item) => t('countItem', { name: item.name })}
+            onChoose={(item: ItemDto) => {
+              const bin = bins.find((b) => b.id === foundBin);
+              if (bin === undefined) return;
+              const listed = rows.find((r) => r.binId === bin.id && r.itemId === item.id);
+              setOpen(
+                listed !== undefined
+                  ? targetOf(listed)
+                  : {
+                      binId: bin.id,
+                      binCode: bin.code,
+                      itemId: item.id,
+                      itemName: item.name,
+                      sku: item.sku,
+                      unit: item.unit,
+                      isSerialTracked: item.isSerialTracked,
+                      serialPattern: null,
+                      serialNos: [],
+                    },
+              );
+            }}
+          />
+          {open !== undefined && !rows.some((r) => keyOf(targetOf(r)) === keyOf(open)) ? (
+            <div className="border-border rounded-md border p-3">
+              <p className="font-medium">{`${open.itemName} (${open.sku})`}</p>
+              <p className="text-text-muted text-sm">{t('bin', { bin: open.binCode })}</p>
+              <CountForm
                 entityId={count.entityId}
                 countId={count.id}
-                row={current}
-                onPending={setWaits}
+                target={open}
+                onClose={() => {
+                  setOpen(undefined);
+                }}
                 onSaved={saved}
-                onRemoved={() => {
-                  card.current?.focus();
-                }}
-                onAgain={() => {
-                  setSerialCount(newSerialForm);
-                }}
               />
-            </Suspense>
-          ) : (
-            <QuantityCount
-              key={currentKey}
-              entityId={count.entityId}
-              countId={count.id}
-              row={current}
-              onPending={setWaits}
-              onSaved={saved}
-            />
-          )}
-        </WorkCard>
-      )}
-      {live && rows.length === 0 && current === undefined ? (
-        <EmptyState
-          title={t('empty')}
-          message={t('emptyNote')}
-          {...(bins.length === 0 ? {} : { action: addUnlisted })}
-        />
-      ) : live ? (
-        <WorkLines
-          title={t('next')}
-          lines={waiting
-            .filter((row) => keyOf(row) !== currentKey)
-            .map((row) => ({
-              id: keyOf(row),
-              bin: row.binCode,
-              name: row.itemName,
-              detail: howText(row),
-            }))}
-          onChoose={(id) => {
-            setChosen(waiting.find((row) => keyOf(row) === id));
-          }}
-        >
-          {bins.length === 0 ? null : addUnlisted}
-        </WorkLines>
+            </div>
+          ) : null}
+        </section>
       ) : null}
-      <WorkLines
-        title={t('counted')}
-        count={counted.length}
-        lines={counted.map((row) => ({
-          id: keyOf(row),
-          bin: row.binCode,
-          name: row.itemName,
-          detail: enteredText(row),
-        }))}
-        {...(live
-          ? {
-              actionOf: (line) => (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={t('changeOf', { name: line.name, bin: line.bin ?? '' })}
-                  onClick={() => {
-                    setChosen(counted.find((row) => keyOf(row) === line.id));
-                  }}
-                >
-                  {t('changeButton')}
-                </Button>
-              ),
-            }
-          : {})}
-      />
-      {unlisted.opened === undefined ? null : (
-        <unlisted.opened.part.UnlistedItemDialog
-          bins={bins}
-          bin={shownBin ?? current?.binId ?? bins[0]?.id ?? ''}
-          returnFocusTo={() => [card.current, addButton.current]}
-          onClose={unlisted.close}
-          onChoose={(found) => {
-            unlisted.close();
-            setChosen(rows.find((row) => keyOf(row) === keyOf(found)) ?? found);
-          }}
-        />
-      )}
-      {question.opened === undefined ? null : (
-        <question.opened.part.SendCountQuestion
-          entityId={count.entityId}
-          countId={count.id}
-          hubName={count.hubName}
-          onClose={question.close}
-        />
-      )}
-    </Page>
+
+      <div className="flex flex-col gap-3">
+        {count.state === 'counting' ? (
+          <>
+            <p className="text-text-muted text-sm">{t('submitHint')}</p>
+            <FailureMessage failure={submit.failure} />
+            <Button pending={submit.pending} onClick={send} className="w-full sm:w-auto">
+              {t('submit')}
+            </Button>
+          </>
+        ) : null}
+        {canReview && count.state !== 'open' ? (
+          <Link
+            className="text-accent-text underline-offset-4 hover:underline"
+            href={countReviewHref(count.entityId, count.id)}
+          >
+            {t('reviewLink')}
+          </Link>
+        ) : null}
+        <Link
+          className="text-accent-text underline-offset-4 hover:underline"
+          href="/inventory/counts"
+        >
+          {t('back')}
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function SerialOnItsWay({ onPending }: Pick<SerialCountProps, 'onPending'>) {
-  useEffect(() => {
-    onPending(true);
-  }, [onPending]);
-  return null;
-}
-
-/** In the place of the serial numbers' form when its file did not come: the page's button asks too. */
-function SerialNotHere({ onPending, onAgain }: SerialCountProps) {
-  const t = useTranslations('common');
-  useEffect(() => {
-    onPending(false);
-  }, [onPending]);
-  return (
-    <form
-      id={COUNT_FORM}
-      className="flex flex-col items-start gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onAgain();
-      }}
-    >
-      <p role="alert" className="text-danger text-sm">
-        {t('openFailed')}
-      </p>
-      <Button type="submit" variant="secondary">
-        {t('tryAgain')}
-      </Button>
-    </form>
-  );
-}
-
-/** How much of the item is in the bin, typed. */
-function QuantityCount(props: CountFormProps) {
+/** Where an item in a bin stands, and what the counter entered once counted. */
+function RowState({ row }: { row: StockCountSheetRowDto }) {
   const t = useTranslations('inventory.counts.sheet');
-  const shelf = useTranslations('inventory.shelf');
-  const { row } = props;
-  const { save, failure } = useSaveCount(props);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['qty']);
-  const commaWords = useCommaWords();
-  const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
-  const [wrong, setWrong] = useState<'qty' | 'whole'>();
+  const catalogue = useCatalogueText();
+  if (row.state === 'recount') {
+    return (
+      <StatusBadge tone="warning" className="mt-1">
+        {t('recount')}
+      </StatusBadge>
+    );
+  }
+  if (row.state === 'to_count') {
+    return (
+      <StatusBadge tone="neutral" className="mt-1">
+        {t('toCount')}
+      </StatusBadge>
+    );
+  }
   return (
-    <form
-      id={COUNT_FORM}
-      noValidate
-      className="flex flex-col gap-3"
-      onSubmit={(e: SyntheticEvent) => {
-        e.preventDefault();
-        const qty = countedQtyFromTyped(typed);
-        const problem =
-          qty === undefined ? 'qty' : partOfPiece(row.unit, Number(qty)) ? 'whole' : undefined;
-        setWrong(problem);
-        if (qty !== undefined && problem === undefined) save({ qty });
-      }}
-    >
-      <Field
-        id="count-qty"
-        label={t('qty', { unit: row.unit })}
-        helper={t('qtyHelper')}
-        error={
-          wrong === undefined
-            ? fieldError('qty')
-            : wrong === 'whole'
-              ? shelf('qtyWhole')
-              : (commaWords(typed, partOfPiece(row.unit, 0.5)) ?? t('qtyInvalid'))
-        }
-      >
-        <Input
-          value={typed}
-          onChange={(e) => {
-            setTyped(e.currentTarget.value);
-          }}
-          inputMode="decimal"
-          autoComplete="off"
-          maxLength={14}
-          enterKeyHint="done"
-        />
-      </Field>
-      <SaveFailure failure={formFailure} />
+    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+      <StatusBadge tone="success">{t('counted')}</StatusBadge>
+      <span>
+        {row.isSerialTracked
+          ? t('youFound', { count: row.serialNos?.length ?? 0 })
+          : t('youEntered', { qty: catalogue.quantity(row.unit, Number(row.countedQty ?? '0')) })}
+      </span>
+    </p>
+  );
+}
+
+/** The count of one item in one bin: a quantity, or the serial numbers found, one at a time. */
+function CountForm({
+  entityId,
+  countId,
+  target,
+  onClose,
+  onSaved,
+}: {
+  entityId: number;
+  countId: string;
+  target: Target;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const t = useTranslations('inventory.counts.sheet');
+  const catalogue = useCatalogueText();
+  const { run, pending, failure } = useCommand(recordStockCount, keyOf(target));
+  const { fieldError, formFailure } = useFieldFailure(failure, ['qty', 'serialNos']);
+  const [serials, setSerials] = useState<string[]>([...target.serialNos]);
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState<SerialResolution['status'] | 'qty' | undefined>();
+  const id = `count-${target.binId}-${target.itemId}`;
+
+  function addSerial() {
+    const resolved = resolveSerial(code, serials, target.serialPattern);
+    if (resolved.status === 'ok') {
+      setSerials((current) => [...current, resolved.code]);
+      setCode('');
+      setProblem(undefined);
+      return;
+    }
+    setProblem(resolved.status === 'empty' ? undefined : resolved.status);
+  }
+
+  function save(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const base = { entityId, countId, binId: target.binId, itemId: target.itemId };
+    if (target.isSerialTracked) {
+      run({ ...base, serialNos: serials }, () => {
+        toast.success(t('saved'));
+        onSaved();
+      });
+      return;
+    }
+    const qty = countedQtyFromTyped(formText(new FormData(e.currentTarget), 'qty'));
+    if (qty === undefined) {
+      setProblem('qty');
+      return;
+    }
+    setProblem(undefined);
+    run({ ...base, qty }, () => {
+      toast.success(t('saved'));
+      onSaved();
+    });
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3 flex flex-col gap-3" noValidate>
+      {target.isSerialTracked ? (
+        <>
+          <Field
+            id={`${id}-serial`}
+            label={t('serial')}
+            helper={t('serialHelper')}
+            error={
+              problem === 'repeat'
+                ? t('serialRepeat')
+                : problem === 'pattern'
+                  ? t('serialPattern')
+                  : fieldError('serialNos')
+            }
+            actions={
+              <Button type="button" variant="secondary" onClick={addSerial}>
+                {t('addSerial')}
+              </Button>
+            }
+          >
+            <Input
+              value={code}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={100}
+              enterKeyHint="done"
+              onChange={(e) => {
+                setCode(e.currentTarget.value);
+              }}
+              onKeyDown={(e) => {
+                // A handheld scanner ends each code with Enter: it adds the serial, not the form.
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addSerial();
+                }
+              }}
+            />
+          </Field>
+          {serials.length === 0 ? (
+            <p className="text-text-muted text-sm">{t('noSerials')}</p>
+          ) : (
+            <ul aria-label={t('serialsFound')} className="flex flex-col gap-1">
+              {serials.map((serial) => (
+                <li key={serial} className="flex items-center justify-between gap-3">
+                  <span className="font-mono break-all">{serial}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t('removeSerial', { serial })}
+                    onClick={() => {
+                      setSerials((current) => current.filter((s) => s !== serial));
+                    }}
+                  >
+                    {t('remove')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <Field
+          id={`${id}-qty`}
+          label={t('qty')}
+          helper={t('qtyHelper', { unit: catalogue.unit(target.unit) })}
+          error={problem === 'qty' ? t('qtyInvalid') : fieldError('qty')}
+        >
+          <Input
+            name="qty"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={14}
+            enterKeyHint="done"
+          />
+        </Field>
+      )}
+      <FailureMessage failure={formFailure} />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" pending={pending} className="flex-1 sm:flex-none">
+          {t('save')}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onClose}>
+          {t('close')}
+        </Button>
+      </div>
     </form>
   );
 }

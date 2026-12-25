@@ -232,8 +232,6 @@ const MovementsAnswer = {
   entityId: EntityIdSchema,
   from: CalendarDate,
   to: CalendarDate,
-  /** A live count hides some shelves, and what moved there, from the reader. */
-  hiddenByCount: z.boolean(),
 };
 
 export const MovementsDto = z.union([

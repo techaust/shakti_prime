@@ -32,8 +32,7 @@ import {
   replaceWarranty,
   settleWarrantyClaim,
 } from '../../actions/warranty';
-import { formatDate } from '../../screens/format';
-import { moneyFromTyped } from '../../screens/typed-money';
+import { formatDate, moneyFromTyped } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';

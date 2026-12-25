@@ -37,8 +37,7 @@ import {
   INCENTIVE_SLABS_MAX,
   TARGET_METRICS,
 } from '../../screens/contract-values';
-import { formatRupees } from '../../screens/format';
-import { moneyFromTyped } from '../../screens/typed-money';
+import { formatRupees, moneyFromTyped } from '../../screens/format';
 import { monthOf, monthParts } from '../../screens/stock-valuation';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';

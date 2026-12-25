@@ -1,7 +1,6 @@
 // The Agent Inbox's and the agents screen's reading of agents (docs/03-roadmap-appendix/phase1.md §7.1). Pure
 // functions, so the screens and their tests share them; browser code, so no contracts values.
 
-import { withoutCommas } from '@shakti/ui/commas';
 import type en from '../../messages/en.json';
 
 /** An action type's name under `agents.actionTypes`. */
@@ -125,9 +124,9 @@ export function inboxKeyAction(event: {
  * empty means no limit. Undefined for anything else.
  */
 export function paiseFromRupees(typed: string): number | null | undefined {
-  const value = withoutCommas(typed);
+  const value = typed.trim().replaceAll(',', '');
   if (value === '') return null;
-  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value ?? '');
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value);
   if (match === null) return undefined;
   const rupees = Number(match[1]);
   const paise = Number((match[2] ?? '').padEnd(2, '0'));

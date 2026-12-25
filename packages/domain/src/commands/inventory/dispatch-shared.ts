@@ -177,15 +177,16 @@ interface DispatchRow {
 }
 
 /**
- * These dispatches as the caller reads them (row security decides), each with its challan and
- * latest e-way bill.
+ * The dispatch as the caller reads it in the request's company (row security decides), with its
+ * challan and latest e-way bill; `dispatch_missing` when it is not there for the caller.
  */
-export async function dispatchFactsOf(
-  ctx: Pick<CommandContext, 'tx'>,
-  ids: readonly string[],
-): Promise<DispatchFacts[]> {
-  if (ids.length === 0) return [];
-  const rows = (await ctx.tx.execute(sql`
+export async function readDispatch(
+  ctx: Pick<CommandContext, 'tx' | 'entityIds'>,
+  entityId: number,
+  dispatchId: string,
+): Promise<DispatchFacts> {
+  requireEntity(ctx, entityId);
+  const [row] = (await ctx.tx.execute(sql`
     select d.id, d.entity_id as "entityId", d.dispatch_no as "dispatchNo", d.kind, d.state,
            d.sales_order_id as "salesOrderId", d.from_warehouse_id as "fromHubId",
            d.to_warehouse_id as "toHubId", d.vehicle_no as "vehicleNo",
@@ -203,8 +204,13 @@ export async function dispatchFactsOf(
          where e.dispatch_id = d.id
          order by e.recorded_at desc, e.id desc
          limit 1) b on true
-     where d.id = any(${`{${ids.join(',')}}`}::uuid[])`)) as unknown as DispatchRow[];
-  return rows.map((row) => ({
+     where d.id = ${dispatchId}`)) as unknown as DispatchRow[];
+  if (row?.entityId !== entityId) {
+    throw new DomainError('not_found', `dispatch ${dispatchId} is not visible`, {
+      reason: 'dispatch_missing',
+    });
+  }
+  return {
     id: row.id,
     entityId: row.entityId,
     dispatchNo: row.dispatchNo,
@@ -223,26 +229,7 @@ export async function dispatchFactsOf(
     ewayValidFrom: row.ewayValidFrom === null ? null : new Date(row.ewayValidFrom),
     ewayValidUntil: row.ewayValidUntil === null ? null : new Date(row.ewayValidUntil),
     ewayVehicleNo: row.ewayVehicleNo,
-  }));
-}
-
-/**
- * The dispatch as the caller reads it in the request's company (row security decides), with its
- * challan and latest e-way bill; `dispatch_missing` when it is not there for the caller.
- */
-export async function readDispatch(
-  ctx: Pick<CommandContext, 'tx' | 'entityIds'>,
-  entityId: number,
-  dispatchId: string,
-): Promise<DispatchFacts> {
-  requireEntity(ctx, entityId);
-  const [dispatch] = await dispatchFactsOf(ctx, [dispatchId]);
-  if (dispatch?.entityId !== entityId) {
-    throw new DomainError('not_found', `dispatch ${dispatchId} is not visible`, {
-      reason: 'dispatch_missing',
-    });
-  }
-  return dispatch;
+  };
 }
 
 /**

@@ -3,10 +3,9 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readStockValuation } from '../../../../actions/inventory';
-import { StockTabs } from '../../../../components/inventory/stock-tabs';
 import { ValuationDownload } from '../../../../components/inventory/valuation-download';
 import { ValuationScreen } from '../../../../components/inventory/valuation-screen';
-import { ReadFailed } from '../../../../components/screens/read-failed';
+import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -57,14 +56,15 @@ export default async function ValuationPage({
     <Page
       title={t('title')}
       description={t('intro')}
-      {...(canExport && valuation.ok && valuation.data.rows.length > 0
-        ? { secondary: <ValuationDownload entityId={entityId} asOf={date} /> }
-        : {})}
-      tabs={<StockTabs current="value" grants={principal.permissions} company={asked} />}
+      actions={
+        canExport && valuation.ok && valuation.data.rows.length > 0 ? (
+          <ValuationDownload entityId={entityId} asOf={date} />
+        ) : undefined
+      }
     >
       {valuation.ok ? (
         <ValuationScreen
-          key={entityId}
+          key={`${String(entityId)}/${date}`}
           valuation={valuation.data}
           futureAsked={typeof query.date === 'string' && query.date > today}
           companies={Object.fromEntries(
@@ -72,10 +72,7 @@ export default async function ValuationPage({
           )}
         />
       ) : (
-        <ReadFailed
-          title={t('failed')}
-          failure={firstFailure(valuation) ?? { error: 'internal', attempt: 0 }}
-        />
+        <FailureMessage failure={firstFailure(valuation)} />
       )}
     </Page>
   );

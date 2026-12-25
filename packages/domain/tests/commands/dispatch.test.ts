@@ -506,37 +506,6 @@ describe('inventory.dispatch.pick', () => {
     expect(moved[0]?.n).toBe(2);
   });
 
-  it('takes no part of a piece, but for the odd part that is all a line has left', async () => {
-    const item = await freshItem();
-    await gain(s.binA, item, '4.5');
-    // An order made before pieces were checked holds a half.
-    const { orderId } = await confirmedOrder([{ itemId: item, qty: '4.5', total: '450.00' }]);
-    const made = await create(manager, orderId);
-    const [line] = await linesOf(made.dispatchId);
-    if (!line) throw new Error('no line');
-    await expect(pick(manager, made.dispatchId, line.id, { qty: '1.500' })).rejects.toMatchObject({
-      code: 'validation_failed',
-      details: { reason: 'stock_qty_whole', field: 'qty' },
-    });
-    // More than is left is refused as that, whole or not.
-    await expect(pick(manager, made.dispatchId, line.id, { qty: '9.500' })).rejects.toMatchObject({
-      details: { reason: 'dispatch_pick_exceeds' },
-    });
-    await pick(manager, made.dispatchId, line.id, { qty: '4.000' });
-    const last = await pick(manager, made.dispatchId, line.id, { qty: '0.500' });
-    expect(last).toMatchObject({ qtyPicked: '4.500', qty: '4.500' });
-    expect(await ledgerMismatches(item)).toEqual([]);
-  });
-
-  it('takes a part of what is measured, exactly as it is given', async () => {
-    await gain(s.binA, s.cable, '12.5');
-    const { orderId } = await confirmedOrder([{ itemId: s.cable, qty: '12.5', total: '1250.00' }]);
-    const made = await create(manager, orderId);
-    const [line] = await linesOf(made.dispatchId);
-    const picked = await pick(manager, made.dispatchId, line?.id ?? '', { qty: '7.500' });
-    expect(picked).toMatchObject({ qtyPicked: '7.500', qty: '12.500' });
-  });
-
   it('takes only a serial reserved for the order line at the hub', async () => {
     const pump = await freshItem(true);
     // Two serials in bin A, one in bin B; the order reserves one (bin A holds the most free).

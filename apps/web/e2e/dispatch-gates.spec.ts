@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { GATES_JOURNEY } from './dispatch-gates-fixtures';
 import {
-  chooseMore,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -31,7 +30,7 @@ const g = GATES_JOURNEY;
 let loanSheet = '';
 
 function checks(page: Page) {
-  return page.getByRole('region', { name: 'Before it leaves' });
+  return page.getByRole('region', { name: 'Checks before it leaves' });
 }
 
 /** Makes the order's dispatch from its Dispatch tab, picks its one line and marks it ready. */
@@ -40,30 +39,31 @@ async function dispatchOrder(page: Page, orderId: string, serial: string | null)
   const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
   await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
   await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
-  // Its one line is the first in hand.
-  await expect(page.getByRole('heading', { name: 'Pick 1 of 1', level: 1 })).toBeVisible();
-  const card = page.getByRole('region', { name: serial === null ? g.pump.name : g.panel.name });
-  if (serial !== null) {
-    const typed = await hydrated(card.getByLabel('Or type the serial number'));
-    await typed.fill(serial);
-    await typed.press('Enter');
-    await expect(card.getByText('All are scanned.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+  if (serial === null) {
+    await page.getByRole('button', { name: new RegExp(g.pump.name) }).click();
+    await page.getByRole('button', { name: 'Pick', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: new RegExp(g.panel.name) }).click();
+    const scan = await hydrated(page.getByLabel('Scan a serial number'));
+    await scan.fill(serial);
+    await scan.press('Enter');
+    await page.getByRole('button', { name: 'Pick 1 serial' }).click();
   }
-  await (await hydrated(page.getByRole('button', { name: 'Save', exact: true }))).click();
-  await expect(page.getByRole('heading', { name: 'Everything is picked', level: 1 })).toBeVisible();
-  await (await hydrated(page.getByRole('button', { name: 'Mark it ready' }))).click();
+  await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+  await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
+  await (await hydrated(page.getByRole('button', { name: 'Mark ready' }))).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Mark ready' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+$/);
+  await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
 }
 
-/** The page names what the dispatch waits for and who records it, and does not offer Send off. */
-async function expectHeld(page: Page, waitsFor: string, who: string): Promise<void> {
-  await expect(page.getByText('Cannot leave yet', { exact: true })).toBeVisible();
-  await expect(page.getByText(waitsFor, { exact: true })).toBeVisible();
-  // In the band, and for some again under what it needs before it leaves.
-  await expect(page.getByText(who).first()).toBeVisible();
+/** The sheet names what the dispatch waits for and who records it, and does not offer Send off. */
+async function expectHeld(page: Page, words: string): Promise<void> {
+  const waits = page.getByRole('region', { name: 'What it waits for' });
+  await expect(waits.getByRole('listitem')).toHaveText([words]);
   await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
 }
 
@@ -75,15 +75,12 @@ async function sendOff(page: Page): Promise<void> {
   await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
 }
 
-/** The page's changing values: its number, times, and its challan's and order's numbers. */
+/** The sheet's changing values: its number, times and challan number. */
 function sheetMasks(page: Page) {
-  const fact = (label: RegExp) =>
-    page.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
   return [
-    page.getByText(/^Dispatch \d+ for order /),
-    page.locator('main time'),
-    fact(/^Challan$/),
-    fact(/^Order$/),
+    page.getByRole('heading', { level: 1 }),
+    page.locator('time'),
+    page.locator('dt', { hasText: /^Challan number$/ }).locator('xpath=following-sibling::dd[1]'),
   ];
 }
 
@@ -101,29 +98,12 @@ test.describe("a dispatch waiting for the customer's loan", () => {
       );
       await expectHeld(
         page,
-        "This dispatch waits for the customer's loan",
-        'Whoever looks after the customer records its progress on the order.',
+        "The customer's loan. Whoever looks after the customer records its progress on the order.",
       );
       await expectNoAxeViolations(page);
       await page.mouse.move(0, 0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'dispatch-gates-loan', { mask: sheetMasks(page) });
-    });
-  });
-
-  test.describe('as the Store Manager of company 1', () => {
-    test.use(signedInAs('storeManager'));
-
-    test('is told that it cannot leave yet and who sees to it, and not what it waits for', async ({
-      page,
-    }) => {
-      expect(loanSheet).not.toBe('');
-      await page.goto(loanSheet);
-      await expectHeld(page, 'This dispatch cannot leave yet', 'Accounts sees to it.');
-      await expect(checks(page).getByText('Everything is in place')).toHaveCount(0);
-      // The customer's own name is "Journey loan farm".
-      await expect(page.getByRole('main')).not.toContainText(/loan(?! farm)|payment/i);
-      await expectNoAxeViolations(page);
     });
   });
 
@@ -168,14 +148,14 @@ test.describe('a dispatch waiting for a payment', () => {
     await expectNoAxeViolations(page);
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
-    await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
-    await page.goto(page.url().replace(/\/pick$/, ''));
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
     await expect(checks(page).getByText(waits)).toBeVisible();
     await expect(checks(page).getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);
 
     // Taken back, so no other journey's list holds it; it then waits for nothing.
-    await chooseMore(page, /^More about dispatch \d+$/, 'Cancel the dispatch');
+    await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Why', { exact: true }).fill('Waits for the balance');
     await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
@@ -199,8 +179,7 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
       ).toBeVisible();
       await expectHeld(
         page,
-        'The made-in-India (DCR) panels are not in order',
-        'The Inventory Manager records a missing certificate number.',
+        'Its made-in-India (DCR) panels to be in order. The checks below name each panel, and the Inventory Manager records a missing certificate number.',
       );
       await expectNoAxeViolations(page);
       await page.mouse.move(0, 0);
@@ -229,10 +208,13 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
     test.use(signedInAs('projectManager'));
 
     test('records Material delivered', async ({ page }) => {
-      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`);
-      await (await hydrated(page.getByRole('button', { name: 'Material delivered' }))).click();
+      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}`);
+      const delivered = page.getByRole('main').getByRole('button', { name: 'Material delivered' });
+      await (await hydrated(delivered)).click();
+      const question = page.getByRole('alertdialog', { name: 'Has the material arrived?' });
+      await question.getByRole('button', { name: 'Material delivered' }).click();
       await expect(page.getByText('The project moved on to its next stage.')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Installation done' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Installation', level: 2 })).toBeVisible();
     });
   });
 });
@@ -264,11 +246,8 @@ test.describe('made-in-India panels received with their certificate number', () 
     await expect(page).toHaveURL(new RegExp(`/procurement/orders/${order}$`));
 
     await page.goto(`/inventory/stock/${String(g.entityId)}/${g.panel.id}`);
-    // The last few movements stand on the item's page; the serial numbers are with all of them.
-    await page.getByRole('link', { name: 'Show all movements' }).click();
     await page.getByRole('link', { name: serial, exact: true }).first().click();
-    await expect(page.getByRole('heading', { name: g.panel.name, level: 1 })).toBeVisible();
-    await expect(page.getByText(new RegExp(`\\b${serial}\\b`)).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Serial number ${serial}` })).toBeVisible();
     const fact = (label: string) =>
       page
         .locator('dt', { hasText: new RegExp(`^${label}$`) })
@@ -279,9 +258,10 @@ test.describe('made-in-India panels received with their certificate number', () 
     await expectNoAxeViolations(page);
     await snap(page, 'serial-dcr', {
       mask: [
-        page.getByText(new RegExp(`^Serial number ${serial}`)),
-        page.locator('main time'),
+        page.getByRole('heading', { level: 1 }),
+        page.locator('time'),
         fact('DCR certificate number'),
+        page.locator('table'),
       ],
     });
   });

@@ -1,4 +1,9 @@
-import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import {
+  AsReadChange,
+  ChangedMeanwhile,
+  DomainError,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -8,11 +13,10 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), the serial number a refusal of one is about, which the person scanned or
- * typed (`details.serialNo`), and, for an unexpected failure, the reference the person reads to
- * support (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as
- * the save found them, and a press on a page that is no longer true says what changed since
- * (`assertAsRead()`).
+ * (`details.inTheWay`), who changed a setting and what since the form was opened
+ * (`details.changed`), and, for an unexpected failure, the reference the person reads to support
+ * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
+ * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -22,7 +26,7 @@ export type ActionResult<T> =
       reference?: string;
       field?: string;
       count?: number;
-      serialNo?: string;
+      changed?: ChangedMeanwhile;
       conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
     };
@@ -102,13 +106,13 @@ export function actionFailure(
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
   const inTheWay = domain.details?.inTheWay;
-  const serialNo = domain.details?.serialNo;
+  const changed = ChangedMeanwhile.safeParse(domain.details?.changed);
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
-    ...(typeof serialNo === 'string' && /(?:^|_)serial_/.test(error) ? { serialNo } : {}),
+    ...(changed.success ? { changed: changed.data } : {}),
   };
 }
 

@@ -12,14 +12,13 @@ import {
   Input,
   Textarea,
   toast,
-  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { setSerialDcrCertificate } from '../../actions/dispatch-gates';
 import { DCR_CERTIFICATE_NO_MAX } from '../../screens/contract-values';
-import { SaveFailure } from '../screens/save-failure';
+import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -64,9 +63,9 @@ export function RecordCertificateButton({
           entityId={entityId}
           serials={serials}
           current={current}
-          returnFocusTo={() => [button.current]}
           onClose={() => {
             setOpen(false);
+            button.current?.focus();
           }}
         />
       ) : null}
@@ -74,17 +73,15 @@ export function RecordCertificateButton({
   );
 }
 
-export function CertificateDialog({
+function CertificateDialog({
   entityId,
   serials,
   current,
-  returnFocusTo,
   onClose,
 }: {
   entityId: number;
   serials: readonly CertificateSerial[];
   current: string | null;
-  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('dispatch.gates.certificate');
@@ -119,7 +116,7 @@ export function CertificateDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+      <DialogContent closeLabel={common('close')}>
         <form id="dcr-certificate" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>
@@ -162,7 +159,7 @@ export function CertificateDialog({
           <Field id="dcr-certificate-reason" label={t('reason')} helper={t('reasonHelper')}>
             <Textarea name="reason" required maxLength={300} rows={2} />
           </Field>
-          {record.failure === undefined ? null : <SaveFailure failure={record.failure} />}
+          {record.failure === undefined ? null : <FailureMessage failure={record.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

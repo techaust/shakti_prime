@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { warrantyClaimHref } from '../../screens/warranty-claim-href';
+import { warrantyClaimHref } from '../../screens/warranty';
 
 // The dialog loads on first use, so Account 360 and the serial's page ship only the button.
 const RaiseClaimDialog = dynamic(() =>

@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { moneyFromTyped } from '../../screens/typed-money';
+import { moneyFromTyped } from '../../screens/format';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';

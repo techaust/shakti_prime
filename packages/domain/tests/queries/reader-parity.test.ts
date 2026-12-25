@@ -126,8 +126,6 @@ import { listVoiceCommands } from '../../src/queries/voice/commands';
 import {
   findVendorsNamed,
   getVendor,
-  listItemVendorRates,
-  listItemVendors,
   listVendors,
   readQuoteComparison,
 } from '../../src/queries/procurement/vendor-queries';
@@ -139,11 +137,7 @@ import {
   readDocument,
 } from '../../src/queries/documents/documents';
 // J7 document collection on WhatsApp.
-import {
-  listDocumentQueue,
-  readDocumentSettings,
-  readProjectDocumentAsks,
-} from '../../src/queries/documents/queue';
+import { listDocumentQueue, readDocumentSettings } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -248,25 +242,7 @@ import {
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 // H1 stock ledger
-import { getHub, listHubNames, listHubs } from '../../src/queries/inventory/hubs';
-// The stock, dispatch and count screens (vs-stock)
-import {
-  listCountWork,
-  readCountDifferences,
-  readCountTabs,
-} from '../../src/queries/inventory/count-work';
-import {
-  findDispatches,
-  listDispatchWork,
-  readDispatchTabs,
-  readPickBins,
-} from '../../src/queries/inventory/dispatch-work';
-import { readItemOrders } from '../../src/queries/inventory/item-orders';
-import {
-  listRunningLow,
-  listStockItems,
-  readStockTabs,
-} from '../../src/queries/inventory/stock-lists';
+import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
 import {
@@ -301,7 +277,6 @@ import {
   getSerial,
   getStockCard,
   listStockBalances,
-  readItemValue,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
 // H3 stock counts
@@ -408,12 +383,7 @@ import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
 import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
-import {
-  cmcRegisterCounts,
-  getProjectHandover,
-  listCmcRegister,
-  listProjectMilestoneSends,
-} from '../../src/queries/projects/handover';
+import { getProjectHandover, listProjectMilestoneSends } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
@@ -471,12 +441,19 @@ import { readScreenPop } from '../../src/queries/calls/screen-pop';
 import {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+import {
+  listContracts,
+  listFinishedProjects,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
+} from '../../src/queries/projects/project-board';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { listProjectStaff } from '../../src/queries/projects/project-staff';
 // J6 QC and cost lines
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
@@ -588,8 +565,6 @@ const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 
 /** R3: a claim and a customer no company has, the same on both pools. */
 const NO_CLAIM = newId();
-/** An id no record has, the same for both pools' answers. */
-const NO_RECORD = newId();
 const NO_CUSTOMER = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
@@ -628,10 +603,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: the documents waiting for a person and a project's asks.
+  // J7: the documents waiting for a person.
   listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
-  readProjectDocumentAsks: (ctx) =>
-    readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
@@ -946,31 +919,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
-  // The stock, dispatch and count screens' reads (vs-stock).
-  listHubNames: (ctx) => listHubNames(ctx),
-  getHub: (ctx) => getHub(ctx, { hubId: NO_RECORD }),
-  readItemValue: (ctx) => readItemValue(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
-  listItemVendors: (ctx) => listItemVendors(ctx, { itemId: NO_RECORD }),
-  listItemVendorRates: (ctx) =>
-    listItemVendorRates(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
-  listStockItems: (ctx) => listStockItems(ctx, { limit: 20 }),
-  listRunningLow: (ctx) => listRunningLow(ctx, { limit: 20 }, QUOTES_AT),
-  readStockTabs: (ctx) => readStockTabs(ctx, { tabs: ['running_low', 'items'] }),
-  readItemOrders: (ctx) => readItemOrders(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
-  listDispatchWork: async (ctx) =>
-    Promise.all(
-      (['to_do', 'on_the_road', 'delivered'] as const).map((view) =>
-        listDispatchWork(ctx, { view, limit: 20 }, QUOTES_AT),
-      ),
-    ),
-  readDispatchTabs: (ctx) => readDispatchTabs(ctx, {}),
-  readPickBins: (ctx) => readPickBins(ctx, { entityId: 1, dispatchId: NO_RECORD }),
-  listCountWork: async (ctx) =>
-    Promise.all(
-      (['open', 'finished'] as const).map((view) => listCountWork(ctx, { view, limit: 20 })),
-    ),
-  readCountTabs: (ctx) => readCountTabs(ctx, {}),
-  readCountDifferences: (ctx) => readCountDifferences(ctx, { countIds: [NO_RECORD] }),
   // H3 stock counts
   listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
   getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
@@ -1056,11 +1004,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
   listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
   // J1 projects
-  listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
-  listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // What the projects wait for, across the request's companies, and one project's papers and people.
+  readProjectBoard: (ctx) => readProjectBoard(ctx, { view: 'going', q: 'parity' }),
+  listProjectBoardPeople: (ctx) => listProjectBoardPeople(ctx),
+  readProjectWait: (ctx) => readProjectWait(ctx, { entityId: 1, projectId: newId() }),
+  listFinishedProjects: (ctx) => listFinishedProjects(ctx, {}),
+  listContracts: (ctx) => listContracts(ctx, {}),
+  readProjectPapers: (ctx) => readProjectPapers(ctx, { entityId: 1, projectId: newId() }),
+  listProjectStaff: (ctx) => listProjectStaff(ctx, { entityId: 1, projectId: newId() }),
   // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
@@ -1068,7 +1022,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
   getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
   listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
-  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
@@ -1104,13 +1057,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
-  findDispatches: (ctx) => findDispatches(ctx, { q: 'pump' }, QUOTES_AT),
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
-  // J11: the CMC register's counts by state.
-  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
   resolveDispatchScan: (ctx) =>
     resolveDispatchScan(ctx, {

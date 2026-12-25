@@ -3,8 +3,6 @@ import {
   GetSerialInput,
   GetStockCardInput,
   hasGrant,
-  ItemRefInput,
-  ItemValueDto,
   ListStockBalancesInput,
   ReadStockValuationInput,
   REVERSIBLE_STOCK_REASONS,
@@ -20,7 +18,6 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { checkPermission } from '../../command/run-command';
-import { istCalendarDate } from '../../numbering/financial-year';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -329,42 +326,6 @@ export async function getSerial(
 }
 
 /**
- * A company's quantity and value per hub and item at the close of a date in India, over one item
- * when it is named: one pass over the movements up to the date, each counted in the bin it entered
- * (plus) and the bin it left (minus), summed before the hubs and items join.
- *
- * R2: leftover stock in the surplus bins is at zero value and counts apart, so no surplus quantity
- * is counted and the average is the costed stock's. A bin's kind is read as it is now (accepted at
- * R2's review): a bin changes kind only while it holds nothing (app.bins_guard()), so only a date
- * before such a change would count that bin's leftovers of the time, at zero.
- */
-function valuedMovements(entityId: number, asOf: string, itemId?: string): SQL {
-  return sql`
-      select bn.warehouse_id as hub, m.item_id, sum(v.sign * m.qty) as q,
-             sum(v.sign * m.qty * c.unit_cost) as v
-        from stock_movements m
-        join stock_movement_costs c on c.movement_id = m.id
-        cross join lateral (values (m.to_bin_id, 1), (m.from_bin_id, -1)) as v(bin_id, sign)
-        join bins bn on bn.id = v.bin_id and bn.kind <> 'surplus'
-       where m.entity_id = ${entityId}
-         and m.moved_at < ((${asOf}::date + 1)::timestamp at time zone 'Asia/Kolkata')
-         ${itemId === undefined ? sql`` : sql`and m.item_id = ${itemId}`}
-       group by bn.warehouse_id, m.item_id`;
-}
-
-/** The quantity, average cost and value of a group of `valuedMovements()` rows, over `x`. */
-const VALUED = sql`
-           sum(x.q)::numeric(12, 3)::text as qty,
-           round(greatest(sum(x.v), 0) / sum(x.q), 4)::numeric(14, 4)::text as "avgCost",
-           round(greatest(sum(x.v), 0), 2)::numeric(14, 2)::text as value`;
-
-/** The sum of the rows' values, exact to the paisa. */
-function totalValue(rows: readonly { value: string }[]): string {
-  const paise = rows.reduce((sum, r) => sum + BigInt(r.value.replace('.', '')), 0n);
-  return `${(paise / 100n).toString()}.${(paise % 100n).toString().padStart(2, '0')}`;
-}
-
-/**
  * The stock valuation (`finance.cost.read`): per hub and category of one company, the quantity
  * held at the close of a date in India, its value from the movements' own costs up to then (each
  * inbound movement adds its quantity at its cost, each outbound one takes it away at its cost),
@@ -374,42 +335,35 @@ export async function readStockValuation(ctx: Ctx, rawInput: unknown): Promise<S
   const input = parseQueryInput(ReadStockValuationInput, rawInput, 'inventory.stock.valuation');
   assertEntityInScope(ctx.entityIds, input.entityId);
   checkPermission(ctx.principal, 'finance.cost.read', 'entity');
+  const cut = sql`((${input.asOf}::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
+  // One pass over the company's movements up to the date, each counted in the bin it entered
+  // (plus) and the bin it left (minus), summed per hub and item before the hubs and items join.
+  // R2: leftover stock in the surplus bins is at zero value and counts apart, so no surplus
+  // quantity is counted and the average is the costed stock's. A bin's kind is read as it is now
+  // (accepted at R2's review): a bin changes kind only while it holds nothing (app.bins_guard()),
+  // so only a date before such a change would count that bin's leftovers of the time, at zero.
   const rows = (await ctx.tx.execute(sql`
-    with x as materialized (${valuedMovements(input.entityId, input.asOf)})
-    select x.hub as "hubId", w.code as "hubCode", w.name as "hubName", i.category, ${VALUED}
+    with x as materialized (
+      select bn.warehouse_id as hub, m.item_id, sum(v.sign * m.qty) as q,
+             sum(v.sign * m.qty * c.unit_cost) as v
+        from stock_movements m
+        join stock_movement_costs c on c.movement_id = m.id
+        cross join lateral (values (m.to_bin_id, 1), (m.from_bin_id, -1)) as v(bin_id, sign)
+        join bins bn on bn.id = v.bin_id and bn.kind <> 'surplus'
+       where m.entity_id = ${input.entityId} and m.moved_at < ${cut}
+       group by bn.warehouse_id, m.item_id
+    )
+    select x.hub as "hubId", w.code as "hubCode", w.name as "hubName", i.category,
+           sum(x.q)::numeric(12, 3)::text as qty,
+           round(greatest(sum(x.v), 0) / sum(x.q), 4)::numeric(14, 4)::text as "avgCost",
+           round(greatest(sum(x.v), 0), 2)::numeric(14, 2)::text as value
       from x
       join warehouses w on w.id = x.hub
       join items i on i.id = x.item_id
      group by x.hub, w.code, w.name, i.category
     having sum(x.q) > 0
      order by w.code, i.category`)) as unknown as StockValuationDto['rows'];
-  return StockValuationDto.parse({
-    entityId: input.entityId,
-    asOf: input.asOf,
-    rows,
-    total: totalValue(rows),
-  });
-}
-
-/**
- * What a company's stock of one item is worth at cost, by hub (vs-stock, the item's page), with
- * `finance.cost.read` only: the valuation's own sum for the one item, so the two agree.
- */
-export async function readItemValue(
-  ctx: Ctx,
-  rawInput: unknown,
-  now: Date = new Date(),
-): Promise<ItemValueDto> {
-  const input = parseQueryInput(ItemRefInput, rawInput, 'inventory.item.value');
-  assertEntityInScope(ctx.entityIds, input.entityId);
-  checkPermission(ctx.principal, 'finance.cost.read', 'entity');
-  const asOf = istCalendarDate(now);
-  const rows = (await ctx.tx.execute(sql`
-    with x as materialized (${valuedMovements(input.entityId, asOf, input.itemId)})
-    select x.hub as "hubId", w.name as "hubName", ${VALUED}
-      from x join warehouses w on w.id = x.hub
-     group by x.hub, w.code, w.name
-    having sum(x.q) > 0
-     order by w.code`)) as unknown as ItemValueDto['rows'];
-  return ItemValueDto.parse({ ...input, asOf, rows, total: totalValue(rows) });
+  const totalPaise = rows.reduce((sum, r) => sum + BigInt(r.value.replace('.', '')), 0n);
+  const total = `${(totalPaise / 100n).toString()}.${(totalPaise % 100n).toString().padStart(2, '0')}`;
+  return StockValuationDto.parse({ entityId: input.entityId, asOf: input.asOf, rows, total });
 }

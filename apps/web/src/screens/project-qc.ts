@@ -3,7 +3,6 @@
 // types only from the contracts. No screen computes an amount: the commands do.
 
 import type { ChecklistItem, QcInspectionDto } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/commas';
 
 const QUANTITY_TYPED = /^\d{1,9}(\.\d{1,3})?$/;
 
@@ -12,7 +11,7 @@ const QUANTITY_TYPED = /^\d{1,9}(\.\d{1,3})?$/;
  * quantity above zero with at most three decimals.
  */
 export function quantityFromTyped(typed: string): string | undefined {
-  const cleaned = withoutCommas(typed.replaceAll(/\s/g, '')) ?? '';
+  const cleaned = typed.replaceAll(/[\s,]/g, '');
   if (!QUANTITY_TYPED.test(cleaned) || Number(cleaned) <= 0) return undefined;
   return cleaned;
 }
@@ -26,7 +25,7 @@ export function quantityShown(stored: string): string {
  * A number answer as typed, or undefined when it is no number or outside the item's bounds.
  */
 export function numberAnswer(typed: string, item: ChecklistItem): number | undefined {
-  const cleaned = withoutCommas(typed.replaceAll(/\s/g, '')) ?? '';
+  const cleaned = typed.replaceAll(/[\s,]/g, '');
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return undefined;
   const value = Number(cleaned);
   if (!Number.isFinite(value)) return undefined;
@@ -37,8 +36,7 @@ export function numberAnswer(typed: string, item: ChecklistItem): number | undef
 
 /** A bound as typed in the checklist editor: empty is none, else a number. */
 export function boundFromTyped(typed: string): number | null | undefined {
-  const cleaned = withoutCommas(typed);
-  if (cleaned === undefined) return undefined;
+  const cleaned = typed.trim().replaceAll(',', '');
   if (cleaned === '') return null;
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return undefined;
   return Number(cleaned);

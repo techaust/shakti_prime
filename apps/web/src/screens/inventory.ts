@@ -1,10 +1,8 @@
 // H1's stock screens (docs/03-roadmap-appendix/phase3.md §6.2): links, and reading what a person
 // types. Pure functions, so the screens and their tests share them.
 
-import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 import { groupIndian } from '../print/format';
-import { withQuery } from './grown-list';
 
 /** A ledger quantity (`12.500`) as a person reads it: lakh grouping, no trailing zeros (`12.5`). */
 export function formatQty(qty: string): string {
@@ -14,21 +12,26 @@ export function formatQty(qty: string): string {
   return kept === '' ? grouped : `${grouped}.${kept}`;
 }
 
-/**
- * What is on hand and neither held for orders nor free, as people read it: picked and waiting to
- * leave, or in quarantine. Undefined when there is none, and the other two make up the whole.
- */
-export function setApart(onHand: number, held: number, free: number): string | undefined {
-  // To the ledger's three decimals, without the stray digits of binary fractions.
-  const rest = (onHand - held - free).toFixed(3);
-  return Number(rest) > 0 ? formatQty(rest) : undefined;
-}
-
 /** A typed quantity as the commands take it: above zero, up to three decimals; else undefined. */
 export function quantityFromTyped(typed: string): string | undefined {
-  const text = withoutCommas(typed) ?? '';
+  const text = typed.trim().replaceAll(',', '');
   if (!/^\d{1,9}(\.\d{1,3})?$/.test(text)) return undefined;
   return Number(text) > 0 ? text : undefined;
+}
+
+/**
+ * Serial numbers typed or scanned one per line: trimmed, blank lines dropped. Undefined when a
+ * number repeats (in any case) or one is longer than 100 characters, or more than 100 are given.
+ */
+export function serialsFromTyped(typed: string): string[] | undefined {
+  const lines = typed
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l !== '');
+  if (lines.length === 0 || lines.length > 100 || lines.some((l) => l.length > 100)) {
+    return undefined;
+  }
+  return new Set(lines.map((l) => l.toLowerCase())).size === lines.length ? lines : undefined;
 }
 
 /**
@@ -43,31 +46,9 @@ export function rupeesOfRate(rate: string): string {
   return `${(paise / 100n).toString()}.${(paise % 100n).toString().padStart(2, '0')}`;
 }
 
-/**
- * An item's page in a company; `list` is the address of the Stock list it is opened from, without
- * its path, so that the way back finds the list as it was.
- */
-export function stockCardHref(entityId: number, itemId: string, list?: string): Route {
-  return withQuery(`/inventory/stock/${String(entityId)}/${itemId}`, { list });
-}
-
-/** What of the Stock list's address its way back keeps. */
-const LIST_ADDRESS = ['view', 'company', 'hub', 'category', 'only', 'q', 'show'] as const;
-
-/**
- * The Stock list an item's page goes back to: as it was, when the item was opened from it, else
- * the list of the item's company. Only what the list's own address holds is taken.
- */
-export function stockListHref(entityId: number, list: string | string[] | undefined): string {
-  const was = new URLSearchParams(typeof list === 'string' ? list : '');
-  const kept = LIST_ADDRESS.flatMap((name) => {
-    const value = was.get(name);
-    return value === null ? [] : [[name, value] as const];
-  });
-  return withQuery(
-    '/inventory/stock',
-    kept.length === 0 ? { company: String(entityId) } : Object.fromEntries(kept),
-  );
+/** An item's stock card in a company. */
+export function stockCardHref(entityId: number, itemId: string): Route {
+  return `/inventory/stock/${String(entityId)}/${itemId}` as Route;
 }
 
 /** A serial's page in a company. */

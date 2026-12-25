@@ -13,9 +13,7 @@ export type ScanResolution =
   /** Refused: the system knows no such code. */
   | { verdict: 'unknown' }
   /** Refused: not the shape this screen's codes have (another barcode on the box). */
-  | { verdict: 'wrong_pattern' }
-  /** Not looked up: the answer did not come, as with no signal. The code is scanned again. */
-  | { verdict: 'unchecked' };
+  | { verdict: 'wrong_pattern' };
 
 export type ScanResolve = (code: string) => ScanResolution | Promise<ScanResolution>;
 
@@ -25,7 +23,6 @@ export type ScanOutcome =
   | { kind: 'repeat'; code: string }
   | { kind: 'unknown'; code: string }
   | { kind: 'wrong_pattern'; code: string }
-  | { kind: 'unchecked'; code: string }
   | { kind: 'full'; code: string }
   | { kind: 'empty' };
 
@@ -76,8 +73,6 @@ export async function scanOnce(
       return { codes: [...codes], outcome: { kind: 'unknown', code } };
     case 'wrong_pattern':
       return { codes: [...codes], outcome: { kind: 'wrong_pattern', code } };
-    case 'unchecked':
-      return { codes: [...codes], outcome: { kind: 'unchecked', code } };
   }
 }
 

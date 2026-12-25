@@ -9,7 +9,7 @@ import { useState, useTransition, type SyntheticEvent } from 'react';
 import { publishProjectTemplate } from '../../actions/projects';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
-import { stepKeyFrom } from '../../screens/projects';
+import { stepKeyFrom } from '../../screens/step-key';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';

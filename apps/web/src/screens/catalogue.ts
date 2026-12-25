@@ -2,7 +2,6 @@
 // forms' reading of what was typed. The server checks everything again (`@shakti/contracts`).
 
 import type { SpecField } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/commas';
 
 export interface CurvePoint {
   flowLph: string;
@@ -55,14 +54,13 @@ export function curvePath(
 
 /**
  * A number typed into a specification field, within its range and decimal places, or undefined.
- * Commas that group thousands are allowed; anything else that is not a plain number is not.
+ * Commas as thousands separators are allowed; anything else that is not a plain number is not.
  */
 export function specNumber(
   typed: string,
   field: Extract<SpecField, { kind: 'number' }>,
 ): number | undefined {
-  const plain = withoutCommas(typed);
-  if (plain === undefined) return undefined;
+  const plain = typed.trim().replaceAll(',', '');
   const pattern =
     field.decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{1,${String(field.decimals)}})?$`);
   if (!pattern.test(plain)) return undefined;
@@ -75,8 +73,7 @@ export function specNumber(
  * digits (`numeric(12,2)`), head up to six (`numeric(8,2)`).
  */
 export function curveNumber(typed: string, wholeDigits: 6 | 10): string | undefined {
-  const plain = withoutCommas(typed);
-  if (plain === undefined) return undefined;
+  const plain = typed.trim().replaceAll(',', '');
   const pattern = new RegExp(`^\\d{1,${String(wholeDigits)}}(\\.\\d{1,2})?$`);
   return pattern.test(plain) ? plain : undefined;
 }

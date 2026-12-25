@@ -94,19 +94,6 @@ export async function openVoice(page: Page): Promise<Locator> {
   return hydrated(start);
 }
 
-/** Chooses one line of a More menu, by the menu's name. */
-export async function chooseMore(page: Page, menu: string | RegExp, line: string): Promise<void> {
-  await (
-    await hydrated(
-      page
-        .getByRole('button', { name: menu, exact: typeof menu === 'string' })
-        .filter({ visible: true })
-        .first(),
-    )
-  ).click();
-  await page.getByRole('menuitem', { name: line, exact: true }).click();
-}
-
 /**
  * Narrows the screen to one company through the company switcher, as a person with several
  * companies does, and waits until the screen shows it.

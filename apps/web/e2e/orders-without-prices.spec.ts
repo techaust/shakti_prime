@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
-  chooseMore,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -162,9 +161,9 @@ test.describe('as the Inventory Manager', () => {
   }) => {
     const soNo = j.orderNo[projectName()];
     const card = `/inventory/stock/${String(j.entityId)}/${j.item[projectName()].id}`;
-    for (const grid of ['Held for orders', 'Orders that wait']) {
+    for (const grid of ['Stock held for orders', 'Orders waiting for this item']) {
       await page.goto(card);
-      await rowOf(dataGrid(page, grid), soNo).getByRole('link').click();
+      await dataGrid(page, grid).getByRole('link', { name: soNo }).click();
       await expect(page).toHaveURL(new RegExp(`${orderPath()}$`));
       await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     }
@@ -177,11 +176,11 @@ test.describe('as the Inventory Manager', () => {
     await page.goto(orderPath());
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
-    await expect(page.getByRole('heading', { name: /^Pick 1 of \d+$/ })).toBeVisible();
-    await page.goto(page.url().replace(/\/pick$/, ''));
-    const about = page.getByText(/^Dispatch \d+ for order /);
-    await expect(about).toBeVisible();
-    const [made = ''] = /^Dispatch \d+/.exec(await about.innerText()) ?? [];
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+    const title = page.getByRole('heading', { name: /^Dispatch \d+$/ });
+    await expect(title).toBeVisible();
+    const made = await title.innerText();
     await expectNoAxeViolations(page);
     const sheet = page.url();
 
@@ -191,7 +190,7 @@ test.describe('as the Inventory Manager', () => {
     await expect(page.locator('main')).not.toContainText('₹');
 
     await page.goto(sheet);
-    await chooseMore(page, /^More about dispatch \d+$/, 'Cancel the dispatch');
+    await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Why', { exact: true }).fill('Waits for the balance');
     await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
@@ -241,14 +240,13 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
 
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
-    await expect(page.getByRole('heading', { name: 'Pick 1 of 1' })).toBeVisible();
-    await (await hydrated(page.getByRole('button', { name: 'Save', exact: true }))).click();
-    await expect(page.getByRole('heading', { name: 'Everything is picked' })).toBeVisible();
-    for (const [press, step] of [
-      ['Mark it ready', 'Mark ready'],
-      ['Send off', 'Send off'],
-    ] as const) {
-      await (await hydrated(page.getByRole('button', { name: press }))).click();
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(j.dealer.item[project].name) }).click();
+    await page.getByRole('button', { name: 'Pick', exact: true }).click();
+    await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+    for (const step of ['Mark ready', 'Send off']) {
+      await (await hydrated(page.getByRole('button', { name: step }))).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: step }).click();
       await expect(dialog).toBeHidden();

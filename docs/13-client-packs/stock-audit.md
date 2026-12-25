@@ -10,7 +10,7 @@ People are named here by their role only. The signed copy, with names, stays wit
 
 ## 1. Before the count
 - [ ] The count date for each site is agreed with the store staff, and the receipts and dispatches of that day are planned around it. A movement made during a count is allowed and shown on its review, but fewer movements make a cleaner count.
-- [ ] Every bin of each site has its label (**Inventory › Hubs and bins**, the site, **More** › **Print the bin labels**).
+- [ ] Every bin of each site has its label (**Inventory › Hubs and bins**, **Print labels for** the site).
 - [ ] The Store Manager and every counter can sign in, and each phone or scanner reads a bin label and a serial label into the scan field.
 - [ ] No count of the site is open (**Inventory › Stock counts**).
 - [ ] Allow a working day per site; a site with many serial-tracked items may need two.
@@ -20,13 +20,13 @@ People are named here by their role only. The signed copy, with names, stays wit
 2. The Store Manager and the counters count bin by bin on the counting screen: a quantity for each item, and each serial scanned or typed. Counters do not see what the system expects. Stock found in a bin the screen does not list is added where it was found. When every bin is counted, press **Send for review**.
 3. The Inventory Manager opens the review and reads each difference and the movements made during the count. **Count again** sends a line back to the counters; once it is counted again, the review shows the new count.
 4. For each serial missing, the Inventory Manager writes its reason.
-5. An Executive opens the same review, chooses **Show the value at cost** under More, checks the value of each difference and approves. The review's values show only to an Executive: no other role both opens a count's review and reads costs.
+5. An Executive opens the same review, where each difference shows its value, checks the values and approves. The review's values show only to an Executive: no other role both opens a count's review and reads costs.
 6. The Inventory Manager posts the count. Each difference becomes a count movement; a serial missing is written off with its reason, and a serial found is taken in where it was counted.
 7. The Inventory Manager prints the count sheet (`/inventory/counts/{id}/sheet`) and attaches it to this form.
 8. Accounts reads the posted count's values afterwards: **Inventory overview** › **Stock reports** › **Stock movements**, the company, the count's day and the reason **Stock count**, which lists each count movement with its value.
 
 ## 3. Checking that the ledger equals the count
-- [ ] On **Stock** › **All items**, the site and the company: each item shows what the count sheet says was counted, and its page shows the bins.
+- [ ] On **Inventory › Stock**, the site and the company: each bin holds what the count sheet says was counted.
 - [ ] The night after posting, the system's ledger check finds nothing for the company (the developer confirms that no `stock.ledger_mismatch` alert came for it).
 
 ## 4. Record, one table for each site and company

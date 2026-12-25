@@ -69,14 +69,15 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
       `/inventory/stock/${String(RESERVATION_JOURNEY.entityId)}/${seed.items[projectName()]}`,
     );
     await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible();
-    const holds = dataGrid(page, 'Held for orders');
+    const holds = dataGrid(page, HOLDS);
     const row = rowOf(holds, soNo);
-    await expect(row).toContainText(`${STOCK_JOURNEY.hub.name}, bin ${STOCK_JOURNEY.bins[0]}`);
+    await expect(row).toContainText(`${STOCK_JOURNEY.hub.name} · ${STOCK_JOURNEY.bins[0]}`);
+    await expect(page.getByRole('heading', { name: 'Orders waiting for this item' })).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // Not ending yet, so it is extended from the row's menu.
-    await (await hydrated(row.getByRole('button', { name: /^More about the hold for / }))).click();
-    await page.getByRole('menuitem', { name: 'Extend the hold' }).click();
+    await (
+      await hydrated(row.getByRole('button', { name: `Extend the hold on ${item.name}` }))
+    ).click();
     const dialog = page.getByRole('dialog', { name: 'Extend this hold' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Reason').fill('Site not ready, the customer asked to wait');
@@ -92,9 +93,9 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
     await expect(page.getByText('Hold extended.')).toBeVisible();
     await expect(row).toContainText('Extended once');
     // A hold is extended only once.
-    await (await hydrated(row.getByRole('button', { name: /^More about the hold for / }))).click();
-    await expect(page.getByRole('menuitem', { name: 'Hold it in another hub' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Extend the hold' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: `Extend the hold on ${item.name}` })).toHaveCount(
+      0,
+    );
   });
 });
 

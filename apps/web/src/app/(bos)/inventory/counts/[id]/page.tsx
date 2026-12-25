@@ -1,12 +1,10 @@
-import type { StockCountDto, StockCountSheetRowDto } from '@shakti/contracts';
-import { NoticeBand } from '@shakti/ui/notice-band';
+import type { StockCountSheetRowDto } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getStockCountSheet } from '../../../../../actions/stock-counts';
-import { CountTasks } from '../../../../../components/inventory/counts/count-tasks';
 import { CountingScreen } from '../../../../../components/inventory/counts/counting-screen';
-import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -27,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3), made for
- * a phone held in one hand: one item in one bin at a time, and what the counter entered, never what
+ * a phone held in one hand: each bin's items to count, and what the counter entered, never what
  * the records expect. It reads nothing that needs `inventory.stock.read`: the bins come with the
  * count's sheet. `?company=` names the count's company.
  */
@@ -50,48 +48,26 @@ export default async function CountingPage({
   if (entityId === undefined) notFound();
   const sheet = await getStockCountSheet(entityId, { countId: id });
   if (!sheet.ok && sheet.error === 'stock_count_missing') notFound();
-  if (!sheet.ok) {
-    const t = await getTranslations('inventory.counts');
-    return (
-      <Page
-        width="form"
-        title={t('sheet.title')}
-        back={{ href: '/inventory/counts', label: t('title') }}
-      >
-        <ReadFailed
-          title={t('sheet.failed')}
-          failure={firstFailure(sheet) ?? { error: 'internal', attempt: 0 }}
+  const t = await getTranslations('inventory.counts.sheet');
+  return (
+    <Page
+      title={sheet.ok ? t('heading', { hub: sheet.data.count.hubName }) : t('title')}
+      description={t('intro')}
+      width="form"
+    >
+      {sheet.ok ? (
+        <CountingScreen
+          sheet={{ ...sheet.data, rows: shownRows(sheet.data.rows, askedBin) }}
+          binChoices={countBins(sheet.data.rows)}
+          shownBin={shownBin(sheet.data.rows, askedBin)}
+          allBins={sheet.data.rows.length <= ALL_BINS_UP_TO}
+          bins={sheet.data.bins}
+          canReview={can('inventory.stock.adjust', 'entity')}
         />
-      </Page>
-    );
-  }
-  const { rows, bins, count } = sheet.data;
-  return (
-    <CountTasks entityId={entityId} countId={count.id} state={count.state}>
-      <CountingScreen
-        sheet={{ ...sheet.data, rows: shownRows(rows, askedBin) }}
-        binChoices={countBins(rows)}
-        shownBin={shownBin(rows, askedBin)}
-        allBins={rows.length <= ALL_BINS_UP_TO}
-        bins={bins}
-        canReview={can('inventory.stock.adjust', 'entity')}
-        ended={<CountEnded count={count} />}
-      />
-    </CountTasks>
-  );
-}
-
-/** What became of a count that is no longer counted. */
-async function CountEnded({ count }: { count: Pick<StockCountDto, 'state' | 'cancelReason'> }) {
-  const { state, cancelReason } = count;
-  if (state === 'open' || state === 'counting') return null;
-  const t = await getTranslations('inventory.counts.sheet.ended');
-  return (
-    <NoticeBand
-      tone={state === 'cancelled' ? 'plain' : 'done'}
-      title={t(state === 'cancelled' || state === 'posted' ? state : 'sent')}
-      {...(cancelReason === null ? {} : { detail: cancelReason })}
-    />
+      ) : (
+        <FailureMessage failure={firstFailure(sheet)} />
+      )}
+    </Page>
   );
 }
 
