@@ -538,19 +538,49 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
 
 ### 25-12-2026, seat 16, lane 1208: after the join (cloud worktree)
 
-**Where it stands (16:25 UTC; branch `fix/fu-panels-after`, from `join/two` at `cf86c7920`)**
+Done at 17:37 UTC, on `fix/fu-panels-after`, from `join/two` at `cf86c7920`. `join/two` was not taken in. My first commits (to `93b40050f`) are in it already; **what is new for it is `b947c3781`, `df2b289df` and this report.**
 
-- **Done and pushed:**
-  - Point 4, the mend: each press of the quote and order builder brings its band into sight (`sales-builder.tsx`, `InSight`). Its journey is in `shell-panels.spec.ts` ("show from the foot of the page what a press could not do").
-  - Point 6: `Page`'s `actions` and `page-actions.test.ts` are out, with their line in `docs/08-design-system.md`.
-  - Point 5: marks mended in the help of Orders, Customers and Warranty claims, with five cases in `help/registry.test.ts`. The cases have not been run; the panel and the pages were held against each other in the browser as all eleven roles, and agree.
-  - Points 1, 2 and 3: read, and looked at in the browser on the build before the mend (nothing of theirs changed since). Nothing to mend.
-- **Point 4 is proved:** the new journey failed on the build before the mend in all three projects, and passes on the build with it in all three. The build passes.
-- **Failed last:** in the lane's journeys, 209 passed and twelve failed after their second try. Six of them, from three causes, are mended and wait for their run: *Clear* out of sight at 320 px on What the assistants did (`list-filters.tsx`), and two journeys that still asked for the old words "Add a lead" and "Find a customer". The other six were the quotes a probe of mine had made for the snapshot company's lead; they stand under another lead now.
-- **js-budget fails on ten pages:** all from before this lane, and mended by `fu-web-types`, which `join/two` has.
-- **Not done yet (running):** a build with those mends and the four journeys again, the typecheck, the whole lint, format:check, copy-lint, the unit tests.
-- **Next step:** read those runs and write the table of the six points.
-- **Not on GitHub:** nothing of the worktree. The database on 54331 is seeded and used: a fresh one before anyone takes pictures on it.
+**Failed or not run**
+
+- **One unit test fails here**, `palette.test.ts` ("integration health" finds *Is everything working?*). It came with the join, and `857ad6aef` on `join/two` mends it. I left it, so that one mend is not made twice.
+- **js-budget fails here on ten pages.** All ten are in the lead's list of 21:33 for the build of `cf86c7920`, before my mends. `fu-web-types` mended them, with 4 to 6 kB of room on each, and `join/two` has that. No limit was raised. The budget was not measured with both together.
+- **The document link check names three bad links**, in `fu-label-files.md`, `vs-customers.md` and `vs-sales.md`, none of them mine.
+- **There is no journey `settings-tally`.** I ran `tally`, `tally-releases` and `tally-read-again` in its place.
+- **Two journeys outside this lane still ask for old words**, by reading alone: `search.spec.ts` line 166 ("Add a lead", now "New lead") and `lead-sources.spec.ts` line 345 ("Find a customer", now "Name, village or last digits"). Not run and not changed.
+- **Not mended:** at 820 px with twice the text the page of the notification settings and of the targets is 120 to 142 px wider than the screen, and the button of the targets stands 34 px out of its bar at the left. I did not look for the cause.
+- Not run, as the lane says: the security suite and the pictures. The database on 54331 is used: a probe of mine made five quotes there by mistake. A fresh one before anyone takes pictures.
+
+| # | Place | Seen | What came of it |
+|---|---|---|---|
+| 1 | The pages' words | Right. `/home` as the General Manager holds none of the words of the notification settings, that page holds them, and it shows no bare key. The scope tests pass | Nothing to mend |
+| 2 | `ListFilters` | The hint is shown whole at 390 and 320 px, also with twice the text. **At 320 px *Clear* was out of sight beside a long choice** on What the assistants did (`agent-traces` failed on it) | Mended: with `wraps` it goes under the choice |
+| 3 | The page header | Right at 1280 px, and at 390, 320 and 1280 px with twice the text, on the notification settings and the targets: the buttons stay in their bar and the page is no wider than the screen | Nothing to mend there; for 820 px see above |
+| 4 | `failure` | **The builder's band was not seen.** From the foot of the page, after a refusal of the server, a lost answer or a press before the total, it stood 450 to 6,000 px above the screen at 390 and 320 px, with and without large text; in a low window on a computer too. A line without a number was right: the keyboard goes to it, clear of the bars. The other forms say it at Save now; I read those and did not press them | Mended in `SalesBuilder`, for quote and order: every press brings the band into sight, from its title. A press before the total takes the place of an older refusal, and its band goes when the lines change |
+| 5 | Help | Home's eleven parts and the marks of Returns are right. Held against the pages as all eleven roles in the browser, and against the commands' permissions. **Wrong:** papers were promised to three roles without that view (Tele-caller, Team lead, Inventory Manager), payments and papers of an order to the Inventory Manager, dispatches to whoever reads no stock; how to start a claim to whoever cannot; *Call* hung on `calls.dial` where the page asks `calls.log`; the Inventory Manager's claim is a button, not under More | Mended in Orders, Customers and Warranty claims |
+| 6 | `Page`'s `actions` | One use was left, a test that handed it nothing | Out, with `page-actions.test.ts` and its line in `docs/08-design-system.md` |
+
+**For lane 1172:** a form that keeps `failure={null}` has to bring its own band into sight at each press, as `InSight` in `sales-builder.tsx` does. Otherwise it hands `failure` over, which stands at the button.
+
+**Tests**
+
+- New in `shell-panels.spec.ts`: "show from the foot of the page what a press could not do", for the quote and the order, in the three projects: a server's refusal, a press before the total and a line without a number; on the phone at 390 and 320 px, each also with twice the text. All six failed on the build before the mend and pass with it.
+- Five cases more in `help/registry.test.ts`: what a role is not told.
+- Changed: `shell-panels` and `no-signal` ask for the words *New lead* and *Customers* have now. `page.test.tsx` no longer hands over `actions`. `page-actions.test.ts` is gone: TypeScript refuses the property.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Typecheck | 12 of 12 |
+| Whole lint, format:check, copy-lint | pass |
+| Unit tests | web 6,674 passed, 1 failed (above), 1 skipped; domain 4,945, contracts 408, ui 313, db 259, tokens 218 and the rest pass |
+| Build | passes; js-budget fails (above) |
+| Journeys, first run, all of the lane's | 209 passed, 12 failed: *Clear* (1), the old words (5), my probe's quotes (6). `targets` and the three of Tally passed |
+| `shell-panels`, `no-signal`, `agent-traces`, `quotes`, again after the mends | 145 passed, 31 skipped, none failed |
+
+**What I decided:** the band comes into sight, and nothing is said a second time at the button, since the band holds the way on and may be long. For the second run of `quotes` I put my five stray quotes under another lead of the test database.
+
+**For you to decide:** the help of Orders says nothing of making a dispatch or recording a payment, which are the main steps there for whoever sends goods and for Accounts. No mark is wrong, so I added no line.
 
 ## Review
 
