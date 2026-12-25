@@ -236,6 +236,7 @@ sequenceDiagram
   | `quote-expire` | 18:35 UTC (00:05 IST) | `/workers/quotes/expire` |
   | `reservation-scan` | 18:50 UTC (00:20 IST) | `/workers/reservations/scan` |
   | `incentive-close` | 19:00 UTC (00:30 IST) | `/workers/hr/incentives/close` |
+  | `payments-due` | 03:00 UTC (08:30 IST) | `/workers/finance/payments-due` |
   | `payment-reminders` | 04:00 UTC (09:30 IST) | `/workers/finance/reminders` |
   | `agent-demotion` | 22:15 UTC (03:45 IST) | `/workers/agents/demotion` |
   | `orchestrator-scan` | 02:00 UTC (07:30 IST) | `/workers/agents/orchestrator` |

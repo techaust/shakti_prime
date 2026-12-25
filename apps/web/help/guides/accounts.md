@@ -14,6 +14,7 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 - Issue a proforma from the order. Only an Executive may waive a payment, or let the goods go before it is paid.
 - Plan the payments by hand when the system tells you it could not.
 
+- On [Tally work](/finance/reconciliation), write the credit notes that wait and settle the money to be given back.
 - See who is late on [Payments due](/finance/ageing), and call those the reminders did not reach.
 - Check and pay expense claims on [Expense claims](/finance/expenses).
 

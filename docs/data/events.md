@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-152 types, 71 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+155 types, 75 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -119,11 +119,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.reservation.moved`](#inventoryreservationmoved) | A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations. | `inventory.reservation.move` | `POST /api/v1/workers/outbox/inventory.reservation.moved` (QStash URL group `evt-inventory.reservation.moved`) |
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
+| [`inventory.dispatch.readied`](#inventorydispatchreadied) | The goods of an order stand picked and packed: the payment the customer makes before they leave falls due, so that it stands in Payments due and is reminded. | `inventory.dispatch.ready` | `POST /api/v1/workers/outbox/inventory.dispatch.readied` (QStash URL group `evt-inventory.dispatch.readied`) |
 | [`inventory.dispatch.departed`](#inventorydispatchdeparted) | A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications. | `inventory.dispatch.depart` | `POST /api/v1/workers/outbox/inventory.dispatch.departed` (QStash URL group `evt-inventory.dispatch.departed`) |
-| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | none |
+| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched, and its money follows: one invoiced while the goods were on the road is invoiced, and closed when it is paid. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | `POST /api/v1/workers/outbox/inventory.dispatch.delivered` (QStash URL group `evt-inventory.dispatch.delivered`) |
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
-| [`inventory.return.received`](#inventoryreturnreceived) | A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order. | `inventory.return.receive` | none |
+| [`inventory.return.received`](#inventoryreturnreceived) | A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell, and what is sent again is back on order while what is credited is ended. | `inventory.return.receive` | `POST /api/v1/workers/outbox/inventory.return.received` (QStash URL group `evt-inventory.return.received`) |
+| [`inventory.return.answered`](#inventoryreturnanswered) | What becomes of a received return's line was put right: its goods are credited after all, or sent again after all; the order's money follows, and the item's free stock goes to its backorders. | `inventory.return.answer` | `POST /api/v1/workers/outbox/inventory.return.answered` (QStash URL group `evt-inventory.return.answered`) |
 | [`inventory.return.closed`](#inventoryreturnclosed) | Every line of a customer return is decided: to storage, to leftover stock or written off. | `inventory.return.dispose`, `inventory.return.receive` | none |
 | [`inventory.return.sent`](#inventoryreturnsent) | Goods went back to the supplier from a receipt; the purchase order's received quantity fell. | `inventory.return.send` | none |
 | [`inventory.return.cancelled`](#inventoryreturncancelled) | A draft return was cancelled; nothing had moved. | `inventory.return.cancel` | none |
@@ -299,10 +301,11 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`finance.proforma.issued`](#financeproformaissued) | A proforma of a confirmed order was issued with the order's lines and tax copied, and numbered from the company's proforma series. | `finance.proforma.issue` | none |
 | [`finance.proforma.cancelled`](#financeproformacancelled) | A proforma was cancelled with a reason; its number stays used. | `finance.proforma.cancel`, `finance.order.settle_cancelled` | none |
 | [`finance.milestones.planned`](#financemilestonesplanned) | An order's payment milestones were planned from its company's terms for its segment (`templateVersion` null: the named default); `dueCount` of them fell due at once. | `finance.milestone.plan`, `finance.milestone.plan_confirmed` | none |
-| [`finance.milestones.plan_failed`](#financemilestonesplan_failed) | The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned. | `finance.milestone.plan_confirmed` | `POST /api/v1/workers/outbox/finance.milestones.plan_failed` (QStash URL group `evt-finance.milestones.plan_failed`) |
+| [`finance.milestones.plan_failed`](#financemilestonesplan_failed) | The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, a loan's gate could not be read, or its dealer has no credit days); Accounts are told, and its dispatch waits until they are planned. | `finance.milestone.plan_confirmed` | `POST /api/v1/workers/outbox/finance.milestones.plan_failed` (QStash URL group `evt-finance.milestones.plan_failed`) |
 | [`finance.milestone.waived`](#financemilestonewaived) | The Executive waived a payment milestone of an order, with a reason. | `finance.milestone.waive` | none |
+| [`finance.milestone.let_go`](#financemilestonelet_go) | The Executive let the goods of an order go before a payment their dispatch waited for, with a reason; it stays owed. | `finance.milestone.let_go` | none |
 | [`finance.terms.published`](#financetermspublished) | An Executive published a new version of a company's payment terms for a segment. | `finance.terms.publish` | none |
-| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link` | `POST /api/v1/workers/outbox/finance.order.paid` (QStash URL group `evt-finance.order.paid`) |
+| [`finance.order.paid`](#financeorderpaid) | A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released. | `finance.recon.match`, `finance.recon.link`, `finance.recon.link_rest` | `POST /api/v1/workers/outbox/finance.order.paid` (QStash URL group `evt-finance.order.paid`) |
 | [`finance.order.unpaid`](#financeorderunpaid) | A reconciled voucher's link was undone and left owing again an order that owed nothing; the platform withdraws the incentives its payment had released. | `finance.recon.match`, `finance.recon.unlink` | `POST /api/v1/workers/outbox/finance.order.unpaid` (QStash URL group `evt-finance.order.unpaid`) |
 
 ### help
@@ -573,6 +576,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `expiresAt` | date and time (ISO 8601, UTC) |
 | `reservationIds` | list of ids, at least 1 |
 
+### inventory.dispatch.readied
+
+| Field | Type |
+|---|---|
+| `dispatchId` | id |
+| `salesOrderId` | id |
+
 ### inventory.dispatch.departed
 
 | Field | Type |
@@ -613,6 +623,15 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `returnId` | id |
 | `dispatchId` | id |
 | `salesOrderId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.return.answered
+
+| Field | Type |
+|---|---|
+| `returnId` | id |
+| `salesOrderId` | id |
+| `itemId` | id |
 | `qty` | text matching `^\d{1,9}\.\d{3}$` |
 
 ### inventory.return.closed
@@ -1140,9 +1159,15 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `reason` | one of `milestone_amounts_exceed_total`, `forbidden` |
+| `reason` | one of `milestone_amounts_exceed_total`, `forbidden`, `dealer_days_missing` |
 
 ### finance.milestone.waived
+
+| Field | Type |
+|---|---|
+| `orderId` | id |
+
+### finance.milestone.let_go
 
 | Field | Type |
 |---|---|

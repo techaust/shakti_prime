@@ -12,7 +12,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Task | **yes** | 3 | 4 | 0 | [task.md](task.md) |
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
-| Sales order | **yes** | 7 | 13 | 5 | [sales-order.md](sales-order.md) |
+| Sales order | **yes** | 7 | 15 | 7 | [sales-order.md](sales-order.md) |
 | Dispatch | **yes** | 5 | 8 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
@@ -34,7 +34,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Purchase order | **yes** | 7 | 11 | 1 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 6 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
-| Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
+| Payment milestone | **yes** | 6 | 11 | 8 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
 | Privacy request | **yes** | 4 | 4 | 0 | [privacy-request.md](privacy-request.md) |
 | Site survey | **yes** | 2 | 5 | 0 | [survey.md](survey.md) |
