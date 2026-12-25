@@ -142,7 +142,7 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 
 **A refused claim.** It stays in My claims as "Not accepted" with its reason, opens from there or from To check with everything in it, and can be changed and sent again; its sending for approval goes back with it, so no second refusal follows. It leaves only by *Give up this claim* (or *this change*, where the office has the claim), after a question that says what goes and what stays. L3: the office's version, chosen of a claim sent for approval, goes only as the person saw it. L5: what was typed while the choice waited is handed over with the choice.
 
-**What I found in it and mended**, each with a test that fails with the old line put back:
+**What I found in it and mended**, each with a test that fails when its line is taken out again (that of 4, when the handing over does not open the refusal first: the old call took the page's reading and no longer exists):
 1. **A spend could be lost.** Where the office had taken a claim's first sending, its record had not come back, and the change after it was refused, opening the claim again showed the first sending's spends, and the refused ones were gone.
 2. **Giving up a change did not hold back its sending.** The question said that the claim at the office stays as it is, and the claim then went for approval. What waits behind the refused change now goes with it.
 3. **The question counted less than went.** It now counts what was typed since too, and all of that goes, with its receipts.
@@ -153,7 +153,7 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 
 **Tests mended:** `unnamed-files.test.ts` has a customer of its own and takes its files with it; `main`'s new column `delivery_challans.cancelled_pdf_file_id` is listed (the test that looks for new columns found it); the sweep's run out of time is measured by the budget it has without point 7. The failure of `claim-again.test.ts:472` on `9f84a6ae3` was gone at `871c95ed0`, as were the type and lint errors.
 
-**Tests added since the early check** (field app: 764 in 61 suites)
+**Tests added since the early check** (field app: 765 in 61 suites)
 - `capture/claim-again.test.ts` (each reason, twice, beside another claim, a full and a slow phone, a pull lost, given up), `screens/conflicts-screen.test.tsx`, `day-hands.test.tsx`, `day-journeys.test.tsx`.
 - `capture/claim-random.test.ts`: one claim in random orders, any change of it refused, given up, answers and pulls lost, the app closed. 200 orders each time; 6,000 played by hand, none bad.
 - `capture/closed-app.test.ts`: the app closed at every write of a check-in and of a signature, and 12 random days of both with the app closed again and again and answers lost; 120 played by hand, none bad. It stands here and not in `session-random.test.ts`, as the brief had it: that one plays the session alone, has no records, and its list of old seeds would move. `session-random` passes for seeds 2001 to 40000.
@@ -163,10 +163,10 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 | Check | Result |
 |---|---|
 | Typecheck, lint, format, copy-lint of the whole repository | pass |
-| Unit tests | field 764; contracts 392; db 249; domain 4,552; ui 275; web 3,738 and 1 skipped; tokens 218; copy-lint 20; voice 51; voice-agent 72; tally-connector 151 and 1 skipped (both skips are `main`'s) |
+| Unit tests | field 765; contracts 392; db 249; domain 4,552; ui 275; web 3,738 and 1 skipped; tokens 218; copy-lint 20; voice 51; voice-agent 72; tally-connector 151 and 1 skipped (both skips are `main`'s) |
 | Build; js-budget | pass; 139 pages within their budget |
 | `db:generate`; `db:docs`; `machines:docs` | nothing to generate; nothing changed |
-| Links of the documents | 1 bad, `main`'s own (`fu-label-files.md` names `docs/status-23-12`) |
+| Links of the documents | 1 bad, `main`'s own (in `fu-label-files.md`) |
 | `main`'s functions and checks | none redefined: the seven functions, the check and the three indexes are new names |
 | Security suite | see below |
 

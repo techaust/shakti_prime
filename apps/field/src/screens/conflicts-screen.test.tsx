@@ -1,5 +1,6 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { changeDraft, keptDrafts } from '../capture/drafts';
 import { t } from '../i18n';
 import { memoryDatabase } from '../test/memory-database';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
@@ -379,5 +380,39 @@ describe('a refused claim', () => {
     });
     await engine.syncOnce();
     expect(office.records.get(id)?.record.state).toBe(state);
+  });
+
+  it('counts what was typed of it since, which goes with it', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const id = engine.newRecordId();
+    await engine.syncOnce();
+    await claims(engine, id, 'create');
+    await engine.syncOnce();
+    const typed = {
+      id: engine.newRecordId(),
+      category: 'food',
+      spentOn: '27-11-2026',
+      amount: '30',
+      description: 'Tea',
+      receiptFileId: null,
+      projectId: null,
+    };
+    const claim = { id, entityId: ENTITY, known: true, lines: [typed] };
+    changeDraft(engine, { kind: `claim:${id}`, projectId: null }, () => ({
+      claim,
+      saved: null,
+      localPhotos: [],
+    }));
+    await show(engine);
+    await screen.findByRole('button', { name: t('conflicts.takeOff') });
+    await press(t('conflicts.takeOff'));
+    expect(
+      screen.getByText(t('expenses.askGiveUpClaimWhy', { count: 3, amount: '750.50' })),
+    ).toBeOnTheScreen();
+    await press(t('expenses.giveUpClaimYes'));
+    await waitFor(async () => {
+      expect([...(await left(engine)), ...(await keptDrafts(engine))]).toEqual([]);
+    });
   });
 });
