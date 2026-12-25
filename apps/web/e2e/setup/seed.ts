@@ -85,6 +85,7 @@ import { ensureDispatchJourneys } from './dispatch';
 import { ensureReturnsJourneys } from './returns';
 // J8 DCR/ALMM and loan gates on dispatch
 import { ensureDispatchGateJourneys } from './dispatch-gates';
+import { ensureGoodsAndMoneyJourneys } from './goods-and-money';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 // G6 Phase 6 exit pack: the agents' traces and the two Phase 6 shadow reports.
@@ -119,6 +120,9 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// Goods that came back, money to give back, a kit in parts
+progress('the goods and money journeys');
+await ensureGoodsAndMoneyJourneys(ids.executive ?? '');
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
