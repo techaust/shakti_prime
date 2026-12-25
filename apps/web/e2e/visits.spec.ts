@@ -63,8 +63,9 @@ test.describe('as the Project Manager, booking a visit', () => {
     const times = page.getByRole('group', { name: 'Free times' }).getByRole('radio');
     await expect(times.first()).toBeChecked();
     await expect(
-      page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
+      page.getByText(/^Booking tells .+ in the app\. Keeping the time tells nobody\.$/),
     ).toBeVisible();
+    await expect(page.getByText('The customer is told on WhatsApp.')).toBeVisible();
     await expectNoAxeViolations(page);
     // The times offered start today, so their words are covered, and so is whose day stands beside.
     await expect(times).toHaveCount(4);
@@ -73,7 +74,7 @@ test.describe('as the Project Manager, booking a visit', () => {
       mask: [
         page.getByRole('group', { name: 'Free times' }).locator('label > span:last-child'),
         page.getByRole('heading', { name: / on \d{2}-\d{2}-\d{4}$/ }),
-        page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
+        page.getByText(/^Booking tells .+ in the app\./),
       ],
     });
     await page.getByRole('button', { name: 'Book the visit' }).click();
