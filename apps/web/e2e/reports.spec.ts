@@ -193,7 +193,7 @@ test.describe('as the Executive, the reports', () => {
     // Other journeys confirm orders of this company meanwhile, so the two are read again until none
     // came between them.
     await expect(async () => {
-      await page.goto('/home');
+      await page.goto('/home?view=figures');
       const home = tableOrCards(page, 'Quotes and orders by company');
       const line = await rowOf(home, 'Shakti Supreme').first().innerText();
       const value = /₹[\d,.]+/.exec(line)?.[0] ?? 'no value';
@@ -462,7 +462,7 @@ test.describe('as the General Manager', () => {
   });
 
   test('sees what waits on the team on the home page', async ({ page }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     const service = page.getByRole('region', { name: 'Waiting on the team' });
     await expect(service).toBeVisible();
     await expect(service.getByText('Callbacks due now')).toBeVisible();

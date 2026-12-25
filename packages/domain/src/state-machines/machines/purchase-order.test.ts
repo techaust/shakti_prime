@@ -25,6 +25,7 @@ function record(extra: Partial<PurchaseOrderRecord> = {}): PurchaseOrderRecord {
     lineCount: 1,
     linesComplete: true,
     grandTotalPaise: PO_APPROVAL_LIMIT_PAISE - 1n,
+    vendorActive: true,
     draftedBy: newId(),
     ...extra,
   };

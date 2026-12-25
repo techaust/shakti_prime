@@ -123,33 +123,21 @@ test.describe('the search box, as an Executive', () => {
     ).toBeVisible();
   });
 
-  test('a vendor found opens with their sheet', async ({ page }) => {
+  test('a vendor found opens with its page', async ({ page }) => {
     await page.goto('/home');
     const palette = await openPalette(page);
     await palette.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
     const hit = palette.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
     await expect(hit).toBeVisible({ timeout: 15_000 });
     await hit.click();
-    await expect(page).toHaveURL(/\/procurement\/vendors\?vendor=/);
-    const sheet = page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar });
-    await expect(sheet).toBeVisible();
-    // Closed, and found again: the sheet opens again, and the list keeps what was typed in it.
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page).toHaveURL(/\/procurement\/vendors$/);
-    const list = page.getByRole('main').getByRole('searchbox');
-    await list.fill(SNAPSHOT_VENDORS.search);
-    for (const again of [1, 2]) {
-      const box = await openPalette(page);
-      await box.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
-      const found = box.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
-      await expect(found).toBeVisible({ timeout: 15_000 });
-      await found.click();
-      await expect(sheet, `time ${String(again)}`).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(sheet).toHaveCount(0);
-      await expect(list).toHaveValue(SNAPSHOT_VENDORS.search);
-    }
+    await expect(page).toHaveURL(/\/procurement\/vendors\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole('heading', { name: SNAPSHOT_VENDORS.solar, level: 1 }),
+    ).toBeVisible();
+    const vendor = new URL(page.url()).pathname;
+    // The address a vendor had before it had a page of its own still leads to it.
+    await page.goto(`/procurement/vendors?vendor=${vendor.split('/').at(-1) ?? ''}`);
+    await expect(page).toHaveURL(new RegExp(`${vendor}$`));
   });
 
   test('offers no page for letters that only sit inside its name', async ({ page }) => {
@@ -612,7 +600,7 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     await page.keyboard.press('Tab');
     await expect(menu.getByRole('link', { name: 'Vendors' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -936,8 +924,8 @@ test.describe("the person's menu", () => {
       await page.goto('/home');
       await (await accountButton(page)).click();
       await page.getByRole('menuitem', { name: 'My work' }).click();
-      await expect(page).toHaveURL(/\/hr\/leave$/);
-      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
+      await expect(page).toHaveURL(/\/my-work$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of your own work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
       // No line of this role's menu holds them, so the person's button is marked.
       if (!isPhone()) {
@@ -946,8 +934,8 @@ test.describe("the person's menu", () => {
           'true',
         );
       }
-      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
-      await expect(page).toHaveURL(/\/expenses/);
+      await (await hydrated(tabs.getByRole('link', { name: 'Claims' }))).click();
+      await expect(page).toHaveURL(/\/my-work\/claims$/);
       await expectNoAxeViolations(page);
     });
   });
@@ -1246,7 +1234,7 @@ test.describe("a page's header", () => {
         .getByRole('navigation', { name: 'Settings', exact: true });
       const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
       const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Kinds of leave');
       // From 1536 px on the list stands beside the page; below that a wide table needs the room.
       if (!isPhone()) {
         for (const width of [1280, 1535]) {
@@ -1391,7 +1379,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(22);
+      await expect(settings(page)).toHaveCount(24);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

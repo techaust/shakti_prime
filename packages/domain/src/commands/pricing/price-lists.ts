@@ -3,15 +3,25 @@ import {
   ArchivePriceListInput,
   CreatePriceListInput,
   DomainError,
+  DraftAsRead,
   newId,
+  PriceListAsRead,
   PriceListDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, isNotNull, isNull, lte, ne, or, gt, sql, type SQL } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import type { z } from 'zod';
 import { istCalendarDate } from '../../numbering/financial-year';
-import { toPriceListDto, type PriceListFacts } from '../../queries/pricing/list-state';
+import {
+  priceListState,
+  toPriceListDto,
+  type PriceListFacts,
+} from '../../queries/pricing/list-state';
+import { checkPriceReader } from '../../queries/pricing/price-readers';
+import { notPricedOn, pricesSetByOthers } from '../../queries/pricing/price-sheet';
 import { eventEntity } from '../catalogue/shared';
 
 const pl = schema.priceLists;
@@ -209,7 +219,8 @@ export const createPriceList = defineCommand({
  * `pricing.list.approve` (SAL-01): a draft becomes its tier's list from its start date, which
  * must not have passed. The approved list pricing that date ends where the draft starts; the
  * draft itself ends where a later approved list of the series starts. Quotes read approved lists
- * only. Records who approved it and when.
+ * only. Records who approved it and when. The page sends what the approver read of the draft
+ * (`seen`): a price another person set since, or an item left without one since, is told first.
  */
 export const approvePriceList = defineCommand({
   name: 'pricing.list.approve',
@@ -257,6 +268,7 @@ export const approvePriceList = defineCommand({
       });
     }
     await assertGroupScope(ctx, draft.entityId);
+    if (input.seen !== undefined) await assertDraftAsRead(ctx, draft.id, input.seen);
 
     // Every approved list of the series, read after the series lock and locked for the change.
     const approved = await ctx.tx
@@ -331,6 +343,29 @@ export const approvePriceList = defineCommand({
 });
 
 /**
+ * Holds an approval to the draft its page showed. No price of it changes meanwhile: the list is
+ * locked, and `pricing.price.set` waits for that lock. Who may not read prices had no such page,
+ * and is refused without a word of it.
+ */
+async function assertDraftAsRead(
+  ctx: CommandContext,
+  priceListId: string,
+  seen: z.input<typeof DraftAsRead>,
+): Promise<void> {
+  checkPriceReader(ctx.principal, 'pricing.list.approve');
+  const setByOthers = await pricesSetByOthers(ctx, priceListId, ctx.principal.id);
+  const [newest] = setByOthers;
+  // Whoever set the last price is named only for a price the page did not show.
+  const by = newest !== undefined && newest.id !== seen.setByOthers[0]?.id ? newest : undefined;
+  await assertAsRead(ctx, {
+    seen,
+    now: { notPriced: await notPricedOn(ctx, priceListId), setByOthers },
+    dto: DraftAsRead,
+    by: { id: by?.by, at: by?.at },
+  });
+}
+
+/**
  * Takes the series lock of a list, from its tier and company, after checking the request may
  * change that series (a list for every company needs a request for every company); nothing when
  * the list is not visible, which the locked read after it reports.
@@ -350,7 +385,8 @@ async function lockSeriesOf(ctx: CommandContext, priceListId: string): Promise<v
  * `pricing.list.archive` (SAL-01): withdraws a draft or a scheduled list, never one that prices or
  * priced anything (live or ended: `price_list_archive_in_use`). A scheduled list had ended the
  * list before it on its start date; that list takes back the end it had, so no day is left
- * unpriced.
+ * unpriced. The page sends the state it showed (`seen`): a draft a colleague approved meanwhile is
+ * not withdrawn as one.
  */
 export const archivePriceList = defineCommand({
   name: 'pricing.list.archive',
@@ -371,6 +407,7 @@ export const archivePriceList = defineCommand({
         effectiveTo: pl.effectiveTo,
         approvedAt: pl.approvedAt,
         archivedAt: pl.archivedAt,
+        approvedBy: pl.approvedBy,
       })
       .from(pl)
       .where(eq(pl.id, input.priceListId))
@@ -390,6 +427,15 @@ export const archivePriceList = defineCommand({
       });
     }
     await assertGroupScope(ctx, list.entityId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: priceListState(list, today) },
+        dto: PriceListAsRead,
+        // Only an approval changes the state of a list that may still be withdrawn.
+        by: { id: list.approvedBy, at: list.approvedAt },
+      });
+    }
 
     // Withdrawn first, so the list before it may take its days back under the one-live-list rule.
     await ctx.tx

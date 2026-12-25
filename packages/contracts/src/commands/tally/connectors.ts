@@ -80,7 +80,16 @@ export const UnmapTallyCompanyInput = z
   .strict();
 export type UnmapTallyCompanyInput = z.input<typeof UnmapTallyCompanyInput>;
 
-export const RotateTallyConnectorRequest = z.object({ connectorId: IdSchema }).strict();
+/** The connector's two keys as the page showed them, by their last four characters. */
+export const TallyKeysAsRead = z.object({
+  keyHint: ConnectorKeyHintSchema,
+  nextKeyHint: ConnectorKeyHintSchema.nullable(),
+});
+export type TallyKeysAsRead = z.infer<typeof TallyKeysAsRead>;
+
+export const RotateTallyConnectorRequest = z
+  .object({ connectorId: IdSchema, seen: TallyKeysAsRead.strict().optional() })
+  .strict();
 export type RotateTallyConnectorRequest = z.input<typeof RotateTallyConnectorRequest>;
 
 /** `tally.connector.rotate`: a new key, valid beside the current one until that is retired. */
@@ -88,6 +97,7 @@ export const RotateTallyConnectorInput = z
   .object({
     connectorId: IdSchema,
     key: ConnectorKeySchema,
+    seen: TallyKeysAsRead.strict().optional(),
   })
   .strict();
 export type RotateTallyConnectorInput = z.input<typeof RotateTallyConnectorInput>;

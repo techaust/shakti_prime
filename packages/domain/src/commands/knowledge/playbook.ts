@@ -4,13 +4,16 @@ import {
   EditPlaybookDirectiveInput,
   newId,
   PlaybookConflictCheckDto,
+  PlaybookDirectiveAsRead,
   PlaybookDirectiveDto,
   PlaybookDirectiveRefInput,
+  PlaybookWordsAsRead,
   ResolvePlaybookConflictInput,
   RetirePlaybookDirectiveInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
@@ -48,6 +51,15 @@ function described(row: PlaybookDirectiveRow) {
     directiveState: row.state,
   };
 }
+
+/**
+ * Whoever saved the directive last, without the time: the conflict check writes its row soon after
+ * each new wording, and leaves the person as it was.
+ */
+const lastPerson = (row: PlaybookDirectiveRow) => ({ id: row.updatedBy ?? row.createdBy });
+
+/** What the page showed stays out of the trail: `textChanged` and the titles say what changed. */
+const withoutSeen = <I extends { seen?: unknown }>(input: I) => ({ ...input, seen: undefined });
 
 /**
  * `knowledge.playbook.draft`: a new draft for the request's company or, with `wholeGroup` in a
@@ -127,7 +139,8 @@ export const draftPlaybookDirective = defineCommand({
 
 /**
  * `knowledge.playbook.edit`: a draft's new wording, type and audience. Its conflict check is
- * cleared and runs again on the new wording.
+ * cleared and runs again on the new wording. A form opened before a colleague's wording (`seen`) is
+ * refused rather than putting the old one back.
  */
 export const editPlaybookDirective = defineCommand({
   name: 'knowledge.playbook.edit',
@@ -137,9 +150,18 @@ export const editPlaybookDirective = defineCommand({
   input: EditPlaybookDirectiveInput,
   output: PlaybookDirectiveDto,
   auditFields: ['directiveType', 'audience', 'title', 'directiveState', 'textChanged'],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: row,
+        dto: PlaybookWordsAsRead,
+        by: lastPerson(row),
+      });
+    }
     firePlaybookDirective(
       ctx,
       {
@@ -199,7 +221,8 @@ export const editPlaybookDirective = defineCommand({
  * `knowledge.playbook.approve`: a draft becomes part of the Playbook the agents read. Refused
  * while its conflict check has not run on the current wording, or has not run since a directive
  * of the same type for an overlapping company was approved (`playbook_check_pending`), and while
- * any conflict or overlap it found is unresolved (`playbook_conflict_open`).
+ * any conflict or overlap it found is unresolved (`playbook_conflict_open`). It is approved in the
+ * words that were read (`seen`): staff and the assistants follow them at once.
  */
 export const approvePlaybookDirective = defineCommand({
   name: 'knowledge.playbook.approve',
@@ -209,12 +232,21 @@ export const approvePlaybookDirective = defineCommand({
   input: PlaybookDirectiveRefInput,
   output: PlaybookDirectiveDto,
   auditFields: ['directiveState'],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     // Approvals of one type take turns, and wait for the conflict check's reads of it, before the
     // directive's own lock (the order the check's record takes them in).
     await lockPlaybookType(ctx, input.directiveId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: row,
+        dto: PlaybookWordsAsRead,
+        by: lastPerson(row),
+      });
+    }
     const state = directiveState(row);
     // A move the machine lacks is refused before the facts are read.
     const checked = state === 'draft' ? await checkIsFresh(ctx, row) : false;
@@ -257,7 +289,8 @@ export const approvePlaybookDirective = defineCommand({
  * `knowledge.playbook.retire`: a draft that will not be approved (`knowledge.playbook.draft`), or
  * an approved directive that no longer holds (`knowledge.playbook.approve`, which the machine
  * checks for that move), with the reason. Open conflicts naming a retired approved directive are
- * resolved as `other_retired` and leave the drafts' `conflicts_with`.
+ * resolved as `other_retired` and leave the drafts' `conflicts_with`. One worded anew or approved
+ * since the page was read (`seen`) is read first.
  */
 export const retirePlaybookDirective = defineCommand({
   name: 'knowledge.playbook.retire',
@@ -267,9 +300,18 @@ export const retirePlaybookDirective = defineCommand({
   input: RetirePlaybookDirectiveInput,
   output: PlaybookDirectiveDto,
   auditFields: ['directiveState', 'retiredReason', 'conflictsSettled'],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: row,
+        dto: PlaybookDirectiveAsRead,
+        by: lastPerson(row),
+      });
+    }
     const to = firePlaybookDirective(
       ctx,
       {

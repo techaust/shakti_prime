@@ -1,4 +1,6 @@
+export * from './changed-meanwhile';
 export * from './errors';
+export * from './changed-meanwhile';
 export * from './as-read';
 export * from './ids';
 export * from './permissions';
@@ -55,6 +57,7 @@ export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
+export * from './hr/leaving';
 export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -65,6 +68,10 @@ export * from './hr/incentives';
 export * from './hr/attendance-review';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export * from './hr/salary-sheets';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5).
+export * from './hr/settings-screens';
+// My work and people (docs/runs/phase7/vs-people.md).
+export * from './hr/people-reads';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -73,6 +80,8 @@ export * from './dto/board';
 export * from './dto/converting';
 export * from './dto/item';
 export * from './dto/price';
+export * from './dto/price-views';
+export * from './dto/dealer-standings';
 export * from './dto/catalogue';
 export * from './dto/user';
 export * from './dto/team';
@@ -83,12 +92,15 @@ export * from './dto/search';
 export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
+export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
+export * from './dto/order-record';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
+export * from './dto/home-day';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
@@ -203,5 +215,8 @@ export * from './help';
 export * from './privacy/index';
 // DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).
 export * from './privacy/coverage';
+// Whose a record is on a customer several people share (docs/runs/phase7/fu-erase-own.md).
+export * from './privacy/items';
+export * from './privacy/shared';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

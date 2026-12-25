@@ -25,6 +25,7 @@ import {
   sessionSectionEntities,
   signedIn,
   signedInIn,
+  testNow,
 } from './support';
 
 /**
@@ -70,15 +71,16 @@ export async function targetsGrid(rawInput: unknown): Promise<ActionResult<Targe
  */
 export async function myProgress(): Promise<ActionResult<MyProgressDto[]>> {
   return toResult('myProgress', async () => {
-    const entityIds = await sessionSectionEntities('caller');
+    const entityIds = await sessionSectionEntities('caller', 'converter');
     const { requestId } = await requestMeta();
+    const now = await testNow();
     const parts = await Promise.all(
       entityIds.map(async (entityId) => {
         const principal = await signedInIn(entityId);
         return executeQuery(
           principal,
           { entityIds: [entityId], requestId },
-          (context) => myProgressQuery(context, {}),
+          (context) => myProgressQuery(context, {}, now),
           { name: 'myProgress' },
         );
       }),
@@ -97,10 +99,11 @@ export async function teamProgress(rawInput: unknown): Promise<ActionResult<Team
     const principal =
       input.entityId === undefined ? await signedIn() : await signedInIn(input.entityId);
     const { requestId } = await requestMeta();
+    const now = await testNow();
     return executeQuery(
       principal,
       input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => teamProgressQuery(context, input),
+      (context) => teamProgressQuery(context, input, now),
       { name: 'teamProgress' },
     );
   });

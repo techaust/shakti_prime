@@ -382,12 +382,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: PapersIcon,
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
-  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
+  // J11: the PM Surya Ghar installations' maintenance contracts, a view of Projects now: the search
+  // finds it by its own words, and its address leads there.
   {
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: PapersIcon,
+    icon: ProjectsIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {
@@ -470,24 +471,60 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // people they manage; every holder of hr.leave.approve holds it at team scope or wider.
     requires: [{ key: 'hr.leave.approve', scope: 'team' }],
   },
+  // A person's own days, leave, claims and earnings (docs/runs/phase7/vs-people.md point 12), all
+  // under My work; every staff role holds the three grants.
+  {
+    id: 'my-work',
+    href: '/my-work',
+    label: 'myWork',
+    icon: PeopleIcon,
+    requires: [],
+    anyOf: [
+      { key: 'hr.attendance.record', scope: 'own' },
+      { key: 'hr.leave.request', scope: 'own' },
+      { key: 'finance.expense.submit', scope: 'own' },
+    ],
+  },
+  {
+    id: 'hr-attendance',
+    href: '/my-work/attendance',
+    label: 'hrAttendance',
+    icon: AttendanceIcon,
+    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
+  },
+  {
+    id: 'my-leave',
+    href: '/my-work/leave',
+    label: 'myLeave',
+    icon: LeaveIcon,
+    requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5).
+  {
+    id: 'my-expenses',
+    href: '/my-work/claims',
+    label: 'myExpenses',
+    icon: ExpensesIcon,
+    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
+  },
+  // HR3: a person's own statement, whatever their grants; My work shows its tab once they have one.
+  {
+    id: 'my-incentives',
+    href: '/my-work/incentives',
+    label: 'myIncentives',
+    icon: IncentivesIcon,
+    requires: [],
+    anyOf: [{ key: 'hr.incentive.read', scope: 'own' }],
+  },
   {
     id: 'hr-leave',
     href: '/hr/leave',
     label: 'hrLeave',
     icon: LeaveIcon,
-    // Every staff role asks for its own leave; approvers decide theirs on the same screen.
-    requires: [{ key: 'hr.leave.request', scope: 'own' }],
+    requires: [{ key: 'hr.leave.approve', scope: 'team' }],
   },
-  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): My attendance for every staff
-  // role (its own days), Team attendance for the holders of hr.attendance.read (a team or a
-  // company).
-  {
-    id: 'hr-attendance',
-    href: '/hr/attendance',
-    label: 'hrAttendance',
-    icon: AttendanceIcon,
-    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
-  },
+  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): the holders of
+  // hr.attendance.read (a team or a company).
   {
     id: 'hr-attendance-team',
     href: '/hr/attendance/team',
@@ -495,9 +532,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: AttendanceIcon,
     requires: [{ key: 'hr.attendance.read', scope: 'team' }],
   },
-  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
-  // HR and the Executive everyone's (the ledger's policies decide the rows); the rules with
-  // hr.incentive.manage.
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): everyone's, for HR and the Executive
+  // (the ledger's policies decide the rows); the rules with hr.incentive.manage.
   {
     id: 'hr-incentives',
     href: '/hr/incentives',
@@ -505,7 +541,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: IncentivesIcon,
     requires: [],
     anyOf: [
-      { key: 'hr.incentive.read', scope: 'own' },
+      { key: 'hr.incentive.read', scope: 'all' },
       { key: 'hr.incentive.manage', scope: 'all' },
     ],
   },
@@ -524,15 +560,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'hrSalarySheets',
     icon: SalarySheetsIcon,
     requires: [{ key: 'hr.export', scope: 'all' }],
-  },
-  // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
-  // claims its own expenses.
-  {
-    id: 'my-expenses',
-    href: '/expenses',
-    label: 'myExpenses',
-    icon: ExpensesIcon,
-    requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',
@@ -599,7 +626,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/pipelines',
     label: 'settingsPipelines',
     icon: SettingsIcon,
-    // crm.pipeline.update, crm.stage.*, crm.disposition.set and crm.score_rule.set
+    // crm.pipeline.save
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-call-results',
+    href: '/settings/call-results',
+    label: 'settingsCallResults',
+    icon: SettingsIcon,
+    // crm.disposition.set and crm.score_rule.set
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-referrals',
+    href: '/settings/referrals',
+    label: 'settingsReferrals',
+    icon: SettingsIcon,
+    // crm.referral_partner.create, crm.referral_partner.set and crm.commission_rule.set
     requires: [{ key: 'crm.config.write', scope: 'all' }],
   },
   {

@@ -1,4 +1,10 @@
-import { newId, type ImportJobDto, type Principal } from '@shakti/contracts';
+import {
+  newId,
+  type ImportJobDto,
+  type ImportJobStage,
+  type ListImportJobsInput,
+  type Principal,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -16,6 +22,7 @@ import type { Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { createImportJob } from '../../src/commands/imports/create-job';
+import { discardImportJob } from '../../src/commands/imports/discard';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { previewImportJob } from '../../src/commands/imports/preview-job';
 import { parseImportFile } from '../../src/imports/parse';
@@ -24,6 +31,7 @@ import {
   listImportJobs,
   listImportRows,
   listImportTemplates,
+  readImportTabs,
 } from '../../src/queries/imports/import-queries';
 
 afterAll(closeDb);
@@ -144,6 +152,90 @@ describe('listImportJobs', () => {
     // A General Manager of the first company never sees the second company's job.
     const { jobs: gmJobs } = await collect(gm, [inOne.id]);
     expect(gmJobs.some((j) => j.id === inTwo.id)).toBe(false);
+  });
+});
+
+describe('the two lists of the import screen', () => {
+  const stage = (principal: Principal, input: Partial<ListImportJobsInput>) =>
+    asPrincipal(principal, (ctx) => listImportJobs(ctx, { limit: 100, ...input }));
+
+  it('counts and lists what is still to finish apart from what ended', async () => {
+    const before = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    const open = await uploadedJob(gm, 1, [`Luni,${phone()},Jalor`]);
+    const thrown = await uploadedJob(gm, 1, [`Banas,${phone()},Tonk`]);
+    await run(gm, discardImportJob, { entityId: 1, jobId: thrown.id });
+
+    const after = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    expect(after).toEqual({ toFinish: before.toFinish + 1, ended: before.ended + 1 });
+    const ids = async (which: ImportJobStage) =>
+      (await stage(gm, { stage: which })).items.map((job) => job.id);
+    expect(await ids('to_finish')).toContain(open.id);
+    expect(await ids('to_finish')).not.toContain(thrown.id);
+    expect(await ids('ended')).toContain(thrown.id);
+    expect(await ids('ended')).not.toContain(open.id);
+  });
+
+  it('counts one that stopped part way among those to finish', async () => {
+    const before = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    const job = await uploadedJob(gm, 1, [`Luni,${phone()},Jalor`]);
+    await asMigrator((m) => m`update import_jobs set state = 'failed' where id = ${job.id}`);
+    expect(await asPrincipal(gm, (ctx) => readImportTabs(ctx))).toEqual({
+      toFinish: before.toFinish + 1,
+      ended: before.ended,
+    });
+    const ids = async (which: ImportJobStage) =>
+      (await stage(gm, { stage: which })).items.map((one) => one.id);
+    expect(await ids('to_finish')).toContain(job.id);
+    expect(await ids('ended')).not.toContain(job.id);
+  });
+
+  it('neither counts an opening stock file nor gives it a place on a page for who reads no costs', async () => {
+    const lead = await uploadedJob(gm, 1, [`Sabarmati,${phone()},Sirohi`]);
+    const before = await asPrincipal(gm, (ctx) => readImportTabs(ctx));
+    const seenBefore = await asPrincipal(executive, (ctx) => readImportTabs(ctx));
+    // Three of them, newer than the last import a General Manager may see.
+    const hidden: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const job = await run(executive, createImportJob, {
+        entityId: 1,
+        kind: 'opening_stock',
+        fileId: await createReadyImportFile(1, executive.id, { name: `costs-${newId()}.csv` }),
+        format: 'csv',
+        columns: ['Item', 'Quantity', 'Cost'],
+        rows: [['A', '1', '10']],
+      });
+      hidden.push(job.id);
+    }
+    expect(await asPrincipal(gm, (ctx) => readImportTabs(ctx))).toEqual(before);
+    const page = await stage(gm, { entityId: 1, limit: 3 });
+    expect(page.items).toHaveLength(3);
+    expect(page.items[0]?.id).toBe(lead.id);
+    expect((await stage(gm, { kind: 'opening_stock' })).items).toEqual([]);
+    // Whoever reads costs has them on both.
+    expect((await asPrincipal(executive, (ctx) => readImportTabs(ctx))).toFinish).toBe(
+      seenBefore.toFinish + 3,
+    );
+    const all = await stage(executive, { entityId: 1, limit: 3 });
+    expect(all.items.map((job) => job.id)).toEqual(hidden.toReversed());
+  });
+
+  it('finds an import by its kind and by part of the name of its file, taken as it is typed', async () => {
+    const job = await uploadedJob(gm, 1, [`Chambal,${phone()},Kota`]);
+    const name = job.file.name.slice(0, -4).toUpperCase();
+    expect((await stage(gm, { kind: 'leads', search: name })).items.map((x) => x.id)).toEqual([
+      job.id,
+    ]);
+    expect((await stage(gm, { kind: 'accounts', search: name })).items).toEqual([]);
+    expect((await stage(gm, { search: `${name.slice(0, -1)}_` })).items).toEqual([]);
+  });
+
+  it('counts nothing of another company, and refuses whoever may not import', async () => {
+    const before = await asPrincipal(gm2, (ctx) => readImportTabs(ctx));
+    await uploadedJob(gm, 1, [`Ghaggar,${phone()},Hanumangarh`]);
+    expect(await asPrincipal(gm2, (ctx) => readImportTabs(ctx))).toEqual(before);
+    await expect(
+      asPrincipal(principalFor('tele_caller_cc', [1]), (ctx) => readImportTabs(ctx)),
+    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 

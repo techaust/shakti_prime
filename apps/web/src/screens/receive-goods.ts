@@ -3,7 +3,8 @@
 // order, and the first thing to put right. The command checks all of it again.
 
 import type { PurchaseOrderLineDto } from '@shakti/contracts';
-import { compareQty, outstanding, plainQty, unitsToScan } from './purchase-orders';
+import { withoutCommas } from '@shakti/ui/commas';
+import { compareQty, outstanding, plainQty, unitsToScan } from './order-quantities';
 
 /** One line as the person fills it; the count starts empty, so only what was counted is saved. */
 export interface LineEntry {
@@ -32,14 +33,64 @@ export interface ShortLine {
   short: string;
 }
 
-/** The first thing to put right, as its sentence's key under `procurement.receive`. */
-export type ReceiptProblem =
-  | { key: 'nothing' }
-  | { key: 'countMissing' | 'qtyWrong' | 'serialsShort'; item: string }
-  | { key: 'over'; item: string; over: string };
+/** What has to be put right in a line, and the box it is wrong in. */
+export type LineProblem =
+  | { box: 'qty'; key: 'nothing' | 'countMissing' | 'qtyWrong' | 'wholeUnits' | 'allIn' }
+  | { box: 'qty'; key: 'over'; over: string }
+  | { box: 'serials'; key: 'serialsShort' | 'serialsOver'; count: number };
 
-export type ReadReceipt =
-  { ok: true; lines: ReceiptLine[]; short: ShortLine[] } | { ok: false; problem: ReceiptProblem };
+/** A receipt as its form stands: what goes into stock, what is short, and what is still wrong. */
+export interface ReadReceipt {
+  lines: ReceiptLine[];
+  short: ShortLine[];
+  /** By line, in the order of the page; the receipt is saved only while there is none. */
+  problems: (LineProblem & { id: string })[];
+}
+
+/**
+ * A typed count as it is sent: people group the thousands of a long one, "1,000". One with a comma
+ * anywhere else stays as it was typed, which is no quantity, so that the line asks for it again.
+ */
+const countOf = (typed: string): string => withoutCommas(typed) ?? typed;
+
+/** The serials a line still has to be given for its count: below zero when it has too many. */
+export function serialsMissing(line: PurchaseOrderLineDto, entry: LineEntry): number {
+  const count = line.isSerialTracked ? unitsToScan(countOf(entry.qty), line.unitFactor) : undefined;
+  return count === undefined ? 0 : count - entry.serials.length;
+}
+
+function problemOf(
+  line: PurchaseOrderLineDto,
+  entry: LineEntry,
+  gap: ReturnType<typeof compareQty>,
+): LineProblem | undefined {
+  const typed = countOf(entry.qty);
+  if (typed === '') {
+    return entry.serials.length + entry.certificate.length > 0
+      ? { box: 'qty', key: 'countMissing' }
+      : undefined;
+  }
+  if (gap === undefined) return { box: 'qty', key: 'qtyWrong' };
+  if (outstanding(line.qty, line.qtyReceived) === '0' && Number(typed) > 0) {
+    return { box: 'qty', key: 'allIn' };
+  }
+  if (gap.kind === 'over') return { box: 'qty', key: 'over', over: gap.by };
+  if (!line.isSerialTracked) return undefined;
+  if (Number(typed) === 0) {
+    return entry.serials.length === 0
+      ? undefined
+      : { box: 'serials', key: 'serialsOver', count: entry.serials.length };
+  }
+  if (unitsToScan(typed, line.unitFactor) === undefined) return { box: 'qty', key: 'wholeUnits' };
+  const missing = serialsMissing(line, entry);
+  return missing === 0
+    ? undefined
+    : {
+        box: 'serials',
+        key: missing > 0 ? 'serialsShort' : 'serialsOver',
+        count: Math.abs(missing),
+      };
+}
 
 /**
  * Reads the counts typed against the order's open lines. A line left empty is not on the receipt
@@ -50,30 +101,21 @@ export function readReceipt(
   open: readonly PurchaseOrderLineDto[],
   entries: Readonly<Record<string, LineEntry>>,
 ): ReadReceipt {
-  const lines: ReceiptLine[] = [];
-  const short: ShortLine[] = [];
+  const read: ReadReceipt = { lines: [], short: [], problems: [] };
   for (const line of open) {
     const entry = entries[line.id];
-    const item = line.itemName;
-    const typed = entry?.qty.trim() ?? '';
-    const scanned = entry !== undefined && entry.serials.length + entry.certificate.length > 0;
-    if (typed === '' && scanned) return { ok: false, problem: { key: 'countMissing', item } };
+    if (entry === undefined) continue;
+    const typed = countOf(entry.qty);
     const expected = outstanding(line.qty, line.qtyReceived);
     const gap = compareQty(typed === '' ? '0' : typed, expected);
-    if (gap === undefined) return { ok: false, problem: { key: 'qtyWrong', item } };
-    if (gap.kind === 'over') return { ok: false, problem: { key: 'over', item, over: gap.by } };
-    const came = typed === '' ? '0' : plainQty(typed);
-    if (gap.kind === 'short') {
-      short.push({ id: line.id, item, came, expected, short: gap.by });
+    const problem = problemOf(line, entry, gap);
+    if (problem !== undefined) read.problems.push({ id: line.id, ...problem });
+    if (gap?.kind === 'short') {
+      const came = typed === '' ? '0' : plainQty(typed);
+      read.short.push({ id: line.id, item: line.itemName, came, expected, short: gap.by });
     }
-    if (entry === undefined || Number(typed) === 0) {
-      if (scanned) return { ok: false, problem: { key: 'serialsShort', item } };
-      continue;
-    }
-    if (line.isSerialTracked && entry.serials.length !== unitsToScan(typed, line.unitFactor)) {
-      return { ok: false, problem: { key: 'serialsShort', item } };
-    }
-    lines.push({
+    if (gap === undefined || gap.kind === 'over' || Number(typed) === 0) continue;
+    read.lines.push({
       poLineId: line.id,
       qty: typed,
       binId: entry.binId === '' ? null : entry.binId,
@@ -84,6 +126,9 @@ export function readReceipt(
         : {}),
     });
   }
-  if (lines.length === 0) return { ok: false, problem: { key: 'nothing' } };
-  return { ok: true, lines, short };
+  const [first] = open;
+  if (read.lines.length === 0 && read.problems.length === 0 && first !== undefined) {
+    read.problems.push({ id: first.id, box: 'qty', key: 'nothing' });
+  }
+  return read;
 }
