@@ -19,9 +19,10 @@ The function `app.webhook_health()` is written anew once more, from its latest t
 
 ### Where it stands
 - **Done:** L, M, N and O in code with their tests, each seen to fail; `origin/join/two` at `b80598ef2` taken in; migrations 0526 and 0527; help and documents.
-- **Not done:** states 1 to 3 on a built app, whole lint, unit tests of every workspace, build, page weights, journeys.
+- **Done too:** states 1 to 3 on the built app, the single suites, the build and the page weights.
+- **Not done:** whole lint, unit tests of every workspace, format, the journeys.
 - **Failed last:** nothing open.
-- **Next:** the build, then the three states, then the journeys of the connections and assistants pages.
+- **Next:** `checks.sh`'s round (typecheck, unit tests, lint, format), then the journeys of the connections and assistants pages.
 - **Not on GitHub:** nothing of the work. The database on 54332 holds the journeys' seed and what the single suites left.
 
 ### 25-12-2026, seat 9, lane 1200 (cloud worktree): L, M, N and O
@@ -65,6 +66,18 @@ The function `app.webhook_health()` is written anew once more, from its latest t
 
 **What three days cost the store:** 96 short reads a system for each opening of the page in place of 48, sent together.
 
+**States 1 to 3, tried again.** The built app on the seeded database, all well before: "Yes. All 6 connections that are set up work." Signed deliveries at its own addresses; the store a small stand-in that speaks the store's language, so that its counts could be made older; rows changed only for times.
+| | What was done | What the page says, word for word |
+|---|---|---|
+| 1 | Nine calls to a number no company has; the same with a message at every system after them | "No. Calls needs a person." (with nothing else come in, also "Nothing shows yet whether WhatsApp, Google forms, and Talk to Shakti work."). "9 calls came to a number no company has here. The first came in 25-12-2026 22:29. In the last 3 days. Nobody here saw them. The list of the calling service shows who called and which number: call them back. Then add the number to its company in Settings, under Companies, or ask the developer to have it switched off." Button: Open Companies. In the details, Incoming calls: 10 received, 1 handled; and "Messages and calls that reached nobody", nine lines, "No company has the number here" |
+| | A call that cannot be read and one with a hidden number | "1 call came in that could not be read"; both in the list, "The call could not be read" and "The caller hid their number" |
+| 2 | All 40 hours old: 12 messages and 9 calls to unknown numbers, 5 turned away each at Google, WhatsApp and Calls; all well since | "No. WhatsApp and Calls need a person." Five lines: "12 WhatsApp messages came to a number no company has here", "WhatsApp: 5 messages were turned away", "Google forms: 5 messages were turned away", "9 calls came to a number no company has here", "Calls: 5 messages were turned away", each "In the last 3 days", since when, and where to fetch them |
+| | The same 74 hours old | "Yes. All 6 connections that are set up work." |
+| | The store does not answer | "Nothing shows yet whether WhatsApp, Google forms, Calls, Talk to Shakti, and Updates between screens work." |
+| 3 | WhatsApp without its sending key; a new customer writes, and the welcome waits. A moment | Yes, rightly. The details: "Waiting to go out: 2" and no "Every message was sent." |
+| | Two hours | "No. WhatsApp needs a person." "Messages to customers are not being sent. Since 25-12-2026 20:30. Answers written here have waited over an hour, and the customers do not have them. Call those who wait for one, and tell the developer." Updates between screens: Working |
+| | Held back | "2 messages to customers were held back", Send again. The details: "Held back after ten tries: 2" |
+
 **Decided here**
 - A number that was added since still stands under What to do for the three days: the calls before it are still to be called back, and the line says so in the order to do it. It cannot be cleared by hand.
 - The three days hold for messages that did not reach a customer as well (`messages_failed` and the details' list), as something lost.
@@ -72,6 +85,7 @@ The function `app.webhook_health()` is written anew once more, from its latest t
 
 **Open**
 - A recording that is not kept says nothing on the page (table above). It loses no customer; it needs a line of its own if it is wanted.
+- A call whose caller's number comes as words and not digits is refused whole by the contract (`payload_unreadable`), as before: the page says No, "not handled", until it is processed again, which cannot mend it. How the calling service writes a hidden number is not known here.
 - Whether the calling service really never tells of a call twice when it is answered 503 is not tried against the real one.
 
 ## Review
