@@ -54,8 +54,6 @@ const OCCASIONS = ['nurture', 'quote_expiry'] as const;
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value);
 
-type Translate = Awaited<ReturnType<typeof getTranslations>>;
-
 async function words() {
   const [t, pack, agents, facts, kinds, occasions, steps, subsidySteps] = await Promise.all([
     getTranslations('agents.shadowPack.review'),
@@ -282,7 +280,7 @@ export async function ShadowReviewSheet({
   replies: boolean;
 }) {
   const w = await words();
-  const shadow: Translate = await getTranslations('agents.shadow');
+  const shadow = await getTranslations('agents.shadow');
   const t = w.t;
   return (
     <div className="flex flex-col gap-6" data-testid="shadow-review">

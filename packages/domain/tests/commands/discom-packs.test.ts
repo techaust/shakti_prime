@@ -159,13 +159,13 @@ async function makeOrder(): Promise<Order> {
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${E}, ${`DP/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${E}, ${`DP/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, 'pm_surya_ghar', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`DP/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${E}, ${`DP/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -222,6 +222,9 @@ const APPLICATION = {
   inspectedOn: null,
 };
 
+/** The details of a flow just opened, as their form shows them. */
+const NOTHING_YET = { ...APPLICATION, portalApplicationNo: null, consumerNo: null, discom: null };
+
 interface Flow {
   order: Order;
   projectId: string;
@@ -242,6 +245,7 @@ async function atRegistration(): Promise<Flow> {
     projectId,
     ownerId: manager.id,
     assigneeIds: [engineer.id],
+    shown: { ownerId: null, assigneeIds: [] },
   });
   for (const [requirement, kind] of [
     ['electricity_bill', 'electricity_bill'],
@@ -252,7 +256,7 @@ async function atRegistration(): Promise<Flow> {
     await file(order, requirement, kind);
   }
   const ref = { entityId: E, projectId };
-  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION });
+  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION, shown: NOTHING_YET });
   const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref);
   const gateId = flow.gates.find((g) => g.gate === 'portal_registration')?.id;
   if (flow.stage !== 'portal_registration' || gateId === undefined) throw new Error('no gate');
@@ -440,6 +444,7 @@ describe('no field typed again (PRJ-03)', () => {
       projectId,
       ...APPLICATION,
       consumerNo: '210987650000',
+      shown: APPLICATION,
     });
     await asMigrator(
       (m) =>

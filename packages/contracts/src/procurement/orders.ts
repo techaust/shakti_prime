@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ItemUnitSchema, MoneySchema, RateSchema, SignedMoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { DcrCertificateNoSchema } from '../inventory/dcr';
+import { StockReasonSchema } from '../inventory/enums';
 import { SerialNoSchema, StockQtySchema } from '../inventory/stock';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
 import { RateInputSchema } from './quotes';
@@ -51,25 +52,23 @@ const Notes = z.string().trim().min(1).max(1000);
 
 /**
  * A line as a person writes it: an item and its quantity in the item's purchase unit. The rate is
- * per purchase unit excluding GST and needs `procurement.rate.read`: typed (`rate`), filled from
- * the vendor's valid quote for the company or the group (`rateFromQuote`), or left out, when an
- * update keeps the rate the line had (for a reader of rates) and a new line has none.
+ * per purchase unit excluding GST and needs `procurement.rate.read`: typed (`rate`), taken from the
+ * quote the person read (`quoteId`: one of the vendor's for the item and for the company or the
+ * group, in force that day), or left out, when an update keeps the rate the line had (for a reader
+ * of rates) and a new line has none.
  */
 export const PurchaseOrderLineInput = z
   .object({
     itemId: IdSchema,
     qty: QuantitySchema,
     rate: RateInputSchema.nullable().optional(),
-    rateFromQuote: z.boolean().optional(),
+    quoteId: IdSchema.optional(),
   })
   .strict()
-  .refine(
-    (line) => !(line.rateFromQuote === true && line.rate !== undefined && line.rate !== null),
-    {
-      error: 'a typed rate or the quote, not both',
-      path: ['rateFromQuote'],
-    },
-  );
+  .refine((line) => line.quoteId === undefined || line.rate === undefined || line.rate === null, {
+    error: 'a typed rate or the quote, not both',
+    path: ['quoteId'],
+  });
 export type PurchaseOrderLineInput = z.input<typeof PurchaseOrderLineInput>;
 
 const Lines = z
@@ -93,9 +92,27 @@ export const CreatePurchaseOrderInput = z
   .strict();
 export type CreatePurchaseOrderInput = z.input<typeof CreatePurchaseOrderInput>;
 
+const LineAsRead = z.object({ itemId: IdSchema, qty: StockQtySchema });
+const LineWithRateAsRead = LineAsRead.extend({ unitRate: RateSchema.nullable() });
+
+/** What a draft's form opened with, for whoever does not read rates: it says nothing of them. */
+export const PurchaseOrderAsRead = z.object({
+  deliverToWarehouseId: IdSchema,
+  expectedAt: CalendarDateSchema.nullable(),
+  notes: z.string().nullable(),
+  lines: z.array(LineAsRead),
+});
+export type PurchaseOrderAsRead = z.infer<typeof PurchaseOrderAsRead>;
+
+/** The same for a reader holding `procurement.rate.read`, each line with its rate. */
+export const PurchaseOrderWithRatesAsRead = PurchaseOrderAsRead.extend({
+  lines: z.array(LineWithRateAsRead),
+});
+export type PurchaseOrderWithRatesAsRead = z.infer<typeof PurchaseOrderWithRatesAsRead>;
+
 /**
  * `procurement.po.update`: a draft's hub, expected date, notes and, when given, its lines as a
- * set (a line's rate kept, typed or filled from the quote as `PurchaseOrderLineInput` says).
+ * set (a line's rate kept, typed or taken from the quote as `PurchaseOrderLineInput` says).
  */
 export const UpdatePurchaseOrderInput = z
   .object({
@@ -104,6 +121,14 @@ export const UpdatePurchaseOrderInput = z
     expectedAt: CalendarDateSchema.nullable().optional(),
     notes: Notes.nullable().optional(),
     lines: Lines.optional(),
+    seen: z
+      .union([
+        PurchaseOrderWithRatesAsRead.extend({
+          lines: z.array(LineWithRateAsRead.strict()),
+        }).strict(),
+        PurchaseOrderAsRead.extend({ lines: z.array(LineAsRead.strict()) }).strict(),
+      ])
+      .optional(),
   })
   .strict();
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
@@ -139,13 +164,21 @@ export const SendPurchaseOrderInput = z
   });
 export type SendPurchaseOrderInput = z.infer<typeof SendPurchaseOrderInput>;
 
-/** `procurement.po.cancel` (draft, approved or sent) and `.close` (short-closed), with a reason. */
-export const CancelPurchaseOrderInput = z
+/** What an order's page showed whoever cancels it: a draft, or an order the vendor may have. */
+export const PurchaseOrderStateAsRead = z.object({ state: PurchaseOrderStateSchema });
+export type PurchaseOrderStateAsRead = z.infer<typeof PurchaseOrderStateAsRead>;
+
+/** `procurement.po.close`: a partly or fully received order short-closed, with a reason. */
+export const ClosePurchaseOrderInput = z
   .object({ purchaseOrderId: IdSchema, reason: Reason })
   .strict();
+export type ClosePurchaseOrderInput = z.infer<typeof ClosePurchaseOrderInput>;
+
+/** `procurement.po.cancel`: a draft, approved or sent order called off, with a reason. */
+export const CancelPurchaseOrderInput = ClosePurchaseOrderInput.extend({
+  seen: PurchaseOrderStateAsRead.strict().optional(),
+}).strict();
 export type CancelPurchaseOrderInput = z.infer<typeof CancelPurchaseOrderInput>;
-export const ClosePurchaseOrderInput = CancelPurchaseOrderInput;
-export type ClosePurchaseOrderInput = CancelPurchaseOrderInput;
 
 /** What every purchase order command answers: no rate, no amount. */
 export const PurchaseOrderRefDto = z
@@ -208,9 +241,24 @@ export const PurchaseOrderPdfDto = z
 export type PurchaseOrderPdfDto = z.infer<typeof PurchaseOrderPdfDto>;
 
 /**
+ * What of an order is in already, line by line in its purchase unit: what the receiving page showed
+ * when the person began to count, and what a receipt sends back (`seen`), so that goods another
+ * person has saved meanwhile are not counted twice. The lines have no order of their own.
+ */
+export const ReceivedAsReadDto = z.object({
+  received: z
+    .array(z.object({ poLineId: IdSchema, qty: StockQtySchema }))
+    .max(PO_LINES_MAX)
+    .transform((lines) => lines.toSorted((a, b) => (a.poLineId < b.poLineId ? -1 : 1))),
+});
+export type ReceivedAsReadDto = z.infer<typeof ReceivedAsReadDto>;
+
+/**
  * `procurement.grn.post`: goods received against a sent purchase order, line by line, in the
  * line's purchase unit, into a bin of the order's hub (its receiving bin when none is named); a
  * serial-tracked item's serials, scanned or typed, exactly as many as the stock units received.
+ * `seen` is what was in already when the person counted; when more or less is in by now the receipt
+ * is refused with who changed it (`changed_since_read`).
  */
 export const GoodsReceiptLineInput = z
   .object({
@@ -227,6 +275,7 @@ export type GoodsReceiptLineInput = z.input<typeof GoodsReceiptLineInput>;
 export const PostGoodsReceiptInput = z
   .object({
     purchaseOrderId: IdSchema,
+    seen: ReceivedAsReadDto,
     vendorInvoiceNo: z.string().trim().min(1).max(40).nullable().optional(),
     vendorInvoiceDate: CalendarDateSchema.nullable().optional(),
     lines: z
@@ -243,6 +292,27 @@ export type PostGoodsReceiptInput = z.input<typeof PostGoodsReceiptInput>;
 /** `procurement.grn.reverse`: the whole receipt, with a reason. */
 export const ReverseGoodsReceiptInput = z.object({ receiptId: IdSchema, reason: Reason }).strict();
 export type ReverseGoodsReceiptInput = z.infer<typeof ReverseGoodsReceiptInput>;
+
+/**
+ * `details.movedOn` of a receipt that cannot be taken back: the newest movement of its goods since,
+ * out of the receipt's bin or, of an item with a serial number, any. No cost.
+ */
+export const ReceiptMovedOnDto = z
+  .object({
+    item: z.string(),
+    unit: ItemUnitSchema,
+    qty: StockQtySchema,
+    serialNo: z.string().nullable(),
+    reason: StockReasonSchema,
+    /** The codes of its bins; none on the side where the goods came into stock or left it. */
+    from: z.string().nullable(),
+    to: z.string().nullable(),
+    movedAt: z.iso.datetime(),
+    /** A person may still reverse it by hand, with the right to. */
+    byHand: z.boolean(),
+  })
+  .strict();
+export type ReceiptMovedOnDto = z.infer<typeof ReceiptMovedOnDto>;
 
 /** What the receipt commands answer: no rate. */
 export const GoodsReceiptRefDto = z
@@ -264,6 +334,13 @@ const RuleQty = z
   .trim()
   .regex(/^\d{1,9}(\.\d{1,3})?$/);
 
+/** The rule of an item at a hub as its form showed it; null where it had none. */
+export const ReorderRuleAsRead = z.object({
+  reorderLevel: StockQtySchema.nullable(),
+  reorderQty: StockQtySchema.nullable(),
+});
+export type ReorderRuleAsRead = z.infer<typeof ReorderRuleAsRead>;
+
 /** `procurement.reorder_rule.set`: one rule per company, item and hub, made or changed. */
 export const SetReorderRuleInput = z
   .object({
@@ -272,6 +349,7 @@ export const SetReorderRuleInput = z
     warehouseId: IdSchema,
     reorderLevel: RuleQty,
     reorderQty: RuleQty.refine((v) => Number(v) > 0, { error: 'above zero' }),
+    seen: ReorderRuleAsRead.strict().optional(),
   })
   .strict();
 export type SetReorderRuleInput = z.input<typeof SetReorderRuleInput>;
@@ -343,6 +421,8 @@ const orderFields = {
   poNo: z.string(),
   vendorId: IdSchema,
   vendorName: z.string(),
+  /** Whether the vendor was archived since: a draft to one is not approved, and none is sent new. */
+  vendorArchived: z.boolean(),
   deliverToWarehouseId: IdSchema,
   hubName: z.string(),
   state: PurchaseOrderStateSchema,
@@ -388,11 +468,12 @@ export const PurchaseOrderTotalsDto = z
 export type PurchaseOrderTotalsDto = z.infer<typeof PurchaseOrderTotalsDto>;
 
 /**
- * What may keep the reader from approving a draft, in the order the approval asks: a line without its
- * rate or GST rate (or no line), their own draft, a total at or above their limit. Each is the
- * reason the approval itself refuses with.
+ * What may keep the reader from approving a draft, in the order the approval asks: a vendor who was
+ * archived, a line without its rate or GST rate (or no line), their own draft, a total at or above
+ * their limit. Each is the reason the approval itself refuses with.
  */
 export const PURCHASE_ORDER_APPROVAL_HOLDS = [
+  'purchase_order_vendor_inactive',
   'po_lines_incomplete',
   'po_self_approval',
   'po_approval_limit',
@@ -501,9 +582,31 @@ export const ReceivingBinDto = z
   .strict();
 export type ReceivingBinDto = z.infer<typeof ReceivingBinDto>;
 
-/** Receive goods: the order as every reader sees it, and the bins of its hub. */
+/** A receipt of the order as the receiving page names it: what came in, and who saved it when. */
+export const ReceivedBeforeDto = z
+  .object({
+    id: IdSchema,
+    grnNo: z.string(),
+    state: GoodsReceiptStateSchema,
+    /** Who saved it and when; of a reversed one, who took it back and when. */
+    byName: z.string().nullable(),
+    at: z.iso.datetime(),
+    lines: z.array(z.object({ poLineId: IdSchema, qty: StockQtySchema }).strict()),
+  })
+  .strict();
+export type ReceivedBeforeDto = z.infer<typeof ReceivedBeforeDto>;
+
+/**
+ * Receive goods: the order as every reader sees it, the bins of its hub, and what is in already: by
+ * line, which the receipt sends back as `seen`, and by receipt, the last first.
+ */
 export const ReceiveGoodsDto = z
-  .object({ order: PurchaseOrderDto, bins: z.array(ReceivingBinDto) })
+  .object({
+    order: PurchaseOrderDto,
+    bins: z.array(ReceivingBinDto),
+    received: ReceivedAsReadDto.shape.received,
+    receipts: z.array(ReceivedBeforeDto),
+  })
   .strict();
 export type ReceiveGoodsDto = z.infer<typeof ReceiveGoodsDto>;
 

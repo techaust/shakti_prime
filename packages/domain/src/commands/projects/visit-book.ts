@@ -7,8 +7,10 @@ import { confirmSlot, proposeSlot } from './schedule-slots';
  * a visit to a project's step from the board or the project, usually one of the slot finder's free
  * times, in one save. It is J5's own path run twice in one transaction: `projects.slot.propose`,
  * then `projects.slot.confirm`, each with its guard, its conflict check (a person saves over a
- * conflict only with a reason, audited with it) and its audit row; confirming tells the customer
- * (`projects.visit.booked`). No slot of its own, no check of its own. People only.
+ * conflict only with a reason, audited with it) and its audit row. The first holds the booking to the
+ * visits the form showed for the step (`seen`); the second books the very row the first made, so it
+ * is given nothing seen. Confirming tells the customer (`projects.visit.booked`). No slot of its own,
+ * no check of its own. People only.
  */
 export const bookVisit = defineCommand({
   name: 'projects.visit.book',
@@ -22,11 +24,13 @@ export const bookVisit = defineCommand({
   auditWhen: 'changed',
   async handler(ctx, input) {
     const proposed = await ctx.run(proposeSlot, input);
+    // The proposal held the booking to what its form showed, or was refused for it.
+    ctx.heldToPage?.();
     return ctx.run(confirmSlot, {
       entityId: proposed.entityId,
       slotId: proposed.id,
       overrideReason: input.overrideReason,
-      seenAway: input.seenAway,
+      seenClashes: input.seenClashes,
     });
   },
 });

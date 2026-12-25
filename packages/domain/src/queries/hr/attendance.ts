@@ -402,6 +402,7 @@ export async function listCheckInsToReview(
       occurredAt: ev.occurredAt,
       attendanceSiteId: ev.attendanceSiteId,
       projectId: ev.projectId,
+      customerSiteId: ev.customerSiteId,
       distanceM: ev.distanceM,
       accuracyM: ev.accuracyM,
       selfieFileId: ev.selfieFileId,
@@ -448,6 +449,7 @@ export async function listCheckInsToReview(
         occurredAt: r.occurredAt.toISOString(),
         placeName: r.attendanceSiteId === null ? null : (names.get(r.attendanceSiteId) ?? null),
         atSite: r.projectId !== null,
+        noJobSite: r.projectId !== null && r.customerSiteId === null,
         distanceM: r.distanceM,
         accuracyM: r.accuracyM,
         canDecide: decides(ctx, own, person),
@@ -567,6 +569,7 @@ export async function listAttendanceSites(
       lng: Number(row.lng),
       radiusM: row.radiusM,
       archivedAt: row.archivedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt.toISOString(),
     })),
   };
 }

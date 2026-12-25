@@ -1,9 +1,11 @@
 import {
   DomainError,
+  PROJECT_ENDED_VISIT_REASONS,
   ScheduleSlotDto,
   SUBSIDY_STAGES,
   type ScheduleConflictDto,
-  type SeenAway,
+  type SeenClash,
+  STEP_VISITS_MAX,
   SubsidyVisitStageSchema,
   type SubsidyVisitStage,
   type UnavailabilityDto,
@@ -15,8 +17,10 @@ import { isPerson } from '../../command/run-command';
 import {
   findScheduleConflicts,
   travelFromPrevious,
+  whoCannotGo,
   type AwayFact,
   type GeoPoint,
+  type NotGoing,
   type VisitFact,
 } from '../../projects/schedule';
 import type { Actor } from '../../state-machines/define-machine';
@@ -62,9 +66,12 @@ export function slotState(row: SlotRow): ScheduleSlotMachineState {
   return state;
 }
 
+const ENDED_WITH_PROJECT: ReadonlySet<string> = new Set(Object.values(PROJECT_ENDED_VISIT_REASONS));
+
 /**
  * The visit, locked for this transaction, as the caller reads it: one of another company or one
- * the caller cannot read is not found. Writing it is then the update policy's call.
+ * the caller cannot read is not found, and one that its project's end cancelled says so. Writing it
+ * is then the update policy's call.
  */
 export async function lockSlot(
   ctx: CommandContext,
@@ -80,6 +87,12 @@ export async function lockSlot(
     .limit(1)
     .for('update');
   if (!row) throw new DomainError('not_found', 'visit not found', { reason: 'slot_missing' });
+  // Said before what else changed of it: the end of its project is why it can go nowhere.
+  if (row.state === 'cancelled' && ENDED_WITH_PROJECT.has(row.cancelReason ?? '')) {
+    throw new DomainError('conflict', 'the visit was cancelled when its project ended', {
+      reason: 'slot_ended_with_project',
+    });
+  }
   return row;
 }
 
@@ -115,6 +128,36 @@ export async function lockSlotOfHeldProject(
   return lockSlot(ctx, entityId, slotId);
 }
 
+/** The visits that stand for one step or stage of a project: any but a cancelled one. */
+const standsFor = (entityId: number, projectId: string, purpose: VisitPurpose) =>
+  and(
+    eq(schema.scheduleSlots.entityId, entityId),
+    eq(schema.scheduleSlots.projectId, projectId),
+    purpose.milestoneId !== null
+      ? eq(schema.scheduleSlots.milestoneId, purpose.milestoneId)
+      : eq(schema.scheduleSlots.subsidyStage, purpose.subsidyStage ?? ''),
+    ne(schema.scheduleSlots.state, 'cancelled'),
+  );
+
+/**
+ * The visits that stand for the step or stage, by their start: what the form that books another one
+ * shows, and what its save is held to (`StepVisitsAsRead`).
+ */
+export function stepVisits(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  purpose: VisitPurpose,
+): Promise<SlotRow[]> {
+  const s = schema.scheduleSlots;
+  return tx
+    .select()
+    .from(s)
+    .where(standsFor(entityId, projectId, purpose))
+    .orderBy(asc(s.startsAt), asc(s.id))
+    .limit(STEP_VISITS_MAX);
+}
+
 /** Whether a visit that is not cancelled stands for the step or stage. */
 export async function stepHasVisit(
   tx: RequestTx,
@@ -126,16 +169,7 @@ export async function stepHasVisit(
   const [found] = await tx
     .select({ id: s.id })
     .from(s)
-    .where(
-      and(
-        eq(s.entityId, entityId),
-        eq(s.projectId, projectId),
-        purpose.milestoneId !== null
-          ? eq(s.milestoneId, purpose.milestoneId)
-          : eq(s.subsidyStage, purpose.subsidyStage ?? ''),
-        ne(s.state, 'cancelled'),
-      ),
-    )
+    .where(standsFor(entityId, projectId, purpose))
     .limit(1);
   return found !== undefined;
 }
@@ -269,6 +303,11 @@ export async function crewPeople(
   if (crew?.archivedAt !== null) {
     throw new DomainError('not_found', 'crew not found', { reason: 'crew_missing' });
   }
+  return crewMemberIds(tx, crewId);
+}
+
+/** The people in a crew, on the board or archived. */
+async function crewMemberIds(tx: RequestTx, crewId: string): Promise<string[]> {
   const m = schema.crewMembers;
   const members = await tx
     .select({ personId: m.personId })
@@ -293,6 +332,35 @@ export async function peopleOfCompany(
       and(eq(r.entityId, entityId), sql`${r.userId} = any(${`{${people.join(',')}}`}::uuid[])`),
     );
   return found.length === new Set(people).size;
+}
+
+/**
+ * Which of `people` can go on no visit of the company, and why: whoever left it, and whoever cannot
+ * sign in yet (`app.people_not_going()`). Nobody new is sent; a visit they have keeps them, marked.
+ */
+export async function peopleNotGoing(
+  tx: RequestTx,
+  entityId: number,
+  people: readonly string[],
+): Promise<Map<string, NotGoing>> {
+  if (people.length === 0) return new Map();
+  const rows = (await tx.execute(
+    sql`select person_id::text as person_id, why
+          from app.people_not_going(${entityId}::smallint,
+                                    ${`{${[...new Set(people)].join(',')}}`}::uuid[])`,
+  )) as unknown as { person_id: string; why: NotGoing }[];
+  return new Map(rows.map((r) => [r.person_id, r.why]));
+}
+
+/**
+ * Holds crews, in a fixed order, against a change of their people and their
+ * archiving while a visit is saved for them, so that a visit is never given to a crew archived at
+ * the same moment, nor missed by somebody who joins it then. Taken before the people are held.
+ */
+export async function lockCrews(tx: RequestTx, crewIds: readonly (string | null)[]): Promise<void> {
+  for (const id of [...new Set(crewIds)].filter((crewId) => crewId !== null).sort()) {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`crew:${id}`}, 0))`);
+  }
 }
 
 /**
@@ -323,13 +391,19 @@ export async function sitePoints(
   return points;
 }
 
+/** Time away the schedule holds, with the company it was recorded in. */
+export type ScheduledAway = AwayFact & { id: string; entityId: number };
+
+/** A visit the schedule holds, with the company it is of. */
+export type ScheduledVisit = VisitFact & { entityId: number };
+
 /** The people's visits not cancelled and their time away (`app.schedule_busy()`), in every company. */
 export async function busyFacts(
   tx: RequestTx,
   people: readonly string[],
   from: Date,
   to: Date,
-): Promise<{ visits: VisitFact[]; away: (AwayFact & { entityId: number })[] }> {
+): Promise<{ visits: ScheduledVisit[]; away: ScheduledAway[] }> {
   if (people.length === 0) return { visits: [], away: [] };
   const rows = (await tx.execute(
     sql`select person_id::text as person_id, kind, item_id::text as item_id, entity_id, starts_at, ends_at,
@@ -347,8 +421,8 @@ export async function busyFacts(
     lng: string | null;
     away_kind: 'leave' | 'training' | 'other' | null;
   }[];
-  const visits = new Map<string, VisitFact & { personIds: string[] }>();
-  const away: (AwayFact & { entityId: number })[] = [];
+  const visits = new Map<string, ScheduledVisit & { personIds: string[] }>();
+  const away: ScheduledAway[] = [];
   for (const r of rows) {
     const startsAt = new Date(r.starts_at);
     const endsAt = new Date(r.ends_at);
@@ -370,6 +444,7 @@ export async function busyFacts(
     } else {
       visits.set(r.item_id, {
         id: r.item_id,
+        entityId: r.entity_id,
         personIds: [r.person_id],
         startsAt,
         endsAt,
@@ -381,9 +456,9 @@ export async function busyFacts(
 }
 
 /**
- * The conflicts with each other visit's project number filled in, read under the caller's own
- * policies: a visit of the request's companies the caller reads names its project; another
- * company's visit stays unnamed (null), shown by its time alone.
+ * The conflicts with each other visit's project number and customer filled in, read under the
+ * caller's own policies: a visit of the request's companies the caller reads names its project;
+ * another company's visit stays unnamed (null), shown by its time alone.
  */
 export async function nameConflictProjects(
   tx: RequestTx,
@@ -394,15 +469,40 @@ export async function nameConflictProjects(
   const s = schema.scheduleSlots;
   const p = schema.projects;
   const rows = await tx
-    .select({ id: s.id, projectNo: p.projectNo })
+    .select({ id: s.id, projectId: p.id, projectNo: p.projectNo })
     .from(s)
     .innerJoin(p, eq(p.id, s.projectId))
     .where(inArray(s.id, ids));
-  const named = new Map(rows.map((r) => [r.id, r.projectNo]));
-  return conflicts.map((c) => ({
-    ...c,
-    projectNo: c.slotId === null ? null : (named.get(c.slotId) ?? null),
-  }));
+  const customers = await projectCustomers(
+    tx,
+    rows.map((r) => r.projectId),
+  );
+  const named = new Map(rows.map((r) => [r.id, r]));
+  return conflicts.map((c) => {
+    const other = c.slotId === null ? undefined : named.get(c.slotId);
+    return {
+      ...c,
+      projectNo: other?.projectNo ?? null,
+      customerName:
+        other === undefined ? null : (customers.get(other.projectId)?.customerName ?? null),
+    };
+  });
+}
+
+/** The customer's name and the village of the projects named (`app.project_customers()`). */
+export async function projectCustomers(
+  tx: RequestTx,
+  ids: readonly string[],
+): Promise<Map<string, { customerName: string | null; village: string | null }>> {
+  const found = new Map<string, { customerName: string | null; village: string | null }>();
+  if (ids.length === 0) return found;
+  const rows = (await tx.execute(
+    sql`select project_id::text as project_id, account_name, village
+          from app.project_customers(${`{${[...new Set(ids)].join(',')}}`}::uuid[])`,
+  )) as unknown as { project_id: string; account_name: string | null; village: string | null }[];
+  for (const r of rows)
+    found.set(r.project_id, { customerName: r.account_name, village: r.village });
+  return found;
 }
 
 /** A visit as the conflict check is asked about it. */
@@ -416,15 +516,31 @@ export interface VisitPlan {
   endsAt: Date;
 }
 
-/** The people a visit holds: its engineer (a person of the company), or its crew's members. */
+/**
+ * Whoever is on a visit as it stands: its engineer, or its crew's members, whatever became of the
+ * person or the crew since.
+ */
+export async function visitHolders(
+  tx: RequestTx,
+  visit: Pick<VisitPlan, 'engineerId' | 'crewId'>,
+): Promise<string[]> {
+  if (visit.engineerId !== null) return [visit.engineerId];
+  return visit.crewId === null ? [] : crewMemberIds(tx, visit.crewId);
+}
+
+/**
+ * The people a visit holds: its engineer, who works for the company and may sign in, or its crew's
+ * members, whoever of them can go no more being a clash of the visit (`whoCannotGo()`).
+ */
 export async function visitPeople(
   tx: RequestTx,
   plan: Pick<VisitPlan, 'entityId' | 'engineerId' | 'crewId'>,
 ): Promise<string[]> {
   if (plan.engineerId !== null) {
-    if (!(await peopleOfCompany(tx, plan.entityId, [plan.engineerId]))) {
-      throw new DomainError('validation_failed', 'the engineer is not of the company', {
-        reason: 'schedule_slot_person_outside',
+    const why = (await peopleNotGoing(tx, plan.entityId, [plan.engineerId])).get(plan.engineerId);
+    if (why !== undefined) {
+      throw new DomainError('validation_failed', 'the engineer does not go for the company', {
+        reason: why === 'left' ? 'schedule_slot_person_outside' : 'schedule_slot_person_no_sign_in',
       });
     }
     return [plan.engineerId];
@@ -462,10 +578,10 @@ export async function assessVisit(
     point,
   };
   return {
-    conflicts: await nameConflictProjects(
-      tx,
-      findScheduleConflicts(slot, facts.visits, [...facts.away, ...leave]),
-    ),
+    conflicts: await nameConflictProjects(tx, [
+      ...whoCannotGo(people, await peopleNotGoing(tx, plan.entityId, people)),
+      ...findScheduleConflicts(slot, facts.visits, [...facts.away, ...leave]),
+    ]),
     travelMin: travelFromPrevious(slot, facts.visits),
   };
 }
@@ -540,35 +656,36 @@ export async function checkVisit(
   ctx: CommandContext,
   plan: VisitPlan,
 ): Promise<{ conflicts: ScheduleConflictDto[]; travelMin: number | null }> {
+  await lockCrews(ctx.tx, [plan.crewId]);
   const people = await visitPeople(ctx.tx, plan);
   await lockPeople(ctx.tx, people);
   return assessVisit(ctx.tx, plan, people, await leaveMeeting(ctx.tx, plan, people));
 }
 
+/** A clash as whoever saves over it was shown it: the same facts are the same clash. */
+const clashKey = (c: SeenClash): string =>
+  [c.kind, c.personId, c.slotId, c.unavailabilityKind, c.neededMin, c.gapMin].join('|');
+
 /**
  * Saving over conflicts (question 6 (a)): a person may, with a reason, which the visit keeps and
  * the audit trail records with the conflicts named; an agent never may, so the Orchestrator only
- * proposes free times. The reason covers the time away the form had named (`seenAway`): any other,
- * such as leave the save alone finds, is named and asked about again. Every time away is held to
- * it, not leave alone, since another company's is told without its kind. Answers the reason to
- * keep: null when there is no conflict.
+ * proposes free times. The reason covers the clashes the form had named (`seenClashes`): any other,
+ * such as a visit a colleague booked meanwhile or leave the save alone finds, is named and asked
+ * about again. Answers the reason to keep: null when there is no conflict.
  */
 export function overrideFor(
   ctx: CommandContext,
   conflicts: readonly ScheduleConflictDto[],
-  given: { overrideReason: string | null; seenAway: readonly SeenAway[] },
+  given: { overrideReason: string | null; seenClashes: readonly SeenClash[] },
   reason: 'schedule_conflict' | 'crew_schedule_conflict' = 'schedule_conflict',
 ): string | null {
   if (conflicts.length === 0) return null;
-  const { overrideReason, seenAway } = given;
-  const unseen = conflicts.some(
-    (c) =>
-      c.kind === 'unavailable' &&
-      !seenAway.some((s) => s.personId === c.personId && s.kind === c.unavailabilityKind),
-  );
+  const { overrideReason } = given;
+  const seen = new Set(given.seenClashes.map(clashKey));
+  const unseen = conflicts.some((c) => !seen.has(clashKey(c)));
   if (overrideReason !== null && isPerson(ctx.principal)) {
     if (!unseen) return overrideReason;
-    throw new DomainError('conflict', 'the reason was given before all the time away was named', {
+    throw new DomainError('conflict', 'the reason was given before every clash was named', {
       reason: `${reason}_unseen`,
       conflicts,
     });
@@ -578,6 +695,19 @@ export function overrideFor(
     conflicts,
   });
 }
+
+/** The conflicts as the audit trail keeps them: with ids and project numbers, never a customer. */
+export const auditClashes = (conflicts: readonly ScheduleConflictDto[]) =>
+  conflicts.map((c) => ({
+    kind: c.kind,
+    personId: c.personId,
+    slotId: c.slotId,
+    projectNo: c.projectNo,
+    unavailabilityId: c.unavailabilityId,
+    unavailabilityKind: c.unavailabilityKind,
+    neededMin: c.neededMin,
+    gapMin: c.gapMin,
+  }));
 
 /** What the audit row records of a visit's time and conflicts. */
 export function slotAudit(row: SlotRow, conflicts: readonly ScheduleConflictDto[] = []) {
@@ -589,6 +719,6 @@ export function slotAudit(row: SlotRow, conflicts: readonly ScheduleConflictDto[
     engineerId: row.engineerId,
     crewId: row.crewId,
     overrideReason: conflicts.length === 0 ? null : row.overrideReason,
-    conflicts: [...conflicts],
+    conflicts: auditClashes(conflicts),
   };
 }

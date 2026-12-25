@@ -9,7 +9,7 @@ import { checkPermission } from '../../command/run-command';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { creditStanding, type CreditPosition } from '../../sales/credit-check';
 import { periodBounds, periodStartOn } from '../../sales/targets';
-import { countUnpriced } from '../pricing/list-prices';
+import { NOT_PRICED_ON_LIST } from '../pricing/price-overview';
 import { orderWords } from './converter';
 import { HELD_FOR_CREDIT } from './home';
 import {
@@ -165,7 +165,7 @@ export async function homeOrdersByDay(
 
 /**
  * The price lists not yet live (`priceListState`: a draft, or approved to start later) that still
- * have items or kits without a price, each counted by Price Master's own `countUnpriced`, the
+ * have items or kits without a price, counted as Price lists counts them (`NOT_PRICED_ON_LIST`), the
  * oldest first (`pricing.read`). The group's own lists answer in every company: `shared` says how
  * many they are, so the page counts and shows each once. There are a few lists a tier, never a page of them.
  */
@@ -179,22 +179,21 @@ export async function homeUnpricedLists(
   checkPermission(ctx.principal, 'pricing.read', 'entity');
   const { day } = homeToday(now);
   const lists = (await ctx.tx.execute(sql`
-    select pl.id, pl.created_at as at, t.name, pl.version, pl.entity_id is null as shared
-      from price_lists pl
-      join price_tiers t on t.id = pl.tier_id
-     where pl.archived_at is null and (pl.effective_to is null or pl.effective_to > ${day}::date)
-       and (pl.approved_at is null or pl.effective_from > ${day}::date)`)) as unknown as {
+    select l.id, l.created_at as at, t.name, l.version, l.entity_id is null as shared,
+           ${NOT_PRICED_ON_LIST} as missing
+      from price_lists l
+      join price_tiers t on t.id = l.tier_id
+     where (select app.require_price_reader())
+       and l.archived_at is null and (l.effective_to is null or l.effective_to > ${day}::date)
+       and (l.approved_at is null or l.effective_from > ${day}::date)`)) as unknown as {
     id: string;
     at: Date | string;
     name: string;
     version: number;
     shared: boolean;
+    missing: number;
   }[];
-  const short = [];
-  for (const l of lists) {
-    const { items, kits } = await countUnpriced(ctx, { priceListId: l.id });
-    if (items + kits > 0) short.push({ ...l, at: new Date(l.at), missing: items + kits });
-  }
+  const short = lists.filter((l) => l.missing > 0).map((l) => ({ ...l, at: new Date(l.at) }));
   return waiting(
     'price_lists_unpriced',
     entityId,

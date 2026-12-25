@@ -1,11 +1,12 @@
 // J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed on the host as
 // the table owner, afresh each run with fixed ids: company 1's approved template for asking for
 // documents; per journey project a customer with a number, a WhatsApp chat on company 1's number
-// and a service consent, a confirmed order and its project run by the Project Manager, an ask for
-// the survey's papers made earlier, and two photos the customer sent back, taken in, masked and
-// left for a person: the first as a bill the classifier was not sure of, the second as a paper the
-// ask did not name. Each masked copy is a test picture in the journeys' store. Runs after the
-// WhatsApp journeys, which set company 1's number.
+// and a service consent, a confirmed order and its project run by the Project Manager, with the
+// journeys' own Field Engineer on it, an ask for the survey's papers made earlier, and three photos
+// the customer sent back, taken in, masked and left for a person: the first as a bill the
+// classifier was not sure of, the second as a paper the ask did not name, the third as a photo of
+// the site, sure enough to be filed were the trial off. Each masked copy is a test picture in the
+// journeys' store. Runs after the WhatsApp journeys, which set company 1's number.
 import { SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { createHash } from 'node:crypto';
@@ -19,18 +20,26 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 /** The day the fixtures are stamped with, so no screenshot shows the day the seed ran. */
 const SEEDED_AT = '2026-04-01T10:00:00+05:30';
 
+/** What the customer sent back, in the order it is checked. */
+const PAPERS = [
+  { kind: 'electricity_bill', confidence: 0.62, reason: 'low_confidence', colour: [235, 235, 220] },
+  { kind: 'agreement', confidence: 0.91, reason: 'kind_not_requested', colour: [210, 220, 235] },
+  { kind: 'site_photo', confidence: 0.97, reason: 'trial', colour: [215, 230, 210] },
+] as const;
+
 export async function ensureDocumentCollectionJourneys(people: {
   executive: string;
   projectManager: string;
+  engineer: string;
 }): Promise<void> {
   const store = fileStore();
   if (store === undefined) throw new Error('no local file store for the document journeys');
   const e = DOCUMENT_COLLECTION_JOURNEY.entityId;
   const like = `${P}%`;
   const pictures = PROJECTS.flatMap((_, k) =>
-    [0, 1].map((n) => ({
+    PAPERS.map((paper, n) => ({
       fileId: id(0x0500 + k * 16 + n),
-      bytes: solidPng(240, 160, n === 0 ? [235, 235, 220] : [210, 220, 235]),
+      bytes: solidPng(240, 160, paper.colour),
     })),
   );
   // The bytes again on every run: the local store may have been cleared since.
@@ -43,6 +52,10 @@ export async function ensureDocumentCollectionJourneys(people: {
       await tx`delete from document_intakes where project_id in (${projects})`;
       await tx`delete from document_requests where project_id in (${projects})`;
       await tx`delete from documents where account_id::text like ${like}`;
+      await tx`delete from project_assignments where project_id in (${projects})`;
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`set local session_replication_role = origin`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
       await tx`alter table whatsapp_messages disable trigger whatsapp_messages_guard`;
@@ -105,6 +118,12 @@ export async function ensureDocumentCollectionJourneys(people: {
           values (${project}, ${e}, ${journey.projectNo}, '2026-27', ${order}, ${account},
                   'residential_rooftop', 'none', 'standard', ${people.projectManager},
                   ${people.projectManager}, ${SEEDED_AT}, ${SEEDED_AT})`;
+        await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+          values (${n(11)}, ${e}, ${project}, ${people.engineer}, ${people.projectManager})`;
+        // At its survey, whose papers the ask named.
+        await tx`insert into project_milestones (id, entity_id, project_id, position, key, title) values
+          (${n(9)}, ${e}, ${project}, 1, 'survey', null),
+          (${n(10)}, ${e}, ${project}, 2, 'handover', null)`;
         await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
                    contact_phone_id, last_inbound_at, created_by)
           values (${thread}, ${e}, ${channel.id}, ${journey.phone.slice(1)}, ${account}, ${phone},
@@ -115,11 +134,8 @@ export async function ensureDocumentCollectionJourneys(people: {
           values (${request}, ${e}, ${project}, ${account}, 'survey',
                   array['electricity_bill', 'identity_proof', 'site_photos'], '2026-04-01',
                   ${SEEDED_AT}, ${people.projectManager}, 'queued', ${thread}, ${n(8)}, ${SEEDED_AT})`;
-        for (const [i, waiting] of [
-          { kind: 'electricity_bill', confidence: 0.62, reason: 'low_confidence' },
-          { kind: 'agreement', confidence: 0.91, reason: 'kind_not_requested' },
-        ].entries()) {
-          const picture = pictures[k * 2 + i];
+        for (const [i, waiting] of PAPERS.entries()) {
+          const picture = pictures[k * PAPERS.length + i];
           if (picture === undefined) throw new Error('no picture');
           const source = id(0x0400 + k * 16 + i);
           const message = id(0x0300 + k * 16 + i);

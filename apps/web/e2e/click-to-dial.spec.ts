@@ -74,12 +74,15 @@ async function switchTo(page: Page, name: string): Promise<void> {
 async function ownPhone(page: Page): Promise<void> {
   await page.goto('/settings/profile');
   const section = page.locator('#dial-phone');
-  await expect(section.getByRole('heading', { name: 'Your phone for calls' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Your mobile numbers' })).toBeVisible();
   const field = await hydrated(section.getByLabel('Your phone number'));
-  await field.fill('98000 00191');
   await expectNoAxeViolations(page);
-  await section.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
+  // A number saved by an earlier journey is no change, and nothing is sent for it.
+  if ((await field.inputValue()) !== '+91 98000 00191') {
+    await field.fill('98000 00191');
+    await section.getByRole('button', { name: 'Save numbers' }).click();
+    await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
+  }
   await expect(field).toHaveValue('+91 98000 00191');
 }
 
@@ -117,7 +120,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     const bar = page.getByRole('region', { name: 'Call from the screen' });
     await expect(bar.getByRole('button', { name: /^Call/ })).toBeEnabled();
     await page.keyboard.press('c');
-    const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
+    const ended = bar.getByText('The call has ended. Choose its result to save it.');
     await expect(ended).toBeVisible({ timeout: 30_000 });
 
     // Another lead, its call dialled by hand and saved, before this one is saved.
@@ -132,7 +135,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     // a search typed before then can lose its Enter to the heading and find nothing. The saved
     // call in the lead's activity shows that the read has arrived.
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toBeVisible();
 
     // Back on the dialled lead, its call still waits for its outcome, and saves as itself.
@@ -141,7 +144,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     await outcomesTakeKeys(page);
     await page.keyboard.press('3');
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toBeVisible();
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     await expect(ended).toHaveCount(0);
@@ -153,7 +156,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     const section = page.locator('#dial-phone');
     const field = await hydrated(section.getByLabel('Your phone number'));
     await field.fill('12345');
-    await section.getByRole('button', { name: 'Save' }).click();
+    await section.getByRole('button', { name: 'Save numbers' }).click();
     await expect(
       section.getByText('Please check the phone number. Enter the 10-digit mobile number.'),
     ).toBeVisible();
@@ -185,7 +188,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     await expectNoAxeViolations(page);
     await expect(status).toContainText('Call ended', { timeout: 15_000 });
     await expect(status).toContainText('0:03');
-    await expect(bar.getByText('The call has ended. Choose its outcome to save it.')).toBeVisible();
+    await expect(bar.getByText('The call has ended. Choose its result to save it.')).toBeVisible();
     await expectNoAxeViolations(page);
     // The viewport only: the timeline below grows with every call the journeys log on this database,
     // and the queue (masked) grows with every lead they add, so its box is held at one height.
@@ -214,14 +217,12 @@ test.describe('click-to-dial as a tele-caller', () => {
     await page.locator('body').press('3');
     await expect(page.getByText(/^Call saved\. Next try /).first()).toBeVisible();
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toBeVisible();
 
     // The bar starts afresh, and a call dialled by hand next on the same lead saves as its own.
     await expect(bar.getByRole('status')).toHaveCount(0);
-    await expect(bar.getByText('The call has ended. Choose its outcome to save it.')).toHaveCount(
-      0,
-    );
+    await expect(bar.getByText('The call has ended. Choose its result to save it.')).toHaveCount(0);
     await expect(bar.getByRole('button', { name: /^Call/ })).toBeEnabled();
     const heading = page.getByRole('heading', { name: lead, level: 2 });
     await heading.focus();
@@ -233,7 +234,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     await expect(page.getByText(/^Call saved\. /).first()).toBeVisible();
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Call result: Not reachable'),
     ).toHaveCount(2);
     const customer = await page.getByRole('link', { name: 'Open customer' }).getAttribute('href');
 

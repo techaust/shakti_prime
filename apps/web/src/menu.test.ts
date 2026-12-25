@@ -83,7 +83,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
   projects: [
     ['projects', 'E G LC PM FE AC'],
     ['visitSchedule', 'E G PM'],
-    ['papersAndApprovals', 'E G PM FE AC'],
+    ['papersAndApprovals', 'E G PM FE'],
   ],
   money: [
     ['paymentsDue', 'E G TL LC AC'],
@@ -110,7 +110,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
 const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines: number }> = {
   executive: { entries: 32, pins: ['orders', 'paymentsDue', 'leads'], lines: 14 },
   general_manager: { entries: 27, pins: ['leads', 'orders', 'visitSchedule'], lines: 14 },
-  accounts: { entries: 22, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
+  accounts: { entries: 21, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
   project_manager: {
     entries: 19,
     pins: ['visitSchedule', 'projects', 'papersAndApprovals'],
@@ -134,7 +134,9 @@ const SETTINGS_SHOWN: [SettingsLineKey, string][] = [
   ['paymentTerms', 'E'],
   ['lenders', 'E'],
   ['pipelinesAndStages', 'E'],
+  ['callResults', 'E'],
   ['leadSources', 'E'],
+  ['referralPartners', 'E'],
   ['projectSteps', 'E'],
   ['checklists', 'E'],
   ['papersToCollect', 'E'],
@@ -180,7 +182,7 @@ describe('where every screen belongs (menu.ts)', () => {
 
   it("opens an entry's own address, and those under it, on the grants of its screen", () => {
     const addressed = ENTRIES.filter((entry: MenuEntry) => entry.href !== undefined);
-    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders']);
+    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders', 'vendors']);
     for (const entry of addressed) {
       expect(entry.screens).toHaveLength(1);
       for (const href of [entry.href ?? '', ...(entry.under ?? [])]) {
@@ -347,10 +349,10 @@ describe('the settings of each role', () => {
     expect(found).toEqual(SETTINGS_SHOWN.map(([key, letters]) => [key, roles(letters).sort()]));
   });
 
-  it('opens 24 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
+  it('opens 26 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
     const count = (role: StaffRoleKey) =>
       staffSettings(grantsForRole(role)).flatMap((g) => g.lines.flatMap((l) => l.screens)).length;
-    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([24, 5, 4]);
+    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([26, 5, 4]);
     expect(count('accounts')).toBe(2);
     expect(staffSettings(grantsForRole('tele_caller_cc'))).toEqual([]);
   });
@@ -395,6 +397,7 @@ describe('the line of the open page (markedEntry)', () => {
     ['/orders/1/0199', 'orders'],
     ['/inventory/reports/stock-age', 'stock'],
     ['/inventory/dispatch/0199/pick', 'dispatch'],
+    ['/procurement', 'purchaseOrders'],
     ['/procurement/orders/new', 'purchaseOrders'],
     ['/procurement/receipts', 'purchaseOrders'],
     ['/procurement/compare', 'vendors'],

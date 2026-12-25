@@ -126,15 +126,19 @@ export const AttendanceDecisionKindSchema = z.enum(ATTENDANCE_DECISION_KINDS);
 export type AttendanceDecisionKind = z.infer<typeof AttendanceDecisionKindSchema>;
 
 /**
- * Why a check-in waits: the phone sent no place; there was no place to measure from; it was
- * farther than allowed; the phone was not sure enough of where it was; its clock ran ahead.
+ * Why a check-in waits: the phone sent no place; the job has no site entered; there was no place to
+ * measure from; it was farther than allowed; the phone was not sure enough of where it was; its
+ * clock ran ahead; or, of a visit, its time does not fit the visit or the phone did not know the
+ * job's site.
  */
 export const CHECK_IN_REVIEW_CAUSES = [
   'no_place',
+  'no_job_site',
   'nothing_to_measure',
   'outside',
   'imprecise',
   'clock_ahead',
+  'time_or_site',
 ] as const;
 export const CheckInReviewCauseSchema = z.enum(CHECK_IN_REVIEW_CAUSES);
 export type CheckInReviewCause = z.infer<typeof CheckInReviewCauseSchema>;
@@ -278,6 +282,8 @@ export const ListStaffInput = z
     view: StaffViewSchema,
     /** In the missing view, only those who lack this. */
     lacks: StaffMissingSchema.optional(),
+    /** One company of the request; the counts are then of its staff alone. */
+    entityId: EntityIdSchema.optional(),
     /** Part of the name; the counts are of what it finds. */
     q: z.string().trim().min(1).max(80).optional(),
     cursor: z.string().min(1).max(1024).optional(),

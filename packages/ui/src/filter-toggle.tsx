@@ -1,9 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { chipClasses, chipLook } from './chip-look';
 import { DoneIcon, ICON_SIZE } from './icons';
 import { join } from './join';
-import { chipClasses, chipLook } from './radio-field';
 
 /**
  * A filter that is on or off (docs/08-design-system.md §6): it applies at once. A tick says that it is

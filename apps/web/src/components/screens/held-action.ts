@@ -5,6 +5,9 @@ import { signInAfter, type CommandFailure } from './use-command';
 /** How long a press is kept on the page before it is sent. */
 export const HOLD_MS = 10_000;
 
+/** How long leaving the page waits for an answer before the person is asked. */
+export const LEAVE_WAIT_MS = 10_000;
+
 /**
  * One press: what it was for, the key it is sent with, and when the person pressed. The key goes
  * with `input` alone, so the time stays out of `input`: a screen reads it from `pressedAt`.
@@ -24,6 +27,12 @@ export interface HoldOptions<I, T> {
   onSent: (action: HeldAction<I>, data: T) => void;
   /** The press back, with its input and key; `gone` when the page that held it has been left. */
   onRefused: (action: HeldAction<I>, failure: CommandFailure, page: { gone: boolean }) => void;
+  /**
+   * The person signs out or changes the company, and what the page held did not go through, or has
+   * no answer yet. The screen asks, saying what stays undone, and calls `leave` if they go all the
+   * same: a way out is never closed by a lost signal.
+   */
+  onLeaving: (unsent: readonly HeldAction<I>[], leave: () => void) => void;
 }
 
 /** What the page shows of the hold. A new object for each change, so React sees it. */
@@ -33,6 +42,8 @@ export interface HoldView<I> {
   sending: readonly HeldAction<I>[];
   /** When the held press goes, in the time of `Date.now()`; null while the clock stands still. */
   endsAt: number | null;
+  /** The person is on the way out, and the page waits for the last answers first. */
+  leaving: boolean;
 }
 
 /** The clock of a hold; the tests hand in one of their own. */
@@ -48,9 +59,14 @@ export interface HoldPage {
   hidden: () => boolean;
   /**
    * Tells when the page is hidden or put away, and when it is about to close; the browser asks its
-   * own question before closing when `closing` answers true. Answers what stops the telling.
+   * own question before closing when `closing` answers true. `leaving` tells of a sign-out or a
+   * change of company, which waits until `leave` is called. Answers what stops the telling.
    */
-  watch: (told: { hidden: () => void; closing: () => boolean }) => () => void;
+  watch: (told: {
+    hidden: () => void;
+    closing: () => boolean;
+    leaving: (leave: () => void) => void;
+  }) => () => void;
   /** The page's address, for the way back after signing in. */
   pathname: () => string;
   goTo: (address: string) => void;
@@ -86,7 +102,8 @@ function sameInput(a: unknown, b: unknown): boolean {
  * for the life of a page.
  *
  * A press goes when its ten seconds end, when another is held, when the page is left, hidden or
- * closed. Each way out takes it from `held` before it calls the action, so two at the same moment
+ * closed. A sign-out and a change of company wait for its answer, since after them it would be
+ * refused. Each way out takes it from `held` before it calls the action, so two at the same moment
  * send it once. On a page that closes, the browser may drop the call: a screen says "sent" only
  * after the answer.
  */
@@ -97,7 +114,7 @@ export function createHold<I, T>(
   newKey: () => string,
 ) {
   let options = first;
-  let view: HoldView<I> = { held: null, sending: [], endsAt: null };
+  let view: HoldView<I> = { held: null, sending: [], endsAt: null, leaving: false };
   let gone = false;
   let failures = 0;
   /** Where an ended sign-in sends the person, once every press on its way has its answer. */
@@ -107,6 +124,11 @@ export function createHold<I, T>(
   const paused = new Set<PausedBy>();
   let stopClock: (() => void) | undefined;
   let stopWatching: (() => void) | undefined;
+  /** What the person asked for, once the last answers are here; the latest one asked for. */
+  let wayOut: (() => void) | undefined;
+  /** What was refused since they asked. */
+  let refused: HeldAction<I>[] = [];
+  let stopWaiting: (() => void) | undefined;
   const readers = new Set<() => void>();
 
   /** The page is watched only while a press could be lost: a closing listener costs the back cache. */
@@ -120,6 +142,7 @@ export function createHold<I, T>(
           sendHeld();
           return view.sending.length > 0;
         },
+        leaving,
       });
     } else {
       stopWatching?.();
@@ -149,23 +172,55 @@ export function createHold<I, T>(
     void answer(action);
   }
 
+  /** Sends what is held, and leaves once every answer has come; asks first when one does not. */
+  function leaving(leave: () => void): void {
+    const waiting = wayOut !== undefined;
+    wayOut = leave;
+    if (waiting) return;
+    refused = [];
+    stopWaiting = clock.after(LEAVE_WAIT_MS, endWait);
+    change({ leaving: true });
+    sendHeld();
+    if (view.sending.length === 0) endWait();
+  }
+
+  function endWait(): void {
+    const leave = wayOut;
+    if (leave === undefined) return;
+    stopWaiting?.();
+    wayOut = undefined;
+    const unsent = [...refused, ...view.sending];
+    change({ leaving: false });
+    if (unsent.length === 0) leave();
+    else options.onLeaving(unsent, leave);
+  }
+
   async function answer(action: HeldAction<I>): Promise<void> {
     // Called before anything is waited for: a page that is closing gives no second chance.
     const result = await settle(() => options.send(action));
     change({ sending: view.sending.filter((other) => other !== action) });
     if (result.ok) {
+      refused = refused.filter((other) => other.key !== action.key);
       options.onSent(action, result.data);
     } else {
       failures += 1;
+      if (wayOut !== undefined) refused.push(action);
       const { error, reference, field } = result;
       options.onRefused(action, { error, reference, field, attempt: failures }, { gone });
       signIn ??= signInAfter(error, page.pathname());
       // The press still held is refused too: the screen is told of it before the page goes.
       if (signIn !== undefined) sendHeld();
     }
-    if (signIn === undefined || view.sending.length > 0) return;
+    if (view.sending.length > 0) return;
+    if (signIn === undefined) {
+      endWait();
+      return;
+    }
     const address = signIn;
     signIn = undefined;
+    // Signed out already: there is nothing left to leave.
+    stopWaiting?.();
+    wayOut = undefined;
     page.goTo(address);
   }
 
@@ -214,8 +269,8 @@ export function createHold<I, T>(
         ? { input, key: again.key, pressedAt: again.pressedAt }
         : { input, key: newKey(), pressedAt: new Date(clock.now()) };
       change({ held: action, endsAt: resting.length > 0 ? null : runClock() });
-      // Nobody can see the notice: the ways out below have gone by already.
-      if (gone || page.hidden()) sendHeld();
+      // Nobody can see the notice, or the person is on the way out already.
+      if (gone || view.leaving || page.hidden()) sendHeld();
     },
     undo: (): HeldAction<I> | null => {
       const action = view.held;

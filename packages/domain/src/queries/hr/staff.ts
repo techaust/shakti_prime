@@ -100,11 +100,12 @@ function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
   return sql`
     with found as (
       select e.id, e.entity_id, e.name, lower(e.name) as sort_name, e.office, e.manager_id,
-             e.user_id, e.shift_id, e.joined_on, e.left_on, e.active,
-             ${settles ? sql`case when e.active then ${lackingArray} end` : sql`null::text[]`}
+             e.user_id, e.shift_id, e.joined_on, e.left_on, app.on_staff(e.left_on) as active,
+             ${settles ? sql`case when app.on_staff(e.left_on) then ${lackingArray} end` : sql`null::text[]`}
                as missing
         from employees e
-       where ${search}),
+       where ${search}
+         and ${input.entityId === undefined ? sql`true` : sql`e.entity_id = ${input.entityId}`}),
     page as (
       select f.* from found f
        where ${inView[input.view]} ${after}
@@ -143,6 +144,11 @@ export async function listStaff(
   at: Date = new Date(),
 ): Promise<StaffPageDto> {
   const input = parseQueryInput(ListStaffInput, rawInput, 'hr.staff.list');
+  if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'company outside the request scope', {
+      reason: 'config_company_scope',
+    });
+  }
   if (input.view === 'missing') checkPermission(ctx.principal, 'hr.employee.write', 'all');
   const [found] = (await ctx.tx.execute(staffPageSql(ctx, input))) as unknown as {
     counts: StaffCounts;
@@ -221,7 +227,7 @@ export async function readPersonFigures(
   const grants = ctx.principal.permissions;
   const [person] = (await ctx.tx.execute(sql`
     select e.entity_id as "entityId", e.user_id as "userId",
-           case when e.active then to_jsonb(${lackingArray}) end as missing
+           case when app.on_staff(e.left_on) then to_jsonb(${lackingArray}) end as missing
       from employees e
      where e.id = ${input.employeeId}::uuid`)) as unknown as {
     entityId: number;

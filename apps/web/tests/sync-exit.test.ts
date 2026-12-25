@@ -31,6 +31,7 @@ import {
   type FieldKeys,
   type RecordedCommand,
 } from './support/field-phone';
+import { visitShown } from './support/visit-shown';
 
 // G4's scripted sync test (docs/runs/phase4/g4-phase4-exit.md point 2; ROADMAP §6's "sync
 // conflict cases exercised"; PRD FLD-02), through the real routes on Postgres: two Field
@@ -341,6 +342,7 @@ describe('two phones five days offline, the office meanwhile, every command answ
       entityId: E,
       slotId: slotLeft,
       reason: 'Another engineer takes this job',
+      seen: await visitShown(slotLeft),
     });
     await fx.unassign(left, E2);
 

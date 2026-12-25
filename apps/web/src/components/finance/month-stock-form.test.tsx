@@ -216,7 +216,7 @@ describe('a month a colleague changed meanwhile', () => {
     await held.answer(0, {
       ok: false,
       error: 'stock_check_corrected',
-      changed: { ...theirs, version: 3 },
+      moneyChanged: { ...theirs, version: 3 },
     });
     expect(page()).toContain(
       'This month was corrected by Lata Soni while this page was open: it is now ₹48,50,000.00 in Tally. Nothing was saved now. The note with it: “Two pumps not billed”',
@@ -242,7 +242,7 @@ describe('a month a colleague changed meanwhile', () => {
     await held.answer(0, {
       ok: false,
       error: 'stock_check_exists',
-      changed: { ...theirs, version: 1, note: null, by: null },
+      moneyChanged: { ...theirs, version: 1, note: null, by: null },
     });
     expect(page()).toContain(
       'This month was recorded by a colleague while this page was open: ₹48,50,000.00 in Tally. Nothing was saved now. What you typed is still here.',

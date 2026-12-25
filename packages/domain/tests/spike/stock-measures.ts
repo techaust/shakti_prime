@@ -46,7 +46,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getStockCard, listStockBalances } from '../../src/queries/inventory/stock';
 import { checkStockLedger } from '../../src/queries/platform/stock-alert-counts';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
-import { orderSeen } from '../fixtures/seen';
+import { orderSeen, receivedSeen } from '../fixtures/seen';
 import { draftOrder, reservationFixture } from '../stock/reservation-fixture';
 
 const PREFIX = 'STX-';
@@ -293,6 +293,7 @@ async function receipt(manager: Principal, tag: string): Promise<void> {
   const started = performance.now();
   await run(manager, postGoodsReceipt, {
     purchaseOrderId: po.id,
+    seen: await receivedSeen(po.id),
     lines: [{ poLineId: line?.id, qty: String(SERIALS), binId: ids.bin, serialNos }],
   });
   out(`\n=== 3. procurement.grn.post, one line of ${String(SERIALS)} serials ===`);

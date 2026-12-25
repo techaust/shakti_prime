@@ -627,6 +627,281 @@ describe('the definers that make a project (ADR 0020)', () => {
   });
 });
 
+describe('the set reads of the project lists: missing papers and goods of many projects', () => {
+  const EVERY_ROLE = ROLE_KEYS.filter((r) => !r.includes(':'));
+  const uuids = (projects: string[]) => sql`${`{${projects.join(',')}}`}::uuid[]`;
+  const every = ALL_ENTITY_IDS.flatMap((e) => [projectA(e), projectB(e), projectC(e)]);
+  /** The projects of the suite the caller reads, under the policies. */
+  const readable = (who: Principal) =>
+    withRequestContext(who, {}, async ({ tx }) =>
+      (
+        (await tx.execute(
+          sql`select id::text as id from projects where id = any(${uuids(every)}) order by id`,
+        )) as unknown as { id: string }[]
+      ).map((r) => r.id),
+    );
+
+  it('goods: one word for each project the caller reads, and no row for any other', async () => {
+    let answered = 0;
+    for (const role of EVERY_ROLE) {
+      for (const e of [1, 3]) {
+        for (const who of [actingAs(role, e), actingAs(role, e, CONVERTER)]) {
+          const call = sql`select project_id::text as id, goods from app.projects_goods(${uuids(every)}) order by 1`;
+          if (!hasGrant(who.permissions, 'projects.read', 'own')) {
+            expect(codeOf(await attempt(who, call)), role).toBe('42501');
+            continue;
+          }
+          const rows = await withRequestContext(
+            who,
+            {},
+            async ({ tx }) =>
+              (await tx.execute(call)) as unknown as { id: string; goods: string }[],
+          );
+          expect(
+            rows.map((r) => r.id),
+            `${role} in ${String(e)}`,
+          ).toEqual(await readable(who));
+          expect(rows.every((r) => ['waiting', 'on_the_way', 'arrived'].includes(r.goods))).toBe(
+            true,
+          );
+          answered += rows.length;
+        }
+      }
+    }
+    expect(answered).toBeGreaterThan(0);
+  });
+
+  it('goods: waiting until a dispatch leaves, on the way, arrived once every one is delivered', async () => {
+    const manager = actingAs('project_manager', 1, MANAGER);
+    const goodsAfter = async (states: string[], order = 'dispatched') => {
+      try {
+        await asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`set local session_replication_role = replica`;
+            await tx`update sales_orders set state = ${order}, cancel_reason = null where id = ${cancelledOrder(1)}`;
+            const [from] = await tx<{ id: string }[]>`
+              select id from dispatches where entity_id = 1 and kind = 'delivery'
+                 and sales_order_id is not null order by id limit 1`;
+            if (!from) throw new Error('no fixture dispatch');
+            for (const [n, state] of states.entries()) {
+              await tx`insert into dispatches
+                select (jsonb_populate_record(d, jsonb_build_object(
+                  'id', ${qid(0x0500 | n)}::text, 'state', ${state}::text,
+                  'sales_order_id', ${cancelledOrder(1)}::text,
+                  'dispatch_no', ${990_000 + n}::int,
+                  'cancel_reason', case when ${state} = 'cancelled' then 'projects suite' end,
+                  'departed_at', case when ${state} in ('in_transit', 'delivered') then now() end,
+                  'delivered_at', case when ${state} = 'delivered' then now() end,
+                  'arrival_photo_file_id', case when ${state} = 'delivered' then ${paperFile}::text end,
+                  'consignment_value', case when ${state} <> 'cancelled' then 1 end))).*
+                  from dispatches d where d.id = ${from.id}`;
+            }
+          }),
+        );
+        const [row] = await withRequestContext(
+          manager,
+          {},
+          async ({ tx }) =>
+            (await tx.execute(
+              sql`select goods from app.projects_goods(${uuids([projectC(1)])})`,
+            )) as unknown as { goods: string }[],
+        );
+        return row?.goods;
+      } finally {
+        await asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`set local session_replication_role = replica`;
+            await tx`delete from dispatches where id::text like ${qlike}`;
+            await tx`update sales_orders set state = 'cancelled', cancel_reason = 'projects suite' where id = ${cancelledOrder(1)}`;
+          }),
+        );
+      }
+    };
+    expect(await goodsAfter([])).toBe('waiting');
+    expect(await goodsAfter(['cancelled'])).toBe('waiting');
+    expect(await goodsAfter(['delivered', 'ready'])).toBe('waiting');
+    expect(await goodsAfter(['delivered', 'in_transit'])).toBe('on_the_way');
+    expect(await goodsAfter(['delivered', 'cancelled'])).toBe('arrived');
+    // Lines are still to be sent, though every dispatch made so far is delivered; and after the
+    // customer sent everything back.
+    expect(await goodsAfter(['delivered'], 'partially_dispatched')).toBe('waiting');
+    expect(await goodsAfter(['delivered', 'in_transit'], 'partially_dispatched')).toBe(
+      'on_the_way',
+    );
+    expect(await goodsAfter(['delivered'], 'confirmed')).toBe('waiting');
+    expect(await goodsAfter(['delivered'], 'invoiced')).toBe('arrived');
+  });
+
+  it('who changed a project: for whoever writes it, the last person of each field, no more', async () => {
+    const asked = (
+      who: Principal,
+      { project = projectA(1), what = 'people', fields = 'ownerId,assigneeIds' } = {},
+    ) =>
+      withRequestContext(who, {}, async ({ tx }) =>
+        (
+          (await tx.execute(sql`select person::text as id from app.project_changed_by(
+            ${project}::uuid, ${what}, ${`{${fields}}`}::text[]) as c(person) order by 1`)) as unknown as {
+            id: string;
+          }[]
+        ).map((r) => r.id),
+      );
+    const rows: [string, string, unknown, unknown, string, string][] = [
+      // The older change of the owner is not the last one; a hold is no change of people.
+      [CONVERTER, 'ok', { ownerId: null }, { ownerId: MANAGER }, '3 days', 'project'],
+      [
+        MANAGER,
+        'ok',
+        { ownerId: MANAGER, assigneeIds: [] },
+        { ownerId: null, assigneeIds: [] },
+        '2 days',
+        'project',
+      ],
+      [CONVERTER, 'ok', { state: 'active' }, { state: 'on_hold' }, '1 day', 'project'],
+      [CONVERTER, 'ok', null, { ownerId: MANAGER }, '1 hour', 'project'],
+      [CONVERTER, 'denied', { ownerId: null }, { ownerId: MANAGER }, '1 hour', 'project'],
+      [CONVERTER, 'ok', { assigneeIds: [] }, { assigneeIds: [MANAGER] }, '40 days', 'project'],
+      [CONVERTER, 'ok', { ownerId: null }, { ownerId: MANAGER }, '1 minute', 'quote'],
+    ];
+    try {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          for (const [n, [by, outcome, before, after, ago, type]] of rows.entries()) {
+            await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                       aggregate_type, aggregate_id, outcome, before_json, after_json, created_at)
+              values (${qid(0x0700 | n)}, 1, ${by}, 'user', 'projects.project.assign', ${type},
+                      ${projectA(1)}, ${outcome}, ${JSON.stringify(before)}::text::jsonb,
+                      ${JSON.stringify(after)}::text::jsonb, now() - ${ago}::interval)`;
+          }
+        }),
+      );
+      const manager = actingAs('project_manager', 1, MANAGER);
+      expect(await asked(manager)).toEqual([MANAGER]);
+      expect(await asked(manager, { fields: 'assigneeIds' })).toEqual([]);
+      // Only the fields of the two forms, only the project's own rows, only a project they write.
+      expect(await asked(manager, { fields: 'state' })).toEqual([]);
+      expect(await asked(manager, { project: projectB(1) })).toEqual([]);
+      expect(await asked(manager, { what: 'details' })).toEqual([]);
+      expect(await asked(actingAs('project_manager', 2, MANAGER))).toEqual([]);
+      const refused = await attempt(
+        manager,
+        sql`select * from app.project_changed_by(${projectA(1)}::uuid, 'money', '{ownerId}')`,
+      );
+      expect(codeOf(refused)).toBe('22023');
+      for (const role of ['accounts', 'tele_caller_cc', 'system:workers'] as const) {
+        await expect(asked(actingAs(role, 1)), role).rejects.toThrow();
+      }
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from audit_logs where id::text like ${qlike}`;
+        }),
+      );
+    }
+  });
+
+  it('papers: what app.project_missing_documents() answers for the current step of each', async () => {
+    // Both steps of company 1 ask for a paper; nothing is filed for project C's step.
+    const asked = [id(0x0911), id(0x0912)];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into document_requirements (id, entity_id, flow, step_key, requirement_key, mandatory,
+                   accepted_kinds, position) values
+          (${asked[0] ?? ''}, 1, 'standard', 'survey', 'property_papers', true, array['property_papers'], 9),
+          (${asked[1] ?? ''}, 1, 'standard', 'survey', 'bank_proof', false, array['bank_proof'], 10)
+          on conflict do nothing`;
+        // The survey of project C has its site photo: it counts as filed, in both readings.
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into survey_photos (id, entity_id, survey_id, project_id, file_id, requirement_code, added_by)
+          values (${qid(0x0600)}, 1, ${qid(0x0601)}, ${projectC(1)}, ${paperFile}, 'site_photos', ${MANAGER})
+          on conflict do nothing`;
+      }),
+    );
+    let compared = 0;
+    const photoless = new Set<string>();
+    for (const role of EVERY_ROLE) {
+      for (const who of [actingAs(role, 1), actingAs(role, 2), actingAs(role, 1, CONVERTER)]) {
+        const call = sql`select project_id::text as id, step_key, missing
+          from app.projects_missing_documents(${uuids(every)}) order by 1`;
+        if (!hasGrant(who.permissions, 'projects.read', 'own')) {
+          expect(codeOf(await attempt(who, call)), role).toBe('42501');
+          continue;
+        }
+        const [rows, oneByOne] = await withRequestContext(who, {}, async ({ tx }) => {
+          const all = (await tx.execute(call)) as unknown as {
+            id: string;
+            step_key: string;
+            missing: string[];
+          }[];
+          const each = (await tx.execute(sql`
+            select p.id::text as id, h.key as step_key,
+                   array(select k from app.project_missing_documents(p.id, h.key) k) as missing
+              from projects p
+              join lateral (select m.key from project_milestones m
+                             where m.project_id = p.id and m.state = 'open'
+                             order by m.position limit 1) h on true
+             where p.id = any(${uuids(every)}) and p.flow = 'standard'
+             order by 1`)) as unknown as typeof all;
+          return [all, each.filter((r) => r.missing.length > 0)];
+        });
+        expect(rows, role).toEqual(oneByOne);
+        compared += rows.length;
+        for (const r of rows) if (r.missing.includes('site_photos')) photoless.add(r.id);
+      }
+    }
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from survey_photos where id = ${qid(0x0600)}`;
+      }),
+    );
+    expect(compared).toBeGreaterThan(0);
+    expect(photoless.has(projectA(1)) || photoless.has(projectB(1))).toBe(true);
+    expect(photoless.has(projectC(1))).toBe(false);
+  });
+
+  it('are for the request roles alone, with an empty search path, and answer the reader pool', async () => {
+    for (const signature of [
+      'app.projects_goods(uuid[])',
+      'app.projects_missing_documents(uuid[])',
+    ]) {
+      const [row] = await withoutContext(sql`
+        select has_function_privilege('app_user', ${signature}, 'execute') as app,
+               has_function_privilege('app_reader', ${signature}, 'execute') as reader,
+               has_function_privilege('auth_service', ${signature}, 'execute') as auth,
+               has_function_privilege('outbox_publisher', ${signature}, 'execute') as outbox,
+               has_function_privilege('readonly_reporter', ${signature}, 'execute') as reporter,
+               has_function_privilege('public', ${signature}, 'execute') as pub,
+               p.prosecdef as definer, p.proconfig as config
+          from pg_proc p where p.oid = ${signature}::regprocedure`);
+      expect(row).toMatchObject({
+        app: true,
+        reader: true,
+        auth: false,
+        outbox: false,
+        reporter: false,
+        pub: false,
+        definer: true,
+      });
+      expect(row?.config).toContain('search_path=""');
+    }
+    for (const call of [
+      sql`select * from app.projects_goods(${uuids(every)})`,
+      sql`select * from app.projects_missing_documents(${uuids(every)})`,
+    ]) {
+      await expect(withoutContext(call)).rejects.toThrow();
+      const fromReader = await withRequestContext(
+        actingAs('general_manager', 1),
+        {},
+        async ({ tx }) => ((await tx.execute(call)) as unknown as unknown[]).length,
+        { reader: true },
+      );
+      expect(fromReader).toBe(await attempt(actingAs('general_manager', 1), call));
+    }
+  });
+});
+
 describe('the project of a cancelled order: the platform alone closes it (J1 review 2)', () => {
   const find = (who: Principal, order: string) =>
     attempt(who, sql`select * from app.order_cancelled_project(1::smallint, ${order}::uuid)`);

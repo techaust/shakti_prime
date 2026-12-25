@@ -11,10 +11,7 @@ export function warrantyListHref(entityId: number, state?: WarrantyClaimState): 
   return `/inventory/warranty?${query.toString()}` as Route;
 }
 
-/** One claim's sheet. */
-export function warrantyClaimHref(entityId: number, claimId: string): Route {
-  return `/inventory/warranty/${claimId}?company=${String(entityId)}` as Route;
-}
+export { warrantyClaimHref } from './warranty-claim-href';
 
 /** How each state of a claim reads as a badge. */
 export const CLAIM_STATE_TONE: Record<WarrantyClaimState, StatusTone> = {

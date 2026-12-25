@@ -182,7 +182,7 @@ beforeAll(async () => {
     paper: nextId(),
   };
   projectId = f.project;
-  projectNo = `PKR/PRJ/2098-99/${inLetters(f.project.slice(-4))}`;
+  projectNo = `PKR/PRJ/2098-99/${inLetters(f.project.slice(-8))}`;
   const owner = manager.id;
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -208,14 +208,14 @@ beforeAll(async () => {
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, sizing_id, created_by)
-        values (${f.quote}, ${ENTITY}, ${`PKR/Q/2098-99/${inLetters(f.quote.slice(-4))}`}, '2098-99', ${f.lead},
+        values (${f.quote}, ${ENTITY}, ${`PKR/Q/2098-99/${inLetters(f.quote.slice(-8))}`}, '2098-99', ${f.lead},
                 ${f.account}, ${f.site}, ${tierId('dealer')}, ${PRICE_LIST}, 'pm_surya_ghar', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${f.sizing}, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
                  account_type, site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state,
                  subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by,
                  created_by)
-        values (${f.order}, ${ENTITY}, ${`PKR/SO/2098-99/${inLetters(f.order.slice(-4))}`}, '2098-99', ${f.quote},
+        values (${f.order}, ${ENTITY}, ${`PKR/SO/2098-99/${inLetters(f.order.slice(-8))}`}, '2098-99', ${f.quote},
                 ${f.lead}, ${f.account}, 'farm', ${f.site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra',
                 'confirmed', ${PRICE}, 0, 0, 0, 0, 0, ${PRICE}, now(), ${owner}, ${owner})`;
       const items = [

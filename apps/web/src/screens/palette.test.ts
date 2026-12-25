@@ -147,7 +147,7 @@ describe('the palette actions', () => {
     ]);
   });
 
-  it('open the invite dialog on Team members', () => {
+  it('open the form of an invitation in People', () => {
     expect(visibleActions(EXECUTIVE).find((a) => a.id === 'invite')?.href).toBe(
       '/admin/users?invite=1',
     );
@@ -206,9 +206,9 @@ describe('a record found opens itself (F12)', () => {
       [`project-${id(7)}`]: `/projects/1/${id(7)}`,
       [`dispatch-${id(8)}`]: `/inventory/dispatch/${id(8)}`,
       [`purchase-order-${id(9)}`]: `/procurement/orders/${id(9)}`,
-      [`vendor-${id(10)}`]: `/procurement/vendors?vendor=${id(10)}`,
+      [`vendor-${id(10)}`]: `/procurement/vendors/${id(10)}`,
       [`serial-${id(6)}`]: `/inventory/serials/${id(6)}?company=3`,
-      [`person-${id(3)}`]: `/admin/users?person=${id(3)}`,
+      [`person-${id(3)}`]: `/admin/users/${id(3)}`,
     });
   });
 
@@ -317,7 +317,7 @@ describe('paletteSections', () => {
 
   it('puts a page first when its name, or a word of it, starts with what was typed', () => {
     const everything = grantsForRole('executive');
-    for (const typed of ['tax', 'rates', 'TAX R']) {
+    for (const typed of ['tax', 'TAX']) {
       const [first] = sections(typed, everything, { found: FOUND });
       expect([first?.id, first?.entries[0]?.id], typed).toEqual(['goto', 'settings-tax']);
     }

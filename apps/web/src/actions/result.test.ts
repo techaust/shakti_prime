@@ -72,6 +72,7 @@ describe('action results (review 3)', () => {
       personId: '01990000-0000-7000-8000-00000000c501',
       slotId: null,
       projectNo: null,
+      customerName: null,
       unavailabilityId: null,
       unavailabilityKind: 'leave',
       neededMin: null,
@@ -116,6 +117,37 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the movement a receipt could not be taken back for, and nothing else of the refusal', () => {
+    const movedOn = {
+      item: 'Pump 5 HP',
+      unit: 'nos',
+      qty: '1.000',
+      serialNo: null,
+      reason: 'transfer',
+      from: 'A1',
+      to: 'B2',
+      movedAt: '2026-12-24T05:00:00.000Z',
+      byHand: true,
+    };
+    const refusal = (reason: string, over: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', {
+          reason,
+          movedOn: { ...movedOn, ...over },
+          inner: 'kept back',
+        }),
+      );
+    const plain = { ok: false, error: 'goods_receipt_moved_on' };
+    expect(refusal('goods_receipt_moved_on', {})).toEqual({ ...plain, movedOn });
+    // One with anything beside it, or of another refusal, is not answered.
+    expect(refusal('goods_receipt_moved_on', { unitCost: '40' })).toEqual(plain);
+    expect(refusal('goods_receipt_over_order', {})).toEqual({
+      ok: false,
+      error: 'goods_receipt_over_order',
+    });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -125,6 +157,19 @@ describe('action results (review 3)', () => {
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
   });
 
+  it('name the serial number a refusal is about, which the person scanned, and no other detail', () => {
+    const e = new DomainError('validation_failed', 'stock count refused', {
+      reason: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+      itemId: 'someone’s',
+    });
+    expect(actionFailure('x', e)).toEqual({
+      ok: false,
+      error: 'stock_count_serial_unknown',
+      serialNo: 'KL-0007',
+    });
+  });
+
   it('carry what changed on a money page, only as the contract words it', () => {
     const refused = (changed: unknown) =>
       actionFailure(
@@ -132,24 +177,62 @@ describe('action results (review 3)', () => {
         new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
       );
     const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
-    expect(refused(changed)).toEqual({ ok: false, error: 'expense_month_changed', changed });
+    expect(refused(changed)).toEqual({
+      ok: false,
+      error: 'expense_month_changed',
+      moneyChanged: changed,
+    });
     for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
       expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
     }
   });
 
-  it('name the first field of an input problem', () => {
+  it('carry who changed a setting and what, when the refusal names it as agreed', () => {
+    const changed = {
+      by: ['An Executive'],
+      self: false,
+      things: [{ how: 'added', name: 'Later' }],
+    };
+    const refusal = (details: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'changed', {
+          reason: 'dispositions_changed_meanwhile',
+          ...details,
+        }),
+      );
+    expect(refusal({ changed })).toEqual({
+      ok: false,
+      error: 'dispositions_changed_meanwhile',
+      changed,
+    });
+    expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
+  });
+
+  it('name the first field of an input problem, and each other field once with its own sentence', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [
         { path: 'contact.phone', message: 'x' },
         { path: 'account.type', message: 'y' },
+        { path: 'gstin', message: 'gstin_invalid' },
+        { path: 'gstin', message: 'gstin_state_mismatch' },
+        { path: 'contact.phone', message: 'z' },
+        { path: '', message: 'the whole input' },
       ],
     });
     expect(actionFailure('x', e)).toEqual({
       ok: false,
       error: 'validation_failed',
       field: 'contact.phone',
+      others: [
+        { field: 'account.type', error: 'validation_failed' },
+        { field: 'gstin', error: 'gstin_invalid' },
+      ],
     });
+    const one = new DomainError('validation_failed', 'bad', {
+      issues: [{ path: 'gstin', message: 'gstin_invalid' }],
+    });
+    expect(actionFailure('x', one)).toEqual({ ok: false, error: 'gstin_invalid', field: 'gstin' });
   });
 
   it('name the field a domain error names itself, whatever its code', () => {

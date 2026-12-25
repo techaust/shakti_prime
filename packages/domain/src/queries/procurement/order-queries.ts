@@ -38,18 +38,19 @@ import { readsRates } from './vendor-read';
  * Purchase orders, goods receipts and reorder rules (docs/03-roadmap-appendix/phase3.md §7.2). Every
  * read here but `getPurchaseOrder`'s rate branch reads no rate at all; that branch reads
  * `po_line_rates` only after the caller's `procurement.rate.read` is checked, and row security
- * narrows the rows again. Orders and receipts are read by a company's stock readers and order
- * writers, as their policies say.
+ * narrows the rows again. Orders and receipts are read by a company's stock readers
+ * (`readsOrders`).
  */
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-/** Whether the caller reads a company's orders: its stock readers and order writers. */
+/**
+ * Whether the caller reads a company's orders: its stock readers, whom every role that writes orders
+ * is one of. Row security shows an order to a writer too, but the hub it goes to only to a stock
+ * reader, and an order without its hub is no list, count or page: one rule for all of them.
+ */
 export function readsOrders(principal: Principal): boolean {
-  return (
-    hasGrant(principal.permissions, 'inventory.stock.read', 'entity') ||
-    hasGrant(principal.permissions, 'procurement.po.write', 'entity')
-  );
+  return hasGrant(principal.permissions, 'inventory.stock.read', 'entity');
 }
 
 function assertOrderReader(principal: Principal): void {
@@ -96,16 +97,18 @@ export const reorderAlert: SQL = sql`(p.state = 'draft' and p.source = 'reorder'
 /** Every other draft, which waits for a person's approval. */
 export const awaitingApproval: SQL = sql`(p.state = 'draft' and not ${reorderAlert})`;
 
+/** An order that still brings goods: approved, sent or partly received (over the alias `p`). */
+export const openPurchaseOrder: SQL = sql`p.state in (${sql.join(
+  OPEN_STATES.map((st) => sql`${st}`),
+  sql`, `,
+)})`;
+
 /** `purchaseOrderOverdue()` in SQL: open, past its expected date by the workshop's days in India. */
 export function purchaseOrderOverdueSql(
   now: Date,
   days: number = WORKSHOP_DEFAULTS.procurement.overdueAfterDays,
 ): SQL {
-  const states = sql.join(
-    OPEN_STATES.map((st) => sql`${st}`),
-    sql`, `,
-  );
-  return sql`(p.state in (${states}) and p.expected_at is not null
+  return sql`(${openPurchaseOrder} and p.expected_at is not null
               and p.expected_at + ${days}::int < ${istCalendarDate(now)}::date)`;
 }
 
@@ -201,6 +204,8 @@ interface SheetRow extends Record<string, unknown> {
   poNo: string;
   vendorId: string;
   vendorName: string;
+  /** Not read for the printed copy, which is of an approved order. */
+  vendorArchived?: boolean;
   deliverToWarehouseId: string;
   hubName: string;
   state: string;
@@ -261,7 +266,8 @@ async function readOrder(
 ): Promise<{ order: PurchaseOrderDto; lines: LineRow[] }> {
   const [row] = (await ctx.tx.execute(sql`
     select p.id, p.entity_id as "entityId", p.po_no as "poNo", p.vendor_id as "vendorId",
-           v.name as "vendorName", p.deliver_to_warehouse_id as "deliverToWarehouseId",
+           v.name as "vendorName", not v.is_active as "vendorArchived",
+           p.deliver_to_warehouse_id as "deliverToWarehouseId",
            w.name as "hubName", p.state, p.source, p.expected_at::text as "expectedAt",
            p.drafted_by as "draftedBy", d.display_name as "draftedByName",
            p.approved_by as "approvedBy", a.display_name as "approvedByName",
@@ -297,6 +303,7 @@ async function readOrder(
 function orderDtoOf(row: SheetRow, lines: LineRow[], now: Date): PurchaseOrderDto {
   return PurchaseOrderDto.parse({
     ...row,
+    vendorArchived: row.vendorArchived ?? false,
     approvedAt: iso(row.approvedAt),
     sentAt: iso(row.sentAt),
     createdAt: iso(row.createdAt),
@@ -354,6 +361,7 @@ function withRates(
         lineCount: lines.length,
         linesComplete: totals !== null,
         grandTotalPaise: totals === null ? null : toPaise(totals.grandTotal),
+        vendorActive: !order.vendorArchived,
         draftedBy: order.draftedBy,
       },
       reader,
@@ -385,7 +393,10 @@ export async function getPurchaseOrder(
   return withRates(order, lines, rates, ctx.principal, now);
 }
 
-/** Receive goods: the order without values and the bins of its hub goods may come into. */
+/**
+ * Receive goods: the order without values, the bins of its hub goods may come into, and what is in
+ * already, by line and by receipt with who saved it.
+ */
 export async function getReceiveGoods(
   ctx: QueryContext,
   rawInput: unknown,
@@ -403,7 +414,24 @@ export async function getReceiveGoods(
     code: string;
     kind: string;
   }[];
-  return ReceiveGoodsDto.parse({ order, bins });
+  const receipts = (await ctx.tx.execute(sql`
+    select g.id, g.grn_no as "grnNo", g.state, w.display_name as "byName",
+           coalesce(g.reversed_at, g.received_at) as at,
+           (select json_agg(json_build_object('poLineId', gl.po_line_id, 'qty', gl.qty::text))
+              from goods_receipt_lines gl where gl.receipt_id = g.id) as lines
+      from goods_receipts g
+      left join principals w on w.id = coalesce(g.reversed_by, g.received_by)
+     where g.po_id = ${order.id}
+     order by coalesce(g.reversed_at, g.received_at) desc, g.id desc`)) as unknown as (Record<
+    string,
+    unknown
+  > & { at: Date | string })[];
+  return ReceiveGoodsDto.parse({
+    order,
+    bins,
+    received: order.lines.map((l) => ({ poLineId: l.id, qty: l.qtyReceived })),
+    receipts: receipts.map((r) => ({ ...r, at: iso(r.at) })),
+  });
 }
 
 const ReceiptCursor = z.object({ at: CursorTimeSchema, id: IdSchema }).strict();

@@ -6,6 +6,7 @@ export const RECORD_KINDS = [
   'agentRun',
   'attendanceCheckIn',
   'attendanceCorrection',
+  'crew',
   'customer',
   'dispatch',
   'employee',
@@ -15,6 +16,8 @@ export const RECORD_KINDS = [
   'lead',
   'leaveRequest',
   'order',
+  'paper',
+  'priceList',
   'privacyCase',
   'privacyIncident',
   'project',
@@ -25,6 +28,7 @@ export const RECORD_KINDS = [
   'stockReturn',
   'tallyCheck',
   'tallyRecord',
+  'visit',
   'warrantyClaim',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];

@@ -11,7 +11,7 @@
 // The app shell's own: the theme, contrast and password values.
 export { CONTRASTS, isTheme, PASSWORD_MIN_LENGTH, THEMES } from './theme-values';
 
-// Team members, sessions and what a role may see.
+// People, sessions and what a role may see.
 export {
   USER_STATUSES,
   SESSION_REVOKE_REASONS,
@@ -57,6 +57,7 @@ export {
 
 // WhatsApp and a company's channels.
 export {
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,
@@ -81,6 +82,7 @@ export {
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
   SALES_ORDER_STATES,
+  DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
   TARGET_METRICS,
   TARGET_PERIODS,
@@ -159,14 +161,19 @@ export {
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT,
 } from './contract-values-by-area/lists';
 
 // Items, kits and price lists.
 export {
   ITEM_CATEGORIES,
   ITEM_UNITS,
+  PIECE_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
+  PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
+  PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
 // Settings for calling, scoring, stages and commission.
@@ -205,6 +212,7 @@ export {
   STOCK_COUNT_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_LINE_STATES,
+  STOCK_ITEMS_ONLY,
 } from './contract-values-by-area/stock';
 
 // Warranty claims.
@@ -227,6 +235,7 @@ export {
 
 // Leave and time away.
 export {
+  REINSTATE_REASON_MAX,
   LEAVE_REQUEST_STATES,
   LEAVE_MOVEMENT_KINDS,
   ISO_WEEKDAYS,
@@ -275,6 +284,7 @@ export {
   PROJECT_SEGMENTS,
   MILESTONE_STATES,
   DEFAULT_PROJECT_STEPS,
+  PROJECT_ORDER_CANCELLED_REASON,
 } from './contract-values-by-area/projects';
 
 // Customer loans.
@@ -308,6 +318,7 @@ export {
   MILESTONE_STEPS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
 } from './contract-values-by-area/payments';
 

@@ -365,29 +365,22 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: VisitScheduleIcon,
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
-  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
-  // projects.
+  // Papers customers sent, approvals of PM Surya Ghar projects and checks to sign off, for whoever
+  // writes projects; an engineer sees those of their own.
   {
-    id: 'projects-documents',
-    href: '/projects/documents',
-    label: 'projectsDocuments',
+    id: 'projects-approvals',
+    href: '/projects/approvals',
+    label: 'projectsApprovals',
     icon: PapersIcon,
     requires: [{ key: 'projects.write', scope: 'own' }],
   },
-  // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
-  {
-    id: 'projects-subsidy',
-    href: '/projects/subsidy',
-    label: 'projectsSubsidy',
-    icon: PapersIcon,
-    requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
-  },
-  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
+  // J11: the PM Surya Ghar installations' maintenance contracts, a view of Projects now: the search
+  // finds it by its own words, and its address leads there.
   {
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: PapersIcon,
+    icon: ProjectsIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {
@@ -620,7 +613,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/pipelines',
     label: 'settingsPipelines',
     icon: SettingsIcon,
-    // crm.pipeline.update, crm.stage.*, crm.disposition.set and crm.score_rule.set
+    // crm.pipeline.save
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-call-results',
+    href: '/settings/call-results',
+    label: 'settingsCallResults',
+    icon: SettingsIcon,
+    // crm.disposition.set and crm.score_rule.set
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-referrals',
+    href: '/settings/referrals',
+    label: 'settingsReferrals',
+    icon: SettingsIcon,
+    // crm.referral_partner.create, crm.referral_partner.set and crm.commission_rule.set
     requires: [{ key: 'crm.config.write', scope: 'all' }],
   },
   {

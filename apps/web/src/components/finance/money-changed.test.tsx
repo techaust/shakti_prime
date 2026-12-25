@@ -89,7 +89,11 @@ async function refused(
   await click(button(open));
   await opened();
   await click(button(agree, asked() ?? document));
-  await held.answer(0, { ok: false, error, ...(changed === undefined ? {} : { changed }) });
+  await held.answer(0, {
+    ok: false,
+    error,
+    ...(changed === undefined ? {} : { moneyChanged: changed }),
+  });
   await settled();
   return asked()?.textContent ?? '';
 }
@@ -168,7 +172,7 @@ describe('the list to pay from', () => {
     await held.answer(0, {
       ok: false,
       error: 'expense_month_changed',
-      changed: { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' },
+      moneyChanged: { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' },
     });
     expect(told).toHaveBeenLastCalledWith(
       '1 claim of ₹5,000.50 was paid by Lata Soni. Nothing was paid now.',
@@ -270,7 +274,11 @@ describe('undoing a match', () => {
     await click(button('Undo this match'));
     await settled();
     await click(button('Yes', asked() ?? document));
-    await held.answer(0, { ok: false, error: 'reconciliation_link_changed', changed });
+    await held.answer(0, {
+      ok: false,
+      error: 'reconciliation_link_changed',
+      moneyChanged: changed,
+    });
     await settled();
     expect(asked()?.textContent).toContain(sentence);
     await onlySees();
@@ -314,7 +322,7 @@ describe('turning a claim down', () => {
     });
     await click(button(box.confirmButton, asked() ?? document));
     expect(held.action.mock.calls[0]?.[0]).toMatchObject({ step: 'submitted' });
-    await held.answer(0, { ok: false, error: 'expense_claim_moved', changed });
+    await held.answer(0, { ok: false, error: 'expense_claim_moved', moneyChanged: changed });
     await settled();
     expect(asked()?.textContent).toContain(sentence);
     expect(asked()?.querySelector('textarea')).toBeNull();
@@ -353,7 +361,7 @@ describe('the reason a claim is turned down for', () => {
     await held.answer(0, {
       ok: false,
       error: 'expense_claim_moved',
-      changed: { what: 'claim', state: 'manager_approved', by: 'Lata Soni' },
+      moneyChanged: { what: 'claim', state: 'manager_approved', by: 'Lata Soni' },
     });
     await settled();
     await click(button(en.moneyChanged.see, asked() ?? document));

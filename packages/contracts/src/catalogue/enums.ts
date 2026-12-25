@@ -4,6 +4,14 @@ import { z } from 'zod';
 export const ItemUnitSchema = z.enum(['nos', 'set', 'metre', 'kg', 'litre', 'kw', 'hour']);
 export type ItemUnit = z.infer<typeof ItemUnitSchema>;
 
+/** The units that count pieces, so a quantity in one is a whole number; the others are measured. */
+export const PIECE_UNITS = ['nos', 'set'] as const satisfies readonly ItemUnit[];
+
+/** Whether a quantity (`7.500`) is a part of a piece, which nobody can take, count or move. */
+export function isPartOfPiece(unit: string, qty: string): boolean {
+  return PIECE_UNITS.some((piece) => piece === unit) && !Number.isInteger(Number(qty));
+}
+
 /**
  * What an item is (INV-01). Each category has its own specifications (`catalogue/specs.ts`),
  * which sizing, quotes and board cards read by key.
@@ -39,4 +47,6 @@ export const RateSchema = z.string().regex(/^\d{1,10}\.\d{4}$/);
 export type Rate = z.infer<typeof RateSchema>;
 
 /** HSN codes have 4, 6 or 8 digits, as the database checks on items and GST rates. */
-export const HsnSchema = z.string().regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/);
+export const HsnSchema = z
+  .string()
+  .regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/, { error: 'hsn_invalid' });

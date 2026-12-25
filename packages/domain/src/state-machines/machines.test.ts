@@ -9,6 +9,7 @@ import { documentFilingMachine } from './machines/document-filing';
 import { expenseClaimMachine } from './machines/expense-claim';
 import { agentActionMachine } from './machines/agent-action';
 import { fileUploadMachine } from './machines/file-upload';
+import { importJobMachine } from './machines/import-job';
 import { inboxItemMachine } from './machines/inbox-item';
 import { incentiveAccrualMachine } from './machines/incentive-accrual';
 import { knowledgeFileMachine } from './machines/knowledge-file';
@@ -72,6 +73,8 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
+  // vs-buying: an import, from the uploaded file to its end or its throwing away.
+  { machine: importJobMachine, record: {}, params: {} },
   // DP1: an access request with its export built; a step says why.
   {
     machine: privacyRequestMachine,
@@ -88,7 +91,13 @@ const FIXTURES: Fixture[] = [
   // U2: a complete order below the limit, drafted by someone else; cancel and close give a reason.
   {
     machine: purchaseOrderMachine,
-    record: { lineCount: 2, linesComplete: true, grandTotalPaise: 100_000n, draftedBy: newId() },
+    record: {
+      lineCount: 2,
+      linesComplete: true,
+      grandTotalPaise: 100_000n,
+      vendorActive: true,
+      draftedBy: newId(),
+    },
     params: { reason: 'The vendor cannot supply' },
   },
   // R2: a customer return with part of a line still to decide; it closes when nothing is left, a
@@ -927,6 +936,14 @@ const GUARDS: GuardCase[] = [
     event: 'milestone.complete',
     params: { milestoneCode: 'survey' },
     code: 'conflict',
+    reason: 'milestone_already_done',
+  },
+  {
+    fixture: 'project_standard',
+    from: 'active',
+    event: 'milestone.complete',
+    params: { milestoneCode: 'install' },
+    code: 'conflict',
     reason: 'milestone_out_of_order',
   },
   {
@@ -1435,6 +1452,14 @@ const GUARDS: GuardCase[] = [
     record: { lineCount: 0 },
     code: 'validation_failed',
     reason: 'po_lines_missing',
+  },
+  {
+    fixture: 'purchase_order',
+    from: 'draft',
+    event: 'approve',
+    record: { vendorActive: false },
+    code: 'conflict',
+    reason: 'purchase_order_vendor_inactive',
   },
   {
     fixture: 'purchase_order',

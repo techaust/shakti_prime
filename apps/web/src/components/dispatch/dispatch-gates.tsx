@@ -5,6 +5,9 @@ import type {
   OrderLoanGateDto,
 } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
+import { DoneIcon, WaitsIcon } from '@shakti/ui/icons';
+import { Section } from '@shakti/ui/section';
+import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -31,14 +34,15 @@ function Check({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+type GateWords = Awaited<ReturnType<typeof getTranslations<'dispatch.gates'>>>;
+
 /** What the loan's answer says of the dispatch. */
+const loanText = (t: GateWords, loan: LoanAnswer) =>
+  loan.reason === 'loan_rejected' ? t('loan.rejected') : t(`loan.${LOAN_TEXT[loan.dispatch]}`);
+
 async function LoanBadge({ loan }: { loan: LoanAnswer }) {
   const t = await getTranslations('dispatch.gates');
-  return (
-    <StatusBadge tone={LOAN_GATE_TONE[loan.dispatch]}>
-      {loan.reason === 'loan_rejected' ? t('loan.rejected') : t(`loan.${LOAN_TEXT[loan.dispatch]}`)}
-    </StatusBadge>
-  );
+  return <StatusBadge tone={LOAN_GATE_TONE[loan.dispatch]}>{loanText(t, loan)}</StatusBadge>;
 }
 
 /** A payment due before dispatch that is not in, and what lets the goods go; never an amount. */
@@ -104,12 +108,9 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
     dispatch.state !== 'cancelled';
   if (!result.ok) {
     return (
-      <section aria-labelledby="dispatch-gates" className="flex flex-col gap-2">
-        <h2 id="dispatch-gates" className="text-h3">
-          {t('title')}
-        </h2>
+      <Section title={t('title')}>
         <FailureMessage failure={firstFailure(result)} />
-      </section>
+      </Section>
     );
   }
   const { loan, salesOrderId } = result.data;
@@ -118,77 +119,85 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
   const ewayHold = result.data.eway?.hold ?? null;
   const paymentHolds = result.data.payment === 'open';
   const loanCounts = loan !== null && loan.dispatch !== 'none';
+  // A payment or a loan holds it, and the reader is told only who sees to it.
+  const { accounts } = result.data;
   // Nothing holds or was checked for this dispatch: the sheet stays as it was.
-  if (ewayHold === null && !paymentHolds && !loanCounts && !dcr?.required) return null;
+  if (ewayHold === null && !paymentHolds && !loanCounts && !accounts && !dcr?.required) return null;
   // The order opens for a person of the Orders screen who may read this order (S4).
   const opensOrder = result.data.orderReadable && can('crm.account.read', 'own');
   const missing = (dcr?.problems ?? []).filter(
     (p): p is DcrProblemDto & { serialId: string; serialNo: string } =>
       p.reason === 'dcr_certificate_missing' && p.serialId !== null && p.serialNo !== null,
   );
+  const wait = <WaitsIcon />;
   return (
-    <section aria-labelledby="dispatch-gates" className="flex flex-col gap-3">
-      <h2 id="dispatch-gates" className="text-h3">
-        {t('title')}
-      </h2>
-      <dl className="flex flex-col gap-4">
+    <Section title={t('title')}>
+      <TodoList label={t('title')}>
         {ewayHold === null ? null : (
-          <Check label={t('ewayLabel')}>
-            <StatusBadge tone="warning">{t(`eway.${ewayHold}`)}</StatusBadge>
-          </Check>
+          <TodoItem icon={wait} title={t('ewayLabel')} detail={t(`eway.${ewayHold}`)} />
         )}
-        {paymentHolds ? <PaymentHold /> : null}
-        {loan === null ? null : (
-          <Check label={t('loanLabel')}>
-            <LoanBadge loan={loan} />
-            {opensOrder && salesOrderId !== null && loanCounts ? (
-              <Link
-                className="text-accent-text text-sm underline underline-offset-2"
-                href={`/orders/${String(dispatch.entityId)}/${salesOrderId}#order-loan` as Route}
-              >
-                {t('openLoan')}
-              </Link>
-            ) : null}
-          </Check>
+        {paymentHolds ? (
+          <TodoItem icon={wait} title={t('payment.waiting')} detail={t('payment.waitsFor')} />
+        ) : null}
+        {accounts ? (
+          <TodoItem icon={wait} title={t('accounts.title')} detail={t('accounts.detail')} />
+        ) : null}
+        {loan === null || !loanCounts ? null : (
+          <TodoItem
+            icon={loan.dispatch === 'met' ? <DoneIcon /> : wait}
+            title={t('loanLabel')}
+            detail={loanText(t, loan)}
+            {...(opensOrder && salesOrderId !== null
+              ? {
+                  action: (
+                    <Link
+                      className="text-accent-text text-body-dense hover:underline"
+                      href={
+                        `/orders/${String(dispatch.entityId)}/${salesOrderId}#order-loan` as Route
+                      }
+                    >
+                      {t('openLoan')}
+                    </Link>
+                  ),
+                }
+              : {})}
+          />
         )}
-        {dcr === null ? null : (
-          <div className="flex flex-col gap-1">
-            <dt className="text-text-muted text-sm">{t('panelsLabel')}</dt>
-            <dd className="flex flex-col gap-2">
-              {!dcr.required ? (
-                <p className="text-sm">{t('panels.notRequired')}</p>
-              ) : dcr.problems.length === 0 ? (
-                <StatusBadge tone="success">{t('panels.ok')}</StatusBadge>
-              ) : (
-                <>
-                  <StatusBadge tone="warning">
-                    {t('panels.held', { count: dcr.problems.length })}
-                  </StatusBadge>
-                  <ul className="flex flex-col gap-1 text-sm" aria-label={t('panels.listLabel')}>
-                    {dcr.problems.map((p) => (
-                      <li key={`${p.reason}-${p.itemId ?? ''}-${p.serialId ?? ''}`}>
-                        {t(`reasons.${p.reason}`, {
-                          item: p.itemName ?? p.sku ?? '',
-                          serial: p.serialNo ?? '',
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                  {canRecord && missing.length > 0 ? (
-                    <div>
-                      <RecordCertificateButton
-                        entityId={dispatch.entityId}
-                        serials={missing.map((p) => ({ id: p.serialId, serialNo: p.serialNo }))}
-                        label={t('record')}
-                      />
-                    </div>
-                  ) : null}
-                </>
-              )}
-            </dd>
-          </div>
+        {dcr?.required !== true ? null : (
+          <TodoItem
+            icon={dcr.problems.length === 0 ? <DoneIcon /> : wait}
+            title={t('panelsLabel')}
+            detail={
+              dcr.problems.length === 0
+                ? t('panels.ok')
+                : t('panels.held', { count: dcr.problems.length })
+            }
+          />
         )}
-      </dl>
-    </section>
+      </TodoList>
+      {dcr === null || !dcr.required || dcr.problems.length === 0 ? null : (
+        <>
+          <ul className="text-body-dense flex flex-col gap-1.5" aria-label={t('panels.listLabel')}>
+            {dcr.problems.map((p) => (
+              <li key={`${p.reason}-${p.itemId ?? ''}-${p.serialId ?? ''}`}>
+                {t(`reasons.${p.reason}`, {
+                  item: p.itemName ?? p.sku ?? '',
+                  serial: p.serialNo ?? '',
+                })}
+              </li>
+            ))}
+          </ul>
+          {canRecord && missing.length > 0 ? (
+            <div>
+              <RecordCertificateButton
+                entityId={dispatch.entityId}
+                serials={missing.map((p) => ({ id: p.serialId, serialNo: p.serialNo }))}
+                label={t('record')}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
+    </Section>
   );
 }

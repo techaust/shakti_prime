@@ -1,163 +1,124 @@
 'use client';
 
 import type { LenderDto } from '@shakti/contracts';
-import { Button, Field, Select, StatusBadge, toast } from '@shakti/ui';
+import { Button, EmptyState, StatusBadge, toast, useFocusTargets } from '@shakti/ui';
+import { AddIcon } from '@shakti/ui/icons';
+import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { listLenders, updateLender } from '../../actions/loans';
-import { asked } from '../screens/asked';
-import { FailureMessage } from '../screens/failure';
-import { ListWait } from '../screens/list-wait';
-import { useCommand } from '../screens/use-command';
-import { useScopedList } from '../screens/use-scoped-list';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import type { PageCompany } from '../../screens/company-page';
+import { CompanyTabs } from '../companies/company-tabs';
+import { Page } from '../shell/page';
+import { onDemand } from '../companies/on-demand';
 
-/** The add and rename dialog loads on first use. */
-const LenderDialog = asked(() => import('./lender-dialog').then((m) => m.LenderDialog));
-
-interface Company {
-  id: number;
-  name: string;
-}
+/** The dialog of one lender loads on first use. */
+const LenderDialog = onDemand(
+  () => import('./lender-dialog').then((m) => m.LenderDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 /**
- * Settings › Lenders (docs/03-roadmap-appendix/phase4.md §6.2): one company's lenders at a time,
- * by name. The Executive adds a lender, renames one, or switches one off (it is then no longer
- * offered for new loans, and the loans that name it keep it) or on again. While a company has no
- * lender in use, people type the lender's name when they record a loan. While a company's list is
- * read, and when it does not load, nothing is shown or changed.
+ * Settings › Lenders (docs/03-roadmap-appendix/phase4.md §6.2): one company's lenders at a time, by
+ * name. The Executive adds a lender; a row opens it, to rename it or to take it out of use (it is
+ * then no longer offered for new loans, and the loans that name it keep it). While a company has
+ * no lender in use, people type the lender's name when they record a loan.
  */
 export function LendersScreen({
+  company,
   companies,
-  initialCompany,
-  initial,
+  lenders,
 }: {
-  companies: readonly Company[];
-  initialCompany: number;
-  initial: readonly LenderDto[];
+  company: PageCompany;
+  companies: readonly PageCompany[];
+  lenders: readonly LenderDto[];
 }) {
   const t = useTranslations('loans.lenders');
-  const list = useScopedList<number, readonly LenderDto[]>(initialCompany, initial, (entityId) =>
-    listLenders({ entityId }),
-  );
-  const { scope: company, data: lenders } = list;
+  const router = useRouter();
   const [editing, setEditing] = useState<LenderDto | 'new' | undefined>();
-  const toggle = useCommand(updateLender, String(company));
-
-  /** Shows a lender as it was saved, in its place by name, in the company it was saved for. */
-  function show(saved: LenderDto) {
-    list.update(saved.entityId, (all) =>
-      [...all.filter((l) => l.id !== saved.id), saved].sort((a, b) =>
-        a.name.localeCompare(b.name, 'en'),
-      ),
-    );
-  }
-
+  const addButton = useRef<HTMLButtonElement>(null);
+  const names = useFocusTargets<string>();
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3">
-        {companies.length > 1 ? (
-          <div className="w-full max-w-xs">
-            <Field id="lenders-company" label={t('company')}>
-              <Select
-                value={String(company)}
-                onChange={(e) => {
-                  list.choose(Number(e.target.value));
-                }}
-              >
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-        ) : null}
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      primary={
         <Button
-          className="self-start"
-          disabled={lenders === undefined}
+          ref={addButton}
           onClick={() => {
             setEditing('new');
           }}
         >
+          <AddIcon aria-hidden />
           {t('add')}
         </Button>
-      </div>
-      <FailureMessage failure={toggle.failure} />
-      {lenders === undefined ? (
-        <ListWait
-          failure={list.failure}
-          boxId="lenders-company"
-          onRetry={() => {
-            list.choose(company);
-          }}
+      }
+      tabs={
+        <CompanyTabs
+          companies={companies}
+          current={company.id}
+          hrefFor={(id) => `/settings/lenders?company=${String(id)}`}
         />
-      ) : lenders.length === 0 ? (
-        <p className="text-text-muted">{t('empty')}</p>
+      }
+    >
+      {lenders.length === 0 ? (
+        <EmptyState title={t('emptyTitle')} message={t('empty')} />
       ) : (
-        <ul aria-label={t('caption')} className="border-border flex flex-col rounded-lg border">
-          {lenders.map((lender) => (
-            <li
-              key={lender.id}
-              className="border-border flex flex-wrap items-center justify-between gap-2 border-t p-3 first:border-t-0"
-            >
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="font-medium break-words">{lender.name}</span>
-                <StatusBadge tone={lender.isActive ? 'success' : 'neutral'}>
-                  {lender.isActive ? t('active') : t('inactive')}
-                </StatusBadge>
-              </span>
-              <span className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={t('renameAria', { name: lender.name })}
+        <PlainTable
+          caption={t('captionOf', { company: company.name })}
+          rows={lenders}
+          rowKey={(lender) => lender.id}
+          columns={[
+            {
+              id: 'name',
+              header: t('columns.name'),
+              primary: true,
+              cell: (lender) => (
+                <button
+                  ref={names.ref(lender.id)}
+                  type="button"
+                  aria-label={t('openAria', { name: lender.name })}
+                  className="max-md:min-h-control-phone max-w-full text-left font-semibold break-words underline-offset-4 hover:underline"
                   onClick={() => {
                     setEditing(lender);
                   }}
                 >
-                  {t('renameLender')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  pending={toggle.pending}
-                  aria-label={
-                    lender.isActive
-                      ? t('switchOffAria', { name: lender.name })
-                      : t('switchOnAria', { name: lender.name })
-                  }
-                  onClick={() => {
-                    toggle.run(
-                      { entityId: company, lenderId: lender.id, isActive: !lender.isActive },
-                      (saved) => {
-                        toast.success(saved.isActive ? t('switchedOn') : t('switchedOff'));
-                        show(saved);
-                      },
-                    );
-                  }}
-                >
-                  {lender.isActive ? t('switchOff') : t('switchOn')}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                  {lender.name}
+                </button>
+              ),
+            },
+            {
+              id: 'state',
+              header: t('columns.state'),
+              phonePlace: 'end',
+              phoneLabel: null,
+              cell: (lender) => (
+                <StatusBadge tone={lender.isActive ? 'success' : 'neutral'}>
+                  {lender.isActive ? t('active') : t('inactive')}
+                </StatusBadge>
+              ),
+            },
+          ]}
+        />
       )}
       {editing === undefined ? null : (
         <LenderDialog
-          entityId={company}
+          entityId={company.id}
           lender={editing === 'new' ? undefined : editing}
+          returnFocusTo={() => [editing === 'new' ? addButton.current : names.get(editing.id)]}
           onClose={() => {
             setEditing(undefined);
           }}
-          onSaved={(saved, notice) => {
+          onSaved={(notice) => {
             setEditing(undefined);
             toast.success(notice);
-            show(saved);
+            router.refresh();
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }

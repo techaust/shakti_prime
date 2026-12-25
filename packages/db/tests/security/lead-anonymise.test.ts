@@ -171,13 +171,14 @@ beforeAll(async () => {
       await tx`delete from accounts where id::text like ${like}`;
       await tx`delete from contacts where id::text like ${like}`;
       await tx`delete from files where id in (${IMPORT_FILE}, ${IMPORT_FILE_2}, ${EVIDENCE_FILE})`;
-      await tx`delete from price_lists where id = ${PRICE_LIST}`;
 
-      // The actor stays from one run to the next: the audit rows it wrote are append-only.
+      // The actor and the price list stay from one run to the next: the audit rows are append-only,
+      // and another suite's quote may stand on the list.
       await tx`insert into principals (id, kind, display_name)
                values (${ACTOR}, 'user', 'retention fixture') on conflict (id) do nothing`;
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
-               values (${PRICE_LIST}, ${tierId('retail')}, 1, 9131, '2090-01-01', now())`;
+               values (${PRICE_LIST}, ${tierId('retail')}, 1, 9131, '2090-01-01', now())
+               on conflict (id) do nothing`;
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
                                   sha256, status, created_by)
                values (${IMPORT_FILE}, 1, 'import', 'memory', ${`1/import/${IMPORT_FILE}.csv`},
@@ -423,13 +424,22 @@ beforeAll(async () => {
 
 /**
  * The fixture leads the job may anonymise: those that never went ahead and that nothing else uses,
- * a lead lost before Qualified among them, and a customer whose two leads are both idle.
+ * a lead lost before Qualified among them, a customer whose two leads are both idle, and one that
+ * another was merged into, which goes with it.
  */
-const ELIGIBLE: Kind[] = ['stale', 'staleLost', 'failing', 'marked', 'twoStale', 'twoCompanies'];
+const ELIGIBLE: Kind[] = [
+  'stale',
+  'staleLost',
+  'failing',
+  'marked',
+  'twoStale',
+  'twoCompanies',
+  'merged',
+];
 /**
  * The leads kept, with the reason marked on them: Qualified reached (lost after or not), a quote
- * (the lead with an order has one too), a dealer, a company that knows the customer with no lead
- * there, and a merge that stands.
+ * (the lead with an order has one too), a dealer, and a company that knows the customer with no
+ * lead there. A merge that stands keeps nobody (the owner, 23-12-2026).
  */
 const KEPT: Partial<Record<Kind, string>> = {
   qualified: 'qualified',
@@ -438,7 +448,6 @@ const KEPT: Partial<Record<Kind, string>> = {
   withOrder: 'quote',
   dealer: 'dealer',
   otherCompany: 'customer',
-  merged: 'merge',
 };
 
 async function windowFlags(): Promise<Record<string, { stale: boolean; kept: boolean }>> {
@@ -617,7 +626,13 @@ describe('the anonymisation', () => {
     });
     try {
       const result = await run([target.lead]);
-      expect(result).toEqual({ leads: [], kept: 0, failed: 1, error: 'failed with code P0001' });
+      expect(result).toEqual({
+        leads: [],
+        joined: [],
+        kept: 0,
+        failed: 1,
+        error: 'failed with code P0001',
+      });
       expect(await lastRun()).toEqual({
         rows_affected: 0,
         error: 'failed with code P0001 for 1 customer',
@@ -791,7 +806,7 @@ describe('the anonymisation', () => {
         select id, updated_at from opportunities where id = any(${all()}::uuid[]) order by id`,
     );
     const result = await run(all(), all());
-    expect(result).toEqual({ leads: [], kept: 0, failed: 0, error: null });
+    expect(result).toEqual({ leads: [], joined: [], kept: 0, failed: 0, error: null });
     expect(await lastRun()).toEqual({ rows_affected: 0, error: null });
     const after = await asMigrator(
       (m) => m<{ id: string; updated_at: Date }[]>`
@@ -837,13 +852,30 @@ describe('a kept mark whose reason lapses', () => {
   });
 
   it('is cleared when the merge is undone', async () => {
-    expect(await mark('merged')).toEqual({ reason: 'merge', marked: true });
+    // Kept for company 2, which knows the customer with no lead there. Another customer is merged
+    // into it, and the next run finds it kept again.
+    const { lead, account } = leads.otherCompany;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into accounts (id, type, name, archived_at, created_by, created_at, updated_at)
+                 values (${id(0xfeb)}, 'farm', '', '2001-01-01', ${ACTOR}, '2001-01-01', '2001-01-01')`;
+        await tx`insert into customer_merges (id, entity_id, kept_account_id, merged_account_id,
+                                              moved_json, created_by)
+                 values (${id(0xfec)}, 1, ${account}, ${id(0xfeb)}, '{}'::jsonb, ${ACTOR})`;
+      }),
+    );
+    await rows(
+      workers(),
+      sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[]::uuid[],
+                                           array[${lead}]::uuid[])`,
+    );
+    expect(await mark('otherCompany')).toEqual({ reason: 'customer', marked: true });
     await asMigrator(
       (m) => m`update customer_merges set undone_at = now(), undone_by = ${ACTOR}
-                where id = ${MERGE}`,
+                where id = ${id(0xfec)}`,
     );
-    expect(await mark('merged')).toEqual({ reason: null, marked: false });
-    expect((await windowFlags())[leads.merged.lead]).toEqual({ stale: true, kept: false });
+    expect(await mark('otherCompany')).toEqual({ reason: null, marked: false });
+    expect((await windowFlags())[lead]).toEqual({ stale: false, kept: true });
   });
 });
 

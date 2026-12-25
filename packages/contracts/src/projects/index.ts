@@ -16,5 +16,9 @@ export * from './orchestrator';
 export * from './handover';
 // F3 field jobs in the app: surveys, survey photos and the handover signature.
 export * from './surveys';
+// What a project waits for, and the project screens' reads across companies.
+export * from './waiting';
+// Papers and approvals, one queue across companies.
+export * from './approvals';
 // J10 DISCOM packs
 export * from './discom-packs';
