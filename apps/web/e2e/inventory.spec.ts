@@ -184,115 +184,122 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     ).toHaveAttribute('href', '/inventory/hubs?company=1');
   });
 
-  test('sets a reorder level, and is asked before it is removed', async ({ page }) => {
-    const item = STOCK_JOURNEY.items[projectName()];
-    const hub = STOCK_JOURNEY.hub.name;
-    const otherHub = STOCK_COUNT_JOURNEY.projects[projectName()].hub.name;
-    const menu = `More about ${item.name}`;
-    const levels = page.getByRole('region', { name: 'Reorder level' });
-    const rule = (at: string) =>
-      levels.getByText(
-        `When less than 10 is free or due in at ${at}, a purchase order for 100 metres is drafted.`,
-      );
-    await openItem(page, item);
-    const setLevel = async (at: string, line: string) => {
-      await chooseMore(page, menu, line);
-      const dialog = page.getByRole('dialog', { name: `Reorder level of ${item.name}` });
-      await dialog.getByLabel('Hub').selectOption({ label: at });
+  // Both set a level of the project's one item, and its menu says whether it has any: in turn.
+  test.describe('its reorder levels', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    test('sets a reorder level, and is asked before it is removed', async ({ page }) => {
+      const item = STOCK_JOURNEY.items[projectName()];
+      const hub = STOCK_JOURNEY.hub.name;
+      const otherHub = STOCK_COUNT_JOURNEY.projects[projectName()].hub.name;
+      const menu = `More about ${item.name}`;
+      const levels = page.getByRole('region', { name: 'Reorder level' });
+      const rule = (at: string) =>
+        levels.getByText(
+          `When less than 10 is free or due in at ${at}, a purchase order for 100 metres is drafted.`,
+        );
+      await openItem(page, item);
+      const setLevel = async (at: string, line: string) => {
+        await chooseMore(page, menu, line);
+        const dialog = page.getByRole('dialog', { name: `Reorder level of ${item.name}` });
+        await dialog.getByLabel('Hub').selectOption({ label: at });
+        await expectNoAxeViolations(page);
+        // A level of nothing is no level.
+        await dialog.getByRole('button', { name: 'Save the level' }).click();
+        await expect(dialog.getByText('Enter a quantity above zero').first()).toBeVisible();
+        await dialog.getByLabel(/^Reorder level/).fill('10');
+        await dialog.getByLabel(/^Quantity to order/).fill('100');
+        await dialog.getByRole('button', { name: 'Save the level' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(rule(at)).toBeVisible();
+      };
+      await setLevel(hub, 'Set a reorder level');
+
+      await chooseMore(page, menu, `Remove the level at ${hub}`);
+      const question = (at: string) =>
+        page.getByRole('alertdialog', { name: `Remove the reorder level at ${at}?` });
       await expectNoAxeViolations(page);
-      // A level of nothing is no level.
-      await dialog.getByRole('button', { name: 'Save the level' }).click();
-      await expect(dialog.getByText('Enter a quantity above zero').first()).toBeVisible();
-      await dialog.getByLabel(/^Reorder level/).fill('10');
-      await dialog.getByLabel(/^Quantity to order/).fill('100');
-      await dialog.getByRole('button', { name: 'Save the level' }).click();
-      await expect(dialog).toBeHidden();
-      await expect(rule(at)).toBeVisible();
-    };
-    await setLevel(hub, 'Set a reorder level');
+      await question(hub).getByRole('button', { name: 'Keep the level' }).click();
+      await expect(question(hub)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: menu })).toBeFocused();
 
-    await chooseMore(page, menu, `Remove the level at ${hub}`);
-    const question = (at: string) =>
-      page.getByRole('alertdialog', { name: `Remove the reorder level at ${at}?` });
-    await expectNoAxeViolations(page);
-    await question(hub).getByRole('button', { name: 'Keep the level' }).click();
-    await expect(question(hub)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: menu })).toBeFocused();
+      // A removal whose answer never comes says so in its own question, and not in another level's.
+      await setLevel(otherHub, 'Change the reorder level');
+      await page.route('**/inventory/stock/**', (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.continue(),
+      );
+      await chooseMore(page, menu, `Remove the level at ${otherHub}`);
+      await question(otherHub).getByRole('button', { name: 'Remove the level' }).click();
+      await expect(question(otherHub).getByRole('alert')).toBeVisible();
+      await question(otherHub).getByRole('button', { name: 'Keep the level' }).click();
+      await page.unroute('**/inventory/stock/**');
+      await chooseMore(page, menu, `Remove the level at ${hub}`);
+      await expect(question(hub)).toBeVisible();
+      await expect(question(hub).getByRole('alert')).toHaveCount(0);
 
-    // A removal whose answer never comes says so in its own question, and not in another level's.
-    await setLevel(otherHub, 'Change the reorder level');
-    await page.route('**/inventory/stock/**', (route) =>
-      route.request().method() === 'POST' ? route.abort() : route.continue(),
-    );
-    await chooseMore(page, menu, `Remove the level at ${otherHub}`);
-    await question(otherHub).getByRole('button', { name: 'Remove the level' }).click();
-    await expect(question(otherHub).getByRole('alert')).toBeVisible();
-    await question(otherHub).getByRole('button', { name: 'Keep the level' }).click();
-    await page.unroute('**/inventory/stock/**');
-    await chooseMore(page, menu, `Remove the level at ${hub}`);
-    await expect(question(hub)).toBeVisible();
-    await expect(question(hub).getByRole('alert')).toHaveCount(0);
+      // Pressed twice it is removed once, and the keyboard is back at the menu.
+      await question(hub).getByRole('button', { name: 'Remove the level' }).dblclick();
+      await expect(page.getByText('Reorder level removed.')).toBeVisible();
+      await expect(rule(hub)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: menu })).toBeFocused();
+      await chooseMore(page, menu, `Remove the level at ${otherHub}`);
+      await question(otherHub).getByRole('button', { name: 'Remove the level' }).click();
+      await expect(levels.getByText('No reorder level is set')).toBeVisible();
+    });
 
-    // Pressed twice it is removed once, and the keyboard is back at the menu.
-    await question(hub).getByRole('button', { name: 'Remove the level' }).dblclick();
-    await expect(page.getByText('Reorder level removed.')).toBeVisible();
-    await expect(rule(hub)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: menu })).toBeFocused();
-    await chooseMore(page, menu, `Remove the level at ${otherHub}`);
-    await question(otherHub).getByRole('button', { name: 'Remove the level' }).click();
-    await expect(levels.getByText('No reorder level is set')).toBeVisible();
-  });
+    test('a reorder level a colleague set meanwhile is told before it is replaced', async ({
+      page,
+      browser,
+    }) => {
+      const item = STOCK_JOURNEY.items[projectName()];
+      const hub = STOCK_JOURNEY.hub.name;
+      const menu = `More about ${item.name}`;
+      const levelOf = async (of: Page) => {
+        await chooseMore(of, menu, 'Set a reorder level');
+        const dialog = of.getByRole('dialog', { name: `Reorder level of ${item.name}` });
+        await dialog.getByLabel('Hub').selectOption({ label: hub });
+        return dialog;
+      };
+      await openItem(page, item);
+      const mine = await levelOf(page);
+      await mine.getByLabel(/^Quantity to order/).fill('300');
 
-  test('a reorder level a colleague set meanwhile is told before it is replaced', async ({
-    page,
-    browser,
-  }) => {
-    const item = STOCK_JOURNEY.items[projectName()];
-    const hub = STOCK_JOURNEY.hub.name;
-    const menu = `More about ${item.name}`;
-    const levelOf = async (of: Page) => {
-      await chooseMore(of, menu, 'Set a reorder level');
-      const dialog = of.getByRole('dialog', { name: `Reorder level of ${item.name}` });
-      await dialog.getByLabel('Hub').selectOption({ label: hub });
-      return dialog;
-    };
-    await openItem(page, item);
-    const mine = await levelOf(page);
-    await mine.getByLabel(/^Quantity to order/).fill('300');
+      // The Executive has the same item open, and saves first.
+      const elsewhere = await browser.newContext(signedInAs('executive'));
+      const colleague = await elsewhere.newPage();
+      await colleague.goto(page.url());
+      const theirs = await levelOf(colleague);
+      await theirs.getByLabel(/^Reorder level/).fill('20');
+      await theirs.getByLabel(/^Quantity to order/).fill('200');
+      await theirs.getByRole('button', { name: 'Save the level' }).click();
+      await expect(theirs).toBeHidden();
+      await elsewhere.close();
 
-    // The Executive has the same item open, and saves first.
-    const elsewhere = await browser.newContext(signedInAs('executive'));
-    const colleague = await elsewhere.newPage();
-    await colleague.goto(page.url());
-    const theirs = await levelOf(colleague);
-    await theirs.getByLabel(/^Reorder level/).fill('20');
-    await theirs.getByLabel(/^Quantity to order/).fill('200');
-    await theirs.getByRole('button', { name: 'Save the level' }).click();
-    await expect(theirs).toBeHidden();
-    await elsewhere.close();
-
-    await mine.getByLabel(/^Reorder level/).fill('10');
-    await mine.getByRole('button', { name: 'Save the level' }).click();
-    const told = mine.getByRole('group', { name: 'This changed while it was open on your screen' });
-    await expect(told).toBeFocused();
-    await expect(told).toContainText('Arvind Mehta');
-    await expect(told).toContainText('200');
-    await expect(mine.getByLabel(/^Reorder level/)).toHaveValue('10');
-    await expect(mine.getByLabel(/^Quantity to order/)).toHaveValue('300');
-    await expectNoAxeViolations(page);
-    await mine.getByRole('button', { name: 'Save the level' }).click();
-    await expect(mine).toBeHidden();
-    await expect(
-      page.getByText(
-        `When less than 10 is free or due in at ${hub}, a purchase order for 300 metres is drafted.`,
-      ),
-    ).toBeVisible();
-    await chooseMore(page, menu, `Remove the level at ${hub}`);
-    await page
-      .getByRole('alertdialog', { name: `Remove the reorder level at ${hub}?` })
-      .getByRole('button', { name: 'Remove the level' })
-      .click();
-    await expect(page.getByText('No reorder level is set')).toBeVisible();
+      await mine.getByLabel(/^Reorder level/).fill('10');
+      await mine.getByRole('button', { name: 'Save the level' }).click();
+      const told = mine.getByRole('group', {
+        name: 'This changed while it was open on your screen',
+      });
+      await expect(told).toBeFocused();
+      await expect(told).toContainText('Arvind Mehta');
+      await expect(told).toContainText('200');
+      await expect(mine.getByLabel(/^Reorder level/)).toHaveValue('10');
+      await expect(mine.getByLabel(/^Quantity to order/)).toHaveValue('300');
+      await expectNoAxeViolations(page);
+      await mine.getByRole('button', { name: 'Save the level' }).click();
+      await expect(mine).toBeHidden();
+      await expect(
+        page.getByText(
+          `When less than 10 is free or due in at ${hub}, a purchase order for 300 metres is drafted.`,
+        ),
+      ).toBeVisible();
+      await chooseMore(page, menu, `Remove the level at ${hub}`);
+      await page
+        .getByRole('alertdialog', { name: `Remove the reorder level at ${hub}?` })
+        .getByRole('button', { name: 'Remove the level' })
+        .click();
+      await expect(page.getByText('No reorder level is set')).toBeVisible();
+    });
   });
 
   test('sees first what runs low, with what each item needs', async ({ page }) => {
