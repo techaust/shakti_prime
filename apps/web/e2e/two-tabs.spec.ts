@@ -214,7 +214,8 @@ const secondLead = (page: Page) =>
     .first();
 
 test.describe('a page that comes for the company of the other tab', () => {
-  test.use(signedInAs('teamLead'));
+  // An Executive sees every lead; a team lead only their team's, which is none in the second company.
+  test.use(signedInAs('executive'));
 
   /** This tab shows the first company and knows nothing of the other tab, which chose the second. */
   async function behind(page: Page, other: Page) {
