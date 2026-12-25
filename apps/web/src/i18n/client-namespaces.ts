@@ -148,6 +148,8 @@ export const CLIENT_SCOPES = {
     'holds',
     'qualification',
     'quotes',
+    // The question before words typed and not sent are left.
+    'unsaved',
   ],
   '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],

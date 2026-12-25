@@ -1,6 +1,7 @@
 'use client';
 
 import type { InboxItemDto } from '@shakti/contracts';
+import { toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -24,12 +25,15 @@ export type TurnedDown = Record<string, { press: HeldAction<InboxPress>; failure
 export function AddTogether({
   calls,
   pressOf,
+  readAgain,
   onAnswered,
   onClose,
 }: {
   calls: CallsOfOne;
   /** The press for one of them, with what the person changed in it. */
   pressOf: (item: InboxItemDto) => InboxPress;
+  /** Reads a refused one as it is now; undefined when no answer came. */
+  readAgain: (press: InboxPress) => Promise<'waits' | 'gone' | undefined>;
   onAnswered: (added: string[], turnedDown: TurnedDown) => void;
   onClose: () => void;
 }) {
@@ -67,6 +71,17 @@ export function AddTogether({
       }
     }
     onAnswered(added, turnedDown);
+    // A colleague may have answered one meanwhile, so each refused one is read again before
+    // anything is said of it.
+    const refused = Object.values(turnedDown);
+    const stand = await Promise.all(refused.map((r) => readAgain(r.press.input)));
+    const said = [t('added', { count: added.length })];
+    for (const name of ['waits', 'gone', 'unsure'] as const) {
+      const how = stand.filter((s) => (s ?? 'unsure') === name).length;
+      if (how > 0) said.push(t(name, { count: how }));
+    }
+    if (refused.length === 0) toast.success(said.join(' '));
+    else toast.error(said.join(' '));
   }
 
   return (

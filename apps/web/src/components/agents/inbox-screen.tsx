@@ -82,7 +82,7 @@ const Refused = dynamic(() => loadNotes().then((m) => m.Refused));
 const Gone = dynamic(() => loadNotes().then((m) => m.Gone));
 const Nothing = dynamic(() => loadNotes().then((m) => m.Nothing));
 const WatchReplies = dynamic(() => import('./watch-replies').then((m) => m.WatchReplies));
-const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
+const KeysHelp = dynamic(() => import('./inbox-keys-help').then((m) => m.KeysHelp));
 
 const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
@@ -707,6 +707,7 @@ export function InboxScreen({
         <AddTogether
           calls={adding}
           pressOf={(item) => pressOf(item, 'approve', drafts[item.id])}
+          readAgain={readAgain}
           onClose={() => {
             setAdding(undefined);
           }}
@@ -716,18 +717,6 @@ export function InboxScreen({
             setList((now) => withoutItems(now, added));
             setDrafts((now) => added.reduce((all, id) => without(all, id), now));
             setRefusals((now) => ({ ...now, ...turnedDown }));
-            // A colleague may have answered one meanwhile, so each refused one is read again before
-            // anything is said of it.
-            const refusedNow = Object.values(turnedDown);
-            void Promise.all(refusedNow.map((r) => readAgain(r.press.input))).then((stand) => {
-              const said = [t('together.added', { count: added.length })];
-              for (const name of ['waits', 'gone', 'unsure'] as const) {
-                const count = stand.filter((s) => (s ?? 'unsure') === name).length;
-                if (count > 0) said.push(t(`together.${name}`, { count }));
-              }
-              if (refusedNow.length === 0) toast.success(said.join(' '));
-              else toast.error(said.join(' '));
-            });
             if (chosenId !== null && added.includes(chosenId)) open(null, 'replace');
             // As above: with no signal the page is not asked for again.
             if (!Object.values(turnedDown).some((r) => answerLost(r.failure))) router.refresh();
@@ -827,24 +816,5 @@ function Row({
       )}
       {refused ? <span className="text-danger font-medium">{t('notSent')}</span> : null}
     </>
-  );
-}
-
-const KEYS = [
-  ['next', 'J', 'K'],
-  ['carryOut', 'A'],
-  ['leave', 'R', 'D'],
-  ['toChange', 'E'],
-  ['toOpen', 'O'],
-  ['toUndo', 'U'],
-] as const;
-
-function KeysHelp() {
-  const t = useTranslations('agentInbox.keys');
-  return (
-    <KeysFold
-      title={t('heading')}
-      keys={KEYS.map(([name, ...keys]) => ({ says: t(name), keys }))}
-    />
   );
 }

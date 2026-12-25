@@ -109,8 +109,11 @@ export function VoiceScreen({
   const [stopped, setStopped] = useState(stoppedAtFirst);
   /** A talk could not be held: the text box shows until one is. */
   const [typing, setTyping] = useState(false);
-  /** The box's code is here; asked for with the signal gone, it would take the page away. */
-  const [typedHere, setTypedHere] = useState(false);
+  /**
+   * The box itself, once it is here. Drawn by `dynamic()` as a talk fails, it would take the page
+   * away with the signal gone, and the keyboard's place while it comes.
+   */
+  const [Typed, setTyped] = useState<typeof TypedQuestion>();
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
   const [commands, setCommands] = useState<readonly VoiceCommandDto[]>(() =>
@@ -127,8 +130,8 @@ export function VoiceScreen({
 
   const fetchTyped = () =>
     loadTyped().then(
-      () => {
-        setTypedHere(true);
+      (m) => {
+        setTyped(() => m.TypedQuestion);
       },
       () => undefined,
     );
@@ -186,7 +189,7 @@ export function VoiceScreen({
   }
   function typeInstead() {
     setTyping(true);
-    if (!typedHere) void fetchTyped();
+    if (Typed === undefined) void fetchTyped();
   }
   function failStart(error: string) {
     notStarted();
@@ -395,7 +398,7 @@ export function VoiceScreen({
   }
 
   const canTalk = setUp && !stopped;
-  const instead = live === undefined && canAsk && ((typing && typedHere) || !canTalk || left === 0);
+  const instead = live === undefined && canAsk && (typing || !canTalk || left === 0);
   const today = t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) });
 
   return (
@@ -502,7 +505,11 @@ export function VoiceScreen({
             {canTalk && left > 0 ? `. ${t('sessionLength', { minutes: talkLength })}` : '.'}
           </p>
         ) : null}
-        {instead ? <TypedQuestion reader={reader} /> : null}
+        {!instead ? null : !typing ? (
+          <TypedQuestion reader={reader} />
+        ) : Typed === undefined ? null : (
+          <Typed reader={reader} />
+        )}
       </div>
     </Page>
   );
