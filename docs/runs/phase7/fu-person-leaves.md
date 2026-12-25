@@ -261,6 +261,38 @@ All ten are done before the merge but PC8, each of PC1, PC2, PC3 and PC5 with a 
 
 `main` is at #491 and its last migration at 0476. Then lint, types, the unit tests, the suites of the area, the journeys you touched, and `report: fu-person-leaves ready`. The pictures are the lead's.
 
+### 25-12-2026, seat 14 (lane 1079): fixes, the journeys not run yet
+
+Opus 5.6 at high. PC1 to PC7, PC9 and PC10 as ruled; PC8 is the kit's. The setting stays at `tell`. `main` (`23547e136`, #491) was in already.
+
+| # | Mend | Test, and how it failed without the mend |
+|---|---|---|
+| PC1 | `app.caller_has_left()`: of the caller alone, whether a staff record of theirs has a last day on it, in any company, one their sign-in was the last to be taken off included; a yes or no. `checkSignIn()` asks it in place of the request's own records, and SECURITY says what is true. A last day still to come counts, as before. | `person-leaves.test.ts` (domain): a request of one company fewer, and the sign-in taken off 90 days before; on the old command the link went through. The definer's own answers, for each choice of companies: `person-leaves.test.ts` (db) |
+| PC2 | `nightClosedSince()`: midnight in India six days before today, so seven days with the day of the night. `app.night_closed_sign_ins()` names a person until a staff list has them back and their sign-in is open, both at once, read from the trail; after that never again, though an Executive suspends them later. Opened but not put back: still named, and said so. | The night to a Sunday with a holiday on the Monday, the night to the holiday, the last minute of the seventh day and the first after it, and each order of the two steps; all three tests failed on the old code |
+| PC3 | `useDialogPart()` (`components/screens`), a few lines over the kit's `useDeferredPart()`: *Mark as left* and *Change last day*, *Put back on the list*, *Suspend*, *Reactivate* and *Change details*, the last from *Link their sign-in* too. | The journey presses each but *Reactivate* with no signal, reads that it did not open, and opens it at the next press. Not run yet |
+| PC4 | `UserDto.left`: closed because they left, and on no staff list since (`app.people_on_staff()`). Team members then says Suspended in place of Left, the question before *Reactivate* no longer says that they left, and "Still in the name of" goes. | `person-leaves.test.ts`, `user-roles.test.ts`, the journey |
+| PC5 | *Suspend* beside somebody who left sends what the list said (`seen`, `LeftSignInFacts`), held under the lock that putting back takes (`assertAsRead()`); the question shows "The staff list: They are not on it / They are on it again", and a second press is of that. Who put them back is not said: the company may be outside the request. *Suspend* of Team members is as it was. | Two connections, the change saved and still open; both failed on the old code, and again with the comparison broken |
+| PC6 | After *Mark as left* with a day gone by the focus is on *Put back on the list*; after *Take it back* on the name at the top. | The journey |
+| PC7 | *Put back* on Home and Team members is a link to the person's page, where the last day and the leave are named. | `leaving.test.tsx` |
+| PC9 | On a phone the names and "Move their leads" can be pressed 44 px high; a date in a name's line does not break. | `leaving.test.tsx`; the journey measures the name |
+| PC10 | Leave says "Your last day is over" to who has left; My expenses, the check-in's refusal and the field app's no longer say "yet". DATABASE: Left from the last day on. | `leave-screen.test.tsx` |
+
+**Migration:** `0479_fu_person_leaves_check`, after this slice's own two, which are untouched. It makes `app.caller_has_left()` and `app.people_on_staff()` (ids alone, of people with a role in the request's companies), and redefines `app.night_closed_sign_ins()`, which `main` does not have. Each sets an empty search path, asks its permission in its body and is closed to `public` and `readonly_reporter`.
+
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| `pnpm test:security --continue`, first on a new empty database | `9fd4dae99` | 4 of 4: db 123 files, 3,993 passed; domain 217 files, 3,749 passed; web 85 files, 1,010 passed, 3 skipped |
+| `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `copy-lint` | `c35f32d41` | pass |
+| `pnpm test` | `c35f32d41` | 12 of 12: domain 4,554; web 3688 passed, 1 skipped; contracts 392; ui 275; db 250 |
+| `db:generate`, `db:docs`, `machines:docs` | `c35f32d41` | no change |
+| `pnpm build`; `js-budget` | `c35f32d41` | pass; no limit moved |
+
+After the suite only `apps/web` changed: "Still in the name of" is decided by one tested function.
+
+**Plans**, 60,000 audit rows and 126 closings: `app.night_closed_sign_ins()` 13 ms; `app.people_on_staff()` for 100 people 0.9 ms; `app.caller_has_left()` 0.3 ms.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
