@@ -232,6 +232,14 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(over, `${path} is wider than the screen`).toBeLessThanOrEqual(0);
+      // The search and its filters too, which on other lists slide inside themselves.
+      for (const box of await page
+        .getByRole('search', { name: 'Narrow the list' })
+        .locator('input, select')
+        .all()) {
+        const at = await box.boundingBox();
+        expect((at?.x ?? 0) + (at?.width ?? 999)).toBeLessThanOrEqual(320);
+      }
     }
   });
 });
