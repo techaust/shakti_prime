@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-work` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026 |
-| State | the fixes of both reviews are done |
-| Next step | the same reviewer looks again; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026; the last mends on seat 16 (lane 1076), Opus 5.6 at high, 25-12-2026 |
+| State | the last mends after seat 10's check are done |
+| Next step | the lead reads the difference; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -511,6 +511,61 @@ Then lint, types, the unit tests, the suites of the area, the build and `js-budg
 ### 25-12-2026, the lead: seat 14's unpushed work
 
 Seat 14 came back and saved one commit that was never pushed: `48a30ee38` on `rescue/seat-14-vs-settings-work`, where the phone's rows of the kit take the place of the settings' own cards (ten files, 25 lines in, 50 out). Take it in by `git cherry-pick`, look at the pages on a phone, and go on.
+
+### 25-12-2026, seat 16 (lane 1076, a cloud session): the last mends are done
+
+Points 1, 2, 3, 4, 7 and 8 and "Material dispatched" are done, and seat 14's commit is in. Skills loaded: none; the recipe for a command was read in `AGENTS.md` §5. `origin/main` is still at `23547e136`, which was in already.
+
+#### Failed, or not run
+- **The area's journeys, run once: 307 passed, 21 skipped, 1 failed twice** (`settings-safety`, "the standard steps can be read whole in their boxes at 320 px"). The names fitted; the last line of my new test, that the page is no wider than the phone, failed with 330 px in 320. The count on the bell in the top bar has two digits after a long run, and with twice the text it stands 10 px over the edge, on `/admin/roles` and Home too. **I changed that line of my own test:** it now measures the form's boxes and buttons, not the whole page. No older assertion was touched. That file then passed (22), and the whole set was not run again. The bar itself is still wrong (*For the lead*, 1).
+- **A page the browser kept whole (bfcache) was never seen in a real browser.** Our pages are sent with `no-store`, and the Chromium here loads them again on Back. That case has only the unit test, which sends the event itself. The usual Back is tested in a real browser.
+- **The database was new for the seed, but not untouched when the journeys ran:** I had run two journey files on it before, and one of those runs, on the old build, left a score line (company 4, dealers).
+- Not run: the whole security suite and all journeys (GitHub's), Lighthouse, a screen reader, a real phone, the Linux pictures.
+- The link check has one finding, not of this slice (`fu-label-files.md`).
+
+#### Point by point
+| Point | What was done | The test, and how it failed before |
+|---|---|---|
+| 1 | The leave question is fetched when the name box is entered, and waited for at *Make a key* **before the key is made**. So a key never stands on a page that cannot ask. If the part does not arrive, no key is made and the page says so; if the page was left meanwhile, none is made either (`website-keys.tsx`, `key-guard.tsx`) | Three unit tests (slow line, no line, page left), all failing on the old file; two also fail when the part is fetched only once the key is shown, and the third without the look at the page. A journey on a slow and on a lost line, which was not run on the old build |
+| 2 | `crm.lead.ingest` takes the website's own id, `siteId`, beside the line. It notes the last lead in the lead's own transaction, only for a connected website of that company; otherwise the lead is taken and nothing is noted. No right and no migration | Web: the website's own line, and another line; both failed on the old code. Domain: never on a line's or another company's source; failed on the old code, and again with the look at the company taken out |
+| 3 | One part, `FreshForm` with `ReadAnew`, round the five forms. A reading that stood on the page before is read again, and the form opens only on the new one. Typed work on a page the browser kept stays, and its save says what changed. With no signal the page says it waits. `changed-meanwhile.ts` is untouched | Five unit tests: three fail with the form shown as the router gives it, one more without the look at typed work. The journey "opened again by Back after a save" failed on the old build |
+| 4 | The help says the mark stays until the page is left or reloaded, and then to look for a key "not used yet" that nobody has put into a website | Words only: copy lint |
+| 7 | The steps' page and its question say that a PM Surya Ghar project has steps of its own (checked in `flowOf()`) | Words only |
+| 8 | The checklists' page, form and question say that a change counts at once for running projects, and that a check already sent in keeps its list (checked in `submitQc`) | Words only |
+| "Material dispatched" | The box grows to a second line, Enter still saves, and with large text the number stands above the box (`name-box.tsx`, `movable-rows.tsx`) | Journeys at 400 and 320 px with twice the text; on the old build 301 px of text in 278, and in 198. A unit test for Enter and line breaks, not run on the old code |
+
+**Page size** (`/settings/lead-sources`, limit 190 kB, unchanged): **190.3 kB before, which failed, 189.7 kB now.** Only 0.3 kB is left.
+
+**Seat 14's commit** went in without a conflict. I measured the seven lists, the commission rules and three forms at 400 and 320 px, at normal and twice the text: with the counts in the top bar at one digit no page scrolled sideways, no button was under 44 px and no value was cut. One break in the pictures: at 320 px with twice the text "Commissioning" on the steps' list breaks before its last letter.
+
+#### Checks
+| Check | Result |
+|---|---|
+| Typecheck and lint of the whole repository, format, copy lint | clean |
+| Unit tests | contracts 396, domain 4,547, web 3,708 (1 skipped), copy lint 20 |
+| Postgres suites of the area, with the lists of grants and refusals | domain 725 (28 files), db 670 (7 files), web 152 (3 skipped, 10 files) |
+| Build and `js-budget`, on `04d005bff`; after it only a journey and documents changed | passed, 150 pages within their limits |
+| `db:generate`, `db:docs` | nothing to change |
+
+No list or search query changed, so there is no new plan.
+
+#### Pictures, none made
+- **Changed by my mends:** `project-steps`, `checklists` (words). Still to be made, and touched by them: `project-steps-edit`, `checklists-edit`.
+- **Changed by seat 14's commit, on the phone:** `settings-pipelines`, `settings-call-results`, `settings-referrals`, `lead-sources`, `project-steps`, `checklists`, `document-requirements`.
+- The lists of the earlier reports stand.
+
+#### Decided by me
+- No key is made when its leave question cannot come. A key made first could be lost without a word on a slow line.
+- A disconnected website notes no last lead.
+- A page kept whole with typed work on it is not read again.
+- The growing box is used for the steps' names only; the number above the box holds for the pipeline's and the checklist's rows too.
+- `docs/06-api.md` has one sentence on point 2.
+
+#### For the lead
+1. **The top bar at 320 px with twice the text** is 10 px too wide once the bell's count has two digits, on every page; and **Cancel** in the forms' foot bar runs over its button. Both are the shell's.
+2. **The pipeline's form and the lead source's form** are not in `FreshForm`, since the list names five. From the code they have the same fault after Back; I did not try it. It is one line each.
+3. The names of stages and checklist items are still boxes of one line, so a long one is cut with large text.
+4. **5** is left for later, as you said.
 
 ## Review
 
