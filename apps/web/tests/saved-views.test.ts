@@ -2,7 +2,7 @@ import { newId, type Principal, type SavedViewSettings } from '@shakti/contracts
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The saved-view actions outside a Next.js request, as in `actions.test.ts`: the request headers
 // and the signed-in caller are stand-ins; the commands and the database are real.
@@ -47,16 +47,20 @@ const settings: SavedViewSettings = {
 
 describe('saved view actions answer a result, never a thrown error', () => {
   it('ask who is calling first', async () => {
-    await expect(listSavedViews({ screen: 'leads' })).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    await expect(listSavedViews({ screen: 'leads' })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
     await expect(
       saveView({ screen: 'leads', name: 'Mine', settings }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
   });
 
   it('save, list, rename and delete a view of the caller, once per form key', async () => {
@@ -83,25 +87,29 @@ describe('saved view actions answer a result, never a thrown error', () => {
         { screen: 'team_members', name: `${name} 2`, settings },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'saved_view_name_taken' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'saved_view_name_taken' }));
     expect(ok(await deleteView({ id: view.id }, fromPageOf(request.principal, newId())))).toEqual({
       id: view.id,
     });
-    await expect(deleteView({ id: view.id }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'saved_view_gone',
-    });
+    await expect(deleteView({ id: view.id }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'saved_view_gone',
+      }),
+    );
   });
 
   it('name the field of an input problem', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
     await expect(
       saveView({ screen: 'leads', name: '', settings }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'validation_failed',
-      field: 'name',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'validation_failed',
+        field: 'name',
+      }),
+    );
     await expect(listSavedViews({ screen: 'stock' })).resolves.toMatchObject({
       ok: false,
       error: 'validation_failed',

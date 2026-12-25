@@ -13,7 +13,7 @@ import {
 } from '@shakti/db/testing';
 import { memoryFileStore } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // A customer's voice note (docs/07-security.md §8), heard by whoever reads its chat: opened only
 // through its own audited action, never as any file is, and removed by the calls' hourly sweep. The
@@ -87,7 +87,9 @@ describe('a customer’s voice note', () => {
 
     request.principal = customer.owner;
     const opened = await openVoiceNote(input, undefined, fromPageOf(request.principal));
-    expect(opened).toEqual({ ok: true, data: { url: expect.any(String) as string } });
+    expect(opened).toEqual(
+      answerTo(request.principal, { ok: true, data: { url: expect.any(String) as string } }),
+    );
     expect(await openVoiceNote(input, true, fromPageOf(request.principal))).toMatchObject({
       ok: true,
     });
@@ -138,7 +140,9 @@ describe('a customer’s voice note', () => {
     });
     for (const principal of [teamLead, customer.owner]) {
       request.principal = principal;
-      expect(await openFile(note.fileId)).toEqual({ ok: false, error: 'file_missing' });
+      expect(await openFile(note.fileId)).toEqual(
+        answerTo(request.principal, { ok: false, error: 'file_missing' }),
+      );
       expect(await openFile(photo.fileId)).toMatchObject({ ok: true });
     }
   });

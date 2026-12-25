@@ -3,7 +3,7 @@ import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { asMigrator, closeDb, createTestPrincipal, testPhone, testTag } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The duplicate actions outside a Next.js request, as in list-actions.test.ts: the headers and
 // the signed-in caller are stand-ins; the commands, queries and database are real. A customer is
@@ -116,10 +116,12 @@ describe('the duplicate actions for a customer with two companies', () => {
     const input = { entityId: 2, keptAccountId: pair.first, mergedAccountId: pair.second };
 
     request.principal = gm1;
-    expect(await mergeCustomers({ ...input, entityId: 1 }, fromPageOf(request.principal))).toEqual({
-      ok: false,
-      error: 'merge_other_company',
-    });
+    expect(await mergeCustomers({ ...input, entityId: 1 }, fromPageOf(request.principal))).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'merge_other_company',
+      }),
+    );
 
     request.principal = exec;
     const page = ok(await listDuplicates({}));

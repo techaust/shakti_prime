@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The upload actions, routes and file checks outside a Next.js request, as in `imports.test.ts`:
 // the request headers, the signed-in caller and the file store are stand-ins; the commands, the
@@ -276,7 +276,9 @@ describe('an upload from a screen, end to end on the development store', () => {
       },
       fromPageOf(request.principal),
     );
-    expect(result).toEqual({ ok: false, error: 'file_type_not_allowed' });
+    expect(result).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_type_not_allowed' }),
+    );
   });
 
   it('answers unavailable on a deployment without a file store', async () => {
@@ -313,10 +315,12 @@ describe('an upload from a screen, end to end on the development store', () => {
         { fileId: started.data.fileId, purpose: 'letterhead' },
         fromPageOf(request.principal),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'file_upload_mismatch',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'file_upload_mismatch',
+      }),
+    );
   });
 
   it('caps the upload calls one person makes from the screens, as the routes do', async () => {
@@ -347,7 +351,9 @@ describe('an upload from a screen, end to end on the development store', () => {
       ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
         values (${id}, 1, 'entity_logo', 'another-bucket', ${`1/entity_logo/${id}.png`}, 'Logo.png', 'image/png', 10, ${'a'.repeat(64)}, 'ready', ${executive.id})`,
     );
-    expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openFile(id)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
   });
 
   it('opens no package labels past their days, though the sheet’s row stays ready', async () => {
@@ -366,10 +372,14 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await openFile(id)).toMatchObject({ ok: true });
     await asMigrator((m) => m`update files set deleted_at = now() where id = ${id}`);
     // Its own words: why it is gone, and how to have another.
-    expect(await openFile(id)).toEqual({ ok: false, error: 'package_labels_deleted' });
+    expect(await openFile(id)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'package_labels_deleted' }),
+    );
     // Another company's person learns nothing of it.
     request.principal = await createTestPrincipal('inventory_manager', [2]);
-    expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openFile(id)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
   });
 
   it('opens no file that is not ready', async () => {
@@ -385,7 +395,9 @@ describe('an upload from a screen, end to end on the development store', () => {
       fromPageOf(request.principal),
     );
     if (!started.ok) throw new Error(started.error);
-    expect(await openFile(started.data.fileId)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openFile(started.data.fileId)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
   });
 
   it('opens a customer’s paper through its document alone, on record, and says what it is', async () => {
@@ -426,7 +438,9 @@ describe('an upload from a screen, end to end on the development store', () => {
     };
 
     // The same person may see the file, and gets no address of it without its record.
-    expect(await openFile(fileId)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openFile(fileId)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
     expect(await openings()).toBe(0);
     const opened = await openDocument(
       { entityId: 1, documentId: document.id },

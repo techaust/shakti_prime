@@ -38,13 +38,12 @@ const says = (file: ts.SourceFile, directive: string) => {
     head.expression.text === directive
   );
 };
+/** What a node stands in, from itself to its file. */
+const around = (node: ts.Node): ts.Node[] =>
+  ts.isSourceFile(node) ? [node] : [node, ...around(node.parent)];
 /** The name of the function declaration a node stands in. */
-const within = (node: ts.Node): string => {
-  for (let at: ts.Node | undefined = node; at !== undefined; at = at.parent) {
-    if (ts.isFunctionDeclaration(at)) return at.name?.text ?? '';
-  }
-  return '';
-};
+const within = (node: ts.Node): string =>
+  around(node).find(ts.isFunctionDeclaration)?.name?.text ?? '';
 const oneLine = (node: ts.Node) => node.getText().replaceAll(/\s+/g, ' ');
 
 const ACTIONS = [...sources].filter(([f, s]) => f.startsWith('actions/') && says(s, 'use server'));
@@ -167,7 +166,6 @@ describe('what a screen reads by an action', () => {
     'components/auth/home-forms.tsx: changePassword': 'its answer is a word, and tells the frame',
     'components/auth/set-password-form.tsx: setPassword': 'signing in',
     'components/auth/sign-in-form.tsx: signIn': 'signing in',
-    'components/imports/job-panels.tsx: getImportJob': 'read by checkProgress(), which settles it',
     'components/knowledge/knowledge-file-screen.tsx: openKnowledgeFile':
       'handed to useOpenFile(), which settles it',
     'components/procurement/compare-screen.tsx: compareQuotes':
@@ -194,7 +192,10 @@ describe('what a screen reads by an action', () => {
         if (ts.isBindingElement(node) && node.propertyName?.getText() === 'load') {
           loads.add(node.name.getText());
         }
-        if (ts.isVariableDeclaration(node) && /\.load$/.test(node.initializer?.getText() ?? '')) {
+        if (
+          ts.isVariableDeclaration(node) &&
+          node.initializer?.getText().endsWith('.load') === true
+        ) {
           loads.add(node.name.getText());
         }
       });
@@ -203,12 +204,12 @@ describe('what a screen reads by an action', () => {
         const { parent } = node;
         // Handed on by name (`sign = openFile`): held where it is called.
         if (!ts.isCallExpression(parent)) return;
-        for (let at: ts.Node | undefined = parent; at !== undefined; at = at.parent) {
-          if (ts.isCallExpression(at) && at.expression !== node) {
-            const by = at.expression.getText().split('.').at(-1) ?? '';
-            if (HELD.test(by) || loads.has(by)) return;
-          }
-        }
+        const held = around(parent).some((at) => {
+          if (!ts.isCallExpression(at) || at.expression === node) return false;
+          const by = at.expression.getText().split('.').at(-1) ?? '';
+          return HELD.test(by) || loads.has(by);
+        });
+        if (held) return;
         outside.add(`${file}: ${imported.get(node.text) ?? ''}`);
       });
     }

@@ -2,7 +2,7 @@ import { newId, type KnowledgeSensitivity, type Principal } from '@shakti/contra
 import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { memoryFileStore, type FileStore } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // Opening a vault file outside a Next.js request, as in `files.test.ts`: the request headers, the
 // signed-in caller and the file store are stand-ins; the commands and the database are real.
@@ -98,11 +98,15 @@ describe('opening a file of the Knowledge Vault', () => {
 
   it('gives staff no address of a file for management, by its page or by its upload', async () => {
     const vault = await vaultFile('management');
-    expect(await openKnowledgeFile(vault.id, undefined, fromPageOf(request.principal))).toEqual({
-      ok: false,
-      error: 'knowledge_file_missing',
-    });
-    expect(await openFile(vault.fileId)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openKnowledgeFile(vault.id, undefined, fromPageOf(request.principal))).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'knowledge_file_missing',
+      }),
+    );
+    expect(await openFile(vault.fileId)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
     expect(await openings(vault.id)).toBe(0);
     request.principal = manager;
     expect(
@@ -114,8 +118,12 @@ describe('opening a file of the Knowledge Vault', () => {
     const vault = await vaultFile('staff_ai_ok');
     const recording = await vaultFile('staff_ai_ok', 'audio/wav', 'audio');
     for (const { fileId } of [vault, recording]) {
-      expect(await openFile(fileId)).toEqual({ ok: false, error: 'file_missing' });
-      expect(await openFile(fileId, true)).toEqual({ ok: false, error: 'file_missing' });
+      expect(await openFile(fileId)).toEqual(
+        answerTo(request.principal, { ok: false, error: 'file_missing' }),
+      );
+      expect(await openFile(fileId, true)).toEqual(
+        answerTo(request.principal, { ok: false, error: 'file_missing' }),
+      );
     }
   });
 
@@ -124,17 +132,21 @@ describe('opening a file of the Knowledge Vault', () => {
     expect(await playKnowledgeRecording(recording.id)).toMatchObject({ ok: true });
     expect(await openings(recording.id)).toBe(0);
     const document = await vaultFile('staff_ai_ok');
-    expect(await playKnowledgeRecording(document.id)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await playKnowledgeRecording(document.id)).toEqual(
+      answerTo(request.principal, { ok: false, error: 'file_missing' }),
+    );
     const management = await vaultFile('management', 'audio/wav', 'audio');
-    expect(await playKnowledgeRecording(management.id)).toEqual({
-      ok: false,
-      error: 'knowledge_file_missing',
-    });
+    expect(await playKnowledgeRecording(management.id)).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'knowledge_file_missing',
+      }),
+    );
   });
 
   it('plays and opens an archived recording for nobody but who may add files', async () => {
     const recording = await vaultFile('staff_ai_ok', 'audio/wav', 'audio', { state: 'archived' });
-    const hidden = { ok: false, error: 'knowledge_file_missing' };
+    const hidden = answerTo(request.principal, { ok: false, error: 'knowledge_file_missing' });
     expect(await playKnowledgeRecording(recording.id)).toEqual(hidden);
     expect(await openKnowledgeFile(recording.id, undefined, fromPageOf(request.principal))).toEqual(
       hidden,
@@ -159,19 +171,23 @@ describe('opening a file of the Knowledge Vault', () => {
     expect(await playKnowledgeRecording(recording.id)).toMatchObject({ ok: true });
     expect(
       await openKnowledgeFile(management.id, undefined, fromPageOf(request.principal)),
-    ).toEqual({
-      ok: false,
-      error: 'knowledge_file_missing',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'knowledge_file_missing',
+      }),
+    );
   });
 
   it('refuses a file kept in another store, and a deployment without one', async () => {
     const vault = await vaultFile('staff_ai_ok');
     request.store = memoryFileStore('another-store');
-    expect(await openKnowledgeFile(vault.id, undefined, fromPageOf(request.principal))).toEqual({
-      ok: false,
-      error: 'file_missing',
-    });
+    expect(await openKnowledgeFile(vault.id, undefined, fromPageOf(request.principal))).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'file_missing',
+      }),
+    );
     request.store = undefined;
     expect(
       await openKnowledgeFile(vault.id, undefined, fromPageOf(request.principal)),

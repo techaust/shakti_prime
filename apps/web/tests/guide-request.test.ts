@@ -7,7 +7,7 @@ import {
 import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { guideFileIds, memoryFileStore, uploadKey, type FileStore } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The help panel's request for a role guide outside a Next.js request (HP1,
 // docs/03-roadmap-appendix/phase7.md §4), as list-actions.test.ts runs its actions: the headers,
@@ -70,10 +70,12 @@ describe('asking for a role guide from the help panel', () => {
     state.store = memoryFileStore('guides-new');
     await printed(0, 'guides-old');
     await printed(1, 'guides-new');
-    expect(await requestGuide({}, sent())).toEqual({
-      ok: true,
-      data: { fileId: ids[1], guide: 'tele-caller' },
-    });
+    expect(await requestGuide({}, sent())).toEqual(
+      answerTo(state.principal, {
+        ok: true,
+        data: { fileId: ids[1], guide: 'tele-caller' },
+      }),
+    );
     state.store = memoryFileStore('guides-old');
     expect(await requestGuide({}, sent())).toMatchObject({ ok: true, data: { fileId: ids[0] } });
   });

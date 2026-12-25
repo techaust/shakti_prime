@@ -23,7 +23,7 @@ import { createSignInGuard } from '@shakti/domain';
 import { createTranslator } from 'next-intl';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // Server actions outside a Next.js request (AUDIT M41): the request headers and cookies, the
 // redirect and the signed-in caller are stand-ins; the commands and the database are real.
@@ -195,18 +195,23 @@ async function expectCustomersOpen(rows: readonly { accountId: string; entityId:
 
 describe('server actions (AUDIT M41)', () => {
   it('ask who is calling before reading the input', async () => {
-    await expect(createLead({ nonsense: true }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    await expect(createLead({ nonsense: true }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
   });
 
   it('narrow the request to the company named in the input', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    await expect(createLead(lead(2), fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    // A page of the first company cannot name the second one, which the person does not hold.
+    await expect(createLead(lead(2), fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'company_changed',
+      }),
+    );
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
@@ -273,10 +278,12 @@ describe('server actions (AUDIT M41)', () => {
       company: 1,
     });
     expect(request.jar.get('entity')).toBe('1');
-    await expect(stayInCompany({ company: 3 }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(stayInCompany({ company: 3 }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     await expect(
       stayInCompany({ company: '2' }, fromPageOf(request.principal)),
     ).resolves.toMatchObject({
@@ -301,7 +308,9 @@ describe('server actions (AUDIT M41)', () => {
     });
     await expect(
       setUserRoles({ userId: target.id, entityRoles, rolesRead: [] }, sent),
-    ).resolves.toEqual({ ok: false, error: 'user_roles_changed_meanwhile' });
+    ).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'user_roles_changed_meanwhile' }),
+    );
     expect(request.forgotten).toEqual([]);
   });
 
@@ -524,8 +533,12 @@ describe('server actions (AUDIT M41)', () => {
       from: new Date(now - 60_000).toISOString(),
       to: new Date(now + 60_000).toISOString(),
     };
-    await expect(listAuditLog(window)).resolves.toEqual({ ok: false, error: 'forbidden' });
-    await expect(listAuditPeople(window)).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(listAuditLog(window)).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
+    await expect(listAuditPeople(window)).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
   });
 
   it('offer the Activity log the people who acted in the window', async () => {
@@ -557,11 +570,13 @@ describe('command and query actions answer a result, never a thrown error (revie
   it('name the field of an input problem', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
     const bad = { ...lead(1), contact: { name: 'Field check customer', phone: '12' } };
-    await expect(createLead(bad, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'validation_failed',
-      field: 'contact.phone',
-    });
+    await expect(createLead(bad, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'validation_failed',
+        field: 'contact.phone',
+      }),
+    );
   });
 
   it('create a lead from All companies with the caller team in the chosen company (AUDIT M24)', async () => {
@@ -595,14 +610,18 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(first).toMatchObject({ stageId: next.id, state: 'open' });
 
     const target = { entityId: 1, opportunityId: created.id };
-    await expect(winOpportunity(target, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'win_needs_order',
-    });
-    await expect(reopenOpportunity(target, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'opportunity_transition_not_allowed',
-    });
+    await expect(winOpportunity(target, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'win_needs_order',
+      }),
+    );
+    await expect(reopenOpportunity(target, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'opportunity_transition_not_allowed',
+      }),
+    );
     await expect(
       loseOpportunity({ ...target, reasonCode: 'weather' }, fromPageOf(request.principal)),
     ).resolves.toMatchObject({
@@ -631,10 +650,12 @@ describe('command and query actions answer a result, never a thrown error (revie
                        '{"v": 1}'::jsonb, 10, 'http_404', now())`,
     );
     request.principal = await createTestPrincipal('general_manager', [1]);
-    await expect(replayDeadLetter({ eventId }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(replayDeadLetter({ eventId }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
 
     request.principal = await createTestPrincipal('executive');
     expect(ok(await replayDeadLetter({ eventId }, fromPageOf(request.principal)))).toEqual({
@@ -642,16 +663,20 @@ describe('command and query actions answer a result, never a thrown error (revie
       requeued: true,
       attempts: 0,
     });
-    await expect(replayDeadLetter({ eventId }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'not_dead_lettered',
-    });
+    await expect(replayDeadLetter({ eventId }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'not_dead_lettered',
+      }),
+    );
     await expect(
       replayDeadLetter({ eventId: newId() }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'dead_letter_missing',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'dead_letter_missing',
+      }),
+    );
   });
 
   it('read the leads board of one company and pipeline, and refuse another company', async () => {
@@ -665,25 +690,31 @@ describe('command and query actions answer a result, never a thrown error (revie
       ownerId: request.principal.id,
       sla: null,
     });
-    await expect(listBoardLeads({ entityId: 2, pipelineKey: 'farmer_pumps' })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(listBoardLeads({ entityId: 2, pipelineKey: 'farmer_pumps' })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     await expect(
       listBoardLeads({ entityId: 1, pipelineKey: 'farmer_pumps', states: [] }),
     ).resolves.toMatchObject({ ok: false, error: 'validation_failed', field: 'states' });
-    await expect(listBoardLeads({ pipelineKey: 'no_such_pipeline' })).resolves.toEqual({
-      ok: false,
-      error: 'lead_pipeline_missing',
-    });
+    await expect(listBoardLeads({ pipelineKey: 'no_such_pipeline' })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'lead_pipeline_missing',
+      }),
+    );
   });
 
   it('offer the people to hand a lead to, then assign, park and reopen it from the board', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    await expect(listLeadAssignees({ entityId: 1 })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(listLeadAssignees({ entityId: 1 })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
 
     const team = await createTestTeam(1, 'board action team');
     // The dialog lists people by name, a bounded number of them; a name that sorts before every
@@ -868,7 +899,9 @@ describe('command and query actions answer a result, never a thrown error (revie
       const thread = { entityId: c.entityId, threadId: threads[i] };
       expect(ok(await loadThread(thread)).canSend).toBe(true);
       // The chat's buttons act where it was read.
-      expect(ok(await takeOver({ ...thread, reason: 'request' }))).toMatchObject({
+      expect(
+        ok(await takeOver({ ...thread, reason: 'request' }, fromPageOf(request.principal))),
+      ).toMatchObject({
         id: threads[i],
       });
     }
@@ -923,10 +956,12 @@ describe('command and query actions answer a result, never a thrown error (revie
   it('save the contrast on the caller profile once per key and drop the cached principal', async () => {
     await expect(
       saveContrast({ contrast: 'high' }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
     const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
     request.principal = principalFor('field_engineer', [1], { id: user.id });
     const key = crypto.randomUUID();
@@ -1104,7 +1139,9 @@ describe('command and query actions answer a result, never a thrown error (revie
 
   it('list team members and their sign-ins for an Executive only', async () => {
     request.principal = await createTestPrincipal('general_manager', [1]);
-    await expect(listUsers({})).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(listUsers({})).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
 
     request.principal = await createTestPrincipal('executive');
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
@@ -1127,10 +1164,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(revoked.revokedSessionIds).toEqual([session]);
     await expect(
       revokeSession({ sessionId: session }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'session_missing',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'session_missing',
+      }),
+    );
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
@@ -1155,18 +1194,22 @@ describe('command and query actions answer a result, never a thrown error (revie
     const key = crypto.randomUUID();
     await expect(
       clearSignInLock({ userId: target.id }, fromPageOf(request.principal, key)),
-    ).resolves.toEqual({
-      ok: true,
-      data: null,
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: true,
+        data: null,
+      }),
+    );
     await expect(guard.take(target.email, '10.0.9.1')).resolves.toBeDefined();
     // A repeat with the same key is answered from the first call and records nothing more.
     await expect(
       clearSignInLock({ userId: target.id }, fromPageOf(request.principal, key)),
-    ).resolves.toEqual({
-      ok: true,
-      data: null,
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: true,
+        data: null,
+      }),
+    );
     const recorded = await asMigrator(
       (m) => m<{ actor: string; entity: number | null }[]>`
         select actor_principal_id as actor, entity_id as entity from audit_logs
@@ -1175,17 +1218,21 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(recorded).toEqual([{ actor: exec.id, entity: null }]);
     await expect(
       clearSignInLock({ userId: exec.id }, fromPageOf(request.principal, crypto.randomUUID())),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'self_lock_clear',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'self_lock_clear',
+      }),
+    );
     request.principal = await createTestPrincipal('general_manager', [1]);
     await expect(
       clearSignInLock({ userId: target.id }, fromPageOf(request.principal, crypto.randomUUID())),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
   });
 
   it('invite a person, and refuse the email of someone already active', async () => {
@@ -1224,16 +1271,18 @@ describe('command and query actions answer a result, never a thrown error (revie
     const active = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     await expect(
       inviteUser({ ...invite, email: active.email }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'invite_email_taken',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'invite_email_taken',
+      }),
+    );
   });
 
   it('make, rename and archive a team, and say how many people keep one from its archive', async () => {
     const wanted = { entityId: 1, name: `Team ${testTag(8)}` };
     request.principal = await createTestPrincipal('general_manager', [1]);
-    const refused = { ok: false, error: 'forbidden' };
+    const refused = answerTo(request.principal, { ok: false, error: 'forbidden' });
     await expect(
       createTeam(wanted, fromPageOf(request.principal, crypto.randomUUID())),
     ).resolves.toEqual(refused);
@@ -1249,7 +1298,7 @@ describe('command and query actions answer a result, never a thrown error (revie
         { ...wanted, name: wanted.name.toUpperCase() },
         fromPageOf(request.principal, crypto.randomUUID()),
       ),
-    ).resolves.toEqual({ ok: false, error: 'team_name_taken' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'team_name_taken' }));
     const renamed = ok(
       await renameTeam(
         { teamId: team.id, name: `${wanted.name} new` },
@@ -1269,11 +1318,13 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(ok(await countOpenLeads({ userId: member.id }))).toEqual([]);
     await expect(
       archiveTeam({ teamId: team.id }, fromPageOf(request.principal, crypto.randomUUID())),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'team_has_people',
-      count: 1,
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'team_has_people',
+        count: 1,
+      }),
+    );
 
     const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
     ok(
@@ -1312,32 +1363,40 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(companies.map((c) => c.id)).toEqual([1]);
     await expect(
       updateEntity({ entityId: 1, brandName: 'Unchanged name' }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     request.principal = await createTestPrincipal('executive');
     await expect(
       updateEntity({ entityId: 1, upiId: 'not a upi' }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'validation_failed',
-      field: 'upiId',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'validation_failed',
+        field: 'upiId',
+      }),
+    );
     // Entity 1 is registered in state 08: a GSTIN of another state is named under the GSTIN.
     await expect(
       updateEntity(
         { entityId: 1, gstin: '27ABCDE1234F1Z5' },
         fromPageOf(request.principal, crypto.randomUUID()),
       ),
-    ).resolves.toEqual({ ok: false, error: 'gstin_state_mismatch', field: 'gstin' });
+    ).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'gstin_state_mismatch', field: 'gstin' }),
+    );
     await expect(
       updateEntity({ entityId: 1, pin: '12345' }, fromPageOf(request.principal)),
-    ).resolves.toEqual({
-      ok: false,
-      error: 'validation_failed',
-      field: 'pin',
-    });
+    ).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'validation_failed',
+        field: 'pin',
+      }),
+    );
   });
 
   it('read price lists and prices, and keep price changes to an Executive', async () => {
@@ -1360,7 +1419,7 @@ describe('command and query actions answer a result, never a thrown error (revie
             { priceListId: list.id, itemId: item.itemId, price: '100.00' },
             fromPageOf(request.principal),
           ),
-        ).resolves.toEqual({ ok: false, error: 'forbidden' });
+        ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'forbidden' }));
       }
     }
     await expect(listPrices({ priceListId: 'nope' })).resolves.toMatchObject({
@@ -1412,7 +1471,7 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
         { hsn: hsn(), ratePct: '18.00', effectiveFrom: farDay(2) },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'tax_group_scope' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'tax_group_scope' }));
 
     request.principal = await createTestPrincipal('general_manager', [1]);
     await expect(
@@ -1420,14 +1479,14 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
         { hsn: hsn(), ratePct: '18.00', effectiveFrom: farDay(2) },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'forbidden' }));
     request.principal = undefined;
     await expect(
       setTaxRate(
         { hsn: hsn(), ratePct: '18.00', effectiveFrom: farDay(2) },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'unauthorized' }));
   });
 
   it('setCompositeRule records a split for Accounts and refuses shares that miss 100', async () => {
@@ -1460,7 +1519,7 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
         { ...split, effectiveFrom: farDay(40), effectiveTo: farDay(50) },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'forbidden' }));
   });
 
   it('saveTheme keeps the choice on the profile once per key and drops the cached principal', async () => {
@@ -1470,17 +1529,17 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
     request.principal = caller;
     const key = newId();
     await expect(saveTheme({ theme: 'dark' }, fromPageOf(request.principal, key))).resolves.toEqual(
-      {
+      answerTo(request.principal, {
         ok: true,
         data: { theme: 'dark' },
-      },
+      }),
     );
     // The same change delivered again is answered from the key, not saved twice.
     await expect(saveTheme({ theme: 'dark' }, fromPageOf(request.principal, key))).resolves.toEqual(
-      {
+      answerTo(request.principal, {
         ok: true,
         data: { theme: 'dark' },
-      },
+      }),
     );
     expect(request.forgotten).toContain(caller.id);
     await expect(
@@ -1490,10 +1549,12 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
       error: 'validation_failed',
     });
     request.principal = undefined;
-    await expect(saveTheme({ theme: 'light' }, fromPageOf(request.principal))).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    await expect(saveTheme({ theme: 'light' }, fromPageOf(request.principal))).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
   });
 });
 
@@ -1563,11 +1624,15 @@ describe('Admin › Roles actions (docs/03-roadmap-appendix/phase1.md §6.2)', (
 
   it('are refused for a General Manager and name the screens only to an Executive', async () => {
     request.principal = await createTestPrincipal('general_manager');
-    await expect(listRoles()).resolves.toEqual({ ok: false, error: 'forbidden' });
-    await expect(getRoleGrants({ roleKey: 'accounts' })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(listRoles()).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
+    await expect(getRoleGrants({ roleKey: 'accounts' })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     await expect(
       setRolePermissions(
         {
@@ -1577,7 +1642,7 @@ describe('Admin › Roles actions (docs/03-roadmap-appendix/phase1.md §6.2)', (
         },
         fromPageOf(request.principal),
       ),
-    ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'forbidden' }));
     request.session = { principal: request.principal, access: { entities: [] } };
     await expect(screenAccess(navRequires('admin-roles'))).rejects.toThrow('not found');
   });

@@ -10,7 +10,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The list actions outside a Next.js request, as in actions.test.ts: the headers and the
 // signed-in caller are stand-ins; the queries and the database are real.
@@ -59,7 +59,9 @@ const phone = () => testPhone();
 
 describe('leadFormOptions', () => {
   it('answers a caller with no session as signed out', async () => {
-    await expect(leadFormOptions()).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    await expect(leadFormOptions()).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'unauthorized' }),
+    );
   });
 
   it('gives the lead form the pipelines with their stages in order, and the lead sources', async () => {
@@ -104,9 +106,13 @@ describe('listPriceLists', () => {
   });
 
   it('answers a caller with no session as signed out, and one without pricing.read as refused', async () => {
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    await expect(listPriceLists()).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'unauthorized' }),
+    );
     request.principal = principalFor('field_engineer', [1]);
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(listPriceLists()).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
   });
 
   it('shows a company its own lists, open, and never another company’s', async () => {
@@ -167,7 +173,7 @@ describe('listBoardStageLeads', () => {
         stageId: more.stageId,
         cursor: more.cursor,
       }),
-    ).resolves.toEqual({ ok: false, error: 'forbidden' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'forbidden' }));
     await expect(
       listBoardStageLeads({
         entityId: 1,
@@ -179,16 +185,18 @@ describe('listBoardStageLeads', () => {
     request.principal = undefined;
     await expect(
       listBoardStageLeads({ pipelineKey: 'farmer_pumps', stageId: more.stageId, cursor: 'x' }),
-    ).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    ).resolves.toEqual(answerTo(request.principal, { ok: false, error: 'unauthorized' }));
   });
 });
 
 describe('the catalogue reads', () => {
   it('answer as the screen opens: signed out, refused without pricing.read, open with it', async () => {
-    await expect(catalogue.listItems({ limit: 5 })).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    await expect(catalogue.listItems({ limit: 5 })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
     request.principal = principalFor('field_engineer', [1]);
     for (const read of [
       () => catalogue.listItems({ limit: 5 }),
@@ -202,7 +210,9 @@ describe('the catalogue reads', () => {
     request.principal = principalFor('inventory_manager', [1]);
     expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
     expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(listPriceLists()).resolves.toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
     request.principal = principalFor('tele_caller_cc', [1]);
     expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
     expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);

@@ -58,7 +58,7 @@ describe('a typed question', () => {
     const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/v1/ask');
     expect(JSON.parse(init.body as string)).toEqual(input);
-    expect(new Headers(init.headers).get('x-shakti-opened-for')).toBe('1,2');
+    expect(new Headers(init.headers).get('x-shakti-opened-for')).toBe('asha;1,2');
   });
 
   it('says what stopped it, in the reason or code the route gives', async () => {

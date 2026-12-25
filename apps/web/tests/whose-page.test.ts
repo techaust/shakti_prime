@@ -59,7 +59,11 @@ vi.mock('../src/files/store', () => ({
   requireFileStore: () => store,
 }));
 
-type Answer = { ok: boolean; error?: string; person?: string };
+interface Answer {
+  ok: boolean;
+  error?: string;
+  person?: string;
+}
 type Action = (...input: unknown[]) => Promise<Answer>;
 
 /** Every action of the BOS's own screens; the sign-in's (`auth.ts`) answer a form, not a page. */

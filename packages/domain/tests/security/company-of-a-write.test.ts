@@ -24,6 +24,7 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, type ExecuteOptions } from '../../src/command/execute';
 import { commands } from '../../src/command/registry';
 import { runCommand } from '../../src/command/run-command';
+import { createTag } from '../../src/commands/crm/tags';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import {
@@ -513,15 +514,13 @@ describe('a page drawn for one person, sent while another one is signed in', () 
     const before = await everyTable();
     const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
     for (const said of [null, '', 'nobody', '00000000-0000-0000-0000-000000000000', newId()]) {
-      expect(await send(commands['crm.tag.create'], input, { drawnFor: said })).toBe(
-        'forbidden:person_changed',
-      );
+      expect(await send(createTag, input, { drawnFor: said })).toBe('forbidden:person_changed');
     }
     expect(await everyTable()).toEqual(before);
   });
 
   it('leaves the key to the first person, whose press then acts once', async () => {
-    const command = commands['crm.tag.create'];
+    const command = createTag;
     const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
     const idempotencyKey = newId();
     const first = viewing(1, command);
@@ -543,7 +542,7 @@ describe('a page drawn for one person, sent while another one is signed in', () 
   });
 
   it('is not answered from what the second person did under the same key', async () => {
-    const command = commands['crm.tag.create'];
+    const command = createTag;
     const input = { entityId: 1, name: `Whose ${newId().slice(-6)}` };
     const front = { idempotencyFront: memoryKeyValue(), idempotencyKey: newId() };
     const own = viewing(1, command).id;

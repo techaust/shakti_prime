@@ -30,7 +30,7 @@ import {
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORRECTIONS_PAGE, correctionsCsv } from '../src/screens/import-corrections';
-import { fromPageOf } from './support/from-page';
+import { answerTo, fromPageOf } from './support/from-page';
 
 // The import actions and worker outside a Next.js request, as in `actions.test.ts`: the request
 // headers, the signed-in caller, the file store and the queue client are stand-ins; the commands,
@@ -280,10 +280,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_unreadable',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_unreadable',
+      }),
+    );
   });
 
   it('refuses someone who may not import, before the file is read', async () => {
@@ -294,10 +296,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     expect(await jobsOf(fileId)).toBe(0);
   });
 
@@ -349,10 +353,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'accounts', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_unreadable',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_unreadable',
+      }),
+    );
   });
 
   it('asks again later for a file still in its checks', async () => {
@@ -362,10 +368,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_not_ready',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_not_ready',
+      }),
+    );
     await handleFileUploaded(fileUploaded(fileId), {
       store: files,
       principal: checker,
@@ -394,10 +402,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_duplicate',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_duplicate',
+      }),
+    );
     // The first job added nothing yet, so the same list uploaded again may start beside it.
     const second = ok(
       await startImport(
@@ -429,10 +439,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, jobId: second.id },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_duplicate',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_duplicate',
+      }),
+    );
     expect(ok(await getImportJob({ entityId: 1, jobId: second.id }))).toMatchObject({
       state: 'previewed',
       committedRows: 0,
@@ -444,10 +456,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId: again },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_duplicate',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_duplicate',
+      }),
+    );
     expect(await jobsOf(again)).toBe(0);
   });
 
@@ -459,10 +473,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_missing',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_missing',
+      }),
+    );
     expect(await jobsOf(fileId)).toBe(0);
   });
 
@@ -504,10 +520,12 @@ describe('an import file on the pre-signed upload', () => {
         { entityId: 1, kind: 'pin_codes', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_needs_all_companies',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_needs_all_companies',
+      }),
+    );
     expect(await jobsOf(fileId)).toBe(0);
   });
 });
@@ -525,9 +543,13 @@ describe('the list of imports', () => {
   });
 
   it('refuses someone who may not import, and a company outside their view', async () => {
-    expect(await listImportJobs({ entityId: 2 })).toEqual({ ok: false, error: 'forbidden' });
+    expect(await listImportJobs({ entityId: 2 })).toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
     request.principal = principalFor('tele_caller_cc', [1]);
-    expect(await listImportJobs({ entityId: 1 })).toEqual({ ok: false, error: 'forbidden' });
+    expect(await listImportJobs({ entityId: 1 })).toEqual(
+      answerTo(request.principal, { ok: false, error: 'forbidden' }),
+    );
   });
 
   it('answers the rows of a previewed job with their findings', async () => {
@@ -550,20 +572,26 @@ describe('one import and the saved column matchings', () => {
       ok: false,
       error: 'validation_failed',
     });
-    await expect(getImportJob({ entityId: 2, jobId: job.id })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(getImportJob({ entityId: 2, jobId: job.id })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     request.principal = principalFor('tele_caller_cc', [1]);
-    await expect(getImportJob({ entityId: 1, jobId: job.id })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(getImportJob({ entityId: 1, jobId: job.id })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
     request.principal = undefined;
-    await expect(getImportJob({ entityId: 1, jobId: job.id })).resolves.toEqual({
-      ok: false,
-      error: 'unauthorized',
-    });
+    await expect(getImportJob({ entityId: 1, jobId: job.id })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'unauthorized',
+      }),
+    );
   });
 
   it('lists a matching saved from a job, and refuses someone who may not import', async () => {
@@ -583,10 +611,12 @@ describe('one import and the saved column matchings', () => {
       error: 'validation_failed',
     });
     request.principal = principalFor('tele_caller_cc', [1]);
-    await expect(listImportTemplates({ entityId: 1, kind: 'leads' })).resolves.toEqual({
-      ok: false,
-      error: 'forbidden',
-    });
+    await expect(listImportTemplates({ entityId: 1, kind: 'leads' })).resolves.toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'forbidden',
+      }),
+    );
   });
 });
 
@@ -800,10 +830,12 @@ describe('an import keeps no identity number, and not what its file said for lon
         { entityId: 1, kind: 'leads', fileId },
         fromPageOf(request.principal, newId()),
       ),
-    ).toEqual({
-      ok: false,
-      error: 'import_file_missing',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_file_missing',
+      }),
+    );
 
     await age(job.id, 31);
     const purged = await purgeImports({ store: files, requestId: newId() });
@@ -819,10 +851,12 @@ describe('an import keeps no identity number, and not what its file said for lon
     // A finished job says its state; only one left before adding is refused as cleared.
     expect(
       await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)),
-    ).toEqual({
-      ok: false,
-      error: 'import_job_state',
-    });
+    ).toEqual(
+      answerTo(request.principal, {
+        ok: false,
+        error: 'import_job_state',
+      }),
+    );
   });
 });
 
