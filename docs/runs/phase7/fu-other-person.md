@@ -67,3 +67,14 @@ To see the test over every command fail I took the rule out, and 113 commands th
 - **`planCall`:** a read that may have the platform record a check of the DND register, in the platform's name.
 - **`/api/v1/files/*`, the capture routes and the integrations' two routes** take the browser's sign-in too, but no page calls them.
 - `sessions.last_seen_at`: a press on the first person's page counts as use of the second's session, as any press on that browser does.
+
+## Review
+
+### 25-12-2026, seat 13 (cloud worktree, lane 1119): the early check, in progress
+Reviewed: `8ba07a92f..9dd706ed5`. Run on the production build, port 3031, this seat's own database, two people in real tabs of one Chromium.
+
+**High 1, run: a form opened after the page was drawn again saves in the second person's name, and the tab says it was not saved.** `apps/web/src/components/screens/opened-for.tsx:36` gives the forms the person the server drew **last** (`person`), while `showPage()` two lines below, and so `settle()` and `sentNow()`, keep the person the tab was **opened for** (`mine`).
+- **The server draws the page again without anybody asking for it:** a session is renewed every five minutes of use (`create-auth.ts:551`, `updateAge`), the renewal sets the cookie, and Next then answers the action with the whole page drawn anew. So the first action of a page of A once B's session is five minutes old brings B's frame and B's page into A's tab. It need not save anything: opening the profile menu is enough. What A typed stays, under B's name.
+- **Steps:** Neha (tele-caller) has `/leads/new` open with a name typed. Rakesh (team lead) signs in on the same browser and works five minutes. In Neha's tab, open the profile menu: the frame now names Rakesh, "Typed By Neha" still stands in the field. Leads › Add lead, fill it, Save lead.
+- **Found:** `crm.lead.create`, `crm.enquiry.take` in the trail as Rakesh, eleven tables changed, and the tab says "Someone else has signed in on this browser since you opened this page. Sign in again, then try once more."
+- **Smallest fix:** `useMemo(() => ({ person: mine, companies }), [mine, companies])`, and `opened-for.test.tsx`, which now expects the second person of a form opened afresh, expects the first. The cover of the frame does not make this unnecessary: it comes after the answer, and the server cannot refuse what names the right person.
