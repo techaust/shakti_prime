@@ -54,7 +54,7 @@ import { archivableTags, dueFromLocal, localFromIso } from '../../screens/custom
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';
@@ -658,6 +658,7 @@ function ProofUpload({
 }) {
   const t = useTranslations('customers.dialogs');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const recorded = useRef<string | undefined>(undefined);
 

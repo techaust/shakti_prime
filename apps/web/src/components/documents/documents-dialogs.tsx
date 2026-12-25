@@ -30,7 +30,7 @@ import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from '../../screens/document
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -106,6 +106,7 @@ function UploadForm({
   const t = useTranslations('documents');
   const common = useTranslations('common');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const [requirementKey, setRequirementKey] = useState<DocumentRequirementKey | null>(preset);
   const kinds = kindsFor(view, requirementKey);

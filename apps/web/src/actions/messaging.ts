@@ -37,6 +37,7 @@ import {
   requestMeta,
   signedIn,
   signedInQuietly,
+  unkeyedOptions,
 } from './support';
 
 /*
@@ -79,6 +80,7 @@ async function waitingPage(principal: Principal, rawInput: unknown): Promise<Wai
 export async function openVoiceNote(
   rawInput: unknown,
   rawDownload?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<{ url: string }>> {
   return toResult('openVoiceNote', async () => {
     const principal = await signedIn();
@@ -95,7 +97,7 @@ export async function openVoiceNote(
       { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       playVoiceNote,
       input,
-      { client: meta.client },
+      unkeyedOptions(meta, sentWith),
     );
     // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
     if (stored.bucket !== store.bucket) {

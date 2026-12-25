@@ -32,7 +32,7 @@ import {
 } from '@shakti/domain';
 import { requireFileStore } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, unkeyedOptions } from './support';
 
 /*
  * J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): thin wrappers over
@@ -149,6 +149,7 @@ export async function rejectWaitingDocument(
  */
 export async function openWaitingDocument(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<{ url: string }>> {
   return toResult('openWaitingDocument', async () => {
     const principal = await signedIn();
@@ -160,7 +161,7 @@ export async function openWaitingDocument(
       scope,
       viewDocumentIntake,
       input,
-      commandOptions(meta),
+      unkeyedOptions(meta, sentWith),
     );
     const file = await executeQuery(principal, scope, (ctx) => getStoredFile(ctx, view.fileId), {
       name: 'openWaitingDocument',

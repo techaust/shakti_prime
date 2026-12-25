@@ -22,7 +22,7 @@ import {
   readStockOnHand as readOnHandQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { parseInput, requestMeta, signedIn, unkeyedOptions } from './support';
 
 // H4 the Inventory home and the stock reports (docs/03-roadmap-appendix/phase3.md §8.2): each read
 // runs under the caller's own grants on the reader pool, and the download is the audited
@@ -99,11 +99,12 @@ export async function readPurchaseOrderReport(
 }
 
 /**
- * A stock report's audited download (`inventory.report.export`). No idempotency key is passed, so
+ * A stock report's audited download (`inventory.report.export`). No idempotency key is kept, so
  * no answer is kept to be given again: each download reads under the caller's grants of the day.
  */
 export async function exportInventoryReport(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<InventoryReportExportDto>> {
   return toResult('exportInventoryReport', async () => {
     const principal = await signedIn();
@@ -114,7 +115,7 @@ export async function exportInventoryReport(
       { entityIds: [input.entityId], requestId: meta.requestId },
       exportCommand,
       input,
-      commandOptions(meta),
+      unkeyedOptions(meta, sentWith),
     );
   });
 }

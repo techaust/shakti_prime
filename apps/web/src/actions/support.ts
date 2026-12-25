@@ -6,6 +6,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import {
+  companyChanged,
   executeQuery,
   type ClientMeta,
   type CompanyRead,
@@ -106,6 +107,32 @@ export function commandOptions(meta: { client: ClientMeta }, sentWith?: unknown)
   }
   const { key, openedFor } = parseInput(SentWithSchema, sentWith);
   return { ...options, idempotencyKey: key, openedFor };
+}
+
+/**
+ * `commandOptions()` for a write whose answer is never given again (a download, the opening of a
+ * paper, a dial): the companies its page was drawn for count, and the key is left out.
+ */
+export function unkeyedOptions(meta: { client: ClientMeta }, sentWith: unknown): ExecuteOptions {
+  const options = commandOptions(meta, sentWith);
+  delete options.idempotencyKey;
+  return options;
+}
+
+/**
+ * Runs a write that reads something before its command: where another tab's change of company is why
+ * that read finds nothing, or is refused, it is said as the command itself says it.
+ */
+export async function asItsCommandSays<T>(
+  principal: Principal,
+  { openedFor }: ExecuteOptions,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (refused) {
+    throw companyChanged(principal, openedFor, { refused }) ?? refused;
+  }
 }
 
 /**

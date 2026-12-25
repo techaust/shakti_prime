@@ -20,7 +20,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { addKnowledgeFile } from '../../actions/knowledge';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import type { KnowledgeCompany, KnowledgeWriter } from './knowledge-screen';
@@ -73,6 +73,7 @@ export function AddFileDialog({
 }) {
   const t = useTranslations('knowledge');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const common = useTranslations('common');
   const add = useCommand(addKnowledgeFile);

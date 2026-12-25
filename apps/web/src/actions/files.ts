@@ -24,7 +24,14 @@ import { defaultAuthDeps } from '../auth/deps';
 import { FILE_ROUTE_CAP } from '../files/routes';
 import { completeUploadFor, presignUpload, signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, companyRead, parseInput, requestMeta, signedIn } from './support';
+import {
+  asItsCommandSays,
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+} from './support';
 
 /*
  * Uploads from the screens (docs/04-architecture.md §9): thin wrappers over the same flow as
@@ -76,10 +83,13 @@ export async function finishUpload(
     await withinUploadCap(principal);
     const input = parseInput(FileCompleteRequest.extend({ fileId: IdSchema }).strict(), rawInput);
     const meta = await requestMeta();
-    return completeUploadFor(principal, input.fileId, input.purpose, {
-      requestId: meta.requestId,
-      options: commandOptions(meta, idempotencyKey),
-    });
+    const options = commandOptions(meta, idempotencyKey);
+    return asItsCommandSays(principal, options, () =>
+      completeUploadFor(principal, input.fileId, input.purpose, {
+        requestId: meta.requestId,
+        options,
+      }),
+    );
   });
 }
 

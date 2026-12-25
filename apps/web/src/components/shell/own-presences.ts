@@ -6,7 +6,9 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { ownPresences, savePresence } from '../../actions/handover';
 import { useSayError } from '../../i18n/use-error-words';
+import { lookIfChanged } from '../screens/company-look';
 import { settle } from '../screens/settle';
+import { useSentWith } from '../screens/use-command';
 
 interface Row {
   entityId: number;
@@ -26,6 +28,7 @@ export function useOwnPresences(): {
   set: (entityId: number, presence: CallerPresence) => void;
 } {
   const sayError = useSayError();
+  const sentWith = useSentWith();
   const app = useTranslations('app');
   const [rows, setRows] = useState<readonly Row[] | undefined>();
   const [failed, setFailed] = useState(false);
@@ -56,9 +59,10 @@ export function useOwnPresences(): {
     if (before === undefined || before === presence) return;
     show(entityId, presence);
     // One key for each change: the same change delivered twice is kept once.
-    const key = crypto.randomUUID();
-    void settle(() => savePresence({ entityId, presence }, key)).then((result) => {
+    const beside = sentWith();
+    void settle(() => savePresence({ entityId, presence }, beside)).then((result) => {
       if (result.ok) return;
+      lookIfChanged(result.error);
       show(entityId, before);
       toast.error(sayError(result.error, result.reference), {
         ...(result.reference === undefined

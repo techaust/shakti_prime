@@ -20,7 +20,7 @@ import {
   type VoiceToday,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, unkeyedOptions } from './support';
 
 /**
  * `/voice`: the person's minutes left today, and whether an Executive has stopped every new talk,
@@ -95,6 +95,7 @@ export async function readVoiceCommands(
  */
 export async function confirmVoiceCommand(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<VoiceCommandDecisionDto>> {
   return toResult('confirmVoiceCommand', async () => {
     const principal = await signedIn();
@@ -105,7 +106,8 @@ export async function confirmVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       confirmCommand,
       { commandId: input.id },
-      commandOptions(meta, input.id),
+      // The proposal's own id is the key; the page adds the companies it was drawn for.
+      { ...unkeyedOptions(meta, sentWith), ...commandOptions(meta, input.id) },
     );
   });
 }
@@ -113,6 +115,7 @@ export async function confirmVoiceCommand(
 /** Discard on a card (`voice.command.discard`): every open reading of the group; nothing runs. */
 export async function discardVoiceCommand(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<VoiceCommandDecisionDto>> {
   return toResult('discardVoiceCommand', async () => {
     const principal = await signedIn();
@@ -123,7 +126,8 @@ export async function discardVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       discardCommand,
       { groupId: input.id },
-      commandOptions(meta, input.id),
+      // The proposal's own id is the key; the page adds the companies it was drawn for.
+      { ...unkeyedOptions(meta, sentWith), ...commandOptions(meta, input.id) },
     );
   });
 }

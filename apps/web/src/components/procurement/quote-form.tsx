@@ -26,7 +26,7 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { rateFromTyped } from '../../screens/procurement';
 import { useSayError } from '../../i18n/use-error-words';
 import { ItemPicker } from '../catalogue/item-picker';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -68,6 +68,7 @@ export function QuoteFormDialog({
 }) {
   const t = useTranslations('procurement.quoteForm');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(recordVendorQuote);

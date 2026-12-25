@@ -42,7 +42,14 @@ import { requireFileStore } from '../files/uploads';
 import { logger } from '../log';
 import { scheduleImportCommit } from '../workers/imports';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import {
+  asItsCommandSays,
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+} from './support';
 
 /**
  * Thin wrappers for the import screens (docs/06-api.md §4, docs/03-roadmap-appendix/phase1.md §6.3): session →
@@ -91,60 +98,63 @@ export async function startImport(
     const input = parseInput(StartImportInput, rawInput);
     // Nothing is read for someone who may not import.
     checkPermission(principal, 'imports.write', 'entity');
-    const scope = importScope(principal, input.entityId, input.kind);
     const meta = await requestMeta();
-    const file = await executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId: meta.requestId },
-      (ctx) => getStoredFile(ctx, input.fileId),
-      { name: 'startImport.file' },
-    );
-    // Only the person's own upload starts their import, never a colleague's file.
-    if (
-      file?.purpose !== 'import' ||
-      file.entityId !== input.entityId ||
-      file.createdBy !== principal.id ||
-      file.deletedAt !== null
-    ) {
-      throw new DomainError('not_found', 'the import file is not available', {
-        reason: 'import_file_missing',
-      });
-    }
-    if (file.status === 'rejected') {
-      throw new DomainError('validation_failed', 'the import file did not pass its checks', {
-        reason: 'import_file_unreadable',
-      });
-    }
-    if (file.status !== 'ready') {
-      throw new DomainError('conflict', 'the import file is still being checked', {
-        reason: 'import_file_not_ready',
-      });
-    }
-    const store = requireFileStore();
-    const bytes = store.bucket === file.bucket ? await store.get(file.key) : undefined;
-    if (bytes === undefined || sha256Hex(bytes) !== file.sha256) {
-      throw new DomainError('integration_unavailable', 'the stored import file is not readable', {
-        reason: 'import_store_failed',
-        entityId: input.entityId,
-      });
-    }
-    const parsed = await parseImportFile(bytes);
-    return executeCommand(
-      principal,
-      { entityIds: scope, requestId: meta.requestId },
-      createImportJob,
-      {
-        entityId: input.entityId,
-        kind: input.kind,
-        fileId: file.id,
-        format: parsed.format,
-        columns: parsed.columns,
-        rows: parsed.rows,
-        leftOutColumns: parsed.leftOutColumns,
-        maskedValues: parsed.maskedValues,
-      },
-      commandOptions(meta, idempotencyKey),
-    );
+    const options = commandOptions(meta, idempotencyKey);
+    return asItsCommandSays(principal, options, async () => {
+      const scope = importScope(principal, input.entityId, input.kind);
+      const file = await executeQuery(
+        principal,
+        { entityIds: [input.entityId], requestId: meta.requestId },
+        (ctx) => getStoredFile(ctx, input.fileId),
+        { name: 'startImport.file' },
+      );
+      // Only the person's own upload starts their import, never a colleague's file.
+      if (
+        file?.purpose !== 'import' ||
+        file.entityId !== input.entityId ||
+        file.createdBy !== principal.id ||
+        file.deletedAt !== null
+      ) {
+        throw new DomainError('not_found', 'the import file is not available', {
+          reason: 'import_file_missing',
+        });
+      }
+      if (file.status === 'rejected') {
+        throw new DomainError('validation_failed', 'the import file did not pass its checks', {
+          reason: 'import_file_unreadable',
+        });
+      }
+      if (file.status !== 'ready') {
+        throw new DomainError('conflict', 'the import file is still being checked', {
+          reason: 'import_file_not_ready',
+        });
+      }
+      const store = requireFileStore();
+      const bytes = store.bucket === file.bucket ? await store.get(file.key) : undefined;
+      if (bytes === undefined || sha256Hex(bytes) !== file.sha256) {
+        throw new DomainError('integration_unavailable', 'the stored import file is not readable', {
+          reason: 'import_store_failed',
+          entityId: input.entityId,
+        });
+      }
+      const parsed = await parseImportFile(bytes);
+      return executeCommand(
+        principal,
+        { entityIds: scope, requestId: meta.requestId },
+        createImportJob,
+        {
+          entityId: input.entityId,
+          kind: input.kind,
+          fileId: file.id,
+          format: parsed.format,
+          columns: parsed.columns,
+          rows: parsed.rows,
+          leftOutColumns: parsed.leftOutColumns,
+          maskedValues: parsed.maskedValues,
+        },
+        options,
+      );
+    });
   });
 }
 

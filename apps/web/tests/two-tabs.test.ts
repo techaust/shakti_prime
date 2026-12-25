@@ -59,6 +59,18 @@ const { sendFeedback, requestGuide } = await import('../src/actions/help');
 const { markAllNoticesRead, markNoticesRead } = await import('../src/actions/notifications');
 const { setUserRoles } = await import('../src/actions/admin');
 const { archiveTag, createTag } = await import('../src/actions/crm');
+const { dialCall, playRecording } = await import('../src/actions/dialling');
+const { openWaitingDocument } = await import('../src/actions/document-collection');
+const { openDocument } = await import('../src/actions/documents');
+const { finishUpload, startUpload } = await import('../src/actions/files');
+const { savePresence } = await import('../src/actions/handover');
+const { startImport } = await import('../src/actions/imports');
+const { exportInventoryReport } = await import('../src/actions/inventory-reports');
+const { openKnowledgeFile } = await import('../src/actions/knowledge');
+const { openVoiceNote } = await import('../src/actions/messaging');
+const { draftFromVaultFile } = await import('../src/actions/playbook');
+const { makeSalarySheetFile } = await import('../src/actions/salary-sheets');
+const { confirmVoiceCommand, discardVoiceCommand } = await import('../src/actions/voice');
 const { askRoute } = await import('../src/ask/route');
 const { askRouteDeps } = await import('../src/ask/route-deps');
 const { sessionRouteDeps } = await import('../src/voice/route-deps');
@@ -240,6 +252,74 @@ describe('a form opened for the first company', () => {
       ok: false,
       error: 'company_changed',
     });
+  });
+});
+
+describe('a write that a screen sends without a form, opened for the first company', () => {
+  // Each names a record nobody made, or a company alone: what it is refused for is what is tried.
+  const id = newId();
+  const upload = {
+    purpose: 'import',
+    name: 'leads.csv',
+    contentType: 'text/csv',
+    size: 5,
+    sha256: 'ab'.repeat(32),
+  };
+  const writes: [string, (entityId: number, beside: unknown) => Promise<unknown>][] = [
+    ['an upload', (entityId, beside) => startUpload({ entityId, ...upload }, beside)],
+    ['the end of one', (_, beside) => finishUpload({ fileId: id, purpose: 'import' }, beside)],
+    [
+      'an import',
+      (entityId, beside) => startImport({ entityId, kind: 'leads', fileId: id }, beside),
+    ],
+    [
+      'taking new leads',
+      (entityId, beside) => savePresence({ entityId, presence: 'present' }, beside),
+    ],
+    ['a dial', (entityId, beside) => dialCall({ entityId, opportunityId: id }, beside)],
+    [
+      'listening to a call',
+      (entityId, beside) => playRecording({ entityId, providerCallId: id }, beside),
+    ],
+    ['a paper opened', (entityId, beside) => openDocument({ entityId, documentId: id }, beside)],
+    [
+      'a waiting paper opened',
+      (entityId, beside) => openWaitingDocument({ entityId, intakeId: id }, beside),
+    ],
+    ['a vault file opened', (_, beside) => openKnowledgeFile(id, false, beside)],
+    [
+      'a draft from one',
+      (entityId, beside) => draftFromVaultFile({ entityId, knowledgeFileId: id }, beside),
+    ],
+    [
+      'a voice note played',
+      (entityId, beside) => openVoiceNote({ entityId, messageId: id }, false, beside),
+    ],
+    [
+      'a stock report',
+      (entityId, beside) =>
+        exportInventoryReport({ report: 'stock_on_hand', entityId, filters: {} }, beside),
+    ],
+    [
+      'the file of a salary sheet',
+      (entityId, beside) => makeSalarySheetFile({ entityId, sheetId: id }, beside),
+    ],
+    [
+      'a proposal confirmed',
+      (entityId, beside) => confirmVoiceCommand({ id, entityIds: [entityId] }, beside),
+    ],
+    [
+      'a proposal put aside',
+      (entityId, beside) => discardVoiceCommand({ id, entityIds: [entityId] }, beside),
+    ],
+  ];
+
+  it.each(writes)('says that the company changed: %s', async (_name, write) => {
+    browser.cookie = 2;
+    expect(await write(1, sent([1]))).toEqual({ ok: false, error: 'company_changed' });
+    // The company is the reason: with its own in view the same is answered for what it is.
+    browser.cookie = 1;
+    expect(await write(1, sent([1]))).not.toMatchObject({ error: 'company_changed' });
   });
 });
 

@@ -3,7 +3,7 @@
 import type { AsReadChange, ScheduleConflictDto, SentWith } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
-import { lookAgain } from './company-look';
+import { lookIfChanged } from './company-look';
 import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
@@ -102,6 +102,15 @@ export function sentWith(key: string, openedFor: readonly number[]): SentWith | 
 }
 
 /**
+ * `sentWith()` for a write that a screen sends without `useCommand()` (an upload, the opening of a
+ * paper): a key of its own each time, and the companies the screen was opened for.
+ */
+export function useSentWith(): () => SentWith | string {
+  const openedFor = useOpenedFor();
+  return useCallback(() => sentWith(crypto.randomUUID(), openedFor), [openedFor]);
+}
+
+/**
  * Runs a command action from a form or a confirmation (docs/06-api.md §1): one idempotency key per
  * rendered form, sent as the action's second argument (`sentWith()`), so a double press or a retry after a lost
  * answer acts once. A form is rendered afresh (a dialog opens again, a page loads) for the next
@@ -154,8 +163,7 @@ export function useCommand<T, I = unknown>(
           return;
         }
         leaveIfSignedOut(result.error);
-        // Another tab changed the company, and this one has not heard of it yet.
-        if (result.error === 'company_changed') lookAgain();
+        lookIfChanged(result.error);
         const failure: CommandFailure = {
           error: result.error,
           reference: result.reference,
@@ -194,6 +202,7 @@ export function useQuery<T>(form?: string) {
           return;
         }
         leaveIfSignedOut(result.error);
+        lookIfChanged(result.error);
         setFailed((previous) => ({
           form,
           failure: {

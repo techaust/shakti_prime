@@ -9,6 +9,11 @@ export function lookAgain(): void {
   window.dispatchEvent(new Event(COMPANY_LOOK));
 }
 
+/** Looks again when an answer was refused because another tab changed the company meanwhile. */
+export function lookIfChanged(error: string): void {
+  if (error === 'company_changed') lookAgain();
+}
+
 let others: readonly number[] | undefined;
 
 /** The companies the page on the screen was drawn for, while the frame names others. */

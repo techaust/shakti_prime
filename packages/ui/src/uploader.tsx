@@ -103,10 +103,15 @@ export interface UploaderViewProps {
   onDragChange?: (dragging: boolean) => void;
 }
 
+/** Whether a file is on its way or uploaded, which would be lost if the page were loaded again. */
+const holdsFile = ({ kind }: UploaderPhase) =>
+  kind === 'uploading' || kind === 'waiting' || kind === 'done';
+
 /**
  * The uploader as it looks in a phase (docs/08-design-system.md §6): a labelled file control with a drop area,
  * the limits under it, a progress bar while sending, and the outcome in words in a live region,
- * so a screen reader hears each change. Cancel while sending, retry after a failure.
+ * so a screen reader hears each change. Cancel while sending, retry after a failure. Its own field
+ * is emptied as soon as a file is picked, so `data-holds-file` says that there is one here.
  */
 export function UploaderView({
   id,
@@ -165,7 +170,7 @@ export function UploaderView({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div data-holds-file={holdsFile(phase) || undefined} className="flex flex-col gap-2">
       <label id={labelId} htmlFor={id} className="text-text-muted text-body font-medium">
         {label}
       </label>

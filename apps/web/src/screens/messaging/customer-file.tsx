@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { openFile } from '../../actions/files';
 import { openVoiceNote } from '../../actions/messaging';
 import { FailureMessage } from '../../components/screens/failure';
-import { useQuery } from '../../components/screens/use-command';
+import { useQuery, useSentWith } from '../../components/screens/use-command';
 import { playerError } from './player-error';
 
 /** The file's address, when it was given, and, once renewed, where the file goes on from. */
@@ -33,6 +33,7 @@ export function CustomerFile({
 }) {
   const t = useTranslations('messaging.thread');
   const { load, pending, failure } = useQuery<{ url: string }>();
+  const sentWith = useSentWith();
   const [address, setAddress] = useState<Address>();
   const [problem, setProblem] = useState<'stopped' | 'unplayable'>();
   const player = useRef<HTMLVideoElement & HTMLAudioElement>(null);
@@ -51,7 +52,7 @@ export function CustomerFile({
     load(
       () =>
         kind === 'sound'
-          ? openVoiceNote({ entityId, messageId: message.id }, download)
+          ? openVoiceNote({ entityId, messageId: message.id }, download, sentWith())
           : openFile(fileId, download),
       ({ url }) => {
         if (plays && !download) {

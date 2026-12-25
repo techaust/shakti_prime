@@ -36,10 +36,11 @@ import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from '../../screens/document
 import { formatDateTime } from '../../screens/format';
 import { documentQueueHref } from '../../screens/projects';
 import { useDocumentNames } from './document-names';
+import { lookIfChanged } from '../screens/company-look';
 import { settle } from '../screens/settle';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { useCommand, useQuery, useSentWith, type CommandFailure } from '../screens/use-command';
 
 interface Dialogs {
   kind: 'file' | 'reject';
@@ -452,6 +453,7 @@ function RejectForm({
  * `useOpenDocument` does: the tab opens at the click, and closes again if no address can be had.
  */
 function useOpenWaiting() {
+  const sentWith = useSentWith();
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -459,7 +461,7 @@ function useOpenWaiting() {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
     setOpening(true);
-    void settle(() => openWaitingDocument({ entityId, intakeId })).then((result) => {
+    void settle(() => openWaitingDocument({ entityId, intakeId }, sentWith())).then((result) => {
       setOpening(false);
       if (result.ok) {
         setFailure(undefined);
@@ -468,6 +470,7 @@ function useOpenWaiting() {
         return;
       }
       tab?.close();
+      lookIfChanged(result.error);
       setFailure((previous) => ({
         error: result.error,
         reference: result.reference,

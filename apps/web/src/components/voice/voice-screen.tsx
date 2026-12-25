@@ -16,10 +16,10 @@ import { draftDirective } from '../../actions/playbook';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
 import { openedForHeader } from '../../opened-for';
 import { sourceHref } from '../../screens/ask';
+import { lookIfChanged } from '../screens/company-look';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
-import { signInAfter } from '../screens/sign-in-after';
-import { useCommand, type CommandFailure } from '../screens/use-command';
+import { leaveIfSignedOut, useCommand, type CommandFailure } from '../screens/use-command';
 import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
@@ -130,8 +130,8 @@ export function VoiceScreen({
   );
 
   function fail(error: string) {
-    const to = signInAfter(error, window.location.pathname);
-    if (to !== undefined) window.location.assign(to);
+    leaveIfSignedOut(error);
+    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 
