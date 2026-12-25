@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-151 types, 70 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+152 types, 71 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -158,6 +158,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+| [`projects.project.site_missing`](#projectsprojectsite_missing) | Someone checked in at a project whose site is not entered, so no distance could be measured; the notify worker tells its owner, or the Project Managers of its company when it has none, once a project. | `hr.attendance.check_in` | `POST /api/v1/workers/outbox/projects.project.site_missing` (QStash URL group `evt-projects.project.site_missing`) |
 | [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
 | [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
 | [`projects.visit.cancelled`](#projectsvisitcancelled) | A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others. | `projects.slot.cancel`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
@@ -1192,6 +1193,12 @@ No fields apart from `v`.
 |---|---|
 | `accountId` | id |
 | `salesOrderId` | id |
+
+### projects.project.site_missing
+
+| Field | Type |
+|---|---|
+| `checkInId` | id |
 
 ### projects.sla.alerted
 

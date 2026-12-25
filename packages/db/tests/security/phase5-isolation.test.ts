@@ -1031,6 +1031,10 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_from: () => sql`'2098-02-01'::date`,
     p_to: () => sql`'2098-02-28'::date`,
   },
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    p_project: () => uuid(SWEEP_RECORDS.project),
+    p_at: () => sql`now()`,
+  },
   'app.attendance_selfies_due(text,timestamp with time zone,integer)': {
     p_bucket: () => sql`'matrix'::text`,
   },

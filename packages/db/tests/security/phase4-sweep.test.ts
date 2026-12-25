@@ -610,6 +610,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(matrixId(1, 0xdc)), 2: uuid(SWEEP_RECORDS.kitFile) }),
   },
+  // It asks for a check-in of the caller's own, and nothing of the project.
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    of: 'F4',
+    control: { by: 'owner:field_engineer' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.project), 2: sql`now()` }),
+  },
   'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': {
     of: 'J1',
     control: { by: 'system:workers' },
@@ -839,6 +845,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.notice_project_people(smallint,uuid)': {
     of: 'J1, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
+  },
+  'app.notice_site_missing_people(smallint,uuid)': {
+    of: 'F4, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
   },
