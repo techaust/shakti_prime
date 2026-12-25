@@ -77,9 +77,10 @@ const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion))
 const loadTogether = () => import('./add-together');
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
 const InboxMore = dynamic(() => import('./inbox-more').then((m) => m.InboxMore));
-let acts: typeof import('./inbox-acts') | undefined;
+const importActs = () => import('./inbox-acts');
+let acts: Awaited<ReturnType<typeof importActs>> | undefined;
 const loadActs = () =>
-  import('./inbox-acts').then((m) => {
+  importActs().then((m) => {
     acts = m;
     return m;
   });

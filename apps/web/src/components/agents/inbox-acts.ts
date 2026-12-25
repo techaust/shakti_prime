@@ -6,6 +6,7 @@ import {
   listInbox,
   rejectSuggestion,
 } from '../../actions/agents';
+import type { ActionResult } from '../../actions/result';
 import type { InboxPress } from '../../screens/inbox';
 import type { HeldAction } from '../screens/use-held';
 
@@ -13,7 +14,7 @@ import type { HeldAction } from '../screens/use-held';
 // it stands.
 
 /** Sends one press by the action that exists for it. */
-export function sendPress({ input, key }: HeldAction<InboxPress>) {
+export function sendPress({ input, key }: HeldAction<InboxPress>): Promise<ActionResult<unknown>> {
   const { entityId, itemId, decision, changes } = input;
   const ref = { entityId, itemId };
   if (decision === 'approve') {
