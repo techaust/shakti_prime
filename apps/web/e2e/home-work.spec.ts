@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { byKeyboard, DAY, fits, fitsWithLargeText, roomForFingers } from './support/home-page';
 import { HOME_WORK_JOURNEY as j, seededUsers, type SignedInRole } from './support/users';
 
 // The homes of the work (docs/runs/phase7/vs-home-work.md): a journey a role, on the one working day
@@ -30,7 +31,7 @@ const row = (page: Page, table: string, words: string | RegExp): Locator =>
     .filter({ hasText: words })
     .filter({ visible: true })
     .first();
-const day = (page: Page): Locator => page.getByRole('group', { name: 'Today, hour by hour' });
+const day = (page: Page): Locator => page.getByRole('group', { name: DAY });
 /** A thing on the day line; its words, time and state are read out together. */
 const mark = (page: Page, words: RegExp): Locator =>
   day(page).getByText(words).filter({ visible: true }).first();
@@ -49,9 +50,7 @@ async function allHere(page: Page): Promise<void> {
 
 /** The page fits its screen, reads well to a screen reader, and leaves the menu to the menu. */
 async function sound(page: Page): Promise<void> {
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(0);
+  await fits(page);
   await expect(main(page).getByRole('heading', { name: 'Where to go' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 }
@@ -64,7 +63,16 @@ async function inOrder(page: Page, first: Locator): Promise<void> {
   else expect(line.y).toBeLessThan(waits.y);
 }
 
-const pictured = (page: Page, name: string) => snap(page, name, { mask: [page.getByText(YEAR)] });
+/** The picture, and then what would change it: large text, a finger and the keyboard. */
+async function pictured(page: Page, name: string): Promise<void> {
+  await snap(page, name, { mask: [page.getByText(YEAR)] });
+  await fitsWithLargeText(page);
+  if (projectName() === 'phone') await roomForFingers(page);
+  // The keyboard goes the way the eye does: down each column, and never back up in it.
+  const { parts, backUp } = await byKeyboard(page);
+  expect(parts.length).toBeGreaterThan(1);
+  expect(backUp).toBe(0);
+}
 
 const journey = (role: SignedInRole, says: string, run: (page: Page) => Promise<void>) => {
   test.describe(says, () => {
