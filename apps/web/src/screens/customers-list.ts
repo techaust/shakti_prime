@@ -60,7 +60,7 @@ export function customersHref(query: Query, change: Readonly<Record<string, stri
     if (value !== '' && !(name === 'kind' && view === 'dealers')) params.set(name, value);
   }
   const rest = params.toString();
-  return (rest === '' ? '/customers' : `/customers?${rest}`) as Route;
+  return rest === '' ? '/customers' : `/customers?${rest}`;
 }
 
 /** How a thing that is open is coloured, a lead's as its own list has it. */

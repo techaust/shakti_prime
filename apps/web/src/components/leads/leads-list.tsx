@@ -119,7 +119,7 @@ export function LeadsList({
       align: 'end',
       numeric: true,
       hideOnPhone: true,
-      cell: (lead) => <ShortTime value={lead.since} />,
+      cell: (lead) => <ShortTime value={lead.since} year />,
     },
   ];
 

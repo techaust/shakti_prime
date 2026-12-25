@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useMemo, useState, type ReactNode } from 'react';
 import { CUSTOMER_PAGE_VIEWS, customerHref, type CustomerPageView } from '../../screens/customers';
 import { workTone } from '../../screens/customers-list';
 import { leadPageHref } from '../../screens/lead-page';
@@ -94,32 +94,35 @@ export function CustomerScreen({
   const router = useRouter();
   const workWords = useWorkWords();
   const { accountId, entityId, name, callLeadId, open } = header;
-  const [asked, setAsked] = useState<{ question: CustomerQuestion; time: number }>();
+  const [asked, setAsked] = useState<{
+    question: CustomerQuestion;
+    time: number;
+    /** What opened it, where it is still there after. */
+    from: HTMLElement | null;
+  }>();
   const { Part: CustomerQuestionDialog, open: openPart } = usePart(loadQuestion);
-  const more = useRef<HTMLSpanElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const [more, setMore] = useState<HTMLSpanElement | null>(null);
 
   const asks = useMemo<Asks>(
     () => ({
       ask: (question, from = null) => {
-        const pressed = from ?? more.current;
+        const pressed = from ?? more;
         openPart(pressed === null ? [] : [pressed], () => {
-          opener.current = from;
-          setAsked((before) => ({ question, time: (before?.time ?? 0) + 1 }));
+          setAsked((before) => ({ question, time: (before?.time ?? 0) + 1, from }));
         });
       },
       changed: () => {
         router.refresh();
       },
     }),
-    [router, openPart],
+    [router, openPart, more],
   );
   const close = () => {
     setAsked(undefined);
   };
   const returnFocusTo: ReturnFocusTo = () => [
-    opener.current,
-    more.current?.querySelector('button') ?? null,
+    asked?.from ?? null,
+    more?.querySelector('button') ?? null,
   ];
 
   const ask = (id: string, question: CustomerQuestion, label: string): MoreItem => ({
@@ -278,7 +281,7 @@ export function CustomerScreen({
       {...(beside === undefined ? {} : { secondary: beside.node(false) })}
       more={
         items.length === 0 ? null : (
-          <span ref={more} className="flex">
+          <span ref={setMore} className="flex">
             <PageMore label={t('more', { name })} items={items} />
           </span>
         )

@@ -70,38 +70,6 @@ export function CustomerDocuments({
   function add(requirementKey: DocumentRequirementDto['requirementKey'] | null) {
     open({ kind: 'upload', requirementKey });
   }
-  const needed = (rows: readonly PaperAsked[], label: string) => (
-    <TodoList label={label}>
-      {rows.map((row) => {
-        const requirement = t(`requirement.${row.requirementKey}`);
-        return (
-          <TodoItem
-            key={row.id}
-            icon={<PapersIcon />}
-            title={requirement}
-            detail={t('section.neededFor', { step: t(`step.${row.stepKey}`) })}
-            {...(view.canFile
-              ? {
-                  action: (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-label={t('section.uploadFor', { requirement })}
-                      onClick={() => {
-                        add(row.requirementKey);
-                      }}
-                    >
-                      {t('section.upload')}
-                    </Button>
-                  ),
-                }
-              : {})}
-          />
-        );
-      })}
-    </TodoList>
-  );
-
   const columns: PlainTableColumn<DocumentDto>[] = [
     {
       id: 'paper',
@@ -155,11 +123,21 @@ export function CustomerDocuments({
             {t(optional.length === 0 ? 'section.noRequirements' : 'section.nothingMissing')}
           </p>
         ) : (
-          needed(missing, t('section.stillNeeded'))
+          <PapersNeeded
+            rows={missing}
+            label={t('section.stillNeeded')}
+            canFile={view.canFile}
+            onAdd={add}
+          />
         )}
         {optional.length === 0 ? null : (
           <Fold title={t('section.mayAdd')} count={optional.length}>
-            {needed(optional, t('section.mayAdd'))}
+            <PapersNeeded
+              rows={optional}
+              label={t('section.mayAdd')}
+              canFile={view.canFile}
+              onAdd={add}
+            />
           </Fold>
         )}
       </Section>
@@ -179,7 +157,6 @@ export function CustomerDocuments({
                 return (
                   <span className="flex items-center justify-end gap-2 max-md:justify-start">
                     <Button
-                      size="sm"
                       variant="secondary"
                       pending={opener.opening}
                       aria-label={t('section.viewLabel', { kind })}
@@ -258,5 +235,51 @@ export function CustomerDocuments({
         />
       )}
     </div>
+  );
+}
+
+/** Papers a project asks for, each with its button for whoever may file one. */
+function PapersNeeded({
+  rows,
+  label,
+  canFile,
+  onAdd,
+}: {
+  rows: readonly PaperAsked[];
+  label: string;
+  canFile: boolean;
+  onAdd: (requirementKey: DocumentRequirementDto['requirementKey']) => void;
+}) {
+  const t = useTranslations('documents');
+  return (
+    <TodoList label={label}>
+      {rows.map((row) => {
+        const requirement = t(`requirement.${row.requirementKey}`);
+        return (
+          <TodoItem
+            key={row.id}
+            icon={<PapersIcon />}
+            title={requirement}
+            detail={t('section.neededFor', { step: t(`step.${row.stepKey}`) })}
+            {...(canFile
+              ? {
+                  action: (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-label={t('section.uploadFor', { requirement })}
+                      onClick={() => {
+                        onAdd(row.requirementKey);
+                      }}
+                    >
+                      {t('section.upload')}
+                    </Button>
+                  ),
+                }
+              : {})}
+          />
+        );
+      })}
+    </TodoList>
   );
 }

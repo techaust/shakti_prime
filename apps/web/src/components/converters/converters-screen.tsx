@@ -133,7 +133,6 @@ export function ConvertersScreen({
         <Button
           ref={places.ref(p.userId)}
           variant="secondary"
-          size="sm"
           aria-label={t('editLabel', { name: p.name })}
           onClick={() => {
             setEditing(p);

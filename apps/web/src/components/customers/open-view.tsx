@@ -106,7 +106,7 @@ export function OpenView({
                   >
                     {lead.pipelineName}
                   </Link>
-                  <span className="text-text-muted">, {states(lead.state)}</span>
+                  <span className="text-text-muted">{`, ${states(lead.state)}`}</span>
                 </li>
               ))}
             </ul>
@@ -225,7 +225,6 @@ function Tasks({
                     action: (
                       <span className="flex gap-2">
                         <Button
-                          size="sm"
                           variant="secondary"
                           pending={complete.pending && busy === task.id}
                           onClick={() => {

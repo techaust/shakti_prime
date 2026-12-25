@@ -66,16 +66,23 @@ export function useNearMoment(): (value: string) => {
   );
 }
 
-/** A moment in a narrow row: the time of today, else the day alone. */
-export function ShortTime({ value }: { value: string }) {
+/** A day in a narrow row: without its year, but where `year` asks for that of another year. */
+export function shortDay(at: Date, today: string | undefined, year: boolean): string {
+  const other = today !== undefined && istDay(at).slice(0, 4) !== today.slice(0, 4);
+  return year && other ? formatDate(at) : formatDate(at).slice(0, 5);
+}
+
+/** A moment in a narrow row: the time of today, else the day alone (`shortDay()`). */
+export function ShortTime({ value, year = false }: { value: string; year?: boolean }) {
   const t = useTranslations('calling.nearDay');
-  const near = nearDay(new Date(value), useToday());
+  const today = useToday();
+  const near = nearDay(new Date(value), today);
   return (
     <time dateTime={value} className="whitespace-nowrap">
       {near === 'today'
         ? formatTime(new Date(value))
         : near === undefined
-          ? formatDate(new Date(value)).slice(0, 5)
+          ? shortDay(new Date(value), today, year)
           : t(near)}
     </time>
   );

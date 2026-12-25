@@ -100,7 +100,7 @@ export function CustomersList({
         row.lastContact === null ? (
           <span className="text-text-muted">{t('noContact')}</span>
         ) : (
-          <ShortTime value={row.lastContact.at} />
+          <ShortTime value={row.lastContact.at} year />
         ),
     },
   ];

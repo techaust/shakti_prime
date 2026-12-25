@@ -70,7 +70,7 @@ export function leadsHref(query: Query, change: Readonly<Record<string, string>>
     if (value !== '') params.set(name, value);
   }
   const rest = params.toString();
-  return (rest === '' ? '/leads' : `/leads?${rest}`) as Route;
+  return rest === '' ? '/leads' : `/leads?${rest}`;
 }
 
 /**

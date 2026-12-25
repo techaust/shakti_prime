@@ -318,7 +318,8 @@ describe('the kinds of work, as the board’s views', () => {
     expect(kindShown(kinds, 'commercial_epc')?.key).toBe('commercial_epc');
     expect(kindShown(kinds, 'gone')?.key).toBe('farmer_pumps');
     expect(kindShown([{ key: 'one', count: 0 }], undefined)?.key).toBe('one');
-    expect(kindShown([], undefined)).toBeUndefined();
+    const none: { key: string; count: number }[] = [];
+    expect(kindShown(none, undefined)).toBeUndefined();
   });
 
   it('read an older link too, and keep the search and the filters', () => {

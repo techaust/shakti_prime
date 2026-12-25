@@ -38,8 +38,8 @@ function row(
     confidence: 95,
     state: 'open',
     createdAt: '2026-10-06T04:30:00.000Z',
-    first: side(a ?? 1, first),
-    second: side(b ?? 2, second),
+    first: side(a, first),
+    second: side(b, second),
     mergeByManager: false,
   });
 }

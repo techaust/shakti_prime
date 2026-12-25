@@ -93,4 +93,7 @@ export function differingFirst(facts: readonly PairFact[]): PairFact[] {
   ];
 }
 
-export type PairSide = { side: DuplicateSideDto; facts: DuplicatePairDto['facts']['first'] };
+export interface PairSide {
+  side: DuplicateSideDto;
+  facts: DuplicatePairDto['facts']['first'];
+}

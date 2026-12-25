@@ -23,7 +23,7 @@ export async function LeadsViewSwitch({
   const rest = kept.toString();
   const link = (view: 'list' | 'board', path: '/leads' | '/leads/board') => (
     <Link
-      href={(rest === '' ? path : `${path}?${rest}`) as Route}
+      href={rest === '' ? path : `${path}?${rest}`}
       aria-current={current === view ? 'page' : undefined}
       className={cn(
         'max-md:min-h-control-phone inline-flex h-8 items-center rounded-md px-3 font-medium max-md:h-auto',

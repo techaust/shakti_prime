@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearDay } from './near-time';
+import { nearDay, shortDay } from './near-time';
 
 describe('nearDay', () => {
   const day = (at: string) => nearDay(new Date(at), '2026-12-23');
@@ -19,5 +19,16 @@ describe('nearDay', () => {
 
   it('crosses the end of a year', () => {
     expect(nearDay(new Date('2026-12-31T19:00:00.000Z'), '2026-12-31')).toBe('tomorrow');
+  });
+});
+
+describe('shortDay', () => {
+  it('says the year of a day of another year where it is asked to', () => {
+    const last = new Date('2025-07-07T06:00:00.000Z');
+    const now = '2026-12-25';
+    expect(shortDay(last, now, true)).toBe('07-07-2025');
+    expect(shortDay(last, now, false)).toBe('07-07');
+    expect(shortDay(new Date('2026-07-07T06:00:00.000Z'), now, true)).toBe('07-07');
+    expect(shortDay(last, undefined, true)).toBe('07-07');
   });
 });

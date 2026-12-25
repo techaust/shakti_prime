@@ -9,6 +9,7 @@ import type {
 import { Avatar, Button } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { AddIcon, CallIcon, CloseIcon, DoneIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
@@ -285,17 +286,19 @@ function Agreed({ canEdit, view }: { canEdit: boolean; view: CustomerPeopleDto }
                   <div className="min-w-0">
                     <p className={ended === null ? 'font-medium' : 'text-text-muted'}>{what}</p>
                     <p className="text-text-muted text-body-dense">
-                      {[
-                        names.get(consent.contactId),
-                        words(`source.${consent.source}`),
-                        formatDate(consent.givenAt),
-                      ]
-                        .filter((part) => part !== undefined)
-                        .join(', ')}
+                      {keepDates(
+                        [
+                          names.get(consent.contactId),
+                          words(`source.${consent.source}`),
+                          formatDate(consent.givenAt),
+                        ]
+                          .filter((part) => part !== undefined)
+                          .join(', '),
+                      )}
                     </p>
                     {ended === null ? null : (
                       <p className="text-text-muted text-body-dense">
-                        {t('ended', { when: formatDate(ended) })}
+                        {keepDates(t('ended', { when: formatDate(ended) }))}
                       </p>
                     )}
                     {consent.evidenceFileId !== null ? (
