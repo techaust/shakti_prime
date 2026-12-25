@@ -560,6 +560,11 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - **A signal lost in the first 1.5 seconds of a page is not told,** on any page: `toast()` (`packages/ui/src/toast.tsx`) then has nothing to show it with, and that sentence is lost. Shown here three times out of three with that fetch held back: the figures stay and no sentence comes. The file is the kit's, so it is not mended here; the kit would have to keep the sentence and try again, or fetch the region sooner.
 - At 820 px with text at twice its size the page still scrolls sideways: it is the shell's top bar, `vs-shell`'s. No part of the reports or of Targets runs past the page.
 
+**For the prep, found after the report was pushed** (`main` moved to `7044118d4` with pull request 493, the new Home; a trial merge shows no conflict)
+- `apps/web/e2e/reports.spec.ts:196` opens `/home` for Home's figures. With the new Home they stand at `/home?view=figures`: change that line at the merge, else F3's journey fails.
+- `quotesWithoutSentTime` stood twice in `apps/web/messages/en.json`, with the same text, since the first merge of `main` here. One of the two is taken out in the commit that adds this note; the parsed catalogue is the same before and after.
+- Nothing of this branch was run together with `7044118d4`.
+
 ## Review
 
 ### 24-12-2026, seat 7 (lane 996, Opus 5.6 at high): the review

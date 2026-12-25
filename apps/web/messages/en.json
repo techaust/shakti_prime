@@ -13644,7 +13644,6 @@
     "downloaded": "The file is saved in your downloads.",
     "fileName": "{report} {from} to {to}.csv",
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
-    "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
     "groups": {
       "source": "Source",
