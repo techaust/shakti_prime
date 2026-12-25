@@ -1,15 +1,7 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 12:54 UTC
+updated: 25-12-2026 13:57 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1190
-role: fix
-branch: feat/vs-settings-systems
-run_file: docs/runs/phase7/vs-settings-systems.md
-wait_for: none
-done_when: report: vs-settings-systems joined
-note: The last take of join/two: the lead's word at the end of the report. Before the early presses.
 
 lane: 1143
 role: review

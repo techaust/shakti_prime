@@ -1,6 +1,6 @@
 seat: 16
 max_agents: 2
-updated: 25-12-2026 12:47 UTC
+updated: 25-12-2026 13:57 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1187
@@ -15,9 +15,9 @@ lane: 1129
 role: review
 branch: feat/vs-settings-systems
 run_file: docs/runs/phase7/vs-settings-systems.md
-wait_for: report: vs-settings-systems ready
+wait_for: none
 done_when: review: vs-settings-systems last look
-note: A to H once more by the ways you found them, on the joined branch, and three broken states of your own that nobody named. Short: one table and the verdict.
+note: It is in join/two already: look at it there. A to H once more by the ways you found them, on the joined branch, and three broken states of your own that nobody named. Short: one table and the verdict.
 
 lane: 1172
 role: build
