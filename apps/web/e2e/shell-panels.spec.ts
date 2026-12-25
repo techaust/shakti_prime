@@ -135,7 +135,7 @@ test.describe('a phone number nobody has (P1)', () => {
     await box.getByRole('combobox').fill('060012-34509');
     await expect(box.getByText('Nothing matches “060012-34509”')).toBeVisible();
     await box.getByRole('button', { name: 'Add as a new lead' }).click();
-    await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Mobile number')).toHaveValue('60012 34509');
     expect(page.url()).not.toMatch(/60012|34509/);
     // Another number searched from the open form starts the form again with that one.

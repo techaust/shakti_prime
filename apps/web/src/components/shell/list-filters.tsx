@@ -289,7 +289,8 @@ export function ListFilters({
           <span
             className={cn(
               'flex min-w-0 items-center gap-2 md:max-w-full',
-              wraps && 'max-md:max-w-full max-md:grow',
+              // Of a long choice on the smallest phone the button goes under it, never out of sight.
+              wraps && 'max-md:max-w-full max-md:grow max-md:flex-wrap',
             )}
           >
             {controls.at(-1)}
