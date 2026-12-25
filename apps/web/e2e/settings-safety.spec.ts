@@ -282,6 +282,32 @@ test.describe('names on a phone, for the Executive', () => {
   }
 });
 
+test.describe('large text on a phone, for the Executive', () => {
+  test.use(signedInAs('executive'));
+
+  for (const width of [400, 320]) {
+    test(`the standard steps can be read whole in their boxes at ${String(width)} px`, async ({
+      page,
+    }) => {
+      test.skip(projectName() !== 'phone', 'the rows of a phone');
+      await page.setViewportSize({ width, height: 860 });
+      await page.goto('/settings/project-steps/edit?company=1&line=farmer_pumps');
+      await hydrated(page.getByRole('button', { name: 'Add a step' }));
+      await page.addStyleTag({ content: 'html { font-size: 200% }' });
+      const names = page.getByLabel(/^Name of step \d+$/);
+      await expect(names).toHaveCount(5);
+      const cut = await names.evaluateAll((boxes) =>
+        (boxes as HTMLInputElement[])
+          .filter((b) => b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight)
+          .map((b) => `${b.value}: ${String(b.scrollWidth)} in ${String(b.clientWidth)}`),
+      );
+      expect(cut).toEqual([]);
+      const main = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(main).toBeLessThanOrEqual(width);
+    });
+  }
+});
+
 test.describe('who can change what every company shares', () => {
   test.describe('as Accounts of one company', () => {
     test.use(signedInAs('accounts'));
@@ -400,6 +426,38 @@ test.describe('Save always answers, for the Executive', () => {
     await expect(rules).toHaveCount(count);
     await save.click();
     // All of it is saved, so the person is back where the score is read.
+    await expect(page).toHaveURL(/settings\/call-results\?/);
+  });
+
+  test('a form opened again by Back after a save is as it was saved, and saves again', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'desktop-light', 'one project saves the score of this line');
+    await page.goto('/settings/call-results/score?company=4&line=dealer_wholesale');
+    const save = page.getByRole('button', { name: 'Save the score' });
+    const rules = page.getByRole('group', { name: /^Line \d+$/ });
+    const add = await hydrated(page.getByRole('button', { name: 'Add a line' }));
+    const count = await rules.count();
+    await add.click();
+    const rule = rules.last();
+    await rule
+      .getByLabel('Looks at', { exact: true })
+      .selectOption({ label: 'Days since the lead was added' });
+    await rule.getByLabel('From day', { exact: true }).fill('900');
+    await rule.getByLabel('Points', { exact: true }).fill('3');
+    await save.click();
+    await expect(page).toHaveURL(/settings\/call-results\?/);
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Lead score', level: 1 })).toBeVisible();
+    await expect(rules).toHaveCount(count + 1);
+    await expect(rules.last().getByLabel('From day', { exact: true })).toHaveValue('900');
+    await rules
+      .last()
+      .getByRole('button', { name: /^Remove / })
+      .click();
+    await save.click();
+    // Nobody is told off for their own change: it is saved, and the page is left.
     await expect(page).toHaveURL(/settings\/call-results\?/);
   });
 
