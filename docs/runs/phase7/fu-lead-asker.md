@@ -1237,7 +1237,7 @@ So three mends have no test, all low: a case each for a sizing and an order made
 #### Verdict
 **Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the three missing tests can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
 
-### The data mends checked (seat 7, lane 1197), under way
+### The data mends checked (seat 7, lane 1197)
 
 25-12-2026, Opus 5.6 at high, on the code of `6073b3ead`, on 54332 migrated and seeded anew. Every scene was run by the product's own commands, and the copy read as the worker makes it; the names and numbers are invented. "Marked" below: each person's name, number, words and consumer number are looked for by themselves in each copy, each case and each text and JSON column of every table. Lines are those of `6073b3ead`.
 
@@ -1281,9 +1281,26 @@ Rights: on the lead of R1, ten roles in company 1, 2 and both, on both pools. Co
 - A press by mistake that is taken back keeps the lead's own person's note out of his copy for good, and at the erasure of the one named by mistake his note is offered. Careful, and the case asks; no finding.
 
 #### The mends taken out, one at a time
-In the function on the database or in the source, `whose-words` run, then `asked-by-another` and `set-lead-person`; those still unnoticed under `shared-erasure`, `joined-erasure`, `privacy`, `lead-person-moves` and `lead-person` as well. Each put back and compared.
+In the function on the database or in the source, `whose-words` run, then `asked-by-another` and `set-lead-person`; most of those still unnoticed under `shared-erasure`, `joined-erasure`, `privacy`, `lead-person-moves` and `lead-person` as well. Each put back and compared.
 
-Under way.
+| Taken out | Noticed |
+|---|---|
+| R1: any later `person_set` answers (8 cases); the name is not looked at (6); two people of one name (1); the maker of a lead nobody was known for (2) | yes, `whose-words` |
+| Whom the lead named before is forgotten | yes, `set-lead-person` |
+| A naming counts from its own moment, not from the lead's start | yes, `whose-words` |
+| R2: the lead offered whole (5); the answers of a shared customer (4) and of another's (1); what stood before (1); the trail of an answer (1) | yes, `whose-words` |
+| R3: the entry of an integration's lead names nobody (3); the site, shared (2) and on another's (1) | yes, `whose-words` |
+| R4: not archived (1). P4: `others_asked` (1). P20: his own words (5); that a stranger asked on his number too (3) | yes, `whose-words` |
+| R1: a **later** enquiry nobody could name is answered by the press as well (the builder's decision 2) | **no**, 60 and 230 green |
+| R2: sizings alone since do not ask | **no**, the same |
+| R3: a site on another's customer is offered though an order, a project or a claim of theirs stands at it | **no**, the same. The one to write first: without it a living customer's address goes |
+| R2: a task, and a note to a colleague, on another's customer | **no**, the same, two mends |
+| R2: a choice about the answers is asked again when somebody else has asked since | **no**, the same |
+| R3: the trail of the enquiry that a site came with | **no**, the same |
+| R2: the trail of a sizing; an answer chosen to stay is not taken as the lead kept; `app.privacy_copy_left_out()` for what was asked on another's customer | **no** in the 60 of the first three suites; not run under the others |
+| The first answer counts and not the last; a press that names the one already there counts as a naming; the maker's entry is answered though the lead names somebody; the answers of a customer erased whole | no, and nothing changes by it as the code stands (the first of them is D1) |
+
+Not taken out: the four in the source of `domain` (the form's entry, who and unknown; what stood before, by the form; `answers` on the entry).
 
 #### Not checked
 - No journey, screen, picture or build; no web test: the lane was bound to the data. The builder's six faults in the source of `web` were not planted again.
@@ -1293,3 +1310,9 @@ Under way.
 
 #### Verdict
 **The join may go on:** none of this changes what the join has to bring together, and R1 to R4 are mended by the way each was found. **Before the slice merges, D1 and D2 must be in,** each a few lines in a function the join moves anyway, with a case each. D3 and D4 belong in the same round, D3 on the text `join/two` has. D5 and the missing cases can follow.
+
+#### Where it stands
+25-12-2026, at the day's close. Nothing is planted any more: the source is that of `6073b3ead`, the functions on 54332 are put back and compared.
+- **Tried:** R1 to R4 by their ways and a step beside; the copy after every answer in the table; 32 mends taken out, those unnoticed a second time but for the last three. D1 to D5 are each seen by the rows, and the mends of D1 to D4 tried.
+- **Left, and small:** the three mends of the last "no" row under the erasure suites, and the four in the source of `domain`. Neither can change the verdict.
+- **To go on:** write D1 and D2 with a case each, D3 on the text of 0489 of `join/two`, D4 as the lead decides; then a look at those alone, by the ways told above.
