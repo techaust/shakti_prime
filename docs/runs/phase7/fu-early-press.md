@@ -244,6 +244,10 @@ The source test, run over that merge: 46 of 46, so `main`'s newer forms and dial
 
 **Pictures to make:** none of this round's own. The two sentences change no page at rest; only a dialog that did not open shows the longer message, in no picture.
 
+### 25-12-2026, the lead: the fresh database
+
+GitHub's queue is full until about eleven, so this one is made in the seat: the seat session runs `bash tools/integration/fresh-db.sh` for this slot's own database, as `seats/readme.md` allows it, and starts the lane again. Take `origin/main` (#493, Home) in first, then run what waited. The lead runs GitHub's whole check once `report: fu-early-press fixes` stands.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 993), Opus 5.6 at high
