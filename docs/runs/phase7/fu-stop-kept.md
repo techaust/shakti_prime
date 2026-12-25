@@ -165,13 +165,22 @@ Each through the lock.
 | By file, on this slot's used database | `89c9a99b0` | `stop-kept` 32; `erased-chats`, `ready`, `lead-anonymise` 35; the whole db suite once at `5a5b8cf30`: 4,128 passed, 5 failed, all five mended and green by file |
 | The secret scan | the diff at `9e539b04d` | gitleaks itself did not run here; I tried its general rule over the diff with a script of my own: nothing found |
 
-**Not run:** `pnpm test:security` whole, and any journey.
+**The whole security suite on an empty database** (54332, made new; `970882f96`; the three workspaces one after the other):
+
+| Suite | Files | Tests |
+|---|---|---|
+| db | 134 passed | 4,134 passed |
+| domain | running | |
+| web | after it | |
+
+**Not run:** any journey.
 
 **Pictures that change:** those of the public privacy notice, if there are any (one more entry under "How long we keep it"). The journey takes none.
 
 ### Where it stands
 **Built whole;** nothing is half changed.
-**Not done, and why:** `pnpm test:security` needs an empty database, and the journeys another one after it: `leads` ("a number that asked for no WhatsApp messages"), `customers`, `privacy`, `public`, in light, dark and phone. The slot's database holds 0526 and 0527 as I applied them by hand, so it serves for neither.
-**Next step:** those two runs, what they find, then `report: fu-stop-kept done`.
+**Under way:** the whole security suite on an empty database: db green, domain running, web after it.
+**Not done:** the journeys, which need a new database after it: `leads` ("a number that asked for no WhatsApp messages"), `customers`, `privacy`, `public`, in light, dark and phone.
+**Next step:** what the two suites find, the journeys, then `report: fu-stop-kept done`.
 
 ## Review
