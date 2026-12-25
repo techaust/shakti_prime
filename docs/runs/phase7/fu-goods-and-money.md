@@ -327,4 +327,33 @@ This is the plan the walk was missing. The tables of §1 to §5 are the measure,
 
 Clash 1 and 2 are settled: `app.order_dispatch_payment_gate()` ends in `app.order_payment_gate_now()`, the rule stands there alone, and `five-buyers.test.ts` holds the sheet, the list, the order and Home to it. **Point 1, the dealer's plan, may be built**, after points 2 and 4. `app.order_person_reads()` exists; `fix/fu-seller-sees` brings the same: `create or replace`. Point 3 still waits for the returns.
 
+### 25-12-2026, seat 18, lane 1198: what stands, against the plan (taken over from seat 15 at `59c26decc`)
+
+Read in the code and the tests; nothing of it was run by me yet. "Tested" means a test is written, not that I saw it pass.
+
+| Plan | Stands | Tested |
+|---|---|---|
+| Fault 1, the day nobody looks at | **done**: `finance.order.follow`, `app.orders_to_follow()`, the worker `finance/payments-due` with its schedule before the reminders | yes: the day itself, the hand-over of a long run, one order that fails |
+| Fault 2, paid in part before its day | **done**: `followMilestones()`, `fall_due` from part paid | yes, with the reminder |
+| Fault 3, invoiced on the road | **done**: the delivery runs the follower | yes |
+| Each invoice its own day | **done** (brought forward from point 1): the payment is parted by invoice, in `shareOne()` | yes, pure with a random walk and on the database |
+| Point 2, due when ready | **done**: `inventory.dispatch.readied`; the first challan's day; stays due when the dispatch is cancelled; the installation's day | yes |
+| Point 2, lane B's change of *Mark ready* before the event | **open**: lane B's branch is looked at when it comes | |
+| Point 4, the line | **done**: table `order_money_settlements`, view `order_money_back`, settle and take back, the tab *To give back*, the order, Accounts' Home | yes |
+| Point 4, a receipt after the cancellation | **done** | yes |
+| Question 4, a receipt larger than the order owes | **half**: taken up to what is owed, the rest on the line or on another order by hand. A receipt for an order that owes **nothing** goes to *To match*, where nobody can match it | yes; the last case is held as it is |
+| Point 4, paid goods that were credited | missing, with point 3 | |
+| Locks: *Waive* takes the order first | missing | |
+| Point 1, the dealer's plan: his own days, 0 days, the published terms first | missing | |
+| Point 1, *Let go* | missing | |
+| Point 1, the release asks for the days | missing | |
+| Point 1, its screens; the dealers' cases of `five-buyers.test.ts` | missing | |
+| §6, `OPEN_PAYMENT` in Home's `past-due.ts` and `converter.ts` | missing: both keep their own copy | |
+| §6, the copy inside `app.dealer_credit_figures()` | missing, with point 1 | |
+| Point 3 | missing: waits for the returns | |
+| Races | cancel and pay, two receipts, settle and undo, two settlements, a delivery and a receipt are written; **let go and send off** is missing; return and dispatch waits | |
+| Stories 2 and 3 as journeys, pictures | missing: no file of `apps/web/e2e` is touched | |
+| Plans at volume | missing: `app.orders_to_follow()` calls a function an order, `order_money_back` is a view over three ledgers | |
+| Documents, `db:docs`, `machines:docs`, the help pages | missing: 05, 06, 07 and phase5 still name what the slice dropped | |
+
 ## Review
