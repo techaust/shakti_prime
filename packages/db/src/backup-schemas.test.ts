@@ -25,10 +25,12 @@ const template = JSON.parse(
 const ALWAYS_COPIED = ['public', 'drizzle'];
 
 /**
- * Schemas a migration makes that the copy leaves out on purpose, each with its reason. None today:
- * Supabase's own schemas (`auth`, `storage`, `cron`, `extensions`) are never made by a migration.
+ * Schemas a migration makes that the copy leaves out on purpose, each with its reason. Supabase's
+ * own schemas (`auth`, `storage`, `cron`, `extensions`) are never made by a migration.
  */
-const LEFT_OUT: ReadonlyMap<string, string> = new Map<string, string>();
+const LEFT_OUT: ReadonlyMap<string, string> = new Map([
+  ['bos_realtime', "two functions beside Supabase's Realtime, on a hosted project alone: no record"],
+]);
 
 /** The five grants that let `pg_dump`, signed in as app_backup, copy a schema whole. */
 const GRANTS = {
@@ -52,10 +54,10 @@ function statements(sql: string): string[] {
 
 const names = (list: string) => list.split(',').map((n) => n.trim().replaceAll('"', ''));
 
-/** Every schema the SQL makes. */
+/** Every schema the SQL makes, inside an `execute` too. */
 function createdSchemas(sql: string): string[] {
   return statements(sql).flatMap((s) => {
-    const made = /^create schema (?:if not exists )?"?([a-z_][a-z0-9_]*)"?/.exec(s);
+    const made = /(?:^|')create schema (?:if not exists )?"?([a-z_][a-z0-9_]*)"?/.exec(s);
     return made?.[1] === undefined ? [] : [made[1]];
   });
 }

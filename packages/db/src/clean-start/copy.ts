@@ -76,8 +76,7 @@ async function sha256Of(file: string): Promise<string> {
  * When the dump was started, from its own head: before it read its first row. On Windows PostgreSQL
  * writes that time without its zone, which `pgRestore` sets to UTC everywhere.
  */
-function startedAt(written: string): Date {
-  const list = written.replaceAll('\r\n', '\n');
+function startedAt(list: string): Date {
   const at = /^; Archive created at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(?: UTC)?$/m.exec(list);
   const started = new Date(`${at?.[1] ?? ''}T${at?.[2] ?? ''}Z`);
   if (at === null || !/^;\s+Format: CUSTOM$/m.test(list) || Number.isNaN(started.getTime())) {

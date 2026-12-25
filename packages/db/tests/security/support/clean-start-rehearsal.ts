@@ -80,6 +80,27 @@ export function rehearsalMigrations(): { folder: string; remove: () => void } {
   };
 }
 
+/** Those migrations and one more, as a release that came later has them. */
+export function newerMigrations(from: string): { folder: string; remove: () => void } {
+  const folder = mkdtempSync(join(tmpdir(), 'clean-start-migrations-'));
+  cpSync(from, folder, { recursive: true });
+  const journal = join(folder, 'meta', '_journal.json');
+  const read = JSON.parse(readFileSync(journal, 'utf8')) as {
+    entries: { idx: number; when: number; tag: string }[];
+  };
+  const last = read.entries.at(-1);
+  if (last === undefined) throw new Error('no migration');
+  read.entries.push({ ...last, idx: last.idx + 1, when: last.when + 1, tag: '9999_newer' });
+  writeFileSync(journal, JSON.stringify(read));
+  writeFileSync(join(folder, '9999_newer.sql'), 'create table of_a_newer_release (id uuid);');
+  return {
+    folder,
+    remove: () => {
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}
+
 export interface AppDatabase {
   name: string;
   url: string;

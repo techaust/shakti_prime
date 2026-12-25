@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, afterEach, beforeAll, describe, expect, it, type TestContext } from 'vitest';
+import { seedDatabase } from '../../seeds/seed-database';
 import { APP_SCHEMAS } from '../../src/app-schemas';
 import { makeRoom } from '../../src/clean-start/back';
 import { locksNeeded } from '../../src/clean-start/database';
@@ -12,9 +13,11 @@ import { lookAhead } from '../../src/clean-start/look';
 import { cleanStart } from '../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../src/database-marks';
 import { LOGIN_ROLES } from '../../src/login-roles';
+import { migrateDatabase } from '../../src/migrate-database';
 import { closeDb, entityMatrixFixture } from '../../src/testing/index';
 import {
   closeAppDatabase,
+  newerMigrations,
   openAppDatabase,
   rehearsalMigrations,
   rehearsalTools,
@@ -299,6 +302,36 @@ describe('the rehearsal', () => {
     expect(differences(firstDay, await lines(full))).toEqual(SAME);
     expect(await barred()).toEqual({ logins: 0, noted: undefined });
   }, 420_000);
+
+  it('has one way out when a release ran over a stopped run: back, from that release', async () => {
+    const full = await database();
+    const run = await start(full);
+    run.tools.work.migrate = () => Promise.reject(new Error('stopped'));
+    await expect(cleanStart(run.tools)).rejects.toMatchObject({ code: 'work-failed' });
+    const newer = newerMigrations(migrations.folder);
+    const tools = () => rehearsalTools(run.spec);
+    try {
+      useMigrationsFolder(newer.folder);
+      await migrateDatabase({ url: full.url, env: {}, quiet: true });
+      await seedDatabase(full.url, {});
+      // Neither the old commit nor the new one makes again what was emptied.
+      await expect(cleanStart(tools())).rejects.toMatchObject({ code: 'other-migrations' });
+      useMigrationsFolder(migrations.folder);
+      await expect(cleanStart(tools())).rejects.toMatchObject({ code: 'other-migrations' });
+      await expect(makeRoom(tools())).rejects.toMatchObject({
+        code: 'stranger',
+        detail: 'the table or view public.of_a_newer_release',
+      });
+      useMigrationsFolder(newer.folder);
+      await makeRoom(tools());
+      const [left] = await full.sql<{ n: number }[]>`
+        select count(*)::int as n from pg_tables where schemaname = any (${[...APP_SCHEMAS]})`;
+      expect(left?.n).toBe(0);
+    } finally {
+      useMigrationsFolder(migrations.folder);
+      newer.remove();
+    }
+  }, 180_000);
 
   it('opens a real copy, made by PostgreSQL’s own tool as the backup makes it', async (context) => {
     const full = await database();
