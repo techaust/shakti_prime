@@ -377,6 +377,12 @@ The db suite and web's passed. In the domain suites 33 of 4,863 cases fail, and 
 
 Work on this branch, take in `origin/join/two` first (403475ef1 or later). Run those files on your own database, all of the domain's suites once at the end. `report: vs-assistants suites mended`, then I join it and the scoring goes on.
 
+### 25-12-2026, seat 10 (lane 1126): point 1 of 16:20 is mended in 2e172a897
+
+`closeRoutedWork()` closes the item under what the command that gives the lead has already asked of its caller, so it refuses nobody who may give the lead: `crm.lead.assign` from `crm.opportunity.assign` (a person, an assistant, a spoken request, and `crm.lead.reassign_all`, which runs that command), `crm.handover.run` from the platform's `crm.opportunity.hand_over`. These two are its only callers.
+
+Held by, on this branch: `handover.test.ts`, `teams-work.test.ts` (its random changes too) and `teams.test.ts`, all passed. To take: the branch whole, best. By itself the mend is the four files under `commands/crm` and `queries/agents` of 2e172a897, which need no other commit; the rest of that commit is point 6's clash, and its tests need 15a9376e4, ff269ee87 and 0ddc9571e.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
