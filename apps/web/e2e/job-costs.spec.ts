@@ -229,6 +229,8 @@ test.describe('the project as its Project Manager', () => {
     await onProject(page, J.customer, J.projectNo);
     await expect(tabsOf(page).getByRole('link', { name: 'Costs' })).toHaveCount(0);
     await page.goto(`/projects/${String(J.entityId)}/${J.projectId}?tab=costs`);
-    await expect(page.getByRole('heading', { name: 'This project is not here' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "We couldn't find this project" }),
+    ).toBeVisible();
   });
 });

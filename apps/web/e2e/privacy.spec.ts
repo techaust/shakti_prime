@@ -12,7 +12,13 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { PRIVACY_JOURNEY, privacyJourneyOf, privacySharedNotes } from './support/users';
+import { expectAllInSight } from './support/in-sight';
+import {
+  PRIVACY_JOURNEY,
+  PRIVACY_NUMBER_CHAT,
+  privacyJourneyOf,
+  privacySharedNotes,
+} from './support/users';
 
 // DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
 // customer of company 1 with one person, and two more whose persons are erased, made again after a
@@ -37,7 +43,7 @@ const REGISTER = `/admin/privacy?company=${String(PRIVACY_JOURNEY.entityId)}`;
 /** Logs a case about the person found by name, and opens its page. */
 async function logCase(page: Page, kind: string, person: string, asked: string): Promise<void> {
   await page.goto(REGISTER);
-  await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Privacy cases', level: 1 })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Log a case' }))).click();
   const dialog = page.getByRole('dialog', { name: 'Log a privacy case' });
   await dialog.getByLabel('They ask to').selectOption({ label: kind });
@@ -61,6 +67,7 @@ test.describe('as the Executive, privacy cases', () => {
     const j = privacyJourneyOf(projectName());
     const asked = `Sent a letter asking for everything we hold, ${String(Date.now()).slice(-6)}`;
     await logCase(page, 'See their records', j.person, asked);
+    await expect(page.getByText('Waits for someone to start work on it')).toBeVisible();
     await expect(page.getByText('Start work on this case to prepare a copy.')).toBeVisible();
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByText('In progress', { exact: true })).toBeVisible();
@@ -74,6 +81,7 @@ test.describe('as the Executive, privacy cases', () => {
       await page.getByRole('button', { name: 'Check again' }).click();
       await expect(downloadCopy).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+    await expect(page.getByText('The copy is ready to send')).toBeVisible();
     await expect(page.getByText(/^People: 1 record$/)).toBeVisible();
     await expectNoAxeViolations(page);
     // Masked: each date (when it came, the day it is due, until when the copy downloads) and the
@@ -81,6 +89,7 @@ test.describe('as the Executive, privacy cases', () => {
     await snap(page, 'privacy-case-copy-ready', {
       mask: [
         page.getByText(/Received \d/),
+        page.getByText(/^Due by \d/),
         page.getByText(/^\d{2}-\d{2}-\d{4}$/),
         page.getByText(asked),
         page.getByText(/Ready to download until/),
@@ -106,9 +115,20 @@ test.describe('as the Executive, privacy cases', () => {
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
     await savedMessagesGone(page);
+    // The customer's page, for the chat afterwards: the case leads to it from what goes unasked.
+    await page.getByRole('link', { name: 'Show them' }).click();
+    const customer = await page
+      .getByRole('link', { name: j.eraseFarm, exact: true })
+      .first()
+      .getAttribute('href');
     await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
     const erase = page.getByRole('dialog', { name: "Erase this person's records" });
     await expect(erase.getByText("This can't be undone.")).toBeVisible();
+    await expect(
+      erase.getByText(
+        'In a WhatsApp chat, the messages go, theirs and ours, and the files they sent. The paper of an order or a quote we keep stays.',
+      ),
+    ).toBeVisible();
     // Which person of that name, what goes, and that the answer's address goes with it.
     await expect(erase.getByText(`(on the customer ${j.eraseFarm}, phone ending`)).toBeVisible();
     await expect(erase.getByText('These are theirs, so they are erased too:')).toBeVisible();
@@ -133,16 +153,38 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
     // The button that asked is gone, so a keyboard goes on from the section's heading.
     await expect(page.getByRole('heading', { name: 'Erasing their records' })).toBeFocused();
+    // Both sides of the chat, what an assistant drafted in it, and where a name may still stand.
+    await expect(page.getByText('2 WhatsApp messages', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('1 suggestion an assistant wrote about them', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('which is removed 90 days after it was last used.', { exact: false }),
+    ).toBeVisible();
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-erased', {
+      mask: [page.getByText(/Received \d/), page.getByText(/\d{2}-\d{2}-\d{4}/)],
+    });
     await expect(page.getByRole('button', { name: 'Refuse' })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: 'Mark answered' }).click();
     const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    // The person is told where a name may still stand, in the words of the page.
+    await expect(answer.getByLabel('What they were told')).toHaveValue(
+      /We don't search free text for a name\.[\s\S]*is removed 90 days after it was last used\.$/,
+    );
     await answer
       .getByLabel('What they were told')
       .fill('Your records are erased; we keep only the record of changes the law requires.');
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+
+    // The chat stays with its times, and says for each message that its words were erased.
+    await page.goto(customer ?? '');
+    await expect(page.getByText('The words of this message were erased.')).toHaveCount(2);
+    await expect(page.getByText(j.erasePerson)).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('says that a customer merged into the person’s is erased too, before it is confirmed', async ({
@@ -206,7 +248,11 @@ test.describe('as the Executive, privacy cases', () => {
     // The notice of what was just done would lie over the page in the picture.
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'privacy-choices', {
-      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
+      mask: [
+        page.getByText(/Received \d/),
+        page.getByText(/^Due by \d/),
+        page.getByText(/^\d{2}-\d{2}-\d{4}$/),
+      ],
     });
 
     // Erased too soon: nothing runs, and the focus goes to the first record.
@@ -267,6 +313,80 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
   });
 
+  test('leaves a chat on a phone somebody else has too out of the copy until it is marked as theirs', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'See their records', j.numberPerson, 'Asked by letter for a copy');
+    await expect(page.getByText("Chats we can't tell are theirs")).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(
+      page.getByRole('heading', { name: "Chats we can't tell are theirs" }),
+    ).toBeVisible();
+    await expect(page.getByText(PRIVACY_NUMBER_CHAT, { exact: true })).toBeVisible();
+    const chat = page.getByRole('group', { name: /Whose chat this is/ });
+    await expect(chat.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-copy-chat', {
+      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
+    });
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
+    await (await hydrated(chat.getByText('Theirs', { exact: true }))).click();
+    await saved;
+    await page.reload();
+    await expect(chat.getByRole('radio', { name: 'Theirs', exact: true })).toBeChecked();
+    // The copy then holds it, with their name and number.
+    await (await hydrated(page.getByRole('button', { name: 'Prepare a copy' }))).click();
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByText(/^WhatsApp messages: 1 record$/)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await (await hydrated(page.getByRole('button', { name: 'Mark answered' }))).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer.getByLabel('What they were told').fill('We sent the copy by post.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+    await expect(chat).toHaveCount(0);
+  });
+
+  test('is asked about a chat on a phone somebody else has too, and tells the person it was kept', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'Erase their records', j.numberPerson, 'Asked by letter to be forgotten');
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(page.getByText('Someone else has the same phone number,')).toBeVisible();
+    await expect(page.getByText('Other people are on the same customer')).toHaveCount(0);
+    await expect(page.getByText('1 of 1 records still needs a choice.')).toBeVisible();
+    await expect(page.getByText(PRIVACY_NUMBER_CHAT, { exact: true })).toBeVisible();
+    await expect(page.getByText('This chat is not on any customer.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-chat-same-number', {
+      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
+    });
+    const chat = page.getByRole('group', { name: /Choose for: WhatsApp chat/ });
+    await (await hydrated(chat.getByText('Keep', { exact: true }))).click();
+    await expect(page.getByText('You have chosen for every record.')).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
+    const erase = page.getByRole('dialog', { name: "Erase this person's records" });
+    await expect(erase.getByText('You chose to keep: 1 WhatsApp chat.')).toBeVisible();
+    await erase.getByLabel("I understand the records can't be brought back.").check();
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await expect(answer.getByLabel('What they were told')).toHaveValue(
+      /- WhatsApp chats: we could not tell whether they are yours or belong to someone else/,
+    );
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-answer-draft', { element: answer });
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
   test('waits for an order under way, and erases what is left once it is cancelled', async ({
     page,
   }) => {
@@ -283,7 +403,12 @@ test.describe('as the Executive, privacy cases', () => {
     await expectNoAxeViolations(page);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'privacy-before-erasing', {
-      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/), orderNo],
+      mask: [
+        page.getByText(/Received \d/),
+        page.getByText(/^Due by \d/),
+        page.getByText(/^\d{2}-\d{2}-\d{4}$/),
+        orderNo,
+      ],
     });
     await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
     const erase = page.getByRole('dialog', { name: "Erase this person's records" });
@@ -433,13 +558,16 @@ test.describe('as the Executive, privacy cases', () => {
     await told.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('button', { name: 'Mark the Board as told' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Add step' }).click();
+    await page.getByRole('button', { name: 'More for this incident' }).click();
+    await page.getByRole('menuitem', { name: 'Add step' }).click();
     const step = page.getByRole('dialog', { name: 'Add a step' });
     await step.getByLabel('What was done').fill('Asked the dealer to delete the list');
     await step.getByRole('button', { name: 'Add step' }).click();
     await expect(page.getByText('Asked the dealer to delete the list')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Close incident' }).click();
+    // The people affected are still to be told, so the close stands under More.
+    await page.getByRole('button', { name: 'More for this incident' }).click();
+    await page.getByRole('menuitem', { name: 'Close incident' }).click();
     const close = page.getByRole('dialog', { name: 'Close this incident' });
     await close.getByLabel('What was done').fill('The dealer confirmed the list is deleted');
     await close.getByRole('button', { name: 'Close incident' }).click();
@@ -458,11 +586,13 @@ test.describe('as the Executive, privacy cases', () => {
     // A company with no officer named: the register says so, and offers to add one.
     await page.goto(`/admin/privacy?company=${String(noOfficerCompany.entityId)}`);
     await expect(
-      page.getByRole('status').filter({
-        hasText: `${noOfficerCompany.name} has not named its grievance officer yet`,
-      }),
+      page.getByText(`${noOfficerCompany.name} has not named its grievance officer yet`),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add grievance officer' })).toBeVisible();
+    // Every company and every view of its cases, on the smallest phone too.
+    for (const name of ['Company', 'Which cases']) {
+      await expectAllInSight(page, page.getByRole('navigation', { name, exact: true }));
+    }
 
     // RCREF's officer, saved again unchanged (the seed set it), so the landing page stays the same.
     await page.goto(`/admin/privacy?company=${String(contactCompany.entityId)}`);
@@ -505,11 +635,13 @@ test.describe('as the General Manager, privacy cases', () => {
 
   test('reads the register and a case, and changes neither', async ({ page }) => {
     await page.goto(REGISTER);
-    await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
-    await page
-      .getByRole('link', { name: 'All', exact: false })
-      .filter({ hasText: /^All \(/ })
-      .click();
+    await expect(page.getByRole('heading', { name: 'Privacy cases', level: 1 })).toBeVisible();
+    const views = page.getByRole('navigation', { name: 'Which cases' });
+    await views.getByRole('link', { name: /^All \d+$/ }).click();
+    await expect(views.getByRole('link', { name: /^All \d+$/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const grid = dataGrid(page, 'Privacy cases');
     await expect(grid).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);

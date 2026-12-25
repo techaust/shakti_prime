@@ -73,6 +73,16 @@ const RAISE_GRANT = {
 const raiseGrant = (input: RaiseWarrantyClaimInput) =>
   'orderId' in input ? RAISE_GRANT.seller : RAISE_GRANT.stores;
 
+/**
+ * What the database holds the product a supplier sent to: one claim each, and a goods receipt from
+ * the claim's supplier after the faulty one was sent (`app.warranty_product_came()`).
+ */
+const SETTLEMENT_RULES = {
+  warranty_claims_supplier_serial_unique: 'warranty_supplier_serial_used',
+  warranty_supplier_serial_not_received: 'warranty_supplier_serial_not_received',
+  warranty_supplier_serial_not_free: 'warranty_supplier_serial_not_free',
+} as const;
+
 interface ClaimRow {
   id: string;
   entityId: number;
@@ -252,7 +262,7 @@ interface ClaimSubject {
   siteId: string | null;
   orderId: string | null;
   itemId: string | null;
-  serialId: string | null;
+  serial: SerialRow | null;
 }
 
 /**
@@ -286,7 +296,7 @@ async function soldGoods(
   if (found.claim_waits) {
     throw new DomainError('conflict', 'a claim for it waits', { reason: 'warranty_claim_waiting' });
   }
-  return { ...order, orderId: input.orderId, itemId: input.itemId, serialId: null };
+  return { ...order, orderId: input.orderId, itemId: input.itemId, serial: null };
 }
 
 /** What the stores name: a customer, or a serial delivered to one. */
@@ -317,14 +327,45 @@ async function reportedGoods(
     siteId,
     orderId: null,
     itemId: serial?.itemId ?? null,
-    serialId: serial?.id ?? null,
+    serial,
   };
 }
 
 /**
- * `inventory.warranty.raise`: a claim on a customer of the company (from Account 360), on a serial
- * delivered to one (from the serial's page), whose customer and site the claim takes, or, by
- * whoever sold them, on goods delivered on an order. The number comes from the company's
+ * The failed serial found for a claim: in warranty while its `warranty_until` is today or later in
+ * India, with the claim's customer, and on no other open claim. The one place it is judged, for a
+ * claim started on it and for one it is found for later; the command that asked says so in its event.
+ */
+async function identify(
+  ctx: CommandContext,
+  claim: ClaimRow,
+  serial: SerialRow,
+): Promise<WarrantyClaimState> {
+  const to = fire(
+    ctx,
+    recordOf(claim, { warrantyUntil: serial.warrantyUntil }),
+    'serial.identify',
+    { serialId: serial.id },
+  );
+  assertWithCustomer(serial, claim.accountId);
+  await assertNoOpenClaim(ctx, serial.id, claim.id);
+  await writeStep(ctx, claim, to, { serialId: serial.id, itemId: serial.itemId });
+  ctx.audit({
+    aggregateType: 'warranty_claim',
+    aggregateId: claim.id,
+    entityId: claim.entityId,
+    before: { claimState: claim.state, serialId: claim.serialId },
+    after: { claimState: to, serialId: serial.id },
+  });
+  return to;
+}
+
+/**
+ * `inventory.warranty.raise`: a claim on a customer of the company who does not know which product
+ * failed, on a serial delivered to one, whose customer and site the claim takes, or, by whoever sold
+ * them, on goods delivered on an order. A claim on a serial is started and its warranty judged in the
+ * one step: out of warranty, or without a warranty date, there is no claim (`warranty_expired`); one
+ * by the seller waits for the store to find its serial. The number comes from the company's
  * `warranty_claim` series.
  */
 export const raiseWarrantyClaim = defineCommand({
@@ -340,8 +381,9 @@ export const raiseWarrantyClaim = defineCommand({
   constraintReasons: CLAIM_RACES,
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
-    const { accountId, siteId, orderId, itemId, serialId } =
+    const { accountId, siteId, orderId, itemId, serial } =
       'orderId' in input ? await soldGoods(ctx, input) : await reportedGoods(ctx, input);
+    const serialId = serial?.id ?? null;
     // The customer deals with this company, as the caller's row security shows it.
     const ae = schema.accountEntities;
     const [link] = await ctx.tx
@@ -420,7 +462,28 @@ export const raiseWarrantyClaim = defineCommand({
       aggregateId: id,
       payload: { accountId, serialId, ...(orderId === null ? {} : { salesOrderId: orderId }) },
     });
-    return { id, entityId: input.entityId, claimNo: number.formatted, state };
+    const claim: ClaimRow = {
+      id,
+      entityId: input.entityId,
+      claimNo: number.formatted,
+      accountId,
+      siteId,
+      itemId,
+      serialId,
+      replacementSerialId: null,
+      supplierRmaRef: null,
+      state,
+    };
+    if (serial === null) return changed(claim, state);
+    const judged = await identify(ctx, claim, serial);
+    ctx.emit({
+      type: 'inventory.warranty.serial_identified',
+      entityId: claim.entityId,
+      aggregateType: 'warranty_claim',
+      aggregateId: claim.id,
+      payload: { serialId: serial.id },
+    });
+    return changed(claim, judged);
   },
 });
 
@@ -441,24 +504,7 @@ export const identifyWarrantySerial = defineCommand({
   async handler(ctx, input) {
     const claim = await lockClaim(ctx, input.entityId, input.claimId);
     const serial = await serialOf(ctx, claim.entityId, input.serialId);
-    const to = fire(
-      ctx,
-      recordOf(claim, { warrantyUntil: serial.warrantyUntil }),
-      'serial.identify',
-      {
-        serialId: serial.id,
-      },
-    );
-    assertWithCustomer(serial, claim.accountId);
-    await assertNoOpenClaim(ctx, serial.id, claim.id);
-    await writeStep(ctx, claim, to, { serialId: serial.id, itemId: serial.itemId });
-    ctx.audit({
-      aggregateType: 'warranty_claim',
-      aggregateId: claim.id,
-      entityId: claim.entityId,
-      before: { claimState: claim.state, serialId: claim.serialId },
-      after: { claimState: to, serialId: serial.id },
-    });
+    const state = await identify(ctx, claim, serial);
     ctx.emit({
       type: 'inventory.warranty.serial_identified',
       entityId: claim.entityId,
@@ -466,7 +512,7 @@ export const identifyWarrantySerial = defineCommand({
       aggregateId: claim.id,
       payload: { serialId: serial.id },
     });
-    return changed(claim, to);
+    return changed(claim, state);
   },
 });
 
@@ -771,10 +817,13 @@ export const raiseWarrantyRma = defineCommand({
 });
 
 /**
- * `inventory.warranty.settle` (`procurement.grn.write`, phase3 §14): the supplier's credit closes
- * the claim. The amount goes only to the claim's restricted costs, through
- * `app.warranty_claim_record_credit()`; the audit row and the event name the settlement, never the
- * amount.
+ * `inventory.warranty.settle` (`procurement.grn.write`, phase3 §14): the supplier's credit, or the
+ * product they sent in its place, closes the claim. A credit's amount goes only to the claim's
+ * restricted costs, through `app.warranty_claim_record_credit()`; the audit row and the event name
+ * the settlement, never the amount. The product is the same item, by its serial number, already in
+ * the books by the goods receipt that brought it: the claim names it and posts nothing to stock.
+ * That it came from this claim's supplier, after the faulty one was sent, and answers no other
+ * claim, the database holds under its lock.
  */
 export const settleWarrantyClaim = defineCommand({
   name: 'inventory.warranty.settle',
@@ -788,23 +837,42 @@ export const settleWarrantyClaim = defineCommand({
     entityId: input.entityId,
     claimId: input.claimId,
     settlement: input.settlement,
+    ...(input.settlement === 'replacement' ? { supplierSerialNo: input.supplierSerialNo } : {}),
   }),
   auditFields: CLAIM_AUDIT_FIELDS,
+  constraintReasons: SETTLEMENT_RULES,
   async handler(ctx, input) {
     const claim = await lockClaim(ctx, input.entityId, input.claimId);
     // The guard reads the settlement as recorded, which the definer does next in this transaction.
     const to = fire(ctx, recordOf(claim, { supplierSettled: true }), 'settle');
-    await ctx.tx.execute(
-      sql`select app.warranty_claim_record_credit(${claim.id}::uuid, ${input.creditAmount}::numeric)`,
-    );
     const settlement: WarrantySettlement = input.settlement;
-    await writeStep(ctx, claim, to, { settlement });
+    let came: StepSerial | undefined;
+    if (input.settlement === 'credit') {
+      await ctx.tx.execute(
+        sql`select app.warranty_claim_record_credit(${claim.id}::uuid, ${input.creditAmount}::numeric)`,
+      );
+    } else {
+      came =
+        claim.itemId === null
+          ? undefined
+          : await stepSerial(ctx, {
+              entityId: claim.entityId,
+              itemId: claim.itemId,
+              serialNo: input.supplierSerialNo,
+            });
+      if (!came) {
+        throw new DomainError('not_found', 'the product that came is not known', {
+          reason: 'warranty_supplier_serial_unknown',
+        });
+      }
+    }
+    await writeStep(ctx, claim, to, { settlement, supplierSerialId: came?.id ?? null });
     ctx.audit({
       aggregateType: 'warranty_claim',
       aggregateId: claim.id,
       entityId: claim.entityId,
       before: { claimState: claim.state },
-      after: { claimState: to, settlement },
+      after: { claimState: to, settlement, ...(came ? { serialNo: came.serialNo } : {}) },
     });
     ctx.emit({
       type: 'inventory.warranty.closed',

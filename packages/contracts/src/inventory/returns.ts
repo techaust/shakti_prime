@@ -158,7 +158,7 @@ export const UpdateReturnInput = z
     reason: Reason.optional(),
     lines: ReturnLines.optional(),
     /** The return the form opened with, whose lines it replaces as a whole. */
-    seen: ReturnAsRead.strict().optional(),
+    seen: ReturnAsRead.strict(),
   })
   .strict();
 export type UpdateReturnInput = z.input<typeof UpdateReturnInput>;
@@ -168,7 +168,7 @@ export const ReceiveReturnInput = z
   .object({
     entityId: EntityIdSchema,
     returnId: IdSchema,
-    seen: ReturnLinesAsRead.strict().optional(),
+    seen: ReturnLinesAsRead.strict(),
   })
   .strict();
 export type ReceiveReturnInput = z.input<typeof ReceiveReturnInput>;
@@ -181,7 +181,7 @@ export const SendReturnInput = z
     vehicleNo: VehicleNoSchema.optional(),
     ewbNo: EwayBillNoSchema.optional(),
     ewbValidUntil: z.iso.datetime().optional(),
-    seen: ReturnLinesAsRead.strict().optional(),
+    seen: ReturnLinesAsRead.strict(),
   })
   .strict()
   .refine((v) => (v.ewbNo === undefined) === (v.ewbValidUntil === undefined), {
@@ -303,7 +303,7 @@ export const UnholdSurplusInput = z
     entityId: EntityIdSchema,
     dispatchId: IdSchema,
     lineId: IdSchema.optional(),
-    seen: HeldLeftoversAsRead.strict().optional(),
+    seen: HeldLeftoversAsRead.strict(),
   })
   .strict();
 export type UnholdSurplusInput = z.input<typeof UnholdSurplusInput>;
@@ -326,57 +326,6 @@ export const SurplusChangedDto = z
 export type SurplusChangedDto = z.infer<typeof SurplusChangedDto>;
 
 // --- The returns and leftover stock screens' reads ------------------------------------------------
-
-/** The returns list's sections: open (being prepared or received), done, cancelled. */
-export const RETURN_LIST_VIEWS = ['open', 'done', 'cancelled'] as const;
-export const ReturnListViewSchema = z.enum(RETURN_LIST_VIEWS);
-export type ReturnListView = z.infer<typeof ReturnListViewSchema>;
-
-const Cursor = z.object({ createdAt: z.iso.datetime(), id: IdSchema }).strict();
-
-export const ListReturnsInput = z
-  .object({
-    entityId: EntityIdSchema,
-    view: ReturnListViewSchema,
-    kind: ReturnKindSchema.optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    /** The last row of the page before, for the next page. */
-    after: Cursor.optional(),
-  })
-  .strict();
-export type ListReturnsInput = z.input<typeof ListReturnsInput>;
-
-/** A return as the list shows it: no value, no cost. */
-export const ReturnRowDto = z
-  .object({
-    id: IdSchema,
-    entityId: EntityIdSchema,
-    returnNo: z.number().int().min(1),
-    kind: ReturnKindSchema,
-    state: ReturnStateSchema,
-    /** The dispatch's number (a customer return) or the receipt's (a supplier return). */
-    sourceNo: z.string(),
-    sourceId: IdSchema,
-    hubName: z.string(),
-    qty: StockQtySchema,
-    lineCount: z.number().int().min(0),
-    createdAt: z.iso.datetime(),
-  })
-  .strict();
-export type ReturnRowDto = z.infer<typeof ReturnRowDto>;
-
-export const ReturnListDto = z
-  .object({
-    items: z.array(ReturnRowDto),
-    next: Cursor.nullable(),
-    /**
-     * How many returns are open in all, of the kind asked for, on the first page of the open
-     * section; null for the done and cancelled ones and for a later page.
-     */
-    waiting: z.number().int().min(0).nullable(),
-  })
-  .strict();
-export type ReturnListDto = z.infer<typeof ReturnListDto>;
 
 export const ReadReturnInput = z.object({ entityId: EntityIdSchema, returnId: IdSchema }).strict();
 export type ReadReturnInput = z.input<typeof ReadReturnInput>;
@@ -407,28 +356,42 @@ export type ReturnLineDto = z.infer<typeof ReturnLineDto>;
  * `procurement.rate.read`; a customer's name and site only to a person who reads stock or
  * dispatches (never to an agent).
  */
-export const ReturnSheetDto = ReturnRowDto.extend({
-  reason: z.string(),
-  cancelReason: z.string().nullable(),
-  salesOrderId: IdSchema.nullable(),
-  soNo: z.string().nullable(),
-  customerName: z.string().nullable(),
-  place: z.string().nullable(),
-  purchaseOrderId: IdSchema.nullable(),
-  poNo: z.string().nullable(),
-  vendorName: z.string().nullable(),
-  vehicleNo: z.string().nullable(),
-  ewbNo: z.string().nullable(),
-  ewbValidUntil: z.iso.datetime().nullable(),
-  /** Excluding GST, at the receipt's rate; null without procurement.rate.read. */
-  value: z.string().nullable(),
-  receivedAt: z.iso.datetime().nullable(),
-  closedAt: z.iso.datetime().nullable(),
-  sentAt: z.iso.datetime().nullable(),
-  lines: z.array(ReturnLineDto),
-  /** The hub's storage bins in use, where a received line may go. */
-  storageBins: z.array(z.object({ id: IdSchema, code: z.string() }).strict()),
-}).strict();
+export const ReturnSheetDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    returnNo: z.number().int().min(1),
+    kind: ReturnKindSchema,
+    state: ReturnStateSchema,
+    /** The dispatch's number (a customer return) or the receipt's (a supplier return). */
+    sourceNo: z.string(),
+    sourceId: IdSchema,
+    hubName: z.string(),
+    qty: StockQtySchema,
+    lineCount: z.number().int().min(0),
+    createdAt: z.iso.datetime(),
+    reason: z.string(),
+    cancelReason: z.string().nullable(),
+    salesOrderId: IdSchema.nullable(),
+    soNo: z.string().nullable(),
+    customerName: z.string().nullable(),
+    place: z.string().nullable(),
+    purchaseOrderId: IdSchema.nullable(),
+    poNo: z.string().nullable(),
+    vendorName: z.string().nullable(),
+    vehicleNo: z.string().nullable(),
+    ewbNo: z.string().nullable(),
+    ewbValidUntil: z.iso.datetime().nullable(),
+    /** Excluding GST, at the receipt's rate; null without procurement.rate.read. */
+    value: z.string().nullable(),
+    receivedAt: z.iso.datetime().nullable(),
+    closedAt: z.iso.datetime().nullable(),
+    sentAt: z.iso.datetime().nullable(),
+    lines: z.array(ReturnLineDto),
+    /** The hub's storage bins in use, where a received line may go. */
+    storageBins: z.array(z.object({ id: IdSchema, code: z.string() }).strict()),
+  })
+  .strict();
 export type ReturnSheetDto = z.infer<typeof ReturnSheetDto>;
 
 /** What a new return may take back: a delivered dispatch's lines or a posted receipt's. */
@@ -448,6 +411,8 @@ export const ReturnSourceDto = z
     kind: ReturnKindSchema,
     sourceId: IdSchema,
     sourceNo: z.string(),
+    /** The customer, or the vendor; null where the reader may not know. */
+    party: z.string().nullable(),
     hubName: z.string(),
     /** Whether a return may be made from it now (delivered and the order open; posted and open). */
     open: z.boolean(),
@@ -473,43 +438,6 @@ export const ReturnSourceDto = z
   })
   .strict();
 export type ReturnSourceDto = z.infer<typeof ReturnSourceDto>;
-
-export const ListSurplusInput = z
-  .object({
-    entityId: EntityIdSchema,
-    state: SurplusStateSchema.default('available'),
-    hubId: IdSchema.optional(),
-    itemId: IdSchema.optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-    after: Cursor.optional(),
-  })
-  .strict();
-export type ListSurplusInput = z.input<typeof ListSurplusInput>;
-
-/** A lot of leftover stock as the list shows it: no value (it is at zero). */
-export const SurplusLotDto = z
-  .object({
-    id: IdSchema,
-    entityId: EntityIdSchema,
-    itemId: IdSchema,
-    sku: z.string(),
-    itemName: z.string(),
-    serialNo: z.string().nullable(),
-    hubId: IdSchema,
-    hubName: z.string(),
-    binCode: z.string(),
-    qty: StockQtySchema,
-    state: SurplusStateSchema,
-    sourceKind: SurplusSourceKindSchema,
-    createdAt: z.iso.datetime(),
-  })
-  .strict();
-export type SurplusLotDto = z.infer<typeof SurplusLotDto>;
-
-export const SurplusListDto = z
-  .object({ items: z.array(SurplusLotDto), next: Cursor.nullable() })
-  .strict();
-export type SurplusListDto = z.infer<typeof SurplusListDto>;
 
 /**
  * Leftover stock suggested where items are reserved or picked: the available lots of each item in
@@ -547,9 +475,3 @@ export const SurplusSuggestionsDto = z
   })
   .strict();
 export type SurplusSuggestionsDto = z.infer<typeof SurplusSuggestionsDto>;
-
-/** A delivered dispatch of the company by its number, for logging its leftovers. */
-export const FindDispatchByNoInput = z
-  .object({ entityId: EntityIdSchema, dispatchNo: z.number().int().min(1) })
-  .strict();
-export type FindDispatchByNoInput = z.input<typeof FindDispatchByNoInput>;

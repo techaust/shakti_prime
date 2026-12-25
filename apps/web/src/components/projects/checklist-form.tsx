@@ -19,6 +19,7 @@ import {
   type ItemDraft,
   type ItemProblem,
 } from '../../screens/project-steps';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
@@ -153,6 +154,7 @@ export function ChecklistForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={<FormFailure failure={save.failure} setting="checklist" />}
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('publish')}
@@ -160,7 +162,6 @@ export function ChecklistForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={save.failure} setting="checklist" />
         {form.length === 0 ? (
           <EmptyState
             title={t('none')}
@@ -264,6 +265,7 @@ function Range({
   onChange: (patch: Partial<ItemDraft>) => void;
 }) {
   const t = useTranslations('checklists');
+  const commaWords = useCommaWords();
   const errorId = `${lowest(row.rowId)}-wrong`;
   const bound = (part: 'min' | 'max') => (
     <Input
@@ -290,7 +292,7 @@ function Range({
       </span>
       {wrong ? (
         <span id={errorId} role="alert" className="text-danger">
-          {t('boundsWrong')}
+          {commaWords(row.min) ?? commaWords(row.max) ?? t('boundsWrong')}
         </span>
       ) : (
         <span className="text-text-muted text-caption">{t('boundHelper')}</span>

@@ -3,16 +3,37 @@ import {
   archivableTags,
   companyParam,
   customerHref,
+  customerPageView,
   dueFromLocal,
   isOneOf,
   localFromIso,
+  mapHref,
 } from './customers';
 
 describe('customer screen helpers', () => {
-  it('links Account 360 in the lead’s company', () => {
+  it('links a customer’s page in the lead’s company', () => {
     expect(customerHref('0199aaaa-0000-7000-8000-000000000001', 2)).toBe(
       '/customers/0199aaaa-0000-7000-8000-000000000001?company=2',
     );
+  });
+
+  it('names a view of the page in the address, but for the one it opens on', () => {
+    const at = '/customers/0199aaaa-0000-7000-8000-000000000001?company=2';
+    expect(customerHref('0199aaaa-0000-7000-8000-000000000001', 2, 'history')).toBe(
+      `${at}&view=history`,
+    );
+    expect(customerHref('0199aaaa-0000-7000-8000-000000000001', 2, 'open')).toBe(at);
+    expect(customerPageView('people')).toBe('people');
+    for (const other of [undefined, 'timeline', ['people']]) {
+      expect(customerPageView(other)).toBe('open');
+    }
+  });
+
+  it('finds a place on the map by its point, else by its village, and by nothing at all not', () => {
+    const place = { lat: null, lng: null, village: 'Phulera', district: 'Jaipur', pin: '303338' };
+    expect(mapHref({ ...place, lat: 26.87, lng: 75.24 })).toContain('query=26.87%2C75.24');
+    expect(mapHref(place)).toContain('query=Phulera%2C%20Jaipur%2C%20303338');
+    expect(mapHref({ ...place, village: null, district: null, pin: null })).toBeUndefined();
   });
 
   it('reads only a whole company number from the address', () => {

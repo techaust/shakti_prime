@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
 import { CountBadge } from '../shell/count-badge';
+import type { CompanyOption } from '../shell/menu-triggers';
 import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
 
@@ -20,15 +21,16 @@ const preloadPanel = preload(loadPanel);
  */
 export function NotificationBell({
   initial,
-  pushKey,
+  companies,
 }: {
   initial: number | null;
-  /** The app's public key for alerts; null when alerts are not set up. */
-  pushKey: string | null;
+  /** The person's companies, whose names a notice says. */
+  companies: readonly CompanyOption[];
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
-  const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const { open, setOpen, show, draw, waiting } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
     let alive = true;
@@ -62,6 +64,7 @@ export function NotificationBell({
   return (
     <>
       <Button
+        ref={setButton}
         variant="ghost"
         size="icon"
         className="relative"
@@ -69,6 +72,7 @@ export function NotificationBell({
         title={label}
         aria-haspopup="dialog"
         aria-expanded={open}
+        pending={waiting}
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
         onClick={show}
@@ -82,7 +86,8 @@ export function NotificationBell({
       </Button>
       {draw({
         open,
-        pushKey,
+        companies,
+        returnFocusTo: () => [button],
         onOpenChange: setOpen,
         onUnreadChange: (change) => {
           setCount((current) => (current === null ? current : change(current)));

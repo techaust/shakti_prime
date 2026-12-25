@@ -142,6 +142,7 @@ export function PaperForm({
           </ActButton>
         ) : undefined
       }
+      failure={<ActFailure failure={formFailure} />}
       save={
         paper.mayFile ? (
           <Button pending={file.pending} onClick={save}>
@@ -277,7 +278,6 @@ export function PaperForm({
                 ) : null}
               </div>
             </Section>
-            <ActFailure failure={formFailure} />
             <button type="submit" hidden />
           </form>
         </div>

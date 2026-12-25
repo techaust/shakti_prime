@@ -148,7 +148,7 @@ describe('one daily check', () => {
     checks.listHeldTallyVouchers.mockReturnValue(answer([record]));
     expect(await one(check.snapshotId, { company: '3' })).toContain('This check no longer waits');
     // One of another of the person's companies is left to the screen that says whose it is.
-    elsewhere.findRecordElsewhere.mockReturnValue(ok({ back: { entityId: 1 } }));
+    elsewhere.findRecordElsewhere.mockReturnValue(ok({ found: true, back: { entityId: 1 } }));
     await expect(one(check.snapshotId, { company: '3' })).rejects.toThrow('not found');
     await expect(one('nothing')).rejects.toThrow('not found');
   });

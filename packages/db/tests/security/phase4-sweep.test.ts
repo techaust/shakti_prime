@@ -581,6 +581,8 @@ const CLOSED: Readonly<Record<string, string>> = {
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.order_loan_gate_now(uuid)':
+    'vs-stock: a loan’s answer, for app.order_loan_gate() and app.dispatch_waits_on_accounts(), which check their callers',
   'app.on_visit_board(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.sync_leave_unavailability(smallint,uuid[])':
@@ -615,6 +617,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J11, the render worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(matrixId(1, 0xdc)), 2: uuid(SWEEP_RECORDS.kitFile) }),
+  },
+  // It asks for a check-in of the caller's own, and nothing of the project.
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    of: 'F4',
+    control: { by: 'owner:field_engineer' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.project), 2: sql`now()` }),
   },
   'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': {
     of: 'J1',
@@ -848,6 +856,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
   },
+  'app.notice_site_missing_people(smallint,uuid)': {
+    of: 'F4, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject) }),
+  },
   'app.notice_qc_submitter(smallint,uuid)': {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
@@ -907,7 +920,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
-  'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.order_loan_gate(uuid)': {
+    of: 'J2',
+    beside: 'it answers by app.order_loan_gate_now(), which reads the loan',
+  },
   'app.package_labels_due(text,timestamp with time zone,integer)': {
     of: 'the files’ hourly sweep',
     beside: 'it answers where a company’s package labels past their days are kept',

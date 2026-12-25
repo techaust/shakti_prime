@@ -22,6 +22,8 @@ function valuePages(dir = bos): string[] {
 
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
+  // An assistant is the group's: its page has a box for the company its settings are of.
+  '/admin/agents/[agent]',
   '/admin/roles/[roleKey]',
   // A person may work in several companies, and is found in each of theirs being viewed.
   '/admin/users/[id]',
@@ -35,6 +37,8 @@ const NO_RECORD = [
   '/settings/pipelines/[key]/edit',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Two records that may be one; in another company the list of its pairs opens in its place.
+  '/duplicates/[entityId]/[candidateId]',
   // Items and kits are the group's: their pages open in every company.
   ...['/catalogue', '/price-master'].flatMap((base) =>
     ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
@@ -98,14 +102,24 @@ describe('askedRecord', () => {
 
 describe('opensRecord', () => {
   it('asks for the grants of the page, one of a choice of them, and those of its step', () => {
-    const roles = (path: string) => {
-      const asked = askedRecord(path, '');
+    const roles = (path: string, search = '') => {
+      const asked = askedRecord(path, search);
       if (asked === undefined) throw new Error(path);
       return STAFF_ROLE_KEYS.filter((role) => opensRecord(grantsForRole(role), asked));
     };
     expect(roles(`/orders/1/${ID}`)).not.toContain('hr_admin');
     expect(roles(`/admin/agents/runs/${ID}`)).toEqual(['executive']);
     expect(roles(`/projects/1/${ID}`)).not.toContain('tele_caller_cc');
+    // The forms, by the grant that makes a quote or an order and not by the one that reads the list.
+    for (const [form, grant] of [
+      [roles('/quotes/new', `lead=${ID}`), 'sales.quote.create'],
+      [roles('/orders/new', `dealer=${ID}`), 'sales.order.create'],
+    ] as const) {
+      expect(form.length).toBeGreaterThan(0);
+      expect(form).toEqual(
+        STAFF_ROLE_KEYS.filter((role) => grantsForRole(role).some((g) => g.key === grant)),
+      );
+    }
     const sheet = roles(`/inventory/counts/${ID}/review`);
     expect(sheet).toContain('inventory_manager');
     expect(sheet).not.toContain('tele_caller_cc');

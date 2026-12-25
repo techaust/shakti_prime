@@ -121,10 +121,17 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
   await expect(pumps).toHaveValue('2');
   await pumps.press('ArrowUp');
   await expect(pumps).toHaveValue('3');
-  // Past the end of the range it comes back when the box is left.
-  await pumps.fill('50');
-  await pumps.press('Tab');
-  await expect(pumps).toHaveValue('20');
+  // What is typed stays as it is typed; what cannot be is refused in words.
+  for (const typed of ['50', '2.5']) {
+    await pumps.fill(typed);
+    await pumps.press('Tab');
+    await expect(pumps).toHaveValue(typed);
+    await expect(panel.getByText('Enter a whole number from 1 to 20.')).toBeVisible();
+  }
+  // A button goes on from there, to the next whole one.
+  await less.press('Enter');
+  await expect(pumps).toHaveValue('2');
+  await expect(panel.getByText('Enter a whole number from 1 to 20.')).toHaveCount(0);
 });
 
 /** The view with the parts for lists, searching, waiting and limits, once they answer. */
@@ -184,7 +191,9 @@ test('a question still on its way says that it is coming, and Escape calls it of
   await expect(cancel).toBeFocused();
 });
 
-test('a number goes with its form only once it is allowed', async ({ page }) => {
+test('a number stays as it is typed, and one that cannot be is refused in words', async ({
+  page,
+}) => {
   await openParts(page);
   const pumps = light(page).getByRole('textbox', { name: 'Pumps' });
   // The preview has no form, so the box is given one, which keeps what Enter sends.
@@ -201,15 +210,20 @@ test('a number goes with its form only once it is allowed', async ({ page }) => 
   const sent = page.locator('#journey-order');
   await pumps.fill('50');
   await pumps.press('Enter');
-  await expect(sent).toHaveAttribute('data-sent', '20');
+  await expect(sent).toHaveAttribute('data-sent', '50');
+  await expect(pumps).toHaveValue('50');
+  await expect(pumps).toHaveAttribute('aria-invalid', 'true');
+  for (const typed of ['2.5', 'many']) {
+    await pumps.fill(typed);
+    await pumps.press('Tab');
+    await expect(pumps).toHaveValue(typed);
+    await expect(pumps).toHaveAttribute('aria-invalid', 'true');
+  }
+  // The steps are the buttons'.
+  await pumps.fill('19');
+  await expect(pumps).not.toHaveAttribute('aria-invalid', 'true');
+  await light(page).getByRole('button', { name: 'One more' }).click();
   await expect(pumps).toHaveValue('20');
-  await pumps.fill('2.5');
-  await pumps.press('Enter');
-  await expect(sent).toHaveAttribute('data-sent', '3');
-  // What is no number is dropped, and the one before it stays.
-  await pumps.fill('many');
-  await pumps.press('Tab');
-  await expect(pumps).toHaveValue('3');
 });
 
 test('the links of the parts are high enough for a finger', async ({ page }) => {
@@ -304,6 +318,34 @@ test('long names, an email and crores hold on every phone, with large text too',
   expect(await question.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test('a long question opens at its title, with the focus where it always is', async ({ page }) => {
+  for (const [width, text] of [
+    [320, '100%'],
+    [320, '200%'],
+    [1280, '200%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 400 });
+    await openParts(page);
+    await page.addStyleTag({ content: `html { font-size: ${text} !important; }` });
+    await light(page).getByRole('button', { name: 'Cancel the order' }).press('Enter');
+    const question = page.getByRole('alertdialog', { name: /^Cancel order SO-1184/ });
+    await expect(question.getByRole('button', { name: 'Keep the order' })).toBeFocused();
+    const at = `${String(width)} px, text at ${text}`;
+    // It is longer than its box, or this proves nothing.
+    expect(await question.evaluate((el) => el.scrollHeight - el.clientHeight), at).toBeGreaterThan(
+      40,
+    );
+    expect(await question.evaluate((el) => el.scrollTop), at).toBe(0);
+    await expect(question.getByRole('heading').first(), at).toBeInViewport();
+    // The keyboard goes through all of it from there: Tab brings its next place into sight.
+    await page.keyboard.press('Shift+Tab');
+    await expect(question.getByRole('textbox', { name: 'Reason' }), at).toBeFocused();
+    await expect(question.getByRole('textbox', { name: 'Reason' }), at).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(question).toBeHidden();
+  }
+});
+
 test('the further shared parts in the four themes', async ({ page }) => {
   test.slow();
   await openMore(page);
@@ -380,6 +422,42 @@ test('a small table sorts by its headings, and by the same choice above its card
   await expect(heading).toHaveAttribute('aria-sort', 'ascending');
   await expect(heading.getByRole('link')).toBeFocused();
   await expect(rowsHeld(wide, 'Callers this week').first()).toContainText('South desk');
+});
+
+test('the sign of an order stands at its words, on one line or two', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 700 });
+  await openMore(page);
+  const wide = atPageWidth(page);
+  for (const room of ['none', '3.5rem']) {
+    // A column with room for one word breaks its heading, as large text does.
+    await page.addStyleTag({
+      content: `[aria-labelledby="design-wide"] th > a { max-width: ${room}; }`,
+    });
+    for (const name of ['Late calls', 'Caller']) {
+      const link = wide.getByRole('columnheader', { name }).getByRole('link');
+      await link.scrollIntoViewIfNeeded();
+      const { gap, lines, inside } = await link.evaluate((el) => {
+        const words = document.createRange();
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        words.selectNodeContents(walker.nextNode() ?? el);
+        const sign = el.querySelector('svg')?.getBoundingClientRect() ?? new DOMRect();
+        const middle = (sign.top + sign.bottom) / 2;
+        const rects = [...words.getClientRects()];
+        const beside = rects.filter((r) => r.top <= middle && r.bottom >= middle);
+        const box = el.getBoundingClientRect();
+        return {
+          lines: rects.length,
+          gap: Math.min(...beside.map((r) => Math.max(sign.left - r.right, r.left - sign.right))),
+          inside: sign.left >= box.left - 1 && sign.right <= box.right + 1,
+        };
+      });
+      const at = `${name}, room ${room}`;
+      expect(gap, at).toBeGreaterThanOrEqual(0);
+      expect(gap, at).toBeLessThanOrEqual(6);
+      expect(inside, at).toBe(true);
+      if (name === 'Late calls') expect(lines, at).toBe(room === 'none' ? 1 : 2);
+    }
+  }
 });
 
 test('a heading that sorts is high enough for a finger on a phone held sideways', async ({
@@ -1129,6 +1207,69 @@ test('a date keeps to one line however little room it has', async ({ page }) => 
     return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
   });
   expect(lines).toBe(1);
+});
+
+test('a row with a link among its values is as high as the others', async ({ page }) => {
+  test.skip(projectName() !== 'phone', 'Only a phone has the rows.');
+  await openMore(page);
+  const rows = rowsHeld(light(page), 'Callers this week');
+  const heights = () =>
+    rows.evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().height)));
+  const before = await heights();
+  expect(new Set(before).size).toBe(1);
+  // A caller with late calls: their number opens them, and the others' opens nothing.
+  await rows.first().evaluate((row) => {
+    const value = row.querySelector('.phone-value dd');
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = value?.textContent ?? '';
+    value?.replaceChildren(link);
+  });
+  const link = rows.first().getByRole('link');
+  expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
+  const after = await heights();
+  expect(after[0]).toBeGreaterThan(before[0] ?? 0);
+  expect(new Set(after).size, after.join(', ')).toBe(1);
+});
+
+test('the words of two buttons stay in them in the bar of a phone, with large text too', async ({
+  page,
+}) => {
+  test.skip(projectName() !== 'phone', 'Only a phone has the bar.');
+  for (const [width, text] of [
+    [320, '100%'],
+    [320, '200%'],
+    [360, '200%'],
+    [400, '200%'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    await openRows(page);
+    await page.addStyleTag({ content: `html { font-size: ${text} !important; }` });
+    const bar = page.locator('[data-action-bar]');
+    // Home's two of a Sales Team Lead: their longest words do not fit beside each other.
+    await bar.locator('[data-action-row]').evaluate((row) => {
+      const place = row.querySelector('[data-action]');
+      if (place === null) return;
+      const second = place.cloneNode(true) as HTMLElement;
+      place.before(second);
+      for (const [at, words] of [
+        [second, 'Set targets'],
+        [place, 'Open the calling list'],
+      ] as const) {
+        at.firstElementChild?.replaceChildren(words);
+      }
+    });
+    const at = `${String(width)} px, text at ${text}`;
+    for (const words of ['Set targets', 'Open the calling list']) {
+      const past = await bar.getByText(words).evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const [text, box] = [range.getBoundingClientRect(), button.getBoundingClientRect()];
+        return Math.max(box.left - text.left, text.right - box.right, box.right - innerWidth);
+      });
+      expect(past, `${words}, ${at}`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test('More never stands alone in the bar of a phone', async ({ page }) => {

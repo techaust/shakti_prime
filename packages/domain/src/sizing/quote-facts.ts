@@ -9,10 +9,10 @@ import {
 import type { QuoteRecord } from '../state-machines/machines/quote';
 import { dcrRule, sanctionedLoadRule, type ModuleLine } from './rules';
 
-/** The three sizing facts the quote machine's guards read (`QuoteRecord`). */
+/** The sizing facts the quote machine's guards read (`QuoteRecord`). */
 export type QuoteSizingFacts = Pick<
   QuoteRecord,
-  'sizingComplete' | 'pumpCurveInBounds' | 'dcrRuleMet'
+  'sizingComplete' | 'pumpCurveInBounds' | 'pumpChosen' | 'dcrRuleMet'
 >;
 
 export interface QuoteSizingContext {
@@ -45,6 +45,7 @@ export const SIZED_KIND: Partial<Record<Segment, SizingKind>> = {
  * - `pumpCurveInBounds`: that sizing is a pump sizing with a duty point (a pump was chosen), the
  *   duty point is in bounds (on the curve, the flow within its band, the rating met), and the
  *   pump it was checked against is the pump the quote carries.
+ * - `pumpChosen`: that sizing was checked against a pump at all.
  * - `dcrRuleMet`: the DCR rule holds over the quote's module lines for its scheme, and the quote's
  *   kWp is within the sanctioned load the rooftop sizing recorded, at the ratio it was sized with.
  *   A rooftop quote with no current rooftop sizing has no sanctioned load to check against, so it
@@ -60,6 +61,7 @@ export function quoteSizingFacts(
   const sizingComplete =
     current !== null && current.inBounds && (kind === undefined || current.kind === kind);
 
+  const pumpChosen = current?.kind === 'pump' && current.result.dutyPoint !== null;
   const pumpCurveInBounds =
     current?.kind === 'pump' &&
     current.result.dutyPoint !== null &&
@@ -77,5 +79,10 @@ export function quoteSizingFacts(
         }).inBounds
       : context.segment !== 'residential_rooftop';
 
-  return { sizingComplete, pumpCurveInBounds, dcrRuleMet: dcr.inBounds && sanctionedLoadMet };
+  return {
+    sizingComplete,
+    pumpCurveInBounds,
+    pumpChosen,
+    dcrRuleMet: dcr.inBounds && sanctionedLoadMet,
+  };
 }

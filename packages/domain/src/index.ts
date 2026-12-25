@@ -82,6 +82,7 @@ export {
   listIngestSources,
   listUnownedIngestLeads,
   readLeadQualification,
+  readWaitingLeads,
 } from './queries/crm/ingest-sources';
 export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
@@ -176,7 +177,13 @@ export { releaseCredit } from './commands/sales/release-credit';
 export { cancelSalesOrder } from './commands/sales/cancel-order';
 export { recordDealerOutstanding, setDealerTerms } from './commands/sales/dealer-credit';
 export { setTarget } from './commands/sales/set-target';
-export { myProgress, targetsScreen, teamProgress, currentStarts } from './queries/sales/targets';
+export {
+  myProgress,
+  targetsGrid,
+  targetsScreen,
+  teamProgress,
+  currentStarts,
+} from './queries/sales/targets';
 export {
   homeCaller,
   homeCredit,
@@ -225,6 +232,31 @@ export { homePastDue } from './queries/home/past-due';
 export { homePeople } from './queries/home/people';
 export { homeLateProjects, homeOwnVisits, homeVisits } from './queries/home/projects';
 export { homeWeek } from './queries/home/week';
+// The homes of the work: the store's, the Project Manager's, the engineer's, Accounts' and HR's.
+export {
+  homeClaimsAtSupplier,
+  homeCountsToCheck,
+  homeDispatchesToSend,
+  homeGoodsIn,
+} from './queries/home/inventory';
+export {
+  homeApprovalsToSend,
+  homeChecksToSign,
+  homePapersToFile,
+  homeSchedule,
+  homeVisitsToBook,
+} from './queries/home/project-manager';
+export { homeJob } from './queries/home/engineer';
+export {
+  homeClaimsToPay,
+  homeDealersOverLimit,
+  homeHadStock,
+  homeMoneyWork,
+  homeTallyHeld,
+  homeTallyUnmatched,
+  homeWhoToAsk,
+} from './queries/home/accounts';
+export { homeAttendanceToDecide, homeLeaveAsked, homeRolesOf } from './queries/home/hr';
 export {
   isPeriodStart,
   periodBounds,
@@ -245,6 +277,7 @@ export { scoreLead } from './crm/score';
 export { createTask, completeTask, rescheduleTask, cancelTask } from './commands/crm/tasks';
 export { createTag, archiveTag, tagLead, untagLead } from './commands/crm/tags';
 export { updateAccount, updateContact, upsertSite, addNote } from './commands/crm/customer';
+export { addContact } from './commands/crm/add-contact';
 export { recordConsent, withdrawConsent } from './commands/crm/consent';
 export { logCall } from './commands/calls/log-call';
 export {
@@ -254,6 +287,7 @@ export {
   listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
+export { loadCallingTeamAcross, countUnownedLeads } from './queries/calls/calling-team';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
 export { setPrice } from './commands/pricing/set-price';
 export {
@@ -281,23 +315,43 @@ export {
   replaceWarranty,
   settleWarrantyClaim,
 } from './commands/inventory/warranty';
-export {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from './queries/inventory/warranty';
+export { getWarrantyClaim, readWarrantyClaimCosts } from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
 export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
-export { listHubs } from './queries/inventory/hubs';
+export { getHub, listHubNames, listHubs } from './queries/inventory/hubs';
 export {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from './queries/inventory/stock';
+// vs-stock: the stock, dispatch and count screens' reads
+export { listRunningLow, listStockItems, readStockTabs } from './queries/inventory/stock-lists';
+export { readItemOrders } from './queries/inventory/item-orders';
+export {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from './queries/inventory/dispatch-work';
+export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from './queries/inventory/return-work';
+export { listLeftovers } from './queries/inventory/leftovers';
+export {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from './queries/inventory/claim-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -363,9 +417,6 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,
@@ -443,6 +494,8 @@ export {
   findVendorsNamed,
   readQuoteComparison,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
@@ -547,7 +600,7 @@ export {
   startVoiceSession,
 } from './commands/voice/sessions';
 export { setVoiceStop } from './commands/voice/stop';
-export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceStopped, readVoiceStoppedAt } from './queries/voice/stop';
 export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
@@ -711,17 +764,41 @@ export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
-export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export {
+  countCustomerViewsAcross,
+  customerViewsOf,
+  listCustomersWithWorkAcross,
+} from './queries/crm/customer-views';
+export {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from './queries/crm/customer-page';
+export { loadDuplicatePairAcross } from './queries/crm/duplicate-pair';
+export { listLeadRowsAcross } from './queries/crm/list-lead-rows';
+export { countLeadViewsAcross, leadViewsOf } from './queries/crm/lead-views';
+export {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from './queries/crm/list-board-leads';
 export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
 export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
+export { loadConvertingTeamAcross } from './queries/crm/converting-team';
+export { listLeadPeople } from './queries/crm/lead-people';
+export { loadCustomerHolder } from './queries/crm/customer-holder';
+export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
 export { searchRecords, searchRecordsAcross } from './queries/search/records';
-export { recordIsHere } from './queries/shell/record-place';
+export { recordIsHere, wentToColleague } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -729,8 +806,23 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
-export { listOrderView } from './queries/sales/order-views';
+export {
+  readOrderContact,
+  readOrderHistory,
+  readOrderHistoryWithoutPrices,
+  readOrderPaid,
+  readOrderPapers,
+  readOrderViewSizes,
+} from './queries/sales/order-record';
+export { readOrderCancelEnds } from './queries/sales/order-cancel-ends';
+export { readPressOutcome } from './queries/press-outcome';
+export { listOrderDealers } from './queries/sales/order-dealers';
+export {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from './queries/sales/order-views';
+export { listSalespeople, seesOthersSales } from './queries/sales/salespeople';
 export { listQuoteLeads } from './queries/sales/quote-leads';
 export { listQuoteView } from './queries/sales/quote-views';
 export {
@@ -749,6 +841,13 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 // An order without its prices, for whoever dispatches it.
 export {
   getOrderWithoutPrices,
@@ -758,13 +857,6 @@ export {
   searchOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
-export {
-  loadSalesOrderBuilder,
-  loadSalesOrderForm,
-  previewSalesOrder,
-  searchOrderItems,
-} from './queries/sales/order-facts';
-export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
@@ -834,6 +926,7 @@ export {
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
 export { readsNoOrderAmounts } from './privacy/order-amounts';
+export { providerIdDigest } from './privacy/provider-id';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -919,7 +1012,7 @@ export type {
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
 export { quoteReadiness } from './sales/ready-to-quote';
-export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
+export type { QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -1220,7 +1313,11 @@ export {
   unsubscribePush,
 } from './commands/notifications/own';
 export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
-export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
+export {
+  loadNotificationSettings,
+  loadPushBrowser,
+  loadNoticeTypesReached,
+} from './queries/notifications/settings';
 export {
   choiceFor,
   inQuietHours,
@@ -1229,7 +1326,7 @@ export {
   pushPlan,
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
-export { setAgentConfig, setKillSwitch } from './commands/agents/config';
+export { saveAgentSettings, setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
 export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
 export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
@@ -1249,7 +1346,8 @@ export {
   loadSizingSample,
   loadSizingShadowReport,
 } from './queries/agents/shadow-pack';
-export { readAgentSpend } from './queries/agents/spend';
+export { loadAgentSpendSummary, readAgentSpend } from './queries/agents/spend';
+export { loadAgentWeeks } from './queries/agents/record-weeks';
 export {
   addKnowledgeFile,
   archiveKnowledgeFile,
@@ -1340,16 +1438,14 @@ export {
   readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
+export { listChatsAcross } from './queries/messaging/chats';
 export {
   listAccountThreads,
-  listWaitingThreads,
-  listWaitingThreadsAcross,
   activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
   threadMessagesSql,
-  waitingThreadsSql,
   whatsappChannelEntity,
   whatsappTemplateEntities,
   type SendFactsRow,
@@ -1442,6 +1538,7 @@ export {
   listTallyConnectors,
   readTallyConnectorAlerts,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
   readTallyCursor,
   shouldAlertHeldRows,
   type TallyConnectorAlertFacts,
@@ -1816,6 +1913,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -1863,7 +1961,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
-export { listPrivacyItems } from './queries/privacy/items';
+export { listPrivacyItems, listPrivacyLeftOut } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,
@@ -1904,7 +2002,17 @@ export {
   readIncentiveStatements,
   readJobCostVariance,
   readsEveryStatement,
+  // The report pages and the one library (docs/runs/phase7/vs-insight.md).
+  readJobCostsAgainstBudget,
+  readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
+  readReportBefore,
+  readReportPage,
+  reportLibrary,
 } from './queries/reports/index';
+// The days a choice of period names, for a page to say before it has read them.
+export { chosenPeriod } from './queries/reports/shared';
 // RP1b: the Executive home's margin on jobs and project margins.
 export { homeMargins, homeMarginsGroup, marginsPeriod, readsMargins } from './queries/home/margins';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).

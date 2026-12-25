@@ -2,8 +2,9 @@
 // DTO already carries; no screen computes a price, a tax or a total.
 
 import { formatDate, formatRupees } from '../print/format';
+import { formatCount } from './format-count';
 
-export { formatDate, formatRupees };
+export { formatCount, formatDate, formatRupees };
 
 const IST_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -27,69 +28,4 @@ export function formatDateTime(value: Date | string): string {
 export function formatPhone(e164: string): string {
   const india = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return india ? `+91 ${india[1] ?? ''} ${india[2] ?? ''}` : e164;
-}
-
-/** Digits, grouped by commas or not, with up to two decimals, after a rupee sign or none. */
-const MONEY_TYPED = /^(?:₹\s*)?(\d[\d,]*)(?:\.(\d{1,2}))?$/;
-
-/**
- * What a person types into a price box (`24,750`, `₹ 24750.5`) as the two-decimal money string
- * the API carries (`24750.50`); undefined when it is not an amount. Only the spelling changes:
- * the digits are kept as typed, so no rounding happens here. A space between the digits is wrong:
- * several cells of a sheet pasted into one box come as `100 200 300`.
- */
-export function moneyFromTyped(typed: string): string | undefined {
-  const match = MONEY_TYPED.exec(typed.trim());
-  if (!match) return undefined;
-  const [, grouped = '', paise = ''] = match;
-  const whole = grouped.replaceAll(',', '');
-  if (whole.length > 12) return undefined;
-  return `${whole.replace(/^0+(?=\d)/, '')}.${paise.padEnd(2, '0')}`;
-}
-
-/** The part of a browser's description people recognise, such as `Chrome on Android`. */
-export interface DeviceDescription {
-  browser: 'chrome' | 'edge' | 'firefox' | 'safari' | 'samsung' | 'opera' | 'other';
-  system: 'android' | 'iphone' | 'ipad' | 'windows' | 'mac' | 'linux' | 'other';
-}
-
-/**
- * Reads the browser and the operating system from a browser's self-description, so a sign-in is
- * shown as "Chrome on Android" and never as the raw text. Order matters: Edge, Opera and Samsung
- * Internet also call themselves Chrome, and Chrome also calls itself Safari.
- */
-export function describeDevice(userAgent: string | null): DeviceDescription {
-  const ua = userAgent ?? '';
-  const browser: DeviceDescription['browser'] = ua.includes('Edg/')
-    ? 'edge'
-    : /OPR\/|Opera/.test(ua)
-      ? 'opera'
-      : ua.includes('SamsungBrowser/')
-        ? 'samsung'
-        : /Firefox\/|FxiOS\//.test(ua)
-          ? 'firefox'
-          : /Chrome\/|CriOS\//.test(ua)
-            ? 'chrome'
-            : ua.includes('Safari/')
-              ? 'safari'
-              : 'other';
-  const system: DeviceDescription['system'] = ua.includes('Android')
-    ? 'android'
-    : ua.includes('iPhone')
-      ? 'iphone'
-      : ua.includes('iPad')
-        ? 'ipad'
-        : ua.includes('Windows')
-          ? 'windows'
-          : /Mac OS X|Macintosh/.test(ua)
-            ? 'mac'
-            : /Linux|X11/.test(ua)
-              ? 'linux'
-              : 'other';
-  return { browser, system };
-}
-
-/** A count as the screens write it, grouped the Indian way (1,00,000; docs/08-design-system.md §9). */
-export function formatCount(value: number): string {
-  return new Intl.NumberFormat('en-IN').format(value);
 }

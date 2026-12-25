@@ -1,20 +1,23 @@
 import {
   type AgentActionOvertaken,
   AgentRoleKeySchema,
+  ApproveInboxItemInput,
   DomainError,
   EditInboxItemInput,
   InboxDecisionDto,
   InboxItemDoneDto,
   InboxItemRefInput,
+  type ShownTotal,
   ORCHESTRATOR_ACTION_TYPES,
+  withoutAssistantWords,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { actionTypeOf, applyEdits, wasEdited } from '../../ai/action-types';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { decidable } from '../../queries/agents/inbox-rights';
+import { decidable, handedToCaller } from '../../queries/agents/inbox-rights';
 import { transition } from '../../state-machines/define-machine';
 import { agentActionMachine } from '../../state-machines/machines/agent-action';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
@@ -28,7 +31,9 @@ type ActionRow = typeof schema.agentActions.$inferSelect;
  * The suggestion, locked, and its action; one the caller cannot read is not found. Every decision
  * locks the item before it reads it, so two decisions on one suggestion take turns and the second is
  * refused. The lead it is about is locked before the item: a lead that changes team takes its open
- * items along (`app.lead_takes_its_work()`), so everybody holds the lead first.
+ * items along (`app.lead_takes_its_work()`), so everybody holds the lead first. A drafted reply's
+ * chat is locked next, before the item too: sending it holds the chat, and an erasure of the chat
+ * holds it before it closes the items on it.
  */
 async function lockSuggestion(
   ctx: CommandContext,
@@ -37,13 +42,27 @@ async function lockSuggestion(
   requireEntity(ctx, input.entityId);
   const i = schema.inboxItems;
   const o = schema.opportunities;
+  const t = schema.whatsappThreads;
+  const a = schema.agentActions;
   const [subject] = await ctx.tx
-    .select({ type: i.subjectType, id: i.subjectId })
+    .select({
+      type: i.subjectType,
+      id: i.subjectId,
+      threadId: sql<string | null>`${a.inputJson} ->> 'threadId'`,
+    })
     .from(i)
+    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(and(eq(i.id, input.itemId), eq(i.entityId, input.entityId)))
     .limit(1);
   if (subject?.type === 'opportunity') {
     await ctx.tx.select({ id: o.id }).from(o).where(eq(o.id, subject.id)).for('update');
+  }
+  if (subject?.threadId != null) {
+    await ctx.tx
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.id, subject.threadId), eq(t.entityId, input.entityId)))
+      .for('update');
   }
   const [item] = await ctx.tx
     .select()
@@ -56,7 +75,6 @@ async function lockSuggestion(
       reason: 'inbox_item_missing',
     });
   }
-  const a = schema.agentActions;
   const [action] = await ctx.tx
     .select()
     .from(a)
@@ -117,8 +135,7 @@ function decide(
  * Refuses a decision that runs nothing (reject, dismiss) from someone the suggestion is not offered
  * to: whoever may not do its work may not decide it either, unless nobody in the company could and
  * the caller is an Executive (`decidable()`, the inbox's own rule). An approval needs no such ask:
- * the command it runs has its own guard. Work handed to a person is done by them or by who may give
- * its lead to somebody.
+ * the command it runs has its own guard.
  */
 async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void> {
   const i = schema.inboxItems;
@@ -126,7 +143,7 @@ async function assertDecidable(ctx: CommandContext, item: ItemRow): Promise<void
   const [row] = await ctx.tx
     .select({ id: i.id })
     .from(i)
-    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
+    .innerJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(and(eq(i.id, item.id), decidable(ctx)))
     .limit(1);
   if (row === undefined) {
@@ -185,10 +202,14 @@ async function record(
  * transaction, never as the agent; refused while a kill switch stops the agent (PRD AI-04). The
  * settings lock holds the switches still until the decision commits. Counted as edited only when
  * an editable field changed, a time compared as an instant.
+ *
+ * The total of a suggested quote that the person read (`seen`) goes to the command, which holds the
+ * press to it. A suggestion approved with changes was read on a form of its own; one approved as it
+ * was proposed may come from a card that sends no total (`approvedAsProposed`).
  */
 async function approve(
   ctx: CommandContext,
-  input: { entityId: number; itemId: string },
+  input: { entityId: number; itemId: string; seen?: ShownTotal | undefined },
   changes: Readonly<Record<string, string>> | undefined,
 ): Promise<InboxDecisionDto> {
   const { item, action } = await lockSuggestion(ctx, input);
@@ -209,9 +230,15 @@ async function approve(
   }
   // An action type that marks what it makes as the agent's draft takes the action's own id.
   const decided = edited ? runInput : proposed;
+  if (input.seen !== undefined) ctx.heldToPage?.();
   await ctx.run(
     type.command,
-    type.actionIdKey === undefined ? decided : { ...decided, [type.actionIdKey]: action.id },
+    {
+      ...decided,
+      ...(type.actionIdKey === undefined ? {} : { [type.actionIdKey]: action.id }),
+      ...(input.seen === undefined ? {} : { seen: input.seen }),
+    },
+    { approvedAsProposed: changes === undefined },
   );
   return record(ctx, item, action, {
     state: 'approved',
@@ -229,7 +256,7 @@ export const approveInboxItem = defineCommand({
   permission: 'agents.inbox.act',
   minScope: 'own',
   peopleOnly: true,
-  input: InboxItemRefInput,
+  input: ApproveInboxItemInput,
   output: InboxDecisionDto,
   auditFields: DECISION_FIELDS,
   handler: (ctx, input) => approve(ctx, input, undefined),
@@ -246,6 +273,8 @@ export const editInboxItem = defineCommand({
   peopleOnly: true,
   input: EditInboxItemInput,
   output: InboxDecisionDto,
+  // The changed words stay in the action, where an erasure finds them.
+  auditInput: (input) => ({ ...input, changes: withoutAssistantWords(input.changes) }),
   auditFields: DECISION_FIELDS,
   handler: (ctx, input) => approve(ctx, input, input.changes),
 });
@@ -327,7 +356,15 @@ export const completeInboxItem = defineCommand({
       now: ctx.now,
       params: {},
     });
-    await assertDecidable(ctx, item);
+    // The row's own policy says it too: nobody else finds the item.
+    const [theirs] = await ctx.tx
+      .select({ id: i.id })
+      .from(i)
+      .where(and(eq(i.id, item.id), handedToCaller(ctx)))
+      .limit(1);
+    if (theirs === undefined) {
+      throw new DomainError('forbidden', `inbox item ${item.id} was handed to somebody else`);
+    }
     await ctx.tx
       .update(i)
       .set({

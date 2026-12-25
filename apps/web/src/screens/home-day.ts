@@ -94,8 +94,22 @@ function shortened(lane: HomeLaneDto): HomeLaneDto {
 
 const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
+/**
+ * What to say of a visit that is neither done nor late: still to come, on at this hour, or over
+ * with nobody having said that it was done.
+ */
+export function visitTone(
+  visit: { startsAt: string; endsAt: string | null },
+  now: Date,
+): 'to_come' | 'on_now' | 'not_done' {
+  if (Date.parse(visit.startsAt) > now.getTime()) return 'to_come';
+  return visit.endsAt === null || Date.parse(visit.endsAt) > now.getTime() ? 'on_now' : 'not_done';
+}
+
 /** How many rows of marks a lane of the day takes, so that what waits stays in sight. */
 const LANE_ROWS = 3;
+/** How many the lanes of a store take together: they are four or five, each often with more. */
+const STORE_ROWS = 7;
 /** The kit's day line draws no mark narrower than this part of the line (`LEAST_WIDTH`). */
 const LEAST_PART = 0.14;
 /** Marks that hold for the whole day stand side by side in a row of their own. */
@@ -124,19 +138,45 @@ function rowsFor(marks: readonly PlacedMark[], day: { from: number; to: number }
 }
 
 /**
- * A lane's marks as far as three rows hold them, in their own order: what is late has its place
+ * How many rows each lane of a store's day may take, so that what needs somebody begins on the
+ * first screen of a computer too. A lane that can say "and n more" (`cuts`) gives up a row, the
+ * tallest first, and of two as tall the one with nothing but what is done; each keeps one.
+ */
+export function rowsOfStore(
+  lanes: readonly { items: readonly PlacedMark[]; cuts: boolean }[],
+  day: { from: number; to: number },
+): number[] {
+  const rows = lanes.map(({ items, cuts }) => {
+    const needed = rowsFor(items, day);
+    return cuts ? Math.min(needed, LANE_ROWS) : needed;
+  });
+  const done = (i: number) => lanes[i]?.items.every((m) => m.state === 'done') === true;
+  while (rows.reduce((sum, n) => sum + n, 0) > STORE_ROWS) {
+    const [tallest] = rows
+      .map((n, i) => ({ n, i }))
+      .filter(({ n, i }) => n > 1 && lanes[i]?.cuts === true)
+      .sort((a, b) => b.n - a.n || Number(done(b.i)) - Number(done(a.i)) || b.i - a.i);
+    if (tallest === undefined) break;
+    rows[tallest.i] = tallest.n - 1;
+  }
+  return rows;
+}
+
+/**
+ * A lane's marks as far as its rows hold them, in their own order: what is late has its place
  * first, then what is to come, then what is done. `left` counts those there is no room for.
  */
-export function inThreeRows<M extends PlacedMark>(
+export function inRows<M extends PlacedMark>(
   marks: readonly M[],
   day: { from: number; to: number },
+  rows: number = LANE_ROWS,
 ): { shown: M[]; left: number } {
   const kept = new Set<M>();
   for (const state of ['late', 'next', 'done'] as const) {
     for (const mark of marks.filter((m) => m.state === state)) {
       const tried = [...kept, mark];
       const allDay = tried.filter((m) => m.from === undefined).length;
-      if (allDay <= ALL_DAY_SHOWN && rowsFor(tried, day) <= LANE_ROWS) kept.add(mark);
+      if (allDay <= ALL_DAY_SHOWN && rowsFor(tried, day) <= rows) kept.add(mark);
     }
   }
   return { shown: marks.filter((m) => kept.has(m)), left: marks.length - kept.size };
@@ -145,9 +185,9 @@ export function inThreeRows<M extends PlacedMark>(
 /** How many callers a team's day names; every other caller's calls stand in the queues. */
 const TEAM_LANES = 6;
 /** How many rows of marks they take together, so that what needs the lead stays in sight. */
-const TEAM_ROWS = 8;
+export const TEAM_ROWS = 8;
 /** The day line draws no mark narrower than about this many minutes of a working day. */
-const MARK_MINUTES = 85;
+export const MARK_MINUTES = 85;
 
 /** A caller on a team lead's day line. */
 export interface CallerLane {
@@ -343,7 +383,7 @@ export function addPeople(people: readonly HomePeopleDto[]): PeopleFigures {
   return { ...sum, notIn: people.reduce((n, p) => n + p.notIn.count, 0) };
 }
 
-const addMoney = (amounts: readonly string[]) =>
+export const addMoney = (amounts: readonly string[]) =>
   moneyFromPaise(amounts.reduce((sum, a) => sum + toPaise(a), 0n));
 
 export interface OrdersMonth {

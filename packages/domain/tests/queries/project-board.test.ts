@@ -760,6 +760,7 @@ describe('a project’s papers', () => {
       stepKey: 'feasibility',
     });
     expect(read.neededLater.every((n) => n.stepKey !== 'survey')).toBe(true);
+    expect([...(read.missingOf.survey ?? [])].sort()).toEqual(['property_papers', 'site_photos']);
     const bill = read.filed.find((f) => f.requirementKey === 'electricity_bill');
     expect(bill).toMatchObject({ ofProject: false, sensitive: false, lastFour: [] });
     expect(bill?.filedBy).toMatch(/^board project_manager/);
@@ -782,6 +783,31 @@ describe('a project’s papers', () => {
       expect([...read.filedUnseen].sort()).toEqual(unseen);
       expect(JSON.stringify(read)).not.toContain('4321');
       expect(JSON.stringify(read)).not.toContain(identity);
+    }
+  });
+
+  it('a paper two steps ask for stands once, and an ask for either names it', async () => {
+    const both = await project({ flow: 'surya_ghar', stage: 'survey' });
+    const row = newId();
+    await asMigrator(
+      (m) => m`
+        insert into document_requirements (id, entity_id, flow, step_key, requirement_key, mandatory,
+                                           accepted_kinds, position, active)
+        select ${row}, entity_id, flow, 'agreement', requirement_key, true, accepted_kinds, 90, true
+          from document_requirements
+         where entity_id = ${E} and flow = 'surya_ghar' and step_key = 'survey'
+           and requirement_key = 'electricity_bill'`,
+    );
+    try {
+      const read = await papers(manager, both);
+      const listed = [...read.neededNow, ...read.neededLater].filter(
+        (n) => n.requirementKey === 'electricity_bill',
+      );
+      expect(listed.map((n) => n.stepKey)).toEqual(['survey']);
+      expect(read.missingOf.survey).toContain('electricity_bill');
+      expect(read.missingOf.agreement).toEqual(['agreement', 'electricity_bill']);
+    } finally {
+      await asMigrator((m) => m`delete from document_requirements where id = ${row}`);
     }
   });
 

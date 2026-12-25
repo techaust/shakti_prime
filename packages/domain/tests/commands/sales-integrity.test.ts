@@ -42,6 +42,8 @@ import { homeCredit } from '../../src/queries/home/home';
 import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
 import { getQuote } from '../../src/queries/sales/list-quotes';
+import { asShown } from '../as-shown';
+import { asShown as salesShown } from '../sales-shown';
 
 // The sales-integrity fixes of the Phase 0–1 audit (12-10-2026): DOM-1 to DOM-5, DOM-V1 and
 // ARCH-5, each through the real commands on real Postgres. Orders are made in company 4, as in
@@ -146,9 +148,11 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const shown = await asShown(principal, command, input);
+  const pressed = await salesShown(principal, {}, command, shown);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -349,10 +353,14 @@ describe("a customer's type and the dealer credit check (DOM-1)", () => {
     await run(exec, updateAccount, { entityId: E, accountId, type: 'dealer' });
     const order = await dealerOrder(accountId);
     await run(exec, updateAccount, { entityId: E, accountId, type: 'household' });
+    // The customer is no dealer now, so their owner has no credit box, and reads only that it waits.
     expect(await confirm(order.id)).toMatchObject({
       outcome: 'held',
-      order: { accountType: 'dealer', creditHold: { reason: 'credit_limit_missing' } },
+      order: { accountType: 'dealer', creditHold: { reason: null } },
     });
+    expect(
+      await asPrincipal(exec, (ctx) => getSalesOrder(ctx, { entityId: E, orderId: order.id })),
+    ).toMatchObject({ creditHold: { reason: 'credit_limit_missing' } });
     const [lead] = await asMigrator(
       (m) => m<{ state: string }[]>`select state from opportunities where id = ${leadId}`,
     );

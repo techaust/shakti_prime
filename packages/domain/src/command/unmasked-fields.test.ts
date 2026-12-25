@@ -193,8 +193,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'projects.subsidy.application.update': {
     portalApplicationNo: AADHAAR,
     consumerNo: AADHAAR,
-    'shown.portalApplicationNo': AADHAAR,
-    'shown.consumerNo': AADHAAR,
+    'seen.portalApplicationNo': AADHAAR,
+    'seen.consumerNo': AADHAAR,
   },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
@@ -245,6 +245,7 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'sales.dealer_outstanding.record', path: 'outstanding', value: `${AADHAAR}.00` },
   { command: 'catalogue.pump_curve.set', path: 'points.flowLph', value: '2345678901.24' },
   { command: 'admin.user.invite', path: 'phone', value: '+919876543216' },
+  { command: 'crm.contact.add', path: 'phone', value: MOBILE_91 },
   { command: 'crm.contact.update', path: 'addPhones.phone', value: MOBILE_91 },
   { command: 'crm.contact.update', path: 'addPhones.phone', value: '+91 98765 43216' },
   { command: 'crm.lead.create', path: 'contact.phone', value: MOBILE_91 },

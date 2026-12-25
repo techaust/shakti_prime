@@ -25,6 +25,7 @@ import {
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { configNow } from '../agent-page';
 
 // agents.run.record, agents.inbox.approve, .edit, .reject and .dismiss, agents.config.set and
 // agents.killswitch.set (docs/03-roadmap-appendix/phase1.md §7.1): an agent records its runs and files
@@ -503,6 +504,14 @@ describe('agents.inbox.approve, .edit and .reject', () => {
     );
     expect(task?.due_at.toISOString()).toBe(new Date(due).toISOString());
     expect(task?.title).toBe('Ask about the borewell');
+    // The words stay in the suggestion, where an erasure finds them; the Activity log names the field.
+    const rows = await asMigrator(
+      (m) => m<{ changes: unknown }[]>`
+        select input_json -> 'changes' as changes from audit_logs
+         where command = 'agents.inbox.edit' and aggregate_type = 'agent_action'
+           and aggregate_id = ${answer.actionId} and outcome = 'ok'`,
+    );
+    expect(rows.map((r) => r.changes)).toEqual([{ dueAt: due, leftOut: ['title'] }]);
   });
 
   // Audit OPS-6: an edit runs the command as the approver, so it has every refusal an approval
@@ -650,12 +659,21 @@ describe('agents.inbox.dismiss and Suggest', () => {
 });
 
 describe('agents.config.set', () => {
+  /** A change of one setting from a page read a moment ago. */
+  const change = async (
+    who: Principal,
+    input: { agent: string; actionType: string | null; entityId: number | null } & Record<
+      string,
+      unknown
+    >,
+  ) => run(who, setAgentConfig, { ...input, seen: await configNow(input) });
+
   it('an Executive sets an agent’s autonomy and daily cap for a company', async () => {
     await asMigrator(
       (m) => m`delete from agent_configs where agent = 'agent:sizing' and action_type is null
                 and entity_id = 2`,
     );
-    const dto = (await run(executive, setAgentConfig, {
+    const dto = (await change(executive, {
       agent: 'agent:sizing',
       actionType: null,
       entityId: 2,
@@ -664,7 +682,7 @@ describe('agents.config.set', () => {
     })) as { id: string; dailySpendCapPaise: number };
     madeConfigs.push(dto.id);
     expect(dto).toMatchObject({ autonomy: 'needs_approval', dailySpendCapPaise: 50_000 });
-    const again = (await run(executive, setAgentConfig, {
+    const again = (await change(executive, {
       agent: 'agent:sizing',
       actionType: null,
       entityId: 2,
@@ -680,16 +698,16 @@ describe('agents.config.set', () => {
                 and entity_id = 3`,
     );
     const key = { agent: 'agent:orchestrator', actionType: null, entityId: 3 };
-    const first = (await run(executive, setAgentConfig, {
+    const first = (await change(executive, {
       ...key,
       autonomy: 'needs_approval',
     })) as { id: string };
     madeConfigs.push(first.id);
-    const second = await run(executive, setAgentConfig, { ...key, dailySpendCapPaise: 30_000 });
+    const second = await change(executive, { ...key, dailySpendCapPaise: 30_000 });
     expect(second).toMatchObject({ autonomy: 'needs_approval', dailySpendCapPaise: 30_000 });
-    const third = await run(executive, setAgentConfig, { ...key, autonomy: null });
+    const third = await change(executive, { ...key, autonomy: null });
     expect(third).toMatchObject({ autonomy: null, dailySpendCapPaise: 30_000 });
-    await expect(run(executive, setAgentConfig, key)).rejects.toMatchObject({
+    await expect(change(executive, key)).rejects.toMatchObject({
       code: 'validation_failed',
     });
   });
@@ -701,13 +719,13 @@ describe('agents.config.set', () => {
       entityId: 1,
       autonomy: 'suggest',
     };
-    await expect(run(gm, setAgentConfig, input)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(run(caller, setAgentConfig, input)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(change(gm, input)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(change(caller, input)).rejects.toMatchObject({ code: 'forbidden' });
     const narrowed = principalFor('executive', [1], { id: executive.id });
-    await expect(run(narrowed, setAgentConfig, { ...input, entityId: 2 })).rejects.toMatchObject({
+    await expect(change(narrowed, { ...input, entityId: 2 })).rejects.toMatchObject({
       code: 'forbidden',
     });
-    await expect(run(narrowed, setAgentConfig, { ...input, entityId: null })).rejects.toMatchObject(
+    await expect(change(narrowed, { ...input, entityId: null })).rejects.toMatchObject(
       reason('agents_need_all_companies'),
     );
   });
@@ -732,7 +750,7 @@ describe('agents.config.set', () => {
       { actionType: TASK, entityId: null },
     ]) {
       await expect(
-        run(executive, setAgentConfig, { agent: 'agent:copilot', ...at, autonomy: 'automatic' }),
+        change(executive, { agent: 'agent:copilot', ...at, autonomy: 'automatic' }),
       ).rejects.toMatchObject(reason('autonomy_automatic_by_signoff'));
     }
     const [rows] = await asMigrator(
@@ -745,7 +763,7 @@ describe('agents.config.set', () => {
 
   it('refuses an action type the agent does not take', async () => {
     await expect(
-      run(executive, setAgentConfig, {
+      change(executive, {
         agent: 'agent:chief',
         actionType: TASK,
         entityId: 1,

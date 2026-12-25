@@ -29,6 +29,7 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { asJustRead } from '../as-just-read';
 
 /**
  * What the suites of an erasure on customers joined or shared build and read back
@@ -50,8 +51,8 @@ export function run<T = { id: string }>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(who, async (context): Promise<unknown> =>
+    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   ) as Promise<T>;
 }
 
@@ -299,6 +300,10 @@ export const named = (c: Customer) => ({ name: c.name, gstin: c.gstin, reached: 
 /** Rows as they are, to show an erasure left them alone. */
 export async function rowsOf(table: string, column: string, id: string): Promise<unknown[]> {
   return asMigrator((m) =>
-    m.unsafe(`select to_jsonb(x) as row from public."${table}" x where x."${column}" = $1`, [id]),
+    m.unsafe(
+      `select to_jsonb(x) as row from public."${table}" x where x."${column}" = $1
+               order by to_jsonb(x)`,
+      [id],
+    ),
   );
 }

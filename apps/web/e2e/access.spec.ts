@@ -57,7 +57,8 @@ test.describe('as an Executive', () => {
     const lead = seededUsers().secondCompanyLead;
     const switcher = page.getByRole('button', { name: /^Showing .*\. Choose a company$/ });
     const leads = dataGrid(page, 'Leads');
-    await page.goto('/leads');
+    // The list opens on the leads that need somebody; this one only has to be there.
+    await page.goto(`/leads?view=open&q=${encodeURIComponent(lead)}`);
 
     await switcher.click();
     await page.getByRole('menuitemradio', { name: 'Shakti Supreme' }).click();

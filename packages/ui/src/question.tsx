@@ -12,6 +12,8 @@ export interface QuestionReason {
   helper?: ReactNode;
   required: boolean;
   maxLength: number;
+  /** What stands in the box when the question opens: a reason typed before, which was not kept. */
+  typed?: string | undefined;
   /** Said under the box when it is needed and empty. */
   missingText: string;
 }

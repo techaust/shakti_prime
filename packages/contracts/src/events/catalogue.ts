@@ -53,7 +53,7 @@ interface CatalogueEntrySpec {
    * import neither waits in the outbox ahead of every later event nor costs a queue message each.
    */
   undeliveredWhen?: string;
-  payload: z.ZodType;
+  payload: z.core.$ZodType;
 }
 
 const eventCatalogue = {
@@ -379,8 +379,10 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },
-  // The Executives are told while the person can still sign in (`left_can_sign_in`): at once when
-  // the last day has come, by the notification scan on the day when it is still ahead.
+  // The Executives are told while the person can still sign in (`left_can_sign_in`), once the night
+  // that closes the sign-ins of people who left has had its turn: by the notification scan on the day
+  // after. Where the platform closes none itself (`WORKSHOP_DEFAULTS.hr.signInAfterLeaving`), at once
+  // when the last day has come.
   'hr.employee.left': {
     meaning:
       'HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in.',
@@ -1271,7 +1273,7 @@ const eventCatalogue = {
   },
   'inventory.warranty.serial_identified': {
     meaning: "A warranty claim's failed serial was identified, in warranty.",
-    emittedBy: ['inventory.warranty.identify_serial'],
+    emittedBy: ['inventory.warranty.identify_serial', 'inventory.warranty.raise'],
     subscribed: false,
     payload: z.object({ serialId: IdSchema }).strict(),
   },
@@ -1462,6 +1464,13 @@ const eventCatalogue = {
     emittedBy: ['projects.project.cancel_for_order'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  'projects.project.site_missing': {
+    meaning:
+      'Someone checked in at a project whose site is not entered, so no distance could be measured; the notify worker tells its owner, or the Project Managers of its company when it has none, once a project.',
+    emittedBy: ['hr.attendance.check_in'],
+    subscribed: true,
+    payload: z.object({ checkInId: IdSchema }).strict(),
   },
   // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
   // progress ran past its days and its alert was raised; the notify worker tells the project's

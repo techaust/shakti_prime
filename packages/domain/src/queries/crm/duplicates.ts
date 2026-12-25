@@ -371,19 +371,14 @@ export async function listDuplicatesAcross(
     return read({}, (ctx) => listDuplicates(ctx, rawInput));
   }
   const input = parseQueryInput(ListDuplicatesInput, rawInput, 'crm.duplicates.list');
-  const cards = async (ctx: Ctx) => {
+  const parts = await readPairs(principal, read, async (ctx) => {
     const page = await openCandidates(ctx, input);
     const leads = await leadsOf(
       ctx,
       page.rows.map((r) => r.row),
     );
     return { ...page, leads };
-  };
-  // The whole request after the companies, so a page never holds more connections than companies.
-  const parts = [
-    ...(await readAcrossCompanies(principal, CARD_READ, undefined, read, cards)),
-    await read({}, cards),
-  ];
+  });
   const { rows, more } = mergeParts(CARD_ORDER, parts, input.limit);
   return DuplicatePageDto.parse({
     items: await withSidesAcross(
@@ -402,6 +397,109 @@ function cardCursor(more: boolean, last: ListedCandidate | undefined): string | 
     : null;
 }
 
+/**
+ * Reads pairs for a whole request: one read, or for a team reader of several companies one of each
+ * company and then one of the whole request, which alone shows a pair of their own customers with
+ * one in each company. The parts share pairs, so the caller counts each id once.
+ */
+export async function readPairs<T>(
+  principal: Principal,
+  read: CompanyRead,
+  fn: (ctx: Ctx) => Promise<T>,
+): Promise<T[]> {
+  const parts = await readAcrossCompanies(principal, CARD_READ, undefined, read, fn);
+  // After the companies, so a page never holds more connections than there are companies.
+  return readsTeamsApart(principal, CARD_READ) ? [...parts, await read({}, fn)] : parts;
+}
+
+/**
+ * One pair in its company as its card shows it, open or answered, with its place in the order of
+ * the list and the scope it is read in; undefined when the reader sees none.
+ */
+export async function loadPairCard(
+  principal: Principal,
+  read: CompanyRead,
+  pair: { entityId: number; candidateId: string },
+): Promise<
+  { card: DuplicateRowDto; place: RowPlace; scope: { entityIds?: readonly number[] } } | undefined
+> {
+  const d = schema.duplicateCandidates;
+  const find = async (ctx: Ctx) => {
+    checkPerson(ctx);
+    checkPermission(ctx.principal, 'crm.lead.merge', 'team');
+    const found = await ctx.tx
+      .select({ row: d, createdText: sql<string>`${d.createdAt}::text` })
+      .from(d)
+      .where(and(eq(d.id, pair.candidateId), eq(d.entityId, pair.entityId)))
+      .limit(1);
+    const rows = found.map((x) => x.row);
+    const leads = await leadsOf(ctx, rows);
+    const apart = readsTeamsApart(principal, CARD_READ);
+    return {
+      found: found.map(listed).at(0),
+      leads,
+      cards: apart ? [] : await withSides(ctx, rows),
+    };
+  };
+  const narrowed = companyScope(principal, CARD_READ, pair.entityId);
+  for (const scope of narrowed.entityIds === undefined ? [{}] : [narrowed, {}]) {
+    const { found, leads, cards } = await read(scope, find);
+    if (found === undefined) continue;
+    const [card] =
+      narrowed.entityIds === undefined
+        ? cards
+        : await withSidesAcross(principal, read, [found.row], leads);
+    if (card !== undefined) return { card, place: found.place, scope };
+  }
+  return undefined;
+}
+
+/** The open pairs of the request's companies that the reader sees. */
+const openPairs = (ctx: Ctx): SQL | undefined => {
+  const d = schema.duplicateCandidates;
+  return and(eq(d.state, 'open'), inArray(d.entityId, [...ctx.entityIds]), bothLive());
+};
+
+/** The query of every open pair's place in one request context, so its plan can be read. */
+export function openPairPlacesQuery(ctx: Ctx) {
+  const d = schema.duplicateCandidates;
+  return ctx.tx
+    .select({
+      id: d.id,
+      entityId: d.entityId,
+      confidence: d.confidence,
+      createdText: sql<string>`${d.createdAt}::text`,
+    })
+    .from(d)
+    .where(openPairs(ctx))
+    .orderBy(desc(d.confidence), desc(d.createdAt), desc(d.id));
+}
+
+/** Every open pair a reader's list shows, in its order, each once: its place and its company. */
+export async function openPairPlaces(
+  principal: Principal,
+  read: CompanyRead,
+): Promise<{ place: RowPlace; entityId: number }[]> {
+  const parts = await readPairs(principal, read, async (ctx) => {
+    checkPerson(ctx);
+    checkPermission(ctx.principal, 'crm.lead.merge', 'team');
+    const rows = await openPairPlacesQuery(ctx);
+    return {
+      rows: rows.map((r) => ({
+        place: { value: String(r.confidence), id: r.id, then: [r.createdText] },
+        entityId: r.entityId,
+      })),
+      more: false,
+    };
+  });
+  return mergeParts(CARD_ORDER, parts, Number.MAX_SAFE_INTEGER).rows;
+}
+
+/** Whether the first place comes before the second in the list's order. */
+export const comesFirst = (a: RowPlace, b: RowPlace): boolean =>
+  mergeParts(CARD_ORDER, [{ rows: [{ place: a }, { place: b }], more: false }], 1).rows[0]?.place
+    .id === a.id;
+
 /** One request context's page of open candidates after the cursor, in order. */
 async function openCandidates(
   ctx: Ctx,
@@ -419,13 +517,11 @@ async function openCandidates(
     .from(d)
     .where(
       and(
-        eq(d.state, 'open'),
-        inArray(d.entityId, [...ctx.entityIds]),
+        openPairs(ctx),
         input.kind === undefined ? undefined : eq(d.kind, input.kind),
         after === undefined
           ? undefined
           : sql`(${d.confidence}, ${d.createdAt}, ${d.id}) < (${after.c}::smallint, ${after.t}::text::timestamptz, ${after.id}::uuid)`,
-        bothLive(),
       ),
     )
     .orderBy(desc(d.confidence), desc(d.createdAt), desc(d.id))
@@ -506,7 +602,8 @@ const MERGE_ORDER: MergeOrder = {
   direction: 'desc',
 };
 
-const mayMerge = (principal: Principal): boolean =>
+/** Whether the reader may join customers at all: the pair decides whether they may join these two. */
+export const mayMerge = (principal: Principal): boolean =>
   hasGrant(principal.permissions, 'crm.lead.merge', 'team') &&
   hasGrant(principal.permissions, 'crm.account.write', 'own');
 

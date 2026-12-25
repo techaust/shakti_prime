@@ -1,30 +1,40 @@
 import {
+  BoardKindsDto,
   BoardLeadDto,
   BoardStagePageDto,
+  CountBoardKindsInput,
   DomainError,
   LeadBoardDto,
   ListBoardLeadsInput,
   ListBoardStageLeadsInput,
   OpportunityStateSchema,
-  SizingKindSchema,
+  SegmentSchema,
   type BoardStageCursorDto,
   type OpportunityState,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { sizesOf, stageMovesOf } from './lead-facts';
+import { coversLead } from './lead-parts';
 import { leadSoldSql } from './lead-sold';
-import { SIZING_ENGINE_VERSION } from '../../sizing/size';
+import { leadsAmong } from './lead-views';
+import { leadWaits, waitingLeads } from './lead-waits';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
   sortText,
+  type KeysetOrder,
+  type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { scopeFilter } from './list-leads';
+import { callBlockOf, customersOf, scopeFilter } from './list-leads';
 import { openLeadsByStage } from './open-leads';
 
 type BoardContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -52,21 +62,37 @@ interface CardRow {
   accountId: string;
   siteId: string | null;
   ownerId: string | null;
+  teamId: string | null;
   stateChangedAt: Date;
   createdAt: Date;
   updatedAt: Date;
   sortValue: string | null;
 }
 
+/** What a board or one of its stages is asked for: `boardFilter` of the contracts. */
+interface BoardFilter {
+  entityId?: number | undefined;
+  pipelineKey: string;
+  states: OpportunityState[];
+  ownerId?: string | undefined;
+  q?: string | undefined;
+}
+
+interface BoardScope {
+  pipelineId: string;
+  entityIds: readonly number[];
+  /** The conditions of the words and the person alone, for the count of each stage. */
+  among: SQL | undefined;
+  where: SQL | undefined;
+  searchCapped: boolean;
+}
+
 /**
- * The leads a board shows: the permission, the company, the pipeline and the statuses as one
- * filter. RLS decides the rows; `scopeFilter` only lets the owner and team indexes serve an own
- * or team reader (AUDIT M33).
+ * The leads a board shows: the permission, the company, the pipeline, the statuses, the person and
+ * the words as one filter; undefined where the companies have no such pipeline. RLS decides the
+ * rows; `scopeFilter` only lets the owner and team indexes serve an own or team reader (AUDIT M33).
  */
-async function boardScope(
-  ctx: BoardContext,
-  input: { entityId?: number | undefined; pipelineKey: string; states: OpportunityState[] },
-): Promise<{ pipelineId: string; entityIds: readonly number[]; where: SQL | undefined }> {
+async function boardScope(ctx: BoardContext, input: BoardFilter): Promise<BoardScope | undefined> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
@@ -85,35 +111,137 @@ async function boardScope(
     pipeline === undefined ||
     (pipeline.entityId !== null && !entityIds.includes(pipeline.entityId))
   ) {
-    throw new DomainError('not_found', `pipeline ${input.pipelineKey} is not visible`, {
-      reason: 'lead_pipeline_missing',
-    });
+    return undefined;
   }
 
   const o = schema.opportunities;
+  const { where: among, searchCapped } = await leadsAmong(ctx, {
+    ownerId: input.ownerId,
+    q: input.q,
+  });
   return {
     pipelineId: pipeline.id,
     entityIds,
+    among,
+    searchCapped,
     where: and(
       isNull(o.archivedAt),
       eq(o.pipelineId, pipeline.id),
       inArray(o.entityId, entityIds),
       inArray(o.state, input.states),
       scopeFilter(ctx),
+      among,
     ),
   };
 }
 
+const pipelineMissing = (key: string) =>
+  new DomainError('not_found', `pipeline ${key} is not visible`, {
+    reason: 'lead_pipeline_missing',
+  });
+
+/** One card and its place in its stage; no card when the customer is hidden. */
+interface PlacedCard {
+  stageId: string;
+  place: RowPlace;
+  item: BoardLeadDto | undefined;
+}
+
+interface BoardPart {
+  pipelineId: string;
+  counts: ReadonlyMap<string, number>;
+  cards: readonly PlacedCard[];
+  /** The stages that hold more than the cards read. */
+  more: ReadonlySet<string>;
+  searchCapped: boolean;
+}
+
 /**
  * The leads board of one pipeline (docs/08-design-system.md §6): per stage, how many leads the caller can see
- * under the status filter, the newest `limit` of them (`BOARD_PAGE_SIZE` unless asked) with only
+ * under the filter, the newest `limit` of them (`BOARD_PAGE_SIZE` unless asked) with only
  * what a card shows, and for each stage with more, the cursor its "Load more" continues from
  * (`listBoardStageLeads`). The cards are found on `opportunities` alone and their customers,
  * sites and owners fetched after for that bounded set (AUDIT M31).
  */
-export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Promise<LeadBoardDto> {
+export async function listBoardLeads(
+  ctx: BoardContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<LeadBoardDto> {
   const input = parseQueryInput(ListBoardLeadsInput, rawInput, 'crm.lead.board');
-  const { pipelineId, entityIds, where } = await boardScope(ctx, input);
+  return boardOf(input, [await readBoard(ctx, input, now)]);
+}
+
+/**
+ * The board of a whole request (`/leads/board` under All companies): a team reader's is read
+ * company by company, so it shows exactly what the boards of their companies show
+ * (`readAcrossCompanies()`).
+ */
+export async function listBoardLeadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<LeadBoardDto> {
+  const input = parseQueryInput(ListBoardLeadsInput, rawInput, 'crm.lead.board');
+  return boardOf(
+    input,
+    await readAcrossCompanies(principal, ['crm.lead.read'], input.entityId, read, (ctx) =>
+      readBoard(ctx, input, now),
+    ),
+  );
+}
+
+/** The board made of one read, or of one read per company; a company without the pipeline has none. */
+function boardOf(
+  input: { pipelineKey: string; limit: number },
+  parts: readonly (BoardPart | undefined)[],
+): LeadBoardDto {
+  const found = parts.filter((part) => part !== undefined);
+  const [first] = found;
+  if (first === undefined) throw pipelineMissing(input.pipelineKey);
+  const order = boardOrder();
+  const counts = new Map<string, number>();
+  for (const [stageId, leads] of found.flatMap((part) => [...part.counts])) {
+    counts.set(stageId, (counts.get(stageId) ?? 0) + leads);
+  }
+  const more: BoardStageCursorDto[] = [];
+  const cards = [...new Set(found.flatMap((part) => part.cards.map((c) => c.stageId)))].flatMap(
+    (stageId) => {
+      const stage = mergeParts(
+        order,
+        found.map((part) => ({
+          rows: part.cards.filter((card) => card.stageId === stageId),
+          more: part.more.has(stageId),
+        })),
+        input.limit,
+      );
+      const cursor = nextCursor(order, stage.more, stage.rows.at(-1)?.place);
+      if (cursor !== null) more.push({ stageId, cursor });
+      return stage.rows;
+    },
+  );
+  return LeadBoardDto.parse({
+    pipelineId: first.pipelineId,
+    counts: [...counts].map(([stageId, count]) => ({ stageId, count })),
+    perStage: input.limit,
+    items: mergeParts(order, [{ rows: cards, more: false }], cards.length).rows.flatMap(
+      ({ item }) => (item === undefined ? [] : [item]),
+    ),
+    more,
+    searchCapped: found.some((part) => part.searchCapped),
+  });
+}
+
+/** One request context's board: the count of each stage and its first cards. */
+async function readBoard(
+  ctx: BoardContext,
+  input: BoardFilter & { limit: number },
+  now: Date,
+): Promise<BoardPart | undefined> {
+  const scope = await boardScope(ctx, input);
+  if (scope === undefined) return undefined;
+  const { pipelineId, entityIds, where, among, searchCapped } = scope;
   const o = schema.opportunities;
   const order = boardOrder();
 
@@ -124,6 +252,7 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
     pipelineIds: [pipelineId],
     entityIds,
     states: input.states,
+    among,
   })) {
     counts.set(stageId, (counts.get(stageId) ?? 0) + leads);
   }
@@ -131,16 +260,7 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
   // One row past the page in each stage says whether the stage has more.
   const ranked = ctx.tx
     .select({
-      id: o.id,
-      entityId: o.entityId,
-      stageId: o.stageId,
-      state: o.state,
-      accountId: o.accountId,
-      siteId: o.siteId,
-      ownerId: o.ownerId,
-      stateChangedAt: o.stateChangedAt,
-      createdAt: o.createdAt,
-      updatedAt: o.updatedAt,
+      ...cardColumns(order),
       sortValue: sortText(order).as('sort_value'),
       rank: sql<number>`row_number() over (partition by ${o.stageId} order by ${o.updatedAt} desc, ${o.id} desc)`.as(
         'rank',
@@ -155,26 +275,37 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
     .where(lte(ranked.rank, input.limit + 1))
     .orderBy(desc(ranked.updatedAt), desc(ranked.id));
 
-  const shown = rows.filter((r) => r.rank <= input.limit);
-  const more: BoardStageCursorDto[] = [];
-  for (const past of rows.filter((r) => r.rank > input.limit)) {
-    const last = shown.filter((r) => r.stageId === past.stageId).at(-1);
-    const cursor = nextCursor(
-      order,
-      true,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    );
-    if (cursor !== null) more.push({ stageId: past.stageId, cursor });
-  }
-
-  return LeadBoardDto.parse({
+  return {
     pipelineId,
-    counts: [...counts].map(([stageId, count]) => ({ stageId, count })),
-    perStage: input.limit,
-    items: await cardsOf(ctx, shown),
-    more,
-  });
+    counts,
+    cards: await placed(
+      ctx,
+      rows.filter((r) => r.rank <= input.limit),
+      now,
+    ),
+    more: new Set(rows.flatMap((r) => (r.rank > input.limit ? [r.stageId] : []))),
+    searchCapped,
+  };
 }
+
+/** What a card is read from (`CardRow`), of the leads found. */
+const cardColumns = (order: KeysetOrder) => {
+  const o = schema.opportunities;
+  return {
+    id: o.id,
+    entityId: o.entityId,
+    stageId: o.stageId,
+    state: o.state,
+    accountId: o.accountId,
+    siteId: o.siteId,
+    ownerId: o.ownerId,
+    teamId: o.teamId,
+    stateChangedAt: o.stateChangedAt,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+    sortValue: sortText(order),
+  };
+};
 
 /**
  * The next page of one stage (the column's "Load more"): the cards after the cursor the board or
@@ -184,47 +315,147 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
 export async function listBoardStageLeads(
   ctx: BoardContext,
   rawInput: unknown,
+  now: Date = new Date(),
 ): Promise<BoardStagePageDto> {
   const input = parseQueryInput(ListBoardStageLeadsInput, rawInput, 'crm.lead.board');
-  const { where } = await boardScope(ctx, input);
-  const o = schema.opportunities;
-  const order = boardOrder();
-  const rows = await ctx.tx
-    .select({
-      id: o.id,
-      entityId: o.entityId,
-      stageId: o.stageId,
-      state: o.state,
-      accountId: o.accountId,
-      siteId: o.siteId,
-      ownerId: o.ownerId,
-      stateChangedAt: o.stateChangedAt,
-      createdAt: o.createdAt,
-      updatedAt: o.updatedAt,
-      sortValue: sortText(order),
-    })
-    .from(o)
-    .where(and(where, eq(o.stageId, input.stageId), afterCursor(order, input.cursor)))
-    .orderBy(...orderTerms(order))
-    .limit(input.limit + 1);
+  return stagePage(input, [await readStage(ctx, input, now)]);
+}
 
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+/** One stage's next page for a whole request, as `listBoardLeadsAcross()` reads the board. */
+export async function listBoardStageLeadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<BoardStagePageDto> {
+  const input = parseQueryInput(ListBoardStageLeadsInput, rawInput, 'crm.lead.board');
+  return stagePage(
+    input,
+    await readAcrossCompanies(principal, ['crm.lead.read'], input.entityId, read, (ctx) =>
+      readStage(ctx, input, now),
+    ),
+  );
+}
+
+function stagePage(
+  input: { pipelineKey: string; stageId: string; limit: number },
+  parts: readonly ({ rows: PlacedCard[]; more: boolean } | undefined)[],
+): BoardStagePageDto {
+  const found = parts.filter((part) => part !== undefined);
+  if (found.length === 0) throw pipelineMissing(input.pipelineKey);
+  const order = boardOrder();
+  const { rows, more } = mergeParts(order, found, input.limit);
   return BoardStagePageDto.parse({
     stageId: input.stageId,
-    items: await cardsOf(ctx, page),
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    ),
+    items: rows.flatMap(({ item }) => (item === undefined ? [] : [item])),
+    nextCursor: nextCursor(order, more, rows.at(-1)?.place),
   });
 }
 
-/** The cards of a bounded set of leads, with their customers, villages and owners' names. */
-async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<BoardLeadDto[]> {
+async function readStage(
+  ctx: BoardContext,
+  input: BoardFilter & { stageId: string; cursor: string; limit: number },
+  now: Date,
+): Promise<{ rows: PlacedCard[]; more: boolean } | undefined> {
+  const scope = await boardScope(ctx, input);
+  if (scope === undefined) return undefined;
+  const o = schema.opportunities;
+  const order = boardOrder();
+  const rows = await ctx.tx
+    .select(cardColumns(order))
+    .from(o)
+    .where(and(scope.where, eq(o.stageId, input.stageId), afterCursor(order, input.cursor)))
+    .orderBy(...orderTerms(order))
+    .limit(input.limit + 1);
+  return {
+    rows: await placed(ctx, rows.slice(0, input.limit), now),
+    more: rows.length > input.limit,
+  };
+}
+
+/**
+ * The kinds of work a board can show, by name, with how many leads each holds under the filter:
+ * the board's views (vs-customers point 10). Each count is the sum of what the board of that kind
+ * counts in its stages. A team reader's companies are read one by one.
+ */
+export async function countBoardKindsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+): Promise<BoardKindsDto> {
+  const input = parseQueryInput(CountBoardKindsInput, rawInput, 'crm.lead.board_kinds');
+  const parts = await readAcrossCompanies(
+    principal,
+    ['crm.lead.read'],
+    input.entityId,
+    read,
+    async (ctx) => {
+      checkPermission(ctx.principal, 'crm.lead.read', 'own');
+      const p = schema.pipelines;
+      const pipelines = await ctx.tx
+        .select({ id: p.id, key: p.key, name: p.name, segment: p.segment, entityId: p.entityId })
+        .from(p)
+        .where(and(eq(p.isActive, true), isNull(p.archivedAt)));
+      const shown = pipelines.filter(
+        (pipeline) =>
+          pipeline.entityId === null ||
+          (input.entityId === undefined
+            ? ctx.entityIds.includes(pipeline.entityId)
+            : pipeline.entityId === input.entityId),
+      );
+      const { where: among } = await leadsAmong(ctx, input);
+      const leads = await openLeadsByStage(ctx, {
+        pipelineIds: shown.map((pipeline) => pipeline.id),
+        entityIds: input.entityId === undefined ? undefined : [input.entityId],
+        states: input.states,
+        among,
+      });
+      return shown.map(({ id, key, name, segment }) => ({
+        key,
+        name,
+        segment: SegmentSchema.parse(segment),
+        count: leads.reduce((sum, row) => sum + (row.pipelineId === id ? row.leads : 0), 0),
+      }));
+    },
+  );
+  const kinds = new Map<string, BoardKindsDto[number]>();
+  for (const kind of parts.flat()) {
+    const before = kinds.get(kind.key);
+    kinds.set(kind.key, { ...kind, count: kind.count + (before?.count ?? 0) });
+  }
+  return BoardKindsDto.parse(
+    [...kinds.values()].sort(
+      (a, b) => a.name.localeCompare(b.name, 'en') || (a.key < b.key ? -1 : 1),
+    ),
+  );
+}
+
+/** The cards of the rows found, each with its place in its stage. */
+async function placed(
+  ctx: BoardContext,
+  rows: readonly CardRow[],
+  now: Date,
+): Promise<PlacedCard[]> {
+  const cards = await cardsOf(ctx, rows, now);
+  return rows.map((r) => ({
+    stageId: r.stageId,
+    place: { value: r.sortValue, id: r.id },
+    item: cards.get(r.id),
+  }));
+}
+
+/**
+ * The cards of a bounded set of leads, with their customers, villages and owners' names. A card says
+ * whether the customer may be called, as the list does, and carries no phone number.
+ */
+async function cardsOf(
+  ctx: BoardContext,
+  rows: readonly CardRow[],
+  now: Date,
+): Promise<ReadonlyMap<string, BoardLeadDto>> {
+  if (rows.length === 0) return new Map();
   // One transaction answers one statement at a time, so these run in turn.
-  const customers = await namesOf(
+  const customers = await customersOf(
     ctx,
     rows.map((r) => r.accountId),
   );
@@ -240,32 +471,42 @@ async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<Boa
   const stageMoves = await stageMovesOf(ctx, leadIds);
   const sizes = await sizesOf(ctx, leadIds);
   const sold = await soldOf(ctx, leadIds);
+  const waits = await leadWaits(ctx, await waitingLeads(ctx, leadIds), now);
   // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is not
   // is left out rather than shown half-empty, as the leads list does.
-  return rows.flatMap((r) => {
-    const customerName = customers.get(r.accountId);
-    if (customerName === undefined) return [];
-    return [
-      BoardLeadDto.parse({
-        id: r.id,
-        entityId: r.entityId,
-        stageId: r.stageId,
-        state: OpportunityStateSchema.parse(r.state),
-        accountId: r.accountId,
-        customerName,
-        village: r.siteId === null ? null : (villages.get(r.siteId) ?? null),
-        ownerId: r.ownerId,
-        ownerName: r.ownerId === null ? null : (owners.get(r.ownerId) ?? null),
-        stateChangedAt: r.stateChangedAt.toISOString(),
-        // No SLA rules exist yet (they arrive with the tele-calling queues in Phase 1).
-        sla: null,
-        stageSince: (stageMoves.get(r.id) ?? r.createdAt).toISOString(),
-        size: sizes.get(r.id) ?? null,
-        sold: sold.has(r.id),
-        updatedAt: r.updatedAt.toISOString(),
-      }),
-    ];
-  });
+  return new Map(
+    rows.flatMap((r) => {
+      const customer = customers.get(r.accountId);
+      if (customer === undefined) return [];
+      const state = OpportunityStateSchema.parse(r.state);
+      return [
+        [
+          r.id,
+          BoardLeadDto.parse({
+            id: r.id,
+            entityId: r.entityId,
+            stageId: r.stageId,
+            state,
+            accountId: r.accountId,
+            customerName: customer.account.name,
+            village: r.siteId === null ? null : (villages.get(r.siteId) ?? null),
+            ownerId: r.ownerId,
+            ownerName: r.ownerId === null ? null : (owners.get(r.ownerId) ?? null),
+            stateChangedAt: r.stateChangedAt.toISOString(),
+            // No SLA rules exist yet (they arrive with the tele-calling queues in Phase 1).
+            sla: null,
+            stageSince: (stageMoves.get(r.id) ?? r.createdAt).toISOString(),
+            size: sizes.get(r.id) ?? null,
+            sold: sold.has(r.id),
+            waitsFor: waits.get(r.id) ?? null,
+            mayCall: (state === 'open' || state === 'nurture') && coversLead(ctx, 'calls.log', r),
+            callBlock: callBlockOf(customer),
+            updatedAt: r.updatedAt.toISOString(),
+          }),
+        ] as const,
+      ];
+    }),
+  );
 }
 
 /** The leads that can be marked as won, by the rule the win itself is held to (`leadSoldSql`). */
@@ -277,16 +518,6 @@ async function soldOf(ctx: BoardContext, ids: readonly string[]): Promise<Set<st
     .from(o)
     .where(and(inArray(o.id, [...ids]), leadSoldSql(o.id)));
   return new Set(rows.map((r) => r.id));
-}
-
-async function namesOf(ctx: BoardContext, ids: readonly string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const a = schema.accounts;
-  const rows = await ctx.tx
-    .select({ id: a.id, name: a.name })
-    .from(a)
-    .where(inArray(a.id, [...new Set(ids)]));
-  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 async function villagesOf(
@@ -311,61 +542,4 @@ async function ownersOf(ctx: BoardContext, ids: readonly string[]): Promise<Map<
     .from(pr)
     .where(inArray(pr.id, [...new Set(ids)]));
   return new Map(rows.map((r) => [r.id, r.name]));
-}
-
-/**
- * When each lead last moved stage (`stage_moved` on its timeline, read with the lead), for the
- * card's time in stage; a lead that never moved has none and counts from when it was made.
- */
-export async function stageMovesOf(
-  ctx: BoardContext,
-  ids: readonly string[],
-): Promise<Map<string, Date>> {
-  if (ids.length === 0) return new Map();
-  const a = schema.activities;
-  const rows = await ctx.tx
-    .select({ id: a.opportunityId, at: sql<Date>`max(${a.createdAt})`.mapWith(a.createdAt) })
-    .from(a)
-    .where(and(inArray(a.opportunityId, [...ids]), eq(a.type, 'stage_moved')))
-    .groupBy(a.opportunityId);
-  return new Map(rows.flatMap((r) => (r.id === null ? [] : [[r.id, r.at] as const])));
-}
-
-/**
- * The size of each lead's newest sizing, read with the lead (docs/03-roadmap-appendix/phase1.md §7.3, the
- * board's follow-up): a pump's standard HP or a rooftop system's recommended kWp, from today's
- * engine only (an older engine's result has another shape), recorded by a person (SECURITY §3.3).
- */
-export async function sizesOf(
-  ctx: BoardContext,
-  ids: readonly string[],
-): Promise<Map<string, NonNullable<BoardLeadDto['size']>>> {
-  if (ids.length === 0) return new Map();
-  const s = schema.sizings;
-  const p = schema.principals;
-  const rows = await ctx.tx
-    .selectDistinctOn([s.opportunityId], {
-      id: s.opportunityId,
-      kind: s.kind,
-      hp: sql<string | null>`${s.resultJson} -> 'power' ->> 'standardHp'`,
-      kwp: sql<string | null>`${s.resultJson} -> 'rooftop' ->> 'recommendedKwp'`,
-    })
-    .from(s)
-    .innerJoin(p, and(eq(p.id, s.createdBy), eq(p.kind, 'user')))
-    .where(and(inArray(s.opportunityId, [...ids]), eq(s.engineVersion, SIZING_ENGINE_VERSION)))
-    .orderBy(s.opportunityId, desc(s.createdAt), desc(s.id));
-  const number = (value: string | null) => {
-    const n = value === null ? Number.NaN : Number(value);
-    return Number.isFinite(n) ? n : null;
-  };
-  return new Map(
-    rows.map((r) => [
-      r.id,
-      {
-        kind: SizingKindSchema.parse(r.kind),
-        hp: r.kind === 'pump' ? number(r.hp) : null,
-        kwp: r.kind === 'rooftop' ? number(r.kwp) : null,
-      },
-    ]),
-  );
 }

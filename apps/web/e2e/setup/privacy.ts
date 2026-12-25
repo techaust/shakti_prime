@@ -8,9 +8,18 @@
 // and two notes nothing shows to be either's (fu-erase-own), with a file the tele-caller uploaded and
 // never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its
 // person's erasure waits for; a sixth had one, cancelled since, so its case can be finished.
-import { newId } from '@shakti/contracts';
+// The customer who is erased has a WhatsApp chat with messages both ways and a reply an assistant
+// drafted in it (fu-erase-assistants): the words go, and the chat then says so. One more person's
+// phone somebody on another customer has too, with a chat on it that is on neither: it is asked about.
+import { AGENT_PRINCIPAL_IDS, newId } from '@shakti/contracts';
 import { asMigrator, PIPELINE_SEED, stageId, tierId } from '@shakti/db/testing';
-import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf, privacySharedNotes } from '../support/users';
+import {
+  PRIVACY_JOURNEY,
+  PRIVACY_NUMBER_CHAT,
+  PROJECTS,
+  privacyJourneyOf,
+  privacySharedNotes,
+} from '../support/users';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
 
@@ -41,6 +50,79 @@ async function addSubsidyProject(m: Sql, account: string, by: string): Promise<v
               'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', ${by}, ${by})`;
     await tx`insert into subsidy_applications (id, entity_id, project_id, state, discom, created_by)
       values (${newId()}, ${ENTITY}, ${project}, 'survey', 'Journey electricity company', ${by})`;
+  });
+}
+
+/**
+ * A chat with the person, both ways, and a reply an assistant drafted in Shadow, long ago so that no
+ * figure of the assistants' record counts it. Written as it stands, past the guards of a new message.
+ */
+export async function addChat(
+  m: Sql,
+  who: { account: string; phone: string; person: string },
+  by: string,
+): Promise<void> {
+  const [thread, run] = [newId(), newId()];
+  const agent = AGENT_PRINCIPAL_IDS['agent:concierge'];
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, contact_phone_id,
+                                           last_inbound_at, created_by)
+      select ${thread}, ${ENTITY}, c.id, ${who.phone.slice(1)}, ${who.account}, p.id, now() - interval '3 days', ${by}
+        from entity_channels c, contact_phones p
+       where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and c.is_active and p.e164 = ${who.phone}`;
+    await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+                                            body_masked, created_at)
+      values (${newId()}, ${ENTITY}, ${thread}, 'inbound', 'text', ${`wamid.e2e.${newId()}`},
+              ${`This is ${who.person}. When will the pump come?`}, now() - interval '3 days')`;
+    await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status,
+                                            sent_by, created_at)
+      values (${newId()}, ${ENTITY}, ${thread}, 'outbound', 'text',
+              ${`Namaste ${who.person}, it comes on Friday.`}, 'read', ${by}, now() - interval '2 days')`;
+    await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome,
+                                     request_id, created_at)
+      values (${run}, ${ENTITY}, 'agent:concierge', ${agent}, 'whatsapp_reply', 'messaging.reply.send',
+              'shadowed', ${run}, '2001-01-01')`;
+    await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy,
+                                        state, created_by, created_at)
+      values (${newId()}, ${ENTITY}, ${run}, 'agent:concierge', 'messaging.reply.send',
+              ${tx.json({ entityId: ENTITY, threadId: thread, accountId: who.account, body: `Dear ${who.person}` })},
+              'shadow', 'shadowed', ${agent}, '2001-01-01')`;
+  });
+}
+
+/**
+ * A person of another customer with the same number, and a chat on it that is matched to neither
+ * customer. Old enough to stand below every chat a picture shows.
+ */
+export async function addNumberChat(
+  m: Sql,
+  phone: string,
+  other: string,
+  by: string,
+): Promise<void> {
+  const [account, contact, thread] = [newId(), newId(), newId()];
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into accounts (id, type, name, created_by) values (${account}, 'farm', ${`${other} farm`}, ${by})`;
+    await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+      values (${newId()}, ${account}, ${ENTITY}, ${by}, ${by})`;
+    await tx`insert into contacts (id, name, created_by) values (${contact}, ${other}, ${by})`;
+    await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+      values (${account}, ${contact}, 'owner', ${by})`;
+    await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+      values (${newId()}, ${contact}, ${phone}, true, ${by})`;
+    await tx`delete from whatsapp_messages x using whatsapp_threads t
+      where t.id = x.thread_id and t.wa_id = ${phone.slice(1)}`;
+    await tx`delete from whatsapp_threads where wa_id = ${phone.slice(1)}`;
+    await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, last_inbound_at, created_at, created_by)
+      select ${thread}, ${ENTITY}, c.id, ${phone.slice(1)}, now() - interval '200 days',
+             now() - interval '200 days', ${by}
+        from entity_channels c where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and c.is_active`;
+    await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+                                            body_masked, created_at)
+      values (${newId()}, ${ENTITY}, ${thread}, 'inbound', 'text', ${`wamid.e2e.${newId()}`},
+              ${PRIVACY_NUMBER_CHAT}, now() - interval '200 days')`;
   });
 }
 
@@ -116,6 +198,7 @@ async function ensurePerson(
     | 'subsidy'
     | 'merged'
     | 'order'
+    | { sameNumber: string }
     | { other: string; phone: string; notes: readonly string[]; uploader?: string },
 ): Promise<void> {
   const [found] = await m<{ account: string; projects: number }[]>`
@@ -140,10 +223,15 @@ async function ensurePerson(
   await m`delete from contact_phones where e164 = ${phone}`;
   await m`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
           values (${newId()}, ${contact}, ${phone}, true, ${by})`;
-  if (extra === 'subsidy') await addSubsidyProject(m, account, by);
+  if (extra === 'subsidy') {
+    await addSubsidyProject(m, account, by);
+    await addChat(m, { account, phone, person }, by);
+  }
   if (extra === 'merged') await addMergedCustomer(m, account, `${farm} before`, by);
   if (extra === 'order') await addOpenOrder(m, account, by);
-  if (typeof extra === 'object') {
+  if (typeof extra === 'object' && 'sameNumber' in extra) {
+    await addNumberChat(m, phone, extra.sameNumber, by);
+  } else if (typeof extra === 'object') {
     const { other, phone: theirs, notes, uploader } = extra;
     await addFamily(m, account, { name: other, phone: theirs }, notes, by, uploader);
   }
@@ -234,6 +322,9 @@ export async function ensurePrivacyJourneys(
         'order',
       );
       await ensureReadyCase(m, j.readyFarm, executiveId);
+      await ensurePerson(m, j.numberFarm, j.numberPerson, `+9198700001${String(i)}6`, executiveId, {
+        sameNumber: j.numberOther,
+      });
     }
     // RCREF's officer, always the same, and none for Shakti Motor Pumps.
     const { officer, contactCompany, noOfficerCompany } = PRIVACY_JOURNEY;

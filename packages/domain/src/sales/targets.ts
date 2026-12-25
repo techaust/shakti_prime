@@ -1,4 +1,5 @@
 import type { CalendarDate, TargetPeriod } from '@shakti/contracts';
+import { countLeaveDays, spanDays } from '../hr/leave-days';
 import { IST_OFFSET_MS } from '../numbering/financial-year';
 
 const DAY_MS = 86_400_000;
@@ -80,4 +81,58 @@ export function progressFraction(actual: number, target: number | null): number 
   if (target === null || !(target > 0)) return null;
   if (!Number.isFinite(actual) || actual < 0) return 0;
   return actual / target;
+}
+
+/** The ISO days of the week every one of the shifts has off; none for a company with no shift. */
+export function sharedDaysOff(shifts: readonly (readonly number[])[]): number[] {
+  const [first, ...others] = shifts;
+  return (first ?? []).filter((day) => others.every((off) => off.includes(day)));
+}
+
+export interface PeriodDays {
+  startsOn: CalendarDate;
+  endsOn: CalendarDate;
+  /** Today in India. */
+  today: CalendarDate;
+  /** The ISO days of the week nobody works, and the company's holidays. */
+  weeklyOffDays: readonly number[];
+  holidays: ReadonlySet<string>;
+}
+
+export interface PeriodGone {
+  rule: 'working_days' | 'calendar_days';
+  /** The share of the period gone, 0 to 1, today counted and today not. */
+  byToday: number;
+  byYesterday: number;
+}
+
+/**
+ * How much of a period is gone: the share of its working days, or of its calendar days for a
+ * company that has recorded neither a holiday nor a day off (or a period with no working day).
+ */
+export function periodGone(days: PeriodDays): PeriodGone {
+  const { startsOn, endsOn, today, weeklyOffDays, holidays } = days;
+  const working = (toDate: string) =>
+    countLeaveDays({ fromDate: startsOn, toDate, weeklyOffDays, holidays });
+  const calendar = (toDate: string) => spanDays(startsOn, toDate);
+  const recorded = weeklyOffDays.length > 0 || holidays.size > 0;
+  const rule = recorded && working(endsOn) > 0 ? 'working_days' : 'calendar_days';
+  const count = rule === 'working_days' ? working : calendar;
+  const whole = count(endsOn);
+  const yesterday = dateText(new Date(parseDate(today).getTime() - DAY_MS));
+  const share = (date: string) => count(date < endsOn ? date : endsOn) / whole;
+  return { rule, byToday: share(today), byYesterday: share(yesterday) };
+}
+
+/**
+ * Whether less was done than the share of the target due by yesterday's end, so nobody is behind
+ * by a day that is not over. Nobody is without a target.
+ */
+export function isBehind(
+  actual: number,
+  target: number | null,
+  gone: Pick<PeriodGone, 'byYesterday'> | null,
+): boolean {
+  const fraction = progressFraction(actual, target);
+  return gone !== null && fraction !== null && fraction < gone.byYesterday;
 }

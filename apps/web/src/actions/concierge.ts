@@ -9,6 +9,7 @@ import {
   ShadowSampleInput,
   type ConciergeDraftDto,
   type ConciergeReportDto,
+  type Principal,
   type ShadowSampleDto,
 } from '@shakti/contracts';
 import {
@@ -18,23 +19,31 @@ import {
   loadConciergeSample as loadConciergeSampleQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn } from './support';
+import { parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /** The assistant's undecided reply on one chat, in the viewer's own Agent Inbox, if any. */
 export async function loadConciergeDraft(
   rawInput: unknown,
 ): Promise<ActionResult<ConciergeDraftDto>> {
-  return toResult('loadConciergeDraft', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ConciergeDraftInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => loadConciergeDraftQuery(context, input),
-      { name: 'loadConciergeDraft' },
-    );
-  });
+  return toResult('loadConciergeDraft', async () => draftOf(await signedIn(), rawInput));
+}
+
+/** The same draft looked for again while the chat is in sight, which never extends the session (WEB-8). */
+export async function recheckConciergeDraft(
+  rawInput: unknown,
+): Promise<ActionResult<ConciergeDraftDto>> {
+  return toResult('recheckConciergeDraft', async () => draftOf(await signedInQuietly(), rawInput));
+}
+
+async function draftOf(principal: Principal, rawInput: unknown): Promise<ConciergeDraftDto> {
+  const input = parseInput(ConciergeDraftInput, rawInput);
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    { entityIds: [input.entityId], requestId },
+    (context) => loadConciergeDraftQuery(context, input),
+    { name: 'loadConciergeDraft' },
+  );
 }
 
 /** The Concierge's shadow report of one company and period, in a request for that company. */

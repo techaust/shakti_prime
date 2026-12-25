@@ -335,7 +335,7 @@ export const SYNC_RECORD_SCHEMAS = {
   surveys: SyncSurveyRecord,
   survey_photos: SyncSurveyPhotoRecord,
   material_issues: SyncMaterialIssueRecord,
-} as const satisfies Partial<Record<SyncCollection, z.ZodType>>;
+} as const satisfies Partial<Record<SyncCollection, z.core.$ZodType>>;
 export type BuiltSyncCollection = keyof typeof SYNC_RECORD_SCHEMAS;
 
 /**

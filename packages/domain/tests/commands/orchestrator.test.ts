@@ -756,9 +756,22 @@ describe('the Orchestrator’s runs', () => {
     });
   });
 
-  it('is demoted when the person told marks its alert Not needed', async () => {
+  it('is demoted when the person told says that the step was not late, never when they are on it (D1)', async () => {
     await clearSettings();
     await setAutonomy(SLA, 'automatic');
+    const right = await makeProject();
+    const first = await propose(SLA, right, { milestoneId: right.steps.survey });
+    expect(first.outcome).toBe('acted');
+    const [answered] = await alertsOf(right);
+    await run(manager, dismissLateStep, { entityId: E, alertId: answered?.id, reason: 'in_hand' });
+    expect(await autonomyOf(SLA)).toEqual({ autonomy: 'automatic', demotion_cause: null });
+    expect(
+      await asMigrator(
+        (m) => m<{ reversed: boolean }[]>`
+          select reversed_at is not null as reversed from agent_actions where id = ${first.actionId}`,
+      ),
+    ).toEqual([{ reversed: false }]);
+
     const project = await makeProject();
     const r = await propose(SLA, project, { milestoneId: project.steps.survey });
     expect(r.outcome).toBe('acted');
@@ -767,7 +780,7 @@ describe('the Orchestrator’s runs', () => {
       recipient_id: manager.id,
       created_by: AGENT_PRINCIPAL_IDS[ORCHESTRATOR],
     });
-    await run(manager, dismissLateStep, { entityId: E, alertId: alert?.id, reason: 'in_hand' });
+    await run(manager, dismissLateStep, { entityId: E, alertId: alert?.id, reason: 'not_late' });
     expect(await autonomyOf(SLA)).toEqual({
       autonomy: 'needs_approval',
       demotion_cause: 'reversed',

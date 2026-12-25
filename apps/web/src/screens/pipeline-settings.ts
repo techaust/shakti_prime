@@ -11,6 +11,7 @@ import type {
   Segment,
   SystemSizeUnit,
 } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 import {
   FIRST_CONTACT_SLA_MAX,
   LOCK_HOURS_MAX,
@@ -34,16 +35,16 @@ export function moveItem<T>(list: readonly T[], index: number, delta: -1 | 1): T
 
 /** A whole number typed in a box: the number, null when the box is empty, NaN when it is not one. */
 export function wholeOrEmpty(text: string): number | null {
-  const t = text.trim();
+  const t = withoutCommas(text);
   if (t === '') return null;
-  return /^-?\d+$/.test(t) ? Number(t) : Number.NaN;
+  return t !== undefined && /^-?\d+$/.test(t) ? Number(t) : Number.NaN;
 }
 
 /** A decimal typed in a box, as a number; undefined when empty. */
 function decimalOrUndefined(text: string): number | undefined {
-  const t = text.trim();
+  const t = withoutCommas(text);
   if (t === '') return undefined;
-  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+  return t !== undefined && /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
 }
 
 /** Districts typed one per line or separated by commas, each once, trimmed. */

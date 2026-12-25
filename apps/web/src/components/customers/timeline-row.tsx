@@ -35,30 +35,32 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
               ? t('timeline.callDetail', { outcome: item.payload.outcomeName })
               : null;
   return (
-    <li className="border-border flex min-w-0 flex-col gap-0.5 border-l-2 pl-3">
-      <span className="font-medium">{t(`timeline.type.${item.type}`)}</span>
-      {detail === null ? null : <span className="break-words whitespace-pre-line">{detail}</span>}
-      {item.type === 'call_logged' &&
-      typeof item.payload.providerCallId === 'string' &&
-      typeof item.payload.recordingCompany === 'number' ? (
-        <PlayRecording
-          entityId={item.payload.recordingCompany}
-          providerCallId={item.payload.providerCallId}
-        />
-      ) : null}
-      {transcript !== undefined && typeof item.payload.providerCallId === 'string' ? (
-        <CallTranscript
-          key={transcript.state}
-          providerCallId={item.payload.providerCallId}
-          transcript={transcript}
-        />
-      ) : null}
-      <span className="text-text-muted text-xs">
-        {t('timeline.by', {
-          name: item.actorName ?? t('timeline.someone'),
-          when: formatDateTime(item.createdAt),
-        })}
-      </span>
+    <li className="border-border grid grid-cols-1 gap-x-4 gap-y-0.5 border-b py-3 last:border-b-0 sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+      <time dateTime={item.createdAt} className="text-text-muted text-body-dense tabular-nums">
+        {formatDateTime(item.createdAt)}
+      </time>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium">{t(`timeline.type.${item.type}`)}</span>
+        {detail === null ? null : <span className="break-words whitespace-pre-line">{detail}</span>}
+        {item.type === 'call_logged' &&
+        typeof item.payload.providerCallId === 'string' &&
+        typeof item.payload.recordingCompany === 'number' ? (
+          <PlayRecording
+            entityId={item.payload.recordingCompany}
+            providerCallId={item.payload.providerCallId}
+          />
+        ) : null}
+        {transcript !== undefined && typeof item.payload.providerCallId === 'string' ? (
+          <CallTranscript
+            key={transcript.state}
+            providerCallId={item.payload.providerCallId}
+            transcript={transcript}
+          />
+        ) : null}
+        <span className="text-text-muted text-body-dense">
+          {item.actorName ?? t('timeline.someone')}
+        </span>
+      </div>
     </li>
   );
 }

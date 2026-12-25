@@ -246,7 +246,7 @@ export const SetPrivacyContactInput = z
     name: z.string().trim().min(2).max(120),
     email: EmailSchema,
     phone: PhoneInputSchema,
-    seen: PrivacyContactAsRead.strict().optional(),
+    seen: PrivacyContactAsRead.strict(),
   })
   .strict();
 export type SetPrivacyContactInput = z.input<typeof SetPrivacyContactInput>;
@@ -363,6 +363,8 @@ export const PRIVACY_ERASED_RECORDS = [
   'intakes',
   'visit_offers',
   'notices',
+  // fu-erase-assistants: what the assistants suggested about them, in words.
+  'assistant_drafts',
 ] as const;
 export const PrivacyErasedRecordSchema = z.enum(PRIVACY_ERASED_RECORDS);
 export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;

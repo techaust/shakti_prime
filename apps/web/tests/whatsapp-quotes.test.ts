@@ -9,6 +9,7 @@ import {
 } from '@shakti/contracts';
 import {
   asMigrator,
+  asPrincipal,
   asOutboxPublisher,
   closeDb,
   createTestPrincipal,
@@ -28,6 +29,7 @@ import {
   executeCommand,
   memoryFileStore,
   memoryKeyValue,
+  previewQuote,
   recordInboundWhatsApp,
   recordQuality,
   recordSizing,
@@ -231,7 +233,12 @@ async function customerOnWhatsApp(large = false): Promise<Customer> {
       site: { type: 'rooftop', village: 'S3 web test village' },
     },
   );
-  await run(exec, setAccountTier, { entityId: E, accountId: lead.account.id, tierId: ids.tier });
+  await run(exec, setAccountTier, {
+    entityId: E,
+    accountId: lead.account.id,
+    tierId: ids.tier,
+    seen: { tierId: null },
+  });
   await run(lc, recordSizing, {
     entityId: E,
     opportunityId: lead.id,
@@ -272,10 +279,15 @@ async function customerOnWhatsApp(large = false): Promise<Customer> {
 
 /** A quote of the customer, with its PDF, sent by WhatsApp. `modules` sets its size. */
 async function sentQuote(customer: Customer, modules = 5): Promise<QuoteDto> {
-  const quote = await run<QuoteDto>(lc, createQuote, {
+  const draft = {
     entityId: E,
     opportunityId: customer.leadId,
     lines: [{ itemId: ids.module, qty: String(modules) }],
+  };
+  const { totals } = await asPrincipal(lc, (context) => previewQuote(context, draft));
+  const quote = await run<QuoteDto>(lc, createQuote, {
+    ...draft,
+    seen: { grandTotal: totals.grandTotal },
   });
   const pdf = newId();
   await asMigrator(

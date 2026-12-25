@@ -95,11 +95,6 @@ export interface SettingsGroup {
 export const HOME: MenuEntry = { key: 'home', icon: HomeIcon, screens: ['home'] };
 export const REPORTS: MenuEntry = { key: 'reports', icon: ReportsIcon, screens: ['reports'] };
 
-/** Buying is the stores' work: a Field Engineer reads vendors, but only from search. */
-const READS_COMPANY_STOCK: readonly PermissionGrant[] = [
-  { key: 'inventory.stock.read', scope: 'entity' },
-];
-
 export const MENU_AREAS: readonly MenuArea[] = [
   {
     key: 'sales',
@@ -143,7 +138,6 @@ export const MENU_AREAS: readonly MenuArea[] = [
         key: 'purchaseOrders',
         icon: PurchasingIcon,
         screens: ['procurement'],
-        also: READS_COMPANY_STOCK,
         href: '/procurement/orders',
         under: ['/procurement', '/procurement/receipts'],
       },
@@ -151,7 +145,6 @@ export const MENU_AREAS: readonly MenuArea[] = [
         key: 'vendors',
         icon: VendorsIcon,
         screens: ['procurement'],
-        also: READS_COMPANY_STOCK,
         href: '/procurement/vendors',
         under: ['/procurement/compare'],
       },

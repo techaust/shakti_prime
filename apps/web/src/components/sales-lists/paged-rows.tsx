@@ -2,15 +2,10 @@
 
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
-
-interface ListPage<T> {
-  items: T[];
-  nextCursor: string | null;
-}
+import { usePagedRows, type ListPage } from './use-paged-rows';
 
 /**
  * The rows of a list, the first page from the server and each next one on Load more, with the
@@ -29,9 +24,7 @@ export function PagedRows<T>({
 }) {
   const t = useTranslations('salesLists');
   const common = useTranslations('common');
-  const [rows, setRows] = useState<readonly T[]>(first.items);
-  const [cursor, setCursor] = useState(first.nextCursor);
-  const { load, pending, failure } = useQuery<ListPage<T>>();
+  const { rows, pending, failure, loadMore } = usePagedRows(first, more);
   const table = useRef<HTMLDivElement>(null);
   const shown = rows.length;
   const before = useRef(shown);
@@ -46,21 +39,9 @@ export function PagedRows<T>({
     <div className="flex min-w-0 flex-col gap-3">
       <div ref={table}>{children(rows)}</div>
       <FailureMessage failure={failure} />
-      {cursor === null ? null : (
+      {loadMore === undefined ? null : (
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="secondary"
-            pending={pending}
-            onClick={() => {
-              load(
-                () => more(cursor),
-                (page) => {
-                  setRows((all) => [...all, ...page.items]);
-                  setCursor(page.nextCursor);
-                },
-              );
-            }}
-          >
+          <Button variant="secondary" pending={pending} onClick={loadMore}>
             {common('loadMore')}
           </Button>
         </div>

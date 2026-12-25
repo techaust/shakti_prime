@@ -144,6 +144,29 @@ describe('the privacy export', () => {
     expect(files.get('phones.csv')).toContain(',Yes,No,');
   });
 
+  it('names the template of a message we sent and what was filled in, with numbers hidden', () => {
+    const sent = buildPrivacyExport(
+      {
+        messages: [
+          {
+            direction: 'outbound',
+            kind: 'template',
+            text: null,
+            template: 'Visit booked',
+            templateValues: 'Meena, 12-11-2026, 98123 45678',
+            at: '2026-11-10T05:00:00Z',
+          },
+        ],
+      },
+      COPY,
+    );
+    const row = (unzip(sent.bytes).get('messages.csv') ?? '').split('\r\n')[1];
+    expect(row).toContain('Outbound,Template,,Visit booked,');
+    expect(row).toContain('Meena, 12-11-2026, ');
+    expect(row).toContain('5678');
+    expect(row?.replaceAll(/\D/g, '')).not.toContain('9812345678');
+  });
+
   it('lists columns for every part', () => {
     for (const section of PRIVACY_EXPORT_SECTIONS) {
       expect(PRIVACY_EXPORT_COLUMNS[section].length).toBeGreaterThan(0);

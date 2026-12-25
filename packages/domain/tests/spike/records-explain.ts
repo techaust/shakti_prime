@@ -3,7 +3,8 @@
 // Fills the local database with 70,000 made-up customers over the four companies, held by ten
 // callers each (one in fifty a dealer with no lead, one in twenty dealing with two companies),
 // some 64,000 leads of them, 35,000 orders with a project each, 60,000 dispatches with a delivery
-// challan, 60,000 purchase orders and 2,000 vendors, written as the table owner; prints
+// challan, 60,000 purchase orders, 2,000 vendors and 400 of the staff, one phone in twenty beginning
+// with the same five digits, written as the table owner; prints
 // `EXPLAIN (ANALYZE, BUFFERS)` of each new kind's query and of the whole statement, under the
 // policies; then times the whole search (`searchRecords` through `executeQuery`) for each caller,
 // and the reads of the box as it is (`searchLeads` and the searches beside it). Removes what it
@@ -28,6 +29,7 @@ import type { Logger } from '../../src/ports/logger';
 import { searchPeople } from '../../src/queries/admin/search-people';
 import { customerSearchQuery } from '../../src/queries/crm/search-customers';
 import { searchLeads } from '../../src/queries/crm/search-leads';
+import { staffSearchQuery } from '../../src/queries/hr/search-staff';
 import { dispatchSearchQuery } from '../../src/queries/inventory/search-dispatches';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
 import {
@@ -86,7 +88,9 @@ async function seed(
                (array['Kher','Bal','Soti','Mand','Rupal','Tikh','Vera','Gond','Pith','Lun'])[1 + (g * 7) % 10]
                  || (array['ovan','vanti','kul','ravi','ko','alam','jun','wara','sar','pura'])[1 + (g / 10 * 3) % 10]
                  || (array['',' Kalan',' Khurd',' Bujurg',' Tanda'])[1 + (g / 100) % 5] as village,
-               '+917' || lpad((100000000 + (g::bigint * 7919) % 900000000)::text, 9, '0') as phone
+               case when g % 20 = 0 then '+9198765' || lpad((g / 20)::text, 5, '0')
+                    else '+917' || lpad((100000000 + (g::bigint * 7919) % 900000000)::text, 9, '0')
+               end as phone
           from generate_series(1, ${CUSTOMERS}::int) g`;
       await tx`
         insert into accounts (id, type, name, created_by, updated_at)
@@ -158,6 +162,10 @@ async function seed(
     }),
   );
   await asMigrator(async (m) => {
+    await m`insert into employees (id, entity_id, name, office, joined_on, created_by)
+      select app.uuid_v7(), 1 + g % 4, 'Ravok Tordan ' || g, 'Plan office', '2026-04-01', ${maker}
+        from generate_series(1, 400) g`;
+    await m`analyze employees`;
     await m`analyze accounts, contacts, account_contacts, contact_phones, customer_sites,
                     account_entities, opportunities, sales_orders, projects, dispatches,
                     delivery_challans, vendors, purchase_orders`;
@@ -169,6 +177,7 @@ async function remove(maker: string): Promise<void> {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       for (const table of [
+        'employees',
         'delivery_challans',
         'dispatches',
         'projects',
@@ -297,13 +306,22 @@ async function main(): Promise<void> {
       ['Executive', executive],
       ['Tele-caller', caller],
     ] as const) {
-      for (const q of ['Kevok Kantarvi', 'Kantarvi', 'Gondovan', '7919', 'Kvok Kantrvi', 'Ra']) {
+      for (const q of [
+        'Kevok Kantarvi',
+        'Kantarvi',
+        'Gondovan',
+        '7919',
+        '98765',
+        '098765 001',
+        'Kvok Kantrvi',
+        'Ra',
+      ]) {
         await explain(`customers, ${label}, "${q}"`, who, (ctx) =>
           customerSearchQuery(ctx, one(q)),
         );
       }
     }
-    for (const q of ['PRJ/2098-99/000100', 'Kevok Kantarvi', 'Kantarvi']) {
+    for (const q of ['PRJ/2098-99/000100', 'RSX PRJ 2098-99 0001', 'Kevok Kantarvi', 'Kantarvi']) {
       await explain(`projects, Executive, "${q}"`, executive, (ctx) =>
         projectSearchQuery(ctx, one(q)),
       );
@@ -321,6 +339,9 @@ async function main(): Promise<void> {
         purchaseOrderSearchQuery(ctx, one(q)),
       );
     }
+    await explain('staff, Executive, "Ravok Tordn"', executive, (ctx) =>
+      staffSearchQuery(ctx, one('Ravok Tordn')),
+    );
     await explain('vendors, Executive, "Ravok Pumps"', executive, (ctx) =>
       vendorSearchQuery(ctx, one('Ravok Pumps')),
     );
@@ -339,6 +360,9 @@ async function main(): Promise<void> {
       await time(`${label}, before`, who, texts, searchBefore);
       await time(`${label}, now`, who, texts, (ctx, q) => searchRecords(ctx, one(q)));
       await time(`${label}, now, "Ra"`, who, ['Ra'], (ctx, q) => searchRecords(ctx, one(q)));
+      await time(`${label}, now, first digits`, who, ['98765', '71000'], (ctx, q) =>
+        searchRecords(ctx, one(q)),
+      );
       await time(`${label}, now, a number`, who, ['2098-99/000100', '5000100'], (ctx, q) =>
         searchRecords(ctx, one(q)),
       );

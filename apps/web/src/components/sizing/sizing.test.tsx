@@ -107,6 +107,23 @@ describe('SizingResult', () => {
     expect(html).not.toContain('head_above_curve');
   });
 
+  it('says beside a size with no pump chosen that a quote needs one, and what to do', () => {
+    const { result, inBounds, reasons } = sizePump(PUMP_INPUTS, null);
+    const none = SizingDto.parse({
+      ...LEAD,
+      kind: 'pump',
+      itemId: null,
+      inputs: PUMP_INPUTS,
+      result,
+      inBounds,
+      reasons,
+    });
+    expect(render(<SizingResult sizing={none} />)).toContain(en.sizing.result.needsPump);
+    expect(render(<SizingResult sizing={pumpSizing()} />)).not.toContain(
+      en.sizing.result.needsPump,
+    );
+  });
+
   it('says when nobody is there to review a result outside its limits, and only then', () => {
     const outside = pumpSizing({ ...PUMP_INPUTS, staticLevelM: 60 });
     const sentences = en.sizing.result.nobodyToReview;

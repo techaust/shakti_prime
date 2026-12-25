@@ -5,10 +5,20 @@ import en from '../../../messages/en.json';
 import { VoiceSpendSection } from './voice-spend-section';
 
 vi.mock('../../actions/voice', () => ({ setVoiceStop: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const copy = en.agents.voice;
 
-function render(props: { stopped: boolean; atGroup: boolean; canStop: boolean }): string {
+function render({
+  stopped,
+  canChooseAll = false,
+  ...props
+}: {
+  stopped: boolean;
+  atGroup: boolean;
+  canStop: boolean;
+  canChooseAll?: boolean;
+}): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
       <VoiceSpendSection
@@ -17,11 +27,10 @@ function render(props: { stopped: boolean; atGroup: boolean; canStop: boolean })
           monthToDate: '1480.00',
           talksToday: 1,
           talksMonthToDate: 37,
-          stopped: props.stopped,
+          stopped,
         }}
-        atGroup={props.atGroup}
-        canStop={props.canStop}
-        onChanged={vi.fn()}
+        {...props}
+        canChooseAll={canChooseAll}
       />
     </NextIntlClientProvider>,
   );
@@ -42,7 +51,12 @@ describe('Talk to Shakti on Admin › Agents', () => {
   });
 
   it('gives no switch for one company, nor to anyone else, and says so', () => {
-    const oneCompany = render({ stopped: false, atGroup: false, canStop: true });
+    const oneCompany = render({
+      stopped: false,
+      atGroup: false,
+      canStop: true,
+      canChooseAll: true,
+    });
     expect(oneCompany).toContain(copy.chooseAll);
     // One company's spend leaves out talks across several, and says so.
     expect(oneCompany).toContain(copy.acrossCompanies);

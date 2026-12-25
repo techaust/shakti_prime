@@ -7,6 +7,8 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
+import { leadHeading, searchFor } from './support/lead-work';
+import { historyOf } from './support/customers';
 
 // A call whose recording has no transcript (docs/runs/phase7/fu-voice-fallbacks.md, point 4): the
 // customer's page says why on the call, and the person who reads the call asks for it again. The
@@ -19,18 +21,11 @@ test.describe('a failed call transcript, as the Lead Converter', () => {
 
   test('says why on the call, and Try again asks for it again', async ({ page }) => {
     await page.goto('/calling');
-    const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
     const name = TRANSCRIPT_LEADS[projectName()];
-    await search.fill(name);
-    await search.press('Enter');
-    await page
-      .getByRole('list', { name: 'Leads found' })
-      .getByRole('button', { name: new RegExp(name) })
-      .click();
-    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
-    const customer = page.getByRole('link', { name: 'Open customer' });
-    await expect(customer).toBeVisible();
-    await page.goto((await customer.getAttribute('href')) ?? '/customers');
+    await (await searchFor(page, name)).click();
+    await expect(leadHeading(page, name)).toBeVisible();
+    const customer = page.getByRole('link', { name: 'Everything so far' });
+    await page.goto(historyOf(await customer.getAttribute('href')));
 
     const failed = page.getByText('No transcript yet: the speech service did not answer.');
     await expect(failed).toBeVisible();

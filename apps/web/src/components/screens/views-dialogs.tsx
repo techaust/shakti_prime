@@ -29,6 +29,7 @@ export function ViewsDialogs({
   current,
   store,
   returnFocusTo,
+  keeps = 'columns',
   onStored,
   onDeleted,
   onClose,
@@ -40,6 +41,8 @@ export function ViewsDialogs({
   current: SavedViewSettings;
   store: ViewStore;
   returnFocusTo: ComponentProps<typeof DialogContent>['returnFocusTo'];
+  /** What a view of this list keeps, for the sentences that say so. */
+  keeps?: 'columns' | 'filters';
   onStored: (view: SavedViewDto) => void;
   onDeleted: (view: SavedViewDto) => void;
   onClose: () => void;
@@ -59,6 +62,7 @@ export function ViewsDialogs({
             store={store}
             screen={screen}
             view={open === 'rename' ? active : undefined}
+            keeps={keeps}
             settings={open === 'rename' && active !== undefined ? active.settings : current}
             onCancel={onClose}
             onDone={(view) => {
@@ -74,7 +78,7 @@ export function ViewsDialogs({
         ) : active === undefined ? null : open === 'update' ? (
           <ConfirmForm
             title={t('updateDialogTitle', { name: active.name })}
-            intro={t('updateDialogIntro')}
+            intro={t(keeps === 'filters' ? 'updateDialogIntroFilters' : 'updateDialogIntro')}
             submit={t('updateViewSubmit')}
             action={store.save}
             input={{ id: active.id, screen, name: active.name, settings: current }}
@@ -114,6 +118,7 @@ function NameForm({
   screen,
   view,
   settings,
+  keeps,
   onDone,
   onCancel,
 }: {
@@ -121,6 +126,7 @@ function NameForm({
   screen: SavedViewScreen;
   view: SavedViewDto | undefined;
   settings: SavedViewSettings;
+  keeps: 'columns' | 'filters';
   onDone: (view: SavedViewDto) => void;
   onCancel: () => void;
 }) {
@@ -145,7 +151,9 @@ function NameForm({
         <DialogTitle>
           {view === undefined ? t('saveDialogTitle') : t('renameDialogTitle', { name: view.name })}
         </DialogTitle>
-        <DialogDescription>{t('saveDialogIntro')}</DialogDescription>
+        <DialogDescription>
+          {t(keeps === 'filters' ? 'saveDialogIntroFilters' : 'saveDialogIntro')}
+        </DialogDescription>
       </DialogHeader>
       <Field
         id="saved-view-name"

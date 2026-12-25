@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listCallerProfiles } from '../../../actions/handover';
+import { listLeadPeople } from '../../../actions/leads-page';
 import { ConvertersScreen } from '../../../components/converters/converters-screen';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
@@ -36,13 +37,20 @@ export default async function ConvertersPage({
   if (entityId === undefined) notFound();
   const t = await getTranslations('converters');
   const names = companyNames(access);
-  const people = await listCallerProfiles({ entityId });
+  const [people, counted] = await Promise.all([
+    listCallerProfiles({ entityId }),
+    listLeadPeople({ entityId }),
+  ]);
+  const held = counted.ok
+    ? Object.fromEntries(counted.data.map((person) => [person.id, person.openLeads]))
+    : {};
   return (
     <Page title={t('title')} description={t('intro')}>
       {people.ok ? (
         <ConvertersScreen
           key={entityId}
           initial={people.data}
+          held={held}
           entityId={entityId}
           inTeam={can('crm.lead.assign', 'entity') || isInTeam(principal, [entityId])}
           companies={Object.fromEntries(

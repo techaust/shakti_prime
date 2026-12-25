@@ -119,7 +119,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'messages',
     icon: MessagesIcon,
     // The WhatsApp chats waiting for a reply that the caller may answer (messaging.send, design
-    // phase2 §6.1); listWaitingThreads keeps to the chats the caller's scope covers.
+    // phase2 §6.1); listChats keeps to the chats the caller's scope covers.
     requires: [{ key: 'messaging.send', scope: 'own' }],
   },
   {
@@ -272,9 +272,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // The top bar's company switcher already ships this icon, so the menu adds none to the shell
     // every page loads (js-budget, review H1).
     icon: PurchasingIcon,
-    // Vendors are read with inventory.stock.read or procurement.po.write; every holder of the
-    // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
-    requires: [{ key: 'inventory.stock.read', scope: 'own' }],
+    // Purchase orders are read with the company's inventory.stock.read or procurement.po.write;
+    // every holder of the second holds the first. An engineer, who reads the stock of their own
+    // jobs, opens a vendor from the search and no purchase order (`VENDORS_REQUIRE`). Rates need
+    // procurement.rate.read, which the comparison asks for.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // H4: Inventory › Inventory overview, first of the Inventory entries; the stock reports open
   // from it (docs/03-roadmap-appendix/phase3.md §8.2).
@@ -305,7 +307,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/returns',
     label: 'inventoryReturns',
     icon: ReturnsIcon,
-    // listReturns reads a company's returns with inventory.stock.read for the company.
+    // listReturnWork reads the companies' returns with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   {
@@ -313,7 +315,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/surplus',
     label: 'inventorySurplus',
     icon: ReturnsIcon,
-    // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
+    // listLeftovers reads the companies' leftover stock with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
@@ -421,7 +423,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/reports',
     label: 'reports',
     icon: ReportsIcon,
-    requires: [{ key: 'reports.read', scope: 'team' }],
+    // The stock reports are here too, and a reader of the company's stock needs no other grant.
+    requires: [],
+    anyOf: [
+      { key: 'reports.read', scope: 'team' },
+      { key: 'inventory.stock.read', scope: 'entity' },
+    ],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
   // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
@@ -444,8 +451,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/warranty',
     label: 'inventoryWarranty',
     icon: WarrantyIcon,
-    // listWarrantyClaims reads a company's claims with inventory.stock.read for the company (or
-    // inventory.warranty.write, which every holder of the first that raises claims also holds).
+    // listClaimWork reads the companies' warranty claims with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.
@@ -793,3 +799,8 @@ export function navAnyOf(id: string): readonly PermissionGrant[] {
   if (item === undefined) throw new Error(`no menu item ${id}`);
   return item.anyOf ?? [];
 }
+
+/** What a vendor's page asks for: the stock of one's own jobs is enough, as for the search's find. */
+export const VENDORS_REQUIRE: readonly PermissionGrant[] = [
+  { key: 'inventory.stock.read', scope: 'own' },
+];

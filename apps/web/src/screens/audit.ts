@@ -1,7 +1,7 @@
 // The Activity log's date window and its reading of a change (docs/03-roadmap-appendix/backend-weeks-3-5.md
 // §3.4). Pure functions, so the screen and its tests share them.
 
-import type { EventType } from '@shakti/contracts';
+import type { AuditOutcome, EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istToday } from './ist';
 import { wordsOf } from './words';
@@ -45,6 +45,43 @@ export function auditWindow(
   return { ok: true, from: `${from}T00:00:00+05:30`, to: `${addDays(to, 1)}T00:00:00+05:30` };
 }
 
+/** The names of the Activity log's filters in its address, beside `from` and `to`. */
+export const ACTIVITY_PARAMS = { outcome: 'result', action: 'action', person: 'person' } as const;
+
+/** What the Activity log's address asks for, each part only when it can be asked. */
+export function activityAsked(
+  query: Readonly<Record<string, string | string[] | undefined>>,
+  now: Date,
+): {
+  dates: { from: string; to: string };
+  asked: { from: string; to: string; outcome?: AuditOutcome; command?: string };
+  person: string | undefined;
+} {
+  const one = (name: string) => {
+    const value = query[name];
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  };
+  const fallback = defaultWindow(now);
+  const typed = { from: one('from'), to: one('to') };
+  let window = auditWindow(typed.from, typed.to);
+  const ownDates = window.ok;
+  if (!window.ok) window = auditWindow(fallback.from, fallback.to);
+  // The last seven days are always a window; the check keeps the types honest.
+  if (!window.ok) throw new Error('the default window is not valid');
+  const outcome = one(ACTIVITY_PARAMS.outcome);
+  const command = one(ACTIVITY_PARAMS.action);
+  return {
+    dates: ownDates ? { from: typed.from ?? '', to: typed.to ?? '' } : fallback,
+    asked: {
+      from: window.from,
+      to: window.to,
+      ...(outcome === 'ok' || outcome === 'denied' || outcome === 'failed' ? { outcome } : {}),
+      ...(command !== undefined && Object.hasOwn(ACTIONS, command) ? { command } : {}),
+    },
+    person: one(ACTIVITY_PARAMS.person),
+  };
+}
+
 /**
  * Commands and sign-in events with a name on screen, by the key of that name in the catalogue:
  * every command in the domain registry and every auth event (a test derives both lists).
@@ -83,6 +120,7 @@ const ACTIONS = {
   'crm.lead.tag': 'leadTag',
   'crm.lead.untag': 'leadUntag',
   'crm.account.update': 'accountUpdate',
+  'crm.contact.add': 'contactAdd',
   'crm.contact.update': 'contactUpdate',
   'crm.site.upsert': 'siteUpsert',
   'crm.note.add': 'noteAdd',
@@ -253,6 +291,7 @@ const ACTIONS = {
   'agents.inbox.reject': 'inboxReject',
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
+  'agents.settings.save': 'agentSettingsSave',
   'agents.killswitch.set': 'agentKillSwitchSet',
   // AU1 promotion, Automatic and demotion.
   'agents.promotion.signoff': 'promotionSignoff',
@@ -539,6 +578,7 @@ const ACTIONS = {
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
   'privacy.request.item.choose': 'privacyItemChoose',
+  'privacy.request.copy_chat.choose': 'privacyCopyChatChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',
@@ -734,6 +774,7 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  'projects.project.site_missing': 'projectSiteMissing',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.opened': 'subsidyOpened',
   'projects.subsidy.stage_moved': 'subsidyStageMoved',
@@ -868,6 +909,7 @@ const CODE_GROUPS = [
   'sizingReason',
   'taskKind',
   'accountType',
+  'contactRole',
   'language',
   'siteType',
   'consentChannel',
@@ -1074,6 +1116,9 @@ const FIELD_KINDS = [
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
+  // An office computer that reads Tally: which one, and when it was stopped.
+  ['computer', 'text'],
+  ['stoppedAt', 'time'],
   ['revokedReason', 'endReason'],
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
@@ -1108,6 +1153,7 @@ const FIELD_KINDS = [
   // Customers
   ['accountType', 'accountType'],
   ['billingStateCode', 'text'],
+  ['contactRole', 'contactRole'],
   ['preferredLanguage', 'language'],
   ['phones', 'text'],
   ['primaryPhone', 'text'],
@@ -1466,6 +1512,7 @@ const FIELD_KINDS = [
   ['externalId', 'text'],
   ['fieldMap', 'recorded'],
   ['pageTokenSet', 'yesNo'],
+  ['messagesReadAgain', 'number'],
   ['keyHint', 'text'],
   ['pumpDepthFt', 'number'],
   ['requiredHp', 'number'],

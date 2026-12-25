@@ -1,5 +1,5 @@
 {
-  "id": "60257ba9-0be7-4fdc-9534-9f3b77ead83f",
+  "id": "295e84c8-820c-467a-9385-f7b8e9ce3e61",
   "prevId": "aa0a0d25-552a-4c38-8003-9f5a85da7c5a",
   "version": "7",
   "dialect": "postgresql",
@@ -2913,7 +2913,7 @@
         },
         "attendance_events_place_check": {
           "name": "attendance_events_place_check",
-          "value": "case when \"attendance_events\".\"type\" in ('site_in', 'site_out')\n               then \"attendance_events\".\"project_id\" is not null and \"attendance_events\".\"customer_site_id\" is not null\n                    and \"attendance_events\".\"attendance_site_id\" is null\n               else \"attendance_events\".\"project_id\" is null and \"attendance_events\".\"customer_site_id\" is null end"
+          "value": "case when \"attendance_events\".\"type\" in ('site_in', 'site_out')\n               then \"attendance_events\".\"project_id\" is not null and \"attendance_events\".\"attendance_site_id\" is null\n                    and (\"attendance_events\".\"customer_site_id\" is not null or \"attendance_events\".\"distance_m\" is null)\n               else \"attendance_events\".\"project_id\" is null and \"attendance_events\".\"customer_site_id\" is null end"
         },
         "attendance_events_review_check": {
           "name": "attendance_events_review_check",
@@ -21243,7 +21243,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'warranty_claim_raised')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'project_site_missing')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -21442,11 +21442,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'warranty_claim_raised')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready', 'left_can_sign_in', 'visit_time_not_told', 'visit_person_away', 'project_site_missing')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request', 'user', 'warranty_claim')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request', 'user')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -46544,12 +46544,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "item_id": {
           "name": "item_id",
           "type": "uuid",
@@ -46657,44 +46651,6 @@
           ],
           "isUnique": true,
           "where": "\"warranty_claims\".\"serial_id\" is not null and \"warranty_claims\".\"state\" not in ('closed', 'rejected')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "warranty_claims_waiting_goods_unique": {
-          "name": "warranty_claims_waiting_goods_unique",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"warranty_claims\".\"sales_order_id\" is not null and \"warranty_claims\".\"state\" = 'raised'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "warranty_claims_sales_order_idx": {
-          "name": "warranty_claims_sales_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"warranty_claims\".\"sales_order_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -46947,21 +46903,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "warranty_claims_sales_order_fk": {
-          "name": "warranty_claims_sales_order_fk",
-          "tableFrom": "warranty_claims",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "warranty_claims_serial_fk": {
           "name": "warranty_claims_serial_fk",
           "tableFrom": "warranty_claims",
@@ -47058,10 +46999,6 @@
         "warranty_claims_item_check": {
           "name": "warranty_claims_item_check",
           "value": "(\"warranty_claims\".\"serial_id\" is null and \"warranty_claims\".\"replacement_serial_id\" is null and \"warranty_claims\".\"supplier_serial_id\" is null)\n          or \"warranty_claims\".\"item_id\" is not null"
-        },
-        "warranty_claims_sold_goods_check": {
-          "name": "warranty_claims_sold_goods_check",
-          "value": "\"warranty_claims\".\"sales_order_id\" is null or \"warranty_claims\".\"item_id\" is not null"
         },
         "warranty_claims_steps_check": {
           "name": "warranty_claims_steps_check",

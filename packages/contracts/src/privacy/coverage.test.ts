@@ -129,6 +129,18 @@ describe('PRIVACY_FILE_COVERAGE', () => {
   });
 });
 
+describe('why the copy leaves something out', () => {
+  it('never says of a person’s words, spoken or answered again, that they hold nothing personal', () => {
+    const why = (name: string) =>
+      sides()
+        .filter((s) => s.name === name)
+        .map(({ side }) => ('leftOut' in side.copy ? side.copy.leftOut : undefined));
+    expect(why('file purpose call_recording')).toEqual(['own_words_undecided']);
+    expect(why('file purpose call_transcript')).toEqual(['own_words_undecided']);
+    expect(why('idempotency_keys')).toEqual(['short_lived_repeat']);
+  });
+});
+
 describe('unaccountedPersonColumns', () => {
   it('names a reference to an undeclared side, and a person’s data in a table with no side', () => {
     expect(

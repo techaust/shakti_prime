@@ -64,10 +64,7 @@ export function ApproveList({
   const failure = failureSince(last, before);
   // More prices than the question can show are only named: they are read on the page, and until
   // then no press agrees to them.
-  const [tooMany, setTooMany] = useState(false);
-  const more =
-    failure?.asRead === undefined ? tooMany : !showsEach(setByOthersIn(failure.asRead), asked);
-  if (more !== tooMany) setTooMany(more);
+  const more = failure?.asRead !== undefined && !showsEach(setByOthersIn(failure.asRead), asked);
   const prices = (all: SetByOthers) =>
     all.length === 0 ? (
       t('approveQuestion.noneByOthers')

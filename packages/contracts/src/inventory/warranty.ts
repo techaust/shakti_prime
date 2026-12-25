@@ -37,9 +37,10 @@ const ReportedFault = z.string().trim().min(3).max(1000);
 const Reason = z.string().trim().min(3).max(300);
 
 /**
- * `inventory.warranty.raise`: a claim on a customer (from Account 360), or on a serial found by
- * scan or search (from the serial's page), whose customer the claim takes; or, from whoever sold
- * them, on goods delivered on an order: the order and the product, which name the customer.
+ * `inventory.warranty.raise`: a claim on a customer whose product is not known yet, or on a serial
+ * delivered to one, whose customer the claim takes and whose warranty is judged in the same step;
+ * or, from whoever sold them, on goods delivered on an order: the order and the product, which
+ * name the customer.
  */
 export const RaiseWarrantyClaimInput = z.union([
   z
@@ -120,17 +121,28 @@ export const SupplierCreditSchema = MoneySchema.refine((v) => Number(v) > 0, {
 
 /**
  * `inventory.warranty.settle` (`procurement.grn.write`): the supplier's credit, recorded on the
- * claim's restricted costs. A supplier's replacement serial is received into stock through the
- * goods receipt's `receipt` reason, which this settlement takes once U2 has opened it.
+ * claim's restricted costs; or the product they sent in its place, by its serial number, received
+ * from them by a goods receipt after the faulty one was sent. The receipt put it into stock: the
+ * claim only names it.
  */
-export const SettleWarrantyClaimInput = z
-  .object({
-    entityId: EntityIdSchema,
-    claimId: IdSchema,
-    settlement: z.literal('credit'),
-    creditAmount: SupplierCreditSchema,
-  })
-  .strict();
+export const SettleWarrantyClaimInput = z.discriminatedUnion('settlement', [
+  z
+    .object({
+      entityId: EntityIdSchema,
+      claimId: IdSchema,
+      settlement: z.literal('credit'),
+      creditAmount: SupplierCreditSchema,
+    })
+    .strict(),
+  z
+    .object({
+      entityId: EntityIdSchema,
+      claimId: IdSchema,
+      settlement: z.literal('replacement'),
+      supplierSerialNo: SerialNo,
+    })
+    .strict(),
+]);
 export type SettleWarrantyClaimInput = z.input<typeof SettleWarrantyClaimInput>;
 
 /** What a claim command answers: the claim's number and where it now stands, never a cost. */
@@ -154,7 +166,7 @@ const SerialRef = z
   })
   .strict();
 
-/** One claim as the list and the claim sheet show it; no cost. */
+/** One claim as its page shows it; no cost. */
 export const WarrantyClaimDto = z
   .object({
     id: IdSchema,
@@ -163,7 +175,7 @@ export const WarrantyClaimDto = z
     state: WarrantyClaimStateSchema,
     stateChangedAt: z.string(),
     createdAt: z.string(),
-    /** The customer's name is null for a viewer who may not read that customer. */
+    /** The customer's name is null for an agent that may not read that customer; a person is told. */
     account: z.object({ id: IdSchema, name: z.string().nullable() }).strict(),
     site: z
       .object({ id: IdSchema, village: z.string().nullable(), type: z.string().nullable() })
@@ -180,30 +192,17 @@ export const WarrantyClaimDto = z
     settlement: WarrantySettlementSchema.nullable(),
     supplierSerial: SerialRef.nullable(),
     rejectedReason: z.string().nullable(),
+    /**
+     * With the vendor: the days in India since it was sent, and whether it has waited so long that
+     * a person has to ask for their answer. Null for a claim that is not with a vendor.
+     */
+    vendorWait: z
+      .object({ days: z.number().int().min(0), ask: z.boolean() })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type WarrantyClaimDto = z.infer<typeof WarrantyClaimDto>;
-
-/** `/inventory/warranty`: one company's claims in one state, newest first. */
-export const ListWarrantyClaimsInput = z
-  .object({
-    entityId: EntityIdSchema,
-    state: WarrantyClaimStateSchema.optional(),
-    cursor: z.string().max(512).optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-  })
-  .strict();
-export type ListWarrantyClaimsInput = z.input<typeof ListWarrantyClaimsInput>;
-
-export const WarrantyClaimPageDto = z
-  .object({
-    items: z.array(WarrantyClaimDto),
-    nextCursor: z.string().nullable(),
-    /** How many claims stand in each state, for the tabs. */
-    counts: z.record(WarrantyClaimStateSchema, z.number().int().min(0)),
-  })
-  .strict();
-export type WarrantyClaimPageDto = z.infer<typeof WarrantyClaimPageDto>;
 
 export const GetWarrantyClaimInput = z
   .object({ entityId: EntityIdSchema, claimId: IdSchema })
@@ -219,27 +218,6 @@ export const WarrantyClaimCostsDto = z
   })
   .strict();
 export type WarrantyClaimCostsDto = z.infer<typeof WarrantyClaimCostsDto>;
-
-/** The customer's serials delivered by the company, for a claim to identify one. */
-export const ListClaimSerialsInput = z
-  .object({ entityId: EntityIdSchema, accountId: IdSchema })
-  .strict();
-export type ListClaimSerialsInput = z.input<typeof ListClaimSerialsInput>;
-
-export const ClaimSerialDto = z
-  .object({
-    id: IdSchema,
-    serialNo: z.string(),
-    item: z.object({ id: IdSchema, sku: z.string(), name: z.string() }).strict(),
-    warrantyUntil: z.string().nullable(),
-    /** The serial's open claim, if it has one. */
-    openClaimId: IdSchema.nullable(),
-  })
-  .strict();
-export type ClaimSerialDto = z.infer<typeof ClaimSerialDto>;
-
-export const ClaimSerialListDto = z.object({ serials: z.array(ClaimSerialDto) }).strict();
-export type ClaimSerialListDto = z.infer<typeof ClaimSerialListDto>;
 
 /**
  * Where a claim stands, as its seller tells the customer: what the supplier owes the company

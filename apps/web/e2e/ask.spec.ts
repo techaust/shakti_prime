@@ -32,7 +32,7 @@ async function expectSourceAndAmount(open: Locator): Promise<void> {
 /** Goes to Files through the search box, which goes there without loading the page anew. */
 async function goToFiles(page: Page): Promise<void> {
   await page
-    .getByRole('button', { name: /^Search or go to/ })
+    .getByRole('button', { name: /^Find a / })
     .first()
     .click();
   await page.getByRole('combobox').fill('Files');

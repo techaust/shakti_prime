@@ -75,19 +75,16 @@ export const markAllNoticesRead = defineCommand({
   auditFields: ['read'],
   async handler(ctx, { seenNotices }) {
     const n = schema.notifications;
-    const shown =
-      seenNotices === undefined
-        ? undefined
-        : or(
-            inArray(n.id, seenNotices.ids),
-            seenNotices.more
-              ? sql`(${n.createdAt}, ${n.id}) < (select x.created_at, x.id from notifications x
-                                                  where ${inArray(sql`x.id`, seenNotices.ids)}
-                                                    and x.user_id = ${ctx.principal.id}::uuid
-                                                  order by x.created_at, x.id
-                                                  limit 1)`
-              : undefined,
-          );
+    const shown = or(
+      inArray(n.id, seenNotices.ids),
+      seenNotices.more
+        ? sql`(${n.createdAt}, ${n.id}) < (select x.created_at, x.id from notifications x
+                                            where ${inArray(sql`x.id`, seenNotices.ids)}
+                                              and x.user_id = ${ctx.principal.id}::uuid
+                                            order by x.created_at, x.id
+                                            limit 1)`
+        : undefined,
+    );
     const rows = await ctx.tx
       .update(n)
       .set({ readAt: ctx.now })

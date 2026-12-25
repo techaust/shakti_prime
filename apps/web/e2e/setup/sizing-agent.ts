@@ -1,10 +1,10 @@
 // AG1's journeys (`e2e/sizing-agent.spec.ts`), written by the seed on the host. In company 1 the
-// Lead Converter owns four sized rooftop leads per project, their customers on a tier of the seed's
+// Lead Converter owns five sized rooftop leads per project, their customers on a tier of the seed's
 // own (`SIZING_AGENT.tier`) whose list in company 1 prices the quote journeys' module and cable
 // (test values for the journeys alone, never a client figure). For each lead the seed files the
 // Sizing & Quote agent's suggested quote through the agent's real run (`runSizing()`: its gate,
 // facts, filter and the preview as the agent), with the fake transport answering the lines, so no
-// model is called: one under Suggest and three under Needs approval. Each run first withdraws the
+// model is called: one under Suggest and four under Needs approval. Each run first withdraws the
 // quotes a run made, takes the earlier suggestions away and, last, removes the agent's settings it
 // set, so the agent stays as the rest of the journeys expect it.
 import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
@@ -19,10 +19,9 @@ import {
   memoryLogger,
   recordSizing,
   runSizing,
-  setAccountTier,
 } from '@shakti/domain';
 import { PROJECTS, SIZING_AGENT } from '../support/users';
-import { QUOTE_JOURNEY_IDS } from './quotes';
+import { giveTier, QUOTE_JOURNEY_IDS } from './quotes';
 
 const E = SIZING_AGENT.company.entityId;
 const id = (n: number) => `0199e2e0-0000-7000-8000-00000000a9${n.toString(16).padStart(2, '0')}`;
@@ -93,11 +92,7 @@ async function ensureLead(
       sizing: { kind: 'rooftop', inputs: { ...ROOFTOP } },
     });
   }
-  await executeCommand(executive, scope, setAccountTier, {
-    entityId: E,
-    accountId,
-    tierId: IDS.tier,
-  });
+  await giveTier(executive, E, accountId, IDS.tier);
   return leadId;
 }
 
@@ -162,9 +157,9 @@ export async function ensureSizingAgentJourneys(
   await ensureList(executiveId);
   const converter = principalFor('tele_caller_lc', [E], { id: converterId });
   const executive = principalFor('executive', [1, 2, 3, 4], { id: executiveId });
-  const leads: { kind: 'suggest' | 'approve' | 'change' | 'reject'; id: string }[] = [];
+  const leads: { kind: 'suggest' | 'approve' | 'change' | 'reject' | 'lost'; id: string }[] = [];
   for (const project of PROJECTS) {
-    for (const kind of ['suggest', 'approve', 'change', 'reject'] as const) {
+    for (const kind of ['suggest', 'approve', 'change', 'reject', 'lost'] as const) {
       leads.push({
         kind,
         id: await ensureLead(converter, executive, SIZING_AGENT.leads[project][kind]),

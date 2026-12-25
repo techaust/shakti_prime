@@ -17,6 +17,7 @@ import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { reopenOpportunity } from '../../src/commands/crm/reopen-opportunity';
+import { setTarget } from '../../src/commands/sales/set-target';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   dialNumber,
@@ -198,6 +199,21 @@ describe('listCallQueue', () => {
     expect(page.items.find((i) => i.customerName === 'Late lead')?.consentWithdrawn).toBe(true);
     expect(page.items.find((i) => i.customerName === 'Due lead')?.consentWithdrawn).toBe(false);
     expect(page.items.every((i) => /^\d{4}$/.test(i.phoneLast4 ?? ''))).toBe(true);
+    // A number on the do-not-disturb list says so in the queue, also by another customer's record.
+    expect(page.items.map((i) => i.onDnd)).toEqual(page.items.map(() => false));
+    const other = newId();
+    await asMigrator(async (m) => {
+      await m`insert into contacts (id, name, created_by) values (${other}, 'Queue other', ${caller.id})`;
+      await m`insert into contact_phones (id, contact_id, e164, is_dnd, created_by)
+              select ${newId()}, ${other}, p.e164, true, ${caller.id}
+                from opportunities o
+                join account_contacts ac on ac.account_id = o.account_id
+                join contact_phones p on p.contact_id = ac.contact_id
+               where o.id = ${leads.due ?? ''}`;
+    });
+    const again = await asPrincipal(caller, (ctx) => listCallQueue(ctx, {}, AS_OF));
+    expect(again.items.flatMap((i) => (i.onDnd ? [i.customerName] : []))).toEqual(['Due lead']);
+    await asMigrator((m) => m`delete from contact_phones where contact_id = ${other}`);
     expect(page.asOf).toBe(AS_OF.toISOString());
   });
 
@@ -341,6 +357,94 @@ describe('listCallQueue after the board and a reassignment (review of 06-10-2026
   });
 });
 
+describe('now and later today (visual build R2)', () => {
+  const MORNING = ist('2030-03-05T12:30:00');
+  let person: Principal;
+
+  beforeAll(async () => {
+    const user = await createTestUser([{ entityId: ENTITY, roleKey: 'tele_caller_cc', teamId }], {
+      name: 'Two views caller',
+    });
+    person = await createTestPrincipal('tele_caller_cc', [ENTITY], { id: user.id, teamId });
+    const callback = async (name: string, at: string) => {
+      const lead = await leadOf(person, 'residential_rooftop', name);
+      await asMigrator(
+        (m) => m`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id,
+                                    kind, due_at, created_by)
+                 select ${newId()}, o.entity_id, o.id, o.account_id, o.owner_id, o.team_id,
+                        'callback', ${ist(at)}, o.owner_id
+                   from opportunities o where o.id = ${lead}`,
+      );
+    };
+    await callback('Called at noon', '2030-03-05T12:00:00');
+    await callback('Evening', '2030-03-05T19:00:00');
+    await callback('Afternoon', '2030-03-05T14:00:00');
+    await callback('Last of the day', '2030-03-05T23:59:59');
+    await callback('Next day', '2030-03-06T00:00:00');
+    await leadOf(person, 'residential_rooftop', 'Never called');
+    // Its first nurture call, seven days on, falls on the day that is read.
+    const nurtured = await leadOf(person, 'residential_rooftop', 'Followed up');
+    await run(
+      person,
+      nurtureOpportunity,
+      { entityId: ENTITY, opportunityId: nurtured, reasonCode: 'waiting_for_funds' },
+      ist('2030-02-26T10:00:00'),
+    );
+  });
+
+  it('counts both views on every page of either, and lists later calls earliest first', async () => {
+    const early = ist('2030-03-05T08:00:00');
+    const later = await queue(person, { view: 'later' }, early);
+    expect(names(later.items)).toEqual([
+      'Followed up',
+      'Called at noon',
+      'Afternoon',
+      'Evening',
+      'Last of the day',
+    ]);
+    expect(later.items.map((i) => i.reason)).toEqual([
+      'nurture_due',
+      'call_due',
+      'call_due',
+      'call_due',
+      'call_due',
+    ]);
+    expect(later.items[1]?.dueAt).toBe(ist('2030-03-05T12:00:00').toISOString());
+    expect(later.counts).toEqual({ now: 1, later: 5 });
+
+    const now = await queue(person, {}, MORNING);
+    expect(names(now.items)).toEqual(['Followed up', 'Called at noon', 'Never called']);
+    expect(now.counts).toEqual({ now: 3, later: 3 });
+  });
+
+  it.each(['now', 'later'] as const)('pages %s one at a time, the counts unmoved', async (view) => {
+    const whole = await queue(person, { view }, MORNING);
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await queue(person, { view, limit: 1, ...(cursor && { cursor }) }, MORNING);
+      expect(page.counts).toEqual({ now: 3, later: 3 });
+      seen.push(...names(page.items));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined && seen.length < 10);
+    expect(seen).toEqual(names(whole.items));
+    expect(seen).toHaveLength(3);
+  });
+
+  it('counts for a team lead what the person reads, and nothing for a colleague', async () => {
+    const read = await queue(teamLead, { callerId: person.id, view: 'later' }, MORNING);
+    expect(read.counts).toEqual({ now: 3, later: 3 });
+    const fresh = await createTestPrincipal('tele_caller_cc', [ENTITY], { teamId });
+    for (const view of ['now', 'later']) {
+      expect(await queue(fresh, { view })).toMatchObject({
+        items: [],
+        nextCursor: null,
+        counts: { now: 0, later: 0 },
+      });
+    }
+  });
+});
+
 describe('listTeamQueues', () => {
   it('lists the team’s callers with their waiting, due and late leads and today’s calls', async () => {
     const team = await asPrincipal(teamLead, (context) =>
@@ -348,7 +452,61 @@ describe('listTeamQueues', () => {
     );
     const mine = team.find((t) => t.callerId === caller.id);
     expect(mine).toMatchObject({ waiting: 5, due: 2, late: 1, callsToday: 3 });
-    expect(team.find((t) => t.callerId === colleague.id)).toMatchObject({ waiting: 1, late: 1 });
+    // A first call is late from the end of its limit, an hour after the enquiry, and the enquiries
+    // came long before the day that is read.
+    const lateFrom = async (lead: string | undefined) => {
+      const [enquiry] = await asMigrator(
+        (m) => m<{ at: Date }[]>`select created_at + interval '60 minutes' as at
+                                   from opportunities where id = ${lead ?? ''}`,
+      );
+      return enquiry?.at.toISOString();
+    };
+    expect(mine?.behindSince).toBe(await lateFrom(leads.late));
+    const theirs = team.find((t) => t.callerId === colleague.id);
+    expect(theirs).toMatchObject({ waiting: 1, late: 1 });
+    expect(theirs?.behindSince).toBe(await lateFrom(leads.colleague));
+  });
+
+  it('says who takes new leads, and the calls asked of them in a day where a target is set', async () => {
+    const asked = await createTestUser([{ entityId: ENTITY, roleKey: 'tele_caller_cc', teamId }], {
+      name: 'Asked caller',
+    });
+    const read = async (who: Principal, now: string) =>
+      (await asPrincipal(who, (context) => listTeamQueues(context, {}, ist(now)))).find(
+        (t) => t.callerId === asked.id,
+      );
+    const none = { waiting: 0, behindSince: null, callsToday: 0, dailyTarget: null };
+    expect(await read(teamLead, '2030-03-05T15:00:00')).toMatchObject({
+      ...none,
+      presence: 'away',
+    });
+
+    await asMigrator(
+      (m) => m`insert into caller_profiles (id, user_id, entity_id, presence)
+               values (${newId()}, ${asked.id}, ${ENTITY}, 'present')`,
+    );
+    const target = (metric: string, period: string, startsOn: string, value: number, at: string) =>
+      run(
+        teamLead,
+        setTarget,
+        { entityId: ENTITY, scope: 'caller', subjectId: asked.id, metric, period, startsOn, value },
+        ist(at),
+      );
+    await target('calls', 'day', '2030-03-05', 45, '2030-03-05T10:00:00');
+    await target('calls', 'day', '2030-03-07', 0, '2030-03-05T10:01:00');
+    await target('qualified', 'day', '2030-03-05', 3, '2030-03-05T10:02:00');
+    await target('calls', 'week', '2030-03-04', 200, '2030-03-05T10:03:00');
+    const gm = await createTestPrincipal('general_manager', [ENTITY]);
+    for (const who of [teamLead, gm]) {
+      expect(await read(who, '2030-03-04T15:00:00')).toMatchObject({ dailyTarget: null });
+      expect(await read(who, '2030-03-06T15:00:00')).toMatchObject({
+        ...none,
+        dailyTarget: 45,
+        presence: 'present',
+      });
+      // A target of none takes it away.
+      expect(await read(who, '2030-03-07T15:00:00')).toMatchObject({ dailyTarget: null });
+    }
   });
 
   it('is refused to a caller with own scope', async () => {

@@ -20,6 +20,7 @@ import { createLender, updateLender } from '../../src/commands/crm/loans-lenders
 import { rejectCustomerLoan } from '../../src/commands/crm/loans-reject';
 import { sanctionCustomerLoan } from '../../src/commands/crm/loans-sanction';
 import { waiveLoanGates } from '../../src/commands/crm/loans-waive';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   getOrderLoans,
@@ -27,6 +28,7 @@ import {
   listLenders,
   orderLoanGate,
 } from '../../src/queries/crm/loans';
+import { behind } from '../fixtures/behind';
 
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): crm.loan.create, .sanction,
 // .disburse and .reject with crm.account.write over the customer's relationship in the order's
@@ -154,6 +156,41 @@ afterAll(async () => {
 });
 
 describe('crm.loan.create', () => {
+  it('asks for another try when the order’s customer is being separated from another', async () => {
+    const [kept, away] = [newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const id of [kept, away]) {
+          await tx`insert into accounts (id, type, name, created_by)
+                   values (${id}, 'farm', 'Separated customer', ${caller.id})`;
+          await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+                   values (${newId()}, ${id}, ${E}, ${caller.id}, ${teamId}, ${caller.id})`;
+        }
+      }),
+    );
+    const orderId = await newOrder(E, away);
+    const merge = (await run(gm, mergeCustomers, {
+      entityId: E,
+      keptAccountId: kept,
+      mergedAccountId: away,
+    })) as { id: string };
+    const second = await behind(
+      (held) =>
+        asPrincipal(gm, async (context) => {
+          await runCommand(
+            unmergeCustomers,
+            { context, audit, outbox },
+            { entityId: E, mergeId: merge.id },
+          );
+          await held();
+        }),
+      () => create(caller, orderId),
+    );
+    expect(second).toMatchObject({ status: 'rejected', reason: reason('concurrent_change') });
+    // The same press again finds the order with its own customer.
+    expect(await create(caller, orderId)).toMatchObject({ accountId: away });
+  });
+
   it('records an applied loan on the order, audited, with an event of ids and the state', async () => {
     const orderId = await newOrder();
     const loan = await create(gm, orderId, { reference: 'HDFC/LN/2026/0042' });
@@ -307,7 +344,12 @@ describe('crm.loan.sanction, .disburse and .reject', () => {
     ]);
     // A disbursed loan is done: it is never rejected afterwards.
     await expect(
-      run(gm, rejectCustomerLoan, { entityId: E, loanId: loan.id, reason: 'Late papers' }),
+      run(gm, rejectCustomerLoan, {
+        entityId: E,
+        loanId: loan.id,
+        reason: 'Late papers',
+        seen: { state: 'applied' },
+      }),
     ).rejects.toMatchObject(reason('customer_loan_transition_not_allowed'));
   });
 
@@ -352,7 +394,12 @@ describe('crm.loan.sanction, .disburse and .reject', () => {
       run(gm, disburseCustomerLoan, { entityId: E, loanId: sanctioned.id }),
     ).rejects.toMatchObject({ code: 'conflict', ...reason('loan_order_cancelled') });
     await expect(
-      run(gm, rejectCustomerLoan, { entityId: E, loanId: loan.id, reason: 'Order cancelled' }),
+      run(gm, rejectCustomerLoan, {
+        entityId: E,
+        loanId: loan.id,
+        reason: 'Order cancelled',
+        seen: { state: 'applied' },
+      }),
     ).resolves.toMatchObject({ state: 'rejected' });
   });
 
@@ -360,12 +407,18 @@ describe('crm.loan.sanction, .disburse and .reject', () => {
     const orderId = await newOrder();
     const loan = await create(gm, orderId);
     await expect(
-      run(gm, rejectCustomerLoan, { entityId: E, loanId: loan.id, reason: ' ' }),
+      run(gm, rejectCustomerLoan, {
+        entityId: E,
+        loanId: loan.id,
+        reason: ' ',
+        seen: { state: 'applied' },
+      }),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     const rejected = (await run(caller, rejectCustomerLoan, {
       entityId: E,
       loanId: loan.id,
       reason: 'Income papers not accepted',
+      seen: { state: 'applied' },
     })) as CustomerLoanDto;
     expect(rejected).toMatchObject({
       state: 'rejected',
@@ -400,10 +453,31 @@ describe('crm.loan.sanction, .disburse and .reject', () => {
     });
   });
 
+  it('a turn-down read while the loan was applied for is refused once it is sanctioned', async () => {
+    const loan = await create(gm, await newOrder());
+    await run(gm, sanctionCustomerLoan, {
+      entityId: E,
+      loanId: loan.id,
+      sanctionedAmount: '1000.00',
+    });
+    const press = (state: string) =>
+      run(gm, rejectCustomerLoan, {
+        entityId: E,
+        loanId: loan.id,
+        reason: 'Refused',
+        seen: { state },
+      });
+    await expect(press('applied')).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'changed_since_read', asRead: { now: { state: 'sanctioned' } } },
+    });
+    await expect(press('sanctioned')).resolves.toMatchObject({ state: 'rejected' });
+  });
+
   it.each([
     ['crm.loan.sanction', sanctionCustomerLoan, { sanctionedAmount: '1000.00' }],
     ['crm.loan.disburse', disburseCustomerLoan, {}],
-    ['crm.loan.reject', rejectCustomerLoan, { reason: 'Refused' }],
+    ['crm.loan.reject', rejectCustomerLoan, { reason: 'Refused', seen: { state: 'applied' } }],
   ] as const)(
     '%s is refused to Accounts (forbidden), to a company outside the request, and to another caller',
     async (_name, command, extra) => {
@@ -427,6 +501,7 @@ describe('crm.loan.gates.waive', () => {
       entityId: E,
       loanId: loan.id,
       reason: 'Income papers not accepted',
+      seen: { state: 'applied' },
     })) as CustomerLoanDto;
   }
 
@@ -470,7 +545,12 @@ describe('crm.loan.gates.waive', () => {
     await expect(waive(gm, second.id)).rejects.toMatchObject(reason('loan_gates_not_held'));
     await expect(waive(gm, first.id)).rejects.toMatchObject(reason('loan_gates_not_held'));
     const free = await create(gm, await newOrder(), { gates: { dispatch: 'none' } });
-    await run(gm, rejectCustomerLoan, { entityId: E, loanId: free.id, reason: 'Refused' });
+    await run(gm, rejectCustomerLoan, {
+      entityId: E,
+      loanId: free.id,
+      reason: 'Refused',
+      seen: { state: 'applied' },
+    });
     await expect(waive(gm, free.id)).rejects.toMatchObject(reason('loan_gates_not_held'));
   });
 

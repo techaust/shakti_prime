@@ -27,6 +27,7 @@ const ADJUST: readonly PermissionGrant[] = [{ key: 'inventory.stock.adjust', sco
 
 /** Every page of one record; `record-place.test.ts` checks the list against `app/(bos)`. */
 export const RECORD_PAGES: readonly RecordPage[] = [
+  { path: '/leads/:company', kind: 'lead', screen: 'leads', list: { screen: 'leads' } },
   { path: '/orders/:company', kind: 'order', screen: 'orders', list: { screen: 'orders' } },
   { path: '/quotes/:company', kind: 'quote', screen: 'quotes', list: { screen: 'quotes' } },
   { path: '/projects/:company', kind: 'project', screen: 'projects', list: { screen: 'projects' } },
@@ -173,12 +174,14 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'dealer-credit',
     list: { screen: 'dealer-credit' },
   },
-  // The forms opened about a record: a lead's new quote, a dealer's new order.
+  // The forms opened about a record: a lead's new quote, a dealer's new order. Making one asks for a
+  // grant that reading the list does not.
   {
     path: '/quotes/new',
     field: 'lead',
     kind: 'lead',
     screen: 'quotes',
+    also: [{ key: 'sales.quote.create', scope: 'own' }],
     list: { screen: 'leads' },
   },
   {
@@ -186,6 +189,10 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     field: 'dealer',
     kind: 'customer',
     screen: 'orders',
+    also: [
+      { key: 'crm.account.read', scope: 'own' },
+      { key: 'sales.order.create', scope: 'own' },
+    ],
     list: { screen: 'customers' },
   },
 ];
@@ -197,6 +204,11 @@ export interface AskedRecord {
   requires: readonly PermissionGrant[];
   anyOf: readonly PermissionGrant[];
   list: { screen: string; href: Route; label: NavLabelKey };
+  /**
+   * The address is the record's own page and no part of it, such as a tab: what is not there may
+   * then be only the part, and the record itself may well be.
+   */
+  whole: boolean;
 }
 
 /** The record an address asks for; undefined for an address that is no record's page. */
@@ -219,6 +231,9 @@ export function askedRecord(pathname: string, search: string): AskedRecord | und
       requires: [...navRequires(page.screen), ...(page.also ?? stepGrants(page.kind, parts))],
       anyOf: navAnyOf(page.screen),
       list: { screen: item.id, href: page.list.href ?? item.href, label: item.label },
+      whole:
+        parts.length === wanted.length + (page.field === undefined ? 1 : 0) &&
+        !new URLSearchParams(search).has('tab'),
     };
   }
   return undefined;

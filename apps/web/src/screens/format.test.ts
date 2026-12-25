@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { describeDevice, formatDateTime, formatPhone, moneyFromTyped } from './format';
+import { describeDevice } from './device';
+import { formatDateTime, formatPhone } from './format';
+import { moneyFromTyped } from './typed-money';
 
 describe('screen formats (docs/08-design-system.md §9)', () => {
   it('shows an instant as DD-MM-YYYY HH:mm in IST, 24-hour', () => {

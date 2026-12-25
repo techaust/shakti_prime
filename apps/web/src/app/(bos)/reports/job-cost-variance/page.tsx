@@ -1,86 +1,148 @@
-import { hasGrant } from '@shakti/contracts';
+import { istCalendarDate } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
-import { readReport } from '../../../../actions/reports';
-import { JobCostVarianceScreen } from '../../../../components/reports/job-cost-variance-screen';
+import { Suspense } from 'react';
+import { readJobCostsAgainstBudget } from '../../../../actions/reports';
+import { CountedJobTabs, JobTabs } from '../../../../components/reports/job-tabs';
+import { JobsReport } from '../../../../components/reports/jobs-report';
+import {
+  chosenOf,
+  companySelect,
+  periodChoices,
+  readAsked,
+  ReportAbout,
+  ReportPage,
+} from '../../../../components/reports/report-page';
+import { ReportOf } from '../../../../components/reports/report-parts';
 import { VarianceDownload } from '../../../../components/reports/variance-download';
-import { FailureMessage } from '../../../../components/screens/failure';
-import { Page } from '../../../../components/shell/page';
-import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
-import { varianceFilters } from '../../../../screens/margins';
-import { REPORT_LIBRARY } from '../../../../screens/reports';
-import { firstFailure } from '../../../../screens/result';
+import { JOB_COST_VARIANCE_PATH, varianceFilters } from '../../../../screens/margins';
+import { one, reportAddress, type Query } from '../../../../screens/report-choices';
+import { opensReport } from '../../../../screens/report-library';
+import { reportsAccess, reportsTitle } from '../../../../screens/reports-access';
+import { REPORT_SEGMENTS } from '../../../../screens/reports';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('reports');
-  return screenTitle(navRequires('reports'), t('entries.job_cost_variance.title'));
+  const { principal } = await reportsAccess();
+  const t = await getTranslations('reportPages.library.reports');
+  // The tab names it to a reader of costs alone, as the library does.
+  return opensReport(principal.permissions, 'job_cost_variance')
+    ? reportsTitle(t('job_cost_variance.name'))
+    : {};
 }
 
 /**
- * Job costs against budget (`/reports/job-cost-variance`, RP1b point 5, BLUEPRINT §8.8): one
- * company's jobs confirmed in a period, from FN6's queries under the viewer's own grants:
- * `reports.read` (the library's menu entry), and `finance.cost.read` and `finance.read` for the
- * company, without which the page is not found. `?company=`, `?from=`, `?to=`, `?view=` and
- * `?segment=` choose what is read; the Download needs `reports.export` too and is audited.
+ * Job costs against budget (docs/runs/phase7/vs-insight.md point 7, BLUEPRINT §8.8): one company's
+ * jobs confirmed in the days chosen, for a reader of costs alone. Without `reports.read`,
+ * `finance.cost.read` and `finance.read` for the company the page is not found, and the query
+ * refuses on its own. Its tabs count what the read answered, so they stand without counts until it
+ * has.
  */
-export default async function JobCostVariancePage({
+export default async function JobCostsAgainstBudgetPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('reports'));
-  const entry = REPORT_LIBRARY.find((e) => e.key === 'job_cost_variance');
-  if (!entry?.requires.every((g) => hasGrant(principal.permissions, g.key, g.scope))) notFound();
+  const screen = await reportsAccess();
   const query = await searchParams;
-  const asked = companyParam(query.company);
-  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
-  if (entityId === undefined) notFound();
-  const t = await getTranslations('reports');
-  const names = companyNames(access);
-  const filters = varianceFilters(query);
-  const report = await readReport({ report: 'job_cost_variance', entityId, filters });
-  const title = t('entries.job_cost_variance.title');
-  const canExport = hasGrant(principal.permissions, 'reports.export', 'team');
-  const answer = report.ok && report.data.report === 'job_cost_variance' ? report.data : null;
+  const asked = readAsked(screen, 'job_cost_variance', query);
+  const { days, entityId } = asked;
+  const t = await getTranslations('reportPages');
+  const names = await getTranslations('reports');
+  const { view, segment } = varianceFilters(query);
+  const tab = view ?? '';
+  const grouped = view === 'segment' || view === 'engineer';
+  const title = t('library.reports.job_cost_variance.name');
+  const chosen = chosenOf(asked, { view: tab, segment: segment ?? '' });
+  const filters = {
+    view: view ?? 'job',
+    ...(segment === undefined ? {} : { segment }),
+  } as const;
+  // Read once, for the figures and for the counts beside the tabs; the page waits for neither.
+  const reading =
+    days === undefined
+      ? undefined
+      : readJobCostsAgainstBudget({
+          entityId,
+          period: asked.asked.period,
+          today: istCalendarDate(asked.now),
+          filters: {
+            ...filters,
+            ...(asked.asked.period === 'dates' ? { from: days.from, to: days.to } : {}),
+          },
+        });
   return (
-    <Page
+    <ReportPage
       title={title}
-      description={t('entries.job_cost_variance.line')}
-      actions={
-        canExport && answer !== null ? (
-          <VarianceDownload
-            title={title}
-            input={{
-              report: 'job_cost_variance',
-              entityId,
-              filters: {
-                from: answer.from,
-                to: answer.to,
-                view: answer.view,
-                ...(answer.segment === null ? {} : { segment: answer.segment }),
-              },
-            }}
-          />
-        ) : undefined
+      about={<ReportAbout company={asked.company} days={days} jobs />}
+      tabs={
+        <Suspense fallback={<JobTabs tab={tab} chosen={chosen} />}>
+          <CountedJobTabs tab={tab} chosen={chosen} reading={reading} />
+        </Suspense>
       }
+      {...(screen.can('reports.export', 'team') && days !== undefined
+        ? {
+            download: (
+              <VarianceDownload
+                title={title}
+                input={{
+                  report: 'job_cost_variance',
+                  entityId,
+                  filters: { ...filters, from: days.from, to: days.to },
+                }}
+              />
+            ),
+          }
+        : {})}
+      choices={{
+        path: JOB_COST_VARIANCE_PATH,
+        chosen,
+        selects: [
+          ...(await companySelect(asked)),
+          ...(grouped
+            ? []
+            : [
+                {
+                  param: 'segment',
+                  label: t('choices.segment'),
+                  options: [
+                    { value: '', label: t('choices.allSegments') },
+                    ...REPORT_SEGMENTS.map((value) => ({
+                      value,
+                      label: names(`segments.${value}`),
+                    })),
+                    { value: 'none', label: names('jobCostVariance.noSegment') },
+                  ],
+                },
+              ]),
+        ],
+        period: await periodChoices(asked),
+      }}
+      usable={days !== undefined}
     >
-      {answer !== null ? (
-        <JobCostVarianceScreen
-          key={`${String(entityId)}/${JSON.stringify(filters)}`}
-          report={answer}
-          companies={Object.fromEntries(
-            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
-          )}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(report)} />
-      )}
-    </Page>
+      <Jobs
+        reading={reading}
+        onlyOver={tab === ''}
+        allRows={one(query.rows) === 'all'}
+        allRowsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, rows: 'all' })}
+        allJobsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, view: 'job' })}
+      />
+    </ReportPage>
+  );
+}
+
+async function Jobs({
+  reading,
+  ...page
+}: { reading: ReturnType<typeof readJobCostsAgainstBudget> | undefined } & Omit<
+  Parameters<typeof JobsReport>[0],
+  'report'
+>) {
+  if (reading === undefined) return null;
+  return (
+    <ReportOf answer={await reading}>
+      {(report) => <JobsReport report={report} {...page} />}
+    </ReportOf>
   );
 }

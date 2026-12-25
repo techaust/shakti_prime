@@ -768,6 +768,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: anyOf(CONNECTOR, allOf(PERSON, grant('finance.recon.write', 'entity'))),
   },
+  'app.tally_company_unreachable()': { slice: 'TC2', kind: 'trigger' },
   'app.tally_voucher_tombstones_guard()': { slice: 'TC2', kind: 'trigger' },
   // ---- FN1 -----------------------------------------------------------------------------------
   'app.attach_proforma_pdf(smallint,uuid,uuid,integer)': {
@@ -941,11 +942,19 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: FINANCE_READ,
   },
+  // The payment gate's answer without its question of who asks, for that gate and for
+  // app.dispatch_waits_on_accounts() (vs-stock), which both ask it.
+  'app.order_payment_gate_now(uuid)': { slice: 'FN1', kind: 'internal' },
   'app.order_dispatch_payment_gate(uuid)': {
     slice: 'TC3',
     kind: 'definer',
     pools: BOTH,
-    callers: anyOf(grant('inventory.dispatch.write', 'entity'), FINANCE_READ),
+    // Whoever reads the order learns that a payment is awaited, never how much.
+    callers: anyOf(
+      grant('inventory.dispatch.write', 'entity'),
+      FINANCE_READ,
+      allOf(PERSON, anyOf(grant('crm.lead.read', 'own'), grant('crm.account.read', 'own'))),
+    ),
   },
   'app.dealer_outstanding_from_tally(smallint,uuid)': {
     slice: 'TC3',
@@ -1001,6 +1010,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     kind: 'definer',
     pools: APP,
     callers: FILES,
+  },
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    slice: 'F4',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('hr.attendance.record', 'own'),
   },
   'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
     slice: 'F4',
@@ -1524,6 +1539,16 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'admin-tally',
     requires: [g('admin.integrations.write', 'all')],
   },
+  'admin/integrations/tally/new': {
+    slice: 'TC2',
+    nav: 'admin-tally',
+    requires: [g('admin.integrations.write', 'all')],
+  },
+  'admin/integrations/tally/versions': {
+    slice: 'TC2',
+    nav: 'admin-tally',
+    requires: [g('admin.integrations.write', 'all')],
+  },
   'tally-checks': {
     slice: 'TC2',
     nav: 'tally-checks',
@@ -1778,8 +1803,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC2',
     fields: words(`company connectorId connectorVersion entityId health heldRows lag lastBatchAt
       lastHeartbeatAt latestVersion name problem queueDepth reachable reportedAt silent
-      updateAvailable updateFailed version`),
+      unreachableSince updateAvailable updateFailed version`),
   },
+  UnlinkedConnector: { slice: 'TC2', fields: words('connectorId health lastHeartbeatAt name') },
   // TC4: the releases an Executive lists, and the latest a connector reads.
   TallyReleaseDto: {
     slice: 'TC4',
@@ -2055,7 +2081,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   CheckInsToReviewDto: {
     slice: 'HR2',
-    fields: words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor
+    fields:
+      words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor noJobSite
       occurredAt placeName rows selfieFileId type`),
   },
   // My work and people: the one queue to decide, one of it, and a company's day in numbers.

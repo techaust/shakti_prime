@@ -1,14 +1,13 @@
-import { Button } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { conciergeSample } from '../../actions/concierge';
 import { orchestratorSample, sizingSample } from '../../actions/agent-runs';
 import { copilotSample } from '../../actions/copilot';
 import { navRequires } from '../../nav';
 import { companyNames, screenAccess } from '../../screens/access';
+import { assistantHref } from '../../screens/assistants';
 import { firstFailure } from '../../screens/result';
 import { sampleQuery, type SampleAgent } from '../../screens/shadow-report';
-import { FailureMessage } from '../screens/failure';
+import { FailedRead } from '../integrations/failed-read';
 import { Page } from '../shell/page';
 import { PrintButton } from './print-button';
 import { PrintSheet } from './print-sheet';
@@ -29,8 +28,16 @@ const REVIEW_INTRO = {
   orchestrator: 'review.orchestratorIntro',
 } as const satisfies Record<SampleAgent, string>;
 
+/** The assistant whose record each sample is taken from. */
+const ASSISTANT = {
+  concierge: 'agent:concierge',
+  copilot: 'agent:copilot',
+  sizing: 'agent:sizing',
+  orchestrator: 'agent:orchestrator',
+} as const satisfies Record<SampleAgent, string>;
+
 /**
- * Admin › Agents › a report › Suggestions to review (the G2 shadow review pack,
+ * Settings › Assistants › one assistant's record › Look at a few (the G2 shadow review pack,
  * docs/03-roadmap-appendix/phase2.md §8.1): the company and period the address names (the report's
  * own, from its link), else the viewer's company and the last 30 days. Opened, as Admin › Agents
  * is, with either agent control; the read checks it again. Printed, it is the sheet alone, light.
@@ -65,14 +72,16 @@ export async function ShadowReviewPage({
       <Page
         title={t(REVIEW_TITLE[agent])}
         description={t(REVIEW_INTRO[agent])}
-        actions={
-          <div className="flex flex-wrap gap-2 print:hidden">
-            <PrintButton label={t('review.print')} />
-            <Button asChild variant="secondary">
-              <Link href={`/admin/agents/${agent}`}>{t('review.back')}</Link>
-            </Button>
-          </div>
-        }
+        back={{
+          href: assistantHref(ASSISTANT[agent], {
+            view: 'record',
+            company: entityId,
+            from: query.from,
+            to: query.to,
+          }),
+          label: t('review.back'),
+        }}
+        secondary={<PrintButton label={t('review.print')} />}
       >
         {sample === undefined || entityId === undefined ? null : sample.ok ? (
           <ShadowReviewSheet
@@ -81,7 +90,7 @@ export async function ShadowReviewPage({
             replies={agent === 'concierge'}
           />
         ) : (
-          <FailureMessage failure={firstFailure(sample)} />
+          <FailedRead failure={firstFailure(sample)} />
         )}
       </Page>
     </PrintSheet>

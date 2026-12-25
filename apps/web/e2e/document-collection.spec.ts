@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { openCustomer, openView } from './support/customers';
 import { linesOf, TO_DO, WAITING } from './support/lists';
 import { onProject, tabsOf } from './support/projects';
 import { signInThroughScreens } from './support/sign-in';
@@ -147,6 +148,18 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     // Once a day: the button is gone, and the page says since when and what comes next.
     await expect(now.getByText(/^Asked on /)).toContainText('You can ask again tomorrow.');
     await expect(ask).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // The customer's own Papers say the same, with no button for a second time today.
+    await openCustomer(page, customer);
+    await openView(page, 'Papers');
+    const wanted = page.getByRole('region', {
+      name: new RegExp(`(is|are) missing for project ${projectNo}$`),
+    });
+    await expect(wanted.getByText(/Needed for: Survey\. Asked on /)).toContainText(
+      'You can ask again tomorrow.',
+    );
+    await expect(wanted.getByRole('button')).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 

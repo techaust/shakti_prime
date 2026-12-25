@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { Page, PageLayout, type PageProps } from './page';
@@ -34,9 +35,12 @@ describe('the bar of a phone with large text', () => {
       primary: <button type="button">Add order</button>,
       secondary: <button type="button">Export</button>,
     });
+    expect(page).toMatch(/data-action-bar[^>]*><div data-action-row/);
     // The bar's own width decides, in the size of the text, so it is the box that is measured.
-    expect(page).toMatch(
-      /data-action-bar[^>]*foot-bar:\[container-type:inline-size\][^>]*><div class="[^"]*foot-bar:@max-\[15rem\]:flex-wrap/,
+    const styles = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+    expect(styles).toMatch(/\[data-action-bar\] \{\s*@apply [^;]*foot-bar:@container /);
+    expect(styles).toMatch(
+      /@container \(width < 15rem\) \{\s*\[data-action-row\] \{\s*@apply flex-wrap;/,
     );
     expect(page).toContain('data-bar-page');
     // A page without a bar keeps no room for one.
@@ -73,12 +77,12 @@ describe('the page’s header', () => {
 });
 
 describe('the bar of a form', () => {
-  const form = (note?: string) =>
+  const form = (note?: string, failure?: string) =>
     renderToStaticMarkup(
       <PageLayout
         title="Our hours"
         primary={<button type="button">Save</button>}
-        form={{ count: null, noCount: null, note, headerRef: null, barRef: null }}
+        form={{ count: null, noCount: null, note, failure, headerRef: null, barRef: null }}
       >
         <p>The form</p>
       </PageLayout>,
@@ -88,5 +92,11 @@ describe('the bar of a form', () => {
     const noted = form('Everyone sees the new hours at once');
     expect(noted).toMatch(/data-action-bar.*Everyone sees the new hours at once.*Save/);
     expect(form()).not.toContain('<p class="text-text-muted');
+  });
+
+  it('says there what a save could not do (P7)', () => {
+    expect(form(undefined, 'The answer did not arrive')).toMatch(
+      /data-action-bar.*The answer did not arrive.*Save/,
+    );
   });
 });

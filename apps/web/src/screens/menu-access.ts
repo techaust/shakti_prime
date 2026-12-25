@@ -168,7 +168,7 @@ export function visibleActions(grants: readonly PermissionGrant[]): PaletteActio
 
 /**
  * What these grants find in the palette's search besides pages (`searchRecords()`): customers and
- * dealers with whatever else the person reads; quotes, projects, vendors, stock records or team
+ * dealers with whatever else the person reads; quotes, projects, vendors, stock records, staff or team
  * members only; or nothing, for a role whose work is on none of them.
  */
 export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
@@ -176,6 +176,7 @@ export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
   return hasGrant(grants, 'crm.lead.read', 'own') ||
     hasGrant(grants, 'projects.read', 'own') ||
     hasGrant(grants, 'inventory.stock.read', 'own') ||
+    hasGrant(grants, 'hr.leave.approve', 'team') ||
     hasGrant(grants, 'admin.users.write', 'all')
     ? 'records'
     : 'pages';
