@@ -1,6 +1,6 @@
 import type { ScheduleConflictDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { newClashes } from '../../screens/schedule';
+import { isClash, newClashes } from '../../screens/schedule';
 
 /** People by id, as the board and the forms name them. */
 export type Names = Readonly<Record<string, string>>;
@@ -35,6 +35,8 @@ export function useConflictWords(
         return words('noSignIn', { person });
       case 'travel_time':
         return words('travel', { person, needed: neededMin ?? 0, gap: gapMin ?? 0 });
+      case 'asked_away':
+        return words('askedAway', { person });
       case 'unavailable':
         return words(unavailabilityKind ?? 'other', { person });
     }
@@ -57,7 +59,8 @@ export function useClashText(
 /** The first clash of a visit in the few words that its card on the board has room for. */
 export function useShortClash(): (conflicts: readonly ScheduleConflictDto[]) => string | undefined {
   const t = useTranslations('schedule.clash');
-  return ([first]) => {
+  return (conflicts) => {
+    const first = conflicts.find(isClash);
     if (first === undefined) return undefined;
     if (first.kind === 'travel_time') {
       return t('short', { minutes: (first.neededMin ?? 0) - (first.gapMin ?? 0) });

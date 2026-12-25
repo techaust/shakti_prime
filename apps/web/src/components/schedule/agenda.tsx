@@ -7,6 +7,7 @@ import { istDay } from '../../screens/ist';
 import {
   dayOfMonth,
   istTime,
+  awayKey,
   lastMinuteAway,
   minutesInDay,
   SLOT_STATE_TONE,
@@ -93,8 +94,8 @@ export function Agenda({
             const last = lastMinuteAway(one.endsAt);
             const today = !week && istDay(new Date(last)) === days[0];
             return (
-              <li key={one.id}>
-                {t(AWAY[one.kind ?? 'other'], {
+              <li key={awayKey(one)}>
+                {t(one.asked ? 'askedAway' : AWAY[one.kind ?? 'other'], {
                   person: names[one.personId] ?? '',
                   end: today && istTime(last) !== '23:59' ? istTime(last) : formatDate(last),
                 })}

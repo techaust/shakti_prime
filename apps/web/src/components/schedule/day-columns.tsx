@@ -12,6 +12,7 @@ import { cn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import {
+  awayKey,
   dayColumn,
   hoursShown,
   istTime,
@@ -173,7 +174,7 @@ function Column({
     const at = minutesInDay(one, day);
     return at === undefined ? [] : [{ one, ...at }];
   });
-  const allDay = spans.find((span) => span.from === from && span.to === to);
+  const allDay = spans.find((span) => !span.one.asked && span.from === from && span.to === to);
   /** Under the name: how many visits, or why there is none. */
   const has =
     row.kind === 'engineer' && allDay !== undefined && visits.length === 0
@@ -212,9 +213,13 @@ function Column({
         ))}
         {spans.map((span) => (
           <p
-            key={span.one.id}
+            key={awayKey(span.one)}
             style={place(span.from, span.to)}
-            className="bg-surface-2 text-text-muted text-body-dense border-border absolute inset-x-0 overflow-hidden border-b px-2 py-1"
+            className={cn(
+              'text-text-muted text-body-dense border-border absolute inset-x-0 overflow-hidden border-b px-2 py-1',
+              // Not decided yet, the hours are still theirs to be booked in.
+              span.one.asked ? 'border-t border-dashed' : 'bg-surface-2',
+            )}
           >
             {row.kind === 'engineer'
               ? awayWords.inDay(span.one, day)

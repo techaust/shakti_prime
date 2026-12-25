@@ -6,15 +6,16 @@ import { istTime, lastMinuteAway } from '../../screens/schedule';
 
 const KIND = { leave: 'onLeave', training: 'inTraining', other: 'isAway' } as const;
 
-type Away = Pick<BoardAwayDto, 'kind' | 'startsAt' | 'endsAt'>;
+type Away = Pick<BoardAwayDto, 'kind' | 'asked' | 'startsAt' | 'endsAt'>;
 
 /** A time away in the words of the day it lies in: "On leave until 24-12-2026". */
 export function useAwayWords(): {
-  kind: (away: Pick<Away, 'kind'>) => string;
+  kind: (away: Pick<Away, 'kind' | 'asked'>) => string;
   inDay: (away: Away, day: string) => string;
 } {
   const t = useTranslations('schedule.board');
-  const kind = (away: Pick<Away, 'kind'>) => t(KIND[away.kind ?? 'other']);
+  const kind = (away: Pick<Away, 'kind' | 'asked'>) =>
+    t(away.asked ? 'askedAway' : KIND[away.kind ?? 'other']);
   return {
     kind,
     inDay: (away, day) => {

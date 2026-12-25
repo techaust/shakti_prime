@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { saveCrew } from '../../actions/schedule';
 import { istDay } from '../../screens/ist';
-import { scheduleHref, seenClashesIn } from '../../screens/schedule';
+import { isClash, scheduleHref, seenClashesIn } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
 import { ActQuestion } from '../projects/act-question';
 import { toFirstWrong } from '../projects/to-first-wrong';
@@ -117,7 +117,8 @@ export function CrewForm({
     clashes: readonly ScheduleConflictDto[];
     before: readonly ScheduleConflictDto[];
   }>({ clashes: [], before: [] });
-  const clashing = clashes.length > 0;
+  // Leave only asked for is told, and asks for no reason.
+  const clashing = clashes.some(isClash);
   const set = (next: Partial<typeof values>) => {
     setWrong(undefined);
     form.set(next);

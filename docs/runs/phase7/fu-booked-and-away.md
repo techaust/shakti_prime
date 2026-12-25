@@ -127,4 +127,29 @@ Leave and expense claims are decided by the person's **named manager, where thei
 3. Who may decide today by role alone (a General Manager, an Executive, a Team Lead for their own team) keeps it: nobody waits because a manager is away. If the manager leaves or goes away with requests waiting, those move with the answer.
 4. It joins your table: manager at work, away, left, without the right, none named, the asker is the General Manager, the asker is HR, two companies.
 
+### 25-12-2026, seat 6 (lane 1157): who decides now, the table of W38
+
+Built after the owner's answer. The rule is `app.who_decides(company, person, manager's record, permission)` (`hr.leave.approve` or `finance.expense.approve`); it answers who, and by what: `manager`, `general_manager` or `executive`. *At work* is `app.not_at_work()`, the part of the one read that knows no projects: nobody away, left or without a sign-in.
+
+| State | Leave goes to | A claim goes to |
+|---|---|---|
+| Manager at work, whose role may decide (Team Lead, General Manager, Executive) | the manager | the manager |
+| Manager whose role may decide claims only (Project Manager, Accounts) | the General Manager | the manager |
+| Manager whose role may decide neither (Field Engineer, Store Manager …) | the General Manager | the General Manager |
+| Manager on approved leave or otherwise away now | the General Manager; the manager again once back | the same |
+| Manager who only asked for leave | the manager | the manager |
+| Manager who left, was stopped, or has not signed in yet | the General Manager | the same |
+| No manager named | the General Manager | the same |
+| No General Manager, or none at work | the Executives at work; with none at work, every Executive who has not left | the same |
+| The asker is the General Manager | their own manager where one may decide, another General Manager, else the Executives; never themselves | the same |
+| The asker is HR | the Executives, whoever is their manager | the same |
+| Two companies | company by company: the staff record and the roles of the company asked | the same |
+| Nobody at all | nobody: "Nobody can answer it yet. Ask HR." | the same |
+
+Several General Managers or Executives are named together ("Asha or Vikram"): any one of them answers.
+
+**Where it is said:** *Leave to decide* (what goes to the reader first, the rest with "Goes to …"), the request's page, *My leave* and the form that asks, *My claims*, one claim and the form that sends it, the claim's page in Finance, and beside "Works under" on HR's form of a person. The person who asked is told who, never why it is not their manager.
+
+**The right to decide** stays with the role, as the answer asks: whoever the rule names always holds the right, which a test holds it to. For the notice, `fix/fu-next-person` calls `app.who_decides()` from its own definer.
+
 ## Review

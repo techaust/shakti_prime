@@ -28,6 +28,7 @@ import {
   istTime,
   plannedAsRead,
   planProblem,
+  isClash,
   seenClashesIn,
   VISIT_LENGTHS,
   visitHref,
@@ -170,7 +171,9 @@ export function VisitForm({
     /** Those shown before the save found others. */
     before: readonly ScheduleConflictDto[];
   }>({ conflicts: clashes, before: [] });
-  const clashing = conflicts.length > 0;
+  const named = conflicts.length > 0;
+  /** Something stands in the way, so the save asks why; leave only asked for asks nothing. */
+  const clashing = conflicts.some(isClash);
   const [wrong, setWrong] = useState<
     'who' | 'gone' | 'day' | 'start' | 'pick' | 'reason' | undefined
   >();
@@ -257,6 +260,10 @@ export function VisitForm({
       } else send(ends, visit, reason);
       return;
     }
+    if (named) {
+      send(ends, visit, null);
+      return;
+    }
     check.load(
       () =>
         checkScheduleVisit({
@@ -275,10 +282,7 @@ export function VisitForm({
   function send(ends: 'book' | 'keep', visit: SlotMove, overrideReason: string | null) {
     const { entityId } = target;
     // The reason was given for the clashes shown; the save asks again about any other.
-    const over = {
-      overrideReason,
-      seenClashes: overrideReason === null ? [] : seenClashesIn(conflicts),
-    };
+    const over = { overrideReason, seenClashes: seenClashesIn(conflicts) };
     const done = (words: 'booked' | 'kept' | 'moved') => (saved: ScheduleSlotDto) => {
       toast.success(t(words));
       form.done(visitHref(entityId, saved.id));
@@ -502,26 +506,24 @@ export function VisitForm({
               </Field>
             </div>
           ) : null}
+          <ConflictList conflicts={conflicts} before={before} names={names} />
           {clashing ? (
-            <>
-              <ConflictList conflicts={conflicts} before={before} names={names} />
-              <Field
-                id="visit-reason"
-                label={t('reason')}
-                helper={t('reasonHelper')}
-                error={wrong === 'reason' ? t('reasonMissing') : fieldError('overrideReason')}
-              >
-                <Textarea
-                  rows={3}
-                  maxLength={REASON_MAX}
-                  value={values.reason}
-                  onChange={(event) => {
-                    set({ reason: event.currentTarget.value });
-                    setWrong(undefined);
-                  }}
-                />
-              </Field>
-            </>
+            <Field
+              id="visit-reason"
+              label={t('reason')}
+              helper={t('reasonHelper')}
+              error={wrong === 'reason' ? t('reasonMissing') : fieldError('overrideReason')}
+            >
+              <Textarea
+                rows={3}
+                maxLength={REASON_MAX}
+                value={values.reason}
+                onChange={(event) => {
+                  set({ reason: event.currentTarget.value });
+                  setWrong(undefined);
+                }}
+              />
+            </Field>
           ) : null}
           {changed === undefined ? null : <ChangedFacts {...changed} />}
           <div className="text-text-muted flex flex-col gap-1">
@@ -539,7 +541,7 @@ export function VisitForm({
           <ActFailure failure={check.failure} />
           <ActFailure
             // The time that was refused is no longer the one chosen.
-            failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
+            failure={formFailure?.conflicts !== undefined && !named ? undefined : formFailure}
           />
           {/* Enter in a box of the form saves it, as the button in the header does. */}
           <button type="submit" hidden />

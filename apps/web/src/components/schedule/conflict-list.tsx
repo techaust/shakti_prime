@@ -1,6 +1,8 @@
 import type { ScheduleConflictDto } from '@shakti/contracts';
 import { NoticeBand } from '@shakti/ui/notice-band';
+import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
+import { isClash } from '../../screens/schedule';
 import { useConflictWords, type Names } from './use-conflict-words';
 
 /** The clashes of a time, or of the people who join a crew, each in a sentence. */
@@ -21,6 +23,16 @@ export function ConflictList({
   if (conflicts.length === 0) return null;
   // Nobody is booked twice: it is only that somebody left, or cannot sign in yet.
   const going = conflicts.every(({ kind }) => kind === 'cannot_go' || kind === 'no_sign_in');
+  if (!conflicts.some(isClash)) {
+    return (
+      <WaitBand
+        tone="others"
+        title={t('askedTitle')}
+        detail={said.join(' ')}
+        who={t('askedNext')}
+      />
+    );
+  }
   return (
     <NoticeBand
       tone="failed"

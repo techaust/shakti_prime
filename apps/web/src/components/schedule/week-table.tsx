@@ -145,9 +145,19 @@ function Cell({
       )}
     >
       <div className="flex min-w-0 flex-col gap-1">
+        {[...new Set(away.filter((one) => one.asked).map((one) => awayWords.kind(one)))].map(
+          (words) => (
+            <span
+              key={words}
+              className="border-border text-text-muted text-caption rounded-md border border-dashed px-2 py-1"
+            >
+              {words}
+            </span>
+          ),
+        )}
         {[
           ...new Set([
-            ...away.map((one) => awayWords.kind(one)),
+            ...away.filter((one) => !one.asked).map((one) => awayWords.kind(one)),
             ...busy.map((one) => t('elsewhereAt', { times: timesOf(one).times })),
           ]),
         ].map((words) => (

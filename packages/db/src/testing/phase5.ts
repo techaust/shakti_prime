@@ -1040,20 +1040,20 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   'app.leave_requests_guard()': { slice: 'HR1', kind: 'trigger', public: TRIGGER_ONLY },
   // Who decides a person's leave or claims now; for HR, who of a staff may and who does in their place.
   'app.deciders_of(text,uuid[])': {
-    slice: 'fu-booked-and-away',
+    slice: 'HR1',
     kind: 'definer',
     pools: BOTH,
     callers: CONTEXT,
     caller: 'their own record; a colleague’s only to HR, their manager and who decides',
   },
   'app.decides_in_place(smallint)': {
-    slice: 'fu-booked-and-away',
+    slice: 'HR1',
     kind: 'definer',
     pools: BOTH,
     callers: grant('hr.employee.write', 'all'),
   },
   'app.managers_who_decide(smallint)': {
-    slice: 'fu-booked-and-away',
+    slice: 'HR1',
     kind: 'definer',
     pools: BOTH,
     callers: grant('hr.employee.write', 'all'),

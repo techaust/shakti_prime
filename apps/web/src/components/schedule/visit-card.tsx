@@ -4,7 +4,7 @@ import { WentWrongIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { visitHref } from '../../screens/schedule';
+import { isClash, visitHref } from '../../screens/schedule';
 import { useShortClash } from './use-conflict-words';
 import { useVisitWords } from './use-visit-words';
 
@@ -17,7 +17,9 @@ const LOOK = {
 } as const;
 
 export function clashes(visit: Pick<BoardSlotDto, 'state' | 'conflicts'>): boolean {
-  return visit.conflicts.length > 0 && (visit.state === 'proposed' || visit.state === 'confirmed');
+  return (
+    visit.conflicts.some(isClash) && (visit.state === 'proposed' || visit.state === 'confirmed')
+  );
 }
 
 export interface VisitCardProps {

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { istDay } from '../../screens/ist';
-import { istTime, visitHref } from '../../screens/schedule';
+import { awayKey, istTime, visitHref } from '../../screens/schedule';
 import { useAwayWords } from './use-away-words';
 import type { Names } from './use-conflict-words';
 import { useVisitStepName } from './use-visit-step-name';
@@ -74,7 +74,7 @@ export function DayList({ entityId, read }: { entityId: number; read: ScheduleVi
       ),
     })),
     ...read.away.map((one): Line => ({
-      key: one.id,
+      key: awayKey(one),
       at: one.startsAt,
       title: awayWords.inDay(one, day),
       detail: crew ? names[one.personId] : undefined,

@@ -6,6 +6,7 @@ import type {
   BoardSlotDto,
   PlannedSlotAsRead,
   ProjectState,
+  BoardAwayDto,
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
@@ -428,6 +429,17 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
   if (!/^\d{2}:\d{2}$/.test(plan.start)) return 'start';
   return undefined;
 }
+
+/**
+ * Whether something stands in a visit's way. Leave only asked for does not: it is told, and the visit
+ * is saved without a reason once it was.
+ */
+export const isClash = ({ kind }: Pick<ScheduleConflictDto, 'kind'>): boolean =>
+  kind !== 'asked_away';
+
+/** A stretch away among others; leave asked for is given no id. */
+export const awayKey = ({ id, personId, startsAt }: BoardAwayDto): string =>
+  id ?? `${personId}:${startsAt}`;
 
 /** One clash by what a person was shown of it. */
 const clashKey = (c: SeenClash): string =>

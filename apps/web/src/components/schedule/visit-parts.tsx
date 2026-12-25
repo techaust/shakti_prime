@@ -10,7 +10,7 @@ import type { ComponentProps } from 'react';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
-import { endWords, istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
+import { endWords, isClash, istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { useClashText, type Names } from './use-conflict-words';
 import { useVisitStepName } from './use-visit-step-name';
 import { ConfirmVisit, MoveTo, type ActedVisit } from './visit-acts';
@@ -69,7 +69,7 @@ export function ConfirmButton({
       key={factsKey(read.visit)}
       {...props}
       names={namesOf(read.people)}
-      conflicts={clashing ? read.visit.conflicts : []}
+      conflicts={clashing ? read.visit.conflicts : read.visit.conflicts.filter((c) => !isClash(c))}
     />
   );
 }
@@ -134,6 +134,15 @@ export function VisitBand({
             />
           )
         }
+      />
+    );
+  }
+  if (!passed && visit.conflicts.some((clash) => !isClash(clash))) {
+    return (
+      <WaitBand
+        tone="others"
+        title={t('askedAway')}
+        detail={visit.state === 'proposed' ? `${clashes} ${t('clashKept')}` : clashes}
       />
     );
   }

@@ -31,6 +31,7 @@ import {
 import { projectRights } from '../../../../../../screens/project-page';
 import { firstFailure } from '../../../../../../screens/result';
 import {
+  isClash,
   moveVisitHref,
   SLOT_STATE_TONE,
   visitActs,
@@ -71,7 +72,7 @@ export default async function VisitPage({ params }: Props) {
     visitName(visit),
   ]);
   const acts = visitActs(visit, projectState, now);
-  const clashing = acts.move && visit.conflicts.length > 0;
+  const clashing = acts.move && visit.conflicts.some(isClash);
   const acted: ActedVisit = {
     entityId,
     who,

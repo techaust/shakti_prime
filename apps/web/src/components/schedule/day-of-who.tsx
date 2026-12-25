@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { scheduleBoard } from '../../actions/schedule';
 import { formatDate } from '../../screens/format';
-import { minutesInDay, weekdayOf } from '../../screens/schedule';
+import { awayKey, minutesInDay, weekdayOf } from '../../screens/schedule';
 import { useQuery } from '../screens/use-command';
 import { useAwayWords } from './use-away-words';
 import type { Names } from './use-conflict-words';
@@ -122,7 +122,7 @@ function Busy({
       {[
         ...away.map((one) => ({
           at: one.startsAt,
-          key: one.id,
+          key: awayKey(one),
           line: `${whose(one.personId)}${awayWords.inDay(one, day)}`,
           times: undefined,
         })),
