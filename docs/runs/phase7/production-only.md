@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
 | State | part one is built and reported (seat 12, lanes 962 and 991, Opus 5.6 at high, 24-12-2026 to 25-12-2026 UTC), with seat 18's review of its early check mended; part two, the documents, is still to come |
-| Next step | the lead reads *For the lead first* in part one's report; seat 18 reviews part one; then part two |
+| Next step | the lead rules on E1 (the report of 25-12-2026, lane 1130); the first round of mends is in work; seat 18 reviews part one; then part two |
 
 **Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
@@ -701,6 +701,17 @@ The way of testing is exemplary. **All of E1 to E17 are mended in this slice,** 
 **With part two (the documents, and what the last merges bring):** E3, E4, E5, E12, E13, E15, E17, the two PostgreSQL 17 tests as a step, and DATABASE §10. E3: part 4 asks *make a new one?*, and the step reads back that the version is newer. E12: no password on a command line, ever.
 
 The changed workflow files stand each in a commit of its own, with one line that says what the owner reads in it.
+
+### 25-12-2026, seat 12 (lane 1130): the first round of mends, in work
+
+**E1 has met the lead's stop trigger, so nothing of it is in the code: no change of `release.yml`, `next.config.ts` or `ci.yml` for it is committed. The lead rules.** Seen in a clean copy of the commit:
+1. **No version changes.** The frozen lockfile installs the same 1,599 packages, and all 4,815 declared dependencies find the same version as in the ordinary install.
+2. **The flat install does let a package import what it does not declare.** That is what flat means: `web` could import `postgres` or `zod`, which the ordinary install refuses. Nothing found that runs does so: of 29 undeclared imports that find another package than before, the ones looked at stand in tests, examples, benchmarks, browser bundles and strings. The one in running code is `debug`'s optional `supports-color`, which finds 7.2.0 where it found 7.2.0 or 8.1.1.
+3. **The setting given to the install alone is undone.** `pnpm exec` and the adapter's own `pnpm build` compare the install with the settings and lay the ordinary one again; the build then ended with E1's own error. The setting has to stand on the step *Build* too.
+4. **Flat, the adapter gets past E1's error and stops at the next:** 364.5 MB against its limit of 250 MB. 141.7 MB of it are source maps of the server, which Sentry's upload does not delete. Older than the slice too.
+5. **Flat, Chromium and the reading of documents would be left out without a word:** `next.config.ts` names both by their place in pnpm's store, and those patterns find no file.
+
+**Where it stands:** a third build of the copy, with trial changes for 3, 4 and 5 there alone, is under way. The packed server has not been started yet, and the CI job is not written. The other points were built while these builds ran or waited for the lock.
 
 ## Review
 
