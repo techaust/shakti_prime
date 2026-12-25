@@ -119,7 +119,12 @@ async function picked(
   for (const [itemId, qty] of Object.entries(goods)) {
     const line = lines.find((l) => l.itemId === itemId);
     if (line === undefined) throw new Error(`nothing of ${itemId} on the dispatch`);
-    await run(w.manager, pickDispatch, { entityId: E, dispatchId, lineId: line.id, qty });
+    await run(w.manager, pickDispatch, {
+      entityId: E,
+      dispatchId,
+      lineId: line.id,
+      qty: Number(qty).toFixed(3),
+    });
   }
   return dispatchId;
 }
@@ -460,7 +465,7 @@ describe('a kit with a part without a price', () => {
     await gain(w, w.s.binA, plain, '20', '100');
     const orderId = await soldOrder({ kitId: bare, qty: '2', total: '90000.00' });
     // One whole kit of the two, then the other: each is worth a kit.
-    for (const _kit of [1, 2]) {
+    for (let sentKits = 0; sentKits < 2; sentKits += 1) {
       const { dispatchId, value, asked } = await sent(orderId, { [frame.id]: '1', [plain]: '10' });
       expect({ value, asked }).toEqual({ value: '45000.00', asked: false });
       expect((await challanOf(dispatchId)).lines[0]).toMatchObject({

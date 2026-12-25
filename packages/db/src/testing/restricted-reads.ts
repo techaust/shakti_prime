@@ -169,6 +169,13 @@ export interface RestrictedDefiner {
  * (`procurement.po.print`, the vendor's PDF; U2): the registry's one exception.
  */
 export const RESTRICTED_DEFINERS = {
+  'app.dispatch_gate(dispatches)': {
+    of: 'D2',
+    reads: ['dispatch_costs'],
+    checks:
+      'none of its own: called only inside D2’s depart definer, which checks inventory.dispatch.write',
+    answers: 'closed',
+  },
   'app.dispatch_needs_eway(uuid)': {
     of: 'D2',
     reads: ['dispatch_costs'],

@@ -25,8 +25,7 @@ afterAll(closeDb);
 
 /**
  * The one function that may answer null, with why it lets nobody through. Its readers ask it as it
- * stands, never negated, and the dispatch gate itself (`app.dispatch_gate()`) takes null as a yes, so
- * it asks for the bill.
+ * stands, never negated, and the dispatch gate itself (`app.dispatch_gate()`) does not use it.
  */
 const MAY_ANSWER_NULL: Readonly<Record<string, string>> = {
   'app.dispatch_needs_eway(uuid)': 'null says the caller may not be told, or it is a draft',

@@ -576,7 +576,7 @@ const CALLS: Readonly<Record<string, DefinerCall>> = {
       none,
       none,
       sql`(select jsonb_agg(jsonb_build_object('lineId', l.sales_order_line_id, 'itemId', l.item_id,
-                                               'value', '1.00', 'kitValue', null))
+                                               'value', '0.00', 'kitValue', null))
              from dispatch_lines l where l.dispatch_id = ${id(ADDED.draftDispatch)})`,
     ],
   },
