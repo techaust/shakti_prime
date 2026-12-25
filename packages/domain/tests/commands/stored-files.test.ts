@@ -627,7 +627,7 @@ describe('an erasure that comes between two steps wins', () => {
     store: FileStore,
     quote: string,
     between: () => Promise<void>,
-    { fileId = newId(), bytes = PDF, diesAt = 'never' as 'never' | 'reserved' | 'stored' } = {},
+    { fileId = newId(), bytes = PDF, diesAt = 'never' } = {},
   ) {
     const dead = () => Promise.reject(new Error('the process died'));
     const seen = await executeQuery(worker, { entityIds: [E] }, (ctx) =>
