@@ -4,6 +4,7 @@ import type { AnyCommand } from '../src/command/define-command';
 import { istCalendarDate } from '../src/numbering/financial-year';
 import { priceListState } from '../src/queries/pricing/list-state';
 import { readPriceSheet } from '../src/queries/pricing/price-sheet';
+import { projectPeople } from '../src/queries/projects/project-people';
 
 // A press on a page that was opened just now, for the tests of a command's other rules: `seen` is
 // what stands as the press is made. The tests of `seen` itself read the page first and give their
@@ -73,6 +74,29 @@ const page: Readonly<Record<string, (input: Input, person: Principal) => Promise
          where kc.kit_id = ${String(kitId)}`,
     );
     return { sku: kit?.sku ?? sku, name: kit?.name ?? name, components: [...components] };
+  },
+  'projects.project.assign': async ({ projectId }, person) => {
+    const [project] = await asMigrator(
+      (m) => m<{ id: string; ownerId: string | null }[]>`
+        select id, owner_id as "ownerId" from projects where id = ${String(projectId)}`,
+    );
+    return project === undefined
+      ? { owner: null, people: [] }
+      : asPrincipal(person, (ctx) => projectPeople(ctx, project));
+  },
+  'projects.subsidy.application.update': async ({ projectId }) => {
+    const [details] = await asMigrator(
+      (m) => m`
+        select portal_application_no as "portalApplicationNo", consumer_no as "consumerNo", discom,
+               sanctioned_load_kw::text as "sanctionedLoadKw",
+               load_enhancement_required as "loadEnhancementRequired",
+               registered_on::text as "registeredOn",
+               feasibility_approved_on::text as "feasibilityApprovedOn",
+               net_meter_installed_on::text as "netMeterInstalledOn",
+               inspected_on::text as "inspectedOn"
+          from subsidy_applications where project_id = ${String(projectId)}`,
+    );
+    return details;
   },
   'catalogue.pump_curve.set': async ({ itemId }) => ({
     curve: [

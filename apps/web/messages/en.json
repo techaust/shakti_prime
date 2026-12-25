@@ -723,8 +723,6 @@
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
-    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
-    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
@@ -12229,17 +12227,6 @@
     "lost": {
       "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",
       "noAnswer": "No answer came back, so this may not be saved. Check your connection, then press the button again. It is never done twice."
-    },
-    "meanwhile": {
-      "by": "{names} changed this while you had it open.",
-      "byYourself": "You changed this on another page while you had it open here.",
-      "bySomeone": "Someone else changed this while you had it open.",
-      "changed": "Changed: {names}.",
-      "added": "Added: {names}.",
-      "removed": "Taken off: {names}.",
-      "aPerson": "a person",
-      "notSaved": "Nothing of yours is saved yet. See how it is now, then make your change again.",
-      "showNow": "Show how it is now"
     },
     "waiting": {
       "badge": {

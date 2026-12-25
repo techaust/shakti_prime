@@ -990,7 +990,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     projectId: newId(),
     ownerId: null,
     assigneeIds: [],
-    shown: { ownerId: null, assigneeIds: [] },
+    seen: { owner: null, people: [] },
   },
   'projects.template.publish': {
     entityId: 1,
@@ -1178,7 +1178,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
-    shown: {
+    seen: {
       portalApplicationNo: null,
       consumerNo: null,
       discom: null,

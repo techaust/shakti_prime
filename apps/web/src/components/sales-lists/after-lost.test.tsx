@@ -346,12 +346,12 @@ it('Set a price: says what changed on that list alone, keeps what was typed, and
   expect(page()).toContain(en.common.changed.heading);
   expect(page()).toContain('Asha Rao');
   // The form's own words are of what the next press sends.
-  expect(page()).toContain('It is ₹950 on this list now.');
+  expect(page()).toContain('It is ₹950.00 on this list now.');
   expect(page()).toContain(en.priceMaster.setPrice.means.live);
   expect(router.refresh).not.toHaveBeenCalled();
   await choose('live');
   expect(page()).not.toContain(en.common.changed.heading);
-  expect(page()).toContain('It is ₹6,460 on this list now.');
+  expect(page()).toContain('It is ₹6,460.00 on this list now.');
   await choose('draft');
   sent.mockResolvedValue({ ok: true, data: { price: '901.00' } });
   await send(en.priceMaster.setPrice.submitLive);

@@ -155,10 +155,23 @@ export type CompleteMilestoneInput = z.input<typeof CompleteMilestoneInput>;
 /** The most people on one project. */
 export const PROJECT_ASSIGNEES_MAX = 20;
 
+/** Somebody on a project, named only while they have a role in a company of the request. */
+export const ProjectPersonAsRead = z.object({ id: IdSchema, name: z.string().nullable() });
+export type ProjectPersonAsRead = z.infer<typeof ProjectPersonAsRead>;
+
+/** What the page of a project's people opened with: who runs it, and who is on it, in no order. */
+export const ProjectPeopleAsRead = z.object({
+  owner: ProjectPersonAsRead.nullable(),
+  people: z
+    .array(ProjectPersonAsRead)
+    .max(PROJECT_ASSIGNEES_MAX)
+    .transform((all) => all.toSorted((a, b) => (a.id < b.id ? -1 : 1))),
+});
+export type ProjectPeopleAsRead = z.infer<typeof ProjectPeopleAsRead>;
+
 /**
  * `projects.project.assign`: who runs the project (its owner, the Project Manager) and the people
- * on it, each a person of the company; the list replaces the one before. It carries what the page
- * showed (`shown`) and is refused when the people are others by now (`project_people_changed`).
+ * on it, each a person of the company; the list replaces the one before.
  */
 export const AssignProjectInput = z
   .object({
@@ -169,12 +182,7 @@ export const AssignProjectInput = z
       .array(IdSchema)
       .max(PROJECT_ASSIGNEES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
-    shown: z
-      .object({
-        ownerId: IdSchema.nullable(),
-        assigneeIds: z.array(IdSchema).max(PROJECT_ASSIGNEES_MAX),
-      })
-      .strict(),
+    seen: ProjectPeopleAsRead.strict(),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

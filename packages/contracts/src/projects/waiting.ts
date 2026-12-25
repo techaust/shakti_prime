@@ -9,7 +9,7 @@ import { DocumentRequestSendOutcomeSchema } from '../documents/collection';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectFlowSchema, ProjectSegmentSchema, ProjectStateSchema } from './enums';
 import { CmcRegisterLineDto, CmcStateSchema } from './handover';
-import { StepKeySchema } from './projects';
+import { ProjectPeopleAsRead, StepKeySchema } from './projects';
 import { ProjectPersonDto } from './reads';
 import { SubsidyGateKeySchema } from './subsidy';
 
@@ -409,6 +409,8 @@ export const ProjectStaffDto = z
     more: z.boolean(),
     /** The day in India of the project's next visit, which `away` speaks of. */
     visitDay: z.iso.date().nullable(),
+    /** Who runs the project and who is on it, as the save sends them back. */
+    now: ProjectPeopleAsRead,
   })
   .strict();
 export type ProjectStaffDto = z.infer<typeof ProjectStaffDto>;

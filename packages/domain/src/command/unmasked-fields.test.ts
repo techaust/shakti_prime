@@ -186,8 +186,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'projects.subsidy.application.update': {
     portalApplicationNo: AADHAAR,
     consumerNo: AADHAAR,
-    'shown.portalApplicationNo': AADHAAR,
-    'shown.consumerNo': AADHAAR,
+    'seen.portalApplicationNo': AADHAAR,
+    'seen.consumerNo': AADHAAR,
   },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.

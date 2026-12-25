@@ -23,7 +23,8 @@ const ASKS = `
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
     pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
-    catalogue.item.update catalogue.pump_curve.set`;
+    catalogue.item.update catalogue.pump_curve.set projects.project.assign
+    projects.subsidy.application.update`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -134,8 +135,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'calls.call.dial': 'A lead: Call',
   },
   'feat/vs-projects': {
-    'projects.project.assign': 'A project: Its people',
-    'projects.subsidy.application.update': 'A subsidy: Numbers and dates',
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
   },
@@ -307,8 +306,15 @@ const everyName = Object.values(lists).flat();
 
 const alsoWithoutAPage = grouped(ALSO_WITHOUT_A_PAGE);
 
-const shapeOf = (name: string): Readonly<Record<string, z.ZodType>> =>
-  (commands[name]?.input as { shape?: Record<string, z.ZodType> } | undefined)?.shape ?? {};
+interface Shaped {
+  shape?: Readonly<Record<string, z.ZodType>>;
+  /** Of an input that is turned into another as it is read (`.transform()`). */
+  in?: Shaped;
+}
+const shapeOf = (name: string): NonNullable<Shaped['shape']> => {
+  const input = commands[name]?.input as Shaped | undefined;
+  return input?.shape ?? input?.in?.shape ?? {};
+};
 
 /** The facts a command asks its page for, by the names its input gives them. */
 const asksFor = (name: string): string[] =>

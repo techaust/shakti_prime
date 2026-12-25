@@ -15,7 +15,6 @@ import { SendForm } from './send-form';
 // S1): a box drawn afresh, or one with no choice for the value it holds, may never say another
 // thing than the form sends.
 
-const refresh = vi.hoisted(() => vi.fn());
 const actions = vi.hoisted(() => ({
   approveSubsidyGate: vi.fn(),
   rejectSubsidyGate: vi.fn(),
@@ -39,7 +38,7 @@ vi.mock('../shell/form-page', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/projects',
 }));
 
@@ -65,6 +64,7 @@ const STAFF: ProjectStaffDto = {
   people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 1, away: null }],
   more: false,
   visitDay: null,
+  now: { owner: null, people: [] },
 };
 
 const box = (label: string): HTMLInputElement | HTMLSelectElement => {
@@ -105,7 +105,6 @@ const sent = (action: ReturnType<typeof vi.fn>) => action.mock.calls.at(-1)?.[0]
 Element.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
-  refresh.mockReset();
   for (const action of [...Object.values(actions), assignProject, addCostLine]) {
     action.mockReset().mockResolvedValue({ ok: false, error: 'conflict' });
   }
@@ -200,8 +199,11 @@ describe('what a form of a project saves is what its boxes show', () => {
   it('a manager whose name could not be read is not shown as nobody', async () => {
     await mount(
       <PeopleForm
-        project={{ ...project, ownerId: id(9), assigneeIds: [id(8)] }}
-        staff={STAFF}
+        project={project}
+        staff={{
+          ...STAFF,
+          now: { owner: { id: id(9), name: null }, people: [{ id: id(8), name: 'Asha' }] },
+        }}
         chosen={[]}
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
@@ -243,61 +245,127 @@ describe('what a form of a project saves is what its boxes show', () => {
   });
 });
 
-describe('a form saved as a whole sends what it was opened on', () => {
-  const { meanwhile, people } = en.projects;
-
-  it('the details, and says who changed which of them, with the way to see them now', async () => {
-    actions.updateSubsidyApplication.mockResolvedValue({
-      ok: false,
-      error: 'subsidy_details_changed',
-      changed: { by: ['Ravi'], self: false, things: [{ how: 'changed', field: 'consumerNo' }] },
-    });
-    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
-    await click(button(en.subsidy.details.save));
-    await settled();
-    const { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn } = FLOW;
-    expect(sent(actions.updateSubsidyApplication)).toMatchObject({
-      shown: { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn },
-    });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      `Ravi changed this while you had it open. Changed: ${en.subsidy.details.consumerNo}. ${meanwhile.notSaved}`,
-    );
-    await click(button(meanwhile.showNow));
-    expect(refresh).toHaveBeenCalledTimes(1);
+describe('a form saved as a whole, once a colleague changed what it was opened on', () => {
+  const heading = en.common.changed.heading;
+  const page = () => document.body.textContent;
+  const refusal = (changed: string[], now: object, name = 'Ravi') => ({
+    ok: false,
+    error: 'changed_since_read',
+    asRead: { changed, by: { kind: 'person', name }, at: null, now },
   });
 
-  it('the people, and says who was added and who was taken off', async () => {
-    assignProject.mockResolvedValue({
-      ok: false,
-      error: 'project_people_changed',
-      changed: {
-        by: [],
-        self: true,
-        things: [
-          { how: 'changed', field: 'ownerId' },
-          { how: 'added', name: 'Mohan' },
-          { how: 'removed' },
-        ],
-      },
+  it('the details: says what changed, follows it in no box that was typed in, and passes next', async () => {
+    const details = en.subsidy.details;
+    const { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn } = FLOW;
+    const opened = {
+      portalApplicationNo,
+      consumerNo,
+      discom,
+      sanctionedLoadKw,
+      loadEnhancementRequired: false,
+      registeredOn,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    };
+    const now = {
+      consumerNo: 'C/99',
+      discom: 'AVVNL',
+      sanctionedLoadKw: '7.50',
+      registeredOn: '2026-11-05',
+      inspectedOn: '2026-12-01',
+    };
+    actions.updateSubsidyApplication.mockResolvedValueOnce(refusal(Object.keys(now), now));
+    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
+    await type(details.consumerNo, 'C/mine');
+    await type(details.inspectedOn, '20-12-2026');
+    await click(button(details.save));
+    await settled();
+    expect(sent(actions.updateSubsidyApplication)).toMatchObject({ seen: opened });
+    expect(document.activeElement?.textContent).toContain(heading);
+    expect(page()).toContain('Last changed by Ravi.');
+    // What was typed stays; every other box shows the record as it is now.
+    expect([shows(details.consumerNo), shows(details.inspectedOn)]).toEqual([
+      'C/mine',
+      '20-12-2026',
+    ]);
+    expect([
+      shows(details.discom),
+      shows(details.sanctionedLoadKw),
+      shows(details.registeredOn),
+    ]).toEqual(['AVVNL', '7.5', '05-11-2026']);
+    actions.updateSubsidyApplication.mockResolvedValue({ ok: true, data: {} });
+    await click(button(details.save));
+    await settled();
+    expect(sent(actions.updateSubsidyApplication)).toMatchObject({
+      consumerNo: 'C/mine',
+      discom: 'AVVNL',
+      sanctionedLoadKw: '7.5',
+      registeredOn: '2026-11-05',
+      inspectedOn: '2026-12-20',
+      seen: { ...opened, ...now },
     });
+  });
+
+  it('the people: whom a colleague put on stays on beside whom was ticked here', async () => {
+    const { people } = en.projects;
+    const [asha, bina, mohan] = [
+      { id: id(8), name: 'Asha' },
+      { id: id(9), name: 'Bina' },
+      { id: id(10), name: 'Mohan' },
+    ];
+    const now = { owner: mohan, people: [asha, mohan, { id: id(11), name: null }] };
+    assignProject.mockResolvedValueOnce(refusal(['owner', 'people'], now));
     await mount(
       <PeopleForm
-        project={{ ...project, ownerId: id(8), assigneeIds: [id(8)] }}
-        staff={STAFF}
+        project={project}
+        staff={{
+          ...STAFF,
+          people: [asha, bina].map((p) => ({
+            ...p,
+            roleKey: 'field_engineer',
+            projects: 0,
+            away: null,
+          })),
+          now: { owner: null, people: [asha] },
+        }}
         chosen={[]}
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
         back={back}
       />,
     );
+    const tick = (name: string) => {
+      const found = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(
+        (input) => input.closest('label')?.textContent.startsWith(name) === true,
+      );
+      if (found === undefined) throw new Error(`no box "${name}"`);
+      return found;
+    };
+    await click(tick('Asha'));
+    await click(tick('Bina'));
     await click(button(people.save));
     await settled();
     expect(sent(assignProject)).toMatchObject({
-      shown: { ownerId: id(8), assigneeIds: [id(8)] },
+      ownerId: null,
+      assigneeIds: [id(9)],
+      seen: { owner: null, people: [asha] },
     });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      `${meanwhile.byYourself} Changed: ${people.manager}. Added: Mohan. Taken off: ${meanwhile.aPerson}. ${meanwhile.notSaved}`,
-    );
+    expect(document.activeElement?.textContent).toContain(heading);
+    expect(page()).toContain(`Asha, Mohan, ${people.someone}`);
+    expect(shows(people.manager)).toBe('Mohan');
+    expect([tick('Asha'), tick('Bina'), tick('Mohan')].map((box) => box.checked)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    await click(button(people.save));
+    await settled();
+    expect(sent(assignProject)).toMatchObject({
+      ownerId: id(10),
+      assigneeIds: [id(9), id(10), id(11)],
+      seen: now,
+    });
   });
 });
 

@@ -2,6 +2,7 @@ import {
   CancelSubsidyInput,
   CreditSubsidyInput,
   DomainError,
+  SubsidyDetailsAsRead,
   SubsidyFlowDto,
   SubsidyProjectInput,
   UpdateSubsidyApplicationInput,
@@ -11,7 +12,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
-import { changedMeanwhile } from '../../command/changed-meanwhile';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { projectDcrProblems } from '../../queries/inventory/dispatch-gates';
 import { readGates, readSubsidyFlow, stageMissingDocuments } from '../../queries/projects/subsidy';
@@ -596,9 +597,9 @@ const APPLICATION_AUDIT_FIELDS = [
  * `projects.subsidy.application.update`: the portal's application number, the consumer number,
  * the DISCOM, the sanctioned load, whether the load must be increased (at the survey only) and the
  * dates the portal shows, as typed by hand. The sanctioned load never changes once feasibility is
- * approved (`sanctioned_load_locked`), here and in the application's guard. It carries what its
- * form was opened on (`shown`) and is refused when any of it is another by now, with who changed
- * what. A day that changes is held to the rules of a day; one that stands is left as it is.
+ * approved (`sanctioned_load_locked`), here and in the application's guard. The form sends the
+ * details it opened with (`seen`), since it saves all of them. A day that changes is held to the
+ * rules of a day; one that stands is left as it is.
  */
 export const updateSubsidyApplication = defineCommand({
   name: 'projects.subsidy.application.update',
@@ -612,26 +613,28 @@ export const updateSubsidyApplication = defineCommand({
   unmaskedFields: [
     'portalApplicationNo',
     'consumerNo',
-    'shown.portalApplicationNo',
-    'shown.consumerNo',
+    'seen.portalApplicationNo',
+    'seen.consumerNo',
   ],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const { project, application: app } = await lockFlow(ctx, input.entityId, input.projectId);
     requireRunning(app);
-    // What another person saved while this form was open is never put back.
-    const { shown } = input;
-    const changed = APPLICATION_AUDIT_FIELDS.filter((key) =>
-      key === 'sanctionedLoadKw' ? !sameLoad(shown[key], app[key]) : shown[key] !== app[key],
-    );
-    if (changed.length > 0) {
-      throw await changedMeanwhile(
+    // What another person saved while this form was open is never put back unread.
+    const { seen } = input;
+    await assertAsRead(ctx, {
+      seen,
+      now: app,
+      dto: SubsidyDetailsAsRead,
+      by: await projectChangedBy(
         ctx,
-        'subsidy_details_changed',
-        await projectChangedBy(ctx, project.id, 'details', changed),
-        changed.map((field) => ({ how: 'changed', field })),
-      );
-    }
+        project.id,
+        'details',
+        APPLICATION_AUDIT_FIELDS.filter((key) =>
+          key === 'sanctionedLoadKw' ? !sameLoad(seen[key], app[key]) : seen[key] !== app[key],
+        ),
+      ),
+    });
     if (
       app.sanctionedLoadLockedAt !== null &&
       !sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)

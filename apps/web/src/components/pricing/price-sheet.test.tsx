@@ -427,7 +427,7 @@ describe('against what the database holds', () => {
     await click(button(words.tryAgain, table()));
     await settled();
     expect(rowOf(1)).not.toContain(words.saved);
-    expect(rowOf(1)).toContain('It was changed from ₹901 to ₹950 while you had it open.');
+    expect(rowOf(1)).toContain('It was changed from ₹901.00 to ₹950.00 while you had it open.');
     expect(failed(1)).toBe(true);
     await click(button(words.tryAgain, table()));
     await settled();
@@ -443,7 +443,7 @@ describe('against what the database holds', () => {
     expect(inDatabase(2)).toBe('950.00');
     expect([box(2).value, failed(2), asksBeforeLeaving()]).toEqual(['777', true, true]);
     expect(rowOf(2)).toContain(
-      'Asha Rao changed it from ₹200 to ₹950 while you had it open. Yours is not saved.',
+      'Asha Rao changed it from ₹200.00 to ₹950.00 while you had it open. Yours is not saved.',
     );
     await click(button(words.tryAgain, table()));
     await settled();
@@ -454,11 +454,11 @@ describe('against what the database holds', () => {
   it('says it of a first price, of one’s own on another page, and shows it on Escape', async () => {
     stored[rows[0].id] = '50.00';
     await enter(1, '10');
-    expect(rowOf(1)).toContain('Asha Rao set it to ₹50 while you had it open.');
+    expect(rowOf(1)).toContain('Asha Rao set it to ₹50.00 while you had it open.');
     by = { kind: 'self' };
     stored[rows[0].id] = '60.00';
     await enter(1, '11');
-    expect(rowOf(1)).toContain('You changed it from ₹50 to ₹60 on another page.');
+    expect(rowOf(1)).toContain('You changed it from ₹50.00 to ₹60.00 on another page.');
     await acted(() => {
       box(1).focus();
     });
