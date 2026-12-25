@@ -2,6 +2,7 @@ import {
   AgentRoleKeySchema,
   DomainError,
   NotifyJob,
+  VisitPeopleChangedPayload,
   type DeliveredEvent,
   type NotifyEventInput,
   type NotifyResult,
@@ -149,6 +150,26 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         event: 'projects.visit.cancelled',
         slotId: event.aggregateId,
         projectId: String(p.projectId),
+      };
+    case 'projects.visit.people_changed': {
+      const { projectId, startsAt, left, joined } = VisitPeopleChangedPayload.strip().parse(p);
+      return {
+        ...base,
+        event: 'projects.visit.people_changed',
+        slotId: event.aggregateId,
+        projectId,
+        startsAt,
+        left,
+        joined,
+      };
+    }
+    case 'projects.visit.person_away':
+      return {
+        ...base,
+        event: 'projects.visit.person_away',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+        awayId: String(p.awayId),
       };
     case 'projects.qc.rejected':
       return { ...base, event: 'projects.qc.rejected', inspectionId: event.aggregateId };

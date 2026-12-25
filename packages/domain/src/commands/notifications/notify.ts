@@ -429,7 +429,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           subjectType: 'project',
           subjectId: p.project_id,
           payload: {},
-          dedupeKey: `visit_assigned:${input.eventId}`,
+          // Named by its visit, so that whoever joins its crew meanwhile is not told of it twice.
+          dedupeKey: `visit_assigned:${input.slotId}:${input.eventId}`,
         }));
     }
     case 'projects.visit.cancelled': {
@@ -463,6 +464,63 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         subjectId: input.projectId,
         payload: {},
         dedupeKey: `visit_cancel_not_told:${input.slotId}`,
+      }));
+    }
+    case 'projects.visit.time_not_told': {
+      // The customer of a visit booked or moved was not told on WhatsApp: whoever changed it last
+      // calls them, or the project's people when that person may get no notice, and nobody when the
+      // customer was erased; once for each time the visit is given.
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_visit_cancel_people(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                                  ${input.changedBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'visit_time_not_told',
+        subjectType: 'project',
+        subjectId: input.projectId,
+        payload: {},
+        dedupeKey: `visit_time_not_told:${input.slotId}:${input.startsAt}`,
+      }));
+    }
+    case 'projects.visit.people_changed': {
+      // A confirmed visit taken from people, in the words of a cancelled one, and joined by others
+      // with their crew. One put back or taken off since is told nothing: the later event tells. Nor
+      // is one whom the visit's booking, handled after they joined, told already.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, project_id, goes
+              from app.notice_visit_change_people(${input.entityId}::smallint, ${input.slotId}::uuid,
+                                                  ${`{${input.left.join(',')}}`}::uuid[],
+                                                  ${`{${input.joined.join(',')}}`}::uuid[],
+                                                  ${input.startsAt}::timestamptz,
+                                                  ${input.eventId}::uuid)`,
+      )) as unknown as { user_id: string; project_id: string; goes: boolean }[];
+      return people.map((p) => {
+        const type = p.goes ? 'visit_assigned' : 'visit_cancelled';
+        return {
+          userId: p.user_id,
+          type,
+          subjectType: 'project' as const,
+          subjectId: p.project_id,
+          payload: {},
+          dedupeKey: `${type}:${input.slotId}:${input.eventId}`,
+        };
+      });
+    }
+    case 'projects.visit.person_away': {
+      // Leave approved over a visit: the project's owner, or its managers, once a visit and leave.
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_project_people(${input.entityId}::smallint, ${input.projectId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'visit_person_away',
+        subjectType: 'project',
+        subjectId: input.projectId,
+        payload: {},
+        dedupeKey: `visit_person_away:${input.slotId}:${input.awayId}`,
       }));
     }
     case 'projects.qc.rejected': {

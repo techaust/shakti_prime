@@ -95,7 +95,7 @@ The second review looks at the cost and the matrix; the first at the page of eac
 
 ### 25-12-2026, seat 8: built, before the runs on clean databases
 
-**The policy** (`packages/db/migrations/0499_fu_chat_readers_rls.sql`). A customer's chat is read by a person who may open the customer in that company **and** reads one of their leads there that is not put away, or may write to them; and by whoever handles an open privacy case of theirs. A chat with no customer stays with `messaging.send` for the company. An agent reads a chat only in a run bound to it (your answer 1). The messages, the files and the visit times offered follow. With no context, nothing.
+**The policy** (`packages/db/migrations/0501_fu_chat_readers_rls.sql`). A customer's chat is read by a person who may open the customer in that company **and** reads one of their leads there that is not put away, or may write to them; and by whoever handles an open privacy case of theirs. A chat with no customer stays with `messaging.send` for the company. An agent reads a chat only in a run bound to it (your answer 1). The messages, the files and the visit times offered follow. With no context, nothing.
 
 **The table cannot drift from the policy.** SECURITY §3.2 now holds the table (11 roles × 7 kinds of customer: `chat`, `times`, –). `chat-readers.test.ts` reads that table out of the document and asks each cell of the database in all four companies, for the chat, its message and its photo. A changed cell, or a changed policy, fails it. Beside it: each of the six agents with a run bound to a chat and with none, the workers and the connector, another company, a lead in one company and a chat in two, no context, the privacy case (open, in hand, closed, by the person, by the lead), and the times.
 
@@ -121,14 +121,18 @@ In the plan each right is one InitPlan, run once. The customer and the lead are 
 
 **The definers, the workers and the assistants.** The policy touches no definer: they belong to a role that passes over row security. The workers' principal held no right to read a chat by the policy and holds none. Of the assistants only the Concierge reads one by the policy, the chat of its run, as before; no file of an assistant changed.
 
-**What each open branch needs at its join, the silent clashes first.** None of the five writes this policy, or `app.whatsapp_send_scope_ok()`, or one of the two new functions, so no later text puts the old rule back.
+**What each open branch needs at its join, the silent clashes first.** None of the four writes this policy, or `app.whatsapp_send_scope_ok()`, or one of the two new functions, so no later text puts the old rule back.
 1. **`feat/vs-customers`, silent:** `lastContactsOf()` (`queries/crm/customer-work.ts`) reads `whatsapp_threads` as the caller. Nothing fails, but the Inventory Manager, and the Project Manager and Accounts for a customer with no lead, stop seeing the day of the last message in the customers' list. If that day is wanted, it comes from `app.whatsapp_customer_facts()`, one customer at a time.
 2. **`feat/vs-customers`, silent:** `history-view.tsx` draws the chats only with `chats={header.readsLeads}`. Whoever may write but reads no lead is shown nothing, and the times are shown to nobody. At the join the condition goes, and the part is drawn for everybody: it decides by itself.
 3. **`feat/vs-customers`, in conflict:** `whatsapp-chats.tsx` (both changed the read; keep its `PartFailure`, whose retry must read the times too, and this slice's `ChatFacts`), and `queries/messaging/whatsapp.ts` (it took the waiting list out to `chats.ts`; its `ANSWERABLE` says the same as `MAY_ANSWER`, and Home's `calls.ts` then imports the one that stays). `no-order-amounts.test.ts`: its lists with this slice's reader.
 4. **`fix/fu-told-whatsapp`:** nothing of this slice in its functions; all it reads chats by are definers (`app.whatsapp_customer_chat()`, `app.whatsapp_claim_send()`, `app.whatsapp_queue_milestone()`, `app.documents_request_route()`, `app.payment_reminder_queue()`, `visits_told`, and the two of messages that wait). If it changes how long a message handed over may go unanswered (120 seconds, `SEND_ANSWER_SECONDS`), the same two minutes stand in `app.whatsapp_customer_facts()`. The clash of its `app.whatsapp_claim_send()` with `fix/fu-erase-assistants` stands as reported there.
 5. **`fix/fu-erase-assistants`, `fix/fu-lead-asker`:** nothing. Their reads are definers.
-6. **`feat/vs-visits`:** nothing in its functions; its migrations 0495 and 0496 take new numbers, since `join/two` holds 0498 and this slice 0499.
-7. **All five** add names to the list of `grants.test.ts` and rows to DATABASE §4.1: both sides stay.
+6. **All four** add names to the list of `grants.test.ts` and rows to DATABASE §4.1: both sides stay.
+
+**`feat/vs-visits`, done here** (`join/two` at 1c9389a03 is taken in; this slice's migration stands after its two, at 0501). Its functions were read one by one against the new rule, and none needs a change:
+- `app.visit_booked_check()` is its one read of chats: a definer over `app.whatsapp_customer_chat()`, for a person who books the company's visits. It answers one word, whether the customer will be told and why not. That is the fact without the words, which a Project Manager keeps for a customer with no lead.
+- `app.visit_offer_busy()`, `app.visit_booked_by()`, `app.notice_visit_change_people()`, `app.people_not_going()` and `app.visits_of_leave()` read visits, crews and leave, no chat.
+- What its pages read as the caller are visits, papers and requests; the times offered in a chat (`visit_offers`) stay open to whoever schedules or reads the company's projects, and otherwise follow the chat.
 
 **Unfinished:** the journeys and the whole security suite, on clean databases.
 
