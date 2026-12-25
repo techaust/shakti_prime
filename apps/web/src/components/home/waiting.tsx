@@ -48,10 +48,8 @@ export async function LineButton({
  * an approver, and else who does it.
  */
 function cannotKey(kind: WaitingLine['kind'], row: WaitingRow | undefined): string {
-  const own =
-    kind === 'purchase_orders_to_approve' &&
-    (row?.reason === 'po_approval_limit' || row?.reason === 'po_self_approval');
-  return `kind.${kind}.${own ? row.reason : 'cannot'}`;
+  const own = kind === 'purchase_orders_to_approve' ? (row?.reason ?? null) : null;
+  return `kind.${kind}.${own ?? 'cannot'}`;
 }
 
 /** What keeps goods from being collected, as the row says it; whom to ask where that is not told. */

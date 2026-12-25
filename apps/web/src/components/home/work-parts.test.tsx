@@ -499,6 +499,7 @@ const slot = (id: string, from: string, to: string, over: object = {}) => ({
   place: 'Sikar',
   step: { key: 'survey', title: null },
   clashes: false,
+  gone: null,
   clashesWith: [],
   ...over,
 });
@@ -534,6 +535,12 @@ describe('the Project Manager', () => {
     const shown = await html(<Clashes reach={reach} />);
     expect(shown).toContain('Mukesh has a visit that clashes');
     expect(shown).toContain('They are away or busy then, or cannot get there in time.');
+    answers.by.homeScheduleToday = lanes([
+      slot('a', '08:30', '10:00', { clashes: true, gone: 'left' }),
+    ]);
+    const left = await html(<Clashes reach={reach} />);
+    expect(left).toContain('They no longer work here, so somebody else has to go.');
+    expect(left).not.toContain('They are away');
   });
 
   it('names three clashes and says how many more there are, with the way to the day', async () => {

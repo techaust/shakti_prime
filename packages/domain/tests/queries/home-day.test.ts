@@ -927,9 +927,11 @@ describe('an engineer’s visits beyond the ten next', () => {
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
         for (const [i, id] of ids.entries()) {
-          await tx`insert into schedule_slots (id, entity_id, project_id, engineer_id, starts_at, ends_at, state,
+          await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at, state,
                                                proposed_by, confirmed_at, confirmed_by, created_by)
-            values (${id}, ${E}, ${d.projects.fresh}, ${me}, ${at((i + 3) * DAY)}, ${at((i + 3) * DAY + HOUR)},
+            values (${id}, ${E}, ${d.projects.fresh},
+                    (select id from project_milestones where project_id = ${d.projects.fresh}
+                      order by position limit 1), ${me}, ${at((i + 3) * DAY)}, ${at((i + 3) * DAY + HOUR)},
                     'confirmed', ${me}, ${at(0)}, ${me}, ${me})`;
         }
       }),

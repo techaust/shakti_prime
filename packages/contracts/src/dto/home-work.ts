@@ -3,6 +3,7 @@ import { MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { DispatchStateSchema } from '../inventory/dispatch';
 import { QcInspectionStateSchema } from '../projects/qc';
+import { VisitStandingSchema } from '../projects/schedule';
 import { StaffRoleKeySchema } from '../roles';
 import { CalendarDateSchema } from '../tax/engine';
 import { HomeMarkDto, HomePersonDto, HomeStepDto, HomeWaitingDto } from './home-day';
@@ -73,10 +74,12 @@ export const HomeScheduledVisitDto = z
     place: z.string().nullable(),
     step: HomeStepDto,
     /**
-     * The schedule marks it for this person: they are on two visits, away, or have no time to
-     * travel. A visit that is done never is.
+     * The schedule marks it for this person: they are on two visits, away, have no time to travel,
+     * or can go on no visit. A visit that is done never is.
      */
     clashes: z.boolean(),
+    /** Why this person can go on no visit: they left the company, or cannot sign in yet. */
+    gone: VisitStandingSchema.exclude(['goes']).nullable(),
     /** The other visits it clashes with for them; none where they are away then. */
     clashesWith: z.array(IdSchema),
   })

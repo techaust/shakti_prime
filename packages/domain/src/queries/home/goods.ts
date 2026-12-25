@@ -5,6 +5,7 @@ import {
   type HomeMarkDto,
   type HomeWaitingDto,
   type Principal,
+  type PurchaseOrderApprovalHold,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { toPaise } from '../../money/paise';
@@ -247,6 +248,14 @@ interface OrderWords {
   vendor_active: boolean | null;
 }
 
+/** Why an approver cannot approve a draft, the reason that names another person first. */
+const WHY_NOT = [
+  'po_approval_limit',
+  'po_self_approval',
+  'purchase_order_vendor_inactive',
+  'po_lines_incomplete',
+] as const satisfies readonly PurchaseOrderApprovalHold[];
+
 interface RatedLine {
   po_id: string;
   amount: string | null;
@@ -319,12 +328,9 @@ export async function homePurchaseOrdersToApprove(
     return {
       amount: totals?.grandTotal ?? null,
       mayDecide: approves && holds.length === 0,
-      // Above the limit only an Executive approves, whoever drafted it; only an approver is told.
-      reason: !approves
-        ? null
-        : (holds.find((h) => h === 'po_approval_limit') ??
-          holds.find((h) => h === 'po_self_approval') ??
-          null),
+      // Above the limit only an Executive approves, whoever drafted it, before what the draft itself
+      // still lacks; only an approver is told.
+      reason: approves ? (WHY_NOT.find((h) => holds.includes(h)) ?? null) : null,
     };
   };
   return waiting('purchase_orders_to_approve', entityId, set, (r) => {

@@ -34,7 +34,7 @@ export async function homeSchedule(
   const entityId = oneCompany(ctx);
   const today = homeToday(now).day;
   const day = input.day === 'today' ? today : addDays(today, 1);
-  const board = await scheduleBoard(ctx, { entityId, firstDay: day, days: 1 });
+  const board = await scheduleBoard(ctx, { entityId, firstDay: day, days: 1 }, now);
   const members = new Map(board.crewMembers.map((c) => [c.crewId, c.memberIds]));
   const visits = board.slots.map((s) => ({
     people: s.engineerId === null ? (members.get(s.crewId ?? '') ?? []) : [s.engineerId],
@@ -60,6 +60,11 @@ export async function homeSchedule(
         return {
           ...visit,
           clashes: theirs.length > 0,
+          gone: theirs.some((c) => c.kind === 'cannot_go')
+            ? ('left' as const)
+            : theirs.some((c) => c.kind === 'no_sign_in')
+              ? ('no_sign_in' as const)
+              : null,
           clashesWith: [...new Set(theirs.flatMap((c) => c.slotId ?? []))],
         };
       });

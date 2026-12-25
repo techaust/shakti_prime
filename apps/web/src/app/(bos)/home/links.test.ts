@@ -355,6 +355,7 @@ const schedule = (entityId: number) => ({
       place: 'A village',
       step: { key: 'survey', title: null },
       clashes: n < 5,
+      gone: null,
       clashesWith: [],
     })),
     away: [],

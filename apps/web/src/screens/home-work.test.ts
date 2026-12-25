@@ -53,6 +53,7 @@ const visit = (
   place: 'Dudu',
   step: { key: 'survey', title: null },
   clashes: false,
+  gone: null,
   clashesWith: [],
   ...o,
 });

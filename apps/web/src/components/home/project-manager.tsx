@@ -72,6 +72,7 @@ export async function Clashes({ reach }: { reach: HomeReach }) {
         const [first, second, ...others] = clash.visits;
         if (first === undefined) return null;
         const names = clash.names.join(', ');
+        const [gone] = clash.visits.flatMap((v) => v.gone ?? []);
         const title =
           second === undefined
             ? t('one', { names, count: clash.names.length })
@@ -81,15 +82,16 @@ export async function Clashes({ reach }: { reach: HomeReach }) {
             key={clash.id}
             icon={<VisitScheduleIcon />}
             title={title}
-            detail={
-              second === undefined
-                ? t('detailOne', { visit: visitAt(first) })
-                : t('detail', {
+            detail={[
+              second !== undefined
+                ? t('detail', {
                     first: visitAt(first),
                     second: visitAt(second),
                     more: others.length,
                   })
-            }
+                : t(gone === undefined ? 'detailOne' : 'detailGone', { visit: visitAt(first) }),
+              ...(gone === undefined ? [] : [t(`gone.${gone}`)]),
+            ].join(' ')}
             lateText={t('word')}
             {...(reach.opens(clash.entityId, 'projects-schedule')
               ? {

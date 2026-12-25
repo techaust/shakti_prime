@@ -1891,7 +1891,9 @@
           "amount": "Purchase order {number} for {amount}, drafted {when}.",
           "cannot": "An Executive or the Inventory Manager approves.",
           "po_approval_limit": "It is above your limit, so an Executive approves it.",
-          "po_self_approval": "You drafted it, so somebody else approves it."
+          "po_self_approval": "You drafted it, so somebody else approves it.",
+          "purchase_order_vendor_inactive": "The supplier is archived, so the draft is to be cancelled.",
+          "po_lines_incomplete": "Every item needs its rate and a GST rate first."
         },
         "purchase_orders_late": {
           "one": "Goods from {who} are late",
@@ -2261,6 +2263,11 @@
       "visit": "{visit}, {from} to {to}",
       "detail": "{first}, and {second}.{more, plural, =0 {} one { One more visit clashes with them.} other { # more visits clash with them.}}",
       "detailOne": "{visit}. They are away or busy then, or cannot get there in time.",
+      "detailGone": "{visit}.",
+      "gone": {
+        "left": "They no longer work here, so somebody else has to go.",
+        "no_sign_in": "They cannot sign in yet, so somebody else has to go."
+      },
       "more": "{count, plural, one {# more clash} other {# more clashes}} today",
       "moreDetail": "The schedule has them all."
     },
