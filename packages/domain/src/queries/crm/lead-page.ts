@@ -38,7 +38,7 @@ import {
   stagesOf,
   type LeadCalls,
 } from './lead-parts';
-import { sizesOf } from './list-board-leads';
+import { sizesOf } from './lead-facts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 

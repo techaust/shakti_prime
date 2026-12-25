@@ -15,6 +15,7 @@ import { ruleInput, wholeOrEmpty } from './pipeline-settings';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
 import { measurement } from './sizing';
 import { countedQtyFromTyped } from './stock-counts';
+import { lineQty } from './returns';
 import { loadFromTyped } from './subsidy';
 import { readTypedPrice } from './typed-price';
 import { rateFromTyped } from './typed-rate';
@@ -49,6 +50,10 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   'a whole number of a pipeline': (typed) => {
     const whole = wholeOrEmpty(typed);
     return Number.isNaN(whole) ? undefined : whole;
+  },
+  'what comes back, goes back or is left over': (typed) => {
+    const read = lineQty(typed, '999999.000');
+    return read.kind === 'qty' ? read.qty : undefined;
   },
 };
 
@@ -151,9 +156,13 @@ describe('what a box says of a number it cannot take', () => {
     en.projects.qc.numberWrong,
     en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
+    en.returns.decide.noNumber,
+    en.returns.form.noNumber,
+    en.returns.leftoverList.noNumber,
+    en.returns.leftovers.noNumber,
     en.systems.assistant.limitInvalid,
     en.targets.wrong,
-    en.warranty.dialogs.creditInvalid,
+    en.warranty.ask.amountWrong,
   ])('shows where the point goes: %s', (sentence) => {
     expect(sentence).toMatch(/\d\.\d|(?:after|with) (?:a|the) point/);
   });

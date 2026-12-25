@@ -60,10 +60,11 @@ describe('PlainTable, sorted by its headings', () => {
 
   it("puts the heading's words and the sign in the caller's own link", () => {
     expect(wide).toMatch(
-      /<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=late" data-app-link="yes" class="[^"]+"><span>Late calls<\/span><svg[^>]*lucide-chevron-down/,
+      /<th scope="col" aria-sort="descending"[^>]*><a href="\?sort=late" data-app-link="yes" class="[^"]+"><span><svg[^>]*lucide-chevron-down.*?<\/svg><span[^>]*>Late calls<\/span><\/span><\/a>/,
     );
     expect(wide).toMatch(/<th scope="col" aria-sort="none"[^>]*><a href="\?sort=name"/);
-    expect(wide).toMatch(/lucide-chevrons-up-down/);
+    // Where the words begin at the left the sign follows them, in the same line of words.
+    expect(wide).toMatch(/<span[^>]*>Caller<svg[^>]*lucide-chevrons-up-down/);
     // A heading that sorts nothing says nothing of it.
     expect(wide).toMatch(/<th scope="col" class="[^"]*">Calls made<\/th>/);
   });

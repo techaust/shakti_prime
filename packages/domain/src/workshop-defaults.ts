@@ -87,6 +87,11 @@ export interface WorkshopDefaults {
     /** Days without a movement after which ageing and the home flag an item held (STOCK-1). */
     readonly noMovementDays: number;
   };
+  // R3 warranty claims
+  readonly warranty: {
+    /** Days a claim waits for its vendor's answer before a person has to ask for it. */
+    readonly vendorAnswerDays: number;
+  };
   // HR1 people and leave
   readonly hr: {
     /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
@@ -575,6 +580,11 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // H4 the Inventory home and stock reports
     /** Phase 3 design §8.2, §10: stock without movement for 180 days in ageing. For STOCK-1. */
     noMovementDays: 180,
+  },
+  // R3 warranty claims
+  warranty: {
+    /** Decided by the owner on 24-12-2026: a claim that waits 15 days for the vendor asks for a person. */
+    vendorAnswerDays: 15,
   },
   // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
   hr: {

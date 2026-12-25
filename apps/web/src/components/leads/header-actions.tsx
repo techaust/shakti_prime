@@ -1,5 +1,6 @@
 import type { PermissionGrant } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
+import { AddIcon } from '@shakti/ui/icons';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { visibleNav } from '../../screens/menu-access';
@@ -11,7 +12,6 @@ import { visibleNav } from '../../screens/menu-access';
  */
 export async function leadsHeaderActions(grants: readonly PermissionGrant[]) {
   const t = await getTranslations('leads');
-  const nav = await getTranslations('nav');
   const open = visibleNav(grants);
   const opens = (id: string) => open.some((screen) => screen.id === id);
   return {
@@ -19,7 +19,10 @@ export async function leadsHeaderActions(grants: readonly PermissionGrant[]) {
       ? {
           primary: (
             <Button asChild>
-              <Link href="/leads/new">{t('add')}</Link>
+              <Link href="/leads/new">
+                <AddIcon aria-hidden />
+                {t('add')}
+              </Link>
             </Button>
           ),
         }
@@ -28,7 +31,7 @@ export async function leadsHeaderActions(grants: readonly PermissionGrant[]) {
       ? {
           secondary: (
             <Button asChild variant="secondary">
-              <Link href="/leads/walk-in">{nav('walkIn')}</Link>
+              <Link href="/leads/walk-in">{t('atCounter')}</Link>
             </Button>
           ),
         }

@@ -5,8 +5,10 @@ import {
   projectName,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
+import { openView } from './support/customers';
 import { lostPress, numberOnPage, quantityOf, workingItOut } from './support/sales';
 import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { SIZING_AGENT } from './support/users';
@@ -96,7 +98,8 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
       timeout: 30_000,
     });
-    await page
+    await openView(page, 'Quotes and orders');
+    await tableOrCards(page, 'Quotes and orders')
       .getByRole('link', { name: /^SS\/Q\/\d{4}-\d{2}\/\d{4,}$/ })
       .first()
       .click();

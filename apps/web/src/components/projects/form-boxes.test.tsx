@@ -30,8 +30,17 @@ vi.mock('../../actions/project-board', () => ({ loadProjectStaff: vi.fn() }));
 vi.mock('../../actions/project-qc', () => ({ addCostLine }));
 vi.mock('./gate-pack', () => ({ GatePack: () => null }));
 vi.mock('../shell/form-page', () => ({
-  FormPage: ({ children, save }: { children: ReactNode; save: ReactNode }) => (
+  FormPage: ({
+    children,
+    save,
+    failure,
+  }: {
+    children: ReactNode;
+    save: ReactNode;
+    failure: ReactNode;
+  }) => (
     <>
+      {failure}
       {children}
       {save}
     </>

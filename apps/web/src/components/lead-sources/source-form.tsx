@@ -163,6 +163,13 @@ export function SourceForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={
+        <FormFailure
+          failure={formFailure}
+          setting="source"
+          fieldName={(field) => t(`setting.${field as keyof ReturnType<typeof openedSource>}`)}
+        />
+      }
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('save')}
@@ -188,11 +195,6 @@ export function SourceForm({
     >
       <WaitedLeads sourceId={source?.id} />
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-8">
-        <FormFailure
-          failure={formFailure}
-          setting="source"
-          fieldName={(field) => t(`setting.${field as keyof ReturnType<typeof openedSource>}`)}
-        />
         <div className="flex flex-col gap-4">
           {source === undefined ? (
             <Field id={`${id}-provider`} label={t('kind')}>

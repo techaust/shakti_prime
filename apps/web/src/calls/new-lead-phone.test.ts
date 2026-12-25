@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { handOverPhone, takeHandedPhone, typedPhone } from './new-lead-phone';
+import { dialledPhone, handOverPhone, takeHandedPhone, typedPhone } from './new-lead-phone';
 
 /** The tab's session storage, as the browser keeps it. */
 function fakeWindow() {
@@ -34,6 +34,26 @@ describe('the number from the screen-pop to the New lead form', () => {
     expect(takeHandedPhone(2)).toBeUndefined();
     w.kept.set('bos.screen-pop.new-lead-phone', 'not kept as JSON');
     expect(takeHandedPhone(2)).toBeUndefined();
+  });
+
+  it('reads a whole number typed in the search box however it is written, and no piece of one (P1)', () => {
+    for (const typed of [
+      '9876540099',
+      '98765 40099',
+      '98765-40099',
+      '98765.40099',
+      '098765 40099',
+      '+91 98765 40099',
+      '91 98765 40099',
+      '0091 98765 40099',
+      '091-98765-40099',
+    ]) {
+      expect(dialledPhone(typed), typed).toBe('+919876540099');
+    }
+    expect(dialledPhone('9198765432')).toBe('+919198765432');
+    for (const typed of ['98765', '987654009', '98765400991', '+1 415 555 0123', 'hemraj']) {
+      expect(dialledPhone(typed), typed).toBeUndefined();
+    }
   });
 
   it('writes an Indian mobile as a caller types it', () => {

@@ -25,7 +25,8 @@ const ASKS = `
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
     pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
     catalogue.item.update catalogue.pump_curve.set
-    projects.project.assign projects.subsidy.application.update projects.template.publish
+    privacy.request.copy_chat.choose projects.project.assign projects.subsidy.application.update
+    projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
@@ -39,8 +40,13 @@ const ASKS = `
     finance.expense.claim.update finance.expense.claim.submit
     projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
-    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set`;
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold
+
+    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert
+
+    notifications.notice.read_all`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -68,12 +74,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
   },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
-  },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',
     'finance.milestone.plan': 'An order: Plan the payments',
@@ -95,15 +95,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
-  },
-  'feat/vs-customers': {
-    'crm.account.update': 'A customer: Edit',
-    'crm.account.tier.set': 'A customer: Price tier',
-    'crm.contact.update': "A customer's person: Edit",
-    'crm.site.upsert': "A customer's site: Edit",
-  },
-  'feat/vs-shell': {
-    'notifications.notice.read_all': 'Notices: Mark all as read',
   },
 };
 
@@ -134,7 +125,7 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
 const SAFE: Readonly<Record<string, string>> = {
   'it adds something of its own': `
     crm.ingest_key.create crm.lead.create crm.stage.create crm.referral_partner.create
-    crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
+    crm.contact.add crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
     voice.session.start pricing.list.create catalogue.item.create inventory.hub.create
     inventory.bin.create inventory.count.start inventory.warranty.raise inventory.return.create
     inventory.surplus.log inventory.report.export catalogue.kit.create admin.team.create

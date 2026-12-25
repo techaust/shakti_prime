@@ -1,12 +1,12 @@
 import { AnonymiseStaleLeadsInput, DomainError, StaleLeadCountDto } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { checkPermission } from '../../command/run-command';
-import { readStaleWindow } from '../../commands/crm/anonymise-stale-leads';
+import { countStaleChats, readStaleWindow } from '../../commands/crm/anonymise-stale-leads';
 
 /**
  * The dry run of `crm.lead.anonymise` for the cutover rehearsal: one batch of one company's
  * leads, counted as the job would find them, with nothing changed. Read-only, through
- * `app.stale_leads()` alone, by a principal holding `crm.retention.run`.
+ * `app.stale_leads()` and `app.stale_chats()` alone, by a principal holding `crm.retention.run`.
  */
 export async function countStaleLeads(
   ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
@@ -24,6 +24,7 @@ export async function countStaleLeads(
     entityId: input.entityId,
     examined: window.examined,
     stale: window.stale.length,
+    chats: window.next === null ? await countStaleChats(ctx.tx, input.entityId) : 0,
     next: window.next,
   });
 }

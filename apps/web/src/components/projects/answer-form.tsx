@@ -162,6 +162,7 @@ export function AnswerForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} underForm />}
       save={
         <Button pending={pending} onClick={save}>
           {t(approved ? 'saveApproved' : 'saveReturned')}
@@ -283,7 +284,6 @@ export function AnswerForm({
           </Field>
         )}
         {changed === undefined || !approved ? null : <ChangedFacts {...changed} />}
-        <ActFailure failure={formFailure} underForm />
       </form>
       <Section title={sentWords('packs')}>
         <GatePack

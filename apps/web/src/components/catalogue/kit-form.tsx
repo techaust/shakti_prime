@@ -153,6 +153,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
           <Link href={back.href}>{common('cancel')}</Link>
         </Button>
       }
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -261,7 +262,6 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
           </div>
         </Part>
         {changed === undefined ? null : <ChangedFacts {...changed} />}
-        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

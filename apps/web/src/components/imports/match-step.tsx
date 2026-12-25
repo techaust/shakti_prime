@@ -243,6 +243,7 @@ export function MatchStep({
       back={{ href: IMPORTS_PATH, label: imports('back') }}
       width="detail"
       changes={sent ? 0 : changes}
+      failure={<FailureMessage failure={map.failure ?? preview.failure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -394,7 +395,6 @@ export function MatchStep({
             ) : null}
           </div>
         )}
-        <FailureMessage failure={map.failure ?? preview.failure} />
       </form>
       <PrivacyNotes job={job} columnsShown />
       {guard.question}

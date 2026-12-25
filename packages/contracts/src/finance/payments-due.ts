@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { AccountTypeSchema } from '../crm/enums';
 import { E164Schema } from '../crm/phone';
-import { CUSTOMER_SEARCH_MIN_CHARS } from '../dto/customer';
+import { CUSTOMER_SEARCH_MIN_CHARS } from '../dto/customer-list';
 import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';

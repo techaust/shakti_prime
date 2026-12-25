@@ -156,6 +156,7 @@ const queueItem = (who: Who): CallQueueItemDto => ({
   attempts: 0,
   lastCallAt: null,
   consentWithdrawn: false,
+  onDnd: false,
 });
 const queue = {
   items: WHO.map(queueItem),
@@ -293,6 +294,12 @@ beforeEach(() => {
   window.localStorage.clear();
   // jsdom lays nothing out, so it does not scroll either.
   Element.prototype.scrollIntoView = () => undefined;
+  // Nor does anything change its size, which the page's bar of buttons watches.
+  globalThis.ResizeObserver = class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  };
   atOnce.set('planCall', () => planNow());
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>
@@ -848,7 +855,12 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   });
 
   it('opens a lead on its first answer, however often it was asked for', async () => {
+    vi.useFakeTimers();
     await start();
+    // Past the moment after the page opens at which it reads again what it missed.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
     holdLeads();
     const already = calls('loadLeadPage').length;
     await ask('b');

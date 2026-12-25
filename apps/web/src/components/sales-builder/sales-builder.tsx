@@ -512,6 +512,8 @@ export function SalesBuilder<P extends Preview>({
           </Button>
         </div>
       }
+      // It stands over the lines, with the way on beside it.
+      failure={null}
       save={button}
     >
       {failed}

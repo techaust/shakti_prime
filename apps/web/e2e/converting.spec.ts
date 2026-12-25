@@ -33,6 +33,7 @@ import {
 import { signInThroughScreens } from './support/sign-in';
 import { addItem, expectTotal, itemSearch } from './support/sales';
 import { emailFor } from './support/users';
+import { historyOf } from './support/customers';
 
 // The Lead Converter workspace (PRD TEL-03, docs/03-roadmap-appendix/phase1.md §9). The seed gives each project
 // a converter of its own, not a handover target, with three rooftop leads at Qualified
@@ -126,7 +127,19 @@ test.describe('converting as a Lead Converter', () => {
     await expect(page.getByLabel('Units used a month (kWh)')).toBeFocused({ timeout: 10_000 });
     await page.getByLabel('Units used a month (kWh)').fill('300');
     await page.getByLabel('Shade-free roof area (m²)').fill('40');
-    await page.getByLabel('Sanctioned load (kW)').fill('5');
+    // The browser itself took the comma out of these boxes once: "7,5" was sent as 75. The keyboard
+    // stands in the box as it is asked about again, so the sentence is read out.
+    const load = page.getByLabel('Sanctioned load (kW)');
+    const asked = page.getByRole('alert').filter({ hasText: /^Write / });
+    await load.pressSequentially('7,5');
+    await page.keyboard.press('Enter');
+    await expect(asked).toHaveText('Write 7.5, with a point.');
+    await expect(load).toHaveValue('7,5');
+    await expect(load).toBeFocused();
+    await load.fill('5 kW');
+    await page.keyboard.press('Enter');
+    await expect(asked).toHaveText('Write a number, such as 1200 or 7.5.');
+    await load.fill('5');
     await page.keyboard.press('Enter');
     await expect(page.getByText('Sizing saved.').first()).toBeVisible();
     // The list follows: the size is no longer asked for, and the lead is ready for its quote.
@@ -369,9 +382,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     });
     try {
       const own = await executive.newPage();
-      await own.goto(customer ?? '/customers');
+      await own.goto(historyOf(customer));
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
-      await own.goto(otherCustomer ?? '/customers');
+      await own.goto(historyOf(otherCustomer));
       await expect(own.getByText('Call result: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
@@ -521,7 +534,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
         [firstCustomer, 2],
         [secondCustomer, 1],
       ] as const) {
-        await own.goto(href ?? '/customers');
+        await own.goto(historyOf(href));
         await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(recordings);
       }
     } finally {

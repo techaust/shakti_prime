@@ -277,6 +277,7 @@ export { scoreLead } from './crm/score';
 export { createTask, completeTask, rescheduleTask, cancelTask } from './commands/crm/tasks';
 export { createTag, archiveTag, tagLead, untagLead } from './commands/crm/tags';
 export { updateAccount, updateContact, upsertSite, addNote } from './commands/crm/customer';
+export { addContact } from './commands/crm/add-contact';
 export { recordConsent, withdrawConsent } from './commands/crm/consent';
 export { logCall } from './commands/calls/log-call';
 export {
@@ -314,12 +315,7 @@ export {
   replaceWarranty,
   settleWarrantyClaim,
 } from './commands/inventory/warranty';
-export {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from './queries/inventory/warranty';
+export { getWarrantyClaim, readWarrantyClaimCosts } from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
@@ -342,6 +338,20 @@ export {
   readPickBins,
 } from './queries/inventory/dispatch-work';
 export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from './queries/inventory/return-work';
+export { listLeftovers } from './queries/inventory/leftovers';
+export {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from './queries/inventory/claim-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -407,9 +417,6 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,
@@ -758,7 +765,27 @@ export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
-export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export {
+  countCustomerViewsAcross,
+  customerViewsOf,
+  listCustomersWithWorkAcross,
+} from './queries/crm/customer-views';
+export {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from './queries/crm/customer-page';
+export { loadDuplicatePairAcross } from './queries/crm/duplicate-pair';
+export { listLeadRowsAcross } from './queries/crm/list-lead-rows';
+export { countLeadViewsAcross, leadViewsOf } from './queries/crm/lead-views';
+export {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from './queries/crm/list-board-leads';
 export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
 export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
@@ -772,7 +799,7 @@ export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
 export { searchRecords, searchRecordsAcross } from './queries/search/records';
-export { recordIsHere } from './queries/shell/record-place';
+export { recordIsHere, wentToColleague } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -900,6 +927,7 @@ export {
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
 export { readsNoOrderAmounts } from './privacy/order-amounts';
+export { providerIdDigest } from './privacy/provider-id';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -1286,7 +1314,11 @@ export {
   unsubscribePush,
 } from './commands/notifications/own';
 export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
-export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
+export {
+  loadNotificationSettings,
+  loadPushBrowser,
+  loadNoticeTypesReached,
+} from './queries/notifications/settings';
 export {
   choiceFor,
   inQuietHours,
@@ -1877,6 +1909,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -1924,7 +1957,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
-export { listPrivacyItems } from './queries/privacy/items';
+export { listPrivacyItems, listPrivacyLeftOut } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

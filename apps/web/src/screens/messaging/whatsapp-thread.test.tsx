@@ -65,19 +65,24 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   ...over,
 });
 
-function chat(messages: WhatsAppMessageDto[], offersHeld = false) {
+function chat(
+  messages: WhatsAppMessageDto[],
+  offersHeld = false,
+  number: string | null = '+919876540051',
+) {
   const view: ThreadViewDto = {
     thread: {
       id: ID,
       entityId: 1,
-      number: '+919876540051',
+      number,
       customerName: 'Sunita Meena',
       accountId: ID,
       opportunityId: null,
       assigneeId: null,
       windowOpenUntil: null,
       windowOpen: false,
-      optedOut: false,
+      // As the chat is read: a number that is gone is sent nothing.
+      optedOut: number === null,
       handledBy: 'people',
       handoffReason: null,
       handedOffAt: null,
@@ -100,12 +105,18 @@ function chat(messages: WhatsAppMessageDto[], offersHeld = false) {
   );
 }
 
-const render = (messages: WhatsAppMessageDto[], offersHeld = false): string =>
-  renderToStaticMarkup(chat(messages, offersHeld)).replaceAll('&#x27;', "'");
+const render = (
+  messages: WhatsAppMessageDto[],
+  offersHeld = false,
+  number?: string | null,
+): string => renderToStaticMarkup(chat(messages, offersHeld, number)).replaceAll('&#x27;', "'");
 
 /** The page as the server sends it, with the code that a file's part waits for. */
-async function renderWhole(messages: WhatsAppMessageDto[]): Promise<string> {
-  const { prelude } = await prerenderToNodeStream(chat(messages));
+async function renderWhole(
+  messages: WhatsAppMessageDto[],
+  number?: string | null,
+): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(chat(messages, false, number));
   const parts: string[] = [];
   for await (const part of prelude) parts.push(String(part));
   return parts.join('').replaceAll('&#x27;', "'");
@@ -132,6 +143,61 @@ const file = (over: Partial<WhatsAppMessageDto>): Promise<string> =>
   ]);
 
 describe('a WhatsApp chat', () => {
+  it('says that the words were erased, theirs and ours, once its customer has none', () => {
+    const { wordsErased, template } = en.messaging.thread;
+    const emptied = { isOffer: false, body: null, templateName: null, templateLabel: null };
+    const theirs = message(1, {
+      ...emptied,
+      direction: 'inbound',
+      kind: 'text',
+      templateParams: null,
+    });
+    const press = message(2, {
+      ...emptied,
+      direction: 'inbound',
+      kind: 'button',
+      templateParams: null,
+    });
+    const ours = message(3, { ...emptied, kind: 'text', templateParams: null });
+    expect(render([theirs, press, ours], false, null).split(wordsErased)).toHaveLength(4);
+    // A template we sent keeps its name, which says what it was, and a message with words has them.
+    const named = render([message(4, { templateParams: null })], false, null);
+    expect(named).toContain(template.replace('{name}', 'Season offer'));
+    expect(named).not.toContain(wordsErased);
+    expect(
+      render([message(5, { ...emptied, kind: 'text', body: 'Friday at ten.' })], false, null),
+    ).not.toContain(wordsErased);
+    // In a chat that has its number, a message without words lost none.
+    expect(render([theirs, press, ours])).not.toContain(wordsErased);
+  });
+
+  it('says that a file was erased, with nothing to open, and that nobody stopped the messages', async () => {
+    const { fileErased, optedOut, optedOutNote, readOnly } = en.messaging.thread;
+    const sent = (fileKind: WhatsAppMessageDto['fileKind']) =>
+      message(1, {
+        direction: 'inbound',
+        kind: 'media',
+        isOffer: false,
+        templateName: null,
+        templateLabel: null,
+        templateParams: null,
+        status: null,
+        sentByName: null,
+        fileId: ID,
+        fileKind,
+        fileState: 'ready',
+      });
+    for (const kind of ['photo', 'sound'] as const) {
+      const emptied = await renderWhole([sent(kind)], null);
+      expect(emptied).toContain(fileErased);
+      expect(emptied).not.toMatch(/>(Play|Open)</);
+      for (const line of [optedOut, optedOutNote, readOnly]) expect(emptied).not.toContain(line);
+      const whole = await renderWhole([sent(kind)]);
+      expect(whole).toMatch(/>(Play|Open)</);
+      expect(whole).not.toContain(fileErased);
+    }
+  });
+
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {
     const rest = [
       message(2, { isOffer: false }),

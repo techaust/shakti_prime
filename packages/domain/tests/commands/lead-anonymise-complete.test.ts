@@ -32,6 +32,7 @@ import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { asJustRead } from '../as-just-read';
 import { callBackIn } from '../fixtures/call-back-time';
 import { age } from './retention-support';
 
@@ -65,8 +66,8 @@ let lead: LeadDto;
 const dialled = { call: newId(), recording: newId() };
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context): Promise<unknown> =>
+    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   ) as Promise<T>;
 }
 

@@ -1,32 +1,23 @@
 'use client';
 
-import type { CustomerSiteDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { warrantyClaimHref } from '../../screens/warranty-claim-href';
 import { usePartOnPress } from '../screens/use-part-on-press';
+import type { RaiseClaimOn } from './raise-claim-dialog';
 
-// Fetched by the press, so Account 360 and the serial's page ship only the button.
-const loadDialog = () => import('./warranty-dialogs').then((m) => m.RaiseClaimDialog);
+// The dialog loads on first use, so Account 360 and the serial's page ship only the button.
+const loadDialog = () => import('./raise-claim-dialog');
 
 /**
- * Raise a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
- * customer, on a serial's page for that serial. The new claim's sheet opens once it is raised.
+ * Start a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
+ * customer, on a serial's page for that serial. The new claim's sheet opens once it is started.
  */
-export function RaiseClaimButton({
-  entityId,
-  on,
-}: {
-  entityId: number;
-  on:
-    | { kind: 'customer'; accountId: string; sites: readonly CustomerSiteDto[] }
-    | { kind: 'serial'; serialId: string; serialNo: string };
-}) {
+export function RaiseClaimButton({ entityId, on }: { entityId: number; on: RaiseClaimOn }) {
   const t = useTranslations('warranty');
   const router = useRouter();
   const { pending, opened, open, close } = usePartOnPress(loadDialog);
-  const Dialog = opened?.part;
   return (
     <>
       <Button
@@ -38,11 +29,11 @@ export function RaiseClaimButton({
       >
         {t('raise')}
       </Button>
-      {Dialog === undefined ? null : (
-        <Dialog
+      {opened === undefined ? null : (
+        <opened.part.RaiseClaimDialog
           entityId={entityId}
           on={on}
-          returnFocusTo={() => [opened?.button]}
+          returnFocusTo={() => [opened.button]}
           onClose={close}
           onSaved={(claim) => {
             close();

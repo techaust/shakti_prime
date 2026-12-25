@@ -62,6 +62,10 @@ function wordsOf(entry: FoundEntry, t: Words): FoundWords {
     }
     case 'serial':
       return { label: entry.hit.serialNo, hint: t('serial', { item: entry.hit.itemName }) };
+    case 'staff': {
+      const { name, office } = entry.hit;
+      return { label: name, hint: office === null ? t('staff') : t('staffIn', { office }) };
+    }
     case 'person':
       return { label: entry.hit.displayName, hint: t('person') };
   }

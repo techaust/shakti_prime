@@ -179,6 +179,7 @@ export function AssistantForm({
           {t('undo')}
         </Button>
       }
+      failure={<FailureMessage failure={otherFailure} />}
       save={
         <Button
           pending={save.pending}
@@ -191,7 +192,6 @@ export function AssistantForm({
     >
       {before}
       {moved === undefined ? null : <ChangedFacts {...moved} />}
-      <FailureMessage failure={otherFailure} />
       <WorkList
         setting={setting}
         settings={settings}

@@ -58,6 +58,9 @@ export * from './inventory/dcr';
 export * from './inventory/stock-work';
 export * from './inventory/dispatch-work';
 export * from './inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export * from './inventory/return-work';
+export * from './inventory/claim-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -84,6 +87,9 @@ export * from './dto/entity';
 export * from './dto/lead';
 export * from './dto/board';
 export * from './dto/converting';
+export * from './dto/lead-list';
+export * from './dto/customer-list';
+export * from './dto/customer-page';
 export * from './dto/lead-page';
 export * from './dto/item';
 export * from './dto/price';
@@ -230,5 +236,7 @@ export * from './privacy/coverage';
 // Whose a record is on a customer several people share (docs/runs/phase7/fu-erase-own.md).
 export * from './privacy/items';
 export * from './privacy/shared';
+export * from './privacy/assistant-words';
+export * from './privacy/copy-and-erasure';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

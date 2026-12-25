@@ -18,6 +18,7 @@ import { runLetters } from './support/run-letters';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
 import { E2E_PASSWORD, SNAPSHOT_COMPANY, SNAPSHOT_TEAM } from './support/users';
+import { saveNewLead } from './support/new-lead';
 
 // Admin › Teams and the first set-up of a company (docs/07-security.md §3.1). The
 // team, its people and their leads are made through the screens alone, as on the first day of a
@@ -36,9 +37,6 @@ interface Run {
 let run: Run;
 
 const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
-
-/** A mobile number no earlier run used. */
-const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 
 /** People, narrowed to the company; the switcher keeps it for the pages after. */
 async function openAdmin(page: Page, path: '/admin/teams' | '/admin/users'): Promise<void> {
@@ -82,16 +80,6 @@ async function firstSignIn(browser: Browser, name: string): Promise<Page> {
   await expect(page.getByRole('heading', { name: 'Your password is saved' })).toBeVisible();
   await signInThroughScreens(page, emailOf(name));
   return page;
-}
-
-async function addLead(page: Page, name: string): Promise<void> {
-  await page.goto('/leads/new');
-  await page.getByLabel('Customer name').fill(name);
-  await page.getByLabel('Mobile number').fill(freshMobile());
-  await page.getByLabel('Line of business').selectOption({ index: 1 });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible();
 }
 
 test.describe('a company’s first team, made through the screens alone', () => {
@@ -172,10 +160,10 @@ test.describe('a company’s first team, made through the screens alone', () => 
     // The caller adds a lead; the team lead sees it and sets the caller's target.
     const customer = mine('Kheti');
     const caller = await firstSignIn(browser, run.caller);
-    await addLead(caller, customer);
+    await saveNewLead(caller, { name: customer });
     await caller.context().close();
     const lead = await firstSignIn(browser, run.lead);
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
     await lead.goto('/targets?each=day');
     const target = lead.locator(`input[aria-label="${run.caller}, Calls: target"]`);
@@ -203,7 +191,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await invite(page, run.later, 'Tele-Caller (Cold Calling)');
     const customer = `Early ${run.later}`;
     const caller = await firstSignIn(browser, run.later);
-    await addLead(caller, customer);
+    await saveNewLead(caller, { name: customer });
     await caller.context().close();
 
     // Out of the team lead's sight, and the Executive is told why a target cannot be set.
@@ -211,7 +199,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await standInForTurnstile(context);
     const lead = await context.newPage();
     await signInThroughScreens(lead, emailOf(run.lead));
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(dataGrid(lead, 'Leads')).toBeVisible();
     await expect(lead.getByText(customer)).toHaveCount(0);
     await openAdmin(page, '/admin/teams');
@@ -243,7 +231,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await expect(page.getByRole('link', { name: `In the team ${run.team}` })).toBeVisible();
     await expect(page.getByText(/needs a team at/)).toHaveCount(0);
 
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
     await context.close();
   });

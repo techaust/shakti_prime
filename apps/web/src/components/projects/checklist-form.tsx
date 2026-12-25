@@ -154,6 +154,7 @@ export function ChecklistForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={<FormFailure failure={save.failure} setting="checklist" />}
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('publish')}
@@ -161,7 +162,6 @@ export function ChecklistForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={save.failure} setting="checklist" />
         {form.length === 0 ? (
           <EmptyState
             title={t('none')}

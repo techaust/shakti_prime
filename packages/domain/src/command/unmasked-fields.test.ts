@@ -245,6 +245,7 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'sales.dealer_outstanding.record', path: 'outstanding', value: `${AADHAAR}.00` },
   { command: 'catalogue.pump_curve.set', path: 'points.flowLph', value: '2345678901.24' },
   { command: 'admin.user.invite', path: 'phone', value: '+919876543216' },
+  { command: 'crm.contact.add', path: 'phone', value: MOBILE_91 },
   { command: 'crm.contact.update', path: 'addPhones.phone', value: MOBILE_91 },
   { command: 'crm.contact.update', path: 'addPhones.phone', value: '+91 98765 43216' },
   { command: 'crm.lead.create', path: 'contact.phone', value: MOBILE_91 },

@@ -32,8 +32,7 @@ import { moneyFromTyped } from '../../screens/typed-money';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { useFieldFailure } from '../screens/failure';
-import { FormFailure } from '../screens/form-failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
@@ -441,6 +440,10 @@ export function ClaimEditor({
           {t('saveDraft')}
         </Button>
       }
+      // One about a spend stands at that spend, and goes with the receipt or job it is about.
+      failure={
+        <FailureMessage failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
+      }
       save={
         <Button
           pending={pending}
@@ -673,8 +676,6 @@ export function ClaimEditor({
           openAgain={{ label: t('changed.apply'), onPress: takeOffice }}
         />
       )}
-      {/* One about a spend stands at that spend, and goes with the receipt or job it is about. */}
-      <FormFailure failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
       {guard.question}
     </FormPage>
   );

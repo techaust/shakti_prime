@@ -184,13 +184,13 @@ test.describe('the screen-pop as a tele-caller', () => {
     const { one } = POP_CUSTOMERS[projectName()];
     await setClocks(context, callingHours('inside'));
     const lead = await addLead(page, 'Nand Kishor Bairwa');
-    // A number in the leads list opens the lead, where Call asks the rules; it dials nobody.
+    // Call in the leads list opens the lead, where Call asks the rules; it dials nobody.
     await page.goto('/leads');
     await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
     const row = rowOf(tableOrCards(page, 'Leads'), lead);
-    await (await hydrated(row.getByRole('button', { name: /^\+91/ }))).click();
+    await (await hydrated(row.getByRole('link', { name: `Call ${lead}` }))).click();
     await expect(leadHeading(page, lead)).toBeVisible();
-    await expect(page).toHaveURL(/\/leads\/1\/[0-9a-f-]+\?tab=calls$/);
+    await expect(page).toHaveURL(/\/leads\/1\/[0-9a-f-]+$/);
     const address = page.url();
     await callFromHere(page);
 

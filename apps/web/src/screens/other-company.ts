@@ -8,5 +8,5 @@ import { findRecordElsewhere } from '../actions/record-place';
 export async function isOfAnotherCompany(address: string, entityId: number): Promise<boolean> {
   const { pathname, searchParams } = new URL(address, 'http://localhost');
   const found = await findRecordElsewhere({ pathname, search: searchParams.toString() });
-  return found.ok && found.data !== null && found.data.back.entityId !== entityId;
+  return found.ok && found.data?.found === true && found.data.back.entityId !== entityId;
 }

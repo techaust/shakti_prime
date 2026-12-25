@@ -131,7 +131,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.surplus.reused`](#inventorysurplusreused) | A draft dispatch's line took leftover stock; the same quantity of its reservation was freed. | `inventory.surplus.reuse` | none |
 | [`inventory.surplus.scrapped`](#inventorysurplusscrapped) | Leftover stock was written off out of its surplus bin. | `inventory.surplus.scrap` | none |
 | [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |
-| [`inventory.warranty.serial_identified`](#inventorywarrantyserial_identified) | A warranty claim's failed serial was identified, in warranty. | `inventory.warranty.identify_serial` | none |
+| [`inventory.warranty.serial_identified`](#inventorywarrantyserial_identified) | A warranty claim's failed serial was identified, in warranty. | `inventory.warranty.identify_serial`, `inventory.warranty.raise` | none |
 | [`inventory.warranty.replaced`](#inventorywarrantyreplaced) | A replacement was given from stock on a warranty claim; its cost stays on the claim, restricted. | `inventory.warranty.replace` | none |
 | [`inventory.warranty.rma_raised`](#inventorywarrantyrma_raised) | A warranty claim's failed serial was sent to its supplier with their return reference. | `inventory.warranty.rma_raise` | none |
 | [`inventory.warranty.rejected`](#inventorywarrantyrejected) | A warranty claim was rejected: out of warranty, or not a fault. | `inventory.warranty.reject` | none |

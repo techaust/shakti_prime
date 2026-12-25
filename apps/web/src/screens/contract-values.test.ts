@@ -39,6 +39,7 @@ import {
   SENSITIVE_DOCUMENT_KINDS,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
+  NOTICES_SHOWN_MAX as CONTRACT_NOTICES_SHOWN_MAX,
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
@@ -116,6 +117,7 @@ import {
   AccountTypeSchema,
   ActivityTypeSchema,
   ConsentChannelSchema,
+  ContactRoleSchema,
   EntityChannelKindSchema,
   MessagingRefusalSchema,
   WhatsAppHandoffReasonSchema,
@@ -339,6 +341,7 @@ import {
   ACCOUNT_TYPES,
   ACTIVITY_TYPES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
@@ -468,6 +471,7 @@ import {
   USER_STATUSES,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH,
+  NOTICES_SHOWN_MAX,
   // H3 stock counts
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
@@ -698,6 +702,7 @@ describe('the contract values copied for the browser', () => {
     expect(SITE_TYPES).toEqual(SiteTypeSchema.options);
     expect(CUSTOMER_LANGUAGES).toEqual(CustomerLanguageSchema.options);
     expect(CONSENT_CHANNELS).toEqual(ConsentChannelSchema.options);
+    expect(CONTACT_ROLES).toEqual(ContactRoleSchema.options);
     expect(BANK_PART_CODES).toEqual(Object.values(BANK_PARTS));
     expect(ENTITY_CHANNEL_KINDS).toEqual(EntityChannelKindSchema.options);
     expect(MESSAGING_REFUSALS).toEqual(MessagingRefusalSchema.options);
@@ -950,6 +955,7 @@ describe('the contract values copied for the browser', () => {
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
     // HP1 in-app help and feedback.
     expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
+    expect(NOTICES_SHOWN_MAX).toBe(CONTRACT_NOTICES_SHOWN_MAX);
   });
 
   it('hold the settings limits the contracts hold', () => {
