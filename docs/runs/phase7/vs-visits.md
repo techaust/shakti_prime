@@ -725,9 +725,7 @@ Named by reading what each shows; none was made on this machine, which wrote not
 4. Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-visits ready`. No further review: the lead reads the difference and GitHub runs everything.
 
 ### 25-12-2026, seat 10 (lane 1125): the last mends and the join
-In work. **Fresh database needed** on 54331: the merge moved this slice's migrations to 0495 and 0496, behind those of `join/two` (`60a45858b`), and the database holds the old numbers.
-
-Done so far: N1, N2, N4, N5 and N6 with their tests; the two screens (looked at after the build); the one merge commit `bd1df7ce2`; `seen` required of a move, a cancellation, a booking and a crew's change. Contracts, domain and web typecheck. Not run yet on the merged code: the suites, the unit tests, lint, the build, the journeys.
+In work. **Fresh database needed** on 54331, the second time: `join/two` brought the company's settings with migrations 0495 to 0498, so this slice's are now 0499 and 0500 (`46c0ec6ac`, then `b74a84a49` of `join/two`, three test files). To run on it: the files of the domain that the lead's note of 14:12 names and those that merge touches.
 
 ### 25-12-2026, 13:20, the lead: the suites run on GitHub
 
