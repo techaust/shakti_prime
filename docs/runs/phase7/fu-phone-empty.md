@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
-| State | both sides built and read a second time, every check but the journeys passed |
-| Next step | the journeys on a fresh database, then the two reviews |
+| State | done: both sides built and read a second time, every check and the journeys passed |
+| Next step | the two reviews, then the prep |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -307,7 +307,14 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **For the lead, in phone-keeps' files, not changed here:** `apps/field/src/capture/claim-again.test.ts:472` fails on `9f84a6ae3` alone too; `packages/db/tests/security/unnamed-files.test.ts:88` hangs a customer's document on any account it finds, so in one run it took the CRM fixture's and left it there, and ten later files of the db suite stopped at `tests/fixtures/crm.ts:97`. With those rows removed the ten pass. `several-company-reads.ts` lacked the sweep's three reads after the merge with `main`; the line is added here.
 - **For the prep:** `main` has 0474 to 0476 since #489 (feat/vs-print), and `fix/fu-told-whatsapp` numbers after 0473 too, so phone-keeps' and this slice's move again; `app.platform_only_permissions()` and the type checks were compared with 0472 only. `feat/vs-people-hr` draws the staff list anew: *Phones* keeps its tab. The pictures and the `js-budget.json` line that needs `checks-ok` stand as in the report before this.
 
-### 25-12-2026, seat 14 (lane 1095): the second look and the checks; not the done report yet
+### 25-12-2026, seat 14 (lane 1095): done
+
+**For the lead**
+1. **A merge with `main` would break this without a conflict.** `main` at #494 (`dc077ccf3`, fu-erase-own, not taken in) has a 0477 that adds `erasure_ready` to both notice type checks (`notifications`, `notification_preferences`) and `privacy_request` to the subject check. This slice's `fu_phone_register` writes all three anew without them, and moved after it, as it must be, takes them out again: the notice of an erasure that can be finished would be refused. Write its three lists again with both slices' words, after the renumbering.
+2. **Migrations:** `main` has a 0477 and a 0478 of its own, so phone-keeps' two and this slice's four move after them. A trial merge clashes on `en.json`, `screens/notices.ts`, contracts' `notifications.ts`, `schema/notifications.ts`, copy-lint's button keys, `05-database.md`, the data documents, the snapshots and the journal. `notify.ts`, `privacy.ts` (action, query, coverage) and `privacy-dialogs.tsx` were changed on both sides with no mark, and want reading.
+3. **The check route's contract** takes null for both counts now; it can never change after the app's first release.
+4. **`checks-ok`:** the pull request needs it for the `/hr/phones` line of `js-budget.json`.
+5. **What only a real phone can prove** is in lane 965's report above, with its steps: Android's own storage and the native reset.
 
 - **Taken in,** by merge commits: `fix/fu-phone-keeps` at `871c95ed0` (`main` to #491), then its last code, `50296a897` (`main` to #493), and its done report, `c21955be8`. One conflict in the second, `takeBack()` in `engine.ts`: its new form, written through the store's guard. This slice's migrations are 0479 to 0482 now; `pnpm db:generate` finds nothing. The two notice type checks and the subject check hold every value of the latest before them and this slice's own; `app.privacy_incidents_guard()` was last written in 0367, and this slice adds one case to it; `app.platform_only_permissions()` is not redefined here.
 - **Faults found and mended,** each test failing on the code before (the three of the app on the old files, the three of the office with the old check put back on the database):
@@ -324,7 +331,8 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **Typecheck** 12 of 12, copy-lint, `format:check`, `pnpm build` and `js-budget` (140 pages, each within its budget) pass. **The whole lint** failed twice on one line of this lane's (a deprecated option in the contract, then a name left unused in a test); both are mended, and it passes on `a531aa834`, with the field app's typecheck and 812 unit tests again.
 - **Random days** on the last app code: seeds 1 to 120,000 and the 14 listed, all pass.
 - **The documents' link check:** one broken path, in `fu-label-files.md`, not touched here.
-- **For the lead, `main` at #494** (`dc077ccf3`, fu-erase-own) is not taken in. It has a 0477 and 0478 of its own, so phone-keeps' two and this slice's four move after it. **Moving is not enough:** 0477 there adds `erasure_ready` to both notice type checks and `privacy_request` to the subject check, and this slice's `fu_phone_register` writes all three anew without them, so its lists must be written again with both slices' words. A trial merge also clashes on `en.json`, `screens/notices.ts`, contracts' `notifications.ts`, `schema/notifications.ts`, copy-lint's button keys, `05-database.md`, the data documents, the snapshots and the journal. `notify.ts`, `privacy.ts` (action, query, coverage) and `privacy-dialogs.tsx` were changed on both sides with no mark, and want reading.
-- **Still to run:** the slice's journeys, on another new database. `field-phones.spec.ts` has the emptied line's new words and has not been run with them.
+- **Journeys,** on another new and empty database, migrated and seeded for them alone, in all three projects, on `28cede405`: `field-phones` first, 43 pass, none skipped; then `privacy`, `admin`, `notifications`, `shell`, `hr`, `help`, `access`, `deferred-menus`, `content-policy`, `teams`, `field-notices`, `sign-ins` and `error-words`, 387 pass, 34 skipped (cases these spec files leave out of a project; none of this slice). None failed or passed on a second try. Pictures were not compared.
+- **Pictures, for the prep.** `field-phones`' three were drawn in each project and six of the nine looked at; none is committed. Changed: `team-member-phones` (a second phone, the button, the emptied line with its new words). New: `hr-phones` and `phone-empty-question`. In `team-member-phones` the mask over the list's last sign-ins, behind the sheet, covers parts of the emptied phone's lines. `hr-people` (the tab Phones) and `notification-settings` (the new notice's row) change too, as lane 887 says.
+- **Not done:** no baseline is made and no `main` after #493 is taken in.
 
 ## Review
