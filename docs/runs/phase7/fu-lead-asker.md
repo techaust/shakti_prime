@@ -1239,9 +1239,57 @@ So three mends have no test, all low: a case each for a sizing and an order made
 
 ### The data mends checked (seat 7, lane 1197), under way
 
-25-12-2026, Opus 5.6 at high, on `6073b3ead`. All of it run by the product's commands on 54332, invented people. Ranked at the end; the new tests with the mends taken out are still to run.
-- **An answer put right leaves the words with the wrong person.** A family's one phone, a first WhatsApp message with words, so the lead names nobody. "Who asked?" says Sita, then is put right to Mohan. Sita's copy still holds the message, as her own; Mohan's does not have it. `app.set_lead_person()` answers the entry that made a lead only while the lead names nobody, so the second press does not take the first one's answer back.
-- **The erased person's consumer number is in the copy of the customer's other person.** Mohan typed in with his lead and his number; Sita asks on it; Mohan erased, the lead kept. Sita's copy holds his number and says that nothing is left out. The entry of a lead made with a new customer names nobody, and `app.privacy_shared_records()` passes over an entry that names somebody else where the lead itself tells nobody.
-- **An erasure that is refused.** Bhanu's lead with its village, made while joined, then undone; Asha erased with everything kept; then Bhanu with the village chosen to go: `customer_anonymised`, and nothing of him is erased. With the village kept it goes through and the village stays.
-- **A join that cannot be undone.** On a lead that came by the join, "Who asked?" names somebody of the kept customer, or somebody new: the undoing is refused with `opportunities_contact_account_check` until the lead names one of its own again.
-- After Vikas is named on his father's customer, the case of the same Vikas (his name, the same number) on a customer of his own asks about nothing and his copy says nothing is left out; before the press both did.
+25-12-2026, Opus 5.6 at high, on the code of `6073b3ead`, on 54332 migrated and seeded anew. Every scene was run by the product's own commands, and the copy read as the worker makes it; the names and numbers are invented. "Marked" below: each person's name, number, words and consumer number are looked for by themselves in each copy, each case and each text and JSON column of every table. Lines are those of `6073b3ead`.
+
+#### Findings
+| # | Severity | Where | What is wrong | Smallest mend |
+|---|---|---|---|---|
+| D1 | **High** (run) | `app.set_lead_person()`, `0482`:100 | **An answer to "Who asked?" that is put right leaves the words with the wrong person.** Mohan and Sita have one phone; a first WhatsApp message with words of its own makes a lead that names nobody. "Who asked?" says Sita. Put right to Mohan, Sita's copy still holds the message as her own, and its Read me says that she asked on an enquiry in another person's name; Mohan's copy does not have it. The first press answers the entry that made the lead, and no later one can, since it does so only while the lead names nobody. The comment in `app.lead_asked()` that the last answer counts is therefore never true | Where the entry says `asker: unknown`, answer it also when it is answered already: `e.type = 'lead_created' and e.payload_json ->> 'asker' = 'unknown' and (x.how = 'answered' or v_lead.contact_id is null)`. Tried: the message moves to Mohan's copy and leaves Sita's, and the false sentence goes. A case that changes the answer and reads both copies |
+| D2 | **High** (run) | `app.unmerge_customers()`, `0480`:515 to 528, with `opportunities_contact_account_check` | **One press on "Who asked?" and the join can never be undone.** The lead came by the join, and it is said to be somebody of the customer that was kept, or somebody new, who is put on the kept customer. The undoing moves the lead back before it looks at whom it names, so the whole of it is refused with "Some details don't fit together. Please check them and try again." Only naming one of the lead's own people again opens it, which nothing says. It came with "Who asked?" in the fix round, not with this one | Before the leads go back, empty the person of those who go back and name nobody of the customer they go to (`account_contacts` of the merged customer, read after its people are back). Tried: all five ways are undone. A person who is on both customers must be looked for so and not by the list of people moved, or `lead-person-moves.test.ts` fails |
+| D3 | **Medium** (run) | `app.privacy_asked_elsewhere()`, the site, `0480`:945, with `app.refuse_anonymised_customer()` | **R3's new question cannot be answered with Erase once the other customer is erased.** Bhanu's own lead with its village, made while joined, then undone; Asha erased, everything kept; then Bhanu's case asks about the village on her customer. With *Erase* the whole erasure is refused and nothing of him goes, with a sentence about details removed "because there was no contact for a long time". With *Keep* the rest goes and his village stays for good | Let the guard pass a change to a row that is itself named for the erasure: `or (tg_op = 'UPDATE' and app.in_lead_anonymise_scope(to_jsonb(new) ->> 'id'))`. Tried: the village goes. **On `join/two` its latest text is in 0489, with the constraint's name from the trigger: start from that one** |
+| D4 | **Medium** (run) | `app.privacy_shared_records()`, `since` in `lead_told`, `0480`:1062; the `lead_created` entry of a new customer, `create-lead.ts`:87 and `0480`:330 | **The erased person's consumer number goes to the other person of the customer.** Mohan, typed in with his lead and his number; Sita asks on it; Mohan is erased and the lead kept for her sake. Her copy holds his number, lists the lead as hers and says that nothing is left out; her own erasure asks about nothing. The same with two customers joined (Asha's number in Bhanu's copy). By the text the lead's older quotes and sizings go the same way. Two causes: the entry of a lead made with its customer names nobody, and an entry that names somebody else counts only where the lead itself tells whose it is. The row in the case warns that others can get what is kept, but not that a number is on it, and the answer says "what that person told us stays", meaning Sita. Before this slice such a lead went whole with Mohan | Two lines: `case l.w when 'other' then 'asker' else 'other' end`, and `contactId` in the entry whenever the person is known, the import too. Tried, both together: no copy of hers holds it, the note says so, and the case asks. The case "one with a new customer needs neither" changes with it. **For the lead to decide:** whether his answers from before go with him when the lead is kept, as hers since do in R2; today they stay on the lead and in the audit trail, and the row does not show them |
+| D5 | Low (run) | `app.privacy_asked_elsewhere()`, `asked`, `0480`:927 | **A son who is a customer himself is lost sight of by the right answer.** Vikas has a customer of his own with the same number. Until "Who asked?" his case asks about his words, name and consumer number on his father's lead, and his copy says that something is left out. Once the lead is said to be Vikas, a new person on the father's customer, his own case asks about nothing and his copy says nothing is left out, though his name and number are the same | Count an `answered` entry too when it came on a number of theirs and the person it was answered with has their name |
+| D6 | Low (run) | the tests | Mends that no test notices; the table below | A case each |
+
+**Was there before, not this slice's** (run; `app.merge_leads()` is unchanged): two leads of two joined customers are made one, and the join undone. The task "Ring Bhanu about ..." that moved with it stays on Asha's lead: it is in her copy, whose note says nothing is left out, and Bhanu's erasure does not ask about it.
+
+#### R1 to R4, by the way each was found, then a step beside
+| # | By seat 11's way | Beside it |
+|---|---|---|
+| R1 | **Mended.** (a) the father already there, pressed once and twice: nothing of the son in his copy, and his case asks about the lead, the name and the words. (b) "Add a number" for Sita on her own lead, and (c) nobody named, the son's form, then Sita: the same; in (c) the first caller's note is hers | A second stranger after the answer; another of theirs with a number, then taken back; the press beside a second form of the son (4 pairs) and beside the erasure of the one named (12 pairs: either the press or the erasure is refused, and nobody erased is named): all hold. **D1** is (c) one press further |
+| R2 | **Mended,** undone and still joined: his bill and words go, hers stay whole; then hers, and nothing of either is in any table | He asks twice with her answer between: her later number stays. A lead of company 2 with the case in company 1: his answers and words go there, the lead stays, and neither copy tells of it. The other order: **D4** when still joined |
+| R3 | **Mended:** her copy holds nothing of the lead he made while joined, by a form or typed in; both cases ask about it, with its village | Named as hers afterwards and joined again: his words stay out of hers. The other order: **D3** |
+| R4 | **Mended:** archived, and the row says so | With an order under way it is archived too; "Who asked?" on it is refused |
+
+Rights: on the lead of R1, ten roles in company 1, 2 and both, on both pools. Company 2 alone sees no entry, no name and no press; `app.privacy_copy_left_out()` is the Executive's alone; the press is for those who work the lead.
+
+#### The copy after each answer to "Who asked?"
+| Answer | The father, whom the lead named | The one named | His own and nothing else's? What is left out, said? |
+|---|---|---|---|
+| The person already there, once or twice | his name, number and note | the same | yes; yes |
+| Another person of theirs, or a number added | his name and number; not his note, since the lead is no longer his | nothing of the form | yes; yes |
+| Somebody new with a number, the name of the form | the same | the son's name and words; not the bill or number of the form | yes; yes |
+| "We could not tell" (nothing pressed) | nothing of the son's | | yes; yes |
+| Changed from the son to a third | the same | the third: nothing; the son: his words still | yes; yes |
+| Taken back to the father | his name and number, not his own note | the son: his words still | yes, on the careful side; yes |
+| Changed, where nobody was known at first | | the one named by mistake keeps the words | **no, D1** |
+| On a lead of a customer joined | nothing of the third customer's people, joined or undone | as above | yes; yes. **D2** at the undoing |
+| On a lead of an erased customer | refused | | |
+| The father erased first, then the press; the press first, then the erasure | gone from every table | as above | yes, but for the older answers, **D4** |
+
+- **The audit trail** holds no name, number or word of any press: ids only. After an erasure in either order, nothing of the one erased is in it but what was chosen to stay (the consumer number of a kept lead, D4).
+- A press by mistake that is taken back keeps the lead's own person's note out of his copy for good, and at the erasure of the one named by mistake his note is offered. Careful, and the case asks; no finding.
+
+#### The mends taken out, one at a time
+In the function on the database or in the source, `whose-words` run, then `asked-by-another` and `set-lead-person`; those still unnoticed under `shared-erasure`, `joined-erasure`, `privacy`, `lead-person-moves` and `lead-person` as well. Each put back and compared.
+
+Under way.
+
+#### Not checked
+- No journey, screen, picture or build; no web test: the lane was bound to the data. The builder's six faults in the source of `web` were not planted again.
+- The whole suites, the plans and speed, `db:verify` and the migrations' numbers for the join.
+- P14 and P17 beyond the builder's cases; a signed delivery, an import, and voice or field.
+- D4's quotes and sizings were read, not run. With the four mends of D1 to D4 in the database (the import and the form's entry apart), the eight suites about leads and erasures passed, 267 cases; the form's entry was tried by the scenes alone, and the join's branch not at all.
+
+#### Verdict
+**The join may go on:** none of this changes what the join has to bring together, and R1 to R4 are mended by the way each was found. **Before the slice merges, D1 and D2 must be in,** each a few lines in a function the join moves anyway, with a case each. D3 and D4 belong in the same round, D3 on the text `join/two` has. D5 and the missing cases can follow.
