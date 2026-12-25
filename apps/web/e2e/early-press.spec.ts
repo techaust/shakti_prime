@@ -12,7 +12,7 @@ import {
   test,
 } from './support/fixtures';
 import { holdScripts, holdScriptsInParts } from './support/held-scripts';
-import { signInThroughScreens } from './support/sign-in';
+import { signInThroughScreens, submitSignIn } from './support/sign-in';
 import { E2E_PASSWORD, emailFor } from './support/users';
 
 // A slow or a lost line (docs/08-design-system.md §6). A form pressed before the page's scripts have
@@ -826,6 +826,7 @@ test.describe('the profile on a slow line', () => {
 
   test('changes the password once, however often it is pressed, and keeps the person signed in', async ({
     page,
+    browser,
   }) => {
     test.slow();
     await signIn(page);
@@ -847,13 +848,22 @@ test.describe('the profile on a slow line', () => {
     await expect(button).toHaveAttribute('data-pressed-early', '');
     letThrough();
 
-    await expect(
-      page.getByText('Your password is changed. Other devices are signed out.'),
-    ).toBeVisible({ timeout: 30_000 });
-    expect(posts).toHaveLength(1);
+    // The change ends the sign-in it was made with, so the page is read again; it is their own page.
+    await expect.poll(() => posts.length).toBe(1);
+    const answer = await posts[0]?.response();
+    expect(answer?.status()).toBe(200);
+    await answer?.finished();
     await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(change).toBeVisible();
     await page.goto('/home');
     await expect(page).toHaveURL(/\/home$/);
+    expect(posts).toHaveLength(1);
+    // And it is the new password that opens the door.
+    const elsewhere = await browser.newContext();
+    const door = await elsewhere.newPage();
+    await submitSignIn(door, emailFor(`team-leaver-${projectName()}`), next);
+    await door.waitForURL('**/home');
+    await elsewhere.close();
   });
 });
 
