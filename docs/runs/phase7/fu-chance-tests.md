@@ -5,8 +5,8 @@
 | Branch | `fix/fu-chance-tests` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests alone |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | the mends are done; the last rounds of the suites and the journeys under load run on a fresh database |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 5 and finished by seat 6, both Opus 5.6 at high |
+| State | the mends are done and proven; the last rounds of the suites run |
 | Next step | those runs, then the report is completed |
 
 ## Brief
@@ -44,11 +44,17 @@ A run of GitHub takes some 25 minutes, and one test that fails by chance costs t
 
 Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product code, no migration, no vitest or Playwright config. Skills named by the brief: none. `origin/fix/fu-team-day` was taken in first, then `origin/main` with #485, #486 and #487, each by a merge commit.
 
-**For the lead, before 31-12 and before the first of each month:** rows 17, 18 and 20 are tests that can fail on those dates until this branch is on `main`.
-- Rows 17 and 18: a run whose domain suite stands across 18:30 UTC (India's midnight), about 1 in 60 on any night and 1 in 55 on 31-12. Until then, start no run that would cross it.
-- Row 20: the first run of a month on a used database, every time. CI's new databases are safe.
-- Row 21: every run whose journeys reach `project-visits` between 18:00 and 18:30 UTC, any day. With rows 17 and 18, the hours to keep free are 17:30 to 19:00 UTC.
-- 27-12 itself, a Sunday, brings nothing of its own.
+Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken in with #491 and #493, rows 22 to 27 and the second half of row 3, the proof of the ties, the rounds and the last checks.
+
+**For the lead: the times to keep free until this branch is on `main`,** since these rows are tests that can fail then:
+| When | What | Row |
+|---|---|---|
+| Every day, 17:30 to 19:00 UTC (23:00 to 00:30 in India) | Runs whose domain suite, `field-day.test.ts` (web) or `project-visits` journey stands across 18:00 to 18:30 UTC | 17, 18, 21, 26 |
+| Every day, 02:45 UTC | Runs whose db suite stands across that minute, about 1 in 50 of them | 25 |
+| 31-12, 18:30 UTC, and the last midnight of each month | The same as the first line, with more tests: about 1 in 55 of the runs across it | 18 |
+| 1 January, and the first run of each month on a used database | Three suites, every time. CI's databases are new, so CI is safe | 20, 24 |
+
+27-12, a Sunday, brings nothing of its own.
 
 **How it was looked for**
 - By reading and by script, in every suite of db, domain and web (413 files) and the 107 journey files: figures and words looked for in text; numbers and names cut from an id (75 places) or drawn at random; `limit 1` with no order (84); days, months and moments computed from the clock (147) and dates of the next months written out; waits, polls and time limits (51 and 21); first presses after `goto` (142 with no `hydrated()`).
@@ -144,6 +150,8 @@ The seeds of the journeys have nine; each finds one record, made by a command of
 | The same | 27-12, a Sunday, 06:00 in India | 8 more: `shadow-pack` alone, row 16 |
 | The same | 1 January, 00:10 in India | 20 more, below |
 
+The field app's 702 tests (new with #491 in part) passed too, with node's clock on 26-12 at 00:01 in India, on 31-01 at 13:30, and in one run that began on 31-12 at 23:59:40 and ended in the new year.
+
 For row 21's half hour every suite and journey was searched for a "now" with a length or an hour added or taken away (about 150 places). No other is read back by its day: the voice and alert suites hold such times to the day's start, and the visit suites book fixed hours of a later day.
 
 The 20 on 1 January, each with its reason:
@@ -155,6 +163,19 @@ The 20 on 1 January, each with its reason:
 | `inventory`, the stock card | A movement may be reversed for 7 days (`stock.reversalDays`) | Passes |
 | `home-reports` 1 | Row 20, and row 18 | **Fails on a used database**, passes on a fresh one; mended |
 | `home` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
+
+**Found on other branches; for the lead and the branch's owner**
+- **`hr.spec.ts`, an approved leave that still stood in "Leave to decide" after 15 seconds** (`feat/vs-settings-people`, and `approveInQueue()` on `feat/vs-people-hr`). The journey stands on those branches alone, so nothing is changed here, and **the cause is not known.** What the code shows: after the approval `useAsking()` calls `router.refresh()` once, and nothing reads the list again when that answer is lost, so the row would stand until the page is opened again. What to change there: after the press, wait for the page's own read of `/hr/leave` and fail with its address and its answer, as row 19 does. The next failure then says whether the read went out, was lost, or came back with the old list, and the last two are faults a person would meet as well. No longer limit and no second try: either would hide it.
+- **`record-place.test.ts`** clashes with `feat/vs-people-hr` (its own mend, 78e074007) and with `feat/vs-money`. The form of `feat/vs-settings-people` stands. It is not here byte for byte: five of its kinds of record (two of attendance, one of leave, two of Tally) do not exist on `main`, and their lines would not compile. The rest is theirs line for line, so the two merge without a conflict into exactly their file. From `feat/vs-money`, keep its Tally lines.
+- **`expenses.spec.ts`** clashes with both people branches, which rewrote the journey and still draw the claim from 800 amounts (row 7). Take their journey, and carry `ownRupees()` and its use over.
+- **`docs/09-testing.md`** clashes with `feat/vs-leads`: both stand.
+- **`discom-packs.test.ts`** (the lead's note below) was mended by rows 1 and 2 before the note came: `withoutIds()` lives in `@shakti/db/testing`, which every package reaches, with its own test, and every suite was searched for the kind.
+
+**Tests added:** `clear-of.test.ts` 9 (the wait itself), `record-place.test.ts` 1 (a customer of two companies). No test was taken out, skipped or given a longer limit.
+
+**Assumptions**
+- `clearOf()` makes a test wait, at most 15 seconds, only when its moment is that near. It asks nothing less of the code, and a run at any other time does not wait.
+- `partitionsOfEarlierMonths()` does nothing on a database made this month, so CI still proves that the migrations make the partitions.
 
 ### 25-12-2026, the lead: two more that fell by chance tonight
 
