@@ -290,3 +290,10 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **Picture runs under way** (`drawn.sh <run>`, `putpics.py <run>`): projects' answer 51706819365, a person who leaves 51707934047, people 51708674475, work set up 51708931167, company settings 51709042093, prices the last one of `ops/pictures`. After each: look, push, pull request.
 - **Order of the migrations:** the erasure 0477 and 0478; then whoever merges next moves behind it (`renumber-migrations.mjs`).
 - **`takemain.sh <branch>`** takes `main` in and names what is to be joined by hand.
+
+## 25-12-2026, 09:00: one branch for three areas
+- **`feat/vs-areas`** joins the erasure, a person who leaves, the prices and the projects (migrations 0479 to 0487), so that they need one check and one **label**. Its pull request opens when #494 is on `main`. `join.sh <branch>` and `overlap.sh <branch>` do the next join (leads, stock).
+- **What no conflict showed, and is mended there:** the leaving's list of notices dropped the erasure's; Home counted unpriced lists by a function Prices removed; the schedule's address moved.
+- **#492** (label) waits for one part whose build ran out of time (`again.sh`). **#495** (label): one unit test is mended on `keep/setwork`, not pushed until its run has ended.
+- **`feat/vs-settings`** (company settings) takes in the leaving at seat 16 (lane 1103); `598aec8ab` holds its pictures and three journeys.
+- `names.py` (every name imported is exported), `broke.sh <run>`, `held.sh` (held checks), `pattern.py` (the copy lint's word list).
