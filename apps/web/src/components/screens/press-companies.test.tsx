@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState, type ReactNode } from 'react';
+import { act, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { button, click, mount, settled, unmount } from '../../testing/mount';
@@ -8,7 +8,7 @@ import { SignedInPerson } from './person';
 import { RecordWatch, useRecordCommand } from './record-watch';
 import { useAsRead } from './use-as-read';
 import { useCommand } from './use-command';
-import { useHeld, heldWith } from './use-held';
+import { heldWith, HOLD_MS, useHeld } from './use-held';
 import { usePress } from './use-press';
 
 // Whatever a press goes through, it says which companies its screen was opened for beside its key
@@ -36,17 +36,22 @@ const open = (screen: ReactNode) =>
       <SignedInPerson id="person">{screen}</SignedInPerson>
     </CompaniesInViewProvider>,
   );
-const press = async (name = 'Press') => {
-  await click(button(name));
+const press = async () => {
+  await click(button('Press'));
   await settled();
 };
+/** Time goes by: the looks for a lost press wait for one another, and a held one its ten seconds. */
+const passes = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 
 beforeEach(() => {
   action.mockReset();
   pressOutcome.mockReset();
   done.mockReset();
   sessionStorage.clear();
-  vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 200 });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -118,10 +123,8 @@ it('a press told as not saved goes again under its key, with the companies', asy
   pressOutcome.mockResolvedValue({ ok: true, data: { state: 'none' } });
   await open(<Pressed place="order:1:dealer" />);
   await press();
-  await vi.waitFor(() => {
-    expect(pressOutcome).toHaveBeenCalledTimes(2);
-  });
-  await settled();
+  await passes(3_000);
+  expect(pressOutcome).toHaveBeenCalledTimes(2);
   await press();
   await vi.waitFor(() => {
     expect(done).toHaveBeenCalledWith('made', false);
@@ -189,20 +192,11 @@ it('a held press keeps the companies it was made for, also when it goes again', 
   }
   await open(<Held />);
   await press();
-  await vi.waitFor(
-    () => {
-      expect(action).toHaveBeenCalledOnce();
-    },
-    { timeout: 4_000 },
-  );
-  await settled();
+  await passes(HOLD_MS);
+  expect(action).toHaveBeenCalledOnce();
   await press();
-  await vi.waitFor(
-    () => {
-      expect(done).toHaveBeenCalled();
-    },
-    { timeout: 4_000 },
-  );
+  await passes(HOLD_MS);
+  expect(done).toHaveBeenCalled();
   expect(sent(0)[1]).toEqual({ key: expect.stringMatching(KEY) as string, openedFor: [1] });
   expect(sent(1)[1]).toEqual(sent(0)[1]);
 });

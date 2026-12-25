@@ -47,11 +47,7 @@ describe('readAsHeld', () => {
 
   it('narrows the request to the company its input names, and to none when it names none', async () => {
     state.principal = { id: 'u1', entityIds: [1, 2] };
-    expect((await companiesOf({ entityId: 2 })).answer).toEqual({
-      ok: true,
-      data: [2],
-      inView: '1,2',
-    });
+    expect((await companiesOf({ entityId: 2 })).answer).toEqual({ ok: true, data: [2] });
     for (const input of [{}, { entityId: undefined }, undefined, null, 'text']) {
       expect((await companiesOf(input)).answer).toEqual({
         ok: true,
@@ -83,7 +79,11 @@ describe('readAsHeld', () => {
     expect(await read({ entityId: 2 })).toEqual({ ok: true, data: { who: 'u1', entityIds: [2] } });
     state.held = false;
     expect(await read({ entityId: 2 })).toMatchObject({ ok: false, error: 'forbidden' });
-    expect(await read({})).toEqual({ ok: true, data: { who: 'u1', entityIds: undefined } });
+    expect(await read({})).toEqual({
+      ok: true,
+      data: { who: 'u1', entityIds: undefined },
+      inView: '1,2',
+    });
     state.principal = undefined;
     for (const input of [{ entityId: 2 }, {}]) {
       expect(await read(input)).toMatchObject({ ok: false, error: 'unauthorized' });
