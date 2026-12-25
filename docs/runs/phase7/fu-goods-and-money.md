@@ -356,4 +356,8 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 | Plans at volume | missing: `app.orders_to_follow()` calls a function an order, `order_money_back` is a view over three ledgers | |
 | Documents, `db:docs`, `machines:docs`, the help pages | missing: 05, 06, 07 and phase5 still name what the slice dropped | |
 
+### 25-12-2026, 20:03, the lead: the returns are in `join/two` (`b1c09515e`)
+
+**Point 3 (send it again, or credited) may be built** once 1, 2 and 4 stand: all of the plan is open now. `fix/fu-seller-sees` brings `app.goods_with_customer()`, the one answer to "delivered and not all come back": use it or bring it, `create or replace`.
+
 ## Review
