@@ -9,6 +9,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestMobileDevice,
   createTestUser,
   entityMatrixFixture,
@@ -49,6 +50,13 @@ const FORMS: Record<string, unknown> = {
     entityId: 1,
     opportunityId: newId(),
     facts: { pumpDepthFt: null },
+  },
+  'crm.contact.update': {
+    entityId: 1,
+    accountId: newId(),
+    contactId: newId(),
+    name: 'Two tabs',
+    seen: { name: 'Read before', email: null, preferredLanguage: 'hi', phones: [] },
   },
   'crm.lead.create': {
     entityId: 1,
@@ -147,6 +155,14 @@ const FROM_THE_REQUEST: Record<string, string> = {
   'commands/crm/score-rules.ts: loadScoreRules(ctx, ctx.entityIds)':
     'scores each lead by the rules of its own company',
   'queries/crm/search-leads.ts: ctx.entityIds': 'reads only',
+  'command/changed-meanwhile.ts: ctx.entityIds':
+    'reads only: names who changed a setting to people of the same companies',
+  'queries/inventory/work-scope.ts: ctx.entityIds':
+    'reads only: the companies a list shows when none is named, and in which its counts are blind',
+  'queries/inventory/work-scope.ts: { entityIds } taken apart':
+    'reads only: whether a person of one company alone counts blind',
+  'queries/projects/project-people.ts: ctx.entityIds':
+    'reads only: names the people of a project to those of the same companies',
   'queries/finance/job-costs.ts: ctx.entityIds': 'reads only, and only when no company is named',
   'queries/knowledge/vault-upload.ts: ctx.entityIds': 'reads only',
   'queries/tally/connector.ts: ctx.entityIds':
@@ -263,12 +279,15 @@ const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 let fixture: EntityMatrixFixture;
+/** An Executive of both companies with the roles themselves, which a change of a person reads again. */
+let executiveId: string;
 /** What the fixture has no row of: a colleague of each company with a sign-in and a phone, and an event. */
 const colleague = () => ({ userId: '', sessionId: newId(), deviceId: '', eventId: newId() });
 const inCompany = { 1: colleague(), 2: colleague() };
 type Company = keyof typeof inCompany;
 beforeAll(async () => {
   fixture = await entityMatrixFixture();
+  executiveId = (await createTestExecutive([1, 2])).id;
   for (const entityId of [1, 2] as const) {
     const own = inCompany[entityId];
     own.userId = (await createTestUser([{ entityId, roleKey: 'tele_caller_cc' }])).id;
@@ -328,7 +347,7 @@ function viewing(entityId: number, command: AnyCommand, inView = [entityId]): Pr
   const keys = [...new Set(permissionsOf(command))];
   const others = principalFor('executive').permissions.filter((g) => !keys.includes(g.key));
   return principalFor('executive', inView, {
-    id: fixture.ownerId,
+    id: OF_A_PERSON.has(command.name) ? executiveId : fixture.ownerId,
     ...(fixture.teamIds[entityId] === undefined ? {} : { teamId: fixture.teamIds[entityId] }),
     permissions: [...others, ...keys.map((key) => ({ key, scope: 'all' as const }))],
   });

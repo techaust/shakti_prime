@@ -337,8 +337,8 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
   });
 
   it('role.set refuses a save chosen from roles that somebody else changed meanwhile', async () => {
-    const first = await createTestPrincipal('executive');
-    const second = await createTestPrincipal('executive');
+    const first = await createTestExecutive();
+    const second = await createTestExecutive();
     const team = await createTestTeam(1);
     const user = await createTestUser([
       { entityId: 1, roleKey: 'tele_caller_cc' },
