@@ -699,16 +699,16 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(await scan(promoted.id, morning(0))).toEqual([]);
     await run(exec, setUserRoles, { userId: demoted.id, entityRoles: inCompany(E) });
     await run(exec, setUserRoles, { userId: promoted.id, entityRoles: executive });
-    // The first is the coming night's: named no more, and whoever was told is not told again even if
-    // it does not come.
-    expect(await waiting(exec, demoted.id, new Date())).toBeUndefined();
-    expect(await scan(demoted.id, morning(0))).toEqual([]);
-    // The new Executive alone had not been told.
-    expect(await scan(demoted.id, morning(1))).toEqual([promoted.id]);
-    expect(await waiting(exec, demoted.id, morning(1))).toBeDefined();
+    // A scan tells of everybody at once, and answers here of one: the first is the second person's.
     const told = await scan(promoted.id, morning(0));
     expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
     expect(told).not.toContain(promoted.id);
+    // The first is the coming night's: named no more, and whoever was told is not told again even if
+    // it does not come. The new Executive alone had not been told.
+    expect(await waiting(exec, demoted.id, new Date())).toBeUndefined();
+    expect(await scan(demoted.id, morning(0))).toEqual([]);
+    expect(await scan(demoted.id, morning(1))).toEqual([promoted.id]);
+    expect(await waiting(exec, demoted.id, morning(1))).toBeDefined();
     expect(await scan(promoted.id, morning(1))).toEqual([]);
   });
 
