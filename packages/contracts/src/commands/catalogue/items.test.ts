@@ -168,36 +168,37 @@ describe('CreateKitInput', () => {
 });
 
 describe('SetPumpCurveInput', () => {
-  const itemId = newId();
+  /** The item, which has no curve yet as its page shows. */
+  const item = { itemId: newId(), seen: { curve: [] } };
   const points = (pairs: [string, string][]) =>
     pairs.map(([flowLph, headM]) => ({ flowLph, headM }));
 
   it('takes 2 to 30 points with flow rising and head falling', () => {
     expect(
       SetPumpCurveInput.safeParse({
-        itemId,
+        ...item,
         points: points([
           ['0', '90'],
           ['6000', '10'],
         ]),
       }).success,
     ).toBe(true);
-    expect(SetPumpCurveInput.safeParse({ itemId, points: points([['0', '90']]) }).success).toBe(
+    expect(SetPumpCurveInput.safeParse({ ...item, points: points([['0', '90']]) }).success).toBe(
       false,
     );
     const many = Array.from({ length: 31 }, (_, i): [string, string] => [
       String(i * 100),
       String(310 - i * 10),
     ]);
-    expect(SetPumpCurveInput.safeParse({ itemId, points: points(many) }).success).toBe(false);
-    expect(SetPumpCurveInput.safeParse({ itemId, points: points(many.slice(0, 30)) }).success).toBe(
-      true,
-    );
+    expect(SetPumpCurveInput.safeParse({ ...item, points: points(many) }).success).toBe(false);
+    expect(
+      SetPumpCurveInput.safeParse({ ...item, points: points(many.slice(0, 30)) }).success,
+    ).toBe(true);
   });
 
   it('refuses flow that stays level or head that rises, naming the point', () => {
     const level = SetPumpCurveInput.safeParse({
-      itemId,
+      ...item,
       points: points([
         ['1000', '80'],
         ['1000', '70'],
@@ -205,7 +206,7 @@ describe('SetPumpCurveInput', () => {
     });
     expect(level.error?.issues[0]?.path).toEqual(['points', 1, 'flowLph']);
     const rising = SetPumpCurveInput.safeParse({
-      itemId,
+      ...item,
       points: points([
         ['1000', '80'],
         ['2000', '80.5'],

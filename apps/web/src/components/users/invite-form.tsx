@@ -42,12 +42,14 @@ export function InviteForm({
   const [choices, setChoices] = useState(before);
   const [needsRole, setNeedsRole] = useState(false);
   const boxes = useFormChanges();
-  const changes = boxes.changes + changedRoles(before, choices);
+  // What is sent is no longer asked about, though the form stands until the list is here.
+  const [sent, setSent] = useState(false);
+  const changes = sent ? 0 : boxes.changes + changedRoles(before, choices);
   const guard = useLeaveGuard(changes > 0);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || sent) return;
     const data = new FormData(e.currentTarget);
     const entityRoles = entityRolesFrom(choices, companies);
     setNeedsRole(entityRoles.length === 0);
@@ -55,6 +57,7 @@ export function InviteForm({
     run(
       { displayName: formText(data, 'displayName'), email: formText(data, 'email'), entityRoles },
       (user) => {
+        setSent(true);
         toast.success(t('done', { email: user.email }));
         router.push(PEOPLE);
       },

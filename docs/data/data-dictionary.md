@@ -3199,7 +3199,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### price_list_items
 
-**Catalogue entry** (05-database.md §6.3; created in 0007): `price_list_id`, `item_id` or `kit_id`, `price`; set only by `pricing.price.set`, which told `draftOnly` (a price typed on a list) holds the list's row and refuses one that is a draft no longer
+**Catalogue entry** (05-database.md §6.3; created in 0007): `price_list_id`, `item_id` or `kit_id`, `price`; set only by `pricing.price.set`, which holds the list's row and refuses a price typed beside another price or another state of the list than those that stand (`seen`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

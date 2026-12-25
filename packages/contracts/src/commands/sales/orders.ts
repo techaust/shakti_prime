@@ -120,7 +120,7 @@ export const SetDealerTermsInput = z
     accountId: IdSchema,
     creditLimit: MoneySchema.nullable(),
     creditDays: z.number().int().min(0).max(CREDIT_DAYS_MAX).nullable(),
-    seen: DealerTermsAsRead.strict().optional(),
+    seen: DealerTermsAsRead.strict(),
   })
   .strict();
 export type SetDealerTermsInput = z.input<typeof SetDealerTermsInput>;

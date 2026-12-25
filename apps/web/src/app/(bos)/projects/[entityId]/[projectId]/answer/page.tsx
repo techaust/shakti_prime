@@ -46,7 +46,7 @@ export default async function AnswerPage({ params, searchParams }: Props) {
   return (
     <AnswerForm
       project={{ entityId: ids.entityId, id: ids.projectId }}
-      gate={{ id: gate.id, gate: gate.gate }}
+      gate={{ id: gate.id, gate: gate.gate, submittedAt: gate.submittedAt }}
       own={gate.submittedBy === principal.id}
       load={subsidy.data.flow?.sanctionedLoadKw ?? null}
       papers={{

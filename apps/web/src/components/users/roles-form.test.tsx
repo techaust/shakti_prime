@@ -2,9 +2,21 @@
 import { TeamOptionsDto, UserDto, type PersonRowDto, type UserPageDto } from '@shakti/contracts';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
+import {
+  button,
+  choose,
+  click,
+  field,
+  mount,
+  select,
+  settled,
+  type,
+  unmount,
+} from '../../testing/mount';
 import { ReactivateQuestion } from '../leaving/reactivate-question';
 import { SuspendQuestion } from '../leaving/suspend-question';
+import { askBeforeLeaving } from '../screens/unsaved';
+import { InviteForm } from './invite-form';
 import { PeopleTable } from './people-table';
 import { PersonQuestion } from './person-question';
 import { RolesForm } from './roles-form';
@@ -96,6 +108,86 @@ describe('taking a person’s access to a company away (M2)', () => {
     });
     // The form under it is not sent by the dialog, and the choice is kept.
     expect(select('change-role-2').value).toBe('');
+  });
+});
+
+describe('a form that is saved and still stands until the next page is here', () => {
+  const companies = [{ id: 1, name: 'Shakti Supreme' }];
+  const teamOptions = TeamOptionsDto.parse({
+    teams: [],
+    rolesNeedingTeam: [],
+    rolesNeedingTarget: [],
+  });
+  /** A company chosen at the top, as the switcher does it: held while something is unsaved. */
+  const chosen = async () => {
+    const go = vi.fn();
+    askBeforeLeaving(go);
+    await settled();
+    return go;
+  };
+
+  it('lets a company be chosen at once after roles are saved, and sends them once', async () => {
+    countOpenLeads.mockResolvedValue({ ok: true, data: [] });
+    // Nothing in their name that the new roles would close, so nothing is asked.
+    actions.readRoleChange.mockResolvedValue({
+      ok: true,
+      data: {
+        visits: { visits: [], others: 0 },
+        standing: {
+          openLeads: [],
+          visits: [],
+          projects: [],
+          chats: [],
+          leaveToDecide: [],
+          correctionsToDecide: [],
+          claimsToDecide: [],
+          teams: [],
+        },
+      },
+    });
+    actions.setUserRoles.mockResolvedValue({ ok: true, data: user });
+    await mount(
+      <RolesForm
+        user={user}
+        companies={[...companies, { id: 2, name: 'Shakti Motor Pumps' }]}
+        roleKeys={['accounts']}
+        teamOptions={teamOptions}
+        plans={false}
+      />,
+    );
+    await choose(select('change-role-2'), '');
+    expect(await chosen()).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(text()).toContain('Leave without saving?');
+    });
+    await click(button('Keep editing'));
+    await click(button('Save roles'));
+    await settled();
+    expect(router.push).toHaveBeenLastCalledWith(`/admin/users/${user.id}`);
+    // The router has not brought the person's page yet.
+    expect(text()).toContain('Change roles for Asha Devi');
+    expect(await chosen()).toHaveBeenCalledOnce();
+    expect(text()).not.toContain('Leave without saving?');
+    expect(text()).not.toContain('1 change not saved');
+    await click(button('Save roles'));
+    expect(actions.setUserRoles).toHaveBeenCalledOnce();
+  });
+
+  it('does so after an invitation too, and sends no second one', async () => {
+    actions.inviteUser.mockReset();
+    actions.inviteUser.mockResolvedValue({ ok: true, data: user });
+    await mount(
+      <InviteForm companies={companies} roleKeys={['accounts']} teamOptions={teamOptions} />,
+    );
+    await type(field('invite-name'), 'Asha Devi');
+    await type(field('invite-email'), 'asha@shakti.test');
+    await choose(select('invite-role-1'), 'accounts');
+    await click(button('Send invitation'));
+    await settled();
+    expect(router.push).toHaveBeenLastCalledWith('/admin/users');
+    expect(await chosen()).toHaveBeenCalledOnce();
+    await click(button('Send invitation'));
+    expect(actions.inviteUser).toHaveBeenCalledOnce();
   });
 });
 

@@ -280,8 +280,13 @@ describe('somebody taken off a project', () => {
   const form = () =>
     shown(
       <PeopleForm
-        project={{ entityId: 1, id: id(7), ownerId: null, assigneeIds: [RAVI] }}
-        staff={{ people: [], more: false, visitDay: null }}
+        project={{ entityId: 1, id: id(7) }}
+        staff={{
+          people: [],
+          more: false,
+          visitDay: null,
+          now: { owner: null, people: [{ id: RAVI, name: 'Ravi' }] },
+        }}
         chosen={[{ id: RAVI, name: 'Ravi' }]}
         roles={{}}
         name="Kamla Devi, Sikar"
@@ -314,7 +319,42 @@ describe('somebody taken off a project', () => {
     await settled();
     expect(projects.assignProject.mock.calls[0]?.[0]).toMatchObject({
       assigneeIds: [],
-      seen: seenOf(ONE),
+      seen: { owner: null, people: [{ id: RAVI, name: 'Ravi' }] },
+      visits: seenOf(ONE),
+    });
+  });
+
+  it('gives way to the form when a colleague changed the people meanwhile', async () => {
+    projects.readProjectLeaversVisits.mockResolvedValue(ok(ONE));
+    projects.assignProject.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        by: { kind: 'person', name: 'Asha' },
+        at: null,
+        changed: ['owner'],
+        now: {
+          owner: { id: id(9), name: 'Vikram' },
+          people: [{ id: RAVI, name: 'Ravi' }],
+        },
+      },
+    });
+    await form();
+    await takeOff();
+    await click(button('Save people', question()));
+    await settled();
+    expect(text()).not.toContain('Take Ravi off the project?');
+    await says('Vikram');
+    // The next press names the visits anew, and is held to the people as they are now.
+    projects.assignProject.mockResolvedValue(ok({}));
+    await click(button('Save people'));
+    await says('Take Ravi off the project?');
+    await click(button('Save people', question()));
+    await settled();
+    expect(projects.assignProject.mock.calls[1]?.[0]).toMatchObject({
+      ownerId: id(9),
+      seen: { owner: { id: id(9), name: 'Vikram' } },
+      visits: seenOf(ONE),
     });
   });
 
@@ -323,6 +363,6 @@ describe('somebody taken off a project', () => {
     projects.assignProject.mockResolvedValue(ok({}));
     await form();
     await takeOff();
-    expect(projects.assignProject.mock.calls[0]?.[0]).toMatchObject({ seen: seenOf(NONE) });
+    expect(projects.assignProject.mock.calls[0]?.[0]).toMatchObject({ visits: seenOf(NONE) });
   });
 });

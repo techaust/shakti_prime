@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ProjectStaffDto, SubsidyFlowDto } from '@shakti/contracts';
 import type { Route } from 'next';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
@@ -15,7 +15,6 @@ import { SendForm } from './send-form';
 // S1): a box drawn afresh, or one with no choice for the value it holds, may never say another
 // thing than the form sends.
 
-const refresh = vi.hoisted(() => vi.fn());
 const actions = vi.hoisted(() => ({
   approveSubsidyGate: vi.fn(),
   rejectSubsidyGate: vi.fn(),
@@ -39,6 +38,7 @@ vi.mock('../shell/form-page', () => ({
     </>
   ),
 }));
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh }),
   usePathname: () => '/projects',
@@ -48,6 +48,7 @@ const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12,
 const project = { entityId: 1, id: id(1) };
 const back = { href: '/projects' as Route, label: 'Suresh Jat, Chomu' };
 const TODAY = '2026-12-24';
+const SENT_AT = '2026-12-20T05:00:00.000Z';
 const FLOW = {
   portalApplicationNo: 'NP-1',
   consumerNo: 'C/22',
@@ -66,6 +67,7 @@ const STAFF: ProjectStaffDto = {
   people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 1, away: null }],
   more: false,
   visitDay: null,
+  now: { owner: null, people: [] },
 };
 
 const box = (label: string): HTMLInputElement | HTMLSelectElement => {
@@ -106,10 +108,11 @@ const sent = (action: ReturnType<typeof vi.fn>) => action.mock.calls.at(-1)?.[0]
 Element.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
-  refresh.mockReset();
   for (const action of [...Object.values(actions), assignProject, addCostLine]) {
     action.mockReset().mockResolvedValue({ ok: false, error: 'conflict' });
   }
+  // Whoever is taken off has no visit of the project.
+  readProjectLeaversVisits.mockResolvedValue({ ok: true, data: { visits: [], others: 0 } });
 });
 afterEach(unmount);
 
@@ -120,7 +123,7 @@ describe('what a form of a project saves is what its boxes show', () => {
     mount(
       <AnswerForm
         project={project}
-        gate={{ id: id(2), gate: 'portal_registration' }}
+        gate={{ id: id(2), gate: 'portal_registration', submittedAt: SENT_AT }}
         own={own}
         load={null}
         papers={{ missing: '', href: '/projects' }}
@@ -201,8 +204,11 @@ describe('what a form of a project saves is what its boxes show', () => {
   it('a manager whose name could not be read is not shown as nobody', async () => {
     await mount(
       <PeopleForm
-        project={{ ...project, ownerId: id(9), assigneeIds: [id(8)] }}
-        staff={STAFF}
+        project={project}
+        staff={{
+          ...STAFF,
+          now: { owner: { id: id(9), name: null }, people: [{ id: id(8), name: 'Asha' }] },
+        }}
         chosen={[]}
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
@@ -245,47 +251,90 @@ describe('what a form of a project saves is what its boxes show', () => {
   });
 });
 
-describe('a form saved as a whole sends what it was opened on', () => {
-  const { meanwhile, people } = en.projects;
-
-  it('the details, and says who changed which of them, with the way to see them now', async () => {
-    actions.updateSubsidyApplication.mockResolvedValue({
-      ok: false,
-      error: 'subsidy_details_changed',
-      changed: { by: ['Ravi'], self: false, things: [{ how: 'changed', field: 'consumerNo' }] },
-    });
-    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
-    await click(button(en.subsidy.details.save));
-    await settled();
-    const { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn } = FLOW;
-    expect(sent(actions.updateSubsidyApplication)).toMatchObject({
-      shown: { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn },
-    });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      `Ravi changed this while you had it open. Changed: ${en.subsidy.details.consumerNo}. ${meanwhile.notSaved}`,
-    );
-    await click(button(meanwhile.showNow));
-    expect(refresh).toHaveBeenCalledTimes(1);
+describe('a form saved as a whole, once a colleague changed what it was opened on', () => {
+  const heading = en.common.changed.heading;
+  const page = () => document.body.textContent;
+  const refusal = (changed: string[], now: object, name = 'Ravi') => ({
+    ok: false,
+    error: 'changed_since_read',
+    asRead: { changed, by: { kind: 'person', name }, at: null, now },
   });
 
-  it('the people, and says who was added and who was taken off', async () => {
-    assignProject.mockResolvedValue({
-      ok: false,
-      error: 'project_people_changed',
-      changed: {
-        by: [],
-        self: true,
-        things: [
-          { how: 'changed', field: 'ownerId' },
-          { how: 'added', name: 'Mohan' },
-          { how: 'removed' },
-        ],
-      },
+  it('the details: says what changed, follows it in no box that was typed in, and passes next', async () => {
+    const details = en.subsidy.details;
+    const { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn } = FLOW;
+    const opened = {
+      portalApplicationNo,
+      consumerNo,
+      discom,
+      sanctionedLoadKw,
+      loadEnhancementRequired: false,
+      registeredOn,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    };
+    const now = {
+      consumerNo: 'C/99',
+      discom: 'AVVNL',
+      sanctionedLoadKw: '7.50',
+      registeredOn: '2026-11-05',
+      inspectedOn: '2026-12-01',
+    };
+    actions.updateSubsidyApplication.mockResolvedValueOnce(refusal(Object.keys(now), now));
+    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
+    await type(details.consumerNo, 'C/mine');
+    await type(details.inspectedOn, '20-12-2026');
+    await click(button(details.save));
+    await settled();
+    expect(sent(actions.updateSubsidyApplication)).toMatchObject({ seen: opened });
+    expect(document.activeElement?.textContent).toContain(heading);
+    expect(page()).toContain('Last changed by Ravi.');
+    // What was typed stays; every other box shows the record as it is now.
+    expect([shows(details.consumerNo), shows(details.inspectedOn)]).toEqual([
+      'C/mine',
+      '20-12-2026',
+    ]);
+    expect([
+      shows(details.discom),
+      shows(details.sanctionedLoadKw),
+      shows(details.registeredOn),
+    ]).toEqual(['AVVNL', '7.5', '05-11-2026']);
+    actions.updateSubsidyApplication.mockResolvedValue({ ok: true, data: {} });
+    await click(button(details.save));
+    await settled();
+    expect(sent(actions.updateSubsidyApplication)).toMatchObject({
+      consumerNo: 'C/mine',
+      discom: 'AVVNL',
+      sanctionedLoadKw: '7.5',
+      registeredOn: '2026-11-05',
+      inspectedOn: '2026-12-20',
+      seen: { ...opened, ...now },
     });
+  });
+
+  it('the people: whom a colleague put on stays on beside whom was ticked here', async () => {
+    const { people } = en.projects;
+    const [asha, bina, mohan] = [
+      { id: id(8), name: 'Asha' },
+      { id: id(9), name: 'Bina' },
+      { id: id(10), name: 'Mohan' },
+    ];
+    const now = { owner: mohan, people: [asha, mohan, { id: id(11), name: null }] };
+    assignProject.mockResolvedValueOnce(refusal(['owner', 'people'], now));
     await mount(
       <PeopleForm
-        project={{ ...project, ownerId: id(8), assigneeIds: [id(8)] }}
-        staff={STAFF}
+        project={project}
+        staff={{
+          ...STAFF,
+          people: [asha, bina].map((p) => ({
+            ...p,
+            roleKey: 'field_engineer',
+            projects: 0,
+            away: null,
+          })),
+          now: { owner: null, people: [asha] },
+        }}
         chosen={[]}
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
@@ -293,20 +342,126 @@ describe('a form saved as a whole sends what it was opened on', () => {
         plans={false}
       />,
     );
+    const tick = (name: string) => {
+      const found = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(
+        (input) => input.closest('label')?.textContent.startsWith(name) === true,
+      );
+      if (found === undefined) throw new Error(`no box "${name}"`);
+      return found;
+    };
+    await click(tick('Asha'));
+    await click(tick('Bina'));
     await click(button(people.save));
     await settled();
     expect(sent(assignProject)).toMatchObject({
-      shown: { ownerId: id(8), assigneeIds: [id(8)] },
+      ownerId: null,
+      assigneeIds: [id(9)],
+      seen: { owner: null, people: [asha] },
     });
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-      `${meanwhile.byYourself} Changed: ${people.manager}. Added: Mohan. Taken off: ${meanwhile.aPerson}. ${meanwhile.notSaved}`,
+    expect(document.activeElement?.textContent).toContain(heading);
+    expect(page()).toContain(`Asha, Mohan, ${people.someone}`);
+    expect(shows(people.manager)).toBe('Mohan');
+    expect([tick('Asha'), tick('Bina'), tick('Mohan')].map((box) => box.checked)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    await click(button(people.save));
+    await settled();
+    expect(sent(assignProject)).toMatchObject({
+      ownerId: id(10),
+      assigneeIds: [id(9), id(10), id(11)],
+      seen: now,
+    });
+  });
+});
+
+describe('an answer to papers that were sent again meanwhile', () => {
+  const { answer } = en.projects;
+  const again = '2026-12-23T09:30:00.000Z';
+  /** The page as it is read: again once the papers were sent again, with another load or none. */
+  function Page() {
+    const [load, setLoad] = useState<string | null>('5.00');
+    refresh.mockImplementation(() => {
+      setLoad(next);
+    });
+    return (
+      <AnswerForm
+        project={project}
+        gate={{
+          id: id(2),
+          gate: 'feasibility',
+          submittedAt: load === '5.00' ? SENT_AT : again,
+        }}
+        own={false}
+        load={load}
+        papers={{ missing: '', href: '/projects' }}
+        sent=""
+        today={TODAY}
+        back={back}
+      />
     );
+  }
+  let next: string | null;
+  beforeEach(() => {
+    actions.approveSubsidyGate.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['submittedAt'],
+        by: { kind: 'person', name: 'Ravi' },
+        at: again,
+        now: { submittedAt: again },
+      },
+    });
+  });
+  afterEach(() => {
+    refresh.mockReset();
+  });
+
+  it('says so, keeps what was typed, shows the new load, and passes with it', async () => {
+    next = '7.50';
+    await mount(<Page />);
+    await type(answer.day, '21-12-2026');
+    await type(answer.load, '5');
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(sent(actions.approveSubsidyGate)).toMatchObject({ seen: { submittedAt: SENT_AT } });
+    expect(document.activeElement?.textContent).toContain(en.common.changed.heading);
+    expect(document.activeElement?.textContent).toContain(answer.papersSent);
+    expect([shows(answer.day), shows(answer.load)]).toEqual(['21-12-2026', '5']);
+    expect(document.body.textContent).toContain(answer.loadSentWith.replace('{load}', '7.5'));
+    await type(answer.load, '7.5');
+    actions.approveSubsidyGate.mockResolvedValue({ ok: true, data: {} });
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(sent(actions.approveSubsidyGate)).toMatchObject({
+      answeredOn: '2026-12-21',
+      sanctionedLoadKw: '7.5',
+      seen: { submittedAt: again },
+    });
+  });
+
+  it('sent again without a load, they can only be recorded as sent back', async () => {
+    next = null;
+    await mount(<Page />);
+    await type(answer.load, '5');
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(document.body.textContent).toContain(answer.loadless);
+    expect(button(answer.saveReturned)).toBeDefined();
   });
 });
 
 describe('the load the feasibility’s papers are sent with', () => {
   const { send, answer } = en.projects;
-  const gate = { id: id(2), gate: 'feasibility', state: 'pending', rejectionReason: null } as const;
+  const gate = {
+    id: id(2),
+    gate: 'feasibility',
+    state: 'pending',
+    rejectionReason: null,
+    submittedAt: null,
+  } as const;
 
   it('is asked for before they are sent', async () => {
     await mount(

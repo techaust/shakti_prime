@@ -22,7 +22,9 @@ const ASKS = `
     projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
     projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
+    pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
+    catalogue.item.update catalogue.pump_curve.set
     projects.project.assign projects.subsidy.application.update projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
@@ -33,6 +35,7 @@ const ASKS = `
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
     finance.expense.claim.update finance.expense.claim.submit
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
     hr.leave.approve hr.employee.deactivate admin.user.role.set`;
 
 /**
@@ -40,15 +43,6 @@ const ASKS = `
  * branch named builds that screen; it sends `seen`, makes it required and moves the line to ASKS.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-prices': {
-    'pricing.list.approve': 'A price list: Approve',
-    'pricing.list.archive': 'A price list: Set aside',
-    'pricing.price.set': 'A price list: a price typed',
-    'sales.dealer_terms.set': 'Dealer credit: Credit terms',
-    'catalogue.kit.update': 'A kit: Edit',
-    'catalogue.item.update': 'An item: Edit',
-    'catalogue.pump_curve.set': 'A pump: its curve',
-  },
   'feat/vs-sales': {
     'sales.credit.release': 'A sales order: Release the hold',
     'sales.order.cancel': 'A sales order: Cancel',
@@ -104,9 +98,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'admin.user.two_factor.reset': 'A person: Reset the authenticator app',
     'admin.user.suspend': 'A person: Suspend, but beside whoever left, which sends it',
   },
-  'fix/fu-seen-areas': {
-    'crm.commission_rule.set': 'Settings, work: Commission',
-  },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
@@ -122,10 +113,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.opportunity.stage.move': 'A lead: Move to a stage',
     'messaging.message.send': 'A chat: Send',
     'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-projects': {
-    'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
-    'documents.request.create': "A customer's papers: Ask for",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
@@ -144,7 +131,7 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   'a new record, which nobody has read; its input asks for `seen` of a change': `
     projects.crew.save`,
   'the visits in the way: left out it says that none was named, and is refused where one stands': `
-    hr.leave.approve hr.employee.deactivate admin.user.role.set projects.project.assign`,
+    hr.leave.approve hr.employee.deactivate admin.user.role.set`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `

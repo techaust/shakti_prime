@@ -39,6 +39,7 @@ import { recordLeaveUnavailability } from '../../src/commands/projects/leave-una
 import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { confirmSlot, moveSlot, proposeSlot } from '../../src/commands/projects/schedule-slots';
 import { readRoleChange } from '../../src/queries/admin/role-change';
+import { projectPeople } from '../../src/queries/projects/project-people';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
@@ -585,22 +586,20 @@ describe('a person taken off a project', () => {
     const { who } = await engineer();
     const slot = await book(who.id, day);
     await confirm(slot.id);
-    const shown = await asMigrator(async (m) => {
-      const [row] = await m<{ ownerId: string | null; assigneeIds: string[] }[]>`
-        select p.owner_id::text as "ownerId",
-               array(select a.person_id::text from project_assignments a where a.project_id = p.id
-                      order by 1) as "assigneeIds"
-          from projects p where p.id = ${projectOf(E)}`;
-      if (row === undefined) throw new Error('no project');
-      return row;
-    });
-    expect(shown.assigneeIds).toContain(who.id);
+    const [project] = await asMigrator(
+      (m) => m<{ id: string; ownerId: string | null }[]>`
+        select id::text, owner_id::text as "ownerId" from projects where id = ${projectOf(E)}`,
+    );
+    if (project === undefined) throw new Error('no project');
+    const seen = await read(planner, (ctx) => projectPeople(ctx, project));
+    const on = seen.people.map((person) => person.id);
+    expect(on).toContain(who.id);
     const input = {
       entityId: E,
-      projectId: projectOf(E),
-      ownerId: shown.ownerId,
-      assigneeIds: shown.assigneeIds.filter((id) => id !== who.id),
-      shown,
+      projectId: project.id,
+      ownerId: project.ownerId,
+      assigneeIds: on.filter((id) => id !== who.id),
+      seen,
     };
     const of = { entityId: E, projectId: projectOf(E), personIds: [who.id] };
     const named = await read(planner, (ctx) => readProjectLeaversVisits(ctx, of));
@@ -610,7 +609,7 @@ describe('a person taken off a project', () => {
     });
     const told = await refusal(planner, assignProject, input);
     expect(told.details?.reason).toBe('visits_of_project');
-    await press(planner, assignProject, { ...input, seen: told.details?.asRead?.now });
+    await press(planner, assignProject, { ...input, visits: told.details?.asRead?.now });
     expect(await needs(slot.id)).toBe(true);
     const page = await read(planner, (ctx) => scheduleVisit(ctx, { entityId: E, slotId: slot.id }));
     expect(page.visit.conflicts).toMatchObject([{ kind: 'cannot_go', personId: who.id }]);

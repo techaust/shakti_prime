@@ -312,21 +312,55 @@ it('Set a price: the page is read again, and another price is a change of its ow
   expect(router.refresh).toHaveBeenCalledTimes(3);
 });
 
-it('Set a price: says that a draft was meant, and nothing of a list in use', async () => {
+it('Set a price: says what changed on that list alone, keeps what was typed, and passes next', async () => {
   await setPrice();
   await click(button(en.priceMaster.setPrice.button));
   await fill('price', '901');
-  await send(en.priceMaster.setPrice.submit);
-  expect(sent.mock.calls[0]?.[0]).toMatchObject({ priceListId: 'draft', draftOnly: true });
-  await acted(() => {
-    const lists = document.querySelector('select');
-    if (lists === null) throw new Error('no lists to choose from');
-    lists.value = 'live';
-    lists.dispatchEvent(new Event('change', { bubbles: true }));
+  const now = { state: 'live', price: '950.00' };
+  sent.mockResolvedValueOnce({
+    ok: false,
+    error: 'price_list_not_draft',
+    asRead: {
+      changed: ['state', 'price'],
+      by: { kind: 'person', name: 'Asha Rao' },
+      at: '2026-12-24T05:30:00.000Z',
+      now,
+    },
   });
+  const lists = () => {
+    const found = document.querySelector('select');
+    if (found === null) throw new Error('no lists to choose from');
+    return found;
+  };
+  const choose = (list: string) =>
+    acted(() => {
+      lists().value = list;
+      lists().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  const page = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+  await send(en.priceMaster.setPrice.submit);
+  expect(sent.mock.calls[0]?.[0]).toMatchObject({
+    priceListId: 'draft',
+    seen: { state: 'draft', price: '6460.00' },
+  });
+  expect(page()).toContain(en.common.changed.heading);
+  expect(page()).toContain('Asha Rao');
+  // The form's own words are of what the next press sends.
+  expect(page()).toContain('It is ₹950.00 on this list now.');
+  expect(page()).toContain(en.priceMaster.setPrice.means.live);
+  expect(router.refresh).not.toHaveBeenCalled();
+  await choose('live');
+  expect(page()).not.toContain(en.common.changed.heading);
+  expect(page()).toContain('It is ₹6,460.00 on this list now.');
+  await choose('draft');
+  sent.mockResolvedValue({ ok: true, data: { price: '901.00' } });
   await send(en.priceMaster.setPrice.submitLive);
-  expect(sent.mock.calls[1]?.[0]).toMatchObject({ priceListId: 'live' });
-  expect(sent.mock.calls[1]?.[0]).not.toHaveProperty('draftOnly');
+  expect(sent.mock.calls[1]?.[0]).toMatchObject({
+    priceListId: 'draft',
+    price: '901.00',
+    seen: now,
+  });
+  expect(said).toHaveBeenCalledOnce();
 });
 
 it.each([

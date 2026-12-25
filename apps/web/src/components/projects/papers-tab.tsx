@@ -88,14 +88,11 @@ export function PapersTab({
   }
 
   /** Ask for every paper a step still needs from the customer, in one message. */
-  const ask = (stepKey: string, list: ProjectPapersDto['neededNow']) => {
-    const names = (customers: boolean) =>
-      list
-        .filter((need) => (PAPER_GIVERS[need.requirementKey] === 'customer') === customers)
-        .map((need) => docs(need.requirementKey))
-        .join(', ');
+  const ask = (stepKey: string) => {
+    const missing = papers.missingOf[stepKey] ?? [];
+    const theirs = missing.some((key) => PAPER_GIVERS[key] === 'customer');
     // A paper the customer does not give is never asked of them.
-    if (!canAsk || names(true) === '' || papers.asks[stepKey]?.askedToday === true) return null;
+    if (!canAsk || !theirs || papers.asks[stepKey]?.askedToday === true) return null;
     return (
       <AskPapers
         size="sm"
@@ -106,8 +103,7 @@ export function PapersTab({
           projectId: papers.projectId,
           stepKey,
           customer,
-          papers: names(true),
-          notAsked: names(false),
+          missing,
         }}
       />
     );
@@ -192,7 +188,7 @@ export function PapersTab({
               <TodoList label={t('now')}>{needed(papers.neededNow, false, true)}</TodoList>
             </div>
             {papers.stepKey === null ? null : lastAsk(papers.stepKey)}
-            {papers.stepKey === null ? null : ask(papers.stepKey, papers.neededNow)}
+            {papers.stepKey === null ? null : ask(papers.stepKey)}
           </div>
         )}
       </Section>
@@ -229,7 +225,7 @@ export function PapersTab({
                     </TodoList>
                   </div>
                   {lastAsk(stepKey)}
-                  {ask(stepKey, list)}
+                  {ask(stepKey)}
                 </div>
               );
             })}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
-  ChangedMeanwhile,
+  AsReadChange,
   newId,
   PROJECT_ORDER_CANCELLED_REASON,
   STAFF_ROLE_KEYS,
@@ -42,7 +42,6 @@ import {
 } from '../../src/commands/projects/move-project';
 import { publishProjectTemplate } from '../../src/commands/projects/publish-template';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { heldCommand, meets } from '../held-command';
 import {
   accountProjects,
   getProject,
@@ -53,8 +52,11 @@ import {
 } from '../../src/queries/projects/list-projects';
 import { listProjectBoardPeople, readProjectBoard } from '../../src/queries/projects/project-board';
 import { readProject } from '../../src/queries/projects/project-dto';
+import { listProjectStaff } from '../../src/queries/projects/project-staff';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asShown } from '../as-shown';
 import { openedVersion } from '../fixtures/opened';
+import { expectHeldToPage } from '../held-to-page';
 
 // J1 projects (docs/03-roadmap-appendix/phase4.md §6.1): drafting from a confirmed order per
 // segment and once per order, a project made by hand, the standard flow's moves, the people on a
@@ -81,7 +83,6 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 });
 
 /** The people of a project nobody was named on, as its page shows them. */
-const NOBODY = { ownerId: null, assigneeIds: [] };
 /** The list of people a manager may name holds the company's first 300 by name: this comes first. */
 const ENGINEER_NAME = '00 projects field_engineer';
 
@@ -203,8 +204,8 @@ async function makeOrder(options: OrderOptions): Promise<string> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((sent) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, sent)),
   ) as Promise<T>;
 }
 
@@ -215,7 +216,7 @@ async function failure(
 ): Promise<{
   code?: string | undefined;
   reason?: unknown;
-  changed?: unknown;
+  asRead?: unknown;
   stage?: string | undefined;
 }> {
   const error: unknown = await run(principal, command, input).then(
@@ -223,11 +224,11 @@ async function failure(
     (e: unknown) => e,
   );
   const e = error as
-    { code?: string; details?: { reason?: unknown; changed?: unknown } } | undefined;
+    { code?: string; details?: { reason?: unknown; asRead?: unknown } } | undefined;
   return {
     code: e?.code,
     reason: e?.details?.reason,
-    changed: e?.details?.changed,
+    asRead: e?.details?.asRead,
     stage: failureOf(error)?.stage,
   };
 }
@@ -519,7 +520,6 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: null,
         assigneeIds: [engineer.id],
-        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'forbidden' });
     expect(
@@ -527,63 +527,64 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: manager.id,
         assigneeIds: [otherManager.id],
-        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'project_person_outside' });
     const assigned = await run<ProjectDto>(manager, assignProject, {
       ...ref(),
       ownerId: manager.id,
       assigneeIds: [engineer.id],
-      shown: NOBODY,
     });
     expect(assigned).toMatchObject({ ownerId: manager.id, assigneeIds: [engineer.id] });
     expect((await read(engineer, projectId)).id).toBe(projectId);
     await expect(read(strangerEngineer, projectId)).rejects.toMatchObject({ code: 'not_found' });
   });
 
+  /** What the page of the people opens with. */
+  const peoplePage = (id: string) => async (ctx: Parameters<typeof listProjectStaff>[0]) =>
+    (await listProjectStaff(ctx, { entityId: E, projectId: id })).now;
+
   it('people another manager changed meanwhile are never put back: who, and whom, is said', async () => {
-    const shown = { ownerId: manager.id, assigneeIds: [engineer.id] };
-    await run(gm, assignProject, {
-      ...ref(),
-      ownerId: null,
-      assigneeIds: [strangerEngineer.id],
-      shown,
+    const mine = { ownerId: manager.id, assigneeIds: [engineer.id] };
+    const theirs = { ownerId: null, assigneeIds: [strangerEngineer.id] };
+    const change = async (input: object) => ({
+      by: gm,
+      command: assignProject,
+      input: await asShown(gm, assignProject, { ...ref(), ...input }),
     });
-    expect(
-      await failure(manager, assignProject, {
-        ...ref(),
-        ownerId: manager.id,
-        assigneeIds: [engineer.id, manager.id],
-        shown,
-      }),
-    ).toMatchObject({
-      code: 'conflict',
-      reason: 'project_people_changed',
-      changed: {
-        by: ['projects general_manager'],
-        self: false,
-        things: [
-          { how: 'changed', field: 'ownerId' },
-          { how: 'added', name: ENGINEER_NAME },
-          { how: 'removed', name: ENGINEER_NAME },
-        ],
-      },
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: peoplePage(projectId),
+      first: await change(theirs),
+      second: () => change({ ownerId: manager.id, assigneeIds: [] }),
+      press: (shown) => run<ProjectDto>(manager, assignProject, { ...ref(), ...mine, seen: shown }),
+      record: () =>
+        asMigrator(async (m) => ({
+          project: await m`select * from projects where id = ${projectId}`,
+          on: await m`select * from project_assignments where project_id = ${projectId} order by id`,
+          events:
+            await m`select id from outbox_events where aggregate_id = ${projectId} order by id`,
+        })),
     });
-    expect(await read(manager, projectId)).toMatchObject({
-      ownerId: null,
-      assigneeIds: [strangerEngineer.id],
+    const stranger = { id: strangerEngineer.id, name: ENGINEER_NAME };
+    expect(seen).toEqual({
+      owner: { id: manager.id, name: 'projects project_manager' },
+      people: [{ id: engineer.id, name: ENGINEER_NAME }],
     });
-    // Two who save what they were both shown: the second waits, and is told.
-    const now = { ownerId: null, assigneeIds: [strangerEngineer.id] };
-    const first = await heldCommand<ProjectDto>(manager, assignProject, {
-      ...ref(),
-      ...shown,
-      shown: now,
+    expect(told).toMatchObject({
+      changed: ['owner', 'people'],
+      by: { kind: 'person', name: 'projects general_manager' },
+      now: { owner: null, people: [stranger] },
     });
-    expect(
-      await meets(first, () => run(gm, assignProject, { ...ref(), ...now, shown: now })),
-    ).toMatchObject({ waited: true, refused: 'project_people_changed' });
-    expect(await read(manager, projectId)).toMatchObject(shown);
+    expect(answer).toMatchObject(mine);
+    // The trail keeps whom the page showed by their ids alone.
+    const kept = await asMigrator(
+      (m) => m`select input_json -> 'seen' as seen from audit_logs
+                where command = 'projects.project.assign' and aggregate_id = ${projectId}
+                  and input_json ? 'seen'`,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(JSON.stringify(kept)).toContain(engineer.id);
+    expect(JSON.stringify(kept)).not.toContain(ENGINEER_NAME);
   });
 
   it('names nobody the company has nothing to do with: whoever changed it, and whom', async () => {
@@ -598,23 +599,19 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
     const off = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
       name: 'projects turned off',
     });
-    let shown: { ownerId: string | null; assigneeIds: string[] } = NOBODY;
     /** Each puts themselves on the project, the one before off, and is then what `now` makes them. */
     const putSelfOn = async (
       roleKey: 'project_manager' | 'general_manager',
       personId: string,
       now: () => Promise<unknown>,
     ) => {
-      const next = { ownerId: null, assigneeIds: [personId] };
-      const before = shown;
-      await run(principalFor(roleKey, [E], { id: personId }), assignProject, {
-        ...here,
-        ...next,
-        shown,
-      });
-      shown = next;
+      const seen = await asPrincipal(manager, peoplePage(id));
+      const input = { ...here, ownerId: null, assigneeIds: [personId] };
+      await run(principalFor(roleKey, [E], { id: personId }), assignProject, input);
       await now();
-      return failure(manager, assignProject, { ...here, ...NOBODY, shown: before });
+      const press = { ...here, ownerId: null, assigneeIds: [], seen };
+      const { asRead } = await failure(manager, assignProject, press);
+      return AsReadChange.parse(asRead);
     };
     const gone = await putSelfOn('project_manager', left.id, () =>
       asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`),
@@ -627,19 +624,27 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
     const known = await putSelfOn('project_manager', off.id, () =>
       asMigrator((m) => m`update users set status = 'offboarded' where id = ${off.id}`),
     );
-    const reason = 'project_people_changed';
-    expect([gone, elsewhere, known]).toMatchObject([
-      { reason, changed: { by: [], self: false } },
-      { reason, changed: { by: [], self: false } },
-      { reason, changed: { by: ['projects turned off'], self: false } },
+    expect([gone, elsewhere, known].map(({ by, now }) => ({ by, people: now.people }))).toEqual([
+      { by: null, people: [{ id: left.id, name: null }] },
+      { by: null, people: [{ id: moved.id, name: null }] },
+      {
+        by: { kind: 'person', name: 'projects turned off' },
+        people: [{ id: off.id, name: 'projects turned off' }],
+      },
     ]);
-    // Whom they put on and took off, by the same rule.
-    const things = (answer: { changed?: unknown }) => ChangedMeanwhile.parse(answer.changed).things;
-    expect([gone, elsewhere, known].map(things)).toEqual([
-      [{ how: 'added' }],
-      [{ how: 'added' }, { how: 'removed' }],
-      [{ how: 'added', name: 'projects turned off' }, { how: 'removed' }],
-    ]);
+    // Nor does the page, whose save then passes.
+    const { people } = await asPrincipal(manager, peoplePage(id));
+    expect(people).toEqual(known.now.people);
+  });
+
+  it('tells who may not name them nothing of the people', async () => {
+    const seen = { owner: null, people: [] };
+    const press = { ...ref(), ownerId: null, assigneeIds: [], seen };
+    for (const who of [engineer, otherManager, principalFor('agent:orchestrator', [E])]) {
+      const refused = await failure(who, assignProject, press);
+      expect(refused.code).toMatch(/^(forbidden|not_found)$/);
+      expect(refused.asRead).toBeUndefined();
+    }
   });
 
   it('a step is done only in order, by a manager or the engineer on the project', async () => {
@@ -786,7 +791,7 @@ describe('every project command is refused without its grant, and for another co
       [resumeProject, ref, engineer, manager],
       [completeProject, ref, engineer, manager],
       [cancelProject, { ...ref, reason: 'withdrawn' }, engineer, manager],
-      [assignProject, { ...ref, ownerId: null, assigneeIds: [], shown: NOBODY }, engineer, manager],
+      [assignProject, { ...ref, ownerId: null, assigneeIds: [] }, engineer, manager],
       [
         publishProjectTemplate,
         { entityId: E, segment: 'commercial_epc', openedVersion: 0, steps },
@@ -831,7 +836,6 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       projectId: mine,
       ownerId: manager.id,
       assigneeIds: [strangerEngineer.id],
-      shown: NOBODY,
     });
   });
 
@@ -951,7 +955,6 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
         projectId,
         ownerId: null,
         assigneeIds: [engineer.id],
-        shown: NOBODY,
       });
     }
     for (const key of WORKSHOP_DEFAULTS.projects.standardSteps) {
@@ -1107,7 +1110,6 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
       projectId: ownedId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
-      shown: NOBODY,
     });
     const [first] = WORKSHOP_DEFAULTS.projects.standardSteps;
     await run(engineer, completeMilestone, {

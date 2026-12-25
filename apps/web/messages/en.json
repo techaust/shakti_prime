@@ -1102,8 +1102,6 @@
     "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
     "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
-    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
-    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
     "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
@@ -3416,7 +3414,8 @@
       "reasonHelper": "Optional. It is kept with the price changes.",
       "submit": "Save the price",
       "submitLive": "Use it for new quotes",
-      "done": "{item} is now {price}."
+      "done": "{item} is now {price}.",
+      "listNow": "The price list"
     },
     "sheet": {
       "caption": "Prices of {list}",
@@ -3451,7 +3450,7 @@
       "wrong": "Enter the price in rupees, such as 24750 or 24750.50.",
       "emptied": "A price cannot be taken away. Type the new one.",
       "tryAgain": "Try again",
-      "tryAgainFor": "Try the price of {name} again",
+      "tryAgainFor": "Try again, the price of {name}",
       "lost": "The price of {name} was not saved. {why}",
       "unsure": "It is not known whether the price of {name} was saved. Open the price list and look.",
       "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",
@@ -3512,6 +3511,12 @@
       "gap": {
         "title": "{count, plural, one {# item or kit has no price yet} other {# items and kits have no price yet}}",
         "detail": "What has no price cannot be quoted from this list."
+      },
+      "meanwhile": {
+        "by": "{was, select, none {{who} set it to {now} while you had it open.} other {{who} changed it from {was} to {now} while you had it open.}}",
+        "self": "{was, select, none {You set it to {now} on another page.} other {You changed it from {was} to {now} on another page.}}",
+        "someone": "{was, select, none {It was set to {now} while you had it open.} other {It was changed from {was} to {now} while you had it open.}}",
+        "yours": "Yours is not saved."
       }
     },
     "tiers": {
@@ -8420,7 +8425,9 @@
     "lostName": "Name of the stage for lost leads",
     "needsShort": "Needs",
     "paidAs": "Paid as",
-    "removeAlso": "Your other changes are saved too."
+    "removeAlso": "Your other changes are saved too.",
+    "ruleGoing": "The rule that is still going",
+    "ruleGoingWords": "{basis}, {amount}. From {from}."
   },
   "sizing": {
     "title": "Sizing",
@@ -12973,17 +12980,6 @@
       "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",
       "noAnswer": "No answer came back, so this may not be saved. Check your connection, then press the button again. It is never done twice."
     },
-    "meanwhile": {
-      "by": "{names} changed this while you had it open.",
-      "byYourself": "You changed this on another page while you had it open here.",
-      "bySomeone": "Someone else changed this while you had it open.",
-      "changed": "Changed: {names}.",
-      "added": "Added: {names}.",
-      "removed": "Taken off: {names}.",
-      "aPerson": "a person",
-      "notSaved": "Nothing of yours is saved yet. See how it is now, then make your change again.",
-      "showNow": "Show how it is now"
-    },
     "waiting": {
       "badge": {
         "on_hold": "On hold",
@@ -13116,7 +13112,9 @@
       "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
       "done": "The message is on its way.",
-      "customer": "the customer"
+      "customer": "the customer",
+      "missing": "Papers not filed yet",
+      "noneOfTheirs": "No paper this step still needs comes from the customer now, so there is nothing to ask for."
     },
     "resume": {
       "title": "Resume the project of {name}?",
@@ -13368,7 +13366,8 @@
         "load": "Enter the load in kW, such as 3 or 5.5.",
         "loadDiffers": "The papers were sent with {load} kW. For another load, record that the papers came back, change the load and send them again.",
         "reason": "Write what they said, at least 3 characters."
-      }
+      },
+      "papersSent": "Papers sent"
     },
     "send": {
       "title": "Send to the electricity company",
@@ -15505,7 +15504,7 @@
       "columns": {
         "payee": "Name",
         "kind": "Paid to",
-        "leftOn": "Left on",
+        "leftOn": "Last day",
         "earned": "Earned",
         "released": "Released",
         "waiting": "Waiting",
@@ -19504,7 +19503,7 @@
         "name": "Person",
         "office": "Office",
         "joinedOn": "Joined on",
-        "leftOn": "Left on",
+        "leftOn": "Last day",
         "shift": "Shift",
         "scheduledDays": "Working days",
         "daysPresent": "Days present",
