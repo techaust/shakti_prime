@@ -54,6 +54,7 @@ function card(n: number, stage: number, state: BoardLeadDto['state'] = 'open'): 
     sold: false,
     waitsFor: null,
     mayCall: true,
+    callBlock: null,
     updatedAt: `2026-09-2${String(n)}T04:30:00.000Z`,
   };
 }

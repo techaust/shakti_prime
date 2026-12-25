@@ -111,26 +111,27 @@ function open(
   lead: Partial<CustomerOpenDto['leads'][number]> = {},
   tasks: CustomerTaskDto[] = [],
   change: Partial<CustomerHeaderDto> = {},
+  more: Partial<CustomerOpenDto['leads'][number]>[] = [],
 ): ReactNode {
   const view = CustomerOpenDto.parse({
-    work: [work],
+    work: [work, ...more.map((other) => ({ ...work, id: other.id }))],
     tasks,
     contact: { id: CONTACT, name: 'Ramesh Choudhary', phoneLast4: '4321' },
     site: null,
-    leads: [
-      {
-        id: LEAD,
-        pipelineName: 'Farmer pumps',
-        stageName: 'Qualified',
-        state: 'open',
-        ownerId: MANAGER,
-        ownerName: 'Lead owner',
-        updatedAt: AT,
-        tags: [],
-        unreviewedSizings: [],
-        ...lead,
-      },
-    ],
+    leads: [lead, ...more].map((one) => ({
+      id: LEAD,
+      pipelineName: 'Farmer pumps',
+      stageName: 'Qualified',
+      state: 'open',
+      ownerId: MANAGER,
+      ownerName: 'Lead owner',
+      village: 'Phulera',
+      createdAt: AT,
+      updatedAt: AT,
+      tags: [],
+      unreviewedSizings: [],
+      ...one,
+    })),
   });
   return (
     <OpenView header={header(change)} view={view} history={[]} now="2026-12-24T04:30:00.000Z" />
@@ -171,6 +172,23 @@ describe('the header of a customer', () => {
   });
 });
 
+describe('what is open', () => {
+  it('names two leads of one kind of work by their village and the day they came', () => {
+    const alone = page(open());
+    expect(alone).toContain('>Farmer pumps</a>');
+    const two = page(
+      open({}, [], {}, [{ id: id(20), village: null, createdAt: '2026-11-02T04:30:00.000Z' }]),
+    ).replace(/<[^>]+>/g, '|');
+    expect(two).toContain('Farmer pumps, Phulera, ');
+    expect(two).toContain('23-12-2026');
+    expect(two).toContain('02-11-2026');
+  });
+
+  it('names whom Call rings', () => {
+    expect(page(open())).toContain('Call Ramesh Choudhary</span></a>');
+  });
+});
+
 describe('the review of a sizing, among what is open', () => {
   it('says on the task that it came to a manager for want of a team lead', () => {
     const sentence = en.customers.tasks.routed.no_team_lead;
@@ -200,9 +218,21 @@ describe('the review of a sizing, among what is open', () => {
   });
 });
 
+const ONE_LEAD = {
+  id: LEAD,
+  pipelineName: 'Farmer pumps',
+  village: 'Phulera',
+  createdAt: AT,
+  tags: [],
+};
+
 describe('the people of a customer', () => {
   const phone = { id: id(6), e164: '+919876543210', isPrimary: true, isWhatsapp: false };
-  const people = (isDnd: boolean, change: Partial<CustomerHeaderDto> = {}) => {
+  const people = (
+    isDnd: boolean,
+    change: Partial<CustomerHeaderDto> = {},
+    parts: Partial<CustomerPeopleDto> = {},
+  ) => {
     const view = CustomerPeopleDto.parse({
       contacts: [
         {
@@ -218,8 +248,9 @@ describe('the people of a customer', () => {
       sites: [],
       consents: [],
       details: { gstin: null, billingStateCode: null, tierId: null, tierName: null },
-      tagged: [],
+      leads: [ONE_LEAD],
       tags: [],
+      ...parts,
     });
     return page(
       <PeopleView
@@ -240,9 +271,62 @@ describe('the people of a customer', () => {
     expect(people(true)).toContain(en.customers.contacts.dnd);
   });
 
-  it('asks nothing about tags where the company has none', () => {
+  it('offers Call for the owner alone, by the name it rings', () => {
+    const son = {
+      id: id(7),
+      name: 'Sunil Choudhary',
+      role: 'family' as const,
+      email: null,
+      preferredLanguage: 'hinglish' as const,
+      phones: [{ ...phone, id: id(8), isDnd: false }],
+    };
+    const owner = { ...son, id: CONTACT, name: 'Ramesh Choudhary', role: 'owner' as const };
+    const html = people(false, {}, { contacts: [owner, son] });
+    expect(html.match(/Call Ramesh Choudhary<\/span><\/a>/g)).toHaveLength(1);
+    expect(html).not.toContain('Call Sunil');
+  });
+
+  it('says of a consent when it was given and which wording was agreed to', () => {
+    const consent = {
+      id: id(9),
+      contactId: CONTACT,
+      channel: 'call' as const,
+      purpose: 'service' as const,
+      source: 'verbal' as const,
+      textVersion: 'v2',
+      givenAt: '2026-12-05T11:18:00.000Z',
+      withdrawnAt: null,
+      hasEvidence: false,
+      evidenceFileId: null,
+    };
+    const html = people(false, {}, { consents: [consent] }).replace(/<[^>]+>/g, '');
+    expect(html).toContain('Ramesh Choudhary, Said on a call, 05-12-2026');
+    expect(html).toContain('16:48');
+    expect(html).toContain('wording v2');
+  });
+
+  it('asks nothing about tags where the company has none, nor where they have no lead', () => {
     expect(people(false)).not.toContain('Tags');
     expect(people(false, { canManageTags: true })).toContain('Add a tag');
+    expect(people(false, { canManageTags: true }, { leads: [] })).not.toContain('Add a tag');
+  });
+
+  it('says of which lead each tag is, where there are several, the closed ones too', () => {
+    const tag = { id: id(30), name: 'Subsidy' };
+    const one = people(false, {}, { leads: [{ ...ONE_LEAD, tags: [tag] }] });
+    expect(one).toContain('aria-label="Take off the tag Subsidy"');
+    const two = people(
+      false,
+      {},
+      {
+        leads: [
+          { ...ONE_LEAD, tags: [tag] },
+          { ...ONE_LEAD, id: id(31), createdAt: '2025-01-10T04:30:00.000Z', tags: [tag] },
+        ],
+      },
+    );
+    expect(two).toContain('Take off the tag Subsidy from Farmer pumps, Phulera, 23-12-2026');
+    expect(two).toContain('Take off the tag Subsidy from Farmer pumps, Phulera, 10-01-2025');
   });
 
   it('says how it is read, for whoever may change nothing', () => {

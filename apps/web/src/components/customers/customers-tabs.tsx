@@ -2,8 +2,7 @@ import type { CustomerView, CustomerViewCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { countCustomerViews } from '../../actions/customers';
-import { customersHref, type customersAddress } from '../../screens/customers-list';
+import { customersHref } from '../../screens/customers-list';
 import { formatCount } from '../../screens/format';
 
 interface TabsProps {
@@ -46,9 +45,8 @@ export async function CustomersTabs({
 
 /** The same with how many each holds, which come after the list: they are the dearer read. */
 export async function CountedCustomersTabs({
-  filters,
+  counts,
   ...tabs
-}: TabsProps & { filters: ReturnType<typeof customersAddress>['filters'] }) {
-  const counts = await countCustomerViews(filters);
-  return <CustomersTabs {...tabs} counts={counts.ok ? counts.data : undefined} />;
+}: TabsProps & { counts: Promise<CustomerViewCountsDto | undefined> }) {
+  return <CustomersTabs {...tabs} counts={await counts} />;
 }

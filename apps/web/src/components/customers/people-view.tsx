@@ -6,9 +6,9 @@ import type {
   CustomerHeaderDto,
   CustomerPeopleDto,
 } from '@shakti/contracts';
-import { Avatar, Button } from '@shakti/ui';
+import { Avatar, Button, cn } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
-import { AddIcon, CallIcon, CloseIcon, DoneIcon } from '@shakti/ui/icons';
+import { AddIcon, CloseIcon, DoneIcon } from '@shakti/ui/icons';
 import { keepDates } from '@shakti/ui/keep-dates';
 import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
@@ -19,14 +19,16 @@ import { untagLead } from '../../actions/crm';
 import { openFile } from '../../actions/files';
 import { CONSENT_CHANNELS, CONSENT_PURPOSES } from '../../screens/contract-values';
 import { customerHref, mapHref } from '../../screens/customers';
-import { formatDate, formatPhone } from '../../screens/format';
+import { formatDate, formatDateTime, formatPhone } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
 import { oneOf } from '../../screens/words';
 import { JoinedRecords } from '../duplicates/joined-records';
 import { FailureMessage, useFailureSentence } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { CallPerson } from './call-person';
 import { useCustomerAsk } from './customer-screen';
+import { useLeadName } from './lead-name';
 
 const ROW =
   'border-border flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b py-3 last:border-b-0';
@@ -110,10 +112,8 @@ function Person({
   optedOut: boolean;
 }) {
   const t = useTranslations('customerPage.people');
-  const page = useTranslations('customerPage');
   const words = useTranslations('customers.contacts');
   const leads = useTranslations('leads.language');
-  const list = useTranslations('leadsList');
   const { ask } = useCustomerAsk();
   const { callLeadId, callBlock, entityId } = header;
   return (
@@ -151,18 +151,10 @@ function Person({
           </ul>
         </div>
       </div>
-      <span className="flex gap-2">
+      <span className="flex max-w-full flex-wrap gap-2">
         {/* The call of a lead goes to the owner's main number. */}
         {contact.role === 'owner' && callLeadId !== null && callBlock === null ? (
-          <Button asChild size="sm" variant="secondary">
-            <Link
-              href={leadPageHref(entityId, callLeadId)}
-              aria-label={list('callName', { name: contact.name })}
-            >
-              <CallIcon aria-hidden />
-              {page('call')}
-            </Link>
-          </Button>
+          <CallPerson href={leadPageHref(entityId, callLeadId)} name={contact.name} />
         ) : null}
         {header.canEdit ? (
           <Button
@@ -290,7 +282,8 @@ function Agreed({ canEdit, view }: { canEdit: boolean; view: CustomerPeopleDto }
                         [
                           names.get(consent.contactId),
                           words(`source.${consent.source}`),
-                          formatDate(consent.givenAt),
+                          formatDateTime(consent.givenAt),
+                          t('wording', { version: consent.textVersion }),
                         ]
                           .filter((part) => part !== undefined)
                           .join(', '),
@@ -357,7 +350,8 @@ function Details({
   const { details } = view;
   const missing = <span className="text-text-muted">{common('notRecorded')}</span>;
   // A company without a tag, and a customer without one, are asked nothing about them (C8).
-  const tags = view.tagged.length > 0 || view.tags.length > 0 || header.canManageTags;
+  const tags =
+    view.leads.some((lead) => lead.tags.length > 0) || view.tags.length > 0 || header.canManageTags;
   return (
     <Section title={t('details')}>
       <Facts
@@ -403,49 +397,69 @@ function Details({
   );
 }
 
-/** The tags of the customer's leads; taking one off asks first. */
+/**
+ * The tags of the customer's leads; taking one off asks first. With several leads each line names the
+ * lead its tags are on, and Add a tag asks which lead it goes on.
+ */
 function Tags({ header, view }: { header: CustomerHeaderDto; view: CustomerPeopleDto }) {
   const t = useTranslations('customerPage.people');
   const common = useTranslations('common');
   const { ask, changed } = useCustomerAsk();
   const untag = useCommand(untagLead);
   const error = useFailureSentence(untag.failure);
+  const leadName = useLeadName(view.leads);
   const [taking, setTaking] = useState<{ lead: string; work: string; tag: string; name: string }>();
-  const lead = header.callLeadId ?? view.tagged[0]?.id;
+  const tagged = view.leads.filter((lead) => lead.tags.length > 0);
+  const several = view.leads.length > 1;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-text-muted mr-auto">{t('tags')}</span>
-      {view.tagged.length === 0 ? <span className="font-medium">{t('noTags')}</span> : null}
-      {view.tagged.flatMap((one) =>
-        one.tags.map((tag) => (
+      {tagged.length === 0 ? <span className="font-medium">{t('noTags')}</span> : null}
+      {tagged.map((lead) => {
+        const work = leadName(lead);
+        return (
           <span
-            key={`${one.id}:${tag.id}`}
-            className="border-border bg-surface-2 inline-flex items-center gap-1 rounded-md border pl-2"
+            key={lead.id}
+            className={cn('flex flex-wrap items-center gap-2', several && 'w-full')}
           >
-            {tag.name}
-            {header.canWorkLeads ? (
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t('removeTag', { name: tag.name })}
-                onClick={() => {
-                  setTaking({ lead: one.id, work: one.pipelineName, tag: tag.id, name: tag.name });
-                }}
-              >
-                <CloseIcon aria-hidden />
-              </Button>
+            {several ? (
+              <span className="text-text-muted text-body-dense">{keepDates(work)}</span>
             ) : null}
+            {lead.tags.map((tag) => (
+              <span
+                key={tag.id}
+                className="border-border bg-surface-2 inline-flex items-center gap-1 rounded-md border pl-2"
+              >
+                {tag.name}
+                {header.canWorkLeads ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={
+                      several
+                        ? t('removeTagFrom', { name: tag.name, lead: work })
+                        : t('removeTag', { name: tag.name })
+                    }
+                    onClick={() => {
+                      setTaking({ lead: lead.id, work, tag: tag.id, name: tag.name });
+                    }}
+                  >
+                    <CloseIcon aria-hidden />
+                  </Button>
+                ) : null}
+              </span>
+            ))}
           </span>
-        )),
-      )}
+        );
+      })}
       {header.canWorkLeads &&
-      lead !== undefined &&
+      view.leads.length > 0 &&
       (view.tags.length > 0 || header.canManageTags) ? (
         <Button
           size="sm"
           variant="secondary"
           onClick={(event) => {
-            ask({ kind: 'tag', opportunityId: lead }, event.currentTarget);
+            ask({ kind: 'tag' }, event.currentTarget);
           }}
         >
           {t('addTag')}

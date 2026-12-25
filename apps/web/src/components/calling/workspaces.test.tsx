@@ -291,6 +291,12 @@ beforeEach(() => {
   window.localStorage.clear();
   // jsdom lays nothing out, so it does not scroll either.
   Element.prototype.scrollIntoView = () => undefined;
+  // Nor does anything change its size, which the page's bar of buttons watches.
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   atOnce.set('planCall', () => planNow());
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>

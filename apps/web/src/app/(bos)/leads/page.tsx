@@ -6,7 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
 import { leadFormOptions } from '../../../actions/crm';
-import { listLeadHolders, listLeadRows } from '../../../actions/leads-list';
+import { countLeadViews, listLeadHolders, listLeadRows } from '../../../actions/leads-list';
 import { leadsHeaderActions } from '../../../components/leads/header-actions';
 import { LeadsList } from '../../../components/leads/leads-list';
 import { CountedLeadsTabs, LeadsTabs } from '../../../components/leads/leads-tabs';
@@ -46,6 +46,9 @@ export default async function LeadsPage({
   const { view: asked, filters } = leadsAddress(query);
   const view = views.find((one) => one === asked) ?? views[0] ?? 'open';
   const own = views.includes('to_call');
+  // The counts are the dearer read, so nothing waits for them: the tabs and the list's foot say them
+  // once they are here.
+  const counts = countLeadViews(filters).then((found) => (found.ok ? found.data : undefined));
   const [page, options, holders] = await Promise.all([
     listLeadRows({ view, ...filters }),
     leadFormOptions(),
@@ -62,7 +65,7 @@ export default async function LeadsPage({
       more={<SavedFilters screen="leads" params={LEADS_PARAMS} />}
       tabs={
         <Suspense fallback={<LeadsTabs {...tabs} />}>
-          <CountedLeadsTabs {...tabs} filters={filters} />
+          <CountedLeadsTabs {...tabs} counts={counts} />
         </Suspense>
       }
     >
@@ -120,6 +123,7 @@ export default async function LeadsPage({
             filters={filters}
             own={own}
             companies={principal.entityIds.length > 1 ? companyNames(access) : undefined}
+            total={counts.then((all) => all?.find((one) => one.view === view))}
             empty={
               <NoLeads
                 view={view}

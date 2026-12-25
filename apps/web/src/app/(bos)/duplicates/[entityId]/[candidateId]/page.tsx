@@ -28,7 +28,7 @@ export default async function PairPage({
 }: {
   params: Promise<{ entityId: string; candidateId: string }>;
 }) {
-  const { access } = await screenAccess(navRequires('duplicates'));
+  const { access, principal } = await screenAccess(navRequires('duplicates'));
   const { entityId: rawEntityId, candidateId } = await params;
   const entityId = companyParam(rawEntityId);
   if (entityId === undefined || !UUID.test(candidateId)) notFound();
@@ -42,6 +42,7 @@ export default async function PairPage({
         key={pair.data.pair.id}
         initial={pair.data}
         companies={companyNames(access)}
+        maySwitch={access.entities.length > principal.entityIds.length}
       />
     );
   }

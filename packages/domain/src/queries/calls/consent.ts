@@ -47,9 +47,9 @@ export function callOptOutSql(accountId: SQL): SQL<boolean> {
 /**
  * Whether the number of a phone is on the do-not-disturb list, by whichever record the register's
  * answer for it was kept on: a call asks the register for one phone row, and the same number on
- * another customer, or on a second person of this one, is as little to be called. The screens ask
- * it before they offer a call; the dial asks the register itself. `app.phone_on_dnd()` answers the
- * one boolean and never says whose row it was, under the rights of `app.call_opt_out()`.
+ * another customer, or on a second person of this one, is as little to be called. The screens ask it
+ * before they offer a call, and the dial goes by it too (`app.dial_facts()`). `app.phone_on_dnd()`
+ * answers the one boolean and never says whose row it was, under the rights of `app.call_opt_out()`.
  */
 export function phoneOnDndSql(phoneId: SQL | PgColumn): SQL<boolean> {
   return sql<boolean>`case when ${phoneId} is null then false else app.phone_on_dnd(${phoneId}) end`;

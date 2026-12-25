@@ -15,13 +15,14 @@ import { formatCount } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';
+import { ShownOf, type ViewTotal } from '../screens/shown-of';
 import { usePages } from '../screens/use-pages';
 import { SinceDay } from '../screens/since-day';
 import { WorkBadge } from './work-badge';
 
 /**
- * One view of the customers list (docs/runs/phase7/vs-customers.md, point 12): who, the most
- * pressing thing that is open, who looks after them, the last contact, and Call, which opens the
+ * One view of the customers list (docs/runs/phase7/vs-customers.md, point 12): who, with their
+ * number's last digits, the most pressing thing that is open, who looks after them, the last contact, and Call, which opens the
  * lead the call is logged on. A number that may not be called has no button, and the row says why.
  */
 export function CustomersList({
@@ -29,6 +30,7 @@ export function CustomersList({
   view,
   filters,
   companies,
+  total,
   empty,
 }: {
   initial: CustomerPageDto;
@@ -36,6 +38,8 @@ export function CustomersList({
   filters: ReturnType<typeof customersAddress>['filters'];
   /** The companies' names while several are viewed: a customer of two is a row of each. */
   companies: Readonly<Record<number, string>> | undefined;
+  /** How many the view holds, once it is counted. */
+  total: Promise<ViewTotal>;
   empty: ReactNode;
 }) {
   const t = useTranslations('customersList');
@@ -68,12 +72,20 @@ export function CustomersList({
       primary: true,
       cell: (row) => (
         <span className="flex min-w-0 flex-col items-start gap-0.5">
-          <Link
-            href={customerHref(row.accountId, row.entityId)}
-            className="font-semibold underline-offset-4 hover:underline"
-          >
-            {row.name}
-          </Link>
+          <span className="flex max-w-full flex-wrap items-baseline gap-x-2">
+            <Link
+              href={customerHref(row.accountId, row.entityId)}
+              className="font-semibold underline-offset-4 hover:underline"
+            >
+              {row.name}
+            </Link>
+            {/* What the caller reads out before the call, and what tells two of one name apart. */}
+            {row.phoneLast4 === null ? null : (
+              <span className="text-text-muted text-body-dense font-normal whitespace-nowrap tabular-nums">
+                {leads('endsIn', { digits: row.phoneLast4 })}
+              </span>
+            )}
+          </span>
           <span className="text-text-muted text-body-dense font-normal">
             {[kinds(row.type), row.village, companies?.[row.entityId]]
               .filter((part) => part !== null && part !== undefined && part !== '')
@@ -153,6 +165,7 @@ export function CustomersList({
               count: pages.items.length,
               shown: formatCount(pages.items.length),
             })}
+            soFar={<ShownOf shown={pages.items.length} total={total} />}
             moreLabel={t('showMore')}
             onMore={pages.more}
             pending={pages.pending}

@@ -81,14 +81,15 @@ function pair(change: Partial<DuplicatePairDto['pair']> = {}, next = true): Dupl
       mergeByManager: false,
       ...change,
     },
+    otherCompany: false,
     facts: { first: { ...facts, papers: 3 }, second: facts },
     place: { number: 1, of: 3 },
     next: next ? { entityId: 1, candidateId: NEXT } : null,
   });
 }
 
-const show = (data: DuplicatePairDto) =>
-  mount(<PairScreen initial={data} companies={{ 1: 'Shakti Supreme' }} />);
+const show = (data: DuplicatePairDto, maySwitch = false) =>
+  mount(<PairScreen initial={data} companies={{ 1: 'Shakti Supreme' }} maySwitch={maySwitch} />);
 const text = () => document.body.textContent;
 const question = () => document.querySelector('[role="alertdialog"]')?.textContent ?? '';
 
@@ -153,6 +154,22 @@ describe('a pair of customers', () => {
     expect(() => button('Join them')).toThrow();
     expect(button('Not the same')).toBeDefined();
     expect(sent.preview).not.toHaveBeenCalled();
+  });
+
+  it('says before the press that one of them is with a company the reader is not in', async () => {
+    sent.preview.mockClear();
+    const shared = { ...pair(), otherCompany: true };
+    await show(shared);
+    await settled();
+    expect(text()).toContain('Ask an Executive, or someone who works for both companies');
+    expect(() => button('Join them')).toThrow();
+    expect(button('Not the same')).toBeDefined();
+    expect(sent.preview).not.toHaveBeenCalled();
+    await unmount();
+    // One who works for more companies than they look at now is told how to see the other.
+    await show(shared, true);
+    expect(text()).toContain('Switch to all companies to join them.');
+    expect(() => button('Join them')).toThrow();
   });
 
   it('answered by somebody meanwhile says how, and asks nothing', async () => {

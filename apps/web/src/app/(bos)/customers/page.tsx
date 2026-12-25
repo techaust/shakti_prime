@@ -7,7 +7,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { listCustomers } from '../../../actions/crm';
-import { listCustomersWithWork } from '../../../actions/customers';
+import { countCustomerViews, listCustomersWithWork } from '../../../actions/customers';
 import { listDuplicates } from '../../../actions/duplicates';
 import { listLeadHolders } from '../../../actions/leads-list';
 import { CustomersList } from '../../../components/customers/customers-list';
@@ -15,6 +15,7 @@ import { CountedCustomersTabs, CustomersTabs } from '../../../components/custome
 import { PairsPart } from '../../../components/duplicates/pairs-part';
 import { FailureLater } from '../../../components/screens/failure-later';
 import { SavedFilters } from '../../../components/screens/saved-filters';
+import type { ViewTotal } from '../../../components/screens/shown-of';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
@@ -54,6 +55,8 @@ export default async function CustomersPage({
   const view = views.find((one) => one === asked) ?? views[0] ?? 'all';
   const companies = principal.entityIds.length > 1 ? companyNames(access) : undefined;
   const tabs = { views, current: view, query };
+  // The dearer read, so nothing waits for it: the tabs and the list's foot say it once it is here.
+  const counts = countCustomerViews(filters).then((found) => (found.ok ? found.data : undefined));
   return (
     <Page
       title={words('title')}
@@ -74,14 +77,20 @@ export default async function CustomersPage({
         : { more: <SavedFilters screen="customers" params={CUSTOMERS_PARAMS} /> })}
       tabs={
         <Suspense fallback={<CustomersTabs {...tabs} />}>
-          <CountedCustomersTabs {...tabs} filters={filters} />
+          <CountedCustomersTabs {...tabs} counts={counts} />
         </Suspense>
       }
     >
       {view === 'may_be_same' ? (
         <Pairs companies={companies} />
       ) : (
-        <Customers view={view} query={query} filters={filters} companies={companies} />
+        <Customers
+          view={view}
+          query={query}
+          filters={filters}
+          companies={companies}
+          total={counts.then((all) => all?.find((one) => one.view === view))}
+        />
       )}
     </Page>
   );
@@ -92,11 +101,13 @@ async function Customers({
   query,
   filters,
   companies,
+  total,
 }: {
   view: Exclude<CustomerView, 'may_be_same'>;
   query: Parameters<typeof customersHref>[0];
   filters: ReturnType<typeof customersAddress>['filters'];
   companies: Record<number, string> | undefined;
+  total: Promise<ViewTotal>;
 }) {
   const t = await getTranslations('customersList');
   const kinds = await getTranslations('leads.accountType');
@@ -149,6 +160,7 @@ async function Customers({
             view={view}
             filters={filters}
             companies={companies}
+            total={total}
             empty={
               <EmptyState
                 message={t(narrowed ? 'empty.filtered' : `empty.${view}`)}

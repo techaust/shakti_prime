@@ -71,7 +71,12 @@ html:has([data-shell]) {
     padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);
   }
 
-  /* A page with its own bar of actions (`Page`) has it above the shell's; a form's says its height. */
+  /* One line of buttons, or as high as the bar stands with two under one another (`BarRoom`). */
+  [data-bar-page] {
+    padding-bottom: max(4.5rem, calc(var(--page-bar-room, 0px) + 0.5rem));
+  }
+
+  /* A page with its own bar of actions (`Page`) has it above the shell's; both say its height. */
   html:has([data-action-bar]) {
     scroll-padding-bottom: calc(
       var(--spacing-phone-bar) + var(--page-bar-room, calc(var(--control-phone) + 1.25rem)) +

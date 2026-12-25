@@ -500,6 +500,39 @@ describe('the dial rules through app.dial_facts() (PRD TEL-04, CRM-10)', () => {
     expect(await plan(lead)).toMatchObject({ purpose: 'service', allowed: true });
   });
 
+  it('goes by the number, not by the one record that is dialled, whose own check is still fresh', async () => {
+    const [mine, other] = [await leadOf({ source: 'import' }), await leadOf({ source: 'import' })];
+    await asMigrator(
+      (m) => m`update contact_phones set e164 = ${mine.e164} where id = ${other.phoneId}`,
+    );
+    // This record was checked clean five days ago; yesterday the other was found on the list.
+    await checked(mine, false, new Date(NOW.getTime() - 5 * DAY));
+    await checked(other, true, new Date(NOW.getTime() - DAY));
+    const registry = fixtureDndRegistry({ unreachable: true });
+    for (const lead of [mine, { ...other, e164: mine.e164 }]) {
+      expect(await plan(lead, NOW, registry)).toMatchObject({
+        dnd: 'recorded',
+        onDnd: true,
+        allowed: false,
+        refusals: ['recipient_on_dnd'],
+        dndCheckedAt: new Date(NOW.getTime() - DAY).toISOString(),
+      });
+      expect(
+        await refusal(
+          asPrincipal(caller, (ctx) =>
+            dialNumber(ctx, { entityId: ENTITY, opportunityId: lead.id }, NOW),
+          ),
+        ),
+      ).toEqual({ code: 'conflict', reason: 'recipient_on_dnd' });
+    }
+    // The register took the number off since: both records may be called again.
+    await checked(mine, false, NOW);
+    for (const lead of [mine, other]) {
+      expect(await plan(lead, NOW, registry)).toMatchObject({ onDnd: false, allowed: true });
+    }
+    expect(registry.asked).toEqual([]);
+  });
+
   it('refuses a call when the company has no number for its purpose', async () => {
     const lead = await leadOf({ source: 'website', consent: true });
     const [service] = await asMigrator(

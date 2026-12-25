@@ -67,7 +67,8 @@ const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
 /**
  * The leads board (docs/08-design-system.md §6; docs/runs/phase7/vs-customers.md, point 10): one column
  * per stage with its count, and a card for each lead with its place, its size, what it waits for,
- * who has it and its Call, which opens the lead: no phone number is in the board. A card moves by
+ * who has it and its Call, which opens the lead: no phone number is in the board, and a customer who
+ * may not be called has no Call and the reason. A card moves by
  * dragging it to another column or through its menu, which also gives out, closes and opens a lead
  * again. Every change goes through the lead's commands; a refusal shows the sentence they answer.
  * Below `md` one column shows at a time, picked above it, and nothing speaks of dragging.
@@ -406,7 +407,7 @@ function Column({
 
 /**
  * A lead card: who, where and what size, how long it has stood in its stage, what it waits for and
- * whose it is, with its Call.
+ * whose it is, with its Call; or why the customer may not be called.
  */
 function Card({
   lead,
@@ -445,7 +446,7 @@ function Card({
       subtitle={place}
       menu={
         <span className="-mt-1 -mr-1 flex shrink-0">
-          {lead.mayCall ? (
+          {lead.mayCall && lead.callBlock === null ? (
             <Button asChild variant="ghost" size="icon">
               <Link href={href} aria-label={list('callName', { name: lead.customerName })}>
                 <CallIcon aria-hidden />
@@ -463,9 +464,15 @@ function Card({
         ) : undefined
       }
       detail={
-        <span suppressHydrationWarning>
-          {t('inStage', { count: days, shown: formatCount(days) })}
-        </span>
+        <>
+          <span suppressHydrationWarning>
+            {t('inStage', { count: days, shown: formatCount(days) })}
+          </span>
+          {/* In the place of Call, as the list says it. */}
+          {lead.mayCall && lead.callBlock !== null ? (
+            <span className="block">{list(`cannotCall.${lead.callBlock}`)}</span>
+          ) : null}
+        </>
       }
       age={lead.waitsFor === null ? '' : <WaitBadge wait={lead.waitsFor} />}
       owner={

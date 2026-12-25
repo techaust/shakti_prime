@@ -66,6 +66,7 @@ import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';
 import { askFirst } from '../leads/ask-first';
 import { useFormGuard } from '../leads/use-form-guard';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useLeadName } from './lead-name';
 
 /** Which dialog Account 360 shows, with what it is about. */
 export type CustomerDialogKind =
@@ -75,7 +76,7 @@ export type CustomerDialogKind =
   | { kind: 'site'; siteId?: string }
   | { kind: 'consent' }
   | { kind: 'withdraw'; consentId: string }
-  | { kind: 'tag'; opportunityId: string }
+  | { kind: 'tag' }
   | { kind: 'task' }
   | { kind: 'reschedule'; task: CustomerTaskDto }
   | { kind: 'note' }
@@ -151,7 +152,7 @@ export function CustomerDialog({
             ) : dialog.kind === 'withdraw' ? (
               <WithdrawForm {...props} consentId={dialog.consentId} />
             ) : dialog.kind === 'tag' ? (
-              <TagForm {...props} opportunityId={dialog.opportunityId} />
+              <TagForm {...props} />
             ) : dialog.kind === 'task' ? (
               <TaskForm {...props} />
             ) : dialog.kind === 'reschedule' ? (
@@ -883,14 +884,24 @@ function WithdrawForm({ view, onDone, onCancel, consentId }: FormProps & { conse
   );
 }
 
-function TagForm({ view, onDone, onCancel, opportunityId }: FormProps & { opportunityId: string }) {
+/**
+ * A tag for one of the customer's leads, open or closed. With several it asks which, each by its kind
+ * of work, its village and the day it came; none is chosen beforehand.
+ */
+function TagForm({ view, onDone, onCancel }: FormProps) {
   const t = useTranslations('customers.dialogs');
   const put = useCommand(tagLead);
   const make = useCommand(createTag);
   const { fieldError, formFailure } = useFieldFailure(put.failure ?? make.failure, [
+    'opportunityId',
     'tagId',
     'name',
   ]);
+  const leadName = useLeadName(view.leads);
+  const [only, ...others] = view.leads;
+  const several = others.length > 0;
+  const [opportunityId, setOpportunityId] = useState(several ? '' : (only?.id ?? ''));
+  const [unchosen, setUnchosen] = useState(false);
   const carried = new Set(
     view.leads.find((l) => l.id === opportunityId)?.tags.map((tag) => tag.id) ?? [],
   );
@@ -904,6 +915,11 @@ function TagForm({ view, onDone, onCancel, opportunityId }: FormProps & { opport
     const name = formText(data, 'name');
     const tagId = formText(data, 'tagId');
     const target = { entityId: view.entityId, opportunityId };
+    if (opportunityId === '') {
+      setUnchosen(true);
+      document.getElementById('tag-lead')?.focus();
+      return;
+    }
     if (name !== '') {
       make.run({ entityId: view.entityId, name }, (tag) => {
         put.run({ ...target, tagId: tag.id }, onDone);
@@ -916,6 +932,29 @@ function TagForm({ view, onDone, onCancel, opportunityId }: FormProps & { opport
   return (
     <form onSubmit={submit} className={FORM} noValidate>
       <Header title={t('tagTitle')} intro={t('tagIntro')} />
+      {several ? (
+        <Field
+          id="tag-lead"
+          label={t('tagLead')}
+          error={unchosen ? t('chooseLead') : fieldError('opportunityId')}
+        >
+          <Select
+            name="opportunityId"
+            value={opportunityId}
+            onChange={(event) => {
+              setOpportunityId(event.currentTarget.value);
+              setUnchosen(false);
+            }}
+          >
+            <option value="">{t('choose')}</option>
+            {view.leads.map((lead) => (
+              <option key={lead.id} value={lead.id}>
+                {leadName(lead, { whole: true })}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
       {choices.length === 0 ? (
         <p className="text-text-muted">{t('noTags')}</p>
       ) : (
@@ -993,6 +1032,7 @@ function TagList({ view, onDone }: { view: Account360Dto; onDone: () => void }) 
 function TaskForm({ view, onDone, onCancel }: FormProps) {
   const t = useTranslations('customers.dialogs');
   const tasks = useTranslations('customers.tasks');
+  const leadName = useLeadName(view.leads);
   const { run, pending, failure } = useCommand(createTask);
   const fields = ['opportunityId', 'kind', 'dueAt', 'title'];
   const { fieldError, formFailure } = useFieldFailure(failure, fields);
@@ -1033,7 +1073,7 @@ function TaskForm({ view, onDone, onCancel }: FormProps) {
         <Select name="opportunityId" defaultValue={view.leads[0]?.id}>
           {view.leads.map((lead) => (
             <option key={lead.id} value={lead.id}>
-              {lead.pipelineName} · {lead.stageName}
+              {leadName(lead)} · {lead.stageName}
             </option>
           ))}
         </Select>
@@ -1116,6 +1156,7 @@ function RescheduleForm({ view, onDone, onCancel, task }: FormProps & { task: Cu
 
 function NoteForm({ view, onDone, onCancel }: FormProps) {
   const t = useTranslations('customers.dialogs');
+  const leadName = useLeadName(view.leads);
   const { run, pending, failure } = useCommand(addNote);
   const { fieldError, formFailure } = useFieldFailure(failure, ['body', 'opportunityId']);
 
@@ -1144,7 +1185,7 @@ function NoteForm({ view, onDone, onCancel }: FormProps) {
             <option value="">{t('noteWholeCustomer')}</option>
             {view.leads.map((lead) => (
               <option key={lead.id} value={lead.id}>
-                {lead.pipelineName} · {lead.stageName}
+                {leadName(lead)} · {lead.stageName}
               </option>
             ))}
           </Select>

@@ -2,9 +2,8 @@ import type { LeadView, LeadViewCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { countLeadViews } from '../../actions/leads-list';
 import { formatCount } from '../../screens/format';
-import { leadsHref, type LeadsAddress } from '../../screens/leads-list';
+import { leadsHref } from '../../screens/leads-list';
 
 type Query = Parameters<typeof leadsHref>[0];
 
@@ -63,15 +62,14 @@ export async function LeadsTabs({
 
 /** The same with how many each holds, which come after the list: they are the dearer read. */
 export async function CountedLeadsTabs({
-  filters,
+  counts,
   ...tabs
 }: {
   views: readonly LeadView[];
   current: LeadView;
   query: Query;
   converters: boolean;
-  filters: LeadsAddress['filters'];
+  counts: Promise<LeadViewCountsDto | undefined>;
 }) {
-  const counts = await countLeadViews(filters);
-  return <LeadsTabs {...tabs} counts={counts.ok ? counts.data : undefined} />;
+  return <LeadsTabs {...tabs} counts={await counts} />;
 }
