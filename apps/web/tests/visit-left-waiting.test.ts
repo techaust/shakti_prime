@@ -492,3 +492,25 @@ describe('told that nobody comes, and somebody does after all', () => {
     expect(await timeNotTold(project)).toEqual([manager.id]);
   });
 });
+
+describe('a time the office was asked to give, and that nobody comes at after that', () => {
+  it('asks for a call again when the visit moves back to it', async () => {
+    const project = await projectOf(await customer());
+    const standing = await toldVisit(project, 4 * DAY_MS);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await moveVisit(visit, standing.startsAt);
+    await refused.send(await tellAgain(project, visit));
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    // Moved on, and while that message waits they hear that nobody comes at the time after all.
+    await moveVisit(visit, daysLater(standing.startsAt, 1));
+    await deliver((await bookings(visit)).slice(-1));
+    await cancelByHand(standing);
+    await deliver(await eventsOf([standing]));
+    expect(await sender().send((await cancellations(project))[0]?.id)).toMatchObject({
+      status: 'sent',
+    });
+    await moveVisit(visit, standing.startsAt);
+    await deliver((await bookings(visit)).slice(-1), 3);
+    expect(await timeNotTold(project)).toEqual([manager.id, manager.id]);
+  });
+});
