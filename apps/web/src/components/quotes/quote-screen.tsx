@@ -29,6 +29,7 @@ import { Happened } from '../sales-lists/happened';
 import { Total } from '../sales-lists/total';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
+import { RecordColumns } from '../screens/record-columns';
 import { RecordNotice, RecordWatch, useRecord, useRecordCommand } from '../screens/record-watch';
 import { useFollowing } from '../screens/use-following';
 import { Page } from '../shell/page';
@@ -201,67 +202,65 @@ function QuotePage({
       <RecordNotice />
       <FailureMessage failure={pdf.failure} />
       <Standing quote={quote} late={late} mayAccept={mayAccept} />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
-        <div className="flex min-w-0 flex-col gap-7">
-          <Section title={t('page.items')}>
-            <LinesWithTotals
-              lines={quote.lines}
-              totals={quote.totals}
-              supplyKind={quote.supplyKind}
-              caption={t('page.items')}
-              availability={availability}
-            />
-          </Section>
-          {quote.canRequote ? (
-            <PaperGaps paper={{ paper: 'quote', entityId: quote.entityId }} />
-          ) : null}
-          <WhatHappened quote={quote} />
-        </div>
-        {/* The total comes first for the eye on a phone too. */}
-        <aside
-          aria-label={t('page.atAGlance')}
-          className="flex min-w-0 flex-col gap-6 max-lg:order-first"
-        >
-          <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
-            <Total label={t('page.withGst')}>{formatRupees(quote.totals.grandTotal)}</Total>
-            <Facts
-              items={[
-                {
-                  id: 'validUntil',
-                  label: t('page.validUntil'),
-                  value: <Day at={quote.validUntil} />,
-                  numeric: true,
-                },
-                ...(quote.tierName === null
-                  ? []
-                  : [{ id: 'tier', label: t('page.tier'), value: quote.tierName }]),
-                {
-                  id: 'scheme',
-                  label: t('page.scheme'),
-                  value: t(`builder.schemes.${quote.scheme}`),
-                },
-                { id: 'supply', label: t('page.placeOfSupply'), value: placeOfSupply },
-              ]}
-            />
-          </div>
-          <Section title={t('page.customer')}>
-            <Link
-              href={customerHref(quote.accountId, quote.entityId)}
-              className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start font-medium underline-offset-4 hover:underline"
-            >
-              {quote.customerName}
-            </Link>
-            {chatHref === undefined ? null : (
-              <Button asChild variant="secondary" size="sm" className="self-start">
-                <Link href={chatHref}>
-                  <MessagesIcon aria-hidden />
-                  {t('page.message')}
-                </Link>
-              </Button>
-            )}
-          </Section>
-        </aside>
-      </div>
+      <RecordColumns
+        asideLabel={t('page.atAGlance')}
+        aside={
+          <>
+            <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
+              <Total label={t('page.withGst')}>{formatRupees(quote.totals.grandTotal)}</Total>
+              <Facts
+                items={[
+                  {
+                    id: 'validUntil',
+                    label: t('page.validUntil'),
+                    value: <Day at={quote.validUntil} />,
+                    numeric: true,
+                  },
+                  ...(quote.tierName === null
+                    ? []
+                    : [{ id: 'tier', label: t('page.tier'), value: quote.tierName }]),
+                  {
+                    id: 'scheme',
+                    label: t('page.scheme'),
+                    value: t(`builder.schemes.${quote.scheme}`),
+                  },
+                  { id: 'supply', label: t('page.placeOfSupply'), value: placeOfSupply },
+                ]}
+              />
+            </div>
+            <Section title={t('page.customer')}>
+              <Link
+                href={customerHref(quote.accountId, quote.entityId)}
+                className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start font-medium underline-offset-4 hover:underline"
+              >
+                {quote.customerName}
+              </Link>
+              {chatHref === undefined ? null : (
+                <Button asChild variant="secondary" size="sm" className="self-start">
+                  <Link href={chatHref}>
+                    <MessagesIcon aria-hidden />
+                    {t('page.message')}
+                  </Link>
+                </Button>
+              )}
+            </Section>
+          </>
+        }
+      >
+        <Section title={t('page.items')}>
+          <LinesWithTotals
+            lines={quote.lines}
+            totals={quote.totals}
+            supplyKind={quote.supplyKind}
+            caption={t('page.items')}
+            availability={availability}
+          />
+        </Section>
+        {quote.canRequote ? (
+          <PaperGaps paper={{ paper: 'quote', entityId: quote.entityId }} />
+        ) : null}
+        <WhatHappened quote={quote} />
+      </RecordColumns>
 
       {asking === 'accept' && mayAccept ? (
         <AcceptDialog
@@ -422,7 +421,6 @@ function WhatHappened({ quote }: { quote: QuoteDto }) {
             {quote.createdByName === null ? t('made') : t('madeBy', { name: quote.createdByName })}
             {quote.supersedesId === null ? null : (
               <>
-                {' '}
                 {t('inPlaceOf')} {to(quote.supersedesId, quote.supersedesNo)}
               </>
             )}

@@ -15,6 +15,7 @@ import { ORDER_STATE_TONE } from '../../screens/orders';
 import { quoteHref } from '../../screens/quotes';
 import { numberAndDay } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
+import { RecordColumns } from '../screens/record-columns';
 import { RecordNotice, RecordWatch, useRecord, useRecordCommand } from '../screens/record-watch';
 import { useFollowing } from '../screens/use-following';
 import { Page } from '../shell/page';
@@ -228,21 +229,10 @@ function OrderPage({
         onReadAgain={readAgain}
       />
       {tabs}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="flex min-w-0 flex-col gap-7">
-          {/* What an open view holds of its own starts afresh when the order moves on. */}
-          <Fragment key={initial.state}>{children}</Fragment>
-        </div>
-        {aside === undefined ? null : (
-          // The total and the credit come first for the eye on a phone too.
-          <aside
-            aria-label={t('page.atAGlance')}
-            className="flex min-w-0 flex-col gap-6 max-lg:order-first"
-          >
-            {aside}
-          </aside>
-        )}
-      </div>
+      <RecordColumns asideLabel={t('page.atAGlance')} aside={aside}>
+        {/* What an open view holds of its own starts afresh when the order moves on. */}
+        <Fragment key={initial.state}>{children}</Fragment>
+      </RecordColumns>
       {asked && (order.canRelease || order.canCancel) ? (
         <OrderQuestions
           order={order}

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { orderViewHref, stillSending } from '../../screens/order-record';
 import { ORDER_STATE_TONE } from '../../screens/orders';
+import { RecordColumns } from '../screens/record-columns';
 import { numberAndDay } from '../sales-lists/day';
 import { Page } from '../shell/page';
 
@@ -89,10 +90,11 @@ export function OrderWithoutPricesScreen({
         />
       ) : null}
       {tabs}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="flex min-w-0 flex-col gap-7">{children}</div>
-        {order.addressLines.length === 0 ? null : (
-          <aside aria-label={t('page.goesTo')} className="min-w-0">
+      <RecordColumns
+        asideLabel={t('page.goesTo')}
+        narrow="factsLast"
+        aside={
+          order.addressLines.length === 0 ? undefined : (
             <Facts
               layout="stacked"
               items={[
@@ -103,9 +105,11 @@ export function OrderWithoutPricesScreen({
                 },
               ]}
             />
-          </aside>
-        )}
-      </div>
+          )
+        }
+      >
+        {children}
+      </RecordColumns>
     </Page>
   );
 }

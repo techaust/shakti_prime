@@ -139,7 +139,7 @@ export function PageLayout({
               ref={form?.barRef}
               data-action-bar
               className={cn(
-                'foot-bar:bg-surface foot-bar:border-border min-w-0 shrink-0 foot-bar:fixed foot-bar:[container-type:inline-size] foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
+                'foot-bar:bg-surface foot-bar:border-border max-w-full min-w-0 shrink-0 foot-bar:fixed foot-bar:[container-type:inline-size] foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
                 form &&
                   'foot-bar:flex-col foot-bar:flex-nowrap foot-bar:items-stretch flex flex-wrap items-center gap-2 md:flex-col-reverse md:items-end md:gap-1',
                 // A button may be one that this person does not get and draws nothing: More then
