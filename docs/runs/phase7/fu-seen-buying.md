@@ -19,3 +19,9 @@ Part one gave each command `seen` and left it optional where the area's screens 
 - `report: fu-seen-buying done`, with what did not run.
 
 ## Report
+
+### 25-12-2026, the lead: the order's two forms need room first
+
+On `join/two` with everything joined, `/procurement/orders/[id]/edit` weighs **188.1 kB over its limit of 188**; a new order stands just under. No limit is raised. So before anything else on this branch, one commit of its own (`perf(web): …`) that brings both forms at least 0.8 kB under, and then what this slice adds stays inside it. You know these pages: what is wrong in a line, what is sent and the reading of a typed number belong to the lines' own part, which is fetched anyway; what only a new order needs should not reach the draft's page. Push that commit as soon as it stands and passes its tests: the lead takes it into `join/two` at once.
+
+## Review
