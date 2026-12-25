@@ -402,7 +402,7 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 - **Every count equals its list**: leads by view, the board and its kinds, the customers by view, the pairs; none counts a record the reader may not open.
 - **Joined away, erased, another company's and a made-up id answer alike**: not found from every part, the not-found screen for all 20 people. No erased lead and no row without a name stands in any list.
 - **Prices:** the Inventory Manager gets no quote, no sum and no loan amount, in the page's data either. A list and a board carry at most the last four digits; the full number is in People and places alone. Papers send no file name.
-- A caller, a converter, a Store Manager and a Field Engineer see no pair page; their own page names a possible pair only where they see both sides.
+- A caller, a converter, a Store Manager and a Field Engineer are refused every pair's page; a caller's own customer names a possible pair only where the caller sees both sides (the other three had no customer of their own here).
 
 #### 2. Writes
 
@@ -410,3 +410,27 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 - `crm.contact.add`: refused for Accounts, Inventory Manager, Field Engineer and HR; "not found" for a colleague's, a joined and an erased customer; refused for a colleague's number, a number already there, a second owner and a company outside the request; a double press with one key adds one person; the audit row hides the number; the timeline row stands in the page's company.
 - New lead: a colleague's number and a colleague's customer go to the colleague by name; the same name and number is added to the open lead; a joined and an erased customer are not found; a double press makes one lead; two people with one new number at once make one lead and one passed enquiry.
 - A join of a customer of two companies moves both companies' leads, quotes, orders, loans, projects, papers and people, needs both companies in view, and is undone whole; two undoing at once, one is told that it is done. Join and Not the same at once: one wins, the other is told. **The stricter consent stands after a join**: the kept customer may not be called, and the dial is refused.
+
+#### 3. The caller's job and the screens (so far)
+
+**How.** The production build of `d619a77fc`'s code on port 3032, 23 addresses under seven roles at 1440, 400 and 320 px, light and dark (138 pictures, each measured for width, cut words, target size, the console and axe with WCAG 2.2 AA), the drawing photographed from `origin/docs/design-proposal` and laid beside them, and flows driven by hand-written scripts.
+
+**Speed, at 400 px:** open the list, type, press Call: **two presses and the typing**. About 0.4 s from the last key to the answer, for a whole number, its last four digits, a part of a name and a village, in Leads and in Customers. A joined customer's old number finds the kept one; a colleague's number finds nothing.
+
+| # | Severity | Where | What is wrong, and the case | The fix | How I know |
+|---|---|---|---|---|---|
+| S1 | medium | `people-view.tsx` `Tags()`: `lead = header.callLeadId ?? view.tagged[0]?.id` | **Of a customer with several leads, one alone can be given a tag**, the last changed that the reader may call for, and neither the button nor the dialog says which. Before, every lead had its own Add tag, and no other screen gives one. A customer whose leads are all closed and carry no tag can be given none. "Nothing lost" does not say so | choose the lead in the dialog, each by its kind of work and date, or offer Add a tag at each lead | tried with two leads: the tag went on one, unnamed; the closed case read |
+| S2 | medium | `customers-list.tsx`, `leads-list.tsx` | A caller who types the last four digits gets a name **without a digit beside it**, so the number read out cannot be checked before Call, and two customers of one number look alike but for the village. Point 12 of the brief asks for the last digits (C6). `phoneLast4`, and in Customers `contactName` and `openLeads`, are sent with every row and never shown | show the last digits in the row, at least under a search by digits; send no field that is not shown | tried and read |
+| S3 | medium | `people-view.tsx`, `open-view.tsx` `Who()` | The drawing gives **each person** a Call; the build gives it to the owner alone, and no screen of the app can dial another person's number. A son who "answers the phone" can now be added and never be called from here, with no word that says so. Not among the report's differences | name it to the lead for the join with `fix/fu-lead-asker`; until then say beside the others whom Call rings | read; seen on the page |
+| S4 | low | `people-view.tsx` `Agreed()` | A consent no longer shows **the version of the wording** agreed to, nor the time. It is what a proof of consent rests on, and no other screen shows it. Not in "Nothing lost" | put the version back in the line | read against the old screen in git |
+| S5 | low | `open-view.tsx` `Work()` | Two open leads of one kind read the same, "Farmer Pumps. New, with ...", which is the rule after a join | add the village or the day of the enquiry | seen |
+| S6 | low | `list-foot.tsx` with the lists | With more to show, the foot has the button alone; the drawing says "6 of 84 shown". Not among the differences | say how many are shown | seen |
+| S7 | low | `sales-view.tsx` | On a phone the number that opens an order or a quote is 22 px high | give the link the height of the other lists | measured |
+| S8 | low | New lead at 320 px | Cancel and Save and call stand under the phone's bar until one scrolls; at 400 px they are in sight | the bar at the foot the other pages have | seen |
+
+**What holds**
+- axe: nothing, on all 138. No error in the console, no page wider than its window, no word cut but a made-up long name in the shell.
+- The keyboard alone reaches everything on Leads, Customers and a customer in the order it stands, always in sight and with a ring.
+- New lead: every wrong box at once with the focus on the first; a double press makes one lead; with no signal it says so, keeps what was typed and saves on the next press. A link, Cancel and Escape ask before typed words go, in the dialogs too.
+- Show more with no signal says it, and reads on by itself when the signal is back.
+- Two people on one pair: the second is told that it has been dealt with.
