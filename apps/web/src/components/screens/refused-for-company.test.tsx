@@ -21,7 +21,8 @@ import { workInHand } from './work-in-hand';
 
 const answers = vi.hoisted(() => {
   const refused = { ok: false, error: 'company_changed' };
-  const action = () => vi.fn((..._sent: unknown[]) => Promise.resolve(refused));
+  const action = () =>
+    vi.fn<(...sent: unknown[]) => Promise<typeof refused>>(() => Promise.resolve(refused));
   return {
     refused,
     startUpload: action(),
@@ -49,7 +50,7 @@ vi.mock('../../actions/handover', () => ({
   ownPresences: () => Promise.resolve({ ok: true, data: [{ entityId: 1, presence: 'away' }] }),
 }));
 
-const fetched = vi.fn((_url: string, _init: RequestInit) =>
+const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
   Promise.resolve(
     Response.json(
       { error: { code: 'forbidden', details: { reason: 'company_changed' } } },
