@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled`; built by seat 2, Opus 5.6 at high |
-| State | the review's round is built; the full suite failed 5 cases in one run, all in tests and fixed since, so it is not green in one run yet |
-| Next step | GitHub's run of `a7448ba43` or an empty database for the one green run, a seeded database for the three journeys, then the report `fixes` |
+| State | the review's round is built; the three security suites are green on GitHub's run of `a7448ba43`; one picture is to be made and one journey case is to be run past it |
+| Next step | `e2e/notifications.spec.ts` on a seeded database without comparing pictures, the picture `notification-settings` in light, dark and phone, then the report `fixes` |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -243,7 +243,7 @@ Every suite, each on an empty database of its own, the build, the page weights a
 
 ### 25-12-2026, seat 7: the full suite, the last break, the build
 
-**The full security suite on the empty 54331, every workspace in one run (commit 7031d36e7): not green.** db 3,985 passed and 1 failed, domain 4,045 passed and 4 failed, web 1,133 passed and 3 skipped. The five were tests that had not followed the round; no code changed for them. They are fixed in `a7448ba43` and pass on the used database (domain, the three files 109; db, `phase4-sweep` and `grants` 495). **The suite has not been run whole since the fix.**
+**The full security suite on the empty 54331, every workspace in one run (commit 7031d36e7): not green.** db 3,985 passed and 1 failed, domain 4,045 passed and 4 failed, web 1,133 passed and 3 skipped. The five were tests that had not followed the round; no code changed for them. They are fixed in `a7448ba43` and pass on the used database (domain, the three files 109; db, `phase4-sweep` and `grants` 495). The suite was not run whole here again; GitHub's run below has.
 
 | Case | Why | What changed |
 |---|---|---|
@@ -256,7 +256,13 @@ Every suite, each on an empty database of its own, the build, the page weights a
 
 **Checks on `a7448ba43`:** whole-repository lint clean; typecheck of domain and db clean; `pnpm build` passes; the page weights are within budget (153 pages).
 
-**Not run:** the journeys `e2e/visits.spec.ts`, `e2e/project-visits.spec.ts` and `e2e/notifications.spec.ts`; they wait for a seeded database, or for GitHub's run. No picture was made. Decision 1 above (a visit WhatsApp never told of) stays for the lead.
+**GitHub's run of `a7448ba43` (51750121312), each suite on an empty database of its own:** the security suites of db, domain and web pass, as do lint, typecheck, the unit tests, the build, Lighthouse and part 1 of the journeys in light, dark and phone. Part 2 fails in all three:
+- **`e2e/notifications.spec.ts`, "she chooses which notices reach her, and her quiet hours", light, dark and phone: the picture `notification-settings` alone.** The page is one kind of notice longer (38 px, 77 px on a phone), as expected. The case stops there, so its last step, one quiet hour alone refused, has not run.
+- **`e2e/stock-counts.spec.ts`, "is cancelled from the list before anyone counts it", dark only: not this slice's.** The contrast check looked while the question was still fading in, and the second try found the count of the first still open. It passes in light and on a phone, and the slice touches no file of it.
+
+`e2e/visits.spec.ts` and `e2e/project-visits.spec.ts` pass in light, dark and phone with their pictures compared, so no picture of theirs changed.
+
+**Not run:** the rest of that one case of `e2e/notifications.spec.ts`, with pictures not compared, on a seeded database here. No picture was made. Decision 1 above (a visit WhatsApp never told of) stays for the lead.
 
 ## Review
 
