@@ -36,7 +36,7 @@ test.describe('a customer’s documents, for the Project Manager', () => {
     await expect(section.getByRole('button', { name: 'Open the Identity proof' })).toBeVisible();
     // The survey asks for site photos too, which the customer has not given yet.
     const needed = page.getByRole('region', { name: 'Still needed' });
-    await expect(needed.getByText('Needed for: Survey').first()).toBeVisible();
+    await expect(needed.getByText('Needed for: Site survey').first()).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'customer-documents');
 

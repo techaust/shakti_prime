@@ -1,7 +1,5 @@
 import {
   createElement,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -12,12 +10,53 @@ import {
   type RefObject,
 } from 'react';
 import { whenHere } from '../calling/when-here';
+import { leavesFor } from '../screens/leaving';
+import type { LeaveGuard } from './leave-guard';
 
 const loadGuard = whenHere(() => import('./leave-guard'));
 // It comes beside the form's own code and is on no page's first load; a form that was opened may be
 // changed and left with no signal, so nobody waits for the first change to ask for it.
 if (typeof window !== 'undefined') loadGuard().catch(() => undefined);
-const LeaveGuard = lazy(() => loadGuard().then((m) => ({ default: m.LeaveGuard })));
+
+/**
+ * The guard, there before the first change is made. On a slow line its code can come after a change
+ * all the same: a press on a link then waits for it, and is asked about once it is here.
+ */
+function useLateGuard(unsaved: boolean): typeof LeaveGuard | undefined {
+  // `null` when it cannot come: then nothing is held back.
+  const [Guard, setGuard] = useState<typeof LeaveGuard | null>();
+  const pressed = useRef<HTMLAnchorElement>(undefined);
+  useEffect(() => {
+    loadGuard().then(
+      (m) => {
+        setGuard(() => m.LeaveGuard);
+      },
+      () => {
+        setGuard(null);
+      },
+    );
+  }, []);
+  // The guard's own effects run before these, so the press meets it.
+  useEffect(() => {
+    if (!unsaved || Guard !== undefined) {
+      pressed.current?.click();
+      pressed.current = undefined;
+      return;
+    }
+    const hold = (event: MouseEvent) => {
+      const link =
+        event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
+      if (!link || leavesFor(event, link, window.location) === undefined) return;
+      event.preventDefault();
+      pressed.current = link;
+    };
+    window.addEventListener('click', hold, true);
+    return () => {
+      window.removeEventListener('click', hold, true);
+    };
+  }, [unsaved, Guard]);
+  return Guard ?? undefined;
+}
 
 type Box = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -87,9 +126,7 @@ export function useFormGuard<T extends HTMLElement>(
 } {
   const before = useRef<string>(undefined);
   const [unsaved, setUnsaved] = useState(false);
-  // From the first change on it stays, so that its question can be taken back.
-  const [changed, setChanged] = useState(false);
-  if (unsaved && !changed) setChanged(true);
+  const Guard = useLateGuard(unsaved);
   const timers = useRef(new Set<number>());
   useTypedEarly(form, (box) => {
     before.current ??= boxesAsSent(box);
@@ -132,8 +169,6 @@ export function useFormGuard<T extends HTMLElement>(
         setUnsaved(false);
       });
     },
-    question: changed
-      ? createElement(Suspense, { fallback: null }, createElement(LeaveGuard, { unsaved }))
-      : null,
+    question: Guard === undefined ? null : createElement(Guard, { unsaved }),
   };
 }

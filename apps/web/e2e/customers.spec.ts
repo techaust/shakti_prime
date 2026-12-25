@@ -262,8 +262,11 @@ test.describe('customers as an Executive', () => {
     // And so does their card on the board.
     // The board opens on the kind of work their lead is of.
     await page.goto(`/leads/board?q=${encodeURIComponent(name)}`);
-    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
-    await expect(page.getByText('Asked us not to call')).toBeVisible();
+    // A search by name goes by its sound as well, so other customers' cards may stand beside it.
+    const link = page.getByRole('link', { name, exact: true });
+    const card = page.getByRole('listitem').filter({ has: link });
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Asked us not to call')).toBeVisible();
     await expect(page.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
   });
 

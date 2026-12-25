@@ -156,7 +156,7 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     const wanted = page.getByRole('region', {
       name: new RegExp(`(is|are) missing for project ${projectNo}$`),
     });
-    await expect(wanted.getByText(/Needed for: Survey\. Asked on /)).toContainText(
+    await expect(wanted.getByText(/Needed for: Site survey\. Asked on /)).toContainText(
       'You can ask again tomorrow.',
     );
     await expect(wanted.getByRole('button')).toHaveCount(0);

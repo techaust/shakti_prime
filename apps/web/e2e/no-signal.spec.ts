@@ -134,7 +134,9 @@ test.describe('a list with no signal', () => {
   test('Customers, which searches in its own page, stays as well', async ({ page, context }) => {
     test.skip(projectName() === 'desktop-dark', 'the look does not matter here');
     await page.goto('/customers');
-    const box = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
+    const box = await hydrated(
+      page.getByRole('searchbox', { name: 'Name, village or last digits' }),
+    );
     await page.evaluate(() => {
       document.body.dataset.stays = 'yes';
     });
