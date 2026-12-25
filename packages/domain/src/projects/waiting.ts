@@ -240,14 +240,15 @@ function firstMatch(facts: ProjectFacts, viewer: WaitingViewer, now: Date): Foun
   const askWaits = asked !== null && (asked.outcome === null || asked.outcome === 'queued');
   // The customer is asked for the customer's papers only; the others are ours to file.
   const fromCustomer = papers.filter((key) => PAPER_GIVERS[key] === 'customer');
+  const file = viewer.write && viewer.filePapers && 'file_missing';
   if (papers.length > 0 && fromCustomer.length === 0) {
-    return found('papers_missing', 'ours', viewer.write && viewer.filePapers && 'file_missing', {
-      papers,
-    });
+    return found('papers_missing', 'ours', file, { papers });
   }
+  const oursToo = fromCustomer.length < papers.length;
   // One ask a step a day: an ask that did not go out leaves the papers ours, with no second ask.
   if (papers.length > 0 && !askWaits) {
-    return found('papers_missing', 'ours', viewer.write && asked === null && 'ask', {
+    const ask = viewer.write && asked === null && 'ask';
+    return found('papers_missing', 'ours', ask || (asked !== null && oursToo && file), {
       papers,
       fromCustomer,
       askOutcome: asked?.outcome ?? null,
@@ -297,6 +298,12 @@ function firstMatch(facts: ProjectFacts, viewer: WaitingViewer, now: Date): Foun
       'ours',
       (stage === 'qc' ? viewer.signOff : viewer.write) && 'complete',
     );
+  }
+
+  // The customer was asked for theirs: a paper of our own is still ours, after what comes before it
+  // at the site, since the visit is where its photos are taken.
+  if (oursToo && gate?.state !== 'submitted') {
+    return found('papers_missing', 'ours', file, { papers, fromCustomer });
   }
 
   // Others'.

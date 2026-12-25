@@ -964,7 +964,13 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.project.resume': { entityId: 1, projectId: newId() },
   'projects.project.complete': { entityId: 1, projectId: newId() },
   'projects.project.cancel': { entityId: 1, projectId: newId(), reason: 'withdrawn' },
-  'projects.project.assign': { entityId: 1, projectId: newId(), ownerId: null, assigneeIds: [] },
+  'projects.project.assign': {
+    entityId: 1,
+    projectId: newId(),
+    ownerId: null,
+    assigneeIds: [],
+    shown: { ownerId: null, assigneeIds: [] },
+  },
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -1150,6 +1156,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
+    shown: {
+      portalApplicationNo: null,
+      consumerNo: null,
+      discom: null,
+      sanctionedLoadKw: null,
+      loadEnhancementRequired: false,
+      registeredOn: null,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    },
   },
   'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
   'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
@@ -1361,7 +1378,12 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'inventory.reservation.scan': { entityId: 1 },
   // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
   'inventory.eway.watch': { entityId: 1 },
-  'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
+  'inventory.challan.pdf.attach': {
+    entityId: 1,
+    challanId: newId(),
+    fileId: newId(),
+    version: 1,
+  },
   // J1: a project drafted from a confirmed order, the platform's alone.
   'projects.project.draft': { entityId: 1, orderId: newId() },
   // J1: the project of a cancelled order, closed or kept by the platform alone.

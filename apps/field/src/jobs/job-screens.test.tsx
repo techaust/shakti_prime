@@ -183,7 +183,7 @@ describe('the Today screen', () => {
     });
     const reading: SyncEngine = {
       ...engine,
-      waitingCommands: () => slow.then(() => engine.waitingCommands()),
+      unseenCommands: () => slow.then(() => engine.unseenCommands()),
     };
     await render(
       <SyncEngineProvider value={reading}>

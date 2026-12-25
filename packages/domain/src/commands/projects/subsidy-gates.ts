@@ -12,7 +12,6 @@ import { and, eq } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
-  readApplication,
   readSubsidyFlow,
   stageMissingDocuments,
   type SubsidyGateRow,
@@ -32,7 +31,9 @@ import {
   installSubsidyNetMeter,
 } from './subsidy-flow';
 import {
+  ANSWER_DAY,
   lockFlow,
+  requireAnswerAfter,
   requirePastDay,
   requireRunning,
   sameLoad,
@@ -63,14 +64,11 @@ const ANSWER_AUDIT_FIELDS = [
   'netMeterInstalledOn',
 ] as const;
 
-/** The day on the application that a gate's approval is dated by. */
-const ANSWER_DAY = {
-  portal_registration: 'registeredOn',
-  feasibility: 'feasibilityApprovedOn',
-  net_metering: 'netMeterInstalledOn',
-} as const satisfies Record<SubsidyGateKey, string>;
-
-/** The gate locked as the caller may move it, with its application's stage and its project. */
+/**
+ * The gate locked as the caller may move it, with its application's stage and its project. The
+ * application is locked with it, the gate always first, so the details its papers go with (the load
+ * above all) stand still until it is sent or answered.
+ */
 async function lockGate(
   ctx: CommandContext,
   entityId: number,
@@ -89,19 +87,8 @@ async function lockGate(
       reason: 'subsidy_gate_missing',
     });
   }
-  const app = await readApplication(ctx.tx, entityId, gate.projectId);
-  const p = schema.projects;
-  const [project] = await ctx.tx
-    .select({ accountId: p.accountId })
-    .from(p)
-    .where(eq(p.id, gate.projectId))
-    .limit(1);
-  if (!app || !project) {
-    throw new DomainError('not_found', 'subsidy gate not found', {
-      reason: 'subsidy_gate_missing',
-    });
-  }
-  return { gate, stage: app.state, accountId: project.accountId };
+  const { application, project } = await lockFlow(ctx, entityId, gate.projectId);
+  return { gate, stage: application.state, accountId: project.accountId };
 }
 
 /**
@@ -197,16 +184,7 @@ async function recordAnswer(
   }
   if (answer.answeredOn === undefined && answer.sanctionedLoadKw === undefined) return;
   requirePastDay(ctx, { answeredOn: answer.answeredOn });
-  if (
-    answer.answeredOn !== undefined &&
-    row.handedInOn !== null &&
-    answer.answeredOn < row.handedInOn
-  ) {
-    throw new DomainError('validation_failed', 'an answer before the papers were handed in', {
-      reason: 'subsidy_answer_before_sent',
-      issues: [{ path: 'answeredOn', message: 'before the day handed in' }],
-    });
-  }
+  requireAnswerAfter('answeredOn', answer.answeredOn, row.handedInOn);
   const { application: app } = await lockFlow(ctx, row.entityId, row.projectId);
   requireRunning(app);
   if (

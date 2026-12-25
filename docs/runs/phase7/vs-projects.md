@@ -5,9 +5,9 @@
 | Branch | `feat/vs-projects` on GitHub, from `main`; part two on `feat/vs-visits` (confirmed: [borders §2](visual-borders.md#2-the-marked-choices), projects 1) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026 |
-| State | part one built and checked; the checks are in the report of seat 15 |
-| Next step | a review by another seat; the prep makes the Linux pictures; the pull request needs the owner's `checks-ok` (`js-budget.json`) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026; the fix round on seat 15 (lane 938), Opus 5.6 at high, 24-12-2026; the check of the fixes on seat 14 (lane 1006), Opus 5.6 at high, 24-12-2026; the last mends and `main` taken in on seat 15 (lane 1048), then the checks on seat 10 (lane 1062), Opus 5.6 at high, 24-12-2026 |
+| State | part one built, reviewed twice, mended, checked and mended again; `main` at `23547e136` is in it, the migrations stand at 0477 to 0479 |
+| Next step | the lead's look, the Linux pictures and the pull request, whose suites and journeys run on GitHub and which needs the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -281,6 +281,73 @@ Two reviews that fit together: the data and the rights hold, 8,157 comparisons w
 
 Then `report: vs-projects fixes` with your scores and the list of pictures; seat 2 looks again, and seat 7 at D1 to D6.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+11,042 answers against the tables, none different. **C1 to C8 now,** by the reviewer's fixes. C8: yes, it stays ours while a paper that is not the customer's is missing. C5: the application is locked when a gate is sent. The three mends "small follow-ups" name (`shown` required of both forms; the names in `requireAsShown()` by the rule of who works in a company of the request; the two tests that are missing) come with them, and `changed-meanwhile.ts` is taken whole from `feat/vs-settings-work`.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; the three migrations after `main`'s last, their journal times too, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); typecheck, lint, unit tests, build. `/projects` stands at its limit: measure first, and take the two looks out of `filter-toggle.tsx` as the reviewer says; no limit rises. The suites and journeys run on GitHub: no database is waited for but for the tests of these points. The report lists the pictures that are new or changed. `report: vs-projects ready`; no further look but the lead's.
+
+### 25-12-2026, the lead: this lane goes on at seat 10
+
+Seat 15's account waits for its usage limit. If its agent comes back, it stops here: seat 10 has the branch.
+
+### 24-12-2026 (UTC), seat 10, lane 1062: the last mends looked at, `main` in, ready
+In a cloud VM, in its own worktree, Postgres on 54332. The mends (`21813d209`) and the merge (`1cd19336d`) are seat 15's; its account stopped before any check ran on them. I read both whole, ran the checks, and took each mend out once to see its test fail. `main` had not moved from `23547e136`, so nothing was taken in again.
+
+| Point | Where it stands | The test that holds it, seen to fail without the mend |
+|---|---|---|
+| C1 | `ProjectPapersDto.fileElsewhere` names the papers that only identity or bank kinds answer, for a reader without `documents.sensitive.read` (`project-papers.ts:265`). The tab offers no *File it* on them and says who files them (`papers-tab.tsx:72`); the red count leaves them out (`project-page.ts:167`) | `project-board.test.ts`, "says so to whoever the filing's own read answers"; `papers-tab.test.tsx`, "leaves an identity paper"; `project-page.test.ts`, "calls nobody to file an identity paper" |
+| C2, and the names in `requireAsShown()` | `changed-meanwhile.ts` is word for word that of `feat/vs-settings-work` in the domain and in the contracts (compared at `60f774834`), and `projectChangedBy()` stays. Whoever was put on or taken off is named by the same rule (`assign-project.ts:49`) | `projects.test.ts`, "names nobody the company has nothing to do with": roles taken away, a role in another company alone, and one turned off, who keeps the name; each as the one who changed it, as the one put on, and the first two as the one taken off |
+| C3 | Only the days that change are checked (`subsidy-flow.ts:665`) | `subsidy.test.ts`, "a day stored before a rule of it" |
+| C4 | `app.subsidy_applications_guard()` lets whoever may approve write the day of the approval they are recording, and nothing else (0479, `v_answers`) | "whoever records an approval gives its day" fails with `main`'s guard put back |
+| C5 | `lockGate()` locks the application after the gate (`subsidy-gates.ts:90`). Nothing takes the two the other way round | "the load stands still while its papers are sent", both orders held |
+| C6 | *Portal details* refuses an answer dated before its papers were handed in (`subsidy-flow.ts:671`), and SECURITY says where the rule holds | "the details take no answer dated before" |
+| C7 | "on # other project", "on # other projects" | `form-boxes.test.tsx` |
+| C8 | Ours while a paper that is not the customer's is missing (`waiting.ts:305`), after the visit and the check, which bring the photos | `waiting.test.ts`, two cases |
+| `shown` required | Both inputs (`projects.ts:172`, `subsidy.ts:146`) | New: `shown.test.ts` in the contracts, one case for each form |
+
+**What was not right yet, and is now:**
+- The test of C1 failed on a new database. It expected *bank proof* among the papers asked for, which only a row left in an older database gave; no company asks for it as seeded. It now reads what the company asks for.
+- No test held `shown` as required, nor the name of somebody taken off a project. Both are there.
+- `radio-field.tsx` ended with an empty line that `format:check` refuses.
+
+**A second safeguard, not proven by a test:** the companies named in the two `exists` over `user_entity_roles`. Without them nothing fails, since row security shows a request only the roles of its own companies. The `exists` itself is what mends C2.
+
+#### The merge of `main`
+- **The files both sides changed,** twenty-one, each read on both sides. In the code: `result.ts` and `use-command.ts` carry both kinds of "changed since" (`changed` of a form saved as a whole, `asRead` of a press), and `index.ts` of the contracts exports both. `en.json` was compared key by key with the two sides and their base: every change of each side is there, none twice, and no key was changed by both.
+- **Not shown as a conflict:** no file `main` changed was one this slice removes, and nothing still names a removed panel.
+- **What the migrations redefine,** compared with `main`'s latest text by a script: `app.subsidy_gates_guard()` (0340), `app.project_search_ids()` (0445) and `app.subsidy_applications_guard()` (0359) differ by this slice's own lines alone. They redefine no check constraint and no foreign key. `main`'s 0474 to 0476 touch the printing functions only. The journal's times come after 0476's.
+- **`/projects`:** the two looks of a chip stand in `packages/ui/src/chip-look.ts`, so a page with a filter alone no longer brings the choices; I looked in the build, and neither the choices nor the tick box is in the first load of `/projects`. It still stands at 191.9 of 192 kB, since `main`'s parts grew by about as much: the next change there has to take something out first.
+
+#### Checks
+
+| Check | On | Result |
+|---|---|---|
+| `db:generate`; `db:docs`; `machines:docs` | `fc1366198` | nothing to change; both leave the tree as it is |
+| Typecheck, one workspace at a time | contracts and domain `af132a8dd`; ui and web `4caf8e8b0`; db `1be961c14` | contracts, db, domain, ui, web: clean |
+| Lint, one folder at a time | `af132a8dd` to `82ce9c8c9`, contracts and ui again on `3e73a27a7` | contracts, db, domain, ui, web: clean |
+| `format:check`; `copy-lint` | `6fb6a60d3` | clean; clean |
+| Unit tests | `af132a8dd` to `6fb6a60d3` | contracts 394, ui 275, db 249, domain 4,593, tokens 218, copy-lint 20, web 3,711 and 1 skipped: all passed |
+| Real Postgres, db: `grants`, `enum-sync`, `fail-closed`, `write-policies`, `app-reader`, `role-entity-matrix`, `catalogue-scope`, `backup-login`, `right-deciders`, `shared-writes`, `audit-logs`, `phase4-sweep`, `record-search-candidates` and the twelve of the projects area; 0477 to 0479 applied to an empty database | `1be961c14` | 25 files, 1,716 passed |
+| Real Postgres, domain: the whole `tests/security` with `several-company-reads`, nineteen command suites and nine query suites of the area | `593254fd5` | 37 files, 953 passed and 1 failed: the test of C1 named above |
+| The same after its mend: `project-board`, `projects`, `subsidy`, `several-company-reads` | `4caf8e8b0` | 107 passed |
+| Real Postgres, web: fifteen suites of the area | `4caf8e8b0` | 210 passed, 3 skipped for the English OCR model this VM has not |
+| `build`; `js-budget` | `3e73a27a7` | passed; all 143 pages within their limits: `/projects` 191.9 of 192 kB, a project 206.5 of 225, its answer 193.2 of 203, send 191.2 of 199, details 188.2 and people 187.8 of 196, `/projects/cmc` 176.4 of 185 |
+| `check-doc-links.py` | the last commit | the one finding of `main`'s own, `fu-label-files.md` |
+
+**The guard of reads over several companies:** its four new entries (the board, the finished ones, the contracts, the people) stand under "Projects and their papers are read by company or by who works on the project". I read the statements behind each: projects, steps, visits, checks and papers have no team rule, customers' names come from `app.project_customers()` by the project's own rule, and the only read of `account_entities` is of the reader's own customers. The reason is true of all four.
+
+**Not run:** the rest of the security suites, every journey, `pnpm test:security` as a whole and the unit tests of the field app, the voice packages and the connector, whose files this slice does not touch. They run on GitHub.
+
+#### The Linux pictures
+Not made here. The fifteen of the five screens that are gone are deleted. The lists of the two reports before, brought together; the names were compared with what the journeys take, and no other is missing.
+- **New (three each):** `project-send`, `project-papers`, `projects-contracts`, `projects-finished`, `project-people`, `projects-attention`, `projects-nothing-found`, `projects-steps`, `project-answer`, `project-answer-returned`, `subsidy-sent-back`, `subsidy-steps`.
+- **Changed, to make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-cancel-visits-dialog`, `project-handover`, `project-handover-before`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `job-costs-tab`, `field-survey`, `field-signature`, `documents-to-check`.
+
+#### For the pull request
+- `apps/web/js-budget.json` is a protected file, so it needs the owner's `checks-ok`: four new addresses, `/projects/cmc` down from 205 to 185, no limit raised. No configuration, workflow or `package.json` changed.
+- **Open:** `/projects` has 0.1 kB left; a mark in the kit for a step not needed; the Orchestrator may still propose an ask the command then refuses; at 400 px with twice the text every page is 4 px too wide by the shell's bell. All but the first are other slices'.
+
 ## Review
 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
@@ -456,7 +523,7 @@ After the journeys, which ran on `104b3c023`, only words and one test changed: t
 ### 24-12-2026 (UTC), seat 15, lane 938: the fix round
 In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every finding the lead marked is mended: S1 to S17, D1 to D9 and the five unused reads. D10 is only to be watched. Each mend has a test that was seen to fail with the mend taken out again, but for the two named under *Not proven by a failing test*.
 
-**Where the branch stands.** `feat/vs-kit-rows` at `82286b6a1` is taken in by one merge commit (`1a6c0ab50`), and with it all of `main` and of `feat/vs-shell` as they stood at 14:00 UTC, so the branch is behind neither. This slice's migrations moved after `main`'s last, 0473: `0474_vs_projects_handed_in`, `0475_vs_projects_reads` and the new `0476_vs_projects_fix_round`. None of the thirteen taken in redefines a function of this slice. The kit's review was still under way: what it changes in the rows comes with the next take.
+**Where the branch stands.** `feat/vs-kit-rows` at `82286b6a1` is taken in by one merge commit (`1a6c0ab50`), and with it all of `main` and of `feat/vs-shell` as they stood at 14:00 UTC, so the branch is behind neither. This slice's migrations moved after `main`'s last, 0473: `0474_vs_projects_handed_in`, `0475_vs_projects_reads` and the new `0476_vs_projects_fix_round`. None of the thirteen taken in redefines a function of this slice. Neither was taken again afterwards, so that the code that was checked stands: `main` is at `50bb35da5` and `feat/vs-kit-rows` at `1ce98f083` now. What the kit's review changes in the rows comes with the next take.
 
 | Finding | What it is now | Where |
 |---|---|---|
@@ -488,7 +555,7 @@ In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every f
 **Taken in from `main` with a change of behaviour here:** the question that ends a project (complete, cancel, the subsidy received) now also says whether the customer of a confirmed visit is told on WhatsApp or is to be called (`fu-visit-cancelled`). `main` had it in the two panels this slice replaced; it stands in the slice's own questions, with `main`'s tests asked of them.
 
 #### Not proven by a failing test
-- **S7:** journeys hold the columns at twice the text. still to be measured with the old rule put back, beside the journeys.
+- **S7:** journeys hold it, and with the old columns put back in the open page at 1280 px and twice the text both of their questions fail: the tabs were 79 px wide beside 544 (703 now), and the two halves of *By step* 312 px each, beside each other (703 now, one under the other).
 - **S9:** a journey on a phone holds the 44 px; the review measured the old 22 px.
 - **D7** is a comment.
 
@@ -500,8 +567,48 @@ In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every f
 - `projects.subsidy.gate.submit` itself still takes a feasibility with no load, as a test on `main` asserts; the rule and the pages ask for it first.
 - **D8's first day** is the public one of the scheme, not a client's figure. An older application under another scheme would need it moved (`SURYA_GHAR_BEGAN`).
 - `projects_entity_updated_idx` served the list that is gone. I found no other read of it here and left it: dropping an index is a migration of its own.
+- **`/projects` stands at 192.0 of its 192 kB,** so the next change there passes the limit. Taking the kit in cost it 0.7 kB; I took out what the list never says or does at first (the band's sentences, the reading again after an act, the editors' step keys) and left the budget as it is. The largest part it did not choose is the kit's `filter-toggle.tsx`: it takes one look from `radio-field.tsx` and brings the whole of it, about 0.7 kB, and with the tick box beside it 1 kB. The two looks in a file of their own would give it back.
 
-**Still to come:** the journeys on a fresh database, the pictures, the scores and the one whole security suite.
+#### The Linux pictures, for the prep
+As the list of the report before, with these changes:
+- **To delete** (three each): `project-documents`, `subsidy-tab`, `subsidy-return-dialog`, `discom-packs-card`, `cmc-register`.
+- **To make:** `projects-attention`, `projects-steps`, `projects-finished`, `projects-contracts`, `projects-nothing-found`, `project-people`, `project-papers`, `project-answer`, `project-answer-returned`, `project-send`, `subsidy-steps`, `subsidy-sent-back`.
+- **To make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-cancel-visits-dialog`, `project-handover`, `project-handover-before`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `job-costs-tab`, `field-survey`, `field-signature`, `documents-to-check`.
+- **Compared by pixel with mine:** `account-projects`, `project-start-dialog`, `field-notice-visit`, `schedule-time-away`, `schedule-visit-clash`, `visit-book-from-free-times`, `visit-cancel-customer-told` and `visit-cancel-customer-not-told` are as they were, but for the edges of letters. The others of the journeys I ran that are not named here (`checklists`, `project-steps`, `job-costs-list`, `dispatch-*`, `orchestrator-*` and the like) differ by 2,000 to 32,000 pixels without a change of mine in them; they are of the shell and the kit this branch stands on, and I did not look for the cause of each.
+
+#### Scores, on the ten points
+
+| Point | The five lists | A project and its tabs | The four form pages |
+|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 10 |
+| 2 The one layout | 10 | 9 | 10 |
+| 3 One place for actions | 10 | 10 | 10 |
+| 4 The way in and back | 9 | 9 | 10 |
+| 5 Words and states | 10 | 9 | 10 |
+| 6 Accessibility | 9 | 9 | 9 |
+| 7 Weight | 8 | 9 | 9 |
+| 8 Journeys and pictures | 9 | 9 | 9 |
+| 9 The drawing | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 9 |
+
+What keeps them from 10: the weight of `/projects`, at its limit; a mark for a step not needed, which the kit has not (points 5 and 9 of a project); a rooftop's ten stages, which fold into the short line on a 1280 px window (point 2); no screen reader and no real phone tried (point 6); the Linux pictures not made yet (point 8). The others are my own judgement of my own work, for seat 2 to say otherwise.
+
+#### Checks
+
+| Check | Result |
+|---|---|
+| Whole typecheck and whole lint; unit tests of every workspace, forced, on `48a73644f` | clean; contracts 382, ui 271, tokens 218, copy-lint 20, db 249, tally-connector 151 and 1 skipped, voice 51, voice-agent 72, domain 4,510, web 3,547 and 1 skipped: all passed |
+| `build`; `js-budget`, on `48a73644f` | passed; every page within its budget |
+| `format:check`; `copy-lint`; `db:generate`; `db:docs`; `machines:docs` | clean; clean; nothing to change; both leave the tree as it is |
+| Journeys on that build, on a new database, one project at a time, each picture taken anew: the eleven changed specs with `documents`, `orchestrator`, `schedule`, `visits`, `error-words`, `phase6-reports`, `reports`, `help`, `dispatch`, `content-policy`, `leave-guard`, `uat` and `shell` | desktop light 183 passed, 12 skipped, 1 failed; desktop dark 181, 14 skipped, the same 1 failed; phone 186 passed, 10 skipped. The one was `main`'s own journey of a cancelled visit, which looked for the old heading of a project; mended before the phone's run, and `project-visits` and `projects` then ran again in both desktops on fresh seeds: 52 passed |
+| Migrations 0474 to 0476 on an empty database, with everything of `main` before them | applied |
+| Real Postgres after the merge, on the database the journeys had used: db `grants`, `enum-sync`, `phase4-sweep`, `projects`, `subsidy`, `documents`, `schedule`, `app-reader`, `fail-closed`, `write-policies` and their neighbours | 1,351 passed |
+| The whole domain and web suites on real Postgres, on `9ce9f0909` and the same used database | domain 3,703 passed; web 973 passed, 3 skipped for the English OCR model that this VM has not, the same three as before |
+| `project-board-explain.ts`, again | as in [lists](../../04-architecture-appendix/lists.md#project-screens-at-volume), each within 10 % or 10 ms |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
+| `pnpm test:security`, whole and unbroken, on an empty database, on `b3d3a1dc4` | db 3,970, domain 3,703, web 973 passed and 3 skipped, as above; none failed (38 minutes) |
+
+After `48a73644f` only two tests and documents changed, and after `b3d3a1dc4` this report alone: the journey above, and the names `main` had given the project suite's engineers, which one test of mine still held.
 
 ### First review, the screens (seat 2)
 24-12-2026 (UTC), lane 905. **Two high findings block the merge; seven medium and eight low do not.** The code judged is `cb4996161`, the slice's own changes against `feat/vs-shell`.
@@ -628,3 +735,93 @@ All tried on the database, unless it says read.
 - No screen, picture, wording, dark theme or phone width, which are seat 2's; no server action through a signed-in session, and no file's short-lived address.
 - No typecheck, lint, unit test, build, page budget or security suite of my own.
 - The packs for the electricity company, the handover kit and the job cost sheet: their file rules are read, not tried.
+
+### 24-12-2026 (UTC), seat 14 (lane 1006): check of the fixes
+**It may go to its prep. No critical or high finding is left: S1 to S17 and D1 to D9 are mended.** Two medium and six low ones are new or were left over. C1 and C2 are small and best mended before the merge. I built and reviewed nothing of this slice before. The code judged is `cd4712a2f`.
+
+**How.** The production build on port 3031 against this slot's own database (54331), signed in through the journeys' own set-up, with 17 made-up projects and 220 lines for the long lists beside the seed's. The data part ran with my own scripts, two people on two connections. "Seen" is done in the browser, "tried" is run on the database, "read" is read only.
+
+| # | Severity | Where | What is wrong, and the case that shows it | Fix | How I know |
+|---|---|---|---|---|---|
+| C1 | **Medium** | `apps/web/src/components/projects/papers-tab.tsx` (`canFile`), `packages/domain/src/queries/projects/project-papers.ts` (`mayFilePapers`) | *File it* is offered on an identity or bank paper to whoever files papers, but filing one needs `documents.sensitive.read` as well. A General Manager on any rooftop at its survey presses *File it* beside *Identity proof*: the dialog opens with no kind to choose, so no file can be chosen, and nothing says why. An engineer who owns the customer meets the same. It is what is left of S2 | On those papers offer the button only to who also holds that permission; everybody else reads "A project manager files it." | Seen as both; the command's refusal tried, 30 of 30 |
+| C2 | **Medium** | `packages/domain/src/command/changed-meanwhile.ts`; `requireAsShown()` in `commands/projects/assign-project.ts` | The refusal of both forms can name a person the company has nothing to do with: one whose roles were taken away, and one who now works in another company alone. The names of the people added and taken off are held by no rule either. Names only, to somebody who already writes the project; no other value | See *The helper of vs-settings-work* below | Tried, each case |
+| C3 | Low | `updateSubsidyApplication` with `requirePastDay()` | A day before 13-02-2024 already stored stops every other change of *Portal details*: a new consumer number is refused for the old day. The gates do not mind: an old day of handing in is approved | Check only the days that change, as the database's own guard does | Tried |
+| C4 | Low | `recordAnswer()` with `app.subsidy_applications_guard()` | A role that may approve but does not write projects cannot record an approval: the page always sends a day, and the database refuses the day. No role of the seed is so; an Executive can make one. It was so before the fixes too | Let the approval's own day pass for its approver, or say so on the page | Tried |
+| C5 | Low, older than this slice | `moveGate()` | While feasibility's papers are being sent, the load can still be changed or taken out. Held one after the other: sent with 5 kW, stored 7 kW, or none, which is D6's dead end | Lock the application when a gate is sent | Tried |
+| C6 | Low | `updateSubsidyApplication`; `docs/07-security.md` | An answer dated before the hand-in is refused on *Record the answer*, but *Portal details* takes it, and the approval then stands on that day. SECURITY says such a day is refused | The same check there, or the sentence made narrower | Tried |
+| C7 | Low | `en.json`, `projects.people.about` | The count is of other projects now, but reads "on 1 project" beside "on no other project" | "on # other project", "on # other projects" | Seen in the sentence, read in the count |
+| C8 | Low | `packages/domain/src/projects/waiting.ts` | Once the customer is asked for theirs, the project is the others' turn for the day, though a paper of our own, such as the site photos, is missing too. It leaves *Needs attention* until tomorrow | Keep it ours while a paper that is not the customer's is missing | Tried and read; it follows the brief's table, so the lead decides |
+
+#### S1 to S17, each by the way it was found
+
+| | Result |
+|---|---|
+| S1 | Mended, seen. 15-12-2026 typed, *Sent back*, *Approved* again: the box shows it and the table holds it. A day half typed is asked for again; one before the hand-in, before the scheme or after today is refused at its box |
+| S2 | Mended but for C1, seen as the Field Engineer on four projects. On one they are on: no button, and who files it. No server error |
+| S3 | Mended, seen. *Feasibility* leads to *File it*; the question names the customer's papers and those it leaves out |
+| S4 | Mended, seen. The later step says its day and "Sent on WhatsApp", and its button is gone |
+| S5, S6, S10 | Mended, seen as Accounts: no *Check*, plain counts, no way to send. The General Manager keeps the red ones |
+| S7 | Mended, measured on 13 pages at 1280 and 1440 px, by the root size and by the browser's own text size: no word broken into letters, no button over another, nothing cut |
+| S8 | Mended, seen for both forms, with the approval of a third save between: who, what, and *Show how it is now* |
+| S9 | Mended, measured: at 320 and 400 px no link or button of the lists is under 44 px high (names 46 px) |
+| S11, S12, S13, S14 | Mended, seen (S13 but for C7). A signature that could not be read: read, with its unit test |
+| S15 | Mended, seen, with the pack held back in the table |
+| S16 | Mended, seen. *Resume* on a line at the end of 91, after two *Load more*, on a computer and a phone: 151 and 90 lines stay, none twice, the page stays where it was, and Tab goes on at the next line. Another search starts at the first line |
+| S17 | Mended, seen: a number and "Not needed", no tick. The drawing's broken ring waits for the kit |
+
+#### D1 to D9
+- **D1, D2:** 320 rounds of an answer against *Portal details* (two approvals; with and without a day; with and without `shown`), then all four orders held one after the other. With `shown`, 160 rounds: nothing lost, and the refusal names the right person and field. Details against details, 50 rounds: always one.
+- **People:** two managers, 50 rounds: never both, but where one changed nothing. A visit booked against people saved from an older page, 30 rounds: the engineer the visit adds is never taken off.
+- **D3:** a visit kept for the step while two people close it and confirm it, 30 rounds: the closed step asks nothing.
+- **D3 to D6 beside the tables:** 11,042 answers of the lists, the bands and the papers compared with a rule of my own over the tables, for seven people and on both pools, with orders sent in parts, visits on closed steps and rooftops without a load: none different. With the old `app.projects_goods()` put back for a moment the same script finds 18.
+- **D5:** an engineer's filing, 30 rounds: refused where the page offers none, saved where they own the customer, also beside a manager who files at the same moment.
+- **D6:** seen. The band and the send page ask for the load, the button is closed, and the answer page offers only the return.
+- **D7 to D9:** read. The comment, the first day and the two tests are there.
+
+#### What the fixes brought
+- **0476.** `app.projects_goods()` differs from 0475 by the order's state alone. Both functions are definers with an empty `search_path`; `app.project_changed_by()` is executable by `app_user` alone. Of the 19 roles and principals it answers only people who write that project, in no other company, for the two forms' own fields and as ids: no way into the audit trail. `main` redefines none of this slice's functions.
+- **`shown` is optional.** Both forms send it and nothing else calls the two commands: not the field app, `/api/v1`, an import or an agent. A call without it still overwrites silently: an approval's day was lost in 26 of 80 rounds. Making it required is a small follow-up.
+- **`leftOut`** is right in the answer; the page says it from the project's own read. The Orchestrator may still suggest an ask that is then refused (the fix round says so).
+- **The five reads:** each case of the removed tests stands in the new ones, with who sees what. Only two things are gone with the reads themselves: the order by last change, and the list of steps to choose from.
+- **The merge of `feat/vs-kit-rows`:** the phone's lines are the kit's, and the end of a project says whether its customer is told. On a phone the badge touches the line above it, which is the kit's.
+- **`/projects`** builds at 192.0 of 192 kB and passes. The prep's take of `main` may tip it over: measure it first, and take the two looks out of the kit's `filter-toggle.tsx` rather than raise the limit.
+- **Eleven mends taken out one at a time** (S1, S5, S6, S12, S16, D2 twice, D3 twice, D5, and the application's lock of D1): for ten of them their own tests fail. Without the lock nothing fails: the answer now writes its one field, so the lock is a second safeguard, not what mends D1.
+
+#### The helper of vs-settings-work
+This branch holds an early copy of `changed-meanwhile.ts`. The later one names only a person with a role in a company of the request (one turned off keeps theirs); anybody else is "Someone else". Tried here, on both forms:
+
+| Who changed it | This branch says | It should say |
+|---|---|---|
+| A colleague; an Executive of every company; a person turned off | the name | the name |
+| A person whose roles were taken away | the name | "Someone else" |
+| A person with a role in another company alone | the name | "Someone else" |
+| The platform | "Someone else" | the same |
+
+**The merge must keep** the whole file of `feat/vs-settings-work`, and `projectChangedBy()` of this branch, which its `lastChangers()` cannot replace: a Project Manager does not read the audit trail. It must also hold the names in `requireAsShown()` to the same rule, since the helper does not see them. A test for the two cases that go wrong is missing.
+
+#### For the prep
+- `main` has its own 0474, 0475 and 0476 since #489: this slice's three move after them.
+- At 400 px with twice the text every page is still 4 px too wide, by the shell's bell.
+
+#### Scores, on the ten points
+Seat 2's score, then mine.
+
+| Point | The five lists | A project and its tabs | The four form pages |
+|---|---|---|---|
+| 1 Tokens and parts | 10, 10 | 9, 10 | 10, 10 |
+| 2 The one layout | 9, 9 | 8, 9 | 10, 10 |
+| 3 One place for actions | 9, 10 | 7, 8 | 9, 10 |
+| 4 The way in and back | 8, 9 | 8, 9 | 10, 10 |
+| 5 Words and states | 8, 9 | 7, 9 | 7, 9 |
+| 6 Accessibility | 7, 9 | 7, 9 | 9, 9 |
+| 7 Weight | 8, 8 | 9, 9 | 9, 9 |
+| 8 Journeys and pictures (read, not run) | 9, 9 | 8, 9 | 8, 9 |
+| 9 The drawing | 9, 9 | 9, 9 | 9, 9 |
+| 10 The eye | 9, 9 | 9, 9 | 9, 9 |
+
+What keeps them from 10: C1 (3, a project); C2, C6 and C7 (5); the filters on two lines (2, lists) and the ten stages folded at 1280 px (2, a project); C8 (5, lists); no screen reader and no real phone (6); 192.0 of 192 kB (7); no Linux pictures yet (8); the mark for a step not needed, and the differences the first report names (9).
+
+#### Not checked
+- No journey run and no picture compared; the full security suite not repeated. I ran the db `projects` suite and five domain ones on this database: 98 and 143 passed.
+- Dark theme, axe and a page with no signal, which seat 2 found right before the fixes; the *By step* counts of a person with two roles.
+- A signature that could not be read, on screen; a loan that waits; the later stages of a rooftop on their own page; the plans at volume (about 0.1 s for an Executive over 2,200 going on, here).

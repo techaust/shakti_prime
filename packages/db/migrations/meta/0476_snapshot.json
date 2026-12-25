@@ -1,6 +1,6 @@
 {
-  "id": "a02fad18-0751-4130-9e99-38b654371cad",
-  "prevId": "9ede502b-db97-41fd-a419-7bfbde523570",
+  "id": "8fa3e8f8-5383-4c53-992c-9bd2f659145f",
+  "prevId": "233986a9-d5ad-4dba-aa1a-6d31783215a9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8120,6 +8120,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cancelled_pdf_file_id": {
+          "name": "cancelled_pdf_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -8147,6 +8153,21 @@
           "columns": [
             {
               "expression": "pdf_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "delivery_challans_cancelled_pdf_idx": {
+          "name": "delivery_challans_cancelled_pdf_idx",
+          "columns": [
+            {
+              "expression": "cancelled_pdf_file_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8224,6 +8245,21 @@
           "tableTo": "files",
           "columnsFrom": [
             "pdf_file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "delivery_challans_cancelled_pdf_fk": {
+          "name": "delivery_challans_cancelled_pdf_fk",
+          "tableFrom": "delivery_challans",
+          "tableTo": "files",
+          "columnsFrom": [
+            "cancelled_pdf_file_id",
             "entity_id"
           ],
           "columnsTo": [
@@ -39056,12 +39092,6 @@
         "submitted_by": {
           "name": "submitted_by",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_in_on": {
-          "name": "handed_in_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

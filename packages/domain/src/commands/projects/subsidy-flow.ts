@@ -30,6 +30,7 @@ import { lockProject, personActor, projectChangedBy, writeProject } from './proj
 import {
   lockFlow,
   openSubsidyFlow,
+  requireAfterHandIn,
   requirePastDay,
   requireRunning,
   requireSuryaGhar,
@@ -595,8 +596,9 @@ const APPLICATION_AUDIT_FIELDS = [
  * `projects.subsidy.application.update`: the portal's application number, the consumer number,
  * the DISCOM, the sanctioned load, whether the load must be increased (at the survey only) and the
  * dates the portal shows, as typed by hand. The sanctioned load never changes once feasibility is
- * approved (`sanctioned_load_locked`), here and in the application's guard. With what its form was
- * opened on (`shown`), it is refused when any of it is another by now, with who changed what.
+ * approved (`sanctioned_load_locked`), here and in the application's guard. It carries what its
+ * form was opened on (`shown`) and is refused when any of it is another by now, with who changed
+ * what. A day that changes is held to the rules of a day; one that stands is left as it is.
  */
 export const updateSubsidyApplication = defineCommand({
   name: 'projects.subsidy.application.update',
@@ -607,25 +609,28 @@ export const updateSubsidyApplication = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...APPLICATION_AUDIT_FIELDS],
   // The portal's application number and the consumer number are long numbers by design.
-  unmaskedFields: ['portalApplicationNo', 'consumerNo'],
+  unmaskedFields: [
+    'portalApplicationNo',
+    'consumerNo',
+    'shown.portalApplicationNo',
+    'shown.consumerNo',
+  ],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const { project, application: app } = await lockFlow(ctx, input.entityId, input.projectId);
     requireRunning(app);
     // What another person saved while this form was open is never put back.
     const { shown } = input;
-    if (shown !== undefined) {
-      const changed = APPLICATION_AUDIT_FIELDS.filter((key) =>
-        key === 'sanctionedLoadKw' ? !sameLoad(shown[key], app[key]) : shown[key] !== app[key],
+    const changed = APPLICATION_AUDIT_FIELDS.filter((key) =>
+      key === 'sanctionedLoadKw' ? !sameLoad(shown[key], app[key]) : shown[key] !== app[key],
+    );
+    if (changed.length > 0) {
+      throw await changedMeanwhile(
+        ctx,
+        'subsidy_details_changed',
+        await projectChangedBy(ctx, project.id, 'details', changed),
+        changed.map((field) => ({ how: 'changed', field })),
       );
-      if (changed.length > 0) {
-        throw await changedMeanwhile(
-          ctx,
-          'subsidy_details_changed',
-          await projectChangedBy(ctx, project.id, 'details', changed),
-          changed.map((field) => ({ how: 'changed', field })),
-        );
-      }
     }
     if (
       app.sanctionedLoadLockedAt !== null &&
@@ -656,12 +661,14 @@ export const updateSubsidyApplication = defineCommand({
         });
       }
     }
-    requirePastDay(ctx, {
-      registeredOn: input.registeredOn,
-      feasibilityApprovedOn: input.feasibilityApprovedOn,
-      netMeterInstalledOn: input.netMeterInstalledOn,
-      inspectedOn: input.inspectedOn,
-    });
+    // Only the days that change: one stored before a rule of it was made never stops the others.
+    const days = Object.fromEntries(
+      (
+        ['registeredOn', 'feasibilityApprovedOn', 'netMeterInstalledOn', 'inspectedOn'] as const
+      ).flatMap((key) => (input[key] === app[key] ? [] : [[key, input[key]] as const])),
+    );
+    requirePastDay(ctx, days);
+    await requireAfterHandIn(ctx, app.id, days);
     if (input.loadEnhancementRequired !== app.loadEnhancementRequired && app.state !== 'survey') {
       throw new DomainError('conflict', 'the load increase is decided at the survey', {
         reason: 'subsidy_load_decided',

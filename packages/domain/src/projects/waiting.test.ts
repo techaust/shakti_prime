@@ -121,6 +121,8 @@ const check = (
 
 const TO_FILE = { count: 2, since: hoursAgo(5) };
 const MISSING = ['electricity_bill', 'site_photos'] as const;
+/** The customer's alone: once asked for, nothing of the step is ours. */
+const CUSTOMERS = ['electricity_bill'] as const;
 const ASKED = { at: hoursAgo(2), outcome: 'queued' } as const;
 
 const wait = (facts: ProjectFacts, viewer: WaitingViewer = MANAGER) =>
@@ -192,7 +194,7 @@ describe('what a project waits for: every row of the table, for a pump and for a
 
   it('today’s ask did not go out: still ours, why, and no second ask today', () => {
     const facts = pump({
-      missingPapers: MISSING,
+      missingPapers: CUSTOMERS,
       askedToday: { at: hoursAgo(2), outcome: 'no_consent' },
     });
     expect(wait(facts).waiting).toMatchObject({
@@ -332,16 +334,34 @@ describe('what a project waits for: every row of the table, for a pump and for a
   });
 
   it.each([
-    ['pump', pump({ missingPapers: MISSING, askedToday: ASKED })] as const,
-    ['rooftop', rooftop('agreement', { missingPapers: MISSING, askedToday: ASKED })] as const,
+    ['pump', pump({ missingPapers: CUSTOMERS, askedToday: ASKED })] as const,
+    ['rooftop', rooftop('agreement', { missingPapers: CUSTOMERS, askedToday: ASKED })] as const,
   ])('the customer was asked for papers: %s', (_, facts) => {
     expect(wait(facts).waiting).toMatchObject({
       kind: 'customer_asked',
       turn: 'others',
       action: null,
-      // Only what was asked of the customer: the photos are ours.
       papers: ['electricity_bill'],
       since: ASKED.at.toISOString(),
+    });
+  });
+
+  it('a paper of our own is ours still after the customer was asked for theirs', () => {
+    const facts = pump({ missingPapers: MISSING, askedToday: ASKED });
+    expect(wait(facts).waiting).toMatchObject({
+      kind: 'papers_missing',
+      turn: 'ours',
+      action: 'file_missing',
+      papers: MISSING,
+      fromCustomer: CUSTOMERS,
+      askOutcome: null,
+    });
+    // Whoever does not file papers reads whose it is; an ask that did not go out is said too.
+    expect(answer(facts, { ...ENGINEER, filePapers: false }).action).toBeNull();
+    const failed = { ...facts, askedToday: { at: hoursAgo(2), outcome: 'no_consent' as const } };
+    expect(wait(failed).waiting).toMatchObject({
+      action: 'file_missing',
+      askOutcome: 'no_consent',
     });
   });
 
@@ -429,6 +449,7 @@ describe('the order between two that are both true', () => {
     next({ visits: [] });
     next({ visits: [MADE] });
     next({ checkOwed: false });
+    next({ missingPapers: CUSTOMERS });
     next({ missingPapers: [], askedToday: null, visits: [visit('confirmed', 24)] });
     next({ visits: [MADE] });
     next({});
@@ -439,6 +460,7 @@ describe('the order between two that are both true', () => {
       'visit_to_confirm',
       'visit_to_book',
       'check_to_fill',
+      'papers_missing',
       'customer_asked',
       'visit_booked',
       'step_ready',
@@ -464,7 +486,7 @@ describe('the order between two that are both true', () => {
     next({ missingPapers: [] });
     next({ gate: gate('submitted', { key: 'net_metering' }) });
     next({ visits: [] });
-    next({ visits: [visit('confirmed', 24)], missingPapers: MISSING, askedToday: ASKED });
+    next({ visits: [visit('confirmed', 24)], missingPapers: CUSTOMERS, askedToday: ASKED });
     next({ gate: gate('pending', { key: 'net_metering' }) });
     next({});
     expect(seen).toEqual([
@@ -566,7 +588,7 @@ describe('how long, and whether that is late', () => {
 
   it('needs attention: our turn, or late while others owe us', () => {
     expect(needsAttention(wait(pump()))).toBe(true);
-    const owed = pump({ missingPapers: MISSING, askedToday: ASKED });
+    const owed = pump({ missingPapers: CUSTOMERS, askedToday: ASKED });
     expect(needsAttention(wait(owed))).toBe(false);
     expect(needsAttention(wait({ ...owed, lastStepDoneAt: daysAgo(10) }))).toBe(true);
   });

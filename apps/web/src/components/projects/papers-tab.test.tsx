@@ -30,6 +30,7 @@ const PAPERS: ProjectPapersDto = {
   asks: {},
   toFile: 0,
   mayFile: true,
+  fileElsewhere: [],
   surveyOpen: true,
 };
 
@@ -108,6 +109,17 @@ describe('who files a project’s papers', () => {
     expect(page).toContain(`${words.giver.team} ${words.managerFiles}`);
     expect(page).not.toContain(words.file);
     expect(page).not.toContain(words.fileAnother);
+  });
+
+  it('leaves an identity paper to whoever also reads those, and says who files it', () => {
+    const now = { neededNow: [{ requirementKey: 'identity_proof', stepKey: 'survey' }] } as const;
+    const named = words.fileNamed.replace('{paper}', en.documents.requirement.identity_proof);
+    expect(tab({ neededNow: [...now.neededNow] })).toContain(named);
+    const page = tab({ neededNow: [...now.neededNow], fileElsewhere: ['identity_proof'] });
+    expect(page).not.toContain(named);
+    expect(page).toContain(`${words.giver.customer} ${words.managerFiles}`);
+    // The other papers are still theirs to file.
+    expect(page).toContain(words.fileAnother);
   });
 
   it('says the engineer adds the site photos only while the survey takes them', () => {

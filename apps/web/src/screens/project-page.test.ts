@@ -122,6 +122,7 @@ describe('what waits behind a tab', () => {
     neededNow: [need('electricity_bill'), need('site_photos')],
     toFile: 1,
     mayFile: false,
+    fileElsewhere: [],
     ...over,
   });
 
@@ -139,6 +140,14 @@ describe('what waits behind a tab', () => {
       mine: false,
     });
     expect(tabWaits(undefined, undefined, { writes: true }).papers.count).toBe(0);
+  });
+
+  it('calls nobody to file an identity paper they may not file', () => {
+    const only = { neededNow: [need('site_photos')], toFile: 0, mayFile: true };
+    const count = (fileElsewhere: ('site_photos' | 'identity_proof')[]) =>
+      tabWaits({ ...only, fileElsewhere }, undefined, { writes: false }).papers;
+    expect(count([])).toEqual({ count: 1, mine: true });
+    expect(count(['site_photos'])).toEqual({ count: 1, mine: false });
   });
 
   it('counts a check for everybody, and calls only whoever acts on it', () => {

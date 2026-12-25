@@ -115,6 +115,15 @@ describe('StatusBadge', () => {
     expect(html).toContain('bg-danger-soft');
     expect(html).toContain('text-danger');
   });
+
+  it('keeps a state of a few words on one line in a table, and lets a sentence go on in a second', () => {
+    expect(renderToStaticMarkup(<StatusBadge>Waiting for approval</StatusBadge>)).toContain(
+      'md:whitespace-nowrap',
+    );
+    expect(
+      renderToStaticMarkup(<StatusBadge>₹250.00 over the limit of ₹1,000.00</StatusBadge>),
+    ).not.toContain('nowrap');
+  });
 });
 
 interface Row {
