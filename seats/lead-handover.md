@@ -284,3 +284,9 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **`draw.sh <branch>`** (from 07:05 on 25-12): every picture of a branch in one run. It puts the branch, as it stands committed in `docs-push`, on `ops/pictures`, where `snap.ts` keeps a differing picture and stops nothing and only the journeys run. That branch is never merged; the pull request compares as strictly as before. Order: `blank.sh <branch>`, commit, `draw.sh <branch>`, `drawn.sh <run>`, `putpics.py <run>`, look at them, push, pull request.
 - **To come after the merge line:** `fu-other-person` (after a second person signs in in another tab, the first tab's saves are theirs under the first name; `main` has it), the comma's rule in the field app and in import files.
 - **When `feat/vs-settings` and `fix/fu-as-read-a` meet** (whichever merges second): `now` of `tax/set-tax-rate.ts:65` and `set-composite-rule.ts:65` comes from `cut` of `planPeriod()`, with the case of a last day set meanwhile.
+
+## 25-12-2026, 08:00: Home is on main
+- **#493 Home merged 07:47.** #494 the erasure is in its checks (no label). #492 clashed with Home: joined here as `keep/people` (ead3b765d, not pushed: its pictures come from run 51708674475, then push `feat/vs-people`), then it waits for the **label** again.
+- **Picture runs under way** (`drawn.sh <run>`, `putpics.py <run>`): projects' answer 51706819365, a person who leaves 51707934047, people 51708674475, work set up 51708931167, company settings 51709042093, prices the last one of `ops/pictures`. After each: look, push, pull request.
+- **Order of the migrations:** the erasure 0477 and 0478; then whoever merges next moves behind it (`renumber-migrations.mjs`).
+- **`takemain.sh <branch>`** takes `main` in and names what is to be joined by hand.
