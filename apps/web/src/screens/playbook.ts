@@ -1,7 +1,60 @@
-import type { PlaybookDirectiveDto, PlaybookReviewDto } from '@shakti/contracts';
+import type {
+  PlaybookDirectiveDto,
+  PlaybookDirectiveState,
+  PlaybookDirectiveType,
+  PlaybookReviewDto,
+} from '@shakti/contracts';
+import type { Route } from 'next';
+import { PLAYBOOK_STATE_VALUES, PLAYBOOK_TYPE_VALUES } from './contract-values';
+import { idParam } from './knowledge';
 
-// The Playbook screen's pure parts (docs/03-roadmap-appendix/phase2.md §5.4): its keys, moving
-// through the list, and which pairs of a review still block approval.
+// The Playbook screen's pure parts (docs/03-roadmap-appendix/phase2.md §5.4): its address, its
+// keys, moving through the list, and which pairs of a review still block approval.
+
+/** What the Playbook is asked to show, as its address says it. */
+export interface PlaybookLook {
+  /** Where the rules listed stand; undefined when the address does not say. */
+  state: PlaybookDirectiveState | undefined;
+  type: PlaybookDirectiveType | null;
+  /** One company's rules, those for every company (`group`), or all the reader sees. */
+  company: number | 'group' | null;
+  /** The rule beside the list. */
+  rule: string | undefined;
+}
+
+/** What the address of the Playbook asks for; a value it does not know is passed over. */
+export function playbookLook(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+  companyIds: readonly number[],
+): PlaybookLook {
+  return {
+    state: PLAYBOOK_STATE_VALUES.find((state) => state === params.view),
+    type: PLAYBOOK_TYPE_VALUES.find((type) => type === params.kind) ?? null,
+    company:
+      params.company === 'group'
+        ? 'group'
+        : (companyIds.find((id) => String(id) === params.company) ?? null),
+    rule: idParam(params.rule),
+  };
+}
+
+/** The Playbook's address for a look; the rules to approve are the ones it opens with. */
+export function playbookHref({ state, type, company, rule }: PlaybookLook): Route {
+  const asked = new URLSearchParams();
+  // A rule alone finds its own list, so its address says which one is meant.
+  if (state !== undefined && (state !== 'draft' || rule !== undefined)) asked.set('view', state);
+  if (type !== null) asked.set('kind', type);
+  if (company !== null) asked.set('company', String(company));
+  if (rule !== undefined) asked.set('rule', rule);
+  return `/knowledge/playbook${asked.size === 0 ? '' : `?${asked.toString()}`}` as Route;
+}
+
+/** The list a look reads, as `listPlaybook` takes it. */
+export const rulesOf = ({ state, type, company }: PlaybookLook) => ({
+  state: state ?? ('draft' as const),
+  type,
+  company,
+});
 
 export type PlaybookShortcut = 'next' | 'previous' | 'approve';
 

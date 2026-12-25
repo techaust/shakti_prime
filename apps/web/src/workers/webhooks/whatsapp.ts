@@ -249,7 +249,9 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * Each change is first given its company, by the number Meta names (`app.whatsapp_channel_entity()`
  * as `system:workers` with no company), and every command then runs in a request scoped to that
  * one company, so a message for one company never writes in another; a change naming no active
- * number of any company records no message and the row is processed with `whatsapp_number_unknown`.
+ * number of any company records no message and the row is processed with `whatsapp_number_unknown`,
+ * also where the delivery's other messages reached a company, so Integration health counts what
+ * nobody saw.
  * For each message, in order: it is recorded once (a repeat changes nothing, and answers what the
  * first delivery recorded); a photo, PDF, voice note or sticker (and a video, once
  * `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is on; until then it is never fetched and its message says
@@ -279,6 +281,8 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   ): Promise<WebhookHandled> => {
     const companies = new Set<number>();
     let unknown = false;
+    // Messages to such a number are lost though the delivery is handled, whoever else it reached.
+    let unseen = false;
     const findCompany = (ref: { phoneNumberId?: string; numberE164?: string }) =>
       executeQuery(
         systemWorkersPrincipal(null),
@@ -297,6 +301,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
           const entityId = await findCompany({ phoneNumberId: value.metadata.phone_number_id });
           if (entityId === null) {
             unknown = true;
+            unseen ||= (value.messages ?? []).length > 0;
             continue;
           }
           companies.add(entityId);
@@ -374,7 +379,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     const [only] = companies;
     return {
       entityId: companies.size === 1 && only !== undefined ? only : null,
-      ...(unknown && companies.size === 0 ? { code: 'whatsapp_number_unknown' } : {}),
+      ...(unseen || (unknown && companies.size === 0) ? { code: 'whatsapp_number_unknown' } : {}),
     };
   };
 

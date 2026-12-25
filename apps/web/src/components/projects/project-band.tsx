@@ -107,7 +107,7 @@ function BandAction({ row, name, move, tab, from }: Parameters<typeof ProjectBan
             projectId: id,
             stepKey: row.step.key,
             customer: row.customerName,
-            ...words.askWords(row),
+            missing: waiting.papers,
           }}
         />
       );

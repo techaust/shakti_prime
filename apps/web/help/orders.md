@@ -1,15 +1,19 @@
 # Orders
 
-Orders made from accepted quotes, and dealers' own orders, newest first.
+Orders made from accepted quotes, and dealers' own orders. The list opens on the ones that need a person, and says what each waits for and who moves it on.
 
 ## What you can do
 
-- Open an order to see its items, payments, stock held for it and its documents.
-- **Confirm** an order once it is ready, so stock is held and its payments are planned.
-- **Release** a dealer's order held by the credit check, if you may, giving a reason.
-- **Cancel** an order that will not go ahead, giving a reason.
+- Choose a view at the top: **Needs attention**, **On the way**, **Delivered** or **All**. Search by the customer's name or the order's number.
+- Press **New dealer order** to order for a dealer without a quote. What the dealer owes and their limit stand beside the total.
+- **Confirm the order** once it is ready, so stock is held and its payments are planned.
+- **Release the hold** of a dealer's order the credit check stopped, if you may, giving a reason.
+- Record the customer's loan under **Payments**. Before the order is confirmed, press **Record a loan** under the three dots.
+- Under the three dots, **Cancel this order** ends one that will not go ahead, with a reason.
 
 ## Good to know
 
-- A dealer's order over the credit limit, or with an invoice unpaid past the credit days, is held until paid or released.
+- An order's page shows its items, dispatches, payments, papers and history, each in a view of its own.
+- A dealer's order over the credit limit, or with an invoice unpaid past the credit days, is held until paid or released. The form says so before you make it.
+- If someone changed an order while you had it open, your step is not done. The page shows what changed and who changed it, so you can decide again.
 - A cancelled order cannot be confirmed again.

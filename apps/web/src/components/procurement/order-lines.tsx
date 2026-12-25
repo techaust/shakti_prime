@@ -1,6 +1,6 @@
 'use client';
 
-import type { ItemVendorDto, VendorQuoteDto } from '@shakti/contracts';
+import type { ItemVendorDto } from '@shakti/contracts';
 import { Button, Field, Input } from '@shakti/ui';
 import { CloseIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
@@ -9,7 +9,14 @@ import type { ReactNode } from 'react';
 import { vendorHref } from '../../screens/buying-links';
 import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
-import { lineBox, shownRate, type DraftLine, type QuotedRate } from '../../screens/order-draft';
+import { itemLine, lineBox, shownRate, type DraftLine } from '../../screens/order-draft';
+import {
+  lineWrong,
+  linesToSend,
+  quotesFor,
+  wrongBoxes,
+  type LineTerms,
+} from '../../screens/order-line-rules';
 import { byThePiece } from '../../screens/order-quantities';
 import { FailureMessage } from '../screens/failure';
 import { useCommaWords } from '../screens/use-comma-words';
@@ -19,16 +26,13 @@ import { useShown } from './use-shown';
 
 const wholeDay = (day: ReactNode) => <span className="md:whitespace-nowrap">{day}</span>;
 
-interface LinesProps {
+// What the form sends of the lines, and the boxes that keep it from it: they come with this part.
+export { linesToSend, wrongBoxes };
+
+interface LinesProps extends LineTerms {
   lines: readonly DraftLine[];
-  canRate: boolean;
-  quoteOf: (itemId: string) => QuotedRate | undefined;
-  /** Every quote of the vendor's, and the company that buys, to say when an item's has ended. */
-  quotes: readonly VendorQuoteDto[];
-  entityId: number | undefined;
-  wrongIn: (box: string) => ReactNode;
-  onChange: (itemId: string, change: Partial<DraftLine>) => void;
-  onRemove: (itemId: string) => void;
+  /** Whether what is wrong is said, as it is once Save was pressed. */
+  checked: boolean;
 }
 
 /**
@@ -41,7 +45,7 @@ export function OrderItems({
   items,
   unread,
   onReadAgain,
-  onAdd,
+  onLines,
   onShown,
   ...of
 }: LinesProps & {
@@ -51,17 +55,32 @@ export function OrderItems({
   /** Why the vendor's items could not be read. */
   unread: CommandFailure | undefined;
   onReadAgain: () => void;
-  onAdd: (item: ItemVendorDto) => void;
+  /** Changes the lines, and names the box or button that takes the keyboard's place, if one does. */
+  onLines: (change: (now: DraftLine[]) => DraftLine[], focusOn?: string) => void;
   /** Told once the items stand, for the keyboard's place. */
   onShown: () => void;
 }) {
   const t = useTranslations('procurement.orderForm');
-  const { lines, canRate, wrongIn } = of;
+  const { lines, canRate, checked } = of;
   const addable = items?.filter((item) => !lines.some((line) => line.itemId === item.itemId));
   useShown(onShown);
+  const change = (itemId: string, to: Partial<DraftLine>) => {
+    onLines((now) => now.map((l) => (l.itemId === itemId ? { ...l, ...to } : l)));
+  };
+  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
+  const remove = (itemId: string) => {
+    const at = lines.findIndex((l) => l.itemId === itemId);
+    const near = lines[at + 1] ?? lines[at - 1];
+    onLines(
+      (now) => now.filter((l) => l.itemId !== itemId),
+      near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`,
+    );
+  };
   return (
     <>
-      {lines.length === 0 ? null : <OrderLines {...of} quotesRead={items !== undefined} />}
+      {lines.length === 0 ? null : (
+        <OrderLines {...of} quotesRead={items !== undefined} onChange={change} onRemove={remove} />
+      )}
       {unread !== undefined ? (
         <div className="flex flex-col items-start gap-3">
           <FailureMessage failure={unread} />
@@ -86,7 +105,13 @@ export function OrderItems({
       ) : addable.length === 0 ? (
         <p className="text-text-muted">{t('allAdded')}</p>
       ) : (
-        <ItemPicker items={addable} error={wrongIn('order-add-item')} onChoose={onAdd} />
+        <ItemPicker
+          items={addable}
+          error={checked && lines.length === 0 ? t('linesMissing') : undefined}
+          onChoose={(item) => {
+            onLines((now) => [...now, itemLine(item)], lineBox('qty', item.itemId));
+          }}
+        />
       )}
       {canRate && lines.length > 0 ? <p className="text-text-muted">{t('sumsLater')}</p> : null}
     </>
@@ -100,32 +125,32 @@ export function OrderItems({
  */
 function OrderLines({
   lines,
-  canRate,
-  quoteOf,
-  quotes,
-  entityId,
+  checked,
   quotesRead,
-  wrongIn,
   onChange,
   onRemove,
+  ...terms
 }: LinesProps & {
   /** Whether the vendor's quotes are here, so that none can be said. */
   quotesRead: boolean;
+  onChange: (itemId: string, change: Partial<DraftLine>) => void;
+  onRemove: (itemId: string) => void;
 }) {
   const t = useTranslations('procurement.orderForm');
+  const { canRate, quotes, entityId } = terms;
   const many = useTranslations('procurement.units');
   const each = useTranslations('procurement.perUnit');
   const commaWords = useCommaWords();
   /** What is wrong in a line's box; of a comma that groups no thousands, what to write instead. */
-  const wrongHere = (kind: 'qty' | 'rate', { itemId, unit }: DraftLine, typed = '') => {
-    const wrong = wrongIn(lineBox(kind, itemId));
+  const wrongHere = (kind: 'qty' | 'rate', line: DraftLine, typed = '') => {
+    const wrong = checked ? lineWrong(kind, line, terms) : undefined;
     if (wrong === undefined) return undefined;
-    return commaWords(typed, kind === 'qty' && byThePiece(unit)) ?? wrong;
+    return commaWords(typed, kind === 'qty' && byThePiece(line.unit)) ?? t(wrong);
   };
   return (
     <ul className="divide-border border-border flex flex-col divide-y border-b">
       {lines.map((line) => {
-        const quote = canRate ? quoteOf(line.itemId) : undefined;
+        const [quote] = canRate ? quotesFor(quotes, line.itemId, entityId) : [];
         const ended =
           canRate && quote === undefined ? lastEnded(quotes, line.itemId, entityId) : undefined;
         const rate = shownRate(line);

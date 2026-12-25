@@ -48,6 +48,7 @@ import {
 import { stockMove } from '../../src/stock/move';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../schedule-shown';
 
 afterAll(closeDb);
 
@@ -84,13 +85,15 @@ function run<T = DispatchChangedDto>(
   input: unknown,
   idempotencyKey?: string,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(
-      command,
-      { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
-      input,
-    ),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /** A definer called directly, as a person's own transaction would, its refusal as a domain error. */

@@ -2,18 +2,23 @@
 
 import type { OrderPaymentsDto, PaymentMilestoneDto, ProformaDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
+import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { getOrderPayments, issueProforma, planMilestones } from '../../actions/finance';
-import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
+import { formatDateTime, formatRupees } from '../../screens/format';
 import { MILESTONE_STATE_TONE, milestoneOpen, PROFORMA_STATE_TONE } from '../../screens/finance';
 import { useOpenFile } from '../files/use-open-file';
+import { Day } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
-import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useRecord, useRecordCommand } from '../screens/record-watch';
+import type { CommandFailure } from '../screens/use-command';
+import { useFollowing } from '../screens/use-following';
+import { PageMore } from '../shell/page-more';
 import type { PaymentDialogTarget } from './payment-dialogs';
-import { RowsTable } from './rows-table';
 
 /** The reason dialogs load on first use, so the order page carries none of their code until then. */
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
@@ -28,17 +33,22 @@ const PaymentDialog = dynamic(() => import('./payment-dialogs').then((m) => m.Pa
  */
 export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   const t = useTranslations('finance');
-  const [view, setView] = useState(initial);
+  const router = useRouter();
+  const [view, setView] = useFollowing(initial);
+  // Read again after a refusal, or not known after a lost answer: nothing is offered meanwhile.
+  const held = useRecord().standing !== 'known';
   const [dialog, setDialog] = useState<PaymentDialogTarget | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
-  const issue = useCommand(issueProforma);
-  const plan = useCommand(planMilestones);
+  const issue = useRecordCommand(issueProforma);
+  const plan = useRecordCommand(planMilestones);
   const pdf = useOpenFile();
   const ref = { entityId: view.entityId, orderId: view.orderId };
 
   async function reload(saved: string) {
     setDialog(undefined);
     toast.success(saved);
+    // The order's page says what it waits for above, which this may have changed.
+    router.refresh();
     const result = await settle(() => getOrderPayments(ref));
     if (result.ok) {
       setView(result.data);
@@ -53,10 +63,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   }
 
   return (
-    <section
-      aria-labelledby="order-payments"
-      className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="order-payments" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="order-payments" className="text-h3">
           {t('tab.title')}
@@ -67,6 +74,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
               size="sm"
               variant="secondary"
               pending={plan.pending}
+              disabled={held}
               onClick={() => {
                 plan.run(ref, () => void reload(t('tab.planned')));
               }}
@@ -77,7 +85,9 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
           {view.canIssue ? (
             <Button
               size="sm"
+              variant="secondary"
               pending={issue.pending}
+              disabled={held}
               onClick={() => {
                 issue.run(ref, () => void reload(t('tab.issued')));
               }}
@@ -109,7 +119,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
       ) : (
         <Milestones
           milestones={view.milestones}
-          canWaive={view.canWaive}
+          canWaive={view.canWaive && !held}
           onWaive={(milestone) => {
             setDialog({ kind: 'waive', milestone });
           }}
@@ -120,24 +130,36 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
       {view.proformas.length === 0 ? (
         <p className="text-text-muted">{t('tab.noProformas')}</p>
       ) : (
-        <RowsTable
+        <PlainTable
           caption={t('tab.proformasCaption')}
-          titleLabel={t('tab.columns.number')}
-          actionsLabel={t('tab.columns.actions')}
           columns={[
-            { id: 'state', label: t('tab.columns.status') },
-            { id: 'issued', label: t('tab.columns.issuedOn') },
-            { id: 'by', label: t('tab.columns.issuedBy') },
-            { id: 'total', label: t('tab.columns.total'), numeric: true },
+            {
+              id: 'number',
+              header: t('tab.columns.number'),
+              primary: true,
+              cell: (proforma) => <ProformaName proforma={proforma} />,
+            },
+            {
+              id: 'state',
+              header: t('tab.columns.status'),
+              cell: (proforma) => <ProformaState proforma={proforma} />,
+            },
+            {
+              id: 'total',
+              header: t('tab.columns.total'),
+              numeric: true,
+              align: 'end',
+              cell: (proforma) => formatRupees(proforma.totals.grandTotal),
+            },
           ]}
-          rows={view.proformas.map((proforma) => ({
-            key: proforma.id,
-            title: <span className="tabular-nums">{proforma.proformaNo}</span>,
-            cells: proformaCells(proforma, t),
-            actions: (
+          rows={view.proformas}
+          rowKey={(proforma) => proforma.id}
+          actions={{
+            label: t('tab.columns.actions'),
+            cell: (proforma) => (
               <ProformaActions
                 proforma={proforma}
-                canCancel={view.canCancelProforma}
+                canCancel={view.canCancelProforma && !held}
                 opening={pdf.opening}
                 onOpen={(fileId) => {
                   pdf.open(fileId);
@@ -147,11 +169,11 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
                 }}
               />
             ),
-          }))}
+          }}
         />
       )}
 
-      {dialog === undefined ? null : (
+      {dialog === undefined || !offered(dialog, view) ? null : (
         <PaymentDialog
           target={dialog}
           onClose={() => {
@@ -164,29 +186,55 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   );
 }
 
+/** Whether the payment or the proforma is still one to act on, once the page has been read again. */
+function offered(target: PaymentDialogTarget, view: OrderPaymentsDto): boolean {
+  if (target.kind === 'waive') {
+    const now = view.milestones.find((m) => m.id === target.milestone.id);
+    return view.canWaive && now !== undefined && milestoneOpen(now.state);
+  }
+  const now = view.proformas.find((p) => p.id === target.proforma.id);
+  return view.canCancelProforma && now?.state === 'issued';
+}
+
 type FinanceT = ReturnType<typeof useTranslations<'finance'>>;
 
-function proformaCells(proforma: ProformaDto, t: FinanceT) {
-  return {
-    state: (
-      <span className="flex flex-col items-start gap-1">
-        <StatusBadge tone={PROFORMA_STATE_TONE[proforma.state]}>
-          {t(`proformaState.${proforma.state}`)}
-        </StatusBadge>
-        {proforma.cancelReason === null ? null : (
-          <span className="text-text-muted text-sm">
-            {t('tab.cancelledBy', {
-              name: proforma.cancelledByName ?? '',
-              reason: proforma.cancelReason,
-            })}
-          </span>
-        )}
+/** Its number, and under it when it was issued and by whom. */
+function ProformaName({ proforma }: { proforma: ProformaDto }) {
+  const t = useTranslations('finance.tab');
+  return (
+    <>
+      <span className="block font-semibold whitespace-nowrap tabular-nums">
+        {proforma.proformaNo}
       </span>
-    ),
-    issued: <time dateTime={proforma.issuedAt}>{formatDateTime(proforma.issuedAt)}</time>,
-    by: proforma.issuedByName ?? '',
-    total: formatRupees(proforma.totals.grandTotal),
-  };
+      <span className="text-text-muted text-body-dense block font-normal">
+        <time dateTime={proforma.issuedAt} className="whitespace-nowrap tabular-nums">
+          {formatDateTime(proforma.issuedAt)}
+        </time>
+        {proforma.issuedByName === null
+          ? null
+          : `, ${t('issuedBy', { name: proforma.issuedByName })}`}
+      </span>
+    </>
+  );
+}
+
+function ProformaState({ proforma }: { proforma: ProformaDto }) {
+  const t = useTranslations('finance');
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <StatusBadge tone={PROFORMA_STATE_TONE[proforma.state]}>
+        {t(`proformaState.${proforma.state}`)}
+      </StatusBadge>
+      {proforma.cancelReason === null ? null : (
+        <span className="text-text-muted text-sm">
+          {t('tab.cancelledBy', {
+            name: proforma.cancelledByName ?? '',
+            reason: proforma.cancelReason,
+          })}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function ProformaActions({
@@ -204,7 +252,7 @@ function ProformaActions({
 }) {
   const t = useTranslations('finance.tab');
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2 md:justify-end">
       {proforma.pdfFileId === null ? (
         proforma.state === 'issued' ? (
           <p role="status" className="text-text-muted text-sm">
@@ -224,9 +272,10 @@ function ProformaActions({
         </Button>
       )}
       {canCancel && proforma.state === 'issued' ? (
-        <Button size="sm" variant="secondary" onClick={onCancel}>
-          {t('cancelProforma')}
-        </Button>
+        <PageMore
+          label={t('moreProforma', { number: proforma.proformaNo })}
+          items={[{ id: 'cancel', label: t('cancelProforma'), serious: true, onSelect: onCancel }]}
+        />
       ) : null}
     </div>
   );
@@ -250,24 +299,31 @@ function Milestones({
   onWaive: (milestone: PaymentMilestoneDto) => void;
 }) {
   const t = useTranslations('finance');
+  const waivable = (m: PaymentMilestoneDto) => canWaive && milestoneOpen(m.state);
   return (
-    <RowsTable
+    <PlainTable
       caption={t('tab.milestonesCaption')}
-      titleLabel={t('tab.columns.payment')}
-      actionsLabel={t('tab.columns.actions')}
       columns={[
-        { id: 'state', label: t('tab.columns.status') },
-        { id: 'share', label: t('tab.columns.share') },
-        { id: 'amount', label: t('tab.columns.amount'), numeric: true },
-        { id: 'paid', label: t('tab.columns.paid'), numeric: true },
-        { id: 'due', label: t('tab.columns.due') },
-        { id: 'dueOn', label: t('tab.columns.dueOn') },
-      ]}
-      rows={milestones.map((m) => ({
-        key: m.id,
-        title: m.label,
-        cells: {
-          state: (
+        {
+          id: 'payment',
+          header: t('tab.columns.payment'),
+          primary: true,
+          cell: (m) => (
+            <>
+              <span className="block font-semibold">{m.label}</span>
+              <span className="text-text-muted text-body-dense block font-normal">
+                {m.percent === null
+                  ? t('tab.fixed')
+                  : t('tab.percent', { percent: Number(m.percent) })}
+              </span>
+            </>
+          ),
+        },
+        {
+          id: 'state',
+          header: t('tab.columns.status'),
+          phoneLabel: null,
+          cell: (m) => (
             <span className="flex flex-col items-start gap-1">
               <StatusBadge tone={MILESTONE_STATE_TONE[m.state]}>
                 {t(`state.${m.state}`)}
@@ -279,31 +335,60 @@ function Milestones({
               )}
             </span>
           ),
-          share: m.percent === null ? t('tab.fixed') : t('tab.percent', { percent: m.percent }),
-          amount: formatRupees(m.amount),
-          paid: formatRupees(m.paidAmount),
-          due: dueText(m, t),
-          ...(m.dueOn === null
-            ? {}
-            : { dueOn: <time dateTime={m.dueOn}>{formatDate(m.dueOn)}</time> }),
         },
-        ...(canWaive && milestoneOpen(m.state)
-          ? {
-              actions: (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    onWaive(m);
-                  }}
-                  aria-label={t('tab.waiveNamed', { payment: m.label })}
-                >
-                  {t('tab.waive')}
-                </Button>
-              ),
-            }
-          : {}),
-      }))}
+        {
+          id: 'due',
+          header: t('tab.columns.due'),
+          cell: (m) => (
+            <>
+              {dueText(m, t)}
+              {m.dueOn === null ? null : (
+                <span className="text-text-muted text-body-dense block">
+                  <Day at={m.dueOn} />
+                </span>
+              )}
+            </>
+          ),
+        },
+        {
+          id: 'amount',
+          header: t('tab.columns.amount'),
+          numeric: true,
+          align: 'end',
+          phonePlace: 'end',
+          cell: (m) => formatRupees(m.amount),
+        },
+        {
+          id: 'paid',
+          header: t('tab.columns.paid'),
+          numeric: true,
+          align: 'end',
+          phonePlace: 'line',
+          cell: (m) => formatRupees(m.paidAmount),
+        },
+      ]}
+      rows={milestones}
+      rowKey={(m) => m.id}
+      {...(milestones.some(waivable)
+        ? {
+            actions: {
+              label: t('tab.columns.actions'),
+              cell: (m: PaymentMilestoneDto) =>
+                waivable(m) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      onWaive(m);
+                    }}
+                    aria-label={t('tab.waiveNamed', { payment: m.label })}
+                  >
+                    {t('tab.waive')}
+                  </Button>
+                ) : null,
+            },
+          }
+        : {})}
     />
   );
 }

@@ -68,6 +68,7 @@ import {
 } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { asShown } from '../sales-shown';
 import { executeCommand } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
 import { expectUntold } from '../as-read-press';
@@ -114,9 +115,10 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   kind: 'system',
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -475,6 +477,45 @@ describe('messaging.milestone.set (WA-01)', () => {
       milestone: 'order_confirmed',
       templateId: orderTemplate.id,
     });
+  });
+
+  it('switches a message off that never had a template, and on again only with one (M7)', async () => {
+    await asMigrator(
+      (m) => m`delete from whatsapp_milestones where entity_id = ${E} and milestone = 'installed'`,
+    );
+    const set = (input: Record<string, unknown>) => ({
+      entityId: E,
+      milestone: 'installed',
+      ...input,
+    });
+    const off = await run<WhatsAppMilestoneDto>(
+      exec,
+      setWhatsAppMilestone,
+      set({ templateId: null, isActive: false }),
+    );
+    expect(off).toMatchObject({ milestone: 'installed', templateId: null, isActive: false });
+    // Nothing goes out for it, and the page counts it as switched off, not as held.
+    expect(
+      await failure(exec, setWhatsAppMilestone, set({ templateId: null, isActive: true })),
+    ).toMatchObject({ code: 'validation_failed' });
+    expect(await failure(exec, setWhatsAppMilestone, set({ templateId: null }))).toMatchObject({
+      code: 'validation_failed',
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ template_id: string | null; is_active: boolean }[]>`
+        select template_id, is_active from whatsapp_milestones
+         where entity_id = ${E} and milestone = 'installed'`,
+    );
+    expect(row).toEqual({ template_id: null, is_active: false });
+    const gm = await createTestPrincipal('general_manager', [E]);
+    const input = set({ templateId: null, isActive: false });
+    expect(await failure(gm, setWhatsAppMilestone, input)).toMatchObject({ code: 'forbidden' });
+    expect(await failure(execOther, setWhatsAppMilestone, input)).toMatchObject({
+      code: 'forbidden',
+    });
+    await asMigrator(
+      (m) => m`delete from whatsapp_milestones where entity_id = ${E} and milestone = 'installed'`,
+    );
   });
 
   it('refuses a template that does not fit the milestone', async () => {

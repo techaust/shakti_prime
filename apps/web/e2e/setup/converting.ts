@@ -93,7 +93,9 @@ async function freshLeads(ownerId: string, executiveId: string): Promise<void> {
                                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
                                   state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
                                   created_by)
-               values (${quoteId}, ${ENTITY}, ${`CNV/Q/${newId()}`}, '2026-27', ${lead.leadId}, ${lead.accountId},
+               values (${quoteId}, ${ENTITY},
+                       (select 'CNV/Q/2026-27/' || lpad((count(*) + 1)::text, 4, '0')
+                          from quotes where quote_no like 'CNV/Q/%'), '2026-27', ${lead.leadId}, ${lead.accountId},
                        ${SEEDED.tier}, ${SEEDED.list}, 'none', '08', 'intra',
                        ${new Date(Date.now() + validForMs).toISOString()}, 'sent',
                        60000.00, 3600.00, 3600.00, 0, 7200.00, 0, 67200.00, ${ownerId})`,

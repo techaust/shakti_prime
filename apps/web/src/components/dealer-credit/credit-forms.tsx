@@ -20,6 +20,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
+import { creditDaysFromTyped } from '../../screens/dealer-credit';
 import { formatRupees } from '../../screens/format';
 import { moneyFromTyped } from '../../screens/typed-money';
 import { FollowingInput } from '../catalogue/following';
@@ -31,9 +32,6 @@ import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useSentCommas } from '../screens/use-sent-commas';
 
 export type CreditFormKind = 'terms' | 'dues';
-
-/** Whole days a field holds: digits only, or nothing. */
-const DAYS = /^\d{1,4}$/;
 
 /**
  * The two forms of Dealer credit, loaded when one is opened: the credit limit and days, or what
@@ -133,7 +131,8 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
       setProblem('limit');
       return;
     }
-    if (daysText !== '' && !DAYS.test(daysText)) {
+    const creditDays = daysText === '' ? null : creditDaysFromTyped(daysText);
+    if (creditDays === undefined) {
       setProblem('days');
       return;
     }
@@ -142,7 +141,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
       entityId: dealer.entityId,
       accountId: dealer.accountId,
       creditLimit,
-      creditDays: daysText === '' ? null : Number(daysText),
+      creditDays,
       seen,
     };
     run(input, {
@@ -195,7 +194,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
           name="creditDays"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={4}
+          maxLength={5}
           stands={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>

@@ -31,7 +31,6 @@ export function OrderStart({
   vendor,
   lines,
   onVendor,
-  onAnotherVendor,
   wrongIn,
   refused,
   onShown,
@@ -43,8 +42,7 @@ export function OrderStart({
   vendor: VendorRef | undefined;
   /** How many lines go with another vendor. */
   lines: number;
-  onVendor: (vendor: VendorRef) => void;
-  onAnotherVendor: () => void;
+  onVendor: (vendor?: VendorRef) => void;
   wrongIn: (box: string) => ReactNode;
   /** Why the vendor was refused, if it was. */
   refused: ReactNode;
@@ -124,7 +122,7 @@ export function OrderStart({
               variant="secondary"
               aria-label={t('vendorConfirm')}
               onClick={() => {
-                if (lines === 0) onAnotherVendor();
+                if (lines === 0) onVendor();
                 else setAsking(true);
               }}
             >
@@ -146,7 +144,7 @@ export function OrderStart({
         returnFocusTo={() => [change.current]}
         onConfirm={() => {
           setAsking(false);
-          onAnotherVendor();
+          onVendor();
         }}
       />
     </>

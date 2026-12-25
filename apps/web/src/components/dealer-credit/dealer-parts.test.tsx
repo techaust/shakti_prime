@@ -26,6 +26,7 @@ const dealer = (over: Partial<DealerStandingDto> = {}): DealerStandingDto => ({
   oldestUnpaidAgeDays: null,
   lateDays: null,
   heldOrders: 0,
+  readyOrders: 0,
   fromTally: true,
   enteredByName: null,
   held: [],
@@ -101,6 +102,20 @@ describe('the orders that wait', () => {
     const page = draw(<HeldOrders dealer={dealer({ heldOrders: 24, held: [held(1), held(2)] })} />);
     expect(page).toContain('24 orders are held');
     expect(page.match(/href="\/orders\/2\//g)).toHaveLength(2);
+  });
+
+  it('says of one whose credit is in order by now that it can be confirmed', () => {
+    const ready = { ...held(1), reason: null };
+    const one = draw(
+      <HeldOrders dealer={dealer({ heldOrders: 1, readyOrders: 1, held: [ready] })} />,
+    );
+    expect(one).toContain('Order SO-1181 for ₹2,40,000.00 can be confirmed');
+    expect(one).toContain(words.heldWhy.none);
+    expect(one).not.toContain('is held');
+    const both = draw(
+      <HeldOrders dealer={dealer({ heldOrders: 2, readyOrders: 1, held: [ready, held(2)] })} />,
+    );
+    expect(both).toContain('SO-1181 for ₹2,40,000.00, can be confirmed now');
   });
 
   it('shows no band when none waits', () => {

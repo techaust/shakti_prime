@@ -17,7 +17,7 @@ How the Shakti group moves from its old records to the BOS (PRD IMP-02): two reh
 - **Importer:** a team member made for the cutover in each company, with the General Manager role and no leads of their own, who imports the files; their leads are then passed on (§3). Suspended after the weekend.
 - **Developer on call:** the second developer, who watches errors, the import worker and the database while the cutover lead runs the plan.
 
-**What the BOS does today, and this runbook uses:** Imports (each file through *Choose the file*, *Match the columns*, *Check the rows* and *Add the rows*), the import's "What happened to each row" section with **Download as CSV**, Lead converters › **Move all leads** (an Executive has it on Team members too), Customers, Leads, Dealer credit, Roles, Pipelines, Price lists, Catalogue, Tax rates and Integration health. A leads file brings the customer, the mobile number, the village and PIN, the pipeline and the source; it does **not** bring an owner or a stage. Every imported lead belongs to the person who imports it and starts at the pipeline's first stage. So each caller's leads come in a file of their own and are passed to the caller with **Move all leads**, and the old system's stages are not carried over: callers move their leads on as they call them. An owner and a stage column on the leads import are a prerequisite for a later slice if the group wants them carried.
+**What the BOS does today, and this runbook uses:** Imports (each file through *Choose the file*, *Match the columns*, *Check the rows* and *Add the rows*), the import's "What happened to each row" section with **Download as CSV**, Lead converters › **Move all leads** (an Executive has it on a person's own page in People too), Customers, Leads, Dealer credit, Roles, Pipelines, Price lists, Catalogue, Prices and tax and Is everything working?. A leads file brings the customer, the mobile number, the village and PIN, the pipeline and the source; it does **not** bring an owner or a stage. Every imported lead belongs to the person who imports it and starts at the pipeline's first stage. So each caller's leads come in a file of their own and are passed to the caller with **Move all leads**, and the old system's stages are not carried over: callers move their leads on as they call them. An owner and a stage column on the leads import are a prerequisite for a later slice if the group wants them carried.
 
 ## 1. Before the cutover
 
@@ -28,8 +28,8 @@ How the Shakti group moves from its old records to the BOS (PRD IMP-02): two reh
 | Two weeks before | Cutover lead | **Preview rehearsal** (§2.1) with anonymised copies of every file. |
 | Ten days before | Cutover lead, data owner | **Production rehearsal** (§2.2) with the real files, then production put back. |
 | One week before | Cutover lead, Accounts, sales head | Correct the files from the rehearsals' refusals; repeat the preview rehearsal on anonymised copies of the corrected files; record the time each file took. |
-| One week before | An Executive | Every caller and team lead signs in to production once: **Move all leads** offers nobody who never signed in. An invitation's link lasts one day; whoever let it pass gets a new one from *Forgot your password?* on the sign-in page. Nobody on Team members still shows **Invited**. |
-| Two days before | Cutover lead | Confirm production's copies arrive every 6 hours, the newest within 7 hours, and the last restore drill passed (DATABASE §10), production's QStash schedules, and that Integration health shows no waiting or failed messages. Freeze the old system's structure: no new columns or codes until the parallel run ends. |
+| One week before | An Executive | Every caller and team lead signs in to production once: **Move all leads** offers nobody who never signed in. An invitation's link lasts one day; whoever let it pass gets a new one from *Forgot your password?* on the sign-in page. Nobody in People still shows **Invited**. |
+| Two days before | Cutover lead | Confirm production's copies arrive every 6 hours, the newest within 7 hours, and the last restore drill passed (DATABASE §10), production's QStash schedules, and that **Settings › Is everything working?** shows no waiting or failed messages. Freeze the old system's structure: no new columns or codes until the parallel run ends. |
 | The day before | Data owner | Announce the freeze: from Friday 18:00 nothing new is entered in the old system; what arrives is written on paper or in the day's sheet and entered in the BOS on Monday. |
 
 ## 2. The rehearsals
@@ -53,7 +53,7 @@ This rehearsal checks the real files against the real set-up: their counts, refu
 6. **Put back in place.** The owner downloads the version of step 2 and checks its SHA-256 (DATABASE §10, drill step 1) and, from the owner's PC with the PostgreSQL 17 client and production's migrator address (DEPLOY §4 step 1) with `?sslmode=verify-full&sslrootcert=<the certificate file>` after it, puts it back over production as DATABASE §10 *Putting a copy back over production* says (`pg_restore … --clean --if-exists --single-transaction --use-list=list.txt`, the entries the first drill wrote down left out), which replaces every table of the BOS's schemas with its content at the restore point in one transaction (nothing changes if it fails). The developer on call watches it. It is rehearsed first on a scratch project made from the same copy (DATABASE §10's drill, then the same command over it), and the owner may choose instead to switch on Supabase's point-in-time recovery for the rehearsal week and restore the project to the restore point in the dashboard. Supabase Pro's daily backup is no way back here: it is taken once a day, not at the restore point. Production is offline while it restores, and the restore cannot be undone. It removes everything the rehearsal made in the database: customers, leads, import jobs and rows, the timeline, notices and the audit rows.
 7. **The files bucket.** The database restore does not reach the file store: the developer on call deletes each of the rehearsal's uploads from production's files bucket (kept under the company's number, `import` and the file's id, the ids of step 3), and the cutover log lists them.
 8. **Checked by counts.** The counts of step 2 are read again and must be equal, company by company, and Imports shows none of the rehearsal's jobs. Any difference stops the plan until it is explained.
-9. **Freeze ends.** The owner of the Upstash account starts the QStash schedules again, Integration health shows no waiting or failed messages, and the cutover lead tells the GMs and the development team that production is open again.
+9. **Freeze ends.** The owner of the Upstash account starts the QStash schedules again, **Settings › Is everything working?** shows no waiting or failed messages, and the cutover lead tells the GMs and the development team that production is open again.
 
 ## 3. The cutover weekend
 
@@ -62,7 +62,7 @@ Times are IST. The old system is frozen from Friday 18:00 (§1).
 | When | Who | What | Checkpoint |
 |---|---|---|---|
 | Fri 18:00 | Data owner | Old system frozen; final export of every file. | Every file received, with its row count from the old system. |
-| Fri 19:00 | Cutover lead | Production backup taken and the restore point noted; Integration health clean. | Backup recorded. |
+| Fri 19:00 | Cutover lead | Production backup taken and the restore point noted; **Settings › Is everything working?** clean. | Backup recorded. |
 | Sat 09:00 | Importer of each company | Import the **customers** files, company by company. | Each file's counts add up (§4). |
 | Sat 12:00 | Accounts | Check 20 customers per company against the old records: name, mobile, village, company. | No more than 1 difference per 20; every difference logged. |
 | Sat 12:30 | An Executive | Open Admin › **Teams** with **All companies** chosen: every caller and team lead is in a team, and has signed in. **Move all leads** writes the caller's team on each lead and offers only people who have signed in, and Sunday's targets need the team. | The page has no list headed "need a team"; no team lead is marked *(invited)*, and opened from the number of people, no team shows anyone as **Invited**. A Store Manager under "works without a team" is as it should be. |
@@ -70,9 +70,9 @@ Times are IST. The old system is frozen from Friday 18:00 (§1).
 | Sat 16:00 | Sales head | Check 20 leads per company: owner, pipeline and customer (every imported lead starts at the first stage). | No more than 1 difference per 20. |
 | Sat 17:00 | Accounts | Enter **dealer credit** (limits and outstanding) on Dealer credit, from the old system's ledger. | Total outstanding equals the old ledger's total per company. |
 | Sat 18:00 | Cutover lead, data owner | **Go/no-go** (§5). | Decision recorded. |
-| Sun 10:00 | Company GMs, an Executive | Each GM signs in and opens Home, Leads and Customers for their company; the Executive, who alone can open Team members and Teams, goes through that company's people, roles and teams with them. | Each GM confirms in writing. |
+| Sun 10:00 | Company GMs, an Executive | Each GM signs in and opens Home, Leads and Customers for their company; the Executive, who alone can open People and Teams, goes through that company's people, roles and teams with them. | Each GM confirms in writing. |
 | Sun 12:00 | Sales head | Callers' first queues checked on Calling; targets set on Targets, where only a caller in a team can be chosen. | Every caller with a leads file has a queue. |
-| Sun 16:00 | Cutover lead | The importers suspended on Team members; final backup; old system set to read-only for the parallel run. | Backup recorded. |
+| Sun 16:00 | Cutover lead | The importers suspended in People; final backup; old system set to read-only for the parallel run. | Backup recorded. |
 | Mon 09:00 | Everyone | Work starts in the BOS. The [parallel run](../13-client-packs/parallel-run.md) begins. | Developer on call watching. |
 
 ## 4. The count check
@@ -97,4 +97,4 @@ At Saturday 18:00 the data owner decides, on the cutover lead's report:
 ## 7. After the weekend
 
 - The cutover lead files the cutover log (files, counts, CSVs, decisions, times, the deleted rehearsal files) with the [client actions](../13-client-packs/client-actions.md) record.
-- The developer on call watches error reports and Integration health for the first week, and the nightly jobs (rescoring, duplicate search, quote expiry, lead anonymisation) in their logs.
+- The developer on call watches error reports and **Settings › Is everything working?** for the first week, and the nightly jobs (rescoring, duplicate search, quote expiry, lead anonymisation) in their logs.

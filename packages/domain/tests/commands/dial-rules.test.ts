@@ -1,5 +1,6 @@
 import {
   newId,
+  STAFF_ROLE_KEYS,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DialPlanDto,
   type EntityChannelDto,
@@ -38,6 +39,7 @@ import {
   listOutOfUseEntityChannels,
 } from '../../src/queries/org/list-channels';
 import { prepareDial } from '../../src/telecom/dial-plan';
+import { callingHoursTurn } from '../../src/telecom/dial-policy';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2; PRD TEL-04 and CRM-10):
 // an Executive sets a company's numbers; the plan of a call, read through `app.dial_facts()` as
@@ -240,6 +242,18 @@ describe('org.channel.restore', () => {
     });
   });
 
+  it('lists the numbers out of use to who may bring one back, and to no other role', async () => {
+    const c = await channel(ENTITY, { channel: 'ivr', number: number(), dltHeader: 'SHAKTI' });
+    await archive(c);
+    expect((await outOfUse()).map((x) => x.id)).toContain(c.id);
+    for (const role of STAFF_ROLE_KEYS.filter((r) => r !== 'executive')) {
+      expect(await refusal(outOfUse(principalFor(role, [ENTITY]))), role).toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    expect(await refusal(outOfUse(execElsewhere))).toMatchObject({ code: 'forbidden' });
+  });
+
   it('brings a number back as it was, once, audited, and lists what may come back', async () => {
     const ref = `ivr_${testTag(12)}`;
     const kept = await channel(ENTITY, {
@@ -438,7 +452,7 @@ describe('the dial rules through app.dial_facts() (PRD TEL-04, CRM-10)', () => {
         await run(workers(ENTITY), recordPhoneDnd, dndRecordInput(facts, lead.phoneId, answer));
       },
     });
-    return toDialPlanDto(lead.phoneId, result);
+    return toDialPlanDto(lead.phoneId, result, at);
   }
 
   it('sends a consented enquiry out as a service call on the 160 number', async () => {
@@ -486,6 +500,9 @@ describe('the dial rules through app.dial_facts() (PRD TEL-04, CRM-10)', () => {
     expect(await plan(lead, LATE)).toMatchObject({
       allowed: false,
       refusals: ['outside_calling_hours', 'recipient_on_dnd'],
+      // As of the server's own moment, with the moment the answer turns.
+      asOf: LATE.toISOString(),
+      hoursTurnAt: callingHoursTurn(LATE).toISOString(),
     });
     expect(await plan(lead)).toMatchObject({ allowed: false, refusals: ['recipient_on_dnd'] });
   });

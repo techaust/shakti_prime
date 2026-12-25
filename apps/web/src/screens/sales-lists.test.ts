@@ -22,6 +22,10 @@ describe('the address of a list of quotes or orders', () => {
       viewHref('/quotes', 'waiting', { q: 'ram lal', by: ID, sort: 'newest', view: 'all' }),
     ).toBe(`/quotes?view=waiting&q=ram+lal&by=${ID}`);
     expect(viewHref('/orders', 'delivered', {})).toBe('/orders?view=delivered');
+    // What is shown stays where the view that opens offers it too (`filterOf()`).
+    expect(viewHref('/orders', 'all', { q: 'ram', show: 'held' }, 'held')).toBe(
+      '/orders?view=all&q=ram&show=held',
+    );
   });
 });
 

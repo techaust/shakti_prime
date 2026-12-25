@@ -55,10 +55,13 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.require_price_reader()': REFUSED,
   'app.reset_two_factor(uuid)': REFUSED,
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
+  'app.stock_count_by_another(uuid,uuid,uuid)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
   // A person of no company is every company's to change, and the probe asks for one company.
   'app.person_has_left(uuid,date)': REFUSED,
   'app.user_has_password(uuid)': REFUSED,
+  'app.take_back_composite_rule(uuid)': REFUSED,
+  'app.take_back_tax_rate(uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',
   'app.whatsapp_thread_opted_out(uuid)': REFUSED,
 };

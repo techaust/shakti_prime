@@ -10,6 +10,7 @@ import type {
   JobCostRowDto,
   JobCostVarianceDto,
   JobCostVarianceView,
+  Segment,
 } from '@shakti/contracts';
 import type { Route } from 'next';
 import { JOB_COST_VARIANCE_VIEWS, SEGMENTS } from './contract-values';
@@ -25,7 +26,7 @@ export interface VarianceFilters {
   from?: string;
   to?: string;
   view?: JobCostVarianceView;
-  segment?: string;
+  segment?: Segment | 'none';
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

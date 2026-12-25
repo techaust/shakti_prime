@@ -1,14 +1,7 @@
 import type { VendorQuoteDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  changedLines,
-  lineProblems,
-  linesToSend,
-  quotesFor,
-  savedLine,
-  shownRate,
-  type DraftLine,
-} from './order-draft';
+import { changedLines, savedLine, shownRate, type DraftLine } from './order-draft';
+import { lineProblems, linesToSend, quotesFor, lineWrong, wrongBoxes } from './order-line-rules';
 
 const line = (over: Partial<DraftLine> = {}): DraftLine => ({
   itemId: 'cable',
@@ -108,6 +101,20 @@ describe('lineProblems', () => {
       rate: 'quoteGone',
     });
     expect(lineProblems(line({ taken: undefined, typedRate: '68' }), true, [])).toEqual({});
+  });
+});
+
+describe('wrongBoxes', () => {
+  const terms = { canRate: true, quotes: [], entityId: 1 };
+
+  it('names each wrong box in the order of the page, and the search while there is no line', () => {
+    expect(wrongBoxes([], terms)).toEqual(['order-add-item']);
+    const right = line({ itemId: 'a', qty: '2' });
+    const wrong = line({ itemId: 'b', qty: '', typedRate: 'many' });
+    expect(wrongBoxes([right], terms)).toEqual([]);
+    expect(wrongBoxes([right, wrong], terms)).toEqual(['line-qty-b', 'line-rate-b']);
+    expect(lineWrong('qty', wrong, terms)).toBe('qtyMissing');
+    expect(lineWrong('rate', right, terms)).toBeUndefined();
   });
 });
 

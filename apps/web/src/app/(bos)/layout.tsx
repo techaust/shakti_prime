@@ -8,6 +8,7 @@ import { noticeCount } from '../../actions/notifications';
 import { vapidConfig } from '../../notifications/push';
 import { currentSession } from '../../auth/current-principal';
 import { screenPopSettings } from '../../calls/settings';
+import { SignedInPerson } from '../../components/screens/person';
 import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
@@ -96,7 +97,7 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
         // The screen-pop of a person who places calls (T4), with its ticket for the ringing route.
         screenPop={screenPopSettings(principal)}
       >
-        {children}
+        <SignedInPerson id={principal.id}>{children}</SignedInPerson>
       </AppShell>
     </ClientMessages>
   );

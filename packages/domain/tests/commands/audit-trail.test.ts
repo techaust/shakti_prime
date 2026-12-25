@@ -394,6 +394,7 @@ describe('the before and after of every admin and pricing command', () => {
         priceListId: list,
         itemId: item,
         price: '1500.00',
+        seen: { state: 'draft', price: null },
       });
       expect(await rowsOf(first)).toEqual([
         expect.objectContaining({
@@ -418,6 +419,7 @@ describe('the before and after of every admin and pricing command', () => {
         itemId: item,
         price: '1650.00',
         reason: 'supplier increase',
+        seen: { state: 'draft', price: '1500.00' },
       });
       expect(await rowsOf(second)).toEqual([
         expect.objectContaining({

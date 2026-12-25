@@ -4,6 +4,7 @@ import {
   newId,
   type HomeWaitingKind,
   type StaffRoleKey,
+  type TeamQueueDto,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
 import { intersectGrants } from '@shakti/domain';
@@ -89,9 +90,10 @@ describe('the table of kinds', () => {
     }
   });
 
-  it('gives each of the five roles kinds its own grants let it read', () => {
+  it('gives each role kinds of its own, once, but the engineer, whose work is in the field app', () => {
     for (const section of DAY_SECTIONS) {
-      expect(KINDS_OF_SECTION[section].length, section).toBeGreaterThan(0);
+      if (section === 'field') expect(KINDS_OF_SECTION[section]).toEqual([]);
+      else expect(KINDS_OF_SECTION[section].length, section).toBeGreaterThan(0);
       expect(new Set(KINDS_OF_SECTION[section]).size).toBe(KINDS_OF_SECTION[section].length);
     }
   });
@@ -222,18 +224,69 @@ describe('where a line leads', () => {
     );
   });
 
-  it('opens a company’s own report for one company and Home’s list for several', () => {
+  it('opens Buying’s list of just those, for one company or for every one viewed', () => {
     const both = reach({ 2: 'executive', 3: 'executive' });
     const one = only([
       part('purchase_orders_to_approve', 2, 0),
       part('purchase_orders_to_approve', 3, 4),
     ]);
-    expect(lineHref(one, both, NOW)).toContain('company=3&view=awaiting_approval');
+    expect(lineHref(one, both, NOW)).toBe(
+      '/procurement/orders?company=3&view=attention&only=approve',
+    );
     const two = only([
       part('purchase_orders_to_approve', 2, 1),
       part('purchase_orders_to_approve', 3, 4),
     ]);
-    expect(lineHref(two, both, NOW)).toBe('/home?list=purchase_orders_to_approve');
+    expect(lineHref(two, both, NOW)).toBe('/procurement/orders?view=attention&only=approve');
+    // A company viewed and not asked would stand in that list too, so Home shows its own.
+    const third = reach({ 2: 'executive', 3: 'executive', 4: 'executive' });
+    expect(lineHref(two, third, NOW)).toBe('/home?list=purchase_orders_to_approve');
+  });
+
+  it.each<[HomeWaitingKind, StaffRoleKey, string]>([
+    ['counts_to_check', 'inventory_manager', '/inventory/counts?company=3&view=open&state=review'],
+    ['claims_at_supplier', 'inventory_manager', '/inventory/warranty?company=3&state=rma_raised'],
+    ['visits_to_book', 'project_manager', '/projects/schedule?company=3#waiting'],
+    ['tally_records_unmatched', 'accounts', '/finance/reconciliation?company=3'],
+    ['tally_checks_held', 'accounts', '/tally-checks?company=3'],
+    ['claims_to_check', 'accounts', '/finance/expenses?company=3&view=waiting'],
+    ['claims_to_pay', 'accounts', '/finance/expenses?company=3&view=approved'],
+    ['attendance_to_decide', 'hr_admin', '/hr/attendance/team?company=3&view=decide'],
+    // No list of the area holds exactly these, so Home shows its own.
+    ['dispatches_to_send', 'inventory_manager', '/home?list=dispatches_to_send'],
+    ['dispatches_without_eway', 'accounts', '/home?list=dispatches_without_eway'],
+    ['dealers_over_limit', 'accounts', '/home?list=dealers_over_limit'],
+  ])('%s: for a %s of one company, %s', (kind, role, address) => {
+    expect(lineHref(only([part(kind, 3, 4)]), reach({ 3: role }), NOW)).toBe(address);
+  });
+
+  it('opens Papers and approvals on its group, for one company or for all of them', () => {
+    const two = reach({ 2: 'project_manager', 3: 'project_manager' });
+    for (const [kind, group] of [
+      ['checks_to_sign', 'check'],
+      ['approvals_to_send', 'approval'],
+      ['papers_to_file', 'paper'],
+    ] as const) {
+      const one = only([part(kind, 2, 0), part(kind, 3, 2)]);
+      expect(lineHref(one, two, NOW)).toBe(`/projects/approvals?kind=${group}&company=3`);
+      const both = only([part(kind, 2, 1), part(kind, 3, 2)]);
+      expect(lineHref(both, two, NOW)).toBe(`/projects/approvals?kind=${group}`);
+    }
+  });
+
+  it('opens one record on its own page, by what the row says it is', () => {
+    const id = newId();
+    const manager = reach({ 3: 'project_manager' });
+    const visit = only([part('visits_to_book', 3, 1, { row: { projectId: id } })]);
+    expect(lineHref(visit, manager, NOW)).toBe(`/projects/schedule/new?company=3&project=${id}`);
+    const check = only([part('checks_to_sign', 3, 1, { row: { projectId: id } })]);
+    expect(lineHref(check, manager, NOW)).toBe(`/projects/3/${id}?tab=checks`);
+    const correction = only([
+      part('attendance_to_decide', 3, 1, { row: { id, decision: 'correction' } }),
+    ]);
+    expect(lineHref(correction, reach({ 3: 'hr_admin' }), NOW)).toBe(
+      `/hr/attendance/team/correction/${id}?company=3`,
+    );
   });
 
   it('opens nothing the person’s menu does not open in that company', () => {
@@ -299,6 +352,17 @@ describe('the list an address opens', () => {
     expect(homeList({}, caller)).toBeUndefined();
   });
 
+  it('falls back on the role whose lane or figure it is where no role of theirs counts the kind', () => {
+    // The store counts the quotes that lapse today; a converter has them as a lane of the day.
+    const converter = [{ entityId: 4, roleKey: 'tele_caller_lc' as const }];
+    expect(homeList({ list: 'quotes_lapsing_today' }, converter)?.entityIds).toEqual([4]);
+    const both = [...converter, { entityId: 3, roleKey: 'store_manager' as const }];
+    expect(homeList({ list: 'quotes_lapsing_today' }, both)?.entityIds).toEqual([3]);
+    expect(homeList({ list: 'quotes_lapsing_today', for: 'converter' }, both)?.entityIds).toEqual([
+      4,
+    ]);
+  });
+
   it('keeps the person of a team’s late calls, and of no other list', () => {
     const personId = newId();
     expect(opened(homeListHref('team_calls_late', { entityId: 3, personId }))).toMatchObject({
@@ -315,7 +379,16 @@ describe('where a caller’s late calls open', () => {
   const at = '2026-12-23T03:30:00.000Z';
   const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
   const lead = reach({ 3: 'sales_team_lead' });
-  const queue = { callerId: id, callerName: 'A caller', entityId: 3, waiting: 9, callsToday: 0 };
+  const queue: Omit<TeamQueueDto, 'due' | 'late'> = {
+    callerId: id,
+    callerName: 'A caller',
+    entityId: 3,
+    waiting: 9,
+    behindSince: null,
+    callsToday: 0,
+    dailyTarget: null,
+    presence: 'present',
+  };
 
   it('the caller’s queue where it holds just these, and else the list of them', () => {
     expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }], lead)).toEqual({
@@ -346,6 +419,17 @@ describe('what a person may do', () => {
     expect(lineButton(line, reach({ 2: 'executive', 3: 'general_manager' }))).toBe('open');
     // Nor is there anything to decide on where the order itself does not open.
     expect(lineButton(line, reach({ 3: 'executive', 4: 'tele_caller_cc' }))).toBe('open');
+  });
+
+  it('sends goods, corrects stock and pays claims only with the grant of it', () => {
+    const word = (kind: HomeWaitingKind, role: StaffRoleKey) =>
+      lineButton(only([part(kind, 3, 2)]), reach({ 3: role }));
+    expect(word('dispatches_to_send', 'inventory_manager')).toBe('send');
+    expect(word('dispatches_to_send', 'store_manager')).toBe('open');
+    expect(word('counts_to_check', 'inventory_manager')).toBe('check');
+    expect(word('counts_to_check', 'store_manager')).toBe('open');
+    expect(word('claims_to_pay', 'accounts')).toBe('pay');
+    expect(word('claims_to_pay', 'project_manager')).toBe('open');
   });
 
   it('lets a purchase order that answers for itself have the last word', () => {

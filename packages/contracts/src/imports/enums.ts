@@ -345,6 +345,8 @@ export const ImportRowErrorCodeSchema = z.enum([
   // A number whose comma groups no thousands, "7,5": it is asked for again, never read as 75.
   'comma_unclear',
   'phone_invalid',
+  // Of the wrong shape, or its last character does not check the others.
+  'gstin_invalid',
   'pipeline_unknown',
   'source_unknown',
   'commit_failed',

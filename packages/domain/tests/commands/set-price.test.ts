@@ -13,6 +13,7 @@ import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sin
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { runCommand } from '../../src/command/run-command';
 import { setPrice } from '../../src/commands/pricing/set-price';
+import { asShown } from '../as-shown';
 
 // Approved lists are never cleaned and one live list per tier and company is allowed on any day,
 // so this file works on a tier of its own, made for the run and archived afterwards: a live list
@@ -63,23 +64,29 @@ describe('pricing.price.set', () => {
   it('is denied for a General Manager', async () => {
     const gm = await createTestPrincipal('general_manager', [1]);
     await expect(
-      asPrincipal(gm, (context) => runCommand(setPrice, { context, audit, outbox }, input)),
+      asPrincipal(gm, async (context) =>
+        runCommand(setPrice, { context, audit, outbox }, await asShown(gm, setPrice, input)),
+      ),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
   it('reports a list it cannot see, including one outside the entity scope', async () => {
     const exec = await createTestPrincipal('executive', [1]);
     await expect(
-      asPrincipal(exec, (context) =>
-        runCommand(setPrice, { context, audit, outbox }, { ...input, priceListId: newId() }),
-      ),
-    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
-    await expect(
-      asPrincipal(exec, (context) =>
+      asPrincipal(exec, async (context) =>
         runCommand(
           setPrice,
           { context, audit, outbox },
-          { ...input, priceListId: ids.entity2List },
+          await asShown(exec, setPrice, { ...input, priceListId: newId() }),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
+    await expect(
+      asPrincipal(exec, async (context) =>
+        runCommand(
+          setPrice,
+          { context, audit, outbox },
+          await asShown(exec, setPrice, { ...input, priceListId: ids.entity2List }),
         ),
       ),
     ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
@@ -88,30 +95,42 @@ describe('pricing.price.set', () => {
   it('refuses a closed list, an inactive item and an ambiguous target', async () => {
     const exec = await createTestPrincipal('executive');
     await expect(
-      asPrincipal(exec, (context) =>
+      asPrincipal(exec, async (context) =>
         runCommand(
           setPrice,
           { context, audit, outbox },
-          { ...input, priceListId: ids.archivedList },
+          await asShown(exec, setPrice, { ...input, priceListId: ids.archivedList }),
         ),
       ),
     ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'price_list_closed' } });
     await expect(
-      asPrincipal(exec, (context) =>
-        runCommand(setPrice, { context, audit, outbox }, { ...input, itemId: ids.inactiveItem }),
+      asPrincipal(exec, async (context) =>
+        runCommand(
+          setPrice,
+          { context, audit, outbox },
+          await asShown(exec, setPrice, { ...input, itemId: ids.inactiveItem }),
+        ),
       ),
     ).rejects.toMatchObject({
       code: 'validation_failed',
       details: { reason: 'price_item_missing' },
     });
     await expect(
-      asPrincipal(exec, (context) =>
-        runCommand(setPrice, { context, audit, outbox }, { ...input, kitId: ids.kit }),
+      asPrincipal(exec, async (context) =>
+        runCommand(
+          setPrice,
+          { context, audit, outbox },
+          await asShown(exec, setPrice, { ...input, kitId: ids.kit }),
+        ),
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     await expect(
-      asPrincipal(exec, (context) =>
-        runCommand(setPrice, { context, audit, outbox }, { ...input, price: '0.00' }),
+      asPrincipal(exec, async (context) =>
+        runCommand(
+          setPrice,
+          { context, audit, outbox },
+          await asShown(exec, setPrice, { ...input, price: '0.00' }),
+        ),
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
   });
@@ -120,8 +139,12 @@ describe('pricing.price.set', () => {
     const exec = await createTestPrincipal('executive');
     const recorded = memoryAuditSink();
     const emitted = memoryOutboxSink();
-    const first = await asPrincipal(exec, (context) =>
-      runCommand(setPrice, { context, audit: recorded, outbox: emitted }, input),
+    const first = await asPrincipal(exec, async (context) =>
+      runCommand(
+        setPrice,
+        { context, audit: recorded, outbox: emitted },
+        await asShown(exec, setPrice, input),
+      ),
     );
     expect(first).toMatchObject({
       priceListId: ids.sharedList,
@@ -148,21 +171,25 @@ describe('pricing.price.set', () => {
       expect.objectContaining({ type: 'pricing.price.changed', aggregateId: first.id }),
     ]);
 
-    const second = await asPrincipal(exec, (context) =>
+    const second = await asPrincipal(exec, async (context) =>
       runCommand(
         setPrice,
         { context, audit, outbox },
-        { ...input, price: '1550.00', reason: 'season change' },
+        await asShown(exec, setPrice, { ...input, price: '1550.00', reason: 'season change' }),
       ),
     );
     expect(second.id).toBe(first.id);
     expect(second.price).toBe('1550.00');
 
-    const kitPrice = await asPrincipal(exec, (context) =>
+    const kitPrice = await asPrincipal(exec, async (context) =>
       runCommand(
         setPrice,
         { context, audit, outbox },
-        { priceListId: ids.sharedList, kitId: ids.kit, price: '9000.00' },
+        await asShown(exec, setPrice, {
+          priceListId: ids.sharedList,
+          kitId: ids.kit,
+          price: '9000.00',
+        }),
       ),
     );
     expect(kitPrice.kitId).toBe(ids.kit);
@@ -186,15 +213,24 @@ describe('pricing.price.set', () => {
     ]);
   });
 
-  it('two changes of one price at once each log the price they replaced (AUDIT M18)', async () => {
+  it('of two changes of one price at once the second is told, and then logs the price it replaces (AUDIT M18)', async () => {
     const exec = await createTestPrincipal('executive');
-    await Promise.all(
-      ['1601.00', '1602.00'].map((price) =>
-        asPrincipal(exec, (context) =>
-          runCommand(setPrice, { context, audit, outbox }, { ...input, price }),
-        ),
-      ),
+    const press = (sent: unknown) =>
+      asPrincipal(exec, (context) => runCommand(setPrice, { context, audit, outbox }, sent));
+    const opened = await Promise.all(
+      ['1601.00', '1602.00'].map((price) => asShown(exec, setPrice, { ...input, price })),
     );
+    const pressed = await Promise.allSettled(opened.map(press));
+    expect(pressed.map((p) => p.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const late = pressed.findIndex((p) => p.status === 'rejected');
+    expect(pressed[late]).toMatchObject({
+      reason: { code: 'conflict', details: { reason: 'changed_since_read' } },
+    });
+    await press({
+      ...input,
+      price: late === 0 ? '1601.00' : '1602.00',
+      seen: { state: 'live', price: late === 0 ? '1602.00' : '1601.00' },
+    });
     const log = await asMigrator(
       (m) => m<{ old_price: string; new_price: string }[]>`
         select l.old_price, l.new_price from price_change_log l
@@ -235,7 +271,9 @@ describe('pricing.price.set', () => {
     const exec12 = await createTestPrincipal('executive', [1, 2]);
     for (const exec of [exec1, exec12]) {
       await expect(
-        asPrincipal(exec, (context) => runCommand(setPrice, { context, audit, outbox }, input)),
+        asPrincipal(exec, async (context) =>
+          runCommand(setPrice, { context, audit, outbox }, await asShown(exec, setPrice, input)),
+        ),
       ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'price_list_group_scope' } });
     }
     // the database refuses the same write made directly, so the rule does not rest on the command
@@ -263,8 +301,12 @@ describe('pricing.price.set', () => {
 
     // a list of one company stays editable by an Executive acting for that company
     const exec2 = await createTestPrincipal('executive', [2]);
-    const own = await asPrincipal(exec2, (context) =>
-      runCommand(setPrice, { context, audit, outbox }, { ...input, priceListId: ids.entity2List }),
+    const own = await asPrincipal(exec2, async (context) =>
+      runCommand(
+        setPrice,
+        { context, audit, outbox },
+        await asShown(exec2, setPrice, { ...input, priceListId: ids.entity2List }),
+      ),
     );
     expect(own.entityId).toBe(2);
   });

@@ -40,3 +40,12 @@ export const AsReadChange = z
     path: ['now'],
   });
 export type AsReadChange = z.infer<typeof AsReadChange>;
+
+/**
+ * Whether a press failed its contract for the facts of its page alone (`seen` missing, or in
+ * another form). Nothing typed is wrong then: the page is of an older version of the app, or of a
+ * person who may read more or less by now, and it is asked to refresh. The command's runner and the
+ * server action's own check both ask here.
+ */
+export const onlySeenIsOff = (issues: readonly { path: readonly PropertyKey[] }[]): boolean =>
+  issues.length > 0 && issues.every((issue) => issue.path[0] === 'seen');

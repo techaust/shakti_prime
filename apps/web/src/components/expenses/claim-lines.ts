@@ -1,4 +1,9 @@
-import type { ExpenseCategory, ExpenseClaimDto, ExpenseLineDto } from '@shakti/contracts';
+import type {
+  ExpenseCategory,
+  ExpenseClaimDto,
+  ExpenseLineDto,
+  UpdateExpenseClaimInput,
+} from '@shakti/contracts';
 import { clientId } from '../../screens/client-id';
 import { moneyFromTyped } from '../../screens/typed-money';
 import { istDay } from '../../screens/ist';
@@ -20,6 +25,9 @@ export interface EditLine {
   receiptFileId: string | null;
 }
 
+/** The spends as the claim's commands take them, and as the office has them (`seen`). */
+export type OfficeLines = NonNullable<UpdateExpenseClaimInput['seen']>['lines'];
+
 /** The claim in the form. */
 export interface Editing {
   id: string;
@@ -40,7 +48,10 @@ export const newLine = (): EditLine => ({
 });
 
 /** A saved spend as the form holds it, under `id`: its own, or a new one for a copy. */
-export const editLine = (line: ExpenseLineDto, id: string): EditLine => ({
+export const editLine = (
+  line: Pick<ExpenseLineDto, keyof EditLine>,
+  id: string = line.id,
+): EditLine => ({
   id,
   category: line.category,
   spentOn: line.spentOn,
@@ -107,6 +118,16 @@ export function claimChanges(
     now.lines.filter((l) => before.get(l.id) !== JSON.stringify(l)).length +
     last.lines.filter((l) => !kept.has(l.id)).length
   );
+}
+
+/**
+ * The spends that are the same in both, which a notice of what changed counts and does not repeat.
+ */
+export function sameSpends(a: OfficeLines, b: OfficeLines): ReadonlySet<string> {
+  // The parts in one order, whoever wrote them.
+  const said = (line: OfficeLines[number]) => JSON.stringify(Object.entries(editLine(line)));
+  const inB = new Map(b.map((line) => [line.id, said(line)]));
+  return new Set(a.flatMap((line) => (inB.get(line.id) === said(line) ? [line.id] : [])));
 }
 
 /**

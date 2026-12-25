@@ -284,15 +284,18 @@ export async function saveClaim(
   if (options.submit) await submitClaim(engine, draft);
 }
 
-/** Queues the claim as it was last saved for approval, behind that save. */
+/**
+ * Queues the claim as it was last saved for approval, behind that save. It says which spends the
+ * person saw as they sent it (`seen`): the office sends no other claim for them.
+ */
 export function submitClaim(
   engine: SyncEngine,
-  { id, entityId }: Pick<DraftClaim, 'id' | 'entityId'>,
+  { id, entityId, lines }: Pick<DraftClaim, 'id' | 'entityId' | 'lines'>,
 ): Promise<string> {
   return engine.enqueue({
     recordId: id,
     collection: 'expense_claims',
     name: 'finance.expense.claim.submit',
-    input: { id, entityId },
+    input: { id, entityId, seen: { lines: claimLines(lines) } },
   });
 }

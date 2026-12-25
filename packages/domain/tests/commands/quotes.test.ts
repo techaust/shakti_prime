@@ -30,6 +30,10 @@ import { expireQuotes } from '../../src/commands/sales/expire-quotes';
 import { requoteQuote } from '../../src/commands/sales/requote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
 import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
+import { setCompositeRule } from '../../src/commands/tax/set-composite-rule';
+import { setTaxRate } from '../../src/commands/tax/set-tax-rate';
+import { takeBackCompositeRule } from '../../src/commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../../src/commands/tax/take-back-tax-rate';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import {
@@ -46,6 +50,7 @@ import {
 } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { quoteValidUntil } from '../../src/state-machines/machines/quote';
+import { asShown } from '../sales-shown';
 
 // Quotes are made in company 2: the catalogue fixture resets company 1's quote series for the
 // year (catalogue-fixture.ts), and a quote number is never used twice. Every price, rate and split
@@ -99,8 +104,10 @@ async function removeQuoteRows(): Promise<void> {
       await tx`delete from quotes where price_list_id = ${ids.list}`;
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
-      await tx`delete from tax_rates where id in (${ids.ratePump}, ${ids.rateModule}, ${ids.rateCable}, ${ids.rateDear})`;
-      await tx`delete from composite_supply_rules where id = ${ids.rule}`;
+      await tx`delete from tax_rates where item_id in (${ids.pump}, ${ids.module}, ${ids.cable}, ${ids.dear})`;
+      await tx`delete from composite_supply_rules
+                where id = ${ids.rule}
+                   or (segment = 'residential_rooftop' and effective_from >= '2031-01-01')`;
     }),
   );
 }
@@ -169,9 +176,14 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T = QuoteDto>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T = QuoteDto>(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -225,13 +237,13 @@ async function sizeRooftop(opportunityId: string, owner: Principal = lc): Promis
   });
 }
 
-async function sizePump(opportunityId: string): Promise<void> {
+async function sizePump(opportunityId: string, itemId: string | null = ids.pump): Promise<void> {
   await run(lc, recordSizing, {
     entityId: E,
     opportunityId,
     sizing: {
       kind: 'pump',
-      itemId: ids.pump,
+      itemId,
       inputs: {
         pumpType: 'submersible',
         drive: 'solar',
@@ -467,6 +479,16 @@ describe('sales.quote.create (design §7.3, SAL-03, SAL-04)', () => {
         lines: [{ itemId: ids.cable, qty: '30' }],
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'pump_curve_out_of_bounds' });
+    // Sized with no pump chosen, it is told that, and not that some pump cannot lift the water.
+    const unchosen = await newLead('farmer_pumps');
+    await sizePump(unchosen.id, null);
+    expect(
+      await failure(lc, createQuote, {
+        entityId: E,
+        opportunityId: unchosen.id,
+        lines: [{ itemId: ids.cable, qty: '30' }],
+      }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'pump_not_chosen' });
     const ok = await run(lc, createQuote, {
       entityId: E,
       opportunityId: pump.id,
@@ -645,6 +667,18 @@ describe('the quote form and its search', () => {
     );
   });
 
+  it('names the quote of the lead that is made and not sent yet, and nothing to an agent', async () => {
+    const quote = await sizedRooftopQuote();
+    const open = (who: Principal) =>
+      asPrincipal(who, (context) => loadQuoteForm(context, at(quote.opportunityId)));
+    expect((await open(lc)).unsentQuote).toEqual({ id: quote.id, quoteNo: quote.quoteNo });
+    await asMigrator(
+      (m) =>
+        m`update quotes set state = 'withdrawn', withdrawn_reason = 'Test' where id = ${quote.id}`,
+    );
+    expect((await open(lc)).unsentQuote).toBeNull();
+  });
+
   it('finds what is priced and on sale by a part of its name or code, the closest first', async () => {
     const lead = await newLead('residential_rooftop');
     expect((await search(lc, lead.id, 'QT-MOD')).choices).toEqual([
@@ -668,7 +702,11 @@ describe('the quote form and its search', () => {
 
   it('leaves kits out of work a kit line is refused for', async () => {
     const lead = await newLead('farmer_pumps');
-    expect(await search(lc, lead.id, 'QT-KIT')).toEqual({ choices: [], kitsOffered: false });
+    expect(await search(lc, lead.id, 'QT-KIT')).toEqual({
+      choices: [],
+      more: false,
+      kitsOffered: false,
+    });
     expect(skus(await search(lc, lead.id, 'QT-PUMP'))).toEqual(['QT-PUMP']);
   });
 
@@ -684,8 +722,11 @@ describe('the quote form and its search', () => {
     expect(found.choices.map((c) => c.name)).toEqual(
       Array.from({ length: PRICED_SEARCH_LIMIT }, (_, n) => `Search form valve ${n}`),
     );
+    expect(found.more).toBe(true);
     const last = many.at(-1) ?? '';
-    expect((await search(lc, lead.id, `qf-${last}`)).choices.map((c) => c.id)).toEqual([last]);
+    const whole = await search(lc, lead.id, `qf-${last}`);
+    expect(whole.choices.map((c) => c.id)).toEqual([last]);
+    expect(whole.more).toBe(false);
     for (const [typed, expected] of [
       ['50%', [percent]],
       ['d_a', [percent]],
@@ -808,6 +849,11 @@ describe('sending, withdrawing and re-quoting', () => {
     const quote = await sentQuote();
     const sent = await timesOf(quote.id);
     expect(sent.sent_at).toEqual(sent.state_changed_at);
+    // The quote's page tells the day; a draft has none.
+    const shown = (quoteId: string) =>
+      asPrincipal(lc, (ctx) => getQuote(ctx, { entityId: E, quoteId }));
+    expect((await shown(quote.id)).sentAt).toBe(sent.sent_at?.toISOString());
+    expect((await shown(draft.id)).sentAt).toBeNull();
     // Sending again is refused and leaves the time as it was.
     expect(await failure(lc, sendQuote, { entityId: E, quoteId: quote.id })).toMatchObject({
       code: 'conflict',
@@ -1245,5 +1291,138 @@ describe('the quote reads', () => {
     await expect(
       asPrincipal(workers(1), (context) => loadQuoteForPrint(context, quote.id)),
     ).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('the days and the papers of a GST rate and a split (H1, D2)', () => {
+  let accounts: Principal;
+  let lead: { id: string; accountId: string };
+
+  beforeAll(async () => {
+    accounts = await createTestPrincipal('accounts');
+    lead = await newLead('residential_rooftop');
+    await sizeRooftop(lead.id);
+  });
+
+  const lines = [
+    { itemId: ids.cable, qty: '10' },
+    { kitId: ids.kit, qty: '1', worksContract: true },
+  ];
+
+  /** The lead's quote as it would be made at `now`, at the total its form shows then. */
+  const quoteAt = (now: Date, hold: () => Promise<void> = () => Promise.resolve()) =>
+    asPrincipal(lc, async (context) => {
+      const input = { entityId: E, opportunityId: lead.id, lines };
+      const { totals } = await previewQuote(context, input, now);
+      const quote = await runCommand(
+        createQuote,
+        { context, audit, outbox, now },
+        { ...input, seen: { grandTotal: totals.grandTotal } },
+      );
+      await hold();
+      return quote;
+    });
+
+  async function setAt(from: string, lastDay: string | undefined) {
+    const days = { effectiveFrom: from, ...(lastDay === undefined ? {} : { lastDay }) };
+    const rate = await run<{ id: string }>(accounts, setTaxRate, {
+      itemId: ids.cable,
+      ratePct: '5.00',
+      ...days,
+    });
+    const rule = await run<{ id: string }>(accounts, setCompositeRule, {
+      segment: 'residential_rooftop',
+      goodsSharePct: '60.00',
+      servicesSharePct: '40.00',
+      goodsRatePct: '5.00',
+      servicesRatePct: '18.00',
+      ...days,
+    });
+    return { taxRateId: rate.id, compositeRuleId: rule.id };
+  }
+
+  const reason = 'Entered by mistake';
+
+  /** Waits until a statement of this file's own database waits for a lock another one holds. */
+  async function somebodyWaits(): Promise<void> {
+    for (let i = 0; i < 100; i += 1) {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      if ((row?.n ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('nobody waited');
+  }
+
+  it('taxes a quote for an item and a kit by them on their last day, and by the ones after it from the next', async () => {
+    const made = await setAt('2031-04-01', '2031-06-30');
+    const onDay = async (at: string) =>
+      (await quoteAt(new Date(at))).lines.map((l) => [l.taxRatePct, l.goodsRatePct]);
+    const before = [
+      ['18.00', null],
+      [null, '12.00'],
+    ];
+    const during = [
+      ['5.00', null],
+      [null, '5.00'],
+    ];
+    expect(await onDay('2031-03-31T23:59:00+05:30')).toEqual(before);
+    expect(await onDay('2031-04-01T00:01:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-29T12:00:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-30T00:01:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-30T23:59:00+05:30')).toEqual(during);
+    expect(await onDay('2031-07-01T00:01:00+05:30')).toEqual(before);
+    // Quotes carry both now, so neither can be taken back.
+    expect(
+      await failure(accounts, takeBackTaxRate, { taxRateId: made.taxRateId, reason }),
+    ).toMatchObject({ code: 'conflict', reason: 'tax_rate_used' });
+    expect(
+      await failure(accounts, takeBackCompositeRule, {
+        compositeRuleId: made.compositeRuleId,
+        reason,
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'composite_rule_used' });
+  });
+
+  it('refuses to take back what a quote made at the same moment carries', async () => {
+    const made = await setAt('2032-04-01', undefined);
+    for (const taking of [
+      () => failure(accounts, takeBackTaxRate, { taxRateId: made.taxRateId, reason }),
+      () =>
+        failure(accounts, takeBackCompositeRule, { compositeRuleId: made.compositeRuleId, reason }),
+    ]) {
+      let refused: ReturnType<typeof failure> | undefined;
+      const quote = await quoteAt(new Date('2032-05-01T12:00:00+05:30'), async () => {
+        refused = taking();
+        await somebodyWaits();
+      });
+      expect(quote.lines[0]?.taxRateId).toBe(made.taxRateId);
+      expect(quote.lines[1]?.compositeRuleId).toBe(made.compositeRuleId);
+      expect((await refused)?.reason).toMatch(/^(tax_rate|composite_rule)_used$/);
+    }
+  });
+
+  it('asks for a quote again that was made with a rate being taken back', async () => {
+    const made = await setAt('2033-04-01', undefined);
+    const at = new Date('2033-05-01T12:00:00+05:30');
+    let quoting: Promise<unknown> | undefined;
+    await asPrincipal(accounts, async (context) => {
+      await runCommand(
+        takeBackTaxRate,
+        { context, audit, outbox },
+        { taxRateId: made.taxRateId, reason },
+      );
+      quoting = quoteAt(at).catch((e: unknown) => e);
+      await somebodyWaits();
+    });
+    expect(await quoting).toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'tax_changed_meanwhile' },
+    });
+    // Tried again, it takes the rate that goes on.
+    expect((await quoteAt(at)).lines[0]).toMatchObject({ taxRatePct: '5.00' });
   });
 });

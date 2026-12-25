@@ -5,7 +5,7 @@ import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
 import { statementsTable } from '../../screens/margins';
 import { reportCsv } from '../../screens/reports';
-import { FailureMessage } from '../screens/failure';
+import { useFailureText } from '../finance/use-failure-text';
 import { saveFile } from '../screens/save-file';
 import { useCommand } from '../screens/use-command';
 
@@ -25,41 +25,51 @@ export interface StatementsDownloadLabels {
  * audited download and saves them as a CSV file, a line per payee as HR3 lists them. The file
  * carries names and amounts, never a phone; over its cap it is refused, never cut short.
  */
-export function StatementsDownload({
-  entityId,
-  month,
-  labels,
-}: {
+export function StatementsDownload(props: StatementsDownloadProps) {
+  const { save, pending } = useStatementsDownload(props);
+  return (
+    <Button type="button" variant="secondary" pending={pending} onClick={save}>
+      {props.labels.download}
+    </Button>
+  );
+}
+
+export interface StatementsDownloadProps {
   entityId: number;
   month: string;
   labels: StatementsDownloadLabels;
-}) {
+}
+
+/** The download itself, for the page's button and, on a phone, the same under More. */
+export function useStatementsDownload({ entityId, month, labels }: StatementsDownloadProps) {
   const download = useCommand(exportReport);
+  const failureText = useFailureText();
 
   function save() {
-    download.run({ report: 'incentive_statements', entityId, filters: { month } }, (answer) => {
-      if (answer.report !== 'incentive_statements') return;
-      saveFile(
-        labels.fileName,
-        reportCsv(
-          statementsTable(answer, {
-            heading: (column) => labels.headings[column] ?? column,
-            kind: (kind) => labels.kinds[kind],
-            unnamed: labels.unnamed,
-            date: formatDate,
-          }),
-        ),
-      );
-      toast.success(labels.downloaded);
-    });
+    download.run(
+      { report: 'incentive_statements', entityId, filters: { month } },
+      (answer) => {
+        if (answer.report !== 'incentive_statements') return;
+        saveFile(
+          labels.fileName,
+          reportCsv(
+            statementsTable(answer, {
+              heading: (column) => labels.headings[column] ?? column,
+              kind: (kind) => labels.kinds[kind],
+              unnamed: labels.unnamed,
+              date: formatDate,
+            }),
+          ),
+        );
+        toast.success(labels.downloaded);
+      },
+      {
+        onFailed: (failure) => {
+          toast.error(failureText(failure));
+        },
+      },
+    );
   }
 
-  return (
-    <div className="flex flex-col gap-2">
-      <Button type="button" variant="secondary" pending={download.pending} onClick={save}>
-        {labels.download}
-      </Button>
-      <FailureMessage failure={download.failure} />
-    </div>
-  );
+  return { save, pending: download.pending };
 }

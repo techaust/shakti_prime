@@ -193,8 +193,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'projects.subsidy.application.update': {
     portalApplicationNo: AADHAAR,
     consumerNo: AADHAAR,
-    'shown.portalApplicationNo': AADHAAR,
-    'shown.consumerNo': AADHAAR,
+    'seen.portalApplicationNo': AADHAAR,
+    'seen.consumerNo': AADHAAR,
   },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
@@ -235,10 +235,10 @@ const MASKED_ON_PURPOSE: readonly { command: string; path: string }[] = [
  * as the input schema parses it, comes through the masker unchanged.
  */
 const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[] = [
-  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
+  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
   { command: 'org.entity.update', path: 'bankDetails.ifsc', value: 'SBIN0001234' },
   { command: 'org.entity.update', path: 'pin', value: '302001' },
-  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
+  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
   { command: 'tax.rate.set', path: 'hsn', value: '85414300' },
   { command: 'pricing.price.set', path: 'price', value: `${AADHAAR}.00` },
   { command: 'sales.dealer_terms.set', path: 'creditLimit', value: `${AADHAAR}.00` },

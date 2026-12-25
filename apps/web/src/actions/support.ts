@@ -1,4 +1,10 @@
-import { DomainError, IdempotencyKeySchema, newId, type Principal } from '@shakti/contracts';
+import {
+  DomainError,
+  IdempotencyKeySchema,
+  newId,
+  onlySeenIsOff,
+  type Principal,
+} from '@shakti/contracts';
 import {
   executeQuery,
   type ClientMeta,
@@ -121,8 +127,10 @@ export interface Schema<T> {
 export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
-      throw new DomainError('conflict', 'facts of another form', { reason: 'conflict' });
+    if (onlySeenIsOff(parsed.error.issues)) {
+      throw new DomainError('conflict', 'the page sent facts of another form', {
+        reason: 'conflict',
+      });
     }
     throw new DomainError('validation_failed', 'invalid input', {
       issues: parsed.error.issues.map((i) => ({

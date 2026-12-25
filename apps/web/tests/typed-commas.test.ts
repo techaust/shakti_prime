@@ -98,7 +98,12 @@ describe('a price', () => {
     for (const typed of UNCLEAR) {
       expect(readTypedPrice(typed, null), typed).toEqual({ do: 'wrong' });
       await expect(
-        setPrice({ priceListId: ids.list, itemId: ids.item, price: typed }),
+        setPrice({
+          priceListId: ids.list,
+          itemId: ids.item,
+          price: typed,
+          seen: { state: 'draft', price: null },
+        }),
         typed,
       ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
     }
@@ -110,7 +115,12 @@ describe('a price', () => {
     const read = readTypedPrice(typed, null);
     if (read.do !== 'save') throw new Error(read.do);
     await expect(
-      setPrice({ priceListId: ids.list, itemId: ids.item, price: read.price }),
+      setPrice({
+        priceListId: ids.list,
+        itemId: ids.item,
+        price: read.price,
+        seen: { state: 'draft', price: (await priceKept())[0] ?? null },
+      }),
     ).resolves.toMatchObject({ ok: true });
     expect(await priceKept()).toEqual([kept]);
   });

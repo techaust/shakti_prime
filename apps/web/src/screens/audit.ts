@@ -1,7 +1,7 @@
 // The Activity log's date window and its reading of a change (docs/03-roadmap-appendix/backend-weeks-3-5.md
 // §3.4). Pure functions, so the screen and its tests share them.
 
-import type { EventType } from '@shakti/contracts';
+import type { AuditOutcome, EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istToday } from './ist';
 import { wordsOf } from './words';
@@ -43,6 +43,43 @@ export function auditWindow(
   if (endExclusive - start > MAX_WINDOW_DAYS * DAY_MS)
     return { ok: false, problem: 'windowTooLong' };
   return { ok: true, from: `${from}T00:00:00+05:30`, to: `${addDays(to, 1)}T00:00:00+05:30` };
+}
+
+/** The names of the Activity log's filters in its address, beside `from` and `to`. */
+export const ACTIVITY_PARAMS = { outcome: 'result', action: 'action', person: 'person' } as const;
+
+/** What the Activity log's address asks for, each part only when it can be asked. */
+export function activityAsked(
+  query: Readonly<Record<string, string | string[] | undefined>>,
+  now: Date,
+): {
+  dates: { from: string; to: string };
+  asked: { from: string; to: string; outcome?: AuditOutcome; command?: string };
+  person: string | undefined;
+} {
+  const one = (name: string) => {
+    const value = query[name];
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  };
+  const fallback = defaultWindow(now);
+  const typed = { from: one('from'), to: one('to') };
+  let window = auditWindow(typed.from, typed.to);
+  const ownDates = window.ok;
+  if (!window.ok) window = auditWindow(fallback.from, fallback.to);
+  // The last seven days are always a window; the check keeps the types honest.
+  if (!window.ok) throw new Error('the default window is not valid');
+  const outcome = one(ACTIVITY_PARAMS.outcome);
+  const command = one(ACTIVITY_PARAMS.action);
+  return {
+    dates: ownDates ? { from: typed.from ?? '', to: typed.to ?? '' } : fallback,
+    asked: {
+      from: window.from,
+      to: window.to,
+      ...(outcome === 'ok' || outcome === 'denied' || outcome === 'failed' ? { outcome } : {}),
+      ...(command !== undefined && Object.hasOwn(ACTIONS, command) ? { command } : {}),
+    },
+    person: one(ACTIVITY_PARAMS.person),
+  };
 }
 
 /**
@@ -193,7 +230,9 @@ const ACTIONS = {
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
+  'tax.rate.take_back': 'taxRateTakenBack',
   'tax.composite.set': 'compositeRuleSet',
+  'tax.composite.take_back': 'compositeRuleTakenBack',
   'imports.job.create': 'importCreate',
   'imports.job.map': 'importMap',
   'imports.job.preview': 'importPreview',
@@ -251,6 +290,7 @@ const ACTIONS = {
   'agents.inbox.reject': 'inboxReject',
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
+  'agents.settings.save': 'agentSettingsSave',
   'agents.killswitch.set': 'agentKillSwitchSet',
   // AU1 promotion, Automatic and demotion.
   'agents.promotion.signoff': 'promotionSignoff',
@@ -732,6 +772,7 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  'projects.project.site_missing': 'projectSiteMissing',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.opened': 'subsidyOpened',
   'projects.subsidy.stage_moved': 'subsidyStageMoved',
@@ -767,6 +808,9 @@ const EVENT_NAMES = {
   'projects.sla.alerted': 'slaAlerted',
   // F5: a confirmed visit cancelled, told to its people.
   'projects.visit.cancelled': 'visitCancelled',
+  // The visits' fix round: a visit taken from people or joined by them; leave over a booked visit.
+  'projects.visit.people_changed': 'visitGivenOrTaken',
+  'projects.visit.person_away': 'visitPersonAway',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
@@ -959,6 +1003,7 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  'bankPart',
   // HR2 attendance review and regularisation
   'regularisationState',
   'checkInReview',
@@ -1063,10 +1108,14 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
-  ['bankAccount', 'text'],
+  ['bankRecorded', 'yesNo'],
+  ['bankParts', 'bankParts'],
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
+  // An office computer that reads Tally: which one, and when it was stopped.
+  ['computer', 'text'],
+  ['stoppedAt', 'time'],
   ['revokedReason', 'endReason'],
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
@@ -1152,6 +1201,7 @@ const FIELD_KINDS = [
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
   ['lastDay', 'date'],
+  ['takenBackReason', 'text'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1458,6 +1508,7 @@ const FIELD_KINDS = [
   ['externalId', 'text'],
   ['fieldMap', 'recorded'],
   ['pageTokenSet', 'yesNo'],
+  ['messagesReadAgain', 'number'],
   ['keyHint', 'text'],
   ['pumpDepthFt', 'number'],
   ['requiredHp', 'number'],
@@ -1929,6 +1980,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
+  }
+  if (kind === 'bankParts' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'bankPart', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

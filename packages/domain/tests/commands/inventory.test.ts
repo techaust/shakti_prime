@@ -406,6 +406,36 @@ describe('inventory.stock.adjust', () => {
     expect(Number(await onHand(1, f.binA, f.cable))).toBe(before + 5);
   });
 
+  it('takes no part of a piece, and a part of what is measured', async () => {
+    const bolt = newId();
+    await asMigrator(
+      (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
+        values (${bolt}, ${`AB-${f.tag}`}, ${`Bolt ${f.tag}`}, 'other', '7318', 'nos', false)`,
+    );
+    const cable = Number(await onHand(1, f.binA, f.cable));
+    const found = { entityId: 1, binId: f.binA, adjustment: 'gain', note: 'Found in the bin' };
+    const refused = {
+      code: 'validation_failed',
+      details: { reason: 'stock_qty_whole', field: 'qty' },
+    };
+    await expect(
+      run(exec, adjustStock, { ...found, itemId: bolt, qty: '1.5' }),
+    ).rejects.toMatchObject(refused);
+    await run(exec, adjustStock, { ...found, itemId: bolt, qty: '3' });
+    await expect(
+      run(exec, transferStock, {
+        entityId: 1,
+        itemId: bolt,
+        fromBinId: f.binA,
+        toBinId: f.binB,
+        qty: '0.5',
+      }),
+    ).rejects.toMatchObject(refused);
+    await run(exec, adjustStock, { ...found, itemId: f.cable, qty: '1.5' });
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(cable + 1.5);
+    expect(await onHand(1, f.binA, bolt)).toBe('3.000');
+  });
+
   it('names serials for a tracked item, and fires each through the serial machine', async () => {
     const serialNos = [`AD-${tag}-1`, `AD-${tag}-2`];
     await expect(run(manager, adjustStock, { ...gain('1'), itemId: f.pump })).rejects.toMatchObject(

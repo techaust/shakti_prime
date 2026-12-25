@@ -10,27 +10,31 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { formatDate } from '../../screens/format';
-import { leftFacts, leftStep } from '../../screens/leaving';
-import { personHref } from '../../screens/user-roles';
+import { leftStep } from '../../screens/leaving';
+import { personHref, rolesHref } from '../../screens/user-roles';
 import { useDialogPart } from '../screens/use-dialog-part';
+import { useLeftWords } from './use-left-words';
 
 const loadSuspend = () => import('./suspend-question').then((m) => m.SuspendQuestion);
 
 /**
  * Who left and can still sign in (docs/03-roadmap-appendix/phase5.md §6.4), at the top of Home and
- * of Team members for whoever manages people: *Suspend* one press away, *Change roles* for whoever
- * another company still has at work, and what to do first from one company alone. A person goes from
- * it once nothing of theirs opens, whatever closed it.
+ * of what needs somebody in People, for whoever manages people: *Suspend* one press away, *Change roles* for whoever
+ * another company still has at work, what to do first from one company alone, and no button on the
+ * reader's own line. A person goes from it once nothing of theirs opens, whatever closed it.
  */
 export function LeftSignIns({
   left,
   companies,
+  selfId,
 }: {
   left: LeftSignInsDto;
   companies: Readonly<Record<number, string>>;
+  /** The reader, who does not close their own sign-in. */
+  selfId: string;
 }) {
   const t = useTranslations('leaving.signIns');
+  const { title, detail } = useLeftWords(companies, selfId);
   const router = useRouter();
   const [asking, setAsking] = useState<LeftSignInDto>();
   const { Part: SuspendQuestion, pending, ask } = useDialogPart(loadSuspend);
@@ -40,14 +44,15 @@ export function LeftSignIns({
   if (left.people.length === 0) return null;
 
   const action = (person: LeftSignInDto) => {
-    switch (leftStep(person)) {
+    switch (leftStep(person, selfId)) {
+      case 'another_executive':
       case 'every_company':
         return undefined;
       case 'roles':
         return (
           <Button asChild variant="secondary">
             <Link
-              href={personHref(person.userId)}
+              href={rolesHref(person.userId)}
               aria-label={t('changeRolesLabel', { name: person.name })}
             >
               {t('changeRoles')}
@@ -73,27 +78,6 @@ export function LeftSignIns({
         );
     }
   };
-  const title = (person: LeftSignInDto) => {
-    const { leftOn } = leftFacts(person, companies);
-    if (person.takenOff) return t('takenOffTitle', { name: person.name });
-    return leftOn === null
-      ? t('titleNoDay', { name: person.name })
-      : t('title', { name: person.name, date: formatDate(leftOn) });
-  };
-  const detail = (person: LeftSignInDto) => {
-    const { leftOn, where } = leftFacts(person, companies);
-    const step = leftStep(person);
-    return [
-      person.takenOff
-        ? leftOn === null
-          ? t('takenOffNoDay')
-          : t('takenOff', { date: formatDate(leftOn) })
-        : person.onStaffElsewhere
-          ? t('elsewhere', { where })
-          : t('hasRole', { where }),
-      ...(step === 'every_company' ? [t('everyCompany')] : []),
-    ].join(' ');
-  };
   return (
     <div ref={place} tabIndex={-1} className="outline-none">
       <Section
@@ -114,7 +98,10 @@ export function LeftSignIns({
                   {keepDates(title(person))}
                 </Link>
               }
-              detail={detail(person)}
+              detail={[
+                detail(person),
+                ...(leftStep(person, selfId) === 'every_company' ? [t('everyCompany')] : []),
+              ].join(' ')}
               action={action(person)}
             />
           ))}

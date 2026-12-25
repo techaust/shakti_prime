@@ -55,6 +55,10 @@ export * from './inventory/returns';
 export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
+// vs-stock: the stock, dispatch and count screens' reads
+export * from './inventory/stock-work';
+export * from './inventory/dispatch-work';
+export * from './inventory/count-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -76,16 +80,19 @@ export * from './hr/settings-screens';
 export * from './hr/people-reads';
 export * from './numbering/document-no';
 export * from './tax/engine';
+export * from './tax/gstin';
 export * from './dto/entity';
 export * from './dto/lead';
 export * from './dto/board';
 export * from './dto/converting';
+export * from './dto/lead-page';
 export * from './dto/item';
 export * from './dto/price';
 export * from './dto/price-views';
 export * from './dto/dealer-standings';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/people';
 export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
@@ -98,11 +105,14 @@ export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/order-record';
+export * from './dto/last-change';
+export * from './dto/press-outcome';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './dto/home-day';
+export * from './dto/home-work';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
@@ -151,6 +161,7 @@ export * from './commands/print/print';
 export * from './commands/sales/quotes';
 export * from './commands/sales/orders';
 export * from './commands/sales/targets';
+export * from './commands/sales/targets-grid';
 export * from './imports/enums';
 export * from './commands/imports/jobs';
 export * from './commands/imports/rows';
@@ -174,6 +185,7 @@ export * from './commands/voice/stop';
 export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
+export * from './commands/voice/links';
 export * from './api/sync';
 export * from './api/sync-records';
 // G4: what waits on a phone, sent with every pull.

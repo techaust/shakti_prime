@@ -3,6 +3,7 @@ import type { ActionResult } from '../../actions/result';
 import {
   createHold,
   HOLD_MS,
+  LEAVE_WAIT_MS,
   type HeldAction,
   type HoldClock,
   type HoldOptions,
@@ -78,6 +79,11 @@ function testPage() {
     },
     /** Closes the page; true when the browser asks its own question first. */
     close: () => told?.closing() ?? false,
+    /** The person signs out or changes the company; `then` is that step. */
+    signOut: (then: () => void) => {
+      if (told === undefined) then();
+      else told.leaving(then);
+    },
   };
 }
 
@@ -95,6 +101,7 @@ function setUp() {
     attempt: number;
     gone: boolean;
   }[] = [];
+  const asked: { keys: string[]; leave: () => void }[] = [];
   const options: HoldOptions<Outcome, string> = {
     send: (press) =>
       new Promise((resolve, reject) => {
@@ -109,6 +116,9 @@ function setUp() {
     onRefused: (action, failure, { gone }) => {
       const { error, field, attempt } = failure;
       refused.push({ action, error, field, attempt, gone });
+    },
+    onLeaving: (unsent, leave) => {
+      asked.push({ keys: unsent.map((a) => a.key), leave });
     },
   };
   let keys = 0;
@@ -125,6 +135,7 @@ function setUp() {
     sent,
     saved,
     refused,
+    asked,
     keysSent: () => sent.map((s) => s.key),
     async answer(index: number, result: ActionResult<string>) {
       const call = sent[index];
@@ -155,6 +166,7 @@ describe('a held press', () => {
       held: { input: NO_ANSWER, key: 'key-1', pressedAt: new Date(START) },
       sending: [],
       endsAt: START + HOLD_MS,
+      leaving: false,
     });
     expect(tab.watched()).toBe(true);
     expect(sent).toEqual([]);
@@ -168,10 +180,10 @@ describe('a held press', () => {
     expect(t.sent).toEqual([]);
     t.time.pass(1);
     expect(t.sent).toMatchObject([{ input: NO_ANSWER, key: 'key-1' }]);
-    expect(t.hold.view()).toEqual({ held: null, sending: [action], endsAt: null });
+    expect(t.hold.view()).toEqual({ held: null, sending: [action], endsAt: null, leaving: false });
     await t.answer(0, saved);
     expect(t.saved).toEqual([{ action, data: 'call-1' }]);
-    expect(t.hold.view()).toEqual({ held: null, sending: [], endsAt: null });
+    expect(t.hold.view()).toEqual({ held: null, sending: [], endsAt: null, leaving: false });
     t.time.pass(HOLD_MS * 10);
     expect(t.sent).toHaveLength(1);
     expect(t.refused).toEqual([]);
@@ -218,7 +230,7 @@ describe('Undo', () => {
     const { hold, sent, time, tab } = setUp();
     hold.hold(NO_ANSWER);
     expect(hold.undo()).toMatchObject({ input: NO_ANSWER, key: 'key-1' });
-    expect(hold.view()).toEqual({ held: null, sending: [], endsAt: null });
+    expect(hold.view()).toEqual({ held: null, sending: [], endsAt: null, leaving: false });
     expect(time.waiting()).toBe(0);
     expect(tab.watched()).toBe(false);
     time.pass(HOLD_MS * 2);
@@ -397,7 +409,7 @@ describe('the clock of the notice', () => {
   it('does nothing with no press held', () => {
     const { hold } = setUp();
     hold.pause('keyboard');
-    expect(hold.view()).toEqual({ held: null, sending: [], endsAt: null });
+    expect(hold.view()).toEqual({ held: null, sending: [], endsAt: null, leaving: false });
     hold.hold(NO_ANSWER);
     expect(hold.view().endsAt).toBe(START + HOLD_MS);
   });
@@ -609,6 +621,7 @@ describe('an answer that never came', () => {
         send: () => new Promise(() => undefined),
         onSent: () => undefined,
         onRefused: () => undefined,
+        onLeaving: () => undefined,
       },
       testClock().clock,
       page,
@@ -667,5 +680,130 @@ describe('React’s double mount in development', () => {
     t.time.pass(HOLD_MS);
     await t.answer(0, refusal);
     expect(t.refused).toMatchObject([{ gone: false }]);
+  });
+});
+
+describe('a sign-out or a change of company', () => {
+  /** What happened, in its order. */
+  function leaveWith(t: ReturnType<typeof setUp>) {
+    const steps: string[] = [];
+    t.hold.follow({
+      ...t.options,
+      onSent: (action) => {
+        steps.push(`saved ${action.key}`);
+      },
+    });
+    const go = (step: string) => {
+      t.tab.signOut(() => {
+        steps.push(step);
+      });
+    };
+    return { steps, go };
+  }
+
+  it('sends what is held at once, and goes on only when its answer is here', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('out');
+    expect(t.keysSent()).toEqual(['key-1']);
+    expect(t.hold.view()).toMatchObject({ held: null, leaving: true });
+    expect(steps).toEqual([]);
+    await t.answer(0, saved);
+    expect(steps).toEqual(['saved key-1', 'out']);
+    expect(t.hold.view().leaving).toBe(false);
+    expect(t.asked).toEqual([]);
+    t.time.pass(LEAVE_WAIT_MS * 3);
+    expect(t.sent).toHaveLength(1);
+    expect(steps).toHaveLength(2);
+  });
+
+  it('waits for one that is on its way already, and sends it no second time', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    t.hold.hold(BUSY);
+    go('out');
+    expect(t.keysSent()).toEqual(['key-1', 'key-2']);
+    await t.answer(1, saved);
+    expect(steps).toEqual(['saved key-2']);
+    await t.answer(0, saved);
+    expect(steps).toEqual(['saved key-2', 'saved key-1', 'out']);
+    expect(t.sent).toHaveLength(2);
+  });
+
+  it('leaves once, by the last way asked for, however often it is pressed', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('company');
+    go('out');
+    await t.answer(0, saved);
+    expect(steps).toEqual(['saved key-1', 'out']);
+  });
+
+  it('sends an answer given meanwhile at once, and waits for it too', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('out');
+    t.hold.hold(BUSY);
+    expect(t.keysSent()).toEqual(['key-1', 'key-2']);
+    await t.answer(0, saved);
+    expect(steps).toEqual(['saved key-1']);
+    await t.answer(1, saved);
+    expect(steps).toEqual(['saved key-1', 'saved key-2', 'out']);
+  });
+
+  it('asks the person when it was refused or lost, and goes only on their word', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('out');
+    await t.loseAnswer(0);
+    expect(t.refused).toMatchObject([{ gone: false }]);
+    expect(steps).toEqual([]);
+    expect(t.asked.map((a) => a.keys)).toEqual([['key-1']]);
+    t.asked[0]?.leave();
+    expect(steps).toEqual(['out']);
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it('asks when no answer comes in time, so no way out is closed for good', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('out');
+    t.time.pass(LEAVE_WAIT_MS - 1);
+    expect(t.asked).toEqual([]);
+    t.time.pass(1);
+    expect(t.asked.map((a) => a.keys)).toEqual([['key-1']]);
+    expect(t.hold.view().leaving).toBe(false);
+    // The person stays, and the answer comes after all: it is said, and the page stays.
+    await t.answer(0, saved);
+    expect(steps).toEqual(['saved key-1']);
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it('goes to sign in alone when the sign-in had ended', async () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    go('company');
+    await t.answer(0, { ok: false, error: 'unauthorized' });
+    expect(t.tab.visited).toHaveLength(1);
+    t.time.pass(LEAVE_WAIT_MS);
+    expect(steps).toEqual([]);
+    expect(t.asked).toEqual([]);
+  });
+
+  it('goes at once with nothing held, and after Undo', () => {
+    const t = setUp();
+    const { steps, go } = leaveWith(t);
+    t.hold.hold(NO_ANSWER);
+    t.hold.undo();
+    go('out');
+    expect(steps).toEqual(['out']);
+    expect(t.sent).toEqual([]);
   });
 });

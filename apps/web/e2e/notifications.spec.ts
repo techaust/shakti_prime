@@ -79,9 +79,12 @@ test.describe('a lead given to a tele-caller', () => {
     await page.goto('/leads/board?pipeline=farmer_pumps');
     await page.getByRole('button', { name: `Actions for ${name}` }).click();
     await page.getByRole('menuitem', { name: 'Assign to someone' }).click();
-    const dialog = page.getByRole('dialog', { name: `Assign ${name}` });
-    await dialog.getByLabel('Person').selectOption({ label: 'Neha Saini' });
-    await dialog.getByRole('button', { name: 'Assign lead' }).click();
+    const dialog = page.getByRole('alertdialog', { name: `Give ${name} to someone else` });
+    // Each person stands with how many leads they hold, which changes as the journeys run.
+    const person = dialog.getByLabel('Person');
+    const neha = person.locator('option', { hasText: /^Neha Saini,/ });
+    await person.selectOption((await neha.getAttribute('value')) ?? '');
+    await dialog.getByRole('button', { name: 'Give the lead' }).click();
     await expect(page.getByText(`${name} is now with Neha Saini.`)).toBeVisible();
 
     const caller = await asTeleCaller(browser);

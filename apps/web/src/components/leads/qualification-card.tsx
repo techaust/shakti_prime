@@ -15,7 +15,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { leadQualification, setLeadQualification } from '../../actions/lead-sources';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
@@ -23,6 +23,7 @@ import { qualificationInput } from '../../screens/lead-sources';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useFormGuard } from './use-form-guard';
 import { useSentCommas } from '../screens/use-sent-commas';
 
 /**
@@ -36,15 +37,20 @@ export function QualificationCard({
   entityId,
   opportunityId,
   canWrite,
+  startAt,
+  onSaved,
 }: {
   entityId: number;
   opportunityId: string;
   canWrite: boolean;
+  /** Opens the form at this fact, for a person who came to add it. */
+  startAt?: LeadQualificationFact;
+  onSaved?: () => void;
 }) {
   const t = useTranslations('qualification');
   const { load, failure: readFailure } = useQuery<LeadQualificationDto>();
   const [facts, setFacts] = useState<LeadQualificationDto | undefined>();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startAt !== undefined && canWrite);
   const headingId = useId();
 
   useEffect(() => {
@@ -78,9 +84,11 @@ export function QualificationCard({
       ) : editing ? (
         <QualificationForm
           facts={facts}
+          {...(startAt === undefined ? {} : { startAt })}
           onSaved={(saved) => {
             setFacts(saved);
             setEditing(false);
+            onSaved?.();
           }}
           onCancel={() => {
             setEditing(false);
@@ -103,13 +111,13 @@ function FactList({ facts }: { facts: LeadQualificationDto }) {
   const t = useTranslations('qualification');
   const recorded = LEAD_QUALIFICATION_FACTS.filter((f) => facts[f] !== null);
   if (recorded.length === 0) {
-    return <p className="text-text-muted text-sm">{t('none')}</p>;
+    return <p className="text-text-muted text-body">{t('none')}</p>;
   }
   return (
     <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
       {recorded.map((fact) => (
         <div key={fact} className="flex flex-col">
-          <dt className="text-text-muted text-sm">{t(`facts.${fact}`)}</dt>
+          <dt className="text-text-muted text-body">{t(`facts.${fact}`)}</dt>
           <dd className="tabular-nums">{shown(fact, facts)}</dd>
         </div>
       ))}
@@ -127,10 +135,12 @@ const WHOLE: ReadonlySet<LeadQualificationFact> = new Set([
 
 function QualificationForm({
   facts,
+  startAt,
   onSaved,
   onCancel,
 }: {
   facts: LeadQualificationDto;
+  startAt?: LeadQualificationFact;
   onSaved: (saved: LeadQualificationDto) => void;
   onCancel: () => void;
 }) {
@@ -143,6 +153,13 @@ function QualificationForm({
   );
   const commas = useSentCommas();
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const guard = useFormGuard(form);
+  useEffect(() => {
+    if (startAt !== undefined) {
+      form.current?.querySelector<HTMLInputElement>(`[name="${startAt}"]`)?.focus();
+    }
+  }, [startAt]);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -152,6 +169,7 @@ function QualificationForm({
     run(
       qualificationInput(facts, (name) => formText(data, name)),
       (saved) => {
+        guard.saved();
         toast.success(t('saved'));
         onSaved(saved);
       },
@@ -159,43 +177,57 @@ function QualificationForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {LEAD_QUALIFICATION_FACTS.map((fact) => {
-          const value = facts[fact];
-          const current = value === null ? '' : String(value);
-          return (
-            <Field
-              key={fact}
-              id={`${id}-${fact}`}
-              label={t(`facts.${fact}`)}
-              error={commas.said(fact, WHOLE.has(fact)) ?? fieldError(`facts.${fact}`)}
-            >
-              {fact === 'discomConsumerNo' ? (
-                <Input
-                  name={fact}
-                  defaultValue={current}
-                  maxLength={30}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              ) : (
-                <Input name={fact} inputMode="decimal" autoComplete="off" defaultValue={current} />
-              )}
-            </Field>
-          );
-        })}
-      </div>
-      <FailureMessage failure={formFailure} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" pending={pending}>
-          {t('save')}
-        </Button>
-      </div>
-    </form>
+    <>
+      <form
+        ref={form}
+        onSubmit={submit}
+        {...guard.boxes}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {LEAD_QUALIFICATION_FACTS.map((fact) => {
+            const value = facts[fact];
+            const current = value === null ? '' : String(value);
+            return (
+              <Field
+                key={fact}
+                id={`${id}-${fact}`}
+                label={t(`facts.${fact}`)}
+                error={commas.said(fact, WHOLE.has(fact)) ?? fieldError(`facts.${fact}`)}
+              >
+                {fact === 'discomConsumerNo' ? (
+                  <Input
+                    name={fact}
+                    defaultValue={current}
+                    maxLength={30}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                ) : (
+                  <Input
+                    name={fact}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    defaultValue={current}
+                  />
+                )}
+              </Field>
+            );
+          })}
+        </div>
+        <FailureMessage failure={formFailure} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={onCancel}>
+            {common('cancel')}
+          </Button>
+          <Button type="submit" pending={pending}>
+            {t('save')}
+          </Button>
+        </div>
+      </form>
+      {guard.question}
+    </>
   );
 }
 
@@ -208,6 +240,8 @@ export function QualificationDialog({
   closeLabel,
   returnFocusTo,
   onClose,
+  startAt,
+  onSaved,
 }: {
   entityId: number;
   opportunityId: string;
@@ -216,6 +250,8 @@ export function QualificationDialog({
   closeLabel: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
+  startAt?: LeadQualificationFact;
+  onSaved?: () => void;
 }) {
   const t = useTranslations('qualification');
   return (
@@ -230,7 +266,13 @@ export function QualificationDialog({
           <DialogTitle>{t('dialogTitle', { name })}</DialogTitle>
           <DialogDescription>{t('dialogIntro')}</DialogDescription>
         </DialogHeader>
-        <QualificationCard entityId={entityId} opportunityId={opportunityId} canWrite={canWrite} />
+        <QualificationCard
+          entityId={entityId}
+          opportunityId={opportunityId}
+          canWrite={canWrite}
+          {...(startAt === undefined ? {} : { startAt })}
+          {...(onSaved === undefined ? {} : { onSaved })}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -8,6 +8,7 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { navRequires } from '../../../nav';
+import { stageNames } from '../../../screens/lead-rows';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +33,7 @@ export default async function LeadsPage() {
       {page.ok && options.ok ? (
         <LeadsScreen
           initial={page.data}
-          pipelines={options.data.pipelines}
+          stages={stageNames(options.data.pipelines)}
           companies={companyNames(access)}
           showCompany={principal.entityIds.length > 1}
           canAdd={canAdd}

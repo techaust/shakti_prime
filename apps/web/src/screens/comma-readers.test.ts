@@ -4,12 +4,12 @@ import { spendProblems } from '../components/expenses/claim-lines';
 import { paiseFromRupees } from './agents';
 import { curveNumber, kitQuantity, purchaseFactor, readCurve, specNumber } from './catalogue';
 import { twoDecimals } from './finance';
-import { parseTargetValue } from './home';
 import { readLevels } from './incentive-rules';
 import { qualificationInput } from './lead-sources';
 import { ruleInput, wholeOrEmpty } from './pipeline-settings';
 import { boundFromTyped, numberAnswer, quantityFromTyped } from './project-qc';
 import { measurement } from './sizing';
+import { typedTarget } from './target-edits';
 import { moneyFromTyped } from './typed-money';
 import { quantityFromTyped as stockQuantity } from './typed-quantity';
 import { rateFromTyped } from './typed-rate';
@@ -27,7 +27,7 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
     const paise = paiseFromRupees(typed);
     return typeof paise === 'number' ? paise / 100 : paise;
   },
-  'a target': parseTargetValue,
+  'a target': typedTarget,
   'a measurement of a sizing': measurement,
   "an item's specification": (typed) => specNumber(typed, SPEC),
   "a pump curve's flow": (typed) => curveNumber(typed, 10),

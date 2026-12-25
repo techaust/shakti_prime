@@ -675,6 +675,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
+      // Whether the group's daily limit of an assistant is spent, yes or no.
+      'app.agent_group_limits_spent()',
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
@@ -719,11 +721,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.discom_pack_preview(uuid)',
       // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
       'app.dispatch_dcr_problems(uuid)',
+      // The Dispatch list's search, by number, order or customer, for the page's readers.
+      'app.dispatch_find_ids(text,integer,real,smallint,text[],integer)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
       'app.dispatch_search_ids(text,integer,integer)',
+      // Whether Accounts has something to see to before a dispatch leaves, for the store: a yes
+      // or a no, never what it is.
+      'app.dispatch_waits_on_accounts(uuid)',
       // J7: what the platform's worker reads of a document taken in, between its steps.
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
@@ -770,6 +777,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
+      // What became of the leads that waited for a form, for the page that connected it.
+      'app.ingest_source_outcomes(uuid,uuid[])',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
@@ -802,6 +811,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.order_dispatch_payment_gate(uuid)',
       'app.order_finance_readable(uuid)',
       // An order's lines without a price, for whoever dispatches it (with its list and search below).
+      'app.order_history_without_prices(uuid)',
       'app.order_lines_without_prices(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
@@ -810,6 +820,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.order_search_without_prices(text,integer)',
+      'app.order_view_counts_without_prices(smallint,text,boolean,uuid[],text)',
+      'app.order_view_without_prices(text,smallint,text,boolean,uuid[],text,timestamp with time zone,uuid,integer)',
       'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // A company's package label files past their 30 days, which the hourly files sweep deletes,
@@ -820,7 +832,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
-      // Whom a staff list has back, for Team members and the question about who left.
+      // Which of a company's people can go on no visit any more, for the schedule and its forms.
+      'app.people_not_going(smallint,uuid[])',
+      // Whom a staff list has back, for People and the question about who left.
       'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
@@ -897,7 +911,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
       // Manager, each checking its grant (stock-counts.test.ts).
       'app.stock_count_bins(uuid)',
-      // H3: the blind-counting policies on the stock tables (owner, question B).
+      // H3: the blind-counting policies on the stock tables (owner, question B), and in which of
+      // the request's companies the counts are blind to the caller (vs-stock).
+      'app.stock_count_blind()',
       'app.stock_count_hidden(smallint,uuid,uuid)',
       'app.stock_count_hides(smallint,uuid)',
       'app.stock_count_hub(uuid)',
@@ -923,11 +939,17 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_ok(uuid,smallint,uuid)',
       // A team's figures: the work done while a person was in it (team-membership.test.ts).
       'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
+      // The GST rates and splits no paper carries, which Prices and tax offers to take back.
+      'app.unused_tax_rows()',
       'app.user_is_active(uuid)',
-      // Whether every company of a person is being viewed, for Team members (ADR 0016).
+      // Whether every company of a person is being viewed, for People (ADR 0016).
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Who booked a confirmed visit last, whom the visit worker asks to call a customer not told.
+      'app.visit_booked_by(smallint,uuid,timestamp with time zone)',
+      // Whether a customer would hear of a visit booked now, asked before a person books one.
+      'app.visit_booked_check(smallint,uuid)',
       // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
       'app.visit_cancel_check(smallint,uuid,uuid)',
       // What the customer was told of cancelled visits, read before the visit worker writes to them.

@@ -33,6 +33,7 @@ import {
   listPipelines,
   listPriceLists,
   listPrices,
+  readPriceSheet,
   listPriceTierOptions,
   listTeamOptions,
   listUsers,
@@ -395,7 +396,7 @@ export function demoEmail(roleKey: StaffRoleKey, domain: string): string {
 
 /**
  * The set-password links of the demo people, made by the auth module through the same flow as
- * Admin › Team members (`requestPasswordReset`, which also withdraws a person's earlier link). The
+ * Admin › People (`requestPasswordReset`, which also withdraws a person's earlier link). The
  * message is caught here instead of mailed, so the script prints the link beside the role; no
  * password is ever made up or shown.
  */
@@ -423,7 +424,7 @@ export interface DemoDeps {
   operator: Principal;
   set: DemoSet;
   emailDomain: string;
-  /** Asks the auth module for a set-password link, as Admin › Team members does, and answers it. */
+  /** Asks the auth module for a set-password link, as Admin › People does, and answers it. */
   issueLink: (email: string) => Promise<string>;
   /** Drops a person's cached access after their status changed. */
   forget: (userId: string) => Promise<void>;
@@ -612,7 +613,11 @@ async function tierLists(
     const draft =
       left ??
       ((await r.run(createPriceList, { tierCode: tier, effectiveFrom: today })) as { id: string });
-    await r.run(approvePriceList, { priceListId: draft.id });
+    const sheet = await r.read('demoData.draft', (ctx) =>
+      readPriceSheet(ctx, { priceListId: draft.id, limit: 1 }),
+    );
+    const seen = { notPriced: sheet.counts?.not_priced ?? 0, setByOthers: sheet.setByOthers ?? [] };
+    await r.run(approvePriceList, { priceListId: draft.id, seen });
     log(
       `made the shared ${tier} price list ${draft.id}, live from ${today}; it stays after remove`,
     );
@@ -713,7 +718,13 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     let changed = 0;
     for (const { id, price, ...target } of wanted) {
       if (held.get(id) === price) continue;
-      await r.run(setPrice, { priceListId, ...target, price, reason: `Demo price ${DEMO_MARK}` });
+      await r.run(setPrice, {
+        priceListId,
+        ...target,
+        price,
+        reason: `Demo price ${DEMO_MARK}`,
+        seen: { state: 'live', price: held.get(id) ?? null },
+      });
       changed += 1;
     }
     if (changed > 0) deps.log(`${String(changed)} prices on the ${tier} list`);
@@ -834,7 +845,7 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
   }
 
-  // One account per role, invited as Admin › Team members invites, the sales people into their team.
+  // One account per role, invited as Admin › People invites, the sales people into their team.
   const teamId = await demoTeam(r, set.team);
   const rolesOf = (person: DemoPerson) =>
     person.entityIds.map((entityId) => ({

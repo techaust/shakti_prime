@@ -176,7 +176,10 @@ export function cardActions(
  */
 export function applyChange(
   board: LeadBoardDto,
-  changed: OpportunityDto,
+  changed: Pick<
+    OpportunityDto,
+    'id' | 'stageId' | 'state' | 'ownerId' | 'stateChangedAt' | 'updatedAt'
+  >,
   states: readonly OpportunityState[],
   ownerName?: string,
 ): LeadBoardDto {

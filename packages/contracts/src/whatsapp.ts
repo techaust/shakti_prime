@@ -469,28 +469,35 @@ export const WhatsAppTemplateDto = z
   .strict();
 export type WhatsAppTemplateDto = z.infer<typeof WhatsAppTemplateDto>;
 
-/** A company's map of one milestone to its template, as Settings › WhatsApp templates shows it. */
+/** A company's map of one milestone to its template, as Settings › Message templates shows it. */
 export const WhatsAppMilestoneDto = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
     milestone: WhatsAppMilestoneSchema,
-    templateId: IdSchema,
+    /** Null only for a milestone that was switched off before it had a template. */
+    templateId: IdSchema.nullable(),
     isActive: z.boolean(),
   })
   .strict();
 export type WhatsAppMilestoneDto = z.infer<typeof WhatsAppMilestoneDto>;
 
-/** The most templates Settings › WhatsApp templates lists for the companies it shows. */
+/** A template as Settings › Message templates lists it, with the day its review last changed. */
+export const RegisteredTemplateDto = WhatsAppTemplateDto.extend({
+  statusAt: z.iso.datetime().nullable(),
+}).strict();
+export type RegisteredTemplateDto = z.infer<typeof RegisteredTemplateDto>;
+
+/** The most templates Settings › Message templates lists for the companies it shows. */
 export const WHATSAPP_TEMPLATE_LIST_MAX = 500;
 
 /**
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
  * company of the request registered, by company and name, and each company's milestone map.
  */
 export const WhatsAppTemplateSettingsDto = z
   .object({
-    templates: z.array(WhatsAppTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
+    templates: z.array(RegisteredTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
     milestones: z.array(WhatsAppMilestoneDto),
     /** The templates each live milestone may be mapped to (`messaging.milestone.set`'s rule). */
     fits: z.array(z.object({ templateId: IdSchema, milestone: WhatsAppMilestoneSchema }).strict()),
@@ -502,19 +509,6 @@ export type WhatsAppTemplateSettingsDto = z.infer<typeof WhatsAppTemplateSetting
 
 const ListLimit = z.number().int().min(1).max(50);
 
-/**
- * `/messages`: the chats waiting for a reply that the caller may answer, in the request's companies
- * (or one), newest customer message first, keyset on `(last_inbound_at, id)`.
- */
-export const ListWaitingThreadsInput = z
-  .object({
-    entityId: EntityIdSchema.optional(),
-    cursor: z.string().max(300).optional(),
-    limit: ListLimit.default(25),
-  })
-  .strict();
-export type ListWaitingThreadsInput = z.input<typeof ListWaitingThreadsInput>;
-
 /** A chat on `/messages`: the thread, its customer's name when one is matched and readable. */
 export const WaitingThreadDto = WhatsAppThreadDto.extend({
   customerName: z.string().max(200).nullable(),
@@ -523,10 +517,53 @@ export const WaitingThreadDto = WhatsAppThreadDto.extend({
 }).strict();
 export type WaitingThreadDto = z.infer<typeof WaitingThreadDto>;
 
-export const WaitingThreadPageDto = z
-  .object({ items: z.array(WaitingThreadDto), nextCursor: z.string().nullable() })
+/**
+ * The three views of `/messages`: chats waiting for an answer from us, the longest wait first;
+ * chats the customer wrote in today that wait for nothing; and every chat. The last two are read
+ * latest first, a chat the customer has not written in by when it began.
+ */
+export const CHAT_VIEWS = ['waiting', 'answered', 'all'] as const;
+export const ChatViewSchema = z.enum(CHAT_VIEWS);
+export type ChatView = z.infer<typeof ChatViewSchema>;
+
+/** One view of the chats the caller may answer, in the request's companies (or one), keyset. */
+export const ListChatsInput = z
+  .object({
+    view: ChatViewSchema.default('waiting'),
+    entityId: EntityIdSchema.optional(),
+    cursor: z.string().max(300).optional(),
+    limit: ListLimit.default(25),
+  })
   .strict();
-export type WaitingThreadPageDto = z.infer<typeof WaitingThreadPageDto>;
+export type ListChatsInput = z.input<typeof ListChatsInput>;
+
+/** How much of the customer's last message a row of the list carries, in characters. */
+export const CHAT_WORDS_MAX = 200;
+
+/** The customer's last message as a row shows it: its first words, masked, and what came with it. */
+export const ChatLastWordsDto = z
+  .object({
+    text: z.string().max(CHAT_WORDS_MAX).nullable(),
+    /** Whether a file came with it; `fileKind` is null for one that did not arrive. */
+    hasFile: z.boolean(),
+    fileKind: WhatsAppFileKindSchema.nullable(),
+  })
+  .strict();
+export type ChatLastWordsDto = z.infer<typeof ChatLastWordsDto>;
+
+/** A chat of the list. `lastWords` is null in a chat where the customer has not written. */
+export const ChatDto = WaitingThreadDto.extend({ lastWords: ChatLastWordsDto.nullable() }).strict();
+export type ChatDto = z.infer<typeof ChatDto>;
+
+export const ChatPageDto = z
+  .object({
+    items: z.array(ChatDto),
+    nextCursor: z.string().nullable(),
+    /** Chats waiting for an answer, whichever view is open; null on the pages after the first. */
+    waiting: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type ChatPageDto = z.infer<typeof ChatPageDto>;
 
 /** A customer's chats in one company (Account 360's WhatsApp tab, the Converting workspace). */
 export const ListAccountThreadsInput = z

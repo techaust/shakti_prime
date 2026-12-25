@@ -50,7 +50,7 @@ function Asked({
 }: QuestionProps & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(reason?.typed ?? '');
   const [missing, setMissing] = useState(false);
   const [tries, setTries] = useState(0);
   const wrong = hasWords(field?.problem);
@@ -151,7 +151,7 @@ function Asked({
 }
 
 export function QuestionDialog(props: QuestionProps) {
-  const { open, onOpenChange, pending = false, serious = false, field, returnFocusTo } = props;
+  const { open, onOpenChange, pending = false, serious = false, field } = props;
   const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);
   // Radix gives the focus back to a dialog's own trigger, and a question has none.
@@ -177,8 +177,9 @@ export function QuestionDialog(props: QuestionProps) {
           else focusField(fieldId);
         }}
         returnFocusTo={() => [
+          ...(props.focusAfter?.() ?? []),
           opener.current instanceof HTMLElement ? opener.current : null,
-          ...(returnFocusTo?.() ?? []),
+          ...(props.returnFocusTo?.() ?? []),
         ]}
         // A press beside it is no answer, and would lose a reason half written.
         onInteractOutside={stay}

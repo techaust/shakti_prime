@@ -9,7 +9,7 @@ import type {
   ScheduleConflictDto,
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
-import type { ActionResult } from '../../actions/result';
+import type { ActionResult, FieldProblem } from '../../actions/result';
 import { signInPath } from '../../session-gate';
 import { settle } from './settle';
 
@@ -20,8 +20,14 @@ export interface CommandFailure {
   sentence?: string | undefined;
   reference?: string | undefined;
   field?: string | undefined;
+  /** The other fields that are wrong too, for a form that marks them all (`useEveryFieldFailure()`). */
+  others?: readonly FieldProblem[] | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
+  /** Who holds what was asked for, when the refusal named them. */
+  name?: string | undefined;
+  /** The serial number the refusal is about, one the person scanned or typed. */
+  serialNo?: string | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
@@ -154,20 +160,12 @@ export function useCommand<T, I = unknown>(
           onDone(result.data);
           return;
         }
+        // It was looked for and is not there (`usePress()`): the next send is another press.
+        if (result.error === 'answer_not_saved' && sent.current === current) {
+          sent.current = undefined;
+        }
         leaveIfSignedOut(result.error);
-        const failure: CommandFailure = {
-          error: result.error,
-          reference: result.reference,
-          field: result.field,
-          count: result.count,
-          changed: result.changed,
-          conflicts: result.conflicts,
-          dayTimes: result.dayTimes,
-          asRead: result.asRead,
-          moneyChanged: result.moneyChanged,
-          movedOn: result.movedOn,
-          attempt: (attempts.current += 1),
-        };
+        const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
         onFailed?.(failure);
       });
@@ -175,7 +173,13 @@ export function useCommand<T, I = unknown>(
     [action, form],
   );
 
-  return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };
+  /** The last send is settled elsewhere: its failure goes, and the next one is another press. */
+  const forget = useCallback(() => {
+    sent.current = undefined;
+    setFailed(undefined);
+  }, []);
+
+  return { run, forget, pending, failure: failed?.form === form ? failed?.failure : undefined };
 }
 
 /**
@@ -204,6 +208,9 @@ export function useQuery<T>(form?: string) {
             reference: result.reference,
             field: result.field,
             count: result.count,
+            name: result.name,
+            asRead: result.asRead,
+            serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

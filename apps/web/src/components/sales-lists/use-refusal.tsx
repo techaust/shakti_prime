@@ -14,9 +14,11 @@ export function useRefusal(failure: CommandFailure | undefined): ReactNode {
   const app = useTranslations('app');
   if (failure === undefined) return undefined;
   const { error, reference } = failure;
+  const sentence = failure.sentence ?? words(error, { reference });
+  if (sentence === undefined) return undefined;
   return (
     <>
-      {failure.sentence ?? words(error, { reference })}
+      {sentence}
       {reference === undefined ? null : (
         <span className="block">{app('reference', { reference })}</span>
       )}

@@ -138,7 +138,10 @@ export const createVendor = defineCommand({
   },
 });
 
-/** `procurement.vendor.update`: every field of an active vendor, as the vendor sheet sends it. */
+/**
+ * `procurement.vendor.update`: every field of an active vendor, as the vendor sheet sends it. A
+ * GSTIN that is left out stays as it is recorded, and so do the state and the PAN that go with it.
+ */
 export const updateVendor = defineCommand({
   name: 'procurement.vendor.update',
   permission: 'procurement.po.write',
@@ -160,13 +163,15 @@ export const updateVendor = defineCommand({
         by: lastChangeOf([before]),
       });
     }
+    const { gstin, stateCode, pan } =
+      input.gstin === undefined && before.gstin !== null ? before : input;
     const [row] = await ctx.tx
       .update(schema.vendors)
       .set({
         name: input.name,
-        gstin: input.gstin ?? null,
-        stateCode: input.stateCode ?? null,
-        pan: input.pan ?? null,
+        gstin: gstin ?? null,
+        stateCode: stateCode ?? null,
+        pan: pan ?? null,
         addressJson: input.address,
         paymentTermsDays: input.paymentTermsDays ?? null,
         leadTimeDays: input.leadTimeDays ?? null,

@@ -43,9 +43,8 @@ const WORDS: Readonly<Record<string, string>> = {
   projects: 'installation, site, site work, job, rooftop',
   'projects-schedule':
     'site visit, engineer visit, calendar, appointment, survey, visit, field engineer',
-  'projects-documents': 'customer paper, customer document, aadhaar, upload, check papers',
-  'projects-subsidy':
-    'subsidy, pm surya ghar, portal application, electricity company, net metering, discom',
+  'projects-approvals':
+    'customer paper, customer document, aadhaar, check papers, subsidy, pm surya ghar, portal application, electricity company, net metering, discom, sign off',
   'projects-cmc': 'maintenance, maintenance contract, amc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
@@ -68,7 +67,7 @@ const WORDS: Readonly<Record<string, string>> = {
     'expense, claim, reimbursement, bill, receipt, petrol, travel, spend, money back, conveyance',
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
   'admin-users':
-    'user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account',
+    'team member, user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account',
   'admin-teams': 'group, team lead, callers of a team, no team',
   'admin-roles': 'permission, access, right, who can see',
   'admin-activity': 'audit, history, log, who changed, change history',
@@ -79,12 +78,13 @@ const WORDS: Readonly<Record<string, string>> = {
   'settings-call-results': 'call outcome, lead score, number key, disposition',
   'settings-referrals': 'referral, partner, commission, referral code',
   'settings-lead-sources': 'facebook, google, website form, advertisement, campaign, source',
-  'settings-tax': 'gst, tax, hsn, gst rate',
+  'settings-tax': 'gst, tax rates, hsn, gst rate, rates',
   'hr-shifts': 'working hours, timing, office time, duty, weekly off',
   'hr-holidays': 'holiday, holiday list, festival, calendar, office closed',
   'hr-leave-types': 'leave type, casual leave, sick leave, leave balance',
   'hr-offices': 'office location, branch, check in place, attendance location',
-  'settings-whatsapp-templates': 'whatsapp message, message template, template, sms',
+  'settings-whatsapp-templates':
+    'whatsapp message, whatsapp template, message template, template, sms',
   'settings-document-requirements':
     'document requirement, needed documents, required papers, paper list',
   'admin-tally': 'tally, accounts software, connector, sync',

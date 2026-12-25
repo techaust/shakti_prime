@@ -1,6 +1,7 @@
 import {
   DomainError,
   hasGrant,
+  onlySeenIsOff,
   parseEventPayload,
   type PermissionKey,
   type Principal,
@@ -16,7 +17,7 @@ import { databaseIdempotencyStore, type IdempotencyStore } from '../idempotency/
 import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
-import type { AuditChange, CommandContext } from './context';
+import type { AuditChange, CommandContext, NestedRunOptions } from './context';
 import type { AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
@@ -273,11 +274,17 @@ export const RUNNER_REASONS = [
 /**
  * Constraints any command may meet, with their catalogue reason: a write to a customer the
  * retention job has anonymised, a paper uploaded or filed for them among those
- * (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9).
+ * (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9), and a paper made with a GST rate or split
+ * somebody takes back at the same moment (`app.take_back_tax_rate()`).
  */
 export const SHARED_CONSTRAINT_REASONS: Readonly<Record<string, string>> = {
   customer_anonymised: 'customer_anonymised',
   customer_paper_anonymised: 'customer_paper_anonymised',
+  quote_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
+  quote_lines_composite_rule_id_composite_supply_rules_id_fk: 'tax_changed_meanwhile',
+  sales_order_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
+  sales_order_lines_composite_rule_fk: 'tax_changed_meanwhile',
+  po_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
 };
 
 /** A PostgreSQL SQLSTATE: five digits or capitals. Driver codes such as ECONNREFUSED are not. */
@@ -338,9 +345,8 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
 ): z.output<I> {
   const parsed = command.input.safeParse(rawInput);
   if (!parsed.success) {
-    // Nothing typed is wrong: the page is of an older version of the app, or of a person who may read
-    // more or less by now. The sentence of `conflict` asks to refresh, as `assertAsRead()` does.
-    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
+    // The sentence of `conflict` asks to refresh, as `assertAsRead()` does.
+    if (onlySeenIsOff(parsed.error.issues)) {
       throw tag(
         new DomainError('conflict', `${command.name} was sent facts of another form`, {
           reason: 'conflict',
@@ -390,10 +396,27 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
   return data;
 }
 
+/** The names an answer holds its company under, or its companies. */
+const COMPANY_FIELD = /^entity_?ids?$/i;
+
+/** A company the answer holds that is not one of the request's, however deep; undefined for none. */
+function companyOutside(answer: unknown, entityIds: readonly number[]): number | undefined {
+  if (typeof answer !== 'object' || answer === null) return undefined;
+  for (const [name, value] of Object.entries(answer)) {
+    const held = COMPANY_FIELD.test(name) ? [value].flat() : [];
+    const outside =
+      held.find((id): id is number => typeof id === 'number' && !entityIds.includes(id)) ??
+      companyOutside(value, entityIds);
+    if (outside !== undefined) return outside;
+  }
+  return undefined;
+}
+
 /**
  * The first answer of a call made again with its key, as the runner gives it back: refused when it
- * belongs to a company the request no longer covers (a person who has lost that company since must
- * not read again what the answer holds, U1 review L10), and parsed through the command's DTO.
+ * holds, however deep, a company the request does not cover (a person who has lost that company
+ * since must not read again what the answer holds, U1 review L10), and parsed through the
+ * command's DTO.
  */
 export function storedAnswer<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
@@ -401,11 +424,11 @@ export function storedAnswer<I extends z.ZodType, O extends z.ZodType>(
   response: unknown,
   data: z.output<I>,
 ): z.output<O> {
-  const answered = response as { entityId?: unknown } | null;
-  if (typeof answered?.entityId === 'number' && !entityIds.includes(answered.entityId)) {
+  const entityId = companyOutside(response, entityIds);
+  if (entityId !== undefined) {
     throw tag(
       new DomainError('forbidden', `${command.name} replayed outside the request's companies`, {
-        entityId: answered.entityId,
+        entityId,
       }),
       'guard',
       data,
@@ -432,18 +455,18 @@ export function runCommand<I extends z.ZodType, O extends z.ZodType>(
   options: RunOptions,
   rawInput: unknown,
 ): Promise<z.output<O>> {
-  return runWithin(command, options, rawInput, false);
+  return runWithin(command, options, rawInput, {});
 }
 
 /**
- * `runCommand`, and the one place `inImportBatch` is set: only `ctx.run` passes true, for a row an
- * import batch commits (`NestedRunOptions`). No option of `runCommand` or `executeCommand` sets it.
+ * `runCommand`, and the one place `inImportBatch` and `approvedAsProposed` are set: only `ctx.run`
+ * passes them (`NestedRunOptions`). No option of `runCommand` or `executeCommand` sets them.
  */
 async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   options: RunOptions,
   rawInput: unknown,
-  inImportBatch: boolean,
+  nestedAs: Pick<NestedRunOptions, 'inImportBatch' | 'approvedAsProposed'>,
 ): Promise<z.output<O>> {
   const { context } = options;
   const data = checkedInput(command, context.principal, rawInput);
@@ -497,7 +520,8 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     entityIds: context.entityIds,
     activeEntityId,
     tx: context.tx,
-    inImportBatch,
+    inImportBatch: nestedAs.inImportBatch === true,
+    approvedAsProposed: nestedAs.approvedAsProposed === true,
     hosted: options.hosted !== false,
     ...(options.fieldCipher === undefined ? {} : { fieldCipher: options.fieldCipher }),
     // Checked against the catalogue here, so a bad event fails the command that emits it.
@@ -552,7 +576,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
               : { idempotencyKey: nested.idempotencyKey }),
           },
           innerInput,
-          nested.inImportBatch === true,
+          nested,
         );
       } catch (e) {
         // The outer command records its own stage and input, never the inner one's.

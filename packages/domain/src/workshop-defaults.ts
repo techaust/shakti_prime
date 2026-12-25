@@ -99,7 +99,7 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
-    /** What becomes of the sign-in of a person who left. */
+    /** What becomes of the sign-in of a person who left; an Executive's is another Executive's to close. */
     readonly signInAfterLeaving: SignInAfterLeaving;
     // HR2 attendance review
     /**
@@ -584,9 +584,11 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
-    // The Executives are told, until the owner answers whether it closes by itself
-    // (docs/runs/phase7/fu-person-leaves.md, point 1).
-    signInAfterLeaving: 'tell',
+    // The owner's decision of 25-12-2026: it closes by itself in the night after the last day, but an
+    // Executive's, which another Executive closes (docs/runs/phase7/fu-sign-in-closes.md). The words
+    // that say so are `leaving` and `notifications` in the message catalogue and the help of People
+    // and Staff: they change with it.
+    signInAfterLeaving: 'close',
     // HR2 attendance review
     missingCheckOut: 'half_day',
     leaveTypes: [],

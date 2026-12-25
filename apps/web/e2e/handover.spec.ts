@@ -1,12 +1,18 @@
 import type { Page } from '@playwright/test';
+import { callingHours, setClocks } from './support/clock';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
+import { leadHeading, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
+import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
 
 // The handover of qualified leads (PRD TEL-02, docs/03-roadmap-appendix/phase1.md §8.2): a tele-caller
@@ -53,7 +59,7 @@ async function qualify(page: Page, name: string, company = 1): Promise<void> {
   await page.goto(`/leads/board?company=${String(company)}&pipeline=farmer_pumps`);
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Move to…' }).click();
-  const dialog = page.getByRole('dialog', { name: `Move ${name}` });
+  const dialog = page.getByRole('alertdialog', { name: `Move ${name}` });
   await dialog.getByLabel('Stage').selectOption({ label: 'Qualified' });
   await dialog.getByRole('button', { name: 'Move lead' }).click();
   await expect(page.getByText(`${name} moved to Qualified.`)).toBeVisible({ timeout: 30_000 });
@@ -110,18 +116,53 @@ test.describe('a lead a tele-caller qualifies', () => {
     await context.close();
   });
 
-  test('switches her own presence on her profile', async ({ page }) => {
-    await page.goto('/settings/profile');
-    await expect(page.getByRole('heading', { name: 'Taking new leads', level: 2 })).toBeVisible();
-    const present = page.getByLabel('I am present in Shakti Supreme');
-    await present.check();
-    await expect(page.getByText('You are present in Shakti Supreme.')).toBeVisible();
-    await expect(present).toBeChecked();
+  test('is a colleague’s on its own page too, with the way to her next call', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    await setClocks(context, callingHours('inside'));
+    const name = await addLead(page, 'Banwari Lal Gurjar');
+    await page.goto('/leads');
+    // The number opens the lead at its calls.
+    const row = dataGrid(page, 'Leads').locator('tr, li').filter({ hasText: name }).first();
+    await (await hydrated(row.getByRole('button', { name: /^\+91/ }))).click();
+    await expect(leadHeading(page, name)).toBeVisible();
+    await (await hydrated(outcomeButton(page, 'Qualified'))).click();
+    await saveAnyway(page);
+    await sendHeld(page);
+    await expect(page.getByText('This lead is with a colleague now')).toBeVisible({
+      timeout: 40_000,
+    });
+    await expect(page.getByText(/looks after this customer now\.$/)).toBeVisible();
+    await expect(page.getByText(/We couldn.t find this lead/)).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await present.uncheck();
-    await expect(page.getByText('You are away in Shakti Supreme.')).toBeVisible();
+    await page.getByRole('link', { name: 'Open your calls' }).click();
+    await expect(page).toHaveURL(/\/calling/);
+  });
+
+  test('switches her own presence in her menu, its one place', async ({ page }) => {
+    await page.goto('/settings/profile');
+    await expect(
+      page.getByRole('heading', { name: 'Password and devices', level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByText('Taking new leads')).toHaveCount(0);
+    const open = async () => {
+      await (await accountButton(page)).click();
+      const line = page.getByRole('menuitemcheckbox', { name: /^Taking new leads/ });
+      await expect(line).toHaveAttribute('aria-checked', /true|false/);
+      return line;
+    };
+    const present = await open();
+    if (!(await present.isChecked())) await present.click();
+    await expect(present).toBeChecked();
+    await expectNoAxeViolations(page, { include: '[role="menu"]' });
+    await present.click();
+    await expect(present).not.toBeChecked();
+    await expect(present).not.toHaveAttribute('aria-busy', 'true');
+    await page.waitForLoadState('networkidle');
     await page.reload();
-    await expect(page.getByLabel('I am present in Shakti Supreme')).not.toBeChecked();
+    await expect(await open()).not.toBeChecked();
   });
 });
 
@@ -135,20 +176,33 @@ test.describe('a qualified lead with no Lead Converter in its company', () => {
 
     const context = await browser.newContext({ storageState: storageStatePath('teamLead') });
     const lead = await context.newPage();
-    await lead.goto('/inbox');
+    await openInbox(lead);
     await expect(async () => {
       await lead.reload();
-      await expect(lead.getByRole('heading', { name: `${name} is ready for a quote` })).toBeVisible(
-        {
-          timeout: 2_000,
-        },
-      );
+      await expect(inboxRow(lead, name)).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    const card = lead.getByRole('listitem').filter({ hasText: name });
-    await expect(card.getByText('Qualified lead with no Lead Converter free')).toBeVisible();
+    const item = await openSuggestion(lead, name, `Enquiry of ${name}`);
+    await expect(
+      item.getByText('Ready for a quote, and no Lead Converter was free.'),
+    ).toBeVisible();
+    await expect(
+      item.getByText('It leaves the inbox once the lead is given', { exact: false }),
+    ).toBeVisible();
     await expectNoAxeViolations(lead);
-    await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card).toHaveCount(0);
+
+    // It is hers: a colleague of the accounts, who has an inbox too, finds nothing of it.
+    const other = await browser.newContext({ storageState: storageStatePath('accounts') });
+    const colleague = await other.newPage();
+    await openInbox(colleague);
+    await expect(
+      colleague.getByRole('list', { name: 'Enquiries passed on' }).filter({ hasText: name }),
+    ).toHaveCount(0);
+    await expect(colleague.getByText(name)).toHaveCount(0);
+    await other.close();
+    await item.getByRole('button', { name: 'Done' }).click();
+    await tenSeconds(lead);
+    await expect(lead.getByText('Marked as done.')).toBeVisible();
+    await expect(inboxRow(lead, name)).toHaveCount(0);
     await context.close();
   });
 });
@@ -187,20 +241,19 @@ test.describe('a leaving caller', () => {
   test('has all their leads moved to one person at once', async ({ page }) => {
     test.slow();
     const leaver = `E2E leaver ${projectName()}`;
-    await page.goto('/admin/users');
-    await page.getByRole('button', { name: `Actions for ${leaver}` }).click();
-    await page.getByRole('menuitem', { name: 'Move all leads' }).click();
+    await page.goto(`/admin/users?view=all&q=${encodeURIComponent(leaver)}`);
+    await dataGrid(page, 'People').getByRole('link', { name: leaver, exact: true }).click();
+    await expect(page.getByText(/, with 2 open leads$/)).toBeVisible();
+    await chooseFromMore(page, 'Move all leads');
     const dialog = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await dialog.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Move leads' }).click();
     await expect(page.getByText(`2 leads moved from ${leaver}.`)).toBeVisible({ timeout: 30_000 });
-    // The notice lies over the menu of a row low on the page, so it goes first.
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText(/ open leads$/)).toHaveCount(0);
 
     // Nothing is left with them: a second run finds no lead to move.
-    await page.getByRole('button', { name: `Actions for ${leaver}` }).click();
-    await page.getByRole('menuitem', { name: 'Move all leads' }).click();
+    await chooseFromMore(page, 'Move all leads');
     const again = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await again.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await again.getByRole('button', { name: 'Move leads' }).click();
