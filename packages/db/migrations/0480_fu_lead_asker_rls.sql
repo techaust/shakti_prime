@@ -1417,7 +1417,10 @@ begin
   v_kept_by_choice := array(select (x.value ->> 'record_id')::uuid
                               from pg_catalog.jsonb_array_elements(v_told_all) x
                              where x.value ->> 'choice' = 'keep')
-    || app.privacy_ids(v_before, 'kept');
+    -- What was kept before stays kept, unless it was asked about again and chosen to go.
+    || array(select k from pg_catalog.unnest(app.privacy_ids(v_before, 'kept')) k
+              where not exists (select 1 from pg_catalog.jsonb_array_elements(v_told_all) x
+                                 where (x.value ->> 'record_id')::uuid = k and x.value ->> 'choice' = 'erase'));
   -- On a customer of their own, what somebody else asked and was chosen to stay does.
   v_full_leads := array(select l from pg_catalog.unnest(v_full_leads) l where not (l = any (v_kept_by_choice)));
   v_by_words := v_person_only || array(select o.account_id from public.opportunities o
