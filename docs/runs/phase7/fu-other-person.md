@@ -70,11 +70,97 @@ To see the test over every command fail I took the rule out, and 113 commands th
 
 ## Review
 
-### 25-12-2026, seat 13 (cloud worktree, lane 1119): the early check, in progress
-Reviewed: `8ba07a92f..9dd706ed5`. Run on the production build, port 3031, this seat's own database, two people in real tabs of one Chromium.
+### 25-12-2026, seat 13 (cloud worktree, lane 1119): the early check
+Reviewed: `8ba07a92f..9dd706ed5`, the server's side; the builder's commits after it (the cover, `DrawnFor`) are not reviewed, only looked at where a finding touches them. Run: the production build on port 3031, this seat's own database, two people in real tabs of one Chromium, every table compared before and after. **Verdict: the refusal itself holds. One high finding to mend before the frame is finished, three medium.**
 
-**High 1, run: a form opened after the page was drawn again saves in the second person's name, and the tab says it was not saved.** `apps/web/src/components/screens/opened-for.tsx:36` gives the forms the person the server drew **last** (`person`), while `showPage()` two lines below, and so `settle()` and `sentNow()`, keep the person the tab was **opened for** (`mine`).
-- **The server draws the page again without anybody asking for it:** a session is renewed every five minutes of use (`create-auth.ts:551`, `updateAge`), the renewal sets the cookie, and Next then answers the action with the whole page drawn anew. So the first action of a page of A once B's session is five minutes old brings B's frame and B's page into A's tab. It need not save anything: opening the profile menu is enough. What A typed stays, under B's name.
-- **Steps:** Neha (tele-caller) has `/leads/new` open with a name typed. Rakesh (team lead) signs in on the same browser and works five minutes. In Neha's tab, open the profile menu: the frame now names Rakesh, "Typed By Neha" still stands in the field. Leads › Add lead, fill it, Save lead.
-- **Found:** `crm.lead.create`, `crm.enquiry.take` in the trail as Rakesh, eleven tables changed, and the tab says "Someone else has signed in on this browser since you opened this page. Sign in again, then try once more."
-- **Smallest fix:** `useMemo(() => ({ person: mine, companies }), [mine, companies])`, and `opened-for.test.tsx`, which now expects the second person of a form opened afresh, expects the first. The cover of the frame does not make this unnecessary: it comes after the answer, and the server cannot refuse what names the right person.
+#### Findings
+| No | Rank | What | Evidence |
+|---|---|---|---|
+| 1 | **High** | A form opened after the page was drawn again saves in the second person's name, and the tab says it was not saved | run |
+| 2 | **Medium** | Three actions count, and one pays a model, in the second person's name before they refuse | run (drafting), read (uploads) |
+| 3 | **Medium** | The browser's half has no test: with each of its rules taken out, all 448 unit tests pass | run |
+| 4 | **Medium** | The scan is gone round by ordinary ways of writing: 27 of 37 | run |
+| 5 | **Low** | Seven files are not in Prettier's form, so CI's `format:check` fails | run |
+| 6 | **Low** | `docs/06-api.md` tells the old header, and nothing of it for the live updates | read |
+| 7 | **Low** | A refusal of the live updates' token tells the frame nothing | read |
+| 8 | **Question** | Setting up the second step does not say whose page it is | read |
+
+**1. High: a form opened after the redraw saves as the second person.** `apps/web/src/components/screens/opened-for.tsx`, `PageOfProvider`: the forms are given the person the server drew **last** (`person`), while `showPage()`, and so `settle()` and `sentNow()`, keep the person the tab was **opened for** (`mine`).
+- **The page is drawn again with no one asking for it.** A session is renewed at its first use after five minutes (`auth/create-auth.ts:551`). The renewal sets the cookie, and Next then answers that action with the whole page drawn anew. So the first action of A's page, once B's session is five minutes old, brings B's frame and B's page into A's tab: 67 kB with B's name in it. Opening the profile menu is enough. Seen once after a real wait of five minutes; in the steps below the session's end was set back by six minutes in the database instead.
+- **Steps:** Neha (tele-caller) has `/leads/new` open with a name typed. Rakesh (team lead) signs in on the same browser. In Neha's tab, open the profile menu: the frame names Rakesh, and "Typed By Neha" still stands in the field. Leads, Add lead, fill it, Save lead.
+- **Found:** `crm.lead.create` and `crm.enquiry.take` in the trail as Rakesh, eleven tables changed, and the tab says "Someone else has signed in on this browser since you opened this page. Sign in again, then try once more."
+- **Smallest fix:** give `useOpenedFor()` the person of the tab, `{ person: mine, companies }`. `opened-for.test.tsx` expects the second person of a form opened afresh, and has to expect the first. At `37de7c427` the line is the same; `usePageOf()` needs the last drawn person there, so the two want a value each.
+- **The cover does not make it unnecessary:** the server cannot refuse a page that names the right person. By reading alone: a form that mounts under the cover would also keep B, and be refused when A comes back.
+
+**2. Medium: what runs before the refusal.** The report counts five actions that do something before their command. There are three more, and `docs/07-security.md` §3.1 says there are none.
+- **`draftFromVaultFile`** (`actions/playbook.ts:203`) counts a run, reads the file as the person signed in and asks the model, all before `executeCommand()`. Run with an Executive's page and a General Manager signed in: three presses made three paid calls (`ai.call`, `playbook_draft`), and the manager's own first press on their own page was answered `rate_limited`. With no draft to save the command is never reached, so the answer was `ok` and not `person_changed`.
+- **`startUpload` and `finishUpload`** (`actions/files.ts:52`, `:69`) count against the second person's limit first (`withinUploadCap`).
+- **Smallest fix:** `assertDrawnFor()` right after `signedIn()` in the three.
+- **Why no test saw it:** `everyTable()` does not see the key-value store, where counts and spend are kept. A case that compares the store too would hold all eight.
+- `searchKnowledge` is a read, and also counts and pays for the second person. It is the one read I would refuse at the server.
+
+**3. Medium: the browser's half is untested.** Each rule was taken out in a copy, and the unit tests of the screens, the shell, Ask, voice, calls, the live updates and the routes were run. All 448 passed without:
+- the line of `settle()` that drops an answer for somebody else, which decision 4 of the report rests on;
+- the word it gives the frame, and the one of `noteRefusal()`;
+- `mine` in `PageOfProvider` (finding 1).
+
+The scan proves only that `settle()` is called. **Smallest fix:** one test of `settle()` with a page of A and answers for A, for B and for nobody; one of a provider drawn again.
+
+**4. Medium: ways round the scan.** Each probe was written into a copy of `src` and `whose-page.test.ts` run. **Caught (10):** a command with `callerOptions()`, with no options, with options from a helper, in an arrow function, or with `undefined` for what the page sent; a route that imports `currentPrincipal`; a read with `.then`, or handed by name to another function; a write sent with a bare `crypto.randomUUID()`; a plain `fetch('/api/…')`. **Not caught (27):**
+- **A command, 8 ways:** `executeCommand as run`; the domain imported as a namespace; a helper outside `actions/` that runs it (as `presignUpload` does today); a helper in `actions/` without `'use server'`; a `'use server'` file outside `actions/`; one written inside a page; a page that writes the trail as it is drawn; `drawnFor: undefined` after the right options.
+- **A route, 5 ways:** `downloadCaller()` with a command, which is how the next file by address will be written; `signedIn()`; `currentPrincipal` as a namespace or re-exported; `auth.api.getSession()`.
+- **A read, 5 ways:** the action under another name first; a dynamic import; a namespace import; a re-export; a function of one's own called `load`.
+- **A write from a screen, 1 way:** a bare key in a constant called `key`. The server refuses it.
+- **A call, 8 ways:** `window.fetch`; the address in a constant; a wrapper; `EventSource`; `navigator.sendBeacon`, which the test names but can never match, since it compares the whole expression; a `fetch` of a page's address; a link, and a plain form, to an address that answers by the sign-in.
+
+The first two groups are the ones that write. **Smallest fix:** make `drawnFor` a required field of `ExecuteOptions`, so that leaving it out does not compile, and let the scan list every file that names `callerOptions`, with why. That closes all of them but `drawnFor: undefined` and the reads of who is signed in. For the calls, match the end of the expression, and list every `fetch` whose address is not a literal.
+
+**5. Low.** `prettier --check`: `actions/dialling.ts`, `documents.ts`, `knowledge.ts`, `messaging.ts`, `salary-sheets.ts`, `support.ts`, `components/calling/call-bar.tsx`.
+
+**6. Low.** The rows of `/ask` and `/voice/session` say "their ids with commas" and name `company_changed` alone; `/realtime/token` does not say that it needs the header or answers `person_changed`.
+
+**7. Low.** `calls/realtime-channel.ts`, `fetchToken`: a refusal is `undefined` like any failure, so the tab asks again, at longest every five minutes, and never calls `noteRefusal()`.
+
+**8. Question.** `beginTwoFactor` (`actions/auth.ts`) tries the password typed on A's page for whoever is signed in, which the slice prevents in three other places. The brief says not to touch the sign-in, so it is the lead's to say.
+
+#### For the frame, before it is built further
+- **What a real tab does at `9dd706ed5`:** a press is refused with the sentence, what was typed stays, and nothing else tells the person. A link pressed in A's tab shows **B's page inside A's frame**: Rakesh's list, with its Company column, under Neha's name. A form on that page is refused.
+- **The answer to a link or a redraw does not say whom it was drawn for,** and passes no `settle()`. The page has to say it itself, as `DrawnFor` now begins to. A page that does not is the hole, so its scan matters as much as this one.
+- **The redraw of finding 1 comes with a refused press too.** The cover must therefore hold over a frame that already names B, with A's typed text inside.
+- **A read from A's page renews B's sign-in** and moves `last_seen_at`. A covered tab should ask with the quiet lookup only, as `signedInNow()` does.
+
+#### Reads left unrefused: is it right?
+Yes, but for `searchKnowledge`. I went through the scan's list of exceptions, and every read of a screen reaches `settle()`. In a real tab, a search answered for A after B had signed in was shown, and one answered for B was dropped. Beside the answer a read writes the renewal of the session, `last_seen_at`, the counts and spend above, and the notice count, which is kept under B's own key.
+
+#### What the report left as it is
+| What | Judgement |
+|---|---|
+| Signing out | Right. It gives nothing away, and the cover will hide the menu |
+| An order's PDF by its address | Right. B's rights, a page of its own, nothing in the trail |
+| `planCall` | Acceptable: a fact about a number, in the platform's name. It does break "every table the same", so say so in SECURITY |
+| `/api/v1/files/*` and the others | Right: the three calls by `fetch` in the screens go elsewhere |
+| `last_seen_at` | Acceptable, but the report does not say that the same renewal redraws the page (finding 1) |
+
+#### What holds
+- **The action called by hand** (the theme, B signed in): A's value, no person, null, an array of both or of B alone, an object, 200,000 characters, B with a space or in capitals, a third person, `__proto__`, a key alone, nothing, a third argument. All refused, no table changed, no trail. The wrong **types** and the long one answer `validation_failed`, not `person_changed` as the comment in `contracts/src/ids.ts` says; harmless. B's own page saves.
+- **The salary sheet's address:** no person, A's, an empty one, A's before B's: sent to the month's page, no trail. No sheet exists in the seed, so a real download was not seen.
+- **The routes** of a question, a talk and the live updates: 403 with `person_changed`, no table changed.
+- **A question begun as A and ended with B signed in** is recorded as A and shown to A. The next one is refused.
+- **The password form** pressed before its scripts arrived is sent by React once they do, with A's person: refused, nothing written. With scripts off it cannot be sent.
+- **The same tab:** A signs out, B signs in, four times Back: always drawn for B, nothing of A's typing. **The same person with a new session** saves. **Signed out in another tab:** the press goes to the sign-in, nothing written.
+- **Each server rule taken out once** fails a test: `executeCommand()`, the missing person, the five early asserts, the password and the switch, `toResult()`, the salary sheet, `isDrawnFor()`, `asOpenedFor()`, the live updates.
+
+#### Suites
+| Run | Exit | Result |
+|---|---|---|
+| `company-of-a-write.test.ts`, whole, on the new database | 0 | 414 passed |
+| The 18 web suites the slice touched, `whose-page` and `two-tabs` among them | 0 | 333 passed |
+| `src/whose-page.test.ts` | 0 | 5 passed |
+| `next build`, which type-checks `web` with its tests (8.2 minutes) | 0 | passed |
+
+#### Not checked
+- **Back from the browser's memory:** this Chromium never brought a page back from it, not even with nobody changed, so nothing is proved either way.
+- **By reading only:** a talk in a real room, a real live channel, push on a real browser, a file on its way, changed rights, a changed password.
+- **Not run:** the typecheck of `domain`, `db` and `contracts`, lint, journeys and screenshots, phone width.
+- `executeCommand()`'s rule was taken out against three of its four cases. The fourth, over every command, spoils the database, and the report's own run of it stands.
+- The database now holds the journeys' seed and this review's tries. **The next whole run of `company-of-a-write.test.ts` wants a fresh one.**
