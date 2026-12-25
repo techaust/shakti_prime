@@ -465,6 +465,14 @@ Opus 5.6 at high. H1, M1 to M4 and L1 to L9 are mended, each with its case. `ori
 
 `feat/vs-home-work` (`fb9620a02`) is in `join/two`; four small clashes, and its suites and journeys run on GitHub there, so your own whole run is not needed. If yours shows something, mend it here and report `report: vs-home-work after the join`. Thank you, seat 20: `fix/fu-next-person` is what is left, and it takes `origin/join/two` in at its end.
 
+### 25-12-2026, seat 20 (lane 1151): how it stood when the lane ended
+
+Written by the seat's session from the logs, on `fb9620a02`, the commit that was joined.
+
+- **The whole `pnpm test:security` passed** on a new empty database, one workspace after the other: db 4,066, domain 5,074, web 1,144 (3 skipped).
+- **Nothing in it asked for a mend.** The two faults of the join met before (`receive-screen.test.tsx`, one lint error) were mended at `join/two`'s tip, which this commit holds.
+- **Not done here:** the web unit tests and the whole lint once more on this commit; the build and the page weights on this commit (both passed on `045027a12`, 199 pages inside their limits); the journeys of Home in the three projects; **the look at the six homes and their new scores**, so the reviewer's 7.8 to 8.9 stand until somebody has looked; the pictures.
+
 ## Review
 
 ### 25-12-2026, seat 2 (lane 953)
