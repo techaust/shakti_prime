@@ -1,5 +1,6 @@
 import { AGENT_PRINCIPAL_IDS, ASSISTANT_WORD_KEYS, newId } from '@shakti/contracts';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asMigrator, closeDb, seedCustomerPair, type PrivacyCustomer } from '../../src/testing';
@@ -91,6 +92,27 @@ describe('app.erase_assistant_words()', () => {
            and has_function_privilege(r.oid, p.oid, 'execute')`,
     );
     expect(found).toEqual([]);
+  });
+
+  it('is called by the ways a person’s records go that its row in the documents names, and by no other', async () => {
+    const callers = await asMigrator(
+      (m) => m<{ fn: string }[]>`
+        select 'app.' || p.proname || '()' as fn
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'app' and p.proname <> 'erase_assistant_words'
+           and p.prosrc ~ 'app\\.erase_assistant_words\\('
+         order by p.proname`,
+    );
+    const document = readFileSync(
+      new URL('../../../../docs/05-database.md', import.meta.url),
+      'utf8',
+    );
+    const row = document.split('\n').find((l) => l.startsWith('| `app.erase_assistant_words('));
+    const named = /called by (.*?) alone/.exec(row ?? '')?.[1] ?? '';
+    expect([...named.matchAll(/`(app\.\w+\(\))`/g)].map((m) => m[1]).sort()).toEqual(
+      callers.map((c) => c.fn),
+    );
+    expect(callers).toHaveLength(3);
   });
 
   it('empties what it was given, keeps the rest of each row, and counts', async () => {

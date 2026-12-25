@@ -33,6 +33,11 @@ export const PRIVACY_LEFT_OUT_REASONS = [
   'tally_mirror',
   // Ids, codes and states with no personal value of their own.
   'no_personal_value',
+  // The person's own words, which an erasure takes and the copy does not hold: whether it must is
+  // with the owner (docs/runs/phase7/fu-erase-assistants.md, the lead's answer of 25-12-2026).
+  'own_words_undecided',
+  // A second writing of what other tables hold, words and all, gone within days.
+  'short_lived_repeat',
   // Sign-in secrets, devices and settings, never written to a file.
   'sign_in',
   // A record of the company's work the person took part in, not a record about them.
@@ -530,7 +535,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     staff: staffRecord(part('feedback'), 'their own words about a help page'),
   },
   { table: 'holidays', holds: SETTING, checked: { name: 'the holiday’s name' } },
-  { table: 'idempotency_keys', customer: ownRule('idempotency_purge', out('no_personal_value')) },
+  {
+    // The answer a repeated press gets: of a message typed, its words.
+    table: 'idempotency_keys',
+    customer: ownRule('idempotency_purge', out('short_lived_repeat')),
+  },
   {
     table: 'identity_documents',
     customer: kept('documents', 'government_records', part('documents'), {
@@ -1044,12 +1053,12 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     purpose: 'consent_evidence',
     customer: kept('consents', 'consent_proof', out('no_personal_value')),
   },
-  { purpose: 'call_recording', customer: erased('files', 'rows', out('no_personal_value')) },
+  { purpose: 'call_recording', customer: erased('files', 'rows', out('own_words_undecided')) },
   // Read with the chat, a voice note among them, which the person's copy holds as they sent it. A
   // voice note goes sooner than the rest, when a call recording would (docs/05-database.md §7); a
   // video is not kept while `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
-  { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
+  { purpose: 'call_transcript', customer: erased('files', 'rows', out('own_words_undecided')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },
   { purpose: 'label_sheet', holds: 'the QR labels of serials and bins' },
   {

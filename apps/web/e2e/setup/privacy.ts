@@ -57,7 +57,7 @@ async function addSubsidyProject(m: Sql, account: string, by: string): Promise<v
  * A chat with the person, both ways, and a reply an assistant drafted in Shadow, long ago so that no
  * figure of the assistants' record counts it. Written as it stands, past the guards of a new message.
  */
-async function addChat(
+export async function addChat(
   m: Sql,
   who: { account: string; phone: string; person: string },
   by: string,
@@ -95,7 +95,12 @@ async function addChat(
  * A person of another customer with the same number, and a chat on it that is matched to neither
  * customer. Old enough to stand below every chat a picture shows.
  */
-async function addNumberChat(m: Sql, phone: string, other: string, by: string): Promise<void> {
+export async function addNumberChat(
+  m: Sql,
+  phone: string,
+  other: string,
+  by: string,
+): Promise<void> {
   const [account, contact, thread] = [newId(), newId(), newId()];
   await m.begin(async (tx) => {
     await tx`set local session_replication_role = replica`;
