@@ -1,0 +1,2 @@
+DROP INDEX "webhook_inbox_unknown_number_idx";--> statement-breakpoint
+CREATE INDEX "webhook_inbox_reached_nobody_idx" ON "webhook_inbox" USING btree ("received_at" DESC NULLS LAST) WHERE "webhook_inbox"."error_code" in ('whatsapp_number_unknown', 'call_number_unknown', 'call_number_shared', 'call_unreadable', 'caller_number_unreadable');

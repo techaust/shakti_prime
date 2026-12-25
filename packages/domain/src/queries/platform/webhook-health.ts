@@ -1,7 +1,7 @@
 import {
   FAILED_WEBHOOKS_SHOWN,
   FailedWebhook,
-  UnknownNumberWebhook,
+  ReachedNobodyWebhook,
   WebhookFailures,
   WebhookProviderSchema,
   type FailedWebhook as Failed,
@@ -52,9 +52,17 @@ const Answer = z.object({
       }),
     ),
   }),
-  unknownNumber: z.object({
+  reachedNobody: z.object({
     total: z.number(),
-    items: z.array(z.object({ inboxId: z.string(), receivedAt: Instant, messages: z.number() })),
+    items: z.array(
+      z.object({
+        inboxId: z.string(),
+        provider: WebhookProviderSchema,
+        cause: z.string(),
+        receivedAt: Instant,
+        messages: z.number(),
+      }),
+    ),
   }),
 });
 
@@ -62,17 +70,17 @@ const Answer = z.object({
 export interface StoredWebhookHealth {
   providers: Omit<
     WebhookProviderHealth,
-    'refused24h' | 'refusedWrong24h' | 'refusedAt' | 'configured'
+    'refused24h' | 'turnedAwayLately' | 'refusedAt' | 'configured'
   >[];
   failed: { total: number; items: Failed[] };
-  unknownNumber: { total: number; items: UnknownNumberWebhook[] };
+  reachedNobody: { total: number; items: ReachedNobodyWebhook[] };
 }
 
 /**
  * Integration Health › Webhooks (docs/03-roadmap-appendix/phase2.md §5.1): per provider the last
  * day's deliveries received, processed and failed, those waiting and the oldest, when one last
  * arrived and was last handled, the lead forms connected, every failure by its cause, the failed
- * rows newest first, and the WhatsApp messages to a number no company has here. No request role reads `webhook_inbox`, so this goes through the definer
+ * rows newest first, and the messages and calls that reached nobody here. No request role reads `webhook_inbox`, so this goes through the definer
  * `app.webhook_health()`, which checks `admin.integrations.write:all` itself and answers ids,
  * times, attempts, codes and whether this request may process the row again, never a payload. The deliveries refused at their check were never
  * stored; the web app adds their counts from the key-value store.
@@ -88,9 +96,9 @@ export async function readWebhookHealth(context: RequestContext): Promise<Stored
       total: answer.failed.total,
       items: answer.failed.items.map((item) => FailedWebhook.parse(item)),
     },
-    unknownNumber: {
-      total: answer.unknownNumber.total,
-      items: answer.unknownNumber.items.map((item) => UnknownNumberWebhook.parse(item)),
+    reachedNobody: {
+      total: answer.reachedNobody.total,
+      items: answer.reachedNobody.items.map((item) => ReachedNobodyWebhook.parse(item)),
     },
   };
 }

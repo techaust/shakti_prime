@@ -46,27 +46,86 @@ export type WebhookProvider = z.infer<typeof WebhookProviderSchema>;
 export const WebhookErrorCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 export type WebhookErrorCode = z.infer<typeof WebhookErrorCodeSchema>;
 
+/** How long what was lost is told on the first page: a Saturday's loss is seen on Monday. */
+export const LOST_FOR_DAYS = 3;
+
+/**
+ * Every code a handled delivery is noted with, and what "Is everything working?" makes of it
+ * (`app.webhook_health()`): `reached` a company, so it shows that the connection works; `nothing`
+ * is shown by it, neither that it works nor that anything was lost; or why nobody here saw it. A
+ * handler names no other (`WebhookHandled`), and `webhooks.test.ts` tries each on the database.
+ */
+export const WEBHOOK_NOTES = {
+  /** A provider's own trial of a lead form. */
+  test_lead: 'reached',
+  /** A call that another company of ours has recorded already. */
+  call_of_other_company: 'reached',
+  /** The caller hid the number, so nobody can call back: listed, and asks nothing of anybody. */
+  caller_number_unreadable: 'caller_hidden',
+  whatsapp_number_unknown: 'number_unknown',
+  call_number_unknown: 'number_unknown',
+  call_number_shared: 'number_shared',
+  call_unreadable: 'call_unreadable',
+  no_handler: 'nothing',
+  /** How a call went, of a call that is not one of ours. */
+  call_report_unmatched: 'nothing',
+  /** How a talk went, of a talk that is not one of ours. */
+  voice_session_unknown: 'nothing',
+} as const satisfies Record<string, 'reached' | 'nothing' | ReachedNobodyCause>;
+export type WebhookNote = keyof typeof WEBHOOK_NOTES;
+
+/** Why messages or calls that came in reached nobody here. */
+export const REACHED_NOBODY_CAUSES = [
+  'number_unknown',
+  'number_shared',
+  'call_unreadable',
+  'caller_hidden',
+] as const;
+export const ReachedNobodyCauseSchema = z.enum(REACHED_NOBODY_CAUSES);
+export type ReachedNobodyCause = z.infer<typeof ReachedNobodyCauseSchema>;
+
 /**
  * What holds a failed delivery up, from its code: `form_not_connected` (no company has connected its
  * lead form), `form_not_matched` (its questions are not matched), `page_access` (Facebook turned the
- * page's access down, or none is kept), or `other`, which Process again may mend by itself. One is
- * of messages that did not fail and still reached nobody: `number_unknown`, WhatsApp messages of the
- * last day to a number no company has here, which nothing brings back.
+ * page's access down, or none is kept), or `other`, which Process again may mend by itself. Three
+ * are of messages and calls that did not fail and still reached nobody, in the last `LOST_FOR_DAYS`
+ * days, and that nothing brings back: to a number no company has here (`number_unknown`), to one
+ * that two companies have (`number_shared`), and calls that do not say what was called
+ * (`call_unreadable`).
  */
 export const WEBHOOK_FAILURE_CAUSES = [
   'form_not_connected',
   'form_not_matched',
   'page_access',
   'number_unknown',
+  'number_shared',
+  'call_unreadable',
   'other',
 ] as const;
 export const WebhookFailureCauseSchema = z.enum(WEBHOOK_FAILURE_CAUSES);
 export type WebhookFailureCause = z.infer<typeof WebhookFailureCauseSchema>;
 
+/**
+ * The codes a delivery is set aside with for good, and the cause each counts under. Any other code
+ * counts as `other`, so a delivery set aside always asks for a person.
+ */
+export const WEBHOOK_SET_ASIDE = {
+  payload_unreadable: 'other',
+  handler_failed: 'other',
+  too_many_attempts: 'other',
+  form_unmapped: 'form_not_connected',
+  form_map_incomplete: 'form_not_matched',
+  page_token_missing: 'page_access',
+  page_token_refused: 'page_access',
+  lead_unreadable: 'other',
+  lead_fetch_refused: 'other',
+} as const satisfies Record<string, WebhookFailureCause>;
+export type WebhookSetAside = keyof typeof WEBHOOK_SET_ASIDE;
+
 /** How many of a cause's failed rows an answer names for Process again, newest first. */
 export const FAILED_WEBHOOKS_AGAIN = 50;
 
-/** Every failed delivery of one provider and one cause, whatever its age (`number_unknown`: a day). */
+/** Every failed delivery of one provider and one cause, whatever its age; what reached nobody, of the last days. */
 export const WebhookFailures = z
   .object({
     cause: WebhookFailureCauseSchema,
@@ -83,8 +142,8 @@ export type WebhookFailures = z.infer<typeof WebhookFailures>;
 export const REFUSALS_KEPT = 3;
 
 /**
- * One provider's deliveries over the last 24 hours (`app.webhook_health()` and, for `refused24h`,
- * the key-value store's hourly counts of deliveries that failed their check and were never
+ * One provider's deliveries over the last 24 hours (`app.webhook_health()` and, for `refused24h` and
+ * `turnedAwayLately`, the key-value store's hourly counts of deliveries that failed their check and were never
  * stored), and what still waits: `waiting` rows are neither processed nor failed. With what shows
  * whether it works at all: whether this server holds what its check needs, when a delivery last
  * arrived and was last handled, when the last ones were refused, and every failure by its cause.
@@ -104,10 +163,12 @@ export const WebhookProviderHealth = z
     /** The last one a handler took; one that no handler or no company wanted is not one. */
     lastProcessedAt: Instant.nullable(),
     /**
-     * Of `refused24h`, those that carried a secret or signature that is not ours. The others carried
-     * none, as any stranger's post to a public address does, and say nothing of the provider.
+     * Those turned away in the last `LOST_FOR_DAYS` days that may be missing here: they carried a
+     * secret or signature that is not ours, or came from a system that sends once and could not be
+     * kept. One that carried no secret, as any stranger's post to a public address does, is not
+     * counted here.
      */
-    refusedWrong24h: Count,
+    turnedAwayLately: Count,
     /** The last refusals over a wrong secret in the past 30 days, newest first (from the store). */
     refusedAt: z.array(Instant).max(REFUSALS_KEPT),
     /** How many lead forms are connected; null for a provider that has none. */
@@ -139,13 +200,19 @@ export type FailedWebhook = z.infer<typeof FailedWebhook>;
 export const FAILED_WEBHOOKS_SHOWN = 50;
 
 /**
- * A delivery whose WhatsApp messages came to a number no company has here, so nobody saw them: when
- * it came and how many it holds. Listed while its payload is kept, 30 days.
+ * A delivery whose messages, or whose call, reached nobody here: from which system, why, when it
+ * came and how many it holds. Listed while its payload is kept, 30 days.
  */
-export const UnknownNumberWebhook = z
-  .object({ inboxId: IdSchema, receivedAt: Instant, messages: Count })
+export const ReachedNobodyWebhook = z
+  .object({
+    inboxId: IdSchema,
+    provider: WebhookProviderSchema,
+    cause: ReachedNobodyCauseSchema,
+    receivedAt: Instant,
+    messages: Count,
+  })
   .strict();
-export type UnknownNumberWebhook = z.infer<typeof UnknownNumberWebhook>;
+export type ReachedNobodyWebhook = z.infer<typeof ReachedNobodyWebhook>;
 
 /** Integration Health › Webhooks: every provider, then the failed rows newest first. */
 export const WebhookHealth = z
@@ -157,11 +224,11 @@ export const WebhookHealth = z
         items: z.array(FailedWebhook).max(FAILED_WEBHOOKS_SHOWN),
       })
       .strict(),
-    /** The messages to a number of no company: how many, and the newest deliveries of them. */
-    unknownNumber: z
+    /** The messages and calls that reached nobody: how many, and the newest deliveries of them. */
+    reachedNobody: z
       .object({
         total: Count,
-        items: z.array(UnknownNumberWebhook).max(FAILED_WEBHOOKS_SHOWN),
+        items: z.array(ReachedNobodyWebhook).max(FAILED_WEBHOOKS_SHOWN),
       })
       .strict(),
   })
