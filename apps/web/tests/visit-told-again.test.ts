@@ -371,6 +371,21 @@ describe('a move', () => {
     expect(worker.sent.map((m) => m.bodyParameters[1])).toEqual([words(visit)]);
   });
 
+  it('away and back while each message still waits: the last one alone goes', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const moved = daysLater(visit.startsAt, 1);
+    for (const at of [moved, daysLater(visit.startsAt, 2), moved]) {
+      await moveVisit(visit, at);
+      await tellAgain(project, visit);
+    }
+    const worker = sender();
+    for (const m of (await messagesOf(project)).slice(1)) await worker.send(m.id);
+    expect(worker.sent.map((m) => m.bodyParameters[1])).toEqual([visitTimeWords(moved)]);
+    // The refused ones are nothing to call about.
+    expect(await timeNotTold(project)).toEqual([]);
+  });
+
   it('back after the booking’s message was refused is told anew', async () => {
     const project = await projectOf(await customer());
     const visit = await visitOf(project, 3 * DAY_MS, 'proposed');
