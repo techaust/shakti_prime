@@ -1,6 +1,5 @@
 import type { PermissionGrant } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { withQuery } from '../../screens/grown-list';
@@ -81,7 +80,7 @@ export async function StockTabs({
               {...(count === undefined ? {} : { count })}
               {...(urgent ? { urgentText: t('lowUrgent') } : {})}
             >
-              <Link href={tab.href as Route}>{t(tab.key)}</Link>
+              <Link href={tab.href}>{t(tab.key)}</Link>
             </PageTab>
           );
         })}

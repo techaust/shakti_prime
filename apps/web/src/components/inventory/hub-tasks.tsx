@@ -5,7 +5,6 @@ import { Button, Field, Select, toast, type ReturnFocusTo } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { Question } from '@shakti/ui/question';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -27,7 +26,7 @@ const hubHref = (hubId: string, company?: number) =>
   withQuery('/inventory/hubs', {
     company: company === undefined ? undefined : String(company),
     hub: hubId,
-  }) as Route;
+  });
 
 type Task =
   | { kind: 'hub'; hub: Hub | undefined }
