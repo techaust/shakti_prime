@@ -55,10 +55,11 @@ import {
   completeTask as completeTaskCommand,
   createTag as createTagCommand,
   createTask as createTaskCommand,
-  listCustomers as listCustomersQuery,
-  listMyTasks as listMyTasksQuery,
+  listCustomersAcross,
+  listMyTasksAcross,
   listTimeline as listTimelineQuery,
   loadAccount360 as loadAccount360Query,
+  requestCoversAllCompanies,
   recordConsent as recordConsentCommand,
   rescheduleTask as rescheduleTaskCommand,
   tagLead as tagLeadCommand,
@@ -88,7 +89,14 @@ import {
   type LeadPage,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  type Schema,
+} from './support';
 
 /**
  * Thin wrapper (docs/06-api.md §4): parse → request context → command → DTO. The request is
@@ -364,36 +372,49 @@ async function companyAction<T>(
   });
 }
 
-/** The customers the caller reads in the companies being viewed, by name, a page at a time. */
+/**
+ * The customers the caller reads in the companies being viewed, by name, a page at a time. A team
+ * lead's list of several companies holds their teams' of each (`listCustomersAcross()`).
+ */
 export async function listCustomers(rawInput: unknown): Promise<ActionResult<CustomerPageDto>> {
   return toResult('listCustomers', async () => {
     const principal = await signedIn();
     const input = parseInput(ListCustomersInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listCustomersQuery(context, input), {
-      name: 'listCustomers',
-    });
+    return listCustomersAcross(
+      principal,
+      companyRead(principal, requestId, 'listCustomers'),
+      input,
+    );
   });
 }
 
 /**
  * Account 360: one customer as a company of the request deals with them. A team lead viewing
  * several companies reads the company the address names alone, so every customer their lists show
- * opens (`customerScope()`).
+ * opens (`customerScope()`); a tag of the whole group leaves the list in all they view
+ * (`archiveTag()`), so whether that is offered is asked of the whole request.
  */
 export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Account360Dto>> {
   return toResult('loadAccount360', async () => {
     const principal = await signedIn();
     const input = parseInput(LoadAccount360Input, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    const scope = customerScope(principal, input.entityId);
+    const view = await executeQuery(
       principal,
-      { ...customerScope(principal, input.entityId), requestId },
+      { ...scope, requestId },
       (context) => loadAccount360Query(context, input),
-      {
-        name: 'loadAccount360',
-      },
+      { name: 'loadAccount360' },
     );
+    if (scope.entityIds === undefined || !view.canManageTags) return view;
+    const canArchiveGroupTags = await executeQuery(
+      principal,
+      { requestId },
+      (context) => requestCoversAllCompanies(context),
+      { name: 'loadAccount360' },
+    );
+    return { ...view, canArchiveGroupTags };
   });
 }
 
@@ -418,9 +439,7 @@ export async function listMyTasks(rawInput: unknown): Promise<ActionResult<MyTas
     const principal = await signedIn();
     const input = parseInput(ListMyTasksInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listMyTasksQuery(context, input), {
-      name: 'listMyTasks',
-    });
+    return listMyTasksAcross(principal, companyRead(principal, requestId, 'listMyTasks'), input);
   });
 }
 

@@ -2,6 +2,7 @@ import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
   principalFor,
@@ -271,9 +272,17 @@ async function addSession(userId: string): Promise<string> {
   return id;
 }
 
+/** A role in no team, as the audit row keeps it: its key beside its id, for the Activity log. */
+const recordedRole = (key: Parameters<typeof roleId>[0]) => ({
+  roleId: roleId(key),
+  roleKey: key,
+  teamId: null,
+  teamName: null,
+});
+
 describe('the before and after of every admin and pricing command', () => {
   it('admin.user.role.set records the access list it replaced and the one it set', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     await addSession(target.id);
     const requestId = newId();
@@ -288,9 +297,9 @@ describe('the before and after of every admin and pricing command', () => {
         entity_id: null,
         aggregate_type: 'user',
         aggregate_id: target.id,
-        before_json: { entityRoles: [{ entityId: 1, roleId: roleId('accounts'), teamId: null }] },
+        before_json: { entityRoles: [{ entityId: 1, ...recordedRole('accounts') }] },
         after_json: {
-          entityRoles: [{ entityId: 1, roleId: roleId('store_manager'), teamId: null }],
+          entityRoles: [{ entityId: 1, ...recordedRole('store_manager') }],
           revokedSessions: 1,
         },
       }),
@@ -298,8 +307,10 @@ describe('the before and after of every admin and pricing command', () => {
   });
 
   it('admin.user.suspend and reactivate record the status either side, and a repeat changes nothing', async () => {
-    const exec = await createTestPrincipal('executive');
-    const target = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    const exec = await createTestExecutive();
+    const target = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }], {
+      password: true,
+    });
     await addSession(target.id);
     const suspended = newId();
     await executeCommand(exec, { requestId: suspended }, suspendUser, {

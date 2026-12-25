@@ -1,11 +1,13 @@
 import type {
   PrivacyErasedRecord,
   PrivacyExportSection,
+  PrivacyItemKind,
   PrivacyKeptReason,
   PrivacyKeptRecord,
   PrivacyRequestKind,
   PrivacyRequestState,
   PrivacySubjectKind,
+  PrivacyWaitingRecord,
 } from '@shakti/contracts';
 
 // Privacy rights: the contract values browser code reads (see `contract-values.ts`).
@@ -72,6 +74,13 @@ export const PRIVACY_KEPT_RECORDS = [
   'expenses',
   'incentives',
   'shared_customer',
+  'leads',
+  'notes',
+  'tasks',
+  'uploads',
+  'chats',
+  'calls',
+  'enquiry_notes',
 ] as const satisfies readonly PrivacyKeptRecord[];
 
 export const PRIVACY_KEPT_REASONS = [
@@ -88,6 +97,7 @@ export const PRIVACY_KEPT_REASONS = [
   'reconciliation',
   'handover_proof',
   'other_people',
+  'may_be_others',
 ] as const satisfies readonly PrivacyKeptReason[];
 
 /** The parts of an access case's copy. */
@@ -128,6 +138,28 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'feedback',
 ] as const satisfies readonly PrivacyExportSection[];
 
+/** What an erasure asks about, record by record, in the order the page shows them. */
+export const PRIVACY_ITEM_KINDS = [
+  'customer',
+  'lead',
+  'site',
+  'note',
+  'task',
+  'document',
+  'upload',
+  'chat',
+  'call',
+  'enquiry_note',
+] as const satisfies readonly PrivacyItemKind[];
+
+/** What an erasure leaves waiting for an order under way. */
+export const PRIVACY_WAITING_RECORDS = [
+  'customer',
+  'sites',
+  'quotes',
+  'documents',
+] as const satisfies readonly PrivacyWaitingRecord[];
+
 /** What an erasure removed, by kind. */
 export const PRIVACY_ERASED_RECORDS = [
   'notes',
@@ -137,7 +169,12 @@ export const PRIVACY_ERASED_RECORDS = [
   'people',
   'sites',
   'customers',
+  'customer_names',
   'leads',
+  'tasks',
+  'chats',
+  'calls',
+  'enquiry_notes',
   'qualifications',
   'sizings',
   'documents',

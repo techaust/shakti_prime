@@ -1,8 +1,15 @@
-import { RetiredFileDueDto, type FileDto, type FilePurpose } from '@shakti/contracts';
+import {
+  RetiredFileDueDto,
+  type FileDto,
+  type FilePurpose,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
 import { scanResultOf, toFileDto, type FileRow } from '../../commands/files/shared';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 
 /**
  * A stored file as server code needs it: where its bytes are. Never sent to a browser; the screens
@@ -65,6 +72,27 @@ export async function getStoredFile(
   const f = schema.files;
   const [row] = await ctx.tx.select().from(f).where(eq(f.id, fileId)).limit(1);
   return row === undefined ? undefined : toStoredFile(row);
+}
+
+/**
+ * What a file of a customer's papers is read with: its quote, its order's invoice, its chat or its
+ * call, each under the lead or the customer.
+ */
+const PAPERS_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read', 'finance.read'];
+
+/**
+ * The same file for a whole request: a file belongs to one company, so a team reader's is looked for
+ * in each (`readAcrossCompanies()`) and the company that holds it answers.
+ */
+export async function getStoredFileAcross(
+  principal: Principal,
+  read: CompanyRead,
+  fileId: string,
+): Promise<StoredFile | undefined> {
+  const parts = await readAcrossCompanies(principal, PAPERS_READ, undefined, read, (ctx) =>
+    getStoredFile(ctx, fileId),
+  );
+  return parts.find((file) => file !== undefined);
 }
 
 /** One file the caller may read, as the screens see it (the uploader polls its checks). */

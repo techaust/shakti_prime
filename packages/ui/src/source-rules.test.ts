@@ -42,7 +42,7 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     why: 'the result list scrolls inside the palette, never past a phone screen',
   },
   {
-    name: 'data-grid.tsx',
+    name: 'styles.css',
     value: 'max-h-[calc(100dvh-12rem)]',
     why: 'the sticky header scrolls with the rows inside the window, below the shell',
   },

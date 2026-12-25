@@ -97,6 +97,8 @@ export type ApiAuth =
   | 'credentials'
   | 'refresh_token'
   | 'bearer'
+  /** The bearer, or the phone's own refresh token in the body when it has none (sign-out). */
+  | 'bearer_or_refresh_token'
   | 'session_or_bearer'
   | 'session'
   /** The screen-pop's ticket in `x-ringing-ticket`, then the session when a call is waiting. */
@@ -201,7 +203,7 @@ export const API_ENDPOINTS = {
   'auth.mobile.revoke': {
     method: 'POST',
     path: '/auth/mobile/revoke',
-    auth: 'bearer',
+    auth: 'bearer_or_refresh_token',
     idempotencyKey: false,
     request: MobileRevokeRequest,
     response: MobileRevokeResponse,

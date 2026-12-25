@@ -5,6 +5,7 @@ import {
   QuoteStateSchema,
   SalesOrderStateSchema,
   type AskSource,
+  type PermissionKey,
   type PlaybookAudience,
   type Principal,
 } from '@shakti/contracts';
@@ -13,7 +14,8 @@ import { z } from 'zod';
 import { executeQuery } from '../../command/execute';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { pipelineByStageSql, salesThisMonthSql } from '../../queries/home/home';
-import { listLeads } from '../../queries/crm/list-leads';
+import { readAcrossCompanies, type CompanyRead } from '../../queries/across-companies';
+import { listLeadsAcross } from '../../queries/crm/list-leads';
 import { listItems } from '../../queries/catalogue/list-items';
 import { itemCostsFor } from '../../queries/knowledge/ask';
 import { listPipelines } from '../../queries/crm/list-pipelines';
@@ -21,8 +23,8 @@ import { approvedPlaybook } from '../../queries/knowledge/playbook';
 import { searchKnowledge } from '../../queries/knowledge/vault';
 import { listEntities } from '../../queries/org/list-entities';
 import { listDealerCredit } from '../../queries/sales/dealer-credit';
-import { listSalesOrders } from '../../queries/sales/list-orders';
-import { listQuotes } from '../../queries/sales/list-quotes';
+import { listSalesOrdersAcross } from '../../queries/sales/list-orders';
+import { listQuotesAcross } from '../../queries/sales/list-quotes';
 import { myProgress, teamProgress } from '../../queries/sales/targets';
 import { periodBounds, periodStartOn } from '../../sales/targets';
 import { AGENT_DEFAULTS } from '../agent-defaults';
@@ -82,6 +84,39 @@ function read<T>(ctx: AskToolContext, name: string, query: (c: Read) => Promise<
   );
 }
 
+/** The person as they act for the conversation's companies, which may be fewer than theirs. */
+const asker = (ctx: AskToolContext): Principal => ({
+  ...ctx.principal,
+  entityIds: [...ctx.entityIds],
+});
+
+/** `read()` as the lists of several companies ask for it, narrowed to one where they say so. */
+function reads(ctx: AskToolContext, name: string): CompanyRead {
+  return (scope, query) =>
+    read({ ...ctx, entityIds: scope.entityIds ?? ctx.entityIds }, name, query);
+}
+
+/**
+ * A query whose rows a team reads: for a team lead asking about several companies, one read per
+ * company (`readAcrossCompanies()`), put side by side, since a request for them all carries no team
+ * and would answer too little; for everyone else the one read.
+ */
+async function readTeams<T>(
+  ctx: AskToolContext,
+  name: string,
+  permissions: readonly PermissionKey[],
+  query: (c: Read) => Promise<T[]>,
+): Promise<T[]> {
+  const parts = await readAcrossCompanies(
+    asker(ctx),
+    permissions,
+    undefined,
+    reads(ctx, name),
+    query,
+  );
+  return parts.flat();
+}
+
 const day = (at: string | Date | null): string | null =>
   at === null ? null : istCalendarDate(typeof at === 'string' ? new Date(at) : at);
 
@@ -99,6 +134,11 @@ const company = (ctx: AskToolContext, entityId: number | null): string =>
 
 const NO_INPUT = { type: 'object', properties: {}, required: [], additionalProperties: false };
 const NoInput = z.object({}).strict();
+
+/** What the month's quotes and orders are counted under: their lead, or a dealer's own order. */
+const SALES_READ: readonly PermissionKey[] = ['crm.lead.read', 'crm.account.read'];
+/** What a team's targets and figures are read under. */
+const TARGETS_READ: readonly PermissionKey[] = ['sales.targets.write', 'crm.lead.read'];
 
 const leadReader = (p: Principal) => hasGrant(p.permissions, 'crm.lead.read', 'own');
 
@@ -222,7 +262,7 @@ const pipelineByStage: AskTool = {
   input: NoInput,
   offered: leadReader,
   async run(ctx) {
-    const rows = await read(ctx, 'pipeline_by_stage', async (c) => {
+    const rows = await readTeams(ctx, 'pipeline_by_stage', ['crm.lead.read'], async (c) => {
       if (!leadReader(c.principal)) throw new DomainError('forbidden', 'crm.lead.read is required');
       return (await c.tx.execute(pipelineByStageSql(c.entityIds))) as unknown as {
         entity_id: number;
@@ -267,16 +307,17 @@ const listLeadsTool: AskTool = {
   offered: leadReader,
   async run(ctx, raw) {
     const { order } = z.object({ order: z.enum(['recent', 'score']) }).parse(raw);
-    const { page, stages } = await read(ctx, 'list_leads', async (c) => {
-      const leads = await listLeads(c, {
-        limit: ASK.rowsPerLookup,
-        sort: { column: order === 'score' ? 'score' : 'updated', direction: 'desc' },
+    const stages = new Map<string, string>();
+    // The stages' names come in the request that reads the leads, so no other is opened for them.
+    const withStages: CompanyRead = (scope, query) =>
+      reads(ctx, 'list_leads')(scope, async (c) => {
+        const leads = await query(c);
+        for (const s of (await listPipelines(c)).flatMap((p) => p.stages)) stages.set(s.id, s.name);
+        return leads;
       });
-      const pipelines = await listPipelines(c);
-      return {
-        page: leads,
-        stages: new Map(pipelines.flatMap((p) => p.stages.map((s) => [s.id, s.name] as const))),
-      };
+    const page = await listLeadsAcross(asker(ctx), withStages, {
+      limit: ASK.rowsPerLookup,
+      sort: { column: order === 'score' ? 'score' : 'updated', direction: 'desc' },
     });
     return {
       data: {
@@ -312,8 +353,11 @@ const listQuotesTool: AskTool = {
   offered: leadReader,
   async run(ctx, raw) {
     const { state } = z.object({ state: QuoteStateSchema.nullable() }).parse(raw);
-    const page = await read(ctx, 'list_quotes', (c) =>
-      listQuotes(c, { limit: ASK.rowsPerLookup, ...(state === null ? {} : { state }) }, ctx.now),
+    const page = await listQuotesAcross(
+      asker(ctx),
+      reads(ctx, 'list_quotes'),
+      { limit: ASK.rowsPerLookup, ...(state === null ? {} : { state }) },
+      ctx.now,
     );
     return {
       data: {
@@ -353,9 +397,10 @@ const listOrdersTool: AskTool = {
   offered: leadReader,
   async run(ctx, raw) {
     const { state } = z.object({ state: SalesOrderStateSchema.nullable() }).parse(raw);
-    const page = await read(ctx, 'list_orders', (c) =>
-      listSalesOrders(c, { limit: ASK.rowsPerLookup, ...(state === null ? {} : { state }) }),
-    );
+    const page = await listSalesOrdersAcross(asker(ctx), reads(ctx, 'list_orders'), {
+      limit: ASK.rowsPerLookup,
+      ...(state === null ? {} : { state }),
+    });
     return {
       data: {
         orders: page.items.map((o) => ({
@@ -392,7 +437,7 @@ const salesThisMonth: AskTool = {
   async run(ctx) {
     const startsOn = periodStartOn('month', ctx.now);
     const { from, to } = periodBounds('month', startsOn);
-    const rows = await read(ctx, 'sales_this_month', async (c) => {
+    const rows = await readTeams(ctx, 'sales_this_month', SALES_READ, async (c) => {
       if (!leadReader(c.principal)) throw new DomainError('forbidden', 'crm.lead.read is required');
       return (await c.tx.execute(salesThisMonthSql(c.entityIds, from, to))) as unknown as {
         entity_id: number;
@@ -440,10 +485,14 @@ const targetsTool: AskTool = {
   offered: () => true,
   async run(ctx) {
     const lead = hasGrant(ctx.principal.permissions, 'sales.targets.write', 'team');
-    const { mine, team } = await read(ctx, 'targets_progress', async (c) => ({
-      mine: await myProgress(c, {}, ctx.now),
-      team: lead ? await teamProgress(c, { period: 'month' }, ctx.now) : [],
-    }));
+    const parts = await readTeams(ctx, 'targets_progress', TARGETS_READ, async (c) => [
+      {
+        mine: await myProgress(c, {}, ctx.now),
+        team: lead ? await teamProgress(c, { period: 'month' }, ctx.now) : [],
+      },
+    ]);
+    const mine = parts.flatMap((p) => p.mine);
+    const team = parts.flatMap((p) => p.team);
     return {
       data: {
         mine: mine.map((m) => ({
@@ -461,7 +510,7 @@ const targetsTool: AskTool = {
           period: t.period,
           from: t.startsOn,
           to: t.endsOn,
-          callers: t.leaderboard.length,
+          callers: t.leaderboard.filter((r) => r.inTeam).length,
           metrics: t.team.map(progress),
         })),
       },

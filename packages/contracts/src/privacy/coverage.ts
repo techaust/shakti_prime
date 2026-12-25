@@ -584,7 +584,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'lead_score_rules', holds: SETTING },
   { table: 'lead_sources', holds: SETTING, checked: { name: 'a lead source’s name' } },
   { table: 'leave_balances', staff: kept('leave', 'staff_records', out('work_record')) },
-  { table: 'leave_requests', staff: kept('leave', 'staff_records', part('leave')) },
+  {
+    table: 'leave_requests',
+    staff: kept('leave', 'staff_records', part('leave'), {
+      note: 'with the day and reason HR cancelled approved leave, and the last day it was approved to',
+    }),
+  },
   { table: 'leave_types', holds: SETTING, checked: { name: 'a kind of leave' } },
   {
     table: 'lenders',
@@ -669,6 +674,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     ),
   },
   { table: 'privacy_incidents', holds: 'the privacy incident register, in the staff’s words' },
+  {
+    // fu-erase-own: what an erasure request asked about or waits for, by id.
+    table: 'privacy_request_items',
+    holds:
+      'the choices made on an erasure request and what waits for an order: ids, codes and, until the erasure, a digest of what was chosen about',
+  },
   {
     table: 'privacy_requests',
     customer: kept('privacy_requests', 'audit_trail', out('work_record'), {
@@ -862,6 +873,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'targets', staff: staffRecord(out('work_record')) },
   { table: 'tasks', customer: erased(null, ['title'], part('tasks')) },
   { table: 'tax_rates', holds: SETTING },
+  { table: 'team_membership_changes', staff: staffRecord(out('work_record')) },
   { table: 'teams', holds: SETTING, checked: { name: 'a team’s name' } },
   {
     table: 'unavailability',

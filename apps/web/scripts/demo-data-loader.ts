@@ -21,6 +21,7 @@ import {
   createKit,
   createLead,
   createPriceList,
+  createTeam,
   executeCommand,
   executeQuery,
   istCalendarDate,
@@ -33,6 +34,7 @@ import {
   listPriceLists,
   listPrices,
   listPriceTierOptions,
+  listTeamOptions,
   listUsers,
   loadAccount360,
   loseOpportunity,
@@ -41,6 +43,7 @@ import {
   recordConsent,
   setAccountTier,
   setPrice,
+  setUserRoles,
   suspendUser,
   upsertSite,
   withdrawConsent,
@@ -112,6 +115,8 @@ export interface DemoSet {
   kits: DemoKit[];
   customers: DemoCustomer[];
   people: DemoPerson[];
+  /** The one sales team: its team lead and callers, so the team lead's screens show their work. */
+  team: { entityId: number; name: string; roleKeys: StaffRoleKey[] };
   /** Every code starts with this (`DEMO-`, and a run's own mark in the tests). */
   codePrefix: string;
 }
@@ -374,6 +379,11 @@ export function demoSet(
       { roleKey: 'accounts', name: named('Accounts reviewer'), entityIds: [1] },
       { roleKey: 'hr_admin', name: named('HR Admin reviewer'), entityIds: [1] },
     ],
+    team: {
+      entityId: 1,
+      name: named('Sales team reviewer'),
+      roleKeys: ['sales_team_lead', 'tele_caller_cc', 'tele_caller_lc'],
+    },
   };
 }
 
@@ -553,6 +563,17 @@ async function everyone(r: Runner): Promise<UserDto[]> {
     cursor = page.nextCursor ?? undefined;
   } while (cursor !== undefined);
   return found;
+}
+
+/** The demo team, found by its name among the live ones of its company, or made. */
+async function demoTeam(r: Runner, team: DemoSet['team']): Promise<string> {
+  const { teams } = await r.read('demoData.teams', (ctx) => listTeamOptions(ctx));
+  const found = teams.find(
+    (t) => t.entityId === team.entityId && t.name === team.name && t.archivedAt === null,
+  );
+  if (found !== undefined) return found.id;
+  const wanted = { entityId: team.entityId, name: team.name };
+  return ((await r.run(createTeam, wanted)) as { id: string }).id;
 }
 
 /** A customer's relationships with the companies, found by its exact name. */
@@ -813,7 +834,16 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
   }
 
-  // One account per role, invited as Admin › Team members invites.
+  // One account per role, invited as Admin › Team members invites, the sales people into their team.
+  const teamId = await demoTeam(r, set.team);
+  const rolesOf = (person: DemoPerson) =>
+    person.entityIds.map((entityId) => ({
+      entityId,
+      roleKey: person.roleKey,
+      ...(entityId === set.team.entityId && set.team.roleKeys.includes(person.roleKey)
+        ? { teamId }
+        : {}),
+    }));
   const people = await everyone(r);
   const accounts: DemoAccount[] = [];
   const notDemo: string[] = [];
@@ -825,6 +855,12 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
       continue;
     }
     const found = match.kind === 'demo' ? match.user : undefined;
+    // Loaded before there was a team: into it now, which signs them out.
+    const row = found?.entityRoles.find((x) => x.entityId === set.team.entityId);
+    if (found && row?.teamId === null && rolesOf(person).some((x) => 'teamId' in x)) {
+      await r.run(setUserRoles, { userId: found.id, entityRoles: rolesOf(person) });
+      await deps.forget(found.id);
+    }
     if (found && found.status !== 'suspended') {
       accounts.push(
         found.status === 'invited' && deps.newLinks === true
@@ -840,7 +876,7 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
       await r.run(inviteUser, {
         email,
         displayName: person.name,
-        entityRoles: person.entityIds.map((entityId) => ({ entityId, roleKey: person.roleKey })),
+        entityRoles: rolesOf(person),
       });
     }
     accounts.push({ roleKey: person.roleKey, email, link: await deps.issueLink(email) });
@@ -861,7 +897,7 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
  * `crm.opportunity.assign`, which moves the customer and the open calls with it, so the callers'
  * queues and boards hold the leads their tasks name. Only when the owner differs, so a second run
  * changes nothing. Answers the addresses of the people still to set their password, whose leads
- * wait. No command makes a team, so the callers are not put in one with the Team Lead.
+ * wait. The leads take the callers' team, so the Team Lead reads them.
  */
 async function assignLeads(r: Runner, deps: DemoDeps): Promise<string[]> {
   const people = await everyone(r);

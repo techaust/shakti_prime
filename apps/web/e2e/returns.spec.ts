@@ -30,6 +30,7 @@ let supplierReturn = '';
 async function dialogDo(page: Page, opener: string, confirm: string): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: opener }).first())).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.getByRole('button', { name: confirm }).click();
   await expect(dialog).toBeHidden();

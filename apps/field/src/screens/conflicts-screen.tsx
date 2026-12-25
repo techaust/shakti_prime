@@ -1,23 +1,72 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { Body, Button, Screen } from '../components/ui';
+import { buildOnTheirs, isClaimCommand, takeOffClaim } from '../capture/claims';
+import {
+  Actions,
+  Body,
+  Bones,
+  Button,
+  Choice,
+  ChoiceGroup,
+  EmptyState,
+  Fact,
+  Facts,
+  Notice,
+  Page,
+  Section,
+} from '../components/ui';
+import { saidWhen, whenOf } from '../dates';
 import { t } from '../i18n';
-import { describeConflict, type Shown } from '../sync/describe';
+import { checklistOf, useJobRecords, type JobRecords } from '../jobs/job-records';
+import { changePlace, changeSubject, projectOf } from '../sync/change-names';
+import { describeConflict, type ConflictRow, type Shown } from '../sync/describe';
 import type { OutboxModel } from '../sync/models';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
 
-const shown = (value: Shown) => ('key' in value ? t(value.key) : value.text);
+const shownWords = (value: Shown) => ('key' in value ? t(value.key) : value.text);
+
+type Side = 'mine' | 'theirs';
+/** The sides chosen, by the field of the change, each against the office's answer it was made over. */
+type Choices = Readonly<Record<string, { side: Side; over: string } | undefined>>;
+const NONE: Choices = {};
+
+/** What the office has, and since when: a choice is of this one, and of no later one. */
+const officeSays = (row: ConflictRow) => JSON.stringify([shownWords(row.office), row.officeAt]);
+/** The side chosen for an answer, unless the office changed it since: then it is asked afresh. */
+const sideOf = (row: ConflictRow, choices: Choices | undefined): Side | undefined => {
+  const choice = choices?.[row.field];
+  return choice?.over === officeSays(row) ? choice.side : undefined;
+};
+
+/** The answers of an edit the person has to choose between. */
+const askedOf = (item: OutboxModel): ConflictRow[] => {
+  const view = describeConflict(item);
+  return view.canSendAgain ? view.rows.filter((row) => row.asked) : [];
+};
 
 /**
- * Changes to check (ADR 0012): every command the office did not make as sent, with what the person
- * did, why, both versions side by side and their choice. Nothing leaves the phone's outbox until
- * they have chosen here.
+ * Changes to check (ADR 0012): every change the office did not make as sent, headed by what it was
+ * and whose job. An answer someone else changed later is a choice of the two values, each with who
+ * and when, and one button sends the choices; the rest is read, and taken off with a press or put
+ * right on the job. Nothing leaves the phone until the person has chosen or read it here.
  */
-export function ConflictsScreen() {
+export function ConflictsScreen({
+  onToday = () => undefined,
+  onKept = () => undefined,
+  onChecklist = () => undefined,
+  now = () => new Date(),
+}: {
+  onToday?: () => void;
+  onKept?: () => void;
+  onChecklist?: (projectId: string, stepKey: string) => void;
+  now?: () => Date;
+}) {
   const engine = useSyncEngine();
   const status = useSyncStatus();
-  const [items, setItems] = useState<readonly OutboxModel[]>([]);
-  const [pending, setPending] = useState<string | null>(null);
+  const records = useJobRecords(engine);
+  const [items, setItems] = useState<readonly OutboxModel[] | undefined>(undefined);
+  const [chosen, setChosen] = useState<Readonly<Record<string, Choices | undefined>>>({});
+  const [pending, setPending] = useState<string | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void engine.toCheck().then((rows) => {
@@ -28,82 +77,262 @@ export function ConflictsScreen() {
     };
   }, [engine, status]);
 
-  const choose = (id: string, choice: 'mine' | 'theirs') => {
+  if (items === undefined || !records.read) {
+    return (
+      <Page title={t('conflicts.title')}>
+        <Bones label={t('today.reading')} />
+      </Page>
+    );
+  }
+  if (items.length === 0) {
+    const waits = status.waiting > 0;
+    return (
+      <Page title={t('conflicts.title')}>
+        <EmptyState
+          title={t('conflicts.emptyTitle')}
+          detail={
+            waits ? t('conflicts.someWait', { count: status.waiting }) : t('conflicts.allSent')
+          }
+          action={
+            waits
+              ? { label: t('conflicts.seeKept'), onPress: onKept }
+              : { label: t('conflicts.goToday'), onPress: onToday }
+          }
+        />
+      </Page>
+    );
+  }
+
+  const act = (id: string, work: () => Promise<void>) => {
     setPending(id);
-    void engine.resolve(id, choice).finally(() => {
-      setPending(null);
+    setFailed(false);
+    work()
+      .catch(() => {
+        setFailed(true);
+      })
+      .finally(() => {
+        setPending(undefined);
+      });
+  };
+  const asking = items.filter((item) => askedOf(item).length > 0);
+  const complete = asking.every((item) =>
+    askedOf(item).every((row) => sideOf(row, chosen[item.id]) !== undefined),
+  );
+  const send = () => {
+    act('all', async () => {
+      for (const item of asking) {
+        const sides = askedOf(item).map(
+          (row) => [row.field, sideOf(row, chosen[item.id])] as const,
+        );
+        // The office changed one as the button was pressed: the page asks again.
+        if (sides.some(([, side]) => side === undefined)) continue;
+        const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
+        const { name, recordId, server } = item;
+        await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        if (mine.length === 0 && isClaimCommand(name))
+          await buildOnTheirs(engine, recordId, server);
+        // Sent again it may come back, over another value: that is a choice of its own.
+        setChosen((all) => ({ ...all, [item.id]: undefined }));
+      }
     });
   };
 
   return (
-    <Screen title={t('conflicts.title')}>
-      {items.length === 0 ? (
-        <View className="gap-2 rounded-lg border border-border bg-surface p-6">
-          <Body>{t('conflicts.emptyTitle')}</Body>
-          <Body muted>{t('conflicts.emptyBody')}</Body>
-        </View>
+    <Page
+      title={t('conflicts.title')}
+      sub={t('conflicts.sub', { count: items.length })}
+      {...(asking.length === 0
+        ? {}
+        : {
+            actions: (
+              <Actions
+                main={
+                  <Button
+                    label={t('conflicts.send')}
+                    pending={pending === 'all'}
+                    missing={complete ? undefined : t('conflicts.chooseFirst')}
+                    onPress={send}
+                  />
+                }
+              />
+            ),
+          })}
+    >
+      {failed ? <Notice>{t('drafts.notDone')}</Notice> : null}
+      {items.map((item) => (
+        <ToCheck
+          key={item.id}
+          item={item}
+          records={records}
+          now={now()}
+          chosen={chosen[item.id] ?? NONE}
+          pending={pending === item.id}
+          onChoose={(row, side) => {
+            const choice = { side, over: officeSays(row) };
+            setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [row.field]: choice } }));
+          }}
+          onTakeOff={() => {
+            act(item.id, () =>
+              isClaimCommand(item.name)
+                ? takeOffClaim(engine, item)
+                : engine.resolve(item.id, 'theirs'),
+            );
+          }}
+          onChecklist={onChecklist}
+        />
+      ))}
+    </Page>
+  );
+}
+
+/** One change: what it was and for whom, why it was not made, and what the person can do. */
+function ToCheck({
+  item,
+  records,
+  now,
+  chosen,
+  pending,
+  onChoose,
+  onTakeOff,
+  onChecklist,
+}: {
+  item: OutboxModel;
+  records: JobRecords;
+  now: Date;
+  chosen: Choices;
+  pending: boolean;
+  onChoose: (row: ConflictRow, side: Side) => void;
+  onTakeOff: () => void;
+  onChecklist: (projectId: string, stepKey: string) => void;
+}) {
+  const view = describeConflict(item);
+  // A claim is its day and its total: its place says it all.
+  const claim = item.name.startsWith('finance.expense.claim.');
+  const title = [claim ? undefined : changeSubject(item, records), changePlace(item, records)]
+    .filter((part) => part !== undefined)
+    .join(', ');
+  const asked = askedOf(item);
+  if (asked.length > 0) {
+    return (
+      <Section title={title}>
+        <Body>{t(view.why)}</Body>
+        {asked.map((row) => (
+          <ChoiceGroup key={row.field} label={t(row.label)}>
+            <Choice
+              label={shownWords(row.mine)}
+              detail={
+                row.mineAt === undefined
+                  ? t('conflicts.yours')
+                  : t('conflicts.yoursAt', { when: saidWhen(row.mineAt, now) })
+              }
+              selected={sideOf(row, chosen) === 'mine'}
+              onPress={() => {
+                onChoose(row, 'mine');
+              }}
+            />
+            <Choice
+              label={shownWords(row.office)}
+              detail={officeWords(row, now)}
+              selected={sideOf(row, chosen) === 'theirs'}
+              onPress={() => {
+                onChoose(row, 'theirs');
+              }}
+            />
+          </ChoiceGroup>
+        ))}
+        {view.rows.length > asked.length ? <Body muted>{t('conflicts.restSaved')}</Body> : null}
+      </Section>
+    );
+  }
+  const { alreadyDone, checklistStep } = view;
+  const project = projectOf(item, records);
+  // One that has left the phone, or a step whose checklist was taken away, has nothing to open.
+  const step =
+    project !== undefined &&
+    checklistStep !== undefined &&
+    checklistOf(records, project.id, checklistStep) !== undefined
+      ? { project, key: checklistStep }
+      : undefined;
+  const differ = view.rows.filter(
+    ({ office }) => !('key' in office && office.key === 'conflicts.gone'),
+  );
+  return (
+    <Section title={title}>
+      <Body>{t(view.why)}</Body>
+      {alreadyDone !== undefined ? (
+        <Facts>
+          <Fact label={t('conflicts.youMarked')}>{whenOf(item.clientTime, now)}</Fact>
+          {alreadyDone.at === undefined ? null : (
+            <Fact
+              label={
+                alreadyDone.by === undefined
+                  ? t('conflicts.someoneMarked')
+                  : t('conflicts.theyMarked', { name: alreadyDone.by })
+              }
+            >
+              {whenOf(alreadyDone.at, now)}
+            </Fact>
+          )}
+        </Facts>
       ) : (
-        <Body muted>{t('conflicts.intro')}</Body>
+        <Body muted>{t('conflicts.madeWhen', { when: saidWhen(item.clientTime, now) })}</Body>
       )}
-      {items.map((item) => {
-        const view = describeConflict(item);
-        return (
-          <View
-            key={item.id}
-            accessibilityLabel={t(view.title)}
-            className="gap-3 rounded-lg border border-border bg-surface p-4"
-          >
-            <Text accessibilityRole="header" className="text-body-phone font-semibold text-text">
-              {t(view.title)}
-            </Text>
-            <Body>{t(view.why)}</Body>
-            <Body muted>
-              {t('conflicts.madeAt', {
-                time: new Date(item.clientTime).toLocaleString('en-IN', {
-                  timeZone: 'Asia/Kolkata',
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                }),
-              })}
-            </Body>
-            {view.rows.map((row) => (
-              <View key={row.label} className="gap-1 border-t border-border pt-2">
-                <Text className="text-caption text-text-muted">{t(row.label)}</Text>
-                <Body>{`${t('conflicts.yours')}: ${shown(row.mine)}`}</Body>
-                <Body>{`${t('conflicts.office')}: ${shown(row.office)}`}</Body>
-              </View>
-            ))}
-            {view.canSendAgain ? (
-              <>
-                <Button
-                  label={t('conflicts.keep')}
-                  pending={pending === item.id}
-                  onPress={() => {
-                    choose(item.id, 'mine');
-                  }}
-                />
+      {differ.map((row) => (
+        <Facts key={row.field}>
+          <Fact label={`${t(row.label)}. ${t('conflicts.yours')}`} long>
+            {shownWords(row.mine)}
+          </Fact>
+          <Fact label={t('conflicts.office')} long>
+            {shownWords(row.office)}
+          </Fact>
+        </Facts>
+      ))}
+      <Actions
+        {...(step === undefined
+          ? {}
+          : {
+              main: (
                 <Button
                   variant="secondary"
-                  label={t('conflicts.discard')}
-                  pending={pending === item.id}
+                  label={t(
+                    sentBack(records, step) ? 'conflicts.correct' : 'conflicts.openChecklist',
+                  )}
                   onPress={() => {
-                    choose(item.id, 'theirs');
+                    onChecklist(step.project.id, step.key);
                   }}
                 />
-              </>
-            ) : (
-              <Button
-                variant="secondary"
-                label={t('conflicts.dismiss')}
-                pending={pending === item.id}
-                onPress={() => {
-                  choose(item.id, 'theirs');
-                }}
-              />
-            )}
-          </View>
-        );
-      })}
-    </Screen>
+              ),
+            })}
+        other={
+          <Button
+            variant="secondary"
+            label={t('conflicts.takeOff')}
+            pending={pending}
+            onPress={onTakeOff}
+          />
+        }
+      />
+    </Section>
   );
+}
+
+/** `At the office, Meena Sharma, on 22-12-2026 at 17:05`, as much of it as the phone knows. */
+function officeWords({ officeAt, officeBy }: ConflictRow, now: Date): string {
+  if (officeAt === undefined) return t('conflicts.office');
+  const when = saidWhen(officeAt, now);
+  return officeBy === undefined
+    ? t('conflicts.officeAt', { when })
+    : t('conflicts.officeBy', { name: officeBy, when });
+}
+
+/** Whether the office sent the step's last checklist back. */
+function sentBack(
+  records: JobRecords,
+  { project, key }: { project: JobRecords['projects'][number]; key: string },
+): boolean {
+  const step = records.milestones.find((m) => m.projectId === project.id && m.key === key);
+  const [last] = records.inspections
+    .filter((i) => i.milestoneId === step?.id)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  return last?.state === 'rejected';
 }

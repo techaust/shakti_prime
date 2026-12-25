@@ -18,6 +18,8 @@ import {
   type CallQueuePageDto as CallQueuePage,
   type CallQueueReason,
   type DialNumberDto as DialNumber,
+  type PermissionKey,
+  type Principal,
   type TeamQueueDto as TeamQueue,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
@@ -30,6 +32,7 @@ import { istDayStart } from '../../numbering/financial-year';
 import { unansweredAttempts } from '../../telecom/call-schedule';
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { listTimeline } from '../crm/customers';
 import { teamIn } from '../crm/list-lead-assignees';
 import { effectiveDispositions } from '../crm/pipeline-settings';
@@ -65,6 +68,25 @@ function checkCaller(ctx: Ctx): void {
     throw new DomainError('forbidden', 'the calling screens are for people, not agents');
   }
   checkPermission(ctx.principal, 'calls.log', 'own');
+}
+
+/** What a queue is read under: the leads in it and the calls made. */
+const QUEUE_READ: readonly PermissionKey[] = ['calls.log', 'crm.lead.read'];
+
+/**
+ * Refuses a reader who may not see the leads another person works: they need `calls.log` at team
+ * scope, and a team reader the request of one company, where their team is. A request for several
+ * carries no team (`readsTeamsApart()`), so it would show them none of the person's leads and the
+ * screen would say there are none.
+ */
+export function checkMember(ctx: Pick<Ctx, 'principal' | 'entityIds'>, personId: string): void {
+  if (personId === ctx.principal.id) return;
+  checkPermission(ctx.principal, 'calls.log', 'team');
+  if (readsTeamsApart({ ...ctx.principal, entityIds: [...ctx.entityIds] }, QUEUE_READ)) {
+    throw new DomainError('validation_failed', 'a team member’s leads are read in one company', {
+      reason: 'member_needs_company',
+    });
+  }
 }
 
 /** The request's companies, narrowed to one when the input names it. */
@@ -199,9 +221,9 @@ export function callQueuePageSql(
  * by score (highest first) and age (oldest first), keyset on that order. The page is read as of
  * one moment (`asOf`), which the cursor carries, so a lead does not jump between pages as calls
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
- * team scope or wider); RLS still decides which of their leads the reader sees. Only the page's
- * customers are read after: name, village, the main phone's last four digits and whether consent
- * to calls was withdrawn.
+ * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
+ * their leads the reader sees. Only the page's customers are read after: name, village, the main
+ * phone's last four digits and whether consent to calls was withdrawn.
  */
 export async function listCallQueue(
   ctx: Ctx,
@@ -211,7 +233,7 @@ export async function listCallQueue(
   const input = parseQueryInput(ListCallQueueInput, rawInput, 'calls.queue.list');
   checkCaller(ctx);
   const callerId = input.callerId ?? ctx.principal.id;
-  if (callerId !== ctx.principal.id) checkPermission(ctx.principal, 'calls.log', 'team');
+  checkMember(ctx, callerId);
   const entityIds = companies(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(QueueCursor, input.cursor);
   const asOf = after === undefined ? now : new Date(after.asOf);
@@ -532,6 +554,52 @@ export async function listTeamQueues(
   now: Date = new Date(),
 ): Promise<TeamQueue[]> {
   const input = parseQueryInput(ListTeamQueuesInput, rawInput, 'calls.team_queues.list');
+  const members = await teamMembers(ctx, input);
+  if (members.length === 0) return [];
+  return teamQueues(members, [
+    await queueCounts(ctx, members, companies(ctx, input.entityId), now),
+  ]);
+}
+
+/**
+ * The team lead's view of a whole request: the callers of their teams in one read, as ever, and for
+ * a team reader of several companies what waits in the queues counted company by company
+ * (`readAcrossCompanies()`), since a request for them all carries no team and would count nothing.
+ */
+export async function listTeamQueuesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<TeamQueue[]> {
+  const input = parseQueryInput(ListTeamQueuesInput, rawInput, 'calls.team_queues.list');
+  if (input.entityId !== undefined) {
+    return read({ entityIds: [input.entityId] }, (ctx) => listTeamQueues(ctx, input, now));
+  }
+  if (!readsTeamsApart(principal, QUEUE_READ)) {
+    return read({}, (ctx) => listTeamQueues(ctx, input, now));
+  }
+  const members = await read({}, (ctx) => teamMembers(ctx, input));
+  if (members.length === 0) return [];
+  return teamQueues(
+    members,
+    await readAcrossCompanies(principal, QUEUE_READ, undefined, read, (ctx) =>
+      queueCounts(ctx, members, ctx.entityIds, now),
+    ),
+  );
+}
+
+type TeamQueuesInput = z.output<typeof ListTeamQueuesInput>;
+
+/** A caller of a team in one company. */
+interface TeamMember {
+  id: string;
+  name: string;
+  entityId: number;
+}
+
+/** The callers the caller sees in each company, by name. */
+async function teamMembers(ctx: Ctx, input: TeamQueuesInput): Promise<TeamMember[]> {
   checkCaller(ctx);
   checkPermission(ctx.principal, 'calls.log', 'team');
   const entityIds = companies(ctx, input.entityId);
@@ -551,7 +619,7 @@ export async function listTeamQueues(
         teams.map((t) => sql`(${t.entityId}::smallint, ${t.teamId}::uuid)`),
         sql`, `,
       )})`;
-  const members = await ctx.tx
+  return ctx.tx
     .selectDistinct({ id: p.id, name: p.displayName, entityId: uer.entityId })
     .from(uer)
     .innerJoin(p, and(eq(p.id, uer.userId), eq(p.kind, 'user'), isNull(p.archivedAt)))
@@ -559,8 +627,15 @@ export async function listTeamQueues(
     .where(and(inArray(uer.entityId, entityIds), reach, sql`app.user_is_active(${p.id})`))
     .orderBy(asc(p.displayName), asc(p.id), asc(uer.entityId))
     .limit(MAX_TEAM_CALLERS);
-  if (members.length === 0) return [];
+}
 
+/** What waits in the members' queues in some companies, and the calls they made today. */
+async function queueCounts(
+  ctx: Ctx,
+  members: readonly TeamMember[],
+  entityIds: readonly number[],
+  now: Date,
+) {
   const ids = [...new Set(members.map((m) => m.id))];
   const counts = (await ctx.tx.execute(teamQueueCountsSql(ids, entityIds, now))) as unknown as {
     owner_id: string;
@@ -579,12 +654,21 @@ export async function listTeamQueues(
     .where(
       and(
         inArray(schema.calls.callerId, ids),
-        inArray(schema.calls.entityId, entityIds),
+        inArray(schema.calls.entityId, [...entityIds]),
         sql`${schema.calls.startedAt} >= ${istDayStart(now).toISOString()}::timestamptz`,
       ),
     )
     .groupBy(schema.calls.callerId, schema.calls.entityId);
+  return { counts, today };
+}
 
+/** The members each with their queue; a caller's queue in a company is counted in that company. */
+function teamQueues(
+  members: readonly TeamMember[],
+  parts: readonly Awaited<ReturnType<typeof queueCounts>>[],
+): TeamQueue[] {
+  const counts = parts.flatMap((p) => p.counts);
+  const today = parts.flatMap((p) => p.today);
   return members.map((m) => {
     const c = counts.find((x) => x.owner_id === m.id && x.entity_id === m.entityId);
     const n = today.find((x) => x.callerId === m.id && x.entityId === m.entityId);

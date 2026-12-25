@@ -105,7 +105,7 @@ export const proposeVisit = defineCommand({
     };
     const conflicts = findScheduleConflicts(slot, busy.facts.visits, busy.facts.away);
     // An agent never saves over a conflict: the customer is offered new times instead.
-    overrideFor(ctx, conflicts, null);
+    overrideFor(ctx, conflicts, { overrideReason: null, seenAway: [] });
     const travelMin = travelFromPrevious(slot, busy.facts.visits);
     // The line the reply sent to the customer must still hold for this pick to stand.
     const expected = visitOfferLine(offer.position, offer.startsAt);

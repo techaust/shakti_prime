@@ -46,7 +46,7 @@ import {
 } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 export type { VisitTarget };
 import { ConflictList } from './conflict-list';
@@ -61,8 +61,10 @@ export interface Assignees {
  * Books a visit to a step from the queue, or moves one, by keyboard as well as by mouse: who does
  * it (an engineer or a crew), the day, the start and how long. Before saving, the visit's
  * conflicts are named by the same check the command makes; to save over them the person gives a
- * reason, which the visit keeps and the Activity log records. A new visit can take one of the slot
- * finder's free times.
+ * reason, which the visit keeps and the Activity log records. The save itself may find one more,
+ * approved leave of somebody not on the board so far: it is named in the same list, and a reason
+ * already typed does not carry the save over it. A new visit can take one
+ * of the slot finder's free times.
  */
 export function VisitForm({
   target,
@@ -75,7 +77,8 @@ export function VisitForm({
   target: VisitTarget;
   assignees: Assignees;
   today: string;
-  nameOf: (personId: string) => string;
+  /** The name of a person or a crew, as the board gives it. */
+  nameOf: (id: string) => string;
   onClose: () => void;
   onDone: (saved: ScheduleSlotDto) => void;
 }) {
@@ -134,10 +137,16 @@ export function VisitForm({
     const booking = submitter?.getAttribute('value') === 'book';
     setIntent(booking ? 'book' : 'propose');
     const save = (overrideReason: string | null) => {
-      const input = saveInputOf(target, visit, overrideReason);
-      if ('slotId' in input) move.run(input, onDone);
-      else if (booking) book.run(input, onDone);
-      else propose.run(input, onDone);
+      const shown = overrideReason === null ? undefined : conflicts;
+      const input = saveInputOf(target, visit, overrideReason, shown);
+      const options = {
+        onFailed: (failure: CommandFailure) => {
+          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
+        },
+      };
+      if ('slotId' in input) move.run(input, onDone, options);
+      else if (booking) book.run(input, onDone, options);
+      else propose.run(input, onDone, options);
     };
     const step = visitStep(conflicts, reason);
     setReasonMissing(step === 'askReason');
@@ -156,6 +165,19 @@ export function VisitForm({
   }
 
   const clashing = conflicts !== undefined && conflicts.length > 0;
+  // The visit's own person or crew, and the one a drop asked for, stay in the lists by the name the
+  // board gives, though they are no engineer or the crew is archived since.
+  const kept = target.mode === 'move' ? [target.slot, target.dropped ?? target.slot] : [];
+  const withKept = (
+    offered: readonly { id: string; name: string }[],
+    of: 'engineerId' | 'crewId',
+  ) => {
+    const ids = new Set(kept.map((k) => k[of]).filter((id) => id !== null));
+    for (const { id } of offered) ids.delete(id);
+    return [...offered, ...[...ids].map((id) => ({ id, name: nameOf(id) }))];
+  };
+  const engineers = withKept(assignees.engineers, 'engineerId');
+  const crews = withKept(assignees.crews, 'crewId');
   return (
     <Dialog
       open
@@ -183,18 +205,18 @@ export function VisitForm({
               }}
             >
               <option value="">{t('whoChoose')}</option>
-              {assignees.engineers.length > 0 ? (
+              {engineers.length > 0 ? (
                 <optgroup label={t('engineers')}>
-                  {assignees.engineers.map((p) => (
+                  {engineers.map((p) => (
                     <option key={p.id} value={`e:${p.id}`}>
                       {p.name}
                     </option>
                   ))}
                 </optgroup>
               ) : null}
-              {assignees.crews.length > 0 ? (
+              {crews.length > 0 ? (
                 <optgroup label={t('crews')}>
-                  {assignees.crews.map((c) => (
+                  {crews.map((c) => (
                     <option key={c.id} value={`c:${c.id}`}>
                       {c.name}
                     </option>

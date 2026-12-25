@@ -1,12 +1,16 @@
-import type { CallQueueItemDto, DispositionDto } from '@shakti/contracts';
+import type { CallQueueItemDto, CallQueuePageDto, DispositionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   defaultCallbackLocal,
+  memberOf,
+  memberTeamInput,
   nextLead,
   outcomeForKey,
   outcomeNeeds,
+  queueInput,
   shortcutFor,
   suggestedLostReason,
+  withNextPage,
 } from './calling';
 
 const key = (
@@ -94,5 +98,73 @@ describe('defaultCallbackLocal', () => {
     // 23:30 IST on the 5th is still the 5th in India: the 6th at 10:00.
     expect(defaultCallbackLocal(new Date('2026-10-05T18:00:00Z'))).toBe('2026-10-06T10:00');
     expect(defaultCallbackLocal(new Date('2026-10-31T20:00:00+05:30'))).toBe('2026-11-01T10:00');
+  });
+});
+
+describe('queueInput', () => {
+  const callerId = '01990000-0000-7000-8000-00000000e001';
+
+  it('reads the caller’s own queue in every company of the request', () => {
+    expect(queueInput(undefined)).toEqual({ limit: 50 });
+    expect(queueInput(undefined, 'next')).toEqual({ limit: 50, cursor: 'next' });
+    expect(queueInput(undefined, null)).toEqual({ limit: 50 });
+  });
+
+  it('reads a member’s queue in the company of the address, the first time and every time after', () => {
+    const member = { callerId, entityId: 2 };
+    expect(queueInput(member)).toEqual({ limit: 50, callerId, entityId: 2 });
+    expect(queueInput(member, 'next')).toEqual({
+      limit: 50,
+      cursor: 'next',
+      callerId,
+      entityId: 2,
+    });
+  });
+
+  it('names no company when the address has none', () => {
+    expect(queueInput({ callerId })).toEqual({ limit: 50, callerId });
+  });
+});
+
+describe('memberOf and memberTeamInput', () => {
+  const [me, other] = ['e001', 'e002'].map((n) => `01990000-0000-7000-8000-00000000${n}`) as [
+    string,
+    string,
+  ];
+
+  it('takes the person and the company of the address, one’s own row of the team among them', () => {
+    expect(memberOf(other, '2', me)).toEqual({ callerId: other, entityId: 2 });
+    expect(memberOf(other, undefined, me)).toEqual({ callerId: other });
+    // One's own queue in one company is what that row counts; with no company it is one's own screen.
+    expect(memberOf(me, '2', me)).toEqual({ callerId: me, entityId: 2 });
+    expect(memberOf(me, undefined, me)).toBeUndefined();
+    expect(memberOf(me, 'two', me)).toBeUndefined();
+    expect(memberOf(me.toUpperCase(), undefined, me)).toBeUndefined();
+  });
+
+  it('takes nothing that names no person', () => {
+    for (const person of [undefined, '', 'me', [other, me], `${other}0`]) {
+      expect(memberOf(person, '2', me)).toBeUndefined();
+    }
+  });
+
+  it('asks for the member’s name in the company of the address alone', () => {
+    expect(memberTeamInput({ callerId: other, entityId: 2 })).toEqual({ entityId: 2 });
+    expect(memberTeamInput({ callerId: other })).toEqual({});
+  });
+});
+
+describe('withNextPage', () => {
+  it('adds the page after what is shown, less the leads already there', () => {
+    const page = (nextCursor: string | null, ...ids: string[]) =>
+      ({
+        items: ids.map((opportunityId) => ({ opportunityId })),
+        nextCursor,
+        asOf: `asOf ${ids[0] ?? ''}`,
+      }) as CallQueuePageDto;
+    expect(withNextPage(page('next', 'a', 'b'), page(null, 'b', 'c'))).toEqual({
+      ...page(null, 'a', 'b', 'c'),
+      asOf: 'asOf b',
+    });
   });
 });

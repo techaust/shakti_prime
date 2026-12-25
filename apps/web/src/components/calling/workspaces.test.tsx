@@ -5,6 +5,7 @@ import type {
   ConvertingBoardDto,
   CopilotPanelDto,
   InboxItemDto,
+  LeadSearchHitDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
@@ -354,16 +355,86 @@ async function open(who: Who): Promise<void> {
 const screens = [
   {
     name: 'Calling',
-    start: () => mount(<CallingScreen initialQueue={queue} initialLead={lead('a')} />),
+    start: (companies?: Record<number, string>) =>
+      mount(<CallingScreen initialQueue={queue} initialLead={lead('a')} companies={companies} />),
   },
   {
     name: 'Converting',
-    start: async () => {
-      await mount(<ConvertingScreen initialBoard={board} canWrite />);
+    start: async (companies?: Record<number, string>) => {
+      await mount(<ConvertingScreen initialBoard={board} canWrite companies={companies} />);
       await open('a');
     },
   },
 ];
+
+/** Searches the workspace for leads, and answers with these. */
+async function search(hits: LeadSearchHitDto[]): Promise<void> {
+  const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+  if (box === null) throw new Error('no search');
+  box.value = 'Dhanna';
+  await act(async () => {
+    box.form?.requestSubmit();
+    await settled();
+  });
+  await last('searchCallLeads').ok(hits);
+}
+const results = () =>
+  [...host.querySelectorAll(`[aria-label="${en.calling.search.results}"] button`)].map(
+    (b) => b.textContent,
+  );
+
+// One customer of two companies is a lead of each: the call's number, its consent and its outcome
+// go to the company of the one opened, so it is told apart before the call and during it.
+describe.each(screens)('$name, a customer of several companies', ({ start }) => {
+  const COMPANIES = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
+  const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
+    id: leadId(who),
+    entityId,
+    pipelineKey: 'farmer_pumps',
+    state: 'open',
+    customerName: NAMES.a,
+    village: 'Bagru',
+  });
+
+  it('names the company on each lead found and on the one that opens', async () => {
+    await start(COMPANIES);
+    expect(
+      host.querySelector('section:has(#calling-lead, #converting-lead)')?.textContent,
+    ).toContain(COMPANIES[1]);
+    await search([hit('b', 1), hit('c', 2)]);
+    expect(results()).toEqual([
+      `${NAMES.a} · Bagru ${COMPANIES[1]}`,
+      `${NAMES.a} · Bagru ${COMPANIES[2]}`,
+    ]);
+    await click(button(COMPANIES[2]));
+    expect(last('loadCallLead').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
+    await last('loadCallLead').ok({ ...lead('c'), customerName: NAMES.a, entityId: 2 });
+    expect(heading()).toBe(NAMES.a);
+    const open = host.querySelector('section:has(#calling-lead, #converting-lead)')?.textContent;
+    expect(open).toContain(COMPANIES[2]);
+    expect(open).not.toContain(COMPANIES[1]);
+  });
+
+  it('names none while one company is viewed', async () => {
+    await start();
+    await search([hit('b', 1)]);
+    expect(results()).toEqual([`${NAMES.a} · Bagru`]);
+    expect(text()).not.toContain(COMPANIES[1]);
+  });
+});
+
+describe('Calling, the next page of a queue', () => {
+  it('does not repeat a lead whose place changed between the two pages', async () => {
+    const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
+    await mount(<CallingScreen initialQueue={first} initialLead={null} companies={undefined} />);
+    atOnce.set('listCallQueue', () => ({ ...queue, items: [queueItem('b'), queueItem('c')] }));
+    await click(button(en.common.loadMore));
+    const shown = [...host.querySelectorAll('ol button')].map((b) =>
+      WHO.find((who) => b.textContent.includes(NAMES[who])),
+    );
+    expect(shown).toEqual(['a', 'b', 'c']);
+  });
+});
 
 describe.each(screens)('$name, one lead after another', ({ start }) => {
   it('saves a call with the moment its number was shown', async () => {
@@ -525,7 +596,7 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
 
 describe('Converting, a lead on its way', () => {
   it('opens on the part last asked for', async () => {
-    await mount(<ConvertingScreen initialBoard={board} canWrite />);
+    await mount(<ConvertingScreen initialBoard={board} canWrite companies={undefined} />);
     await click(button(en.converting.next.rule.callback_due));
     await click(button(en.converting.next.rule.sizing_missing));
     expect(calls('loadCallLead')).toHaveLength(1);
@@ -533,5 +604,62 @@ describe('Converting, a lead on its way', () => {
     expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
       en.converting.panel.sizing,
     );
+  });
+});
+
+// An Executive changed the call results while the caller had the lead open: the result that was
+// pressed is no longer there. Its key may now stand for another one, which is never saved for it.
+describe.each(screens)('$name, call results changed meanwhile', ({ start }) => {
+  it('brings the new list by itself, and saves nothing until the caller chooses again', async () => {
+    await start();
+    const read = calls('loadCallLead').length;
+    await press('3');
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e003') });
+    await last('logCall').refuse('disposition_not_offered');
+    expect(text()).toContain(en.errors.disposition_not_offered);
+    expect(calls('loadCallLead')).toHaveLength(read + 1);
+
+    const [old] = lead('a').dispositions;
+    if (old === undefined) throw new Error('no call result');
+    await last('loadCallLead').ok({
+      ...lead('a'),
+      dispositions: [{ ...old, id: id('e009'), code: 'switched_off', label: 'Phone switched off' }],
+    });
+    expect(button('Phone switched off').disabled).toBe(false);
+    expect(buttons().some((b) => b.textContent.includes('Not reachable'))).toBe(false);
+    expect(text()).toContain(en.errors.disposition_not_offered);
+    expect(calls('logCall')).toHaveLength(1);
+
+    await press('3');
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e009') });
+    expect(calls('logCall')).toHaveLength(2);
+  });
+
+  it('closes the detail asked for a result that is gone', async () => {
+    const [old] = lead('a').dispositions;
+    if (old === undefined) throw new Error('no call result');
+    await start();
+    await click(button(NAMES.c));
+    await last('loadCallLead').ok({
+      ...lead('c'),
+      dispositions: [{ ...old, nextAction: 'not_interested', label: 'Not interested' }],
+    });
+    await press('3');
+    const dialog = () => document.querySelector('[role="dialog"]');
+    // Its code is fetched when it is first asked.
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(dialog()).not.toBeNull();
+      });
+    });
+    const form = dialog()?.querySelector('form');
+    if (form == null) throw new Error('no question for the reason');
+    await act(async () => {
+      form.requestSubmit();
+      await settled();
+    });
+    await last('logCall').refuse('disposition_not_offered');
+    expect(dialog()).toBeNull();
+    expect(text()).toContain(en.errors.disposition_not_offered);
   });
 });

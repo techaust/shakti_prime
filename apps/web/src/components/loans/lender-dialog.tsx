@@ -30,7 +30,7 @@ export function LenderDialog({
   entityId: number;
   lender: LenderDto | undefined;
   onClose: () => void;
-  onSaved: (saved: string) => void;
+  onSaved: (saved: LenderDto, notice: string) => void;
 }) {
   const t = useTranslations('loans.lenders');
   const common = useTranslations('common');
@@ -50,12 +50,12 @@ export function LenderDialog({
     }
     setProblem(false);
     if (lender === undefined) {
-      add.run({ entityId, name }, () => {
-        onSaved(t('added'));
+      add.run({ entityId, name }, (saved) => {
+        onSaved(saved, t('added'));
       });
     } else {
-      rename.run({ entityId, lenderId: lender.id, name }, () => {
-        onSaved(t('renamed'));
+      rename.run({ entityId, lenderId: lender.id, name }, (saved) => {
+        onSaved(saved, t('renamed'));
       });
     }
   }

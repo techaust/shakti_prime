@@ -3,21 +3,28 @@
 // Light theme only. The QR code carries `SP1:<kind>:<id>` (`labelPayload()` in @shakti/domain),
 // so a scan opens the record whatever its name or code says by then.
 import type { LabelSize } from '@shakti/contracts';
+import { labelColors } from '@shakti/tokens';
 import { printCopy } from './copy';
 import { html, trusted, type Html } from './html';
 import {
+  binCodeParts,
   breakable,
+  CODE_GAP,
   LABEL_BOX,
   labelStep,
   linesAtMost,
+  mayBeCut,
+  START_SHARE,
   stepClass,
+  typeOf,
+  type LabelPart,
+  type LabelRow,
   type LabelStep,
-  type LabelWords,
 } from './label-fit';
 import { QUIET_ZONE, qrSvg } from './qr';
 import { baseCss, type TemplateOptions } from './styles';
 
-/** A serial's label: its company, item, SKU and serial number. */
+/** A serial's label: its item, SKU and serial number, and its company. */
 export interface SerialLabelPrint {
   kind: 'serial';
   qrPayload: string;
@@ -27,7 +34,7 @@ export interface SerialLabelPrint {
   serialNo: string;
 }
 
-/** A bin's label: its code large, for reading across an aisle, and its hub. */
+/** A bin's label: the end of its code large, for reading across an aisle, and its hub. */
 export interface BinLabelPrint {
   kind: 'bin';
   qrPayload: string;
@@ -44,6 +51,7 @@ export interface PackageLabelPrint {
   kind: 'package';
   qrPayload: string;
   hubName: string;
+  hubCode: string;
   challanNo: string;
   packageNo: number;
   packageCount: number;
@@ -61,17 +69,18 @@ export const LABEL_STOCK: Record<LabelSize, { widthMm: number; heightMm: number 
 
 // Label text is set in points for the printed size (`LABEL_BOX`); the design's smallest is 6.5 pt
 // (about 1.7 mm cap height), readable on a 203 dpi thermal print. Codes too long for it are set
-// smaller, never cut (`labelStep()`).
+// smaller, never cut (`labelStep()`). Every word and the code are pure black on white
+// (`labelColors`): a thermal printer prints black or nothing, and a grey becomes loose dots.
 //
 // The code's picture holds its own four-module quiet zone, so it sits at the label's edge with no
 // padding on that side. Every payload is 42 characters, a version 3 code of 29 modules, 37 with
-// the quiet zone: on 50 × 25 mm stock the picture is 23 mm, a module about 0.62 mm (5 dots of a
-// 203 dpi printer) and the code 18 mm; on 100 × 50 mm it is 46 mm, a module about 1.24 mm.
+// the quiet zone: on 50 × 25 mm stock the picture is 18.5 mm, a module 0.5 mm, which is 4 dots of
+// a 203 dpi printer; on 100 × 50 mm it is 46 mm, a module about 1.24 mm.
 const frame: Record<LabelSize, string> = {
   '50x25': `
 @page{size:50mm 25mm;margin:0;}
 .label{width:50mm;height:25mm;padding:1mm 1.5mm 1mm 0;gap:0.5mm;}
-.label .qr svg{width:23mm;height:23mm;display:block;}
+.label .qr svg{width:18.5mm;height:18.5mm;display:block;}
 `,
   '100x50': `
 @page{size:100mm 50mm;margin:0;}
@@ -81,81 +90,93 @@ const frame: Record<LabelSize, string> = {
 };
 
 const shared = `
-.label{display:flex;align-items:center;overflow:hidden;break-after:page;}
-.label .text{min-width:0;display:flex;flex-direction:column;}
-.label .over{color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.label .name{font-weight:590;overflow-wrap:anywhere;}
-.label .field span{color:var(--text-muted);}
-.label .field b{font-weight:590;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.label{display:flex;align-items:center;overflow:hidden;break-after:page;color:${labelColors.ink};background:${labelColors.paper};}
+.label .qr{flex:none;}
+.label .text{flex:1;min-width:0;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;}
+.label .text div{overflow-wrap:anywhere;}
+.label .text .over{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.label .text .long{display:flex;flex-wrap:wrap;column-gap:${String(CODE_GAP)}em;overflow:visible;}
+.label .long .start{flex:1 1 ${String(START_SHARE * 100)}%;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.label .long .value{flex:none;white-space:normal;}
+.label .name,.label .before,.label .place{font-weight:510;}
+.label .lead,.package .name{font-weight:590;}
+.label .name{text-wrap:balance;}
+.label .value{display:inline-block;max-width:100%;}
 `;
 
-/** One step's rules: its type sizes, its captions, and where the name ends. */
-function stepCss(step: LabelStep, size: LabelSize): string {
-  const box = LABEL_BOX[size];
-  const at = `.${stepClass(step)}`;
-  const type = ({ size: pt, line }: { size: number; line: number }, share: number) =>
-    `font-size:${(pt * share).toFixed(2)}pt;line-height:${(line * share).toFixed(2)}pt;`;
-  const above = step.captions === 'above';
+/** One step's rules for one kind of label: its type sizes, and where the name ends. */
+function stepCss(kind: LabelPrint['kind'], step: LabelStep, size: LabelSize): string {
+  const { gap, type } = LABEL_BOX[size];
+  const at = `.${kind}.${stepClass(step)}`;
+  const parts = Object.keys(type[kind]) as LabelPart[];
   return `
-${at} .text{gap:${(box.gap * step.rest).toFixed(2)}mm;}
-${at} .over{${type(box.over, step.rest)}}
-${at} .name{${type(box.name, step.name)}}
-.bin${at} .name{${type(box.binName, step.name)}}
-${at} .field{${type(box.field, step.rest)}}
-${above ? `${at} .field span{display:block;${type(box.caption, step.rest)}}` : ''}
+${at} .text{gap:${(gap * step.rest).toFixed(2)}mm;}
+${parts
+  .map((part) => {
+    const { size: pt, line } = typeOf(kind, part, size, step);
+    return `${at} .${part}{font-size:${pt.toFixed(2)}pt;line-height:${line.toFixed(2)}pt;}`;
+  })
+  .join('\n')}
 ${step.nameLines === null ? '' : `${at} .name{display:-webkit-box;-webkit-line-clamp:${String(step.nameLines)};-webkit-box-orient:vertical;overflow:hidden;}`}
 `;
 }
 
 /** The stylesheet of a sheet: only the steps its labels use. */
-function labelCss(steps: readonly LabelStep[], size: LabelSize): string {
-  const used = new Map(steps.map((s) => [stepClass(s), s]));
-  return `${frame[size]}${shared}${[...used.values()].map((s) => stepCss(s, size)).join('')}`;
+function labelCss(
+  set: readonly { kind: LabelPrint['kind']; step: LabelStep }[],
+  size: LabelSize,
+): string {
+  const used = new Map(set.map((s) => [`${s.kind} ${stepClass(s.step)}`, s]));
+  const steps = [...used.values()].map(({ kind, step }) => stepCss(kind, step, size));
+  return `${frame[size]}${shared}${steps.join('')}`;
 }
 
-/** What a label says beside its code. */
-interface LabelText extends LabelWords {
-  over: string;
-}
-
-/** The words of one label. */
-export function labelText(label: LabelPrint): LabelText {
+/**
+ * The words of one label, from the top, by what its reader looks for: an item's name and the
+ * number that is its own, the shelf at the end of a bin's code, which package of how many this is
+ * and where it goes.
+ */
+export function labelRows(label: LabelPrint): LabelRow[] {
   const t = printCopy();
   switch (label.kind) {
     case 'serial':
-      return {
-        nameIsCode: false,
-        nameWhole: false,
-        over: label.companyName,
-        name: label.itemName,
-        fields: [
-          { caption: t('label.item'), value: label.sku },
-          { caption: t('label.serial'), value: label.serialNo },
-        ],
-      };
-    case 'bin':
-      return {
-        nameIsCode: true,
-        nameWhole: true,
-        over: label.hubName,
-        name: label.binCode,
-        fields: [{ caption: t('label.hub'), value: label.hubCode }],
-      };
+      return [
+        { part: 'name', text: label.itemName },
+        { part: 'field', text: label.sku },
+        {
+          part: 'lead',
+          text: label.serialNo,
+          above: { part: 'caption', text: t('label.serial') },
+        },
+        { part: 'over', text: label.companyName },
+      ];
+    case 'bin': {
+      const { before, end } = binCodeParts(label.binCode);
+      return [
+        { part: 'over', text: label.hubName },
+        {
+          part: 'lead',
+          text: end,
+          ...(before === '' ? {} : { above: { part: 'before', text: before } }),
+        },
+        { part: 'field', title: t('label.hub'), text: label.hubCode },
+      ];
+    }
     case 'package':
-      return {
-        nameIsCode: false,
-        nameWhole: true,
-        over: label.hubName,
-        name: label.toName,
-        fields: [
-          { caption: t('label.challan'), value: label.challanNo },
-          {
-            caption: t('label.package'),
-            value: t('label.packageOf', { n: label.packageNo, count: label.packageCount }),
-          },
-          ...(label.place === null ? [] : [{ caption: t('label.place'), value: label.place }]),
-        ],
-      };
+      return [
+        { part: 'over', text: label.hubName, code: label.hubCode },
+        {
+          part: 'lead',
+          text: t('label.packageOf', { n: label.packageNo, count: label.packageCount }),
+        },
+        {
+          part: 'name',
+          text: label.toName,
+          ...(label.place === null ? {} : { above: { part: 'caption', text: t('label.place') } }),
+        },
+        ...(label.place === null ? [] : [{ part: 'place' as const, text: label.place }]),
+        { part: 'field', title: t('label.challan'), text: label.challanNo },
+      ];
   }
 }
 
@@ -168,18 +189,30 @@ function words(text: string, width: number, size: number): Html {
   )}`;
 }
 
-function labelHtml(text: LabelText, size: LabelSize, step: LabelStep): Html {
-  const box = LABEL_BOX[size];
-  const name = (text.nameIsCode ? box.binName : box.name).size * step.name;
-  const field = box.field.size * step.rest;
-  return html`<div class="over">${text.over}</div>
-    <div class="name">${words(text.name, box.width, name)}</div>
-    ${text.fields.map(
-      ({ caption, value }) =>
-        html`<div class="field">
-          <span>${caption}</span> <b>${words(value, box.width, field)}</b>
-        </div>`,
-    )}`;
+function rowHtml(kind: LabelPrint['kind'], row: LabelRow, size: LabelSize, step: LabelStep): Html {
+  const { width } = LABEL_BOX[size];
+  const line = (part: LabelPart, text: string, title?: string) => {
+    const said = words(text, width, typeOf(kind, part, size, step).size);
+    return html`<div class="${part}">
+      ${title === undefined ? said : html`${title} <span class="value">${said}</span>`}
+    </div>`;
+  };
+  // One line holds whose it is: a name that may end in "…" there has its code whole beside it, or
+  // under it where the code is long.
+  if (row.code !== undefined && mayBeCut(row, width, typeOf(kind, row.part, size, step).size)) {
+    return html`<div class="${row.part} long">
+      <span class="start">${row.text}</span> <span class="value">${row.code}</span>
+    </div>`;
+  }
+  const text = line(row.part, row.text, row.title);
+  if (row.above === undefined) return text;
+  if (row.above.part === 'caption') {
+    return html`<div>${step.captions && line('caption', row.above.text)}${text}</div>`;
+  }
+  // A bin's code is one word however it is set, so it is named whole to whoever hears the page.
+  return html`<div role="group" aria-label="${row.above.text}${row.text}">
+    ${line('before', row.above.text)}${text}
+  </div>`;
 }
 
 /** One HTML document holding every label, one per page, in the order given. */
@@ -188,9 +221,12 @@ export async function renderLabelsHtml(
   size: LabelSize,
   options: TemplateOptions = {},
 ): Promise<string> {
-  const codes = await Promise.all(labels.map((l) => qrSvg(l.qrPayload, QUIET_ZONE)));
-  const texts = labels.map(labelText);
-  const set = texts.map((text) => ({ text, step: labelStep(text, size) }));
+  const ink = { dark: labelColors.ink, light: labelColors.paper };
+  const codes = await Promise.all(labels.map((l) => qrSvg(l.qrPayload, QUIET_ZONE, ink)));
+  const set = labels.map((label) => {
+    const rows = labelRows(label);
+    return { kind: label.kind, rows, step: labelStep(label.kind, rows, size) };
+  });
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -200,20 +236,15 @@ export async function renderLabelsHtml(
           content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
         />
         <style>
-          ${trusted(baseCss(options))}${trusted(
-            labelCss(
-              set.map((s) => s.step),
-              size,
-            ),
-          )}
+          ${trusted(baseCss(options))}${trusted(labelCss(set, size))}
         </style>
       </head>
       <body>
         ${set.map(
-          ({ text, step }, i) =>
-            html`<div class="label ${labels[i]?.kind ?? ''} ${stepClass(step)}">
+          ({ kind, rows, step }, i) =>
+            html`<div class="label ${kind} ${stepClass(step)}">
               <div class="qr">${trusted(codes[i] ?? '')}</div>
-              <div class="text">${labelHtml(text, size, step)}</div>
+              <div class="text">${rows.map((row) => rowHtml(kind, row, size, step))}</div>
             </div>`,
         )}
       </body>

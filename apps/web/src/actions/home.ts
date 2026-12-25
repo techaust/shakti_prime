@@ -2,9 +2,6 @@
 
 import {
   DomainError,
-  hasGrant,
-  type PermissionKey,
-  type Scope,
   type AgentsOverviewDto,
   type BriefingCardDto,
   type CashOverviewDto,
@@ -42,8 +39,8 @@ import {
   readsMargins,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import type { HomeSection } from '../screens/home';
-import { requestMeta, sessionSectionEntities, signedIn, signedInIn } from './support';
+import { anyHolds, can, inEach } from './home-support';
+import { requestMeta, sessionSectionEntities, signedIn, signedInIn, testNow } from './support';
 
 /**
  * The reads of the home page's sections (docs/03-roadmap-appendix/phase1.md §9): thin wrappers over
@@ -51,55 +48,16 @@ import { requestMeta, sessionSectionEntities, signedIn, signedInIn } from './sup
  * section needs; a person who lacks it gets the failure message in that section's place.
  */
 
-/**
- * Runs a section's read once in each company the session gives that section, as the person acts
- * in that company (their grants and team there, not the intersection of "All companies"), and puts
- * the answers together: every read answers one entry per company. The companies come from the
- * session, never from the caller's arguments, so no call opens more transactions than the person
- * holds companies. Each section's `run` names its own query for the slow-query log.
- */
-async function inEach<T>(
-  section: HomeSection,
-  run: (principal: Principal, scope: { entityIds: number[]; requestId: string }) => Promise<T[]>,
-  holds: (principal: Principal) => boolean = () => true,
-): Promise<T[]> {
-  const entityIds = await sessionSectionEntities(section);
-  const { requestId } = await requestMeta();
-  const parts = await Promise.all(
-    entityIds.map(async (entityId) => {
-      const principal = await signedInIn(entityId);
-      return holds(principal) ? run(principal, { entityIds: [entityId], requestId }) : [];
-    }),
-  );
-  return parts.flat();
-}
-
-/**
- * Whether the person holds what a block of RP1a's needs in a company: a block they cannot read
- * anywhere is left out of the page, as the General Manager's figures are, rather than shown as a
- * refusal (an Admin may have taken a grant off an Executive's role).
- */
-const can =
-  (...grants: readonly [PermissionKey, Scope][]) =>
-  (principal: Principal) =>
-    grants.some(([key, scope]) => hasGrant(principal.permissions, key, scope));
-
-/** The companies of a section where the person holds a block's grant; none leaves it out. */
-async function anyHolds(section: HomeSection, holds: (p: Principal) => boolean) {
-  const entityIds = await sessionSectionEntities(section);
-  const principals = await Promise.all(entityIds.map((id) => signedInIn(id)));
-  return principals.some(holds);
-}
-
 /** The caller's queue summary and calls today, in the companies where the person is a caller. */
 export async function homeCaller(): Promise<ActionResult<CallerHomeDto[]>> {
-  return toResult('homeCaller', () =>
-    inEach('caller', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeCallerQuery(context), {
+  return toResult('homeCaller', async () => {
+    const now = await testNow();
+    return inEach('caller', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeCallerQuery(context, now), {
         name: 'homeCaller',
       }),
-    ),
-  );
+    );
+  });
 }
 
 /**
@@ -232,13 +190,14 @@ export async function homeBriefing(): Promise<ActionResult<BriefingCardDto[]>> {
       ]),
     ].sort((a, b) => a - b);
     const { requestId } = await requestMeta();
+    const now = await testNow();
     const parts = await Promise.all(
       entityIds.map(async (entityId) => {
         const principal = await signedInIn(entityId);
         return executeQuery(
           principal,
           { entityIds: [entityId], requestId },
-          (context) => readBriefingCard(context),
+          (context) => readBriefingCard(context, now),
           { name: 'homeBriefing' },
         );
       }),

@@ -89,6 +89,10 @@ async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users where name = 'sync field_engineer')`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
@@ -152,21 +156,26 @@ async function pullOnce(p: Phone, since?: string, limit?: number) {
   return { status: response.status, body: (await response.json()) as unknown };
 }
 
-/** A whole round of pulls from `since`: every change and the cursor it ends with. */
+/**
+ * A whole round of pulls from `since`: every change, the cursor it ends with, and how many changes
+ * had come at each page's end. `limit` is the page size, or tells it from the changes so far.
+ */
 async function pullAll(
   p: Phone,
   since?: string,
-  limit?: number,
-): Promise<{ changes: SyncChange[]; cursor: string; pages: number }> {
+  limit?: (soFar: number) => number,
+): Promise<{ changes: SyncChange[]; cursor: string; pages: number; ends: number[] }> {
   const changes: SyncChange[] = [];
+  const ends: number[] = [];
   let cursor = since;
   for (let pages = 1; pages < 100; pages += 1) {
-    const { status, body } = await pullOnce(p, cursor, limit);
+    const { status, body } = await pullOnce(p, cursor, limit?.(changes.length));
     expect(status, JSON.stringify(body)).toBe(200);
     const page = SyncPullResponse.parse(body);
     changes.push(...page.changes);
+    ends.push(changes.length);
     cursor = page.nextCursor;
-    if (!page.hasMore) return { changes, cursor, pages };
+    if (!page.hasMore) return { changes, cursor, pages, ends };
   }
   throw new Error('the pull never finished');
 }
@@ -427,13 +436,30 @@ describe('sync pull', () => {
     const projects = [
       await makeProject({ owner: manager.principal.id, steps: 4 }),
       await makeProject({ owner: manager.principal.id, steps: 4 }),
+      await makeProject({ owner: manager.principal.id, steps: 4 }),
     ];
     const whole = await pullAll(manager);
-    const paged = await pullAll(manager, undefined, 3);
+    // Pages of 3, but for the middle of the reference data: every item in use, hundreds on a
+    // database used before, which full pages carry to its last two records. A page then ends after
+    // the first of the person's three projects, and others inside their steps and their sites.
+    const reference = ids(whole.changes, 'reference').length;
+    const paged = await pullAll(manager, undefined, (soFar) => {
+      const left = reference - 2 - soFar;
+      if (left <= 0) return 3;
+      return Math.min(left, soFar < 12 ? 3 : WORKSHOP_DEFAULTS.field.syncPageLimit);
+    });
     expect(paged.pages).toBeGreaterThan(3);
     expect(new Set(paged.changes.map((c) => c.id))).toEqual(
       new Set(whole.changes.map((c) => c.id)),
     );
+    const own = ['projects', 'project_milestones', 'customer_sites'] as const;
+    expect(
+      own.filter((collection) =>
+        paged.ends.some((n) =>
+          [paged.changes[n - 1], paged.changes[n]].every((c) => c?.collection === collection),
+        ),
+      ),
+    ).toEqual(own);
 
     // Nothing of these changed since: the next round sends none of them again.
     for (const p of projects) await age(p);

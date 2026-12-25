@@ -6,6 +6,7 @@ import { leadFormOptions } from '../../../../actions/crm';
 import { NewLeadForm } from '../../../../components/leads/new-lead-form';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
+import { PageMessages } from '../../../../i18n/client-messages';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
 import { companyParam } from '../../../../screens/customers';
@@ -51,13 +52,15 @@ export default async function NewLeadPage({
       ) : companies.length === 0 ? (
         <EmptyState message={t('noCompany')} />
       ) : (
-        <NewLeadForm
-          key={typeof query.call === 'string' ? query.call : 'new'}
-          companies={companies}
-          pipelines={options.data.pipelines}
-          sources={options.data.sources}
-          initialEntityId={companyParam(query.company)}
-        />
+        <PageMessages page="/leads/new">
+          <NewLeadForm
+            key={typeof query.call === 'string' ? query.call : 'new'}
+            companies={companies}
+            pipelines={options.data.pipelines}
+            sources={options.data.sources}
+            initialEntityId={companyParam(query.company)}
+          />
+        </PageMessages>
       )}
     </Page>
   );

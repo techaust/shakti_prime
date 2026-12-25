@@ -13,8 +13,10 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
-import { forgetDrafts, settleDrafts, sweepDrafts } from '../capture/drafts';
+import { idsIn, noteIfDrafts } from '../capture/draft-people';
+import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
+import { forgetSignerNames, notSigned } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
@@ -31,15 +33,16 @@ import { uuidv7 } from './uuid';
  *   send: what the person no longer holds leaves the phone.
  * - A command is sent with the key it was given when it was made, however often it is sent, so an
  *   answer lost on a weak signal is answered again from the server's record of it and nothing
- *   happens twice. It leaves the outbox only once the server applied it (or had already).
+ *   happens twice. Once the server applied it (or had already) it is `sent`, and it leaves the outbox
+ *   with the pull that brings what came of it, so the person's own work is always on the page.
  * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
  *   they choose on the Conflicts screen. A later command for the same record waits behind it,
  *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
- * - Each command is the person's who made it. On a shared phone another person's sign-in empties
- *   the records pulled for the earlier one, never their commands: those wait, unsent, until they
- *   sign in again.
+ * - Each command is the person's who made it. A sign-out empties the records pulled for them
+ *   (`forgetRecords`), and so does another person's sign-in on a shared phone, never their
+ *   commands: those wait, unsent, until they sign in again.
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
@@ -70,6 +73,10 @@ const COLLECTION_TABLES = {
   },
   // F4 attendance and expense capture.
   attendance_sites: { table: SYNC_TABLES.attendanceSites, columns: () => ({}) },
+  attendance_events: {
+    table: SYNC_TABLES.attendanceEvents,
+    columns: (r: Record<string, unknown>) => ({ occurred_at: String(r.occurredAt) }),
+  },
   expense_claims: {
     table: SYNC_TABLES.expenseClaims,
     columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
@@ -282,6 +289,11 @@ interface CommandBase<N extends string> {
    * commands wait behind it: the survey's submit is never sent ahead of its photos.
    */
   parentId?: string;
+  /**
+   * What the office's record held when the person began a change that replaces it whole (a claim's
+   * spends): when the office has another since, the person sees both before either is written over.
+   */
+  from?: Record<string, unknown>;
 }
 
 /**
@@ -301,11 +313,12 @@ export type NewCommand<N extends string = string> = CommandBase<N> &
 
 export interface EngineOptions {
   /**
-   * Whose work the store holds (the signed-in person's email): the records pulled for someone else,
-   * from an earlier sign-in on a shared phone, are emptied before the first sync, so no one reads
-   * another's; their commands stay, unsent, until they sign in again.
+   * Whose work the store holds: the signed-in person's id, known from their sign-in on. The
+   * records pulled for someone else, from an earlier sign-in on a shared phone, are emptied before
+   * the first sync, so no one reads another's; their commands stay, unsent, until they sign in
+   * again.
    */
-  owner?: string;
+  owner: string;
   /** The phone's clock, in milliseconds. */
   now?: () => number;
   randomUUID?: () => string;
@@ -325,19 +338,181 @@ export interface EngineOptions {
   photosWaiting?: () => Promise<{ waiting: number; oldestTakenAt: string | null }>;
 }
 
-type Choice = 'mine' | 'theirs';
+/**
+ * The person's choice on a change: the office's, theirs, or, for an edit whose fields someone else
+ * changed later, theirs for the fields named and the office's for the rest.
+ */
+export type Choice = 'mine' | 'theirs' | { mine: readonly string[] };
+
+/** The fields of an edit that the person keeps: those chosen, of the ones the office kept. */
+function chosenFields(row: OutboxModel, choice: Choice): readonly string[] {
+  if (choice === 'theirs') return [];
+  const edited = Object.keys(row.input.editedAt ?? {});
+  const asked = edited.filter((field) => row.kept.length === 0 || row.kept.includes(field));
+  return choice === 'mine' ? asked : asked.filter((field) => choice.mine.includes(field));
+}
+
+/**
+ * An edit with the fields chosen and no other of the person's, each changed at `clientTime`. What
+ * the edit carries unnamed (its record, a site's required type) stays as it was.
+ */
+function onlyFields(
+  input: Record<string, unknown>,
+  fields: readonly string[],
+  clientTime: string,
+): Record<string, unknown> {
+  const left = Object.keys(input.editedAt as Record<string, unknown>).filter(
+    (field) => !fields.includes(field) && field !== 'type',
+  );
+  const without = (values: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(values).filter(([field]) => !left.includes(field)));
+  const { answers } = input;
+  return {
+    ...without(input),
+    ...(typeof answers === 'object' && answers !== null
+      ? { answers: without(answers as Record<string, unknown>) }
+      : {}),
+    editedAt: Object.fromEntries(fields.map((field) => [field, clientTime])),
+  };
+}
+
+/** How often each store was emptied since the app started, so a pull on its way can tell. */
+const timesEmptied = new WeakMap<Database, number>();
+const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
+
+/** What of a claim's spends the person gives, to tell whether two of them say the same. */
+const SPEND_FIELDS = [
+  'id',
+  'category',
+  'spentOn',
+  'amount',
+  'description',
+  'receiptFileId',
+  'projectId',
+] as const;
+
+/** A claim's spends as they are compared, each photo by the office's id where it has one. */
+function spendsOf(record: Record<string, unknown>, fileIds: ReadonlyMap<string, string>): string {
+  const lines = (record.lines ?? []) as Record<string, unknown>[];
+  const fileOf = (value: unknown) =>
+    typeof value === 'string' ? (fileIds.get(value) ?? value) : null;
+  return JSON.stringify(
+    [...lines]
+      .sort((a, b) => (a.id as string).localeCompare(b.id as string))
+      .map((line) =>
+        SPEND_FIELDS.map((f) => (f === 'receiptFileId' ? fileOf(line[f]) : (line[f] ?? null))),
+      ),
+  );
+}
+const CLAIM_CREATE = 'finance.expense.claim.create';
+const CLAIM_UPDATE = 'finance.expense.claim.update';
+const CLAIM_SUBMIT = 'finance.expense.claim.submit';
+const CLAIM_SAVES = [CLAIM_CREATE, CLAIM_UPDATE];
+
+/** Who marked a step done and who changed an answer, as an office's record names them. */
+const COLLEAGUES = ['doneByName', 'answeredBy'] as const;
+
+/** The office's record without the colleagues it names. */
+const unnamed = (server: Record<string, unknown> | null) =>
+  server === null
+    ? null
+    : Object.fromEntries(
+        Object.entries(server).filter(
+          ([name]) => !(COLLEAGUES as readonly string[]).includes(name),
+        ),
+      );
+
+/**
+ * A change waiting for the person's choice holds the office's record, and stays when they sign out:
+ * the colleagues named in it do not. The next pull brings the record, with its names, again.
+ */
+async function withoutColleagues(database: Database): Promise<Model[]> {
+  const waiting = await database
+    .get<OutboxModel>(SYNC_TABLES.outbox)
+    .query(Q.where('status', 'conflict'))
+    .fetch();
+  return waiting.flatMap((row) => {
+    const { server } = row;
+    if (server === null || !COLLEAGUES.some((name) => name in server)) return [];
+    return [
+      row.prepareUpdate((r) => {
+        r._setRaw('server', JSON.stringify(unnamed(server)));
+      }),
+    ];
+  });
+}
+
+/**
+ * The records leave the phone, with the cursor that brought them, the rows of photos the office
+ * has and no work here names any more, and the colleagues' names in the changes to check; inside a
+ * write of the store. The person they were pulled for is noted as having left at `at`, from when
+ * their unsaved forms wait 30 days for them.
+ */
+async function emptyRecords(database: Database, at: number): Promise<void> {
+  timesEmptied.set(database, emptiedSoFar(database) + 1);
+  // The cursor first: were the app closed halfway, the next pull must bring everything again.
+  await database.localStorage.remove(CURSOR_KEY);
+  await database.localStorage.remove(LAST_SYNC_KEY);
+  // What the office has already stood only for its record.
+  const sent = await database
+    .get<OutboxModel>(SYNC_TABLES.outbox)
+    .query(Q.where('status', 'sent'))
+    .fetch();
+  await database.batch(...sent.map((row) => row.prepareDestroyPermanently()));
+  const holder = await database.localStorage.get<string>(OWNER_KEY);
+  if (holder !== undefined) await noteIfDrafts(database, holder, at);
+  const operations: Model[] = [];
+  for (const { table } of Object.values(COLLECTION_TABLES)) {
+    const rows = await database.get<Model>(table).query().fetch();
+    for (const row of rows) operations.push(row.prepareDestroyPermanently());
+  }
+  const named = await idsStillNamed(database);
+  const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+  for (const photo of photos) {
+    if (photo.fileId !== null && !named.has(photo.id)) {
+      operations.push(photo.prepareDestroyPermanently());
+    }
+  }
+  operations.push(...(await withoutColleagues(database)));
+  await database.batch(...operations);
+  await forgetSignerNames(database);
+}
+
+/**
+ * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
+ * What the office has not seen stays (the commands, their photos and signatures, and for 30 days
+ * what was typed and not saved), each under its person, who alone sees and sends it once they sign
+ * in again. The store then belongs to nobody, and a sync still on its way writes nothing into it.
+ */
+export async function forgetRecords(database: Database, at = Date.now()): Promise<void> {
+  await database.write(async () => {
+    await emptyRecords(database, at);
+    await database.localStorage.remove(OWNER_KEY);
+  });
+}
+
+/** The store was emptied while a sync was on its way. */
+class StoreEmptiedError extends Error {
+  constructor() {
+    super('the store was emptied while a sync was on its way');
+    this.name = 'StoreEmptiedError';
+  }
+}
 
 export function createSyncEngine(
   database: Database,
   transport: SyncTransport,
-  options: EngineOptions = {},
+  options: EngineOptions,
 ) {
   const now = options.now ?? (() => Date.now());
   const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
   const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
   const photoTable = database.get<PhotoModel>(SYNC_TABLES.photos);
-  const owner = options.owner ?? '';
+  const { owner } = options;
+  // Work kept under nobody's name would be lost, or go under the next person's.
+  if (owner === '') throw new Error('the engine needs to know whose work it keeps');
   const mine = Q.where('owner', owner);
+  const FOR_THE_PERSON = Q.where('status', Q.oneOf(['conflict', 'rejected']));
   let running = false;
   let status: SyncStatus = {
     running: false,
@@ -351,8 +526,10 @@ export function createSyncEngine(
 
   async function refreshStatus(patch: Partial<SyncStatus> = {}): Promise<void> {
     const waiting = await outbox.query(mine, Q.where('status', 'pending')).fetchCount();
-    const toCheck = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetchCount();
-    const othersWaiting = await outbox.query(Q.where('owner', Q.notEq(owner))).fetchCount();
+    const toCheck = await outbox.query(mine, FOR_THE_PERSON).fetchCount();
+    const othersWaiting = await outbox
+      .query(Q.where('owner', Q.notEq(owner)), Q.where('status', Q.notEq('sent')))
+      .fetchCount();
     const lastSyncedAt = (await database.localStorage.get<number>(LAST_SYNC_KEY)) ?? null;
     status = { ...status, lastSyncedAt, ...patch, waiting, toCheck, othersWaiting, running };
     for (const listener of listeners) listener();
@@ -386,6 +563,16 @@ export function createSyncEngine(
   }
   const officeNow = async (): Promise<string> => new Date(await officeTime(now())).toISOString();
 
+  /** `emptiedSoFar()` as this sync began, once the store was this person's. */
+  let emptiedAtStart = 0;
+
+  /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
+  const writePulled = (work: () => Promise<void>): Promise<void> =>
+    database.write(async () => {
+      if (emptiedSoFar(database) !== emptiedAtStart) throw new StoreEmptiedError();
+      await work();
+    });
+
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
     changes: readonly SyncChange[],
@@ -394,7 +581,7 @@ export function createSyncEngine(
     serverTime: string,
   ): Promise<number> {
     let applied = 0;
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const change of changes) {
         if (!isKept(change.collection)) continue; // a collection a newer app keeps
@@ -435,7 +622,7 @@ export function createSyncEngine(
 
   /** After a full pull: every record it did not send leaves the phone. */
   async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const [table, ids] of seen) {
         const rows = await database.get<Model>(table).query().fetch();
@@ -452,6 +639,8 @@ export function createSyncEngine(
     let full = cursor === undefined;
     let seen = full ? newSeen() : undefined;
     let changes = 0;
+    // What the office had before this pull began: its records of them are in it.
+    const settled = await outbox.query(mine, Q.where('status', 'sent')).fetch();
     const phone = await phoneStatus();
     for (let page = 0; page < 10_000; page += 1) {
       const answer = await transport.pull(cursor, PULL_PAGE, phone);
@@ -477,34 +666,128 @@ export function createSyncEngine(
       if (!data.hasMore) {
         if (full && seen !== undefined) {
           await dropUnseen(seen);
-          await database.write(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+          await writePulled(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
         }
+        await writePulled(() =>
+          database.batch(...settled.map((row) => row.prepareDestroyPermanently())),
+        );
+        await seeOfficeNow();
         return { changes };
       }
     }
     return { kind: 'refused', reason: 'unexpected' };
   }
 
+  /** The office's record a command is of, as the phone holds it now; null where it holds none. */
+  async function recordNow(row: OutboxModel): Promise<Record<string, unknown> | null> {
+    const { syncCollection } = row;
+    if (!isKept(syncCollection)) return null;
+    const table = database.get<Model>(COLLECTION_TABLES[syncCollection].table);
+    const [found] =
+      // A job has one survey, under the id of whoever began it first.
+      syncCollection === 'surveys'
+        ? await table.query(Q.where('project_id', String(row.input.projectId))).fetch()
+        : await table.query(Q.where('id', row.recordId)).fetch();
+    return found === undefined
+      ? null
+      : (JSON.parse(String(found._getRaw('record'))) as Record<string, unknown>);
+  }
+
+  /**
+   * A change waiting for the person's choice is set beside what the phone knows of the office now,
+   * not beside what the office had when it answered.
+   */
+  async function seeOfficeNow(): Promise<void> {
+    const rows = await outbox.query(mine, Q.where('status', 'conflict')).fetch();
+    const later: { row: OutboxModel; now: string }[] = [];
+    for (const row of rows) {
+      const { server } = row;
+      const now = JSON.stringify(server === null ? null : await recordNow(row));
+      if (now !== 'null' && now !== JSON.stringify(server)) later.push({ row, now });
+    }
+    if (later.length === 0) return;
+    await writePulled(() =>
+      database.batch(
+        ...later.map(({ row, now }) =>
+          row.prepareUpdate((r) => {
+            r._setRaw('server', now);
+          }),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * A change of a claim replaces its spends whole. One the office changed since the person began
+   * theirs is not sent: it waits for their choice, the two side by side, as they last had it. What
+   * they have done to it on the phone is one change, and its sending for approval waits behind.
+   * What the office has by one of the person's own changes, whose answer was lost, is no other's.
+   */
+  async function holdCrossedClaims(): Promise<void> {
+    const rows = await outbox
+      .query(
+        mine,
+        Q.where('name', Q.oneOf([...CLAIM_SAVES, CLAIM_SUBMIT])),
+        Q.where('status', Q.oneOf(['pending', 'sent'])),
+        Q.sortBy('seq', Q.asc),
+      )
+      .fetch();
+    const byClaim = new Map<string, OutboxModel[]>();
+    for (const row of rows.filter((r) => r.name !== CLAIM_SUBMIT)) {
+      byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
+    }
+    for (const saves of byClaim.values()) {
+      const [first, ...later] = saves;
+      // The person's own earlier change is what the office has, or is about to.
+      if (first?.status !== 'pending') continue;
+      const record = await recordNow(first);
+      if (record?.state !== 'draft') continue;
+      const { recordId, server } = first;
+      if (server === null) {
+        // The office has the claim of a first sending whose answer was lost: sent again it changes
+        // nothing there, and only what comes behind it could write over the office's.
+        const behind =
+          later.length > 0 || rows.some((r) => r.name === CLAIM_SUBMIT && r.recordId === recordId);
+        if (first.name !== CLAIM_CREATE || !behind) continue;
+      }
+      const last = later.at(-1) ?? first;
+      const began = server === null ? [] : [server];
+      const named = [...began.flatMap((r) => idsIn(r)), ...saves.flatMap((r) => r.photos)];
+      const photos = await photoTable.query(Q.where('id', Q.oneOf([...new Set(named)]))).fetch();
+      const fileIds = new Map(photos.flatMap((p) => (p.fileId === null ? [] : [[p.id, p.fileId]])));
+      const office = spendsOf(record, fileIds);
+      const own = [...began, ...saves.map((r) => r.input)];
+      if (own.some((version) => spendsOf(version, fileIds) === office)) continue;
+      const { input, photos: receipts, clientTime } = last;
+      await database.write(() =>
+        database.batch(
+          first.prepareUpdate((r) => {
+            // The office has the claim: whatever is chosen, it is changed and not made again.
+            r._setRaw('name', CLAIM_UPDATE);
+            r._setRaw('status', 'conflict');
+            r._setRaw('reason', 'field_newer_on_server');
+            r._setRaw('server', JSON.stringify(record));
+            r._setRaw('kept', JSON.stringify(['lines']));
+            r._setRaw('input', JSON.stringify(input));
+            r._setRaw('photos', JSON.stringify(receipts));
+            r._setRaw('client_time', clientTime);
+          }),
+          ...later.map((r) => r.prepareDestroyPermanently()),
+        ),
+      );
+    }
+  }
+
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
-   * cursor that brought them and what that person typed and never saved, and the next pull brings
-   * this person's. Every command stays.
+   * cursor that brought them, and the next pull brings this person's. What that person made here
+   * stays theirs.
    */
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
-      if (current !== undefined) {
-        await forgetDrafts(database, current);
-        const operations: Model[] = [];
-        for (const { table } of Object.values(COLLECTION_TABLES)) {
-          const rows = await database.get<Model>(table).query().fetch();
-          for (const row of rows) operations.push(row.prepareDestroyPermanently());
-        }
-        await database.batch(...operations);
-        await database.localStorage.remove(CURSOR_KEY);
-        await database.localStorage.remove(LAST_SYNC_KEY);
-      }
+      if (current !== undefined) await emptyRecords(database, now());
       await database.localStorage.set(OWNER_KEY, owner);
     });
   }
@@ -518,7 +801,7 @@ export function createSyncEngine(
    * so do those of the record each belongs to (F3: a survey behind a refused photo of it).
    */
   async function heldRecords(): Promise<Set<string>> {
-    const rows = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetch();
+    const rows = await outbox.query(mine, FOR_THE_PERSON).fetch();
     return new Set(
       rows.flatMap((r) => (r.parentId === null ? [r.recordId] : [r.recordId, r.parentId])),
     );
@@ -543,21 +826,40 @@ export function createSyncEngine(
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
     await database.write(async () => {
+      // An engine of before a lock may have settled some of them meanwhile: those have left.
+      const here = new Set(
+        await outbox.query(Q.where('id', Q.oneOf(rows.map((r) => r.id)))).fetchIds(),
+      );
+      const carried = new Map<string, Model[]>();
+      for (const row of rows) carried.set(row.id, await keptUntilSent(row));
       const operations: Model[] = [];
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
-        if (row === undefined) continue;
+        if (row === undefined || !here.has(row.id)) continue;
         if (result.status === 'applied' || result.status === 'replayed') {
-          operations.push(row.prepareDestroyPermanently());
-          for (const own of await keptUntilSent(row)) {
+          // It stays, as sent, until the pull that brings what the office made of it: on a weak
+          // signal that is long after, and what the person did never leaves the page between.
+          // Signed out since, there is nobody to keep it for.
+          const signedOut = emptiedSoFar(database) !== emptiedAtStart;
+          operations.push(
+            signedOut
+              ? row.prepareDestroyPermanently()
+              : row.prepareUpdate((r) => {
+                  r._setRaw('status', 'sent');
+                }),
+          );
+          for (const own of carried.get(row.id) ?? []) {
             operations.push(own.prepareDestroyPermanently());
           }
         } else if (result.status === 'conflict') {
+          // Signed out while the answer was on its way: the change stays, its colleagues' names not.
+          const signedOut = emptiedSoFar(database) !== emptiedAtStart;
+          const server = signedOut ? unnamed(result.server) : result.server;
           operations.push(
             row.prepareUpdate((r) => {
               r._setRaw('status', 'conflict');
               r._setRaw('reason', result.reason);
-              r._setRaw('server', JSON.stringify(result.server));
+              r._setRaw('server', JSON.stringify(server));
               r._setRaw('kept', JSON.stringify(result.fields ?? []));
             }),
           );
@@ -617,6 +919,7 @@ export function createSyncEngine(
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
+    await holdCrossedClaims();
     await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
     let sent = 0;
     const tried = new Set<string>();
@@ -694,7 +997,7 @@ export function createSyncEngine(
 
   return {
     database,
-    /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
+    /** Whose work the store holds (`EngineOptions.owner`). */
     owner,
     now,
     officeTime,
@@ -751,6 +1054,7 @@ export function createSyncEngine(
             row._setRaw('photos', JSON.stringify(command.photos));
           }
           if (command.parentId !== undefined) row._setRaw('parent_id', command.parentId);
+          if (command.from !== undefined) row._setRaw('server', JSON.stringify(command.from));
         });
       });
       await refreshStatus();
@@ -838,14 +1142,25 @@ export function createSyncEngine(
     waitingCommands: (): Promise<OutboxModel[]> =>
       outbox.query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc)).fetch(),
 
+    /**
+     * The same, with those the office has and whose record the phone does not yet: what a page
+     * shows of the person's own work, so that none of it is missing on its way.
+     */
+    unseenCommands: (): Promise<OutboxModel[]> =>
+      outbox
+        .query(mine, Q.where('status', Q.oneOf(['pending', 'sent'])), Q.sortBy('seq', Q.asc))
+        .fetch(),
+
     /** Pull, then push; one at a time. */
     async syncOnce(): Promise<SyncOutcome> {
       if (running) return { kind: 'busy' };
       running = true;
       await refreshStatus();
       try {
-        if (options.owner !== undefined) await claim();
+        await claim();
+        emptiedAtStart = emptiedSoFar(database);
         await settleDrafts({ database, owner, now });
+        await dropOldDrafts({ database, now, files: options.files, signedIn: owner });
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -865,7 +1180,7 @@ export function createSyncEngine(
           }
           pulled.changes += after.changes;
         }
-        await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
         await sweepDrafts({ database, owner, now });
         running = false;
         await refreshStatus({ offline: false });
@@ -875,6 +1190,10 @@ export function createSyncEngine(
           sent: pushed.sent,
           toCheck: status.toCheck,
         };
+      } catch (error) {
+        // Signed out while the office's answer was on its way: there is nobody to keep it for.
+        if (error instanceof StoreEmptiedError) return { kind: 'refused', reason: 'sign_in_gone' };
+        throw error;
       } finally {
         if (running) {
           running = false;
@@ -885,42 +1204,40 @@ export function createSyncEngine(
 
     /** The conflicts and refusals waiting for the person, oldest first. */
     toCheck: (): Promise<OutboxModel[]> =>
-      outbox.query(mine, Q.where('status', Q.notEq('pending')), Q.sortBy('seq', Q.asc)).fetch(),
+      outbox.query(mine, FOR_THE_PERSON, Q.sortBy('seq', Q.asc)).fetch(),
 
     /**
      * The person's choice on a conflict or a refusal: `theirs` keeps what the office holds and
      * removes the command, which they have now seen; `mine` (an edit whose fields someone else
-     * changed later) sends it again as a new command, made now, so it is the later change: every
-     * field it dates is dated now.
+     * changed later) sends the fields the office kept again, or those of them the person names, as
+     * a new command made now, so each is the later change. The edit's other fields went in the
+     * first time: they are left out, so no change the office made since is written over.
      */
     async resolve(outboxId: string, choice: Choice): Promise<void> {
       const row = await outbox.find(outboxId);
       if (row.owner !== owner) return;
       const clientTime = await officeNow();
       const input = row.input;
-      const editedAt = input.editedAt;
-      const redated =
-        typeof editedAt === 'object' && editedAt !== null
-          ? {
-              ...input,
-              editedAt: Object.fromEntries(Object.keys(editedAt).map((f) => [f, clientTime])),
-            }
-          : input;
+      const merges = typeof input.editedAt === 'object' && input.editedAt !== null;
+      const fields = merges ? chosenFields(row, choice) : [];
+      const again = merges ? onlyFields(input, fields, clientTime) : input;
       const own = await keptUntilSent(row);
       await database.write(async () => {
-        if (choice === 'theirs' || row.status === 'rejected') {
+        if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
           await database.batch(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
           );
+          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           return;
         }
         await row.update((r) => {
           r._setRaw('status', 'pending');
           r._setRaw('reason', null);
-          r._setRaw('server', null);
+          // A claim goes again as changed from what the person has just seen of the office's.
+          r._setRaw('server', merges ? null : JSON.stringify(row.server));
           r._setRaw('kept', null);
-          r._setRaw('input', JSON.stringify(redated));
+          r._setRaw('input', JSON.stringify(again));
           r._setRaw('idempotency_key', randomUUID());
           r._setRaw('client_time', clientTime);
         });

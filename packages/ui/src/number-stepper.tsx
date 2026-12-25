@@ -3,8 +3,8 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button';
 import { AddIcon, LessIcon } from './icons';
-import { Input } from './input';
 import { settled, stepped, typedNumber } from './number-value';
+import { UnitInput } from './unit-input';
 
 /**
  * A number with a minus and a plus (docs/08-design-system.md §6), for a small count such as the pumps
@@ -30,7 +30,7 @@ export function NumberStepper({
   min?: number;
   max?: number;
   step?: number;
-  /** What is counted, beside the box: "pumps", "kW". */
+  /** What is counted, in the box and read out with its name: "pumps", "kW". */
   unit?: ReactNode;
   /** The names of the two buttons: "One less", "One more". */
   lessLabel: string;
@@ -80,7 +80,8 @@ export function NumberStepper({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {button(-1)}
-      <Input
+      <UnitInput
+        unit={unit}
         name={name}
         inputMode={Number.isInteger(step) ? 'numeric' : 'decimal'}
         autoComplete="off"
@@ -100,10 +101,9 @@ export function NumberStepper({
           event.preventDefault();
           change(event.key === 'ArrowUp' ? 1 : -1);
         }}
-        className="w-20 text-center tabular-nums"
+        className={unit === undefined ? 'w-20 text-center tabular-nums' : 'w-14 text-center'}
       />
       {button(1)}
-      {unit === undefined ? null : <span className="text-text-muted">{unit}</span>}
       <span aria-live="polite" className="sr-only">
         {said}
       </span>

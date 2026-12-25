@@ -1,6 +1,6 @@
 import { ErrorEnvelope, newId, IncentiveCloseWorkerResponse } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { closeDb } from '@shakti/db/testing';
+import { asMigrator, closeDb } from '@shakti/db/testing';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { POST } from '../src/app/api/v1/workers/hr/incentives/close/route';
@@ -61,6 +61,31 @@ function call(body: string, signature?: string): Promise<Response> {
   return POST(new Request(ROUTE_URL, { method: 'POST', headers, body }));
 }
 
+/** The closed months and the incentive movements on the books, by id. */
+async function onTheBooks(): Promise<{ closes: string[]; accruals: string[] }> {
+  return asMigrator(async (m) => {
+    const closes = await m<{ id: string }[]>`select id from incentive_closes`;
+    const accruals = await m<{ id: string }[]>`select id from incentive_accruals`;
+    return { closes: closes.map((r) => r.id), accruals: accruals.map((r) => r.id) };
+  });
+}
+
+/**
+ * Removes the months closed and the movements written since `before`, as the table owner with the
+ * append-only triggers set aside. A run closes at most twelve months of a company, so the closes
+ * left behind would, in a few runs, leave no month due for the suites that read one
+ * (`packages/db/tests/security/phase5-isolation.test.ts`).
+ */
+async function removeSince(before: Awaited<ReturnType<typeof onTheBooks>>): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from incentive_accruals where id <> all(${before.accruals})`;
+      await tx`delete from incentive_closes where id <> all(${before.closes})`;
+    }),
+  );
+}
+
 describe('POST /api/v1/workers/hr/incentives/close', () => {
   it.each([
     ['no signature', () => undefined],
@@ -85,11 +110,16 @@ describe('POST /api/v1/workers/hr/incentives/close', () => {
   });
 
   it('closes the months due of every live company for a signed call, and is done', async () => {
-    const response = await call('{}', sign('{}'));
-    expect(response.status).toBe(200);
-    const result = IncentiveCloseWorkerResponse.parse(await response.json());
-    expect(result.done).toBe(true);
-    expect(result.companies).toBeGreaterThan(0);
+    const before = await onTheBooks();
+    try {
+      const response = await call('{}', sign('{}'));
+      expect(response.status).toBe(200);
+      const result = IncentiveCloseWorkerResponse.parse(await response.json());
+      expect(result.done).toBe(true);
+      expect(result.companies).toBeGreaterThan(0);
+    } finally {
+      await removeSince(before);
+    }
   }, 120_000);
 });
 

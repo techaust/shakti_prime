@@ -5,7 +5,7 @@ import {
   auditOpportunity,
   fire,
   recordLeadActivity,
-  lockOpportunity,
+  lockOpportunityForOwner,
   opportunityRecord,
   requireEntity,
   toOpportunityDto,
@@ -27,7 +27,7 @@ export const nurtureOpportunity = defineCommand({
   auditFields: ['state', 'nurtureReason'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    const row = await lockOpportunity(ctx, input);
+    const row = await lockOpportunityForOwner(ctx, input);
     const { to } = fire(ctx, await opportunityRecord(ctx, row), 'nurture', {
       reason: input.reasonCode,
     });

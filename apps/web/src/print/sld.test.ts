@@ -17,7 +17,9 @@ const FACTS: SldFacts = {
 };
 
 const texts = (svg: string) =>
-  [...svg.matchAll(/<text[^>]*>\s*([^<]*?)\s*<\/text>/g)].map((m) => m[1] ?? '');
+  [...svg.matchAll(/<text[^>]*>\s*([^<]*?)\s*<\/text>/g)].map((m) =>
+    (m[1] ?? '').replace(/\u00a0/g, ' '),
+  );
 
 describe('the single-line diagram', () => {
   it('runs from the array through the inverter and the net meter to the grid, with the recorded ratings', () => {
@@ -34,7 +36,8 @@ describe('the single-line diagram', () => {
         words.sld.grid,
         'Jaipur Vidyut Vitran',
         'Nigam',
-        'Sanctioned load 10.00 kW',
+        'Sanctioned load',
+        '10.00 kW',
         words.sld.dc,
         words.sld.ac,
       ]),
@@ -98,17 +101,22 @@ describe('the single-line diagram', () => {
       },
       t,
     ).value;
-    // The inverter box is the second column's (x 220, 160 wide); its lines are centred at 300.
+    // The inverter box is the second one; its lines are centred in it.
+    const box = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)][1];
+    const [left = 0, top = 0, width = 0, height = 0] = (box ?? []).slice(1).map(Number);
+    expect(height).toBeGreaterThan(0);
     const inverterLines = [
-      ...svg.matchAll(/<text x="300" y="(\d+)" class="sld-detail">\s*([^<]*?)\s*<\/text>/g),
-    ].map((m) => ({ y: Number(m[1]), line: m[2] ?? '' }));
+      ...svg.matchAll(/<text x="(\d+)" y="(\d+)" class="sld-detail">\s*([^<]*?)\s*<\/text>/g),
+    ]
+      .filter((m) => Number(m[1]) === left + width / 2)
+      .map((m) => ({ y: Number(m[2]), line: (m[3] ?? '').replace(/\u00a0/g, ' ') }));
     // Six lines would not fit: how many and their kW in all, and where each one is listed.
     expect(inverterLines.map((l) => l.line).join(' ')).toBe(
       '4 inverters, 21 kW in all Each one is listed on the cover',
     );
-    expect(inverterLines.length).toBeLessThanOrEqual(linesHeld(100));
-    // Every line ends above the box's bottom edge (y 70 + 100), clear of the earthing mark.
-    for (const { y } of inverterLines) expect(y).toBeLessThanOrEqual(170 - 6);
+    expect(inverterLines.length).toBeLessThanOrEqual(linesHeld(height));
+    // Every line ends above the box's bottom edge, clear of the earthing mark.
+    for (const { y } of inverterLines) expect(y).toBeLessThanOrEqual(top + height - 6);
     // Two lines that fit are drawn as they are.
     const two = texts(
       singleLineDiagram(
@@ -126,7 +134,7 @@ describe('the single-line diagram', () => {
   });
 
   it('fits a box’s details or its summary, and draws no more lines than a box holds', () => {
-    expect(linesHeld(100)).toBe(4);
+    expect(linesHeld(136)).toBe(6);
     expect(linesHeld(70)).toBe(2);
     expect(fitLines(['one', 'two'], ['summary'])).toEqual(['one', 'two']);
     expect(fitLines(['a', 'b', 'c', 'd', 'e'], ['summary'])).toEqual(['summary']);

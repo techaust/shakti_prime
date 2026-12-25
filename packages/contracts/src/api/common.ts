@@ -59,6 +59,7 @@ export const API_ERROR_REASONS = [
   'attendance_selfie_used',
   'attendance_visit_missing',
   'expense_receipt_missing',
+  'expense_day_to_come',
   'expense_receipt_used',
   'expense_project_missing',
   'expense_claim_lines_differ',

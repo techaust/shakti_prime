@@ -1,10 +1,16 @@
-import { DomainError, PostStockCountInput, StockCountPostedDto } from '@shakti/contracts';
+import {
+  DomainError,
+  PostStockCountInput,
+  StockCountAsRead,
+  StockCountPostedDto,
+} from '@shakti/contracts';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readReviewLines } from '../../queries/inventory/counts';
 import { transition } from '../../state-machines/define-machine';
 import { serialMachine } from '../../state-machines/machines/serial';
 import { postStockMoves } from '../../stock/post';
-import { planCountMoves, varianceMilli } from './counts-plan';
+import { fromMilli, planCountMoves, varianceMilli } from './counts-plan';
 import {
   COUNT_AUDIT_FIELDS,
   COUNT_CONSTRAINTS,
@@ -42,7 +48,9 @@ function reservedRefusal(e: unknown): DomainError | undefined {
  * after each count. The variances are read in one statement of `app.stock_count_review()`: a
  * movement committing meanwhile changes the balance and the movements since by the same amount, so
  * what posts does not change. A count sent back and recounted since the person read how many lines
- * change stock can change another number, and is refused. Each movement's audit row carries its quantity, never a cost.
+ * change stock can change another number, and is refused; the review sends each of those lines with
+ * its quantities (`seen`), since a line counted again may still be one line. Each movement's audit
+ * row carries its quantity, never a cost.
  */
 export const postStockCount = defineCommand({
   name: 'inventory.count.post',
@@ -62,8 +70,23 @@ export const postStockCount = defineCommand({
     const record = await countRecord(ctx, row);
     const to = fireCount(ctx, record, 'post');
     const lines = await viaDefiner(() => readReviewLines(ctx.tx, row.id));
-    const changes = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0).length;
-    if (changes !== input.seenChanges) {
+    const changes = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          changes: changes.map((l) => ({
+            lineId: l.lineId,
+            counted: l.finalQty,
+            variance: fromMilli(varianceMilli(l) ?? 0),
+          })),
+        },
+        dto: StockCountAsRead,
+        // A line counted again is sent for review again: whoever sent it is who changed the review.
+        by: { id: row.submittedBy, at: row.submittedAt },
+      });
+    }
+    if (changes.length !== input.seenChanges) {
       throw new DomainError('conflict', `count ${row.id} changed since it was read`, {
         reason: 'concurrent_change',
       });

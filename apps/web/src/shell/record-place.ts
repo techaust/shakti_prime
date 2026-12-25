@@ -79,7 +79,44 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'finance-expenses',
     list: { screen: 'finance-expenses' },
   },
-  { path: '/hr/people', kind: 'employee', screen: 'hr-leave', list: { screen: 'hr-people' } },
+  {
+    path: '/finance/ageing',
+    kind: 'customer',
+    screen: 'finance-ageing',
+    list: { screen: 'finance-ageing' },
+  },
+  {
+    path: '/finance/reconciliation',
+    kind: 'tallyRecord',
+    screen: 'reconciliation',
+    list: { screen: 'reconciliation' },
+  },
+  {
+    path: '/tally-checks',
+    kind: 'tallyCheck',
+    screen: 'tally-checks',
+    list: { screen: 'tally-checks' },
+  },
+  { path: '/hr/people', kind: 'employee', screen: 'my-leave', list: { screen: 'hr-people' } },
+  { path: '/hr/leave', kind: 'leaveRequest', screen: 'hr-leave', list: { screen: 'hr-leave' } },
+  {
+    path: '/hr/attendance/team/check-in',
+    kind: 'attendanceCheckIn',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/hr/attendance/team/correction',
+    kind: 'attendanceCorrection',
+    screen: 'hr-attendance-team',
+    list: { screen: 'hr-attendance-team' },
+  },
+  {
+    path: '/my-work/claims',
+    kind: 'expenseClaim',
+    screen: 'my-expenses',
+    list: { screen: 'my-expenses' },
+  },
   { path: '/imports/:company', kind: 'import', screen: 'imports', list: { screen: 'imports' } },
   {
     path: '/knowledge/files',
@@ -105,6 +142,18 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     kind: 'privacyCase',
     screen: 'admin-privacy',
     list: { screen: 'admin-privacy' },
+  },
+  {
+    path: '/price-master/lists',
+    kind: 'priceList',
+    screen: 'price-master',
+    list: { screen: 'price-master', href: '/price-master/lists' },
+  },
+  {
+    path: '/dealer-credit/:company',
+    kind: 'customer',
+    screen: 'dealer-credit',
+    list: { screen: 'dealer-credit' },
   },
   // The forms opened about a record: a lead's new quote, a dealer's new order.
   {

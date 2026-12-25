@@ -32,6 +32,7 @@ import { StepLine } from '@shakti/ui/step-line';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
+import { ListFilters } from '../shell/list-filters';
 import { ActionLook } from './action-look';
 import { Shelf } from './shelf';
 
@@ -322,6 +323,25 @@ export async function WideParts() {
       <h2 id="design-wide" className="text-h2 tracking-[-0.01em]">
         {t('wide')}
       </h2>
+      <Shelf title={t('filters')}>
+        <ListFilters
+          label={t('filter.label')}
+          search={{ param: 'find', label: t('filter.search'), least: 2 }}
+          filters={[
+            {
+              param: 'company',
+              label: t('filter.company'),
+              all: t('filter.allCompanies'),
+              options: [
+                { value: 'supreme', label: t('filter.supreme') },
+                { value: 'agro', label: t('filter.agro') },
+              ],
+            },
+            { param: 'waiting', label: t('filter.waiting') },
+            { param: 'mine', label: t('filter.mine') },
+          ]}
+        />
+      </Shelf>
       <StepsAndDay here="#design-wide" />
       {/* On a phone they are the cards that the panels below show. */}
       <div className="max-md:hidden">

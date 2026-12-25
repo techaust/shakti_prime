@@ -3,6 +3,7 @@ import {
   HsnSchema,
   ItemUnitSchema,
   MilestoneDueRuleSchema,
+  MilestoneLoanGateSchema,
   MoneySchema,
   PaymentMilestoneStateSchema,
   SignedMoneySchema,
@@ -24,6 +25,8 @@ const ProformaForPrintSchema = z
     proformaNo: z.string(),
     state: z.enum(['issued', 'cancelled']),
     createdAt: z.string(),
+    /** When it was cancelled; null while it stands. */
+    cancelledAt: z.string().nullable(),
     soNo: z.string(),
     placeOfSupplyState: z.string().regex(/^[0-9]{2}$/),
     supplyKind: z.enum(['intra', 'inter']),
@@ -73,9 +76,15 @@ const ProformaForPrintSchema = z
         .object({
           label: z.string(),
           amount: MoneySchema,
+          /** What receipts have paid of it. */
+          paidAmount: MoneySchema,
           dueRule: MilestoneDueRuleSchema,
           dueDays: z.number().int().nullable(),
+          /** The day it fell due, in India; null while it waits. */
+          dueOn: z.iso.date().nullable(),
           state: PaymentMilestoneStateSchema,
+          /** What the customer's loan must reach first; null when no loan holds it back. */
+          waitsForLoan: MilestoneLoanGateSchema.exclude(['none']).nullable(),
         })
         .strict(),
     ),
@@ -87,8 +96,9 @@ export type ProformaForPrint = z.infer<typeof ProformaForPrintSchema>;
  * One proforma as the render worker prints it (ADR 0009, docs/03-roadmap-appendix/phase5.md
  * §6.1): read through `app.proforma_for_print()`, which only the worker principal
  * (`files.process`) may call and which answers the proforma as copied from its order, the
- * customer's name, GSTIN and the order's site, who issued it and the order's payments, never a
- * phone number. A proforma outside the request is `not_found`.
+ * customer's name, GSTIN and the order's site, who issued it, when it was cancelled and the
+ * order's payments with what was paid of each, the day it fell due and the loan it waits for,
+ * never a phone number. A proforma outside the request is `not_found`.
  */
 export async function loadProformaForPrint(
   ctx: Pick<RequestContext, 'tx'>,

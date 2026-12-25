@@ -1,10 +1,10 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { t } from '../i18n';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
 import { SyncEngineProvider } from '../sync/sync-context';
-import { ENTITY, fakeOffice } from '../test/fake-office';
+import { PERSON, ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { PhotoState } from './photo-state';
 import { UploadHandleProvider } from './upload-context';
@@ -34,7 +34,9 @@ function statusOnly() {
 }
 
 it('reads its row only when its own photo starts, ends or lands', async () => {
-  const engine = createSyncEngine(memoryDatabase('photo-state'), fakeOffice().transport(), {});
+  const engine = createSyncEngine(memoryDatabase('photo-state'), fakeOffice().transport(), {
+    owner: PERSON,
+  });
   await recordCheckIn(engine, {
     type: 'office_in',
     entityId: ENTITY,

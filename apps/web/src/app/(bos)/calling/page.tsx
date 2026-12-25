@@ -9,12 +9,11 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { companyParam } from '../../../screens/customers';
+import { memberOf, memberTeamInput, queueInput } from '../../../screens/calling';
+import { isInTeam } from '../../../screens/in-team';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('calling'), (await getTranslations('calling'))('title'));
@@ -57,12 +56,8 @@ export default async function CallingPage({
   const t = await getTranslations('calling');
   const canTeam = can('calls.log', 'team');
   const team = canTeam && query.view === 'team';
-  const callerParam = typeof query.caller === 'string' ? query.caller : undefined;
-  const callerId =
-    canTeam && callerParam !== undefined && UUID.test(callerParam) && callerParam !== principal.id
-      ? callerParam
-      : undefined;
-  const entityId = callerId === undefined ? undefined : companyParam(query.company);
+  const member = canTeam ? memberOf(query.caller, query.company, principal.id) : undefined;
+  const companies = principal.entityIds.length > 1 ? companyNames(access) : undefined;
   const actions = canTeam ? <ViewSwitch current={team ? 'team' : 'queue'} /> : undefined;
 
   if (team) {
@@ -74,6 +69,7 @@ export default async function CallingPage({
             rows={rows.data}
             companies={companyNames(access)}
             showCompany={principal.entityIds.length > 1}
+            inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
           <FailureMessage failure={firstFailure(rows)} />
@@ -83,12 +79,8 @@ export default async function CallingPage({
   }
 
   const [queue, members] = await Promise.all([
-    listCallQueue({
-      limit: 50,
-      ...(callerId === undefined ? {} : { callerId }),
-      ...(entityId === undefined ? {} : { entityId }),
-    }),
-    callerId === undefined ? undefined : listTeamQueues({}),
+    listCallQueue(queueInput(member)),
+    member === undefined ? undefined : listTeamQueues(memberTeamInput(member)),
   ]);
   const first = queue.ok ? queue.data.items[0] : undefined;
   const lead =
@@ -97,14 +89,21 @@ export default async function CallingPage({
       : await loadCallLead({ entityId: first.entityId, opportunityId: first.opportunityId });
   const callerName =
     members?.ok === true
-      ? members.data.find((m) => m.callerId === callerId)?.callerName
+      ? members.data.find((m) => m.callerId === member?.callerId)?.callerName
       : undefined;
+  const company = member?.entityId === undefined ? undefined : companies?.[member.entityId];
   return (
     <Page
-      title={callerName === undefined ? t('title') : t('viewing', { name: callerName })}
+      title={
+        callerName === undefined
+          ? t('title')
+          : company === undefined
+            ? t('viewing', { name: callerName })
+            : t('viewingIn', { name: callerName, company })
+      }
       description={t('intro')}
       actions={
-        callerId === undefined ? (
+        member === undefined ? (
           actions
         ) : (
           <Button asChild variant="secondary">
@@ -117,7 +116,8 @@ export default async function CallingPage({
         <CallingScreen
           initialQueue={queue.data}
           initialLead={lead?.ok === true ? lead.data : null}
-          {...(callerId === undefined ? {} : { callerId })}
+          {...(member === undefined ? {} : { member })}
+          companies={companies}
         />
       ) : (
         <FailureMessage failure={firstFailure(queue)} />

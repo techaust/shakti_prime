@@ -6,11 +6,13 @@ import {
   type TaxRateRow,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { moneyFromPaise, toPaise } from '../money/paise';
 import { resolveCompositeRule } from './composite';
 import { computeDocument } from './compute-document';
 import { computeLine } from './compute-line';
 import { placeOfSupply } from './place-of-supply';
 import { resolveRate } from './resolve-rate';
+import { taxByRate } from './tax-by-rate';
 
 /*
  * GOLDEN SET, AWAITING CA CONFIRMATION (docs/03-roadmap-appendix/backend-weeks-3-5.md §11 q1, ADR 0007).
@@ -181,28 +183,62 @@ const GOLDEN: GoldenCase[] = [
   },
 ];
 
-describe('golden set, awaiting CA confirmation (design §11 q1)', () => {
-  it.each(GOLDEN)('$name', (golden) => {
-    const supply = placeOfSupply({
-      siteStateCode: golden.siteStateCode,
-      accountGstin: golden.accountGstin,
-      entityStateCode: MH,
+/** The lines of a golden case as the engine taxes them, each with the rate or rates it was given. */
+function taxed(golden: GoldenCase) {
+  const supply = placeOfSupply({
+    siteStateCode: golden.siteStateCode,
+    accountGstin: golden.accountGstin,
+    entityStateCode: MH,
+  });
+  return golden.lines.map((line) => {
+    const composite = resolveCompositeRule(rules, {
+      segment: golden.segment,
+      worksContract: line.worksContract ?? false,
+      on: ON,
     });
-    const lines = golden.lines.map((line) => {
-      const composite = resolveCompositeRule(rules, {
-        segment: golden.segment,
-        worksContract: line.worksContract ?? false,
-        on: ON,
-      });
-      return computeLine({
+    const rate = composite ? null : resolveRate(rates, { hsn: line.hsn, itemId: null, on: ON });
+    return {
+      amounts: computeLine({
         qty: line.qty,
         unitPrice: line.unitPrice,
-        rate: composite ? null : resolveRate(rates, { hsn: line.hsn, itemId: null, on: ON }),
+        rate,
         composite,
         supply,
-      });
-    });
+      }),
+      taxRatePct: rate?.ratePct ?? null,
+      goodsRatePct: composite?.goodsRatePct ?? null,
+      servicesRatePct: composite?.servicesRatePct ?? null,
+    };
+  });
+}
+
+describe('golden set, awaiting CA confirmation (design §11 q1)', () => {
+  it.each(GOLDEN)('$name', (golden) => {
+    const lines = taxed(golden).map((line) => line.amounts);
     expect(lines).toMatchObject(golden.expectedLines);
     expect(computeDocument(lines)).toEqual(golden.expected);
+  });
+
+  it.each(GOLDEN)('the tax for each rate adds up to the heads: $name', (golden) => {
+    const rows = taxByRate(
+      taxed(golden).map(({ amounts, ...rates }) => ({ ...rates, ...amounts })),
+    );
+    const sum = (head: 'taxableValue' | 'cgst' | 'sgst' | 'igst') =>
+      moneyFromPaise(rows.reduce((total, row) => total + toPaise(row[head]), 0n));
+    expect({
+      subtotal: sum('taxableValue'),
+      cgst: sum('cgst'),
+      sgst: sum('sgst'),
+      igst: sum('igst'),
+    }).toEqual({
+      subtotal: golden.expected.subtotal,
+      cgst: golden.expected.cgst,
+      sgst: golden.expected.sgst,
+      igst: golden.expected.igst,
+    });
+    // One row for each rate used; a works contract's line stands under both of its rates.
+    const works = golden.lines.some((line) => line.worksContract);
+    expect(rows).toHaveLength(new Set(golden.lines.map((line) => line.hsn)).size);
+    expect(rows.map((row) => row.taxRatePct === null)).toContain(works);
   });
 });

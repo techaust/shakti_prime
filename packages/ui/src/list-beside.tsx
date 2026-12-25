@@ -33,6 +33,7 @@ export function ListBeside({
   chosen,
   back,
   nothing,
+  listWidth = 'wide',
 }: {
   listLabel: string;
   list: ReactNode;
@@ -41,6 +42,8 @@ export function ListBeside({
   back: ReactNode;
   /** Beside the list while nothing is chosen, where there is room. */
   nothing: ReactNode;
+  /** The list's own width beside the item: 300 px, or 264 px for a queue of names. */
+  listWidth?: 'narrow' | 'wide';
 }) {
   const listBox = useRef<HTMLElement>(null);
   const itemBox = useRef<HTMLElement>(null);
@@ -82,7 +85,14 @@ export function ListBeside({
 
   return (
     <div className="@container min-w-0">
-      <div className="grid min-w-0 grid-cols-1 items-start gap-6 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div
+        className={join(
+          'grid min-w-0 grid-cols-1 items-start gap-6 @2xl:gap-8',
+          listWidth === 'wide'
+            ? '@2xl:grid-cols-[18.75rem_minmax(0,1fr)]'
+            : '@2xl:grid-cols-[16.5rem_minmax(0,1fr)]',
+        )}
+      >
         <section
           ref={listBox}
           aria-label={listLabel}

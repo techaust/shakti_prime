@@ -12,15 +12,20 @@ import { playPhone } from '../test/phone-days';
 const SHORT = '1-2000';
 
 /**
- * Seeds that failed on the session as it was before each defect was fixed, played every time. Each
- * order has its own case in `session.test.ts`: a change to how the days are played moves the seeds.
+ * Seeds that fail on the session with each defect put back, played every time. Each order has its
+ * own case in `session.test.ts` or `owed-sign-out.test.ts`. A change to how the days are played, or
+ * to what the session keeps and when, moves the seeds: they are then found again, defect by defect.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
-  [2574, 'a code due heard after a lock opened the code screen with no PIN'],
-  [5545, 'a Sign out still waiting for the office ended the next sign-in'],
-  [6562, 'an access token that ran out on its way to the phone signed it out'],
-  [19329, 'an access token that ran out on its way to the office signed the phone out'],
-  [8514, 'coming back as the sign-in ended showed the unlock screen'],
+  [190, 'a code due heard after a lock opened the code screen with no PIN'],
+  [111432, 'an access token that ran out on its way to the phone signed it out'],
+  [10675, 'an access token that ran out on its way to the office signed the phone out'],
+  [15937, 'coming back as the sign-in ended showed the unlock screen'],
+  [348, 'a refresh begun as the phone signed out left its new token there'],
+  [3712, 'an app closed as it signed out kept the PIN and the person at its next start'],
+  [4225, 'too many wrong PINs signed the phone out and the office never heard'],
+  [1386, 'a newer token owed was forgotten with the office’s answer to the older one'],
+  [8928, 'an app opening as its person signed out opened for the next one with no PIN'],
 ];
 
 /** The range to play, first and last seed. */

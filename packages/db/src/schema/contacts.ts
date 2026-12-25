@@ -26,12 +26,10 @@ export const contacts = pgTable(
     preferredLanguage: text('preferred_language').notNull().default('hinglish'),
     /**
      * The name as the import's dedupe compares it (`matchKey` in packages/domain/src/imports/leads.ts):
-     * lower case, letters and digits only. Stored, so an equality on it is an index condition under
-     * the policies (docs/05-database.md §4.2).
+     * lower case, the letters, vowel signs and digits of any script (`app.match_key()`). Stored, so
+     * an equality on it is an index condition under the policies (docs/05-database.md §4.2).
      */
-    nameKey: text('name_key').generatedAlwaysAs(
-      sql`regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')`,
-    ),
+    nameKey: text('name_key').generatedAlwaysAs(sql`app.match_key(name)`),
     ...archivable,
     ...timestamps,
     ...actorsRequired,

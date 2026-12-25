@@ -15,6 +15,7 @@ export const LEAVE_REQUEST_STATES = [
 export const LEAVE_MOVEMENT_KINDS = [
   'grant',
   'use',
+  'return',
   'adjust',
 ] as const satisfies readonly LeaveMovementKind[];
 
@@ -28,3 +29,6 @@ export const UNAVAILABILITY_KINDS = [
   'training',
   'other',
 ] as const satisfies readonly UnavailabilityKind[];
+
+/** The longest reason for putting a person back on the staff list (`hr.employee.reinstate`). */
+export const REINSTATE_REASON_MAX = 300;

@@ -48,9 +48,20 @@ export const ProjectStepsSchema = z
     error: 'each step once',
   });
 
+/**
+ * The version a form was opened on, 0 where nothing was published yet: the next one is refused
+ * when somebody else published in between, and never drops what they changed.
+ */
+export const OpenedVersionSchema = z.number().int().min(0);
+
 /** `projects.template.publish`: a new version of one company's checklist for a segment. */
 export const PublishProjectTemplateInput = z
-  .object({ entityId: EntityIdSchema, segment: ProjectSegmentSchema, steps: ProjectStepsSchema })
+  .object({
+    entityId: EntityIdSchema,
+    segment: ProjectSegmentSchema,
+    openedVersion: OpenedVersionSchema,
+    steps: ProjectStepsSchema,
+  })
   .strict();
 export type PublishProjectTemplateInput = z.input<typeof PublishProjectTemplateInput>;
 
@@ -157,7 +168,8 @@ export const PROJECT_ASSIGNEES_MAX = 20;
 
 /**
  * `projects.project.assign`: who runs the project (its owner, the Project Manager) and the people
- * on it, each a person of the company; the list replaces the one before.
+ * on it, each a person of the company; the list replaces the one before. It carries what the page
+ * showed (`shown`) and is refused when the people are others by now (`project_people_changed`).
  */
 export const AssignProjectInput = z
   .object({
@@ -168,6 +180,12 @@ export const AssignProjectInput = z
       .array(IdSchema)
       .max(PROJECT_ASSIGNEES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
+    shown: z
+      .object({
+        ownerId: IdSchema.nullable(),
+        assigneeIds: z.array(IdSchema).max(PROJECT_ASSIGNEES_MAX),
+      })
+      .strict(),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

@@ -10,6 +10,8 @@ import { Question } from '@shakti/ui/question';
 import { SuggestBox, type SuggestWords } from '@shakti/ui/suggest-box';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useAsRead } from '../screens/use-as-read';
+import type { CommandFailure } from '../screens/use-command';
 import { CallersTable, type CallerOrder } from './callers-table';
 import { Shelf } from './shelf';
 
@@ -282,6 +284,119 @@ function AskingOneThing() {
   );
 }
 
+/** What the server answers to a press on a page that is no longer true. */
+const refusedPumps = (t: Words): CommandFailure => ({
+  error: 'changed_since_read',
+  attempt: 1,
+  asRead: {
+    changed: ['pumps', 'place'],
+    by: { kind: 'person', name: t('pumpBy') },
+    at: '2026-12-24T11:20:00.000Z',
+    now: { pumps: '60', place: t('pumpPlaceNow') },
+  },
+});
+
+/** Stands for a page read before another person changed the order: the first press is refused. */
+function AskingWhatChanged() {
+  const t = useTranslations('design.controls');
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<CommandFailure>();
+  const [sent, setSent] = useState<string>();
+  const { seen, changed, otherFailure } = useAsRead(
+    { pumps: '10', place: t('pumpPlaceWas') },
+    failure,
+    {
+      pumps: { label: t('pumpCount'), show: (count) => count },
+      place: { label: t('pumpPlace'), show: (place) => place },
+    },
+  );
+  return (
+    <div className={join('flex flex-wrap items-center gap-3', roomForButtons)}>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setSent(undefined);
+          setOpen(true);
+        }}
+      >
+        {t('pump')}
+      </Button>
+      <span role="status">{sent === undefined ? '' : t('pumpSent', { count: sent })}</span>
+      <Question
+        open={open}
+        onOpenChange={setOpen}
+        title={t('pumpAsk')}
+        // Its own words are of what is sent, so that they never say another figure than the notice.
+        detail={t('pumpDetail', { count: seen.pumps })}
+        confirmLabel={t('pump')}
+        keepLabel={t('pumpNo')}
+        changed={changed}
+        error={otherFailure === undefined ? undefined : t('didNotOpen')}
+        reason={{
+          label: t('askWhy'),
+          required: false,
+          maxLength: 200,
+          missingText: t('askWhyMissing'),
+        }}
+        onConfirm={() => {
+          if (failure === undefined) {
+            setFailure(refusedPumps(t));
+            return;
+          }
+          setSent(seen.pumps);
+          setFailure(undefined);
+          setOpen(false);
+        }}
+        failed={t('didNotOpen')}
+      />
+    </div>
+  );
+}
+
+/** The same with facts too many to show: they are only named, and the page has to be read again. */
+function AskingWhatIsOnlyNamed() {
+  const t = useTranslations('design.controls');
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<CommandFailure>();
+  const { changed } = useAsRead({ prices: 'as-opened' }, failure, {
+    prices: { label: t('pricesFact') },
+  });
+  return (
+    <div className={join('flex', roomForButtons)}>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {t('prices')}
+      </Button>
+      <Question
+        open={open}
+        onOpenChange={setOpen}
+        title={t('pricesAsk')}
+        detail={t('pricesDetail')}
+        confirmLabel={t('prices')}
+        keepLabel={t('pumpNo')}
+        changed={changed}
+        onConfirm={() => {
+          setFailure((last) => ({
+            error: 'changed_since_read',
+            attempt: (last?.attempt ?? 0) + 1,
+            asRead: {
+              changed: ['prices'],
+              by: { kind: 'person', name: t('pumpBy') },
+              at: '2026-12-24T11:20:00.000Z',
+              now: { prices: 'as-they-are-now' },
+            },
+          }));
+        }}
+        failed={t('didNotOpen')}
+      />
+    </div>
+  );
+}
+
 const REPLIES = ['chomu', 'bassi', 'ramdev'] as const;
 
 /** The same list as the server draws at a page's width, here with buttons and in half a page. */
@@ -367,6 +482,10 @@ export function AskingParts({
       </Shelf>
       <Shelf title={t('needs')}>
         <AskingOneThing />
+      </Shelf>
+      <Shelf title={t('changedSince')}>
+        <AskingWhatChanged />
+        <AskingWhatIsOnlyNamed />
       </Shelf>
     </>
   );

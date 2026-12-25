@@ -1,9 +1,25 @@
 import { AccountTypeSchema, DomainError, type AccountType } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 
 export type SalesOrderRow = typeof schema.salesOrders.$inferSelect;
+
+/**
+ * What decides a dealer's credit in one company takes turns here, to the end of the transaction: a
+ * second confirmation reads the first's order as confirmed, and a confirmation reads the terms and
+ * the dues Accounts were entering, or is done before they count.
+ */
+export async function lockDealerCredit(
+  ctx: Pick<CommandContext, 'tx'>,
+  entityId: number,
+  accountId: string,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('dealer-credit:' || ${entityId}::text || ':' || ${accountId}::text, 0))`,
+  );
+}
 
 /**
  * The order row a change starts from, locked for this transaction, as the caller reads it, with

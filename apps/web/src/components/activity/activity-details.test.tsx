@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { screenNames } from '../../help/screen-names';
 import { ActivityDetails } from './activity-details';
 
 vi.mock('../../actions/admin', () => ({ listUserSessions: vi.fn(), revokeSession: vi.fn() }));
@@ -42,7 +43,11 @@ function row(command: string, aggregateType: string | null): AuditLogDto {
 function render(entry: AuditLogDto): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <ActivityDetails row={entry} companies={{ 1: 'Shakti Supreme' }} />
+      <ActivityDetails
+        row={entry}
+        companies={{ 1: 'Shakti Supreme' }}
+        screenNames={screenNames()}
+      />
     </NextIntlClientProvider>,
   );
 }

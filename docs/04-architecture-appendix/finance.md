@@ -97,6 +97,59 @@ The alert's count, `app.finance_alert_counts()` (`finance.recon.queue_old`, read
   - Adding the costs up once for the whole period, in place of order by order, was tried and left out: 89 ms against 80 for that statement (p50 over 100 runs, the same sums).
   - `readRevenueVouchers` says `r.reverses_id is not null` in its anti-join. It changes no row and gains no measured time; it is a guard against a plan that would work out every readable order a second time.
 
+## The money screens' reads (vs-money)
+
+**Measured on 23-12-2026 in a cloud VM** (4 processors, 16 GB), against the local Docker Postgres, with the heavy-command lock held; another builder worked in the same VM, so its light commands may have run beside. Each read is timed over 100 runs after a warm-up, without `EXPLAIN`; the plans were read apart. The scripts that made the data and timed it are not in the repository, and their rows were taken out again. The code is the branch's before it took `main` in again: a6b5103df, but 0274ad7f6 for the counts of Tally work and the customers of one payment each, and aa52be657 for the search by a phone.
+
+**The data, in one company:** 10,000 customers (2,000 of them dealers) with a contact, a phone and a site; 30,000 orders over a year with 60,000 payments, 7,500 of them due; 15,000 proformas; about 22,500 reminders; 60,000 matched Tally records and 5,000 waiting; a held check of 7,000 records; 27,700 budgets and 90,000 cost entries; 40,000 claims of 2,000 people with 80,000 spends; 100,000 stock movements. The 7,500 payments belong to 2,500 customers, and in a second making to 7,499, one each, which is dearer.
+
+| Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
+|---|---|---|---|---|
+| Payments due, first page with every total, 2,500 customers | Accounts | 92.4, 91.5 | 97.8, 96.9 | met |
+| The same | the Executive | 94.4, 94.5 | 101.0, 103.7 | met |
+| The same | a Sales Lead | 76.9, 76.0 | 85.1, 79.0 | met |
+| The same | a Lead Converter | 66.9, 67.0 | 72.3, 72.3 | met |
+| Payments due, first page, 7,499 customers | Accounts | 84.8, 90.3 | 89.2, 96.3 | met |
+| Payments due, a name searched, 7,499 customers | Accounts | 205.2, 207.2 | 222.8, 214.0 | met |
+| The same | the Executive | 208.4, 212.2 | 217.9, 224.1 | met |
+| Payments due, a phone's last digits searched, 7,499 customers | Accounts | 146.4, 139.7 | 167.8, 144.2 | met |
+| What one customer owes | Accounts | 19.8, 19.4 | 22.6, 21.5 | met |
+| The phone and chat of 50 customers | Accounts | 14.5, 14.4 | 15.8, 15.3 | met |
+| The three tabs' counts of claims | Accounts | 15.1, 14.8 | 16.6, 16.2 | met |
+| The same | a Sales Lead of ten people | 6.1, 6.6 | 7.8, 7.9 | met |
+| Claims with others, first page | a Sales Lead of ten people | 13.7, 14.0 | 15.9, 16.2 | met |
+| Tally work's four counts | Accounts | 7.0, 6.8 | 7.8, 7.7 | met |
+| One waiting record with the five orders nearest its sum | Accounts | 66.1, 68.0 | 70.7, 71.0 | met |
+| Orders found by a customer's name | Accounts | 161.8, 161.7 | 171.0, 171.7 | met |
+| When Tally was last read | Accounts | 1.7, 1.8 | 2.7, 2.5 | met |
+| A held check of 7,000 records, first page with each one's order | Accounts | 60.3, 60.2 | 64.6, 62.7 | met |
+| A month's stock value, 100,000 movements | Accounts | 173.6, 172.7 | 183.0, 177.3 | met |
+| Jobs over budget, a month of 2,500 jobs | Accounts | 61.3, 61.6 | 66.6, 67.6 | met |
+| Jobs over budget, a year of 30,000 jobs | Accounts | 141.7, 140.7 | 156.8, 153.5 | met |
+| The same | the Executive | 138.3, 137.5 | 148.9, 148.5 | met |
+
+- **Two reads were changed after a first measure.** Tally work's count of matched records walked every record and its link (p95 243 ms for the four counts) and now counts the records whose state is matched. A search by digits looked at names and villages too (p95 280 and 295 ms) and now looks at phones and order numbers alone.
+- **A month's stock value grows with the stock ledger** and will miss 300 ms on a large one: the same valuation took 2,169 ms at two million movements ([stock](stock.md)). It is asked for once, by a person about to record a month, and is not part of a list. The page does not wait for it: the form is there at once, says that the value is being added up, and takes the figure when it comes.
+- No plan asked for an index, so the slice adds none.
+
+**The searches of the three lists, measured on 24-12-2026** in a cloud VM of the same size, over 100 runs of each read with the lock held, on data made again to the same measure in one company: 10,000 customers, 30,000 orders over a year with 27,600 budgets and 90,000 cost entries, 60,000 matched Tally records and 5,000 waiting, and 40,000 claims of 2,000 people. Each figure is the worst p95 of `app_user` and `app_reader`, for Accounts and the Executive, over a common name (one customer in twenty), a part of a number, and a text that nothing holds.
+
+| Read | Worst p95 ms | 300 ms at p95 |
+|---|---|---|
+| Every job by customer or order number, a month of 2,500 jobs | 61.4 | met |
+| The same, a year of 30,000 jobs | 99.3 | met |
+| Jobs over budget by the same, a month | 78.8 | met |
+| The same, a year | 150.2 | met |
+| Claims by the person's name, any tab or state | 70.2 | met |
+| The same for a Sales Lead of ten people | 32.0 | met |
+| The tabs' counts of the claims found | 59.3 | met |
+| The same for a Sales Lead of ten people | 27.9 | met |
+| Records to match by number or party, 5,000 waiting | 75.3 | met |
+| Records matched by number or party, 60,000 | 154.2 | met |
+| When each book of Tally was last read, the one furthest behind | 6.6 | met |
+
+- No plan asked for an index: the jobs are narrowed to the period by `sales_orders`' own index first, the names of people come once per person, and the search over the matched records is one pass over the company's records.
+
 ## Still to measure
 - The same reads on preview, with the hosted pooler and Mumbai's latency, on the owner's go-ahead.
 - The ingest from the office computer to production, in the final phase, once the connector runs there (TC4's outage run).

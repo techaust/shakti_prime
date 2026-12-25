@@ -113,7 +113,7 @@ export async function runImportCommit(
     const outOfTime = options.budgetMs !== undefined && now() - started >= options.budgetMs;
     const outOfBatches = options.maxBatches !== undefined && batches >= options.maxBatches;
     if (outOfTime || outOfBatches) {
-      await scheduleImportCommit(body, job.committedRows, { background: true });
+      await scheduleImportCommit(body, job.updatedAt, { background: true });
       logger.log('info', 'imports.commit_continued', { requestId, jobId: job.id, batches });
       return answer();
     }
@@ -148,11 +148,13 @@ export async function giveUpImportCommit(
 }
 
 /**
- * The queue's deduplication id for a run of a job: the job and how far it had got. A retried
- * hand-over, or a second click on Commit, names the same run and QStash sends it once.
+ * The queue's deduplication id for a run of a job: the job and when it last moved on, which every
+ * batch and every Add changes, also when no row was added. A retried hand-over, or a second click
+ * on Commit, names the same run and QStash sends it once; Add pressed again for the rows a run
+ * left out names another.
  */
-export function importRunId(jobId: string, committedRows: number): string {
-  return `import-${jobId}-${String(committedRows)}`;
+export function importRunId(jobId: string, movedAt: string): string {
+  return `import-${jobId}-${String(Date.parse(movedAt))}`;
 }
 
 /**
@@ -163,12 +165,12 @@ export function importRunId(jobId: string, committedRows: number): string {
  */
 export async function scheduleImportCommit(
   body: ImportCommitWorkerBody,
-  committedRows: number,
+  movedAt: string,
   options: { background?: boolean } = {},
 ): Promise<void> {
   const config = qstashConfig();
   if (config !== undefined) {
-    await publishImportCommit(config, body, importRunId(body.jobId, committedRows));
+    await publishImportCommit(config, body, importRunId(body.jobId, movedAt));
     return;
   }
   if (hostedRuntime()) {

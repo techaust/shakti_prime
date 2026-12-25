@@ -26,6 +26,7 @@ export const bookVisit = defineCommand({
       entityId: proposed.entityId,
       slotId: proposed.id,
       overrideReason: input.overrideReason,
+      seenAway: input.seenAway,
     });
   },
 });

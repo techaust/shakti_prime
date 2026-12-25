@@ -13,7 +13,7 @@ import {
 import { useOpenFile } from '../files/use-open-file';
 import { settle } from '../screens/settle';
 import { formatDate } from '../../screens/format';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** How often the file is read again while it is being transcribed and read. */
@@ -73,7 +73,6 @@ export function KnowledgeFileScreen({
   audioArchived?: boolean;
 }) {
   const t = useTranslations('knowledge');
-  const errors = useTranslations('errors');
   const [file, setFile] = useState(initial);
   const read = useQuery<KnowledgeFileDetailDto>();
   const reload = read.load;
@@ -165,7 +164,11 @@ export function KnowledgeFileScreen({
             </dd>
           </div>
         </dl>
-        {file.errorReason === null ? null : <p className="text-sm">{errors(file.errorReason)}</p>}
+        {file.errorReason === null ? null : (
+          <p className="text-sm">
+            <ErrorFact reason={file.errorReason} />
+          </p>
+        )}
         {opens ? <VaultFileOpener file={file} /> : null}
         <FailureMessage failure={read.failure} />
       </section>
@@ -180,7 +183,11 @@ export function KnowledgeFileScreen({
             </h2>
             {playUrl === undefined ? (
               <p className="text-text-muted text-sm">
-                {audioArchived ? errors('knowledge_file_archived') : t('file.cannotPlay')}
+                {audioArchived ? (
+                  <ErrorFact reason="knowledge_file_archived" />
+                ) : (
+                  t('file.cannotPlay')
+                )}
               </p>
             ) : unplayable ? (
               <RecordingDownload id={file.id} />

@@ -43,6 +43,7 @@ const budget = (over: Partial<SendState> = {}): SendState => ({
   limit: 250,
   alreadyCounted: false,
   qualityLow: false,
+  visitRefusal: null,
   ...over,
 });
 
@@ -86,6 +87,23 @@ describe('decideSend: the messaging worker’s checks, in order (docs/06-api.md 
     expect(decideSend(template({ optedOut: true }), budget(), NOW, RULES)).toEqual({
       kind: 'refuse',
       refusal: 'opted_out',
+    });
+  });
+
+  it.each([
+    ['has changed', 'visit_changed'],
+    ['had its time come', 'visit_time_passed'],
+  ] as const)('then refuses a message about a visit that %s, whatever else holds it', (_, why) => {
+    const changed = budget({ visitRefusal: why, qualityLow: true, used: 999 });
+    expect(decideSend(template({ templateStatus: 'paused' }), changed, NOW, RULES)).toEqual({
+      kind: 'refuse',
+      refusal: why,
+    });
+    expect(decideSend(template({ optedOut: true }), changed, NOW, RULES)).toMatchObject({
+      refusal: 'opted_out',
+    });
+    expect(decideSend(template({ sendAttempted: true }), changed, NOW, RULES)).toEqual({
+      kind: 'skip',
     });
   });
 

@@ -4,10 +4,9 @@ import type { InboxItemDto, QuoteSuggestionDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { quoteSuggestion } from '../../actions/agents';
-import type { ErrorKey } from '../../i18n/types';
 import { QuoteLinesTable, QuoteTotals } from '../quotes/quote-tables';
 import { SizingSummary } from '../quotes/sizing-summary';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 
 /**
@@ -21,7 +20,6 @@ import { useQuery } from '../screens/use-command';
 export function QuoteSuggestionPanel({ item }: { item: InboxItemDto }) {
   const t = useTranslations('agents.quotePanel');
   const builder = useTranslations('quotes.builder');
-  const errors = useTranslations('errors');
   const read = useQuery<QuoteSuggestionDto>();
   const [suggestion, setSuggestion] = useState<QuoteSuggestionDto | undefined>();
   const { load } = read;
@@ -63,7 +61,7 @@ export function QuoteSuggestionPanel({ item }: { item: InboxItemDto }) {
       ) : null}
       {problem === null ? null : (
         <p role="note" className="text-text-muted text-sm">
-          {errors(errors.has(problem as ErrorKey) ? (problem as ErrorKey) : 'internal')}
+          <ErrorFact reason={problem} />
         </p>
       )}
       {suggestion.preview === null ? null : (

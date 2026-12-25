@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useBackToJob } from '../../../src/jobs/back-to-job';
 import { SurveyScreen } from '../../../src/jobs/survey-screen';
 
@@ -6,5 +6,5 @@ import { SurveyScreen } from '../../../src/jobs/survey-screen';
 export default function SurveyRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const back = useBackToJob(id);
-  return <SurveyScreen projectId={id} onBack={back} />;
+  return <SurveyScreen projectId={id} onBack={back} shown={useIsFocused()} />;
 }

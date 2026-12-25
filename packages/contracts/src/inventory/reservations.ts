@@ -147,7 +147,7 @@ export const LineStockDto = LineStatusDto.extend({
   /** Reserved and backordered, in the line's unit, on a confirmed order. */
   reserved: StockQtySchema.nullable(),
   backordered: StockQtySchema.nullable(),
-  /** Dispatched, in the line's unit, on a confirmed order (none until dispatches exist, D2). */
+  /** Dispatched, in the line's unit, on a confirmed order (what left and has not come back, on the road or delivered). */
   dispatched: StockQtySchema.nullable(),
 }).strict();
 export type LineStockDto = z.infer<typeof LineStockDto>;

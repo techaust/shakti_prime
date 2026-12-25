@@ -19,6 +19,8 @@ const SUITES = ['packages/domain/tests', 'packages/db/tests', 'apps/web/tests'];
 const REVIEWED: Record<string, string> = {
   'catalogue.item.archive':
     'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in catalogue.test.ts "refuses a GM or an Inventory Manager acting for one company, in every command".',
+  'catalogue.item.restore':
+    'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in item-import.test.ts "is denied without catalogue.write, and for a request of one company".',
   'catalogue.item.update':
     'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in catalogue.test.ts "refuses a GM or an Inventory Manager acting for one company, in every command".',
   'catalogue.kit.archive':

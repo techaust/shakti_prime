@@ -66,7 +66,8 @@ export function ItemPicker({
     }, 250);
   }
 
-  const shown = found?.filter((i) => !exclude.includes(i.id));
+  // A search that failed says so alone: what the one before it found is no answer to this one.
+  const shown = failure === undefined ? found?.filter((i) => !exclude.includes(i.id)) : undefined;
   return (
     <div className="flex flex-col gap-2">
       <Field id={id} label={label} helper={helper} error={error}>
@@ -93,7 +94,7 @@ export function ItemPicker({
             >
               <span className="min-w-0">
                 <span className="block break-words">{item.name}</span>
-                <span className="text-text-muted block text-sm">{item.sku}</span>
+                <span className="text-text-muted text-body-dense block">{item.sku}</span>
               </span>
               <Button
                 variant="secondary"

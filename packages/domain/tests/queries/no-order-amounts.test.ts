@@ -7,6 +7,7 @@ import {
   createTestPrincipal,
   principalFor,
   SWEEP_POOLS,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -164,7 +165,7 @@ describe('money beside the orders', () => {
       { state: 'sanctioned', lenderName: 'A test lender', amount: null, sanctionedAmount: null },
     ]);
     expect(loans[0]?.soNo).toMatch(/^W/);
-    expect(JSON.stringify(loans)).not.toMatch(/91357|86420/);
+    expect(withoutIds(loans)).not.toMatch(/91357|86420/);
     const inFull = await asPrincipal(exec, (ctx) =>
       listAccountLoans(ctx, { entityId: E, accountId: dealer }),
     );

@@ -49,6 +49,27 @@ export function tempDir(): { dir: string; remove: () => void } {
   };
 }
 
+/** What Windows answers while a process or a scanner still holds a file of the folder. */
+const STILL_IN_USE = new Set(['EPERM', 'EBUSY', 'ENOTEMPTY', 'EACCES']);
+
+/**
+ * Runs `remove` again while the folder is still in use, as Windows lets go of a file late. It waits
+ * between the tries, so a service of this process that is stopping can close its files. After the
+ * last try, or at any other error, it fails with that error: a folder that never goes fails its test.
+ */
+export async function removeInTries(remove: () => void, tries = 20, waitMs = 250): Promise<void> {
+  for (let left = tries - 1; ; left -= 1) {
+    try {
+      remove();
+      return;
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : '';
+      if (left <= 0 || !STILL_IN_USE.has(code)) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+}
+
 export interface Harness {
   tally: FixtureTally;
   bos: StubBos;
@@ -112,7 +133,7 @@ export async function harness(
       outbox.close();
       await tally.close();
       await bos.close();
-      remove();
+      await removeInTries(remove);
     },
   };
   return h;

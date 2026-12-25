@@ -5,7 +5,6 @@ import {
   FileDocumentIntakeInput,
   ListDocumentQueueInput,
   OpenWaitingDocumentInput,
-  ProjectDocumentAsksInput,
   RejectDocumentIntakeInput,
   RequestDocumentsInput,
   SetDocumentTrialInput,
@@ -14,7 +13,6 @@ import {
   type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
-  type ProjectDocumentAsksDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -24,7 +22,6 @@ import {
   listDocumentQueue,
   waitingDocumentCounts,
   readDocumentSettings,
-  readProjectDocumentAsks,
   rejectDocumentIntake,
   requestDocuments,
   setDocumentTrial as setDocumentTrialCommand,
@@ -55,23 +52,6 @@ export async function askForDocuments(
       requestDocuments,
       input,
       commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/** The Documents tab: each step's missing papers and its latest ask. */
-export async function loadProjectDocumentAsks(
-  rawInput: unknown,
-): Promise<ActionResult<ProjectDocumentAsksDto>> {
-  return toResult('loadProjectDocumentAsks', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ProjectDocumentAsksInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => readProjectDocumentAsks(ctx, input),
-      { name: 'loadProjectDocumentAsks' },
     );
   });
 }
@@ -177,7 +157,7 @@ export async function openWaitingDocument(
   });
 }
 
-/** Settings › Document requirements: whether the company is in its trial. */
+/** Settings › Papers to collect: whether the company is in its trial. */
 export async function loadDocumentSettings(
   rawInput: unknown,
 ): Promise<ActionResult<DocumentSettingsDto>> {
@@ -194,7 +174,7 @@ export async function loadDocumentSettings(
   });
 }
 
-/** Settings › Document requirements: switches the company's trial on or off. */
+/** Settings › Papers to collect: switches the company's trial on or off. */
 export async function setDocumentTrial(
   rawInput: unknown,
   idempotencyKey?: unknown,

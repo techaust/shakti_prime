@@ -6,6 +6,7 @@ import {
   createTestPrincipal,
   principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -95,7 +96,7 @@ describe('listWarrantyClaims', () => {
     const asExec = await asPrincipal(principalFor('executive', [4]), (ctx) =>
       listWarrantyClaims(ctx, { entityId: 4 }),
     );
-    expect(JSON.stringify(asExec)).not.toMatch(/18500|16250|cost|credit/i);
+    expect(withoutIds(asExec)).not.toMatch(/18500|16250|cost|credit/i);
   });
 
   it('pages past two claims raised within one millisecond, keeping both', async () => {

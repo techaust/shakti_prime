@@ -15,6 +15,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
@@ -100,7 +101,7 @@ function BrandingUpload({
 }) {
   const t = useTranslations('companies');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const { open, opening, failure } = useOpenFile();
 
   const types = new Intl.ListFormat('en-IN', { type: 'disjunction' }).format(
@@ -142,7 +143,7 @@ function BrandingUpload({
             checkingLong: files('uploader.checkingLong'),
             ready: t('ready'),
             failed: files('uploader.failed'),
-            error: (key) => errors(key),
+            error: sayError,
           })
         }
         onUploaded={(result) => {

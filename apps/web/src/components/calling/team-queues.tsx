@@ -15,13 +15,19 @@ export function TeamQueues({
   rows,
   companies,
   showCompany,
+  inTeam = true,
 }: {
   rows: readonly TeamQueueDto[];
   companies: Record<number, string>;
   showCompany: boolean;
+  /** False for a team lead who is in no team, which is then why nothing shows. */
+  inTeam?: boolean;
 }) {
   const t = useTranslations('calling.team');
-  if (rows.length === 0) return <EmptyState message={t('empty')} />;
+  const common = useTranslations('common');
+  if (rows.length === 0) {
+    return <EmptyState message={inTeam ? t('empty') : common('notInTeam')} />;
+  }
   const openQueue = (row: TeamQueueDto) => (
     <Button size="sm" variant="secondary" asChild>
       <Link

@@ -159,7 +159,7 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
     );
     expect(event).toEqual({ entity: E, aggregate: leave });
 
-    expect(await record(leave)).toEqual({ recorded: 1 });
+    expect(await record(leave)).toEqual({ recorded: 1, removed: 0 });
     const rows = await awayOf(leave);
     expect(rows).toEqual([
       {
@@ -188,8 +188,8 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
   it('writes once however often it is delivered, one after another or at once', async () => {
     const { employeeId } = await engineerOnStaff();
     const first = await approved(employeeId, '2032-04-05', '2032-04-05');
-    expect(await record(first)).toEqual({ recorded: 1 });
-    expect(await record(first)).toEqual({ recorded: 0 });
+    expect(await record(first)).toEqual({ recorded: 1, removed: 0 });
+    expect(await record(first)).toEqual({ recorded: 0, removed: 0 });
     const rows = await awayOf(first);
     expect(rows).toHaveLength(1);
     expect(await auditsOf(rows.map((r) => r.id))).toHaveLength(1);
@@ -204,7 +204,7 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
     const { employeeId } = await engineerOnStaff();
     // 1 May to 28 October 2032 is 181 days: 90, 90 and 1.
     const leave = await approved(employeeId, '2032-05-01', '2032-10-28');
-    expect(await record(leave)).toEqual({ recorded: 3 });
+    expect(await record(leave)).toEqual({ recorded: 3, removed: 0 });
     expect(
       (await awayOf(leave)).map((r) => [r.startsAt.toISOString(), r.endsAt.toISOString()]),
     ).toEqual([
@@ -214,7 +214,7 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
     ]);
     // Exactly 90 days is one stretch.
     const quarter = await approved(employeeId, '2032-11-01', '2033-01-29');
-    expect(await record(quarter)).toEqual({ recorded: 1 });
+    expect(await record(quarter)).toEqual({ recorded: 1, removed: 0 });
   });
 
   it('writes nothing for a person with no sign-in, or with no role in the company', async () => {
@@ -224,22 +224,22 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
       joinedOn: '2030-01-01',
     });
     const unsigned = await approved(helper.id, '2032-06-07', '2032-06-08');
-    expect(await record(unsigned)).toEqual({ recorded: 0 });
+    expect(await record(unsigned)).toEqual({ recorded: 0, removed: 0 });
     expect(await awayOf(unsigned)).toEqual([]);
 
     const { principal, employeeId } = await engineerOnStaff();
     const leave = await approved(employeeId, '2032-06-07', '2032-06-08');
     await asMigrator((m) => m`delete from user_entity_roles where user_id = ${principal.id}`);
-    expect(await record(leave)).toEqual({ recorded: 0 });
+    expect(await record(leave)).toEqual({ recorded: 0, removed: 0 });
     expect(await awayOf(leave)).toEqual([]);
   });
 
   it('writes nothing for leave still waiting or turned down', async () => {
     const { employeeId } = await engineerOnStaff();
     const leave = await ask(employeeId, '2032-07-05', '2032-07-06');
-    expect(await record(leave)).toEqual({ recorded: 0 });
+    expect(await record(leave)).toEqual({ recorded: 0, removed: 0 });
     await run(gm, rejectLeave, { id: leave });
-    expect(await record(leave)).toEqual({ recorded: 0 });
+    expect(await record(leave)).toEqual({ recorded: 0, removed: 0 });
     expect(await awayOf(leave)).toEqual([]);
   });
 
@@ -247,8 +247,8 @@ describe('projects.unavailability.record_leave: approved leave on the schedule',
     const { employeeId } = await engineerOnStaff();
     const leave = await approved(employeeId, '2032-08-02', '2032-08-03');
     // The platform acting for company 4 finds no such leave there, and may not act for company 3.
-    expect(await record(leave, workers([OTHER]), OTHER)).toEqual({ recorded: 0 });
-    expect(await record(leave, workers([E, OTHER]), OTHER)).toEqual({ recorded: 0 });
+    expect(await record(leave, workers([OTHER]), OTHER)).toEqual({ recorded: 0, removed: 0 });
+    expect(await record(leave, workers([E, OTHER]), OTHER)).toEqual({ recorded: 0, removed: 0 });
     expect(
       await failure(workers([OTHER]), recordLeaveUnavailability, {
         entityId: E,

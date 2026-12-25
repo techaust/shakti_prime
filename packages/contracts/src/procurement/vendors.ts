@@ -107,9 +107,28 @@ export const CreateVendorInput = z
   .transform(withIdentity);
 export type CreateVendorInput = z.input<typeof CreateVendorInput>;
 
+/** A vendor as its form opened with it, whose fields are saved together. */
+export const VendorAsRead = z.object({
+  name: z.string(),
+  gstin: z.string().nullable(),
+  stateCode: z.string().nullable(),
+  pan: z.string().nullable(),
+  address: VendorAddressSchema,
+  paymentTermsDays: z.number().int().nullable(),
+  leadTimeDays: z.number().int().nullable(),
+  kind: VendorKindSchema,
+  notes: z.string().nullable(),
+});
+export type VendorAsRead = z.infer<typeof VendorAsRead>;
+
 /** `procurement.vendor.update`: every field of the vendor sheet, sent as the sheet shows it. */
 export const UpdateVendorInput = z
-  .object({ vendorId: IdSchema, ...vendorFields, kind: VendorKindSchema.optional() })
+  .object({
+    vendorId: IdSchema,
+    ...vendorFields,
+    kind: VendorKindSchema.optional(),
+    seen: VendorAsRead.strict().optional(),
+  })
   .strict()
   .superRefine(checkIdentity)
   .transform(withIdentity);
@@ -133,14 +152,36 @@ export const VendorContactInput = z
   .strict();
 export type VendorContactInput = z.input<typeof VendorContactInput>;
 
+/** A vendor's people as their form opened with them, in their order. */
+export const VendorContactsAsRead = z.object({
+  contacts: z.array(
+    z.object({
+      name: z.string(),
+      role: z.string().nullable(),
+      phone: E164Schema.nullable(),
+      email: z.string().nullable(),
+    }),
+  ),
+});
+export type VendorContactsAsRead = z.infer<typeof VendorContactsAsRead>;
+
 /** `procurement.vendor.contact.set`: the vendor's people as a set, in order; empty removes all. */
 export const SetVendorContactsInput = z
   .object({
     vendorId: IdSchema,
     contacts: z.array(VendorContactInput).max(VENDOR_CONTACTS_MAX),
+    seen: VendorContactsAsRead.strict().optional(),
   })
   .strict();
 export type SetVendorContactsInput = z.input<typeof SetVendorContactsInput>;
+
+/** What a vendor was to an item as the form showed it. */
+export const ItemVendorAsRead = z.object({
+  supplies: z.boolean(),
+  vendorItemCode: z.string().nullable(),
+  isPreferred: z.boolean(),
+});
+export type ItemVendorAsRead = z.infer<typeof ItemVendorAsRead>;
 
 /**
  * `procurement.item_vendor.set`: whether the vendor supplies the item, the vendor's own code for
@@ -154,6 +195,7 @@ export const SetItemVendorInput = z
     supplies: z.boolean().default(true),
     vendorItemCode: z.string().trim().min(1).max(60).nullable().optional(),
     isPreferred: z.boolean().default(false),
+    seen: ItemVendorAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => v.supplies || !v.isPreferred, {
@@ -256,8 +298,9 @@ export const ListVendorsInput = z
 export type ListVendorsInput = z.input<typeof ListVendorsInput>;
 
 /**
- * An active vendor of the list whose name is the one asked about once case, spaces and punctuation
- * are set aside, with what tells two of one name apart. No rate.
+ * A vendor whose name is the one asked about once case, spaces and punctuation are set aside, with
+ * what tells two of one name apart. No rate. The form that adds a vendor asks for the active ones;
+ * an import names an archived one as well.
  */
 export const VendorNamesakeDto = z
   .object({
@@ -265,6 +308,7 @@ export const VendorNamesakeDto = z
     name: z.string(),
     gstin: z.string().nullable(),
     city: z.string().nullable(),
+    archived: z.boolean(),
   })
   .strict();
 export type VendorNamesakeDto = z.infer<typeof VendorNamesakeDto>;

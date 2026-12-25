@@ -5,6 +5,7 @@ import {
   asMigrator,
   asOutboxPublisher,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -113,7 +114,7 @@ const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
-const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
+const { readPriceLists, readPriceSheet, setPrice } = await import('../src/actions/pricing');
 const {
   clearSignInLock,
   getRoleGrants,
@@ -131,9 +132,19 @@ const {
   setUserRoles,
   suspendUser,
 } = await import('../src/actions/admin');
+const {
+  archiveTeam,
+  countOpenLeads,
+  createTeam,
+  listTeamOptions,
+  listTeamPeople,
+  loadTeams,
+  renameTeam,
+} = await import('../src/actions/teams');
 const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
+const { auditChanges } = await import('../src/screens/audit');
 const { screenAccess, screenTitle } = await import('../src/screens/access');
 const { navRequires } = await import('../src/nav');
 
@@ -195,7 +206,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
       await setUserRoles({
@@ -347,7 +358,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('reset a lost authenticator app, drop the cached principal and tell the user once', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
       name: 'Meena',
@@ -365,7 +376,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));
@@ -376,7 +387,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('keep a reset when the notice email fails', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
     });
@@ -396,7 +407,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,
@@ -907,18 +918,25 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(await ids()).toEqual([]);
   });
 
-  it('search the palette for a stock reader: serials and orders, no customers, quotes or people of that name', async () => {
+  it('search the palette for a stock reader: serials, customers and orders of their company, no quotes or people of that name', async () => {
     // H4: `searchReach()` opens the palette's search to every holder of `inventory.stock.read` for
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
-    // `crm.account.read`, orders by number, the rows `/orders` already shows; quotes and team
-    // members stay behind their own grants.
+    // `crm.account.read`, every customer of the company and orders by number, the rows `/customers`
+    // and `/orders` already show; quotes and team members stay behind their own grants.
     const tag = `IHPAL${testTag(12)}`.toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
+    const person = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      name: `Person ${tag}`,
+    });
     expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
     expect(hasGrant(im.permissions, 'crm.account.read', 'own')).toBe(true);
     expect(hasGrant(im.permissions, 'admin.users.write', 'all')).toBe(false);
-    const [item, serial] = [newId(), newId()];
+    const [item, serial, customer] = [newId(), newId(), newId()];
     await asMigrator(async (m) => {
+      await m`insert into accounts (id, type, name, created_by)
+              values (${customer}, 'farm', ${`Customer ${tag}`}, ${im.id})`;
+      await m`insert into account_entities (id, account_id, entity_id, created_by)
+              values (${newId()}, ${customer}, 1, ${im.id})`;
       await m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
               values (${item}, ${tag}, ${`Palette pump ${tag}`}, 'pump', '8413', 'nos', true, false)`;
       await m`insert into serials (id, entity_id, item_id, serial_no, state, created_by)
@@ -926,18 +944,34 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
-      expect(found.serials.map((s) => s.id)).toEqual([serial]);
-      expect(found.customers).toEqual([]);
-      expect(found.quotes).toEqual([]);
-      expect(found.orders).toEqual([]);
-      expect(found.people).toEqual([]);
+      const found = async () => {
+        const f = ok(await searchPalette({ q: tag })).found;
+        return {
+          serials: f.serials.map((x) => x.id),
+          customers: f.customers.map((x) => x.id),
+          quotes: f.quotes.length,
+          orders: f.orders.length,
+          people: f.people.map((x) => x.id),
+        };
+      };
+      const none = { serials: [], customers: [], quotes: 0, orders: 0, people: [] };
+      expect(await found()).toEqual({ ...none, serials: [serial], customers: [customer] });
+      // Nobody in another company finds them, nor does whoever reads neither customers nor stock.
+      request.principal = await createTestPrincipal('inventory_manager', [2]);
+      expect(await found()).toEqual(none);
+      request.principal = await createTestPrincipal('hr_admin', [1]);
+      expect(await found()).toEqual(none);
+      // The person of that name is there to be found, by whoever keeps the team members.
+      request.principal = await createTestPrincipal('executive', [1]);
+      expect((await found()).people).toEqual([person.id]);
     } finally {
       await asMigrator((m) =>
         m.begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
           await tx`delete from serials where id = ${serial}`;
           await tx`delete from items where id = ${item}`;
+          await tx`delete from account_entities where account_id = ${customer}`;
+          await tx`delete from accounts where id = ${customer}`;
         }),
       );
     }
@@ -968,9 +1002,11 @@ describe('command and query actions answer a result, never a thrown error (revie
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     request.principal = exec;
-    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      password: true,
+    });
     const suspended = ok(await suspendUser({ userId: target.id }, crypto.randomUUID()));
     expect(suspended.status).toBe('suspended');
     const back = ok(await reactivateUser({ userId: target.id }, crypto.randomUUID()));
@@ -1028,12 +1064,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     try {
       const invited = ok(await inviteUser(invite, crypto.randomUUID()));
       expect(invited).toMatchObject({ email, status: 'invited' });
-      // The mail says who invited the person and for which company, and only theirs.
+      // The mail says who invited the person, for which company and as what, and only theirs.
       const mail = send.mock.calls[0]?.[0];
       expect(mail?.to).toBe(email);
       expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
       expect(mail?.text).toContain(
-        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
       );
     } finally {
       send.mockRestore();
@@ -1043,6 +1079,61 @@ describe('command and query actions answer a result, never a thrown error (revie
       ok: false,
       error: 'invite_email_taken',
     });
+  });
+
+  it('make, rename and archive a team, and say how many people keep one from its archive', async () => {
+    const wanted = { entityId: 1, name: `Team ${testTag(8)}` };
+    request.principal = await createTestPrincipal('general_manager', [1]);
+    const refused = { ok: false, error: 'forbidden' };
+    await expect(createTeam(wanted, crypto.randomUUID())).resolves.toEqual(refused);
+    await expect(loadTeams()).resolves.toEqual(refused);
+    await expect(listTeamOptions()).resolves.toEqual(refused);
+    await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
+    await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
+
+    request.principal = await createTestExecutive();
+    const team = ok(await createTeam(wanted, crypto.randomUUID()));
+    await expect(
+      createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),
+    ).resolves.toEqual({ ok: false, error: 'team_name_taken' });
+    const renamed = ok(
+      await renameTeam({ teamId: team.id, name: `${wanted.name} new` }, crypto.randomUUID()),
+    );
+    expect(renamed.name).toBe(`${wanted.name} new`);
+
+    const member = await createTestUser([
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: team.id },
+    ]);
+    expect(ok(await loadTeams()).teams.find((t) => t.id === team.id)).toMatchObject({ people: 1 });
+    expect(ok(await listTeamOptions()).teams.map((t) => t.id)).toContain(team.id);
+    const inIt = ok(await listTeamPeople({ teamId: team.id }));
+    expect(inIt.people.map((p) => p.userId)).toEqual([member.id]);
+    expect(inIt.leadsLeft).toEqual([]);
+    expect(ok(await countOpenLeads({ userId: member.id }))).toEqual([]);
+    await expect(archiveTeam({ teamId: team.id }, crypto.randomUUID())).resolves.toEqual({
+      ok: false,
+      error: 'team_has_people',
+      count: 1,
+    });
+
+    const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
+    ok(await setUserRoles({ userId: member.id, entityRoles: roles }, crypto.randomUUID()));
+    // The Activity log says, from the command's own row, which team they left.
+    const [row] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where command = 'admin.user.role.set' and aggregate_id = ${member.id}`,
+    );
+    expect(
+      auditChanges(row?.before, row?.after, 'user').find((c) => c.field === 'entityRoles'),
+    ).toMatchObject({
+      before: {
+        roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: `${wanted.name} new` }],
+      },
+      after: { roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: null }] },
+    });
+    const archived = ok(await archiveTeam({ teamId: team.id }, crypto.randomUUID()));
+    expect(archived.archivedAt).not.toBeNull();
   });
 
   it('read companies and refuse a company change to someone without the permission', async () => {
@@ -1070,27 +1161,101 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
   });
 
+  // A list typed down sends each changed price on its own, by the one command that sets a price.
+  it('save twenty prices one by one: a refused one saves none of itself and stops no other', async () => {
+    const executive = await createTestPrincipal('executive');
+    const tag = testTag(8).toLowerCase();
+    const tier = newId();
+    const list = newId();
+    const typed = Array.from({ length: 20 }, (_, n) => ({
+      itemId: newId(),
+      price: `${String(100 + n)}.50`,
+      key: crypto.randomUUID(),
+    }));
+    const refused = typed[9]?.itemId;
+    await asMigrator(async (m) => {
+      await m`insert into price_tiers (id, code, name) values (${tier}, ${`twenty_${tag}`}, ${`Twenty ${tag}`})`;
+      await m`insert into price_lists (id, tier_id, entity_id, version, effective_from)
+              values (${list}, ${tier}, 1, 1, '2090-01-01')`;
+      for (const [n, { itemId }] of typed.entries()) {
+        // The tenth stopped being sold while the page was open.
+        await m`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json, is_active)
+                values (${itemId}, ${`TW-${tag}-${String(n)}`}, ${`Twenty ${tag} ${String(n)}`}, 'other', '8413', 'nos',
+                        false, '{}'::jsonb, ${itemId !== refused})`;
+      }
+    });
+    try {
+      request.principal = executive;
+      const saveAll = async () => {
+        const answers = [];
+        for (const { itemId, price, key } of typed) {
+          answers.push(await setPrice({ priceListId: list, itemId, price }, key));
+        }
+        return answers;
+      };
+      const stored = () =>
+        asMigrator(async (m) => ({
+          prices: await m<{ item_id: string; price: string }[]>`
+            select item_id, price from price_list_items where price_list_id = ${list} order by price`,
+          changes: await m<{ n: number }[]>`
+            select count(*)::int as n from price_change_log c join price_list_items p on p.id = c.price_list_item_id
+             where p.price_list_id = ${list}`,
+        }));
+      const saved = typed
+        .filter((t) => t.itemId !== refused)
+        .map(({ itemId, price }) => ({ item_id: itemId, price }));
+      // Sent again with the same keys, as after a lost answer: the same answers, and no second change.
+      for (const answers of [await saveAll(), await saveAll()]) {
+        for (const [n, answer] of answers.entries()) {
+          if (typed[n]?.itemId === refused) {
+            expect(answer).toEqual({ ok: false, error: 'price_item_missing' });
+          } else {
+            expect(ok(answer)).toMatchObject({ itemId: typed[n]?.itemId, price: typed[n]?.price });
+          }
+        }
+        const { prices, changes } = await stored();
+        expect(prices).toEqual(saved);
+        expect(changes[0]?.n).toBe(19);
+      }
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update price_lists set archived_at = now() where id = ${list}`;
+        await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier}`;
+        await m`update items set is_active = false, archived_at = now() where sku like ${`TW-${tag}-%`}`;
+      });
+    }
+  });
+
   it('read price lists and prices, and keep price changes to an Executive', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    const lists = ok(await listPriceLists());
+    const { lists } = ok(await readPriceLists({}));
     const list = lists[0];
     if (list !== undefined) {
-      const page = ok(await listPrices({ priceListId: list.id, limit: 2 }));
+      const page = ok(
+        await readPriceSheet({ priceListId: list.id, view: 'all', category: 'pump', limit: 2 }),
+      );
       expect(page.items.length).toBeLessThanOrEqual(2);
       for (const row of page.items) expect(row).not.toHaveProperty('cost');
       if (page.nextCursor !== null) {
-        const next = ok(await listPrices({ priceListId: list.id, cursor: page.nextCursor }));
-        const seen = new Set(page.items.map((r) => r.itemId));
-        for (const row of next.items) expect(seen.has(row.itemId)).toBe(false);
+        const next = ok(
+          await readPriceSheet({
+            priceListId: list.id,
+            view: 'all',
+            category: 'pump',
+            cursor: page.nextCursor,
+          }),
+        );
+        const seen = new Set(page.items.map((r) => r.id));
+        for (const row of next.items) expect(seen.has(row.id)).toBe(false);
       }
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.itemId, price: '100.00' }),
+          setPrice({ priceListId: list.id, itemId: item.id, price: '100.00' }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }
-    await expect(listPrices({ priceListId: 'nope' })).resolves.toMatchObject({
+    await expect(readPriceSheet({ priceListId: 'nope' })).resolves.toMatchObject({
       ok: false,
       error: 'validation_failed',
     });

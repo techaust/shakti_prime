@@ -1,6 +1,7 @@
-// QR codes for print, drawn as SVG so they stay sharp at any printer resolution. Dark modules
-// use the light theme's text colour on its background colour (docs/08-design-system.md §2): near-black on
-// white, which every scanner reads.
+// QR codes for print, drawn as SVG so they stay sharp at any printer resolution. On a paper the
+// dark modules use the light theme's text colour on its background colour
+// (docs/08-design-system.md §2): near-black on white, which every scanner reads. A label, printed by
+// a thermal printer, names colours of its own.
 import QRCode from 'qrcode';
 import { lightColor } from './styles';
 
@@ -15,14 +16,18 @@ export const QUIET_ZONE = 4;
 
 /**
  * A QR code as SVG, drawn with `quietZone` light modules round it (none by default, for a page
- * whose own white space round the code is wide enough).
+ * whose own white space round the code is wide enough), in the paper's colours or the ones given.
  */
-export async function qrSvg(payload: string, quietZone = 0): Promise<string> {
+export async function qrSvg(
+  payload: string,
+  quietZone = 0,
+  color = { dark: lightColor('text'), light: lightColor('bg') },
+): Promise<string> {
   return QRCode.toString(payload, {
     type: 'svg',
     errorCorrectionLevel: LEVEL,
     margin: quietZone,
-    color: { dark: lightColor('text'), light: lightColor('bg') },
+    color,
   });
 }
 

@@ -13,15 +13,20 @@ describe('testTag', () => {
     expect(() => testTag(0)).toThrow(RangeError);
   });
 
-  it('never holds an Aadhaar-shaped number, alone or beside a year, a PIN code or a phone', () => {
-    for (let i = 0; i < 5_000; i += 1) {
-      const tag = testTag(24);
-      expect(tag).not.toMatch(/\d/);
-      for (const text of [tag, `Ramesh ${tag} 2026-27`, `${tag} 422001 9876543210`]) {
-        expect(aadhaarShaped(text), text).toEqual([]);
+  // 15,000 texts read: a second alone, several beside other checks on one machine.
+  it(
+    'never holds an Aadhaar-shaped number, alone or beside a year, a PIN code or a phone',
+    { timeout: 60_000 },
+    () => {
+      for (let i = 0; i < 5_000; i += 1) {
+        const tag = testTag(24);
+        expect(tag).not.toMatch(/\d/);
+        for (const text of [tag, `Ramesh ${tag} 2026-27`, `${tag} 422001 9876543210`]) {
+          expect(aadhaarShaped(text), text).toEqual([]);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('tells runs apart as random hex of that length does', () => {
     const seen = new Set<string>();

@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -329,7 +330,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
       readDispatchGates(ctx, { entityId: E, dispatchId }),
     );
     expect(gates.loan).toEqual({ dispatch: 'pending', loanState: 'sanctioned', reason: null });
-    expect(JSON.stringify(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
+    expect(withoutIds(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
     await run(exec, disburseCustomerLoan, { entityId: E, loanId });
     const out = await depart(dispatchId);
     expect(out.state).toBe('in_transit');
@@ -474,7 +475,7 @@ describe('every reason a dispatch waits is named before Send off', () => {
     expect(await dispatchState(dispatchId)).toBe('draft');
     const waiting = await sheet(dispatchId);
     expect(waiting).toMatchObject({ payment: 'open', loan: none, eway: null });
-    expect(JSON.stringify([waiting, await orderGates(orderId)])).not.toMatch(/1234|4321|amount/i);
+    expect(withoutIds([waiting, await orderGates(orderId)])).not.toMatch(/1234|4321|amount/i);
     const onReader = await withRequestContext(
       manager,
       {},
@@ -556,7 +557,7 @@ describe('every reason a dispatch waits is named before Send off', () => {
     expect((await sheet(dispatchId)).orderReadable).toBe(false);
     expect((await sheet(dispatchId, pm)).orderReadable).toBe(true);
 
-    const [lead, quote] = [newId(), newId()];
+    const [lead, quote, priceList] = [newId(), newId(), newId()];
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id,
@@ -567,11 +568,15 @@ describe('every reason a dispatch waits is named before Send off', () => {
             join lateral (select id, pipeline_id from pipeline_stages
                            where kind = 'open' order by position, id limit 1) st on true
            where ae.account_id = ${f.account} and ae.entity_id = ${E}`;
+        // A price list of its own, so another suite's can be taken away with this quote left behind.
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+          select ${priceList}, ${f.tierId}, ${E}, coalesce(max(version), 9400) + 1, '2090-01-01', now()
+            from price_lists`;
         await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id,
                    tier_id, price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
                    subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
           values (${quote}, ${E}, ${`J8${f.tag}/Q/1`}, '2098-99', ${lead}, ${f.account}, ${f.site},
-                  ${f.tierId}, (select id from price_lists limit 1), 'none', '08', 'intra',
+                  ${f.tierId}, ${priceList}, 'none', '08', 'intra',
                   now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${lc.id})`;
         await tx`update sales_orders set quote_id = ${quote}, opportunity_id = ${lead}
                   where id = ${orderId}`;

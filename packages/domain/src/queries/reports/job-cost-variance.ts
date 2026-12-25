@@ -21,11 +21,13 @@ function noJobs(key: string): JobCostGroupDto {
     costs: { material: nil, labour: nil, expense: nil, warranty: nil, other: nil },
     totalCost: nil,
     budget: nil,
+    budgetedMaterial: nil,
     variance: nil,
     revenue: nil,
     margin: nil,
     marginShareBp: null,
     noRevenueJobs: 0,
+    creditedJobs: 0,
     budgetIncompleteJobs: 0,
   };
 }

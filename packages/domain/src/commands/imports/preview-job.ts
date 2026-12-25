@@ -5,6 +5,7 @@ import {
   PreviewImportJobInput,
   type AccountImportMapping,
   type AccountImportRowInput,
+  type ImplementedImportKind,
   type ImportDedupeDto,
   type ImportRowErrorDto,
   type ItemImportMapping,
@@ -13,7 +14,7 @@ import {
   type VendorImportMapping,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import type { CommandContext } from '../../command/context';
 import { checkAccountRow, companyNames, foldAccountRows } from '../../imports/accounts';
@@ -25,7 +26,7 @@ import { previewOpeningStock } from '../../imports/opening-stock-preview';
 import { previewInstalledBase } from '../../imports/installed-base';
 import { itemsBySku, skusByBarcode } from '../../imports/commit-items';
 import { planItemRow, readItemRow } from '../../imports/items';
-import { activeVendorsNamed } from '../../queries/procurement/vendor-read';
+import { vendorsNamed } from '../../queries/procurement/vendor-read';
 import {
   assertEntityInScope,
   assertGroupImport,
@@ -33,12 +34,14 @@ import {
   assertInstalledBaseImport,
   assertVendorImport,
   assertNotPurged,
+  countRows,
   implementedKind,
   jobState,
   loadJob,
   parseMappingFor,
   toImportJobDto,
   updateJob,
+  type LoadedJob,
 } from './shared';
 
 /** Rows updated, and phones or names looked up, per statement. */
@@ -102,10 +105,21 @@ function mayMakeDealer(ctx: CommandContext): boolean {
   return hasGrant(ctx.principal.permissions, 'sales.credit.write', 'entity');
 }
 
+/** Leaves out the customers a job has added itself, with its leads or as its customers. */
+function notAddedBy(accountId: SQL, jobId: string | undefined): SQL {
+  if (jobId === undefined) return sql`true`;
+  return sql`not exists (select 1 from import_rows mr
+                          where mr.created_id = ${accountId} and mr.job_id = ${jobId}::uuid)
+             and not exists (select 1 from opportunities mo
+                               join import_rows mr on mr.created_id = mo.id and mr.job_id = ${jobId}::uuid
+                              where mo.account_id = ${accountId})`;
+}
+
 /** Customers the caller can see with each phone: the dedupe suggestions of design §8. */
 async function existingByPhone(
   tx: RequestTx,
   phones: readonly string[],
+  exceptJob?: string,
 ): Promise<Map<string, ImportDedupeDto['existing']>> {
   const found = new Map<string, ImportDedupeDto['existing']>();
   const cp = schema.contactPhones;
@@ -118,7 +132,12 @@ async function existingByPhone(
       .from(cp)
       .innerJoin(ac, eq(ac.contactId, cp.contactId))
       .innerJoin(a, and(eq(a.id, ac.accountId), isNull(a.archivedAt)))
-      .where(inArray(cp.e164, unique.slice(start, start + CHUNK)))
+      .where(
+        and(
+          inArray(cp.e164, unique.slice(start, start + CHUNK)),
+          notAddedBy(sql`${a.id}`, exceptJob),
+        ),
+      )
       .orderBy(asc(cp.e164), asc(ac.accountId));
     for (const row of rows) {
       const list = found.get(row.phone) ?? [];
@@ -147,6 +166,7 @@ function pairKey(pair: { name: string; village: string }): string {
 export async function existingByNameAndVillage(
   tx: RequestTx,
   pairs: readonly { name: string; village: string }[],
+  exceptJob?: string,
 ): Promise<Map<string, ImportDedupeDto['existing']>> {
   const found = new Map<string, ImportDedupeDto['existing']>();
   const unique = [...new Map(pairs.map((p) => [pairKey(p), p])).values()];
@@ -162,6 +182,7 @@ export async function existingByNameAndVillage(
         join accounts a on a.id = s.account_id and a.archived_at is null
         join account_contacts ac on ac.account_id = s.account_id
         join contacts c on c.id = ac.contact_id and c.archived_at is null and c.name_key = w.name
+       where ${notAddedBy(sql`a.id`, exceptJob)}
        order by w.village, w.name, "accountId", "contactId"`)) as unknown as {
       village: string;
       name: string;
@@ -212,14 +233,19 @@ interface Suggestions {
   byPhone(rowNo: number): ImportDedupeDto['existing'];
 }
 
-/** The existing customers each valid row may already be, by its phone and its name and village. */
+/**
+ * The existing customers each valid row may already be, by its phone and its name and village; those
+ * `exceptJob` has added itself are left out.
+ */
 async function customerSuggestions(
   tx: RequestTx,
   valid: readonly Candidate[],
+  exceptJob?: string,
 ): Promise<Suggestions> {
   const byPhone = await existingByPhone(
     tx,
     valid.map((v) => v.phone),
+    exceptJob,
   );
   const pairs = new Map<number, { name: string; village: string }>();
   for (const v of valid) {
@@ -227,7 +253,7 @@ async function customerSuggestions(
     const village = matchKey(v.village);
     if (name !== '' && village !== '') pairs.set(v.rowNo, { name, village });
   }
-  const namesakes = await existingByNameAndVillage(tx, [...pairs.values()]);
+  const namesakes = await existingByNameAndVillage(tx, [...pairs.values()], exceptJob);
   const phoneOf = new Map(valid.map((v) => [v.rowNo, v.phone]));
   const phoneMatches = (rowNo: number) => byPhone.get(phoneOf.get(rowNo) ?? '') ?? [];
   const all = (rowNo: number) => {
@@ -413,8 +439,8 @@ function previewPinCodes(rows: readonly FileRow[], mapping: PinCodeImportMapping
  * a GSTIN of an archived vendor is refused, since an import changes no archived vendor, unless the
  * rollback of an earlier import archived it, which this import then brings back. A GSTIN already
  * in the master updates that vendor when the rows are added. A row with no GSTIN is one new vendor
- * whatever its name, so the vendors of the list and the other row of the file that share its name
- * are suggested, as an import of customers suggests a namesake: the person decides, and the row
+ * whatever its name, so the vendors, archived ones too, and the other row of the file that share
+ * its name are suggested, as an import of customers suggests a namesake: the person decides, and the row
  * stays ready.
  */
 async function previewVendors(
@@ -427,11 +453,12 @@ async function previewVendors(
     tx,
     checks.flatMap(({ check }) => (check.gstin === null ? [] : [check.gstin])),
   );
-  const namesakes = await activeVendorsNamed(
+  const namesakes = await vendorsNamed(
     tx,
     checks.flatMap(({ check }) =>
       check.state === 'valid' && check.gstin === null ? [check.input.vendor.name] : [],
     ),
+    { archivedToo: true },
   );
   const first = new Map<string, number>();
   // The first two rows that add or update a vendor of each name: enough to name another row to any.
@@ -584,6 +611,242 @@ function jobCompanies(
   return ids;
 }
 
+/** What a check of a job's rows found, and the job as it left it. */
+interface CheckedJob {
+  job: LoadedJob;
+  /** For the audit row of the command that ran the check. */
+  found: {
+    state: 'previewed';
+    validRows: number;
+    invalidRows: number;
+    skippedRows: number;
+    suggested: number;
+    linked: number;
+    companies: number | null;
+  };
+}
+
+/**
+ * The rows a check reads. Once some of a job's rows are added, only the ones that wait: the ready
+ * rows its batches held back, each with the matches it was shown, and the rows of the file that
+ * repeat one of them. The rows added stay as they are, and so does a row the adding refused.
+ */
+async function rowsToCheck(tx: RequestTx, { job }: LoadedJob): Promise<(FileRow & ShownRow)[]> {
+  const r = schema.importRows;
+  const waiting = sql`(${r.state} = 'valid' or (${r.state} = 'skipped' and exists (
+    select 1 from import_rows held
+     where held.job_id = ${r.jobId} and held.state = 'valid'
+       and held.row_no = (${r.dedupeJson} ->> 'inFileRowNo')::int)))`;
+  return (await tx
+    .select({ rowNo: r.rowNo, raw: r.rawJson, shown: r.dedupeJson })
+    .from(r)
+    .where(and(eq(r.jobId, job.id), job.committedRows > 0 ? waiting : undefined))
+    .orderBy(asc(r.rowNo))) as (FileRow & ShownRow)[];
+}
+
+/**
+ * Checks the rows of a mapped job against the records as they stand and keeps what it finds, on
+ * the rows and in the job's counts; the job is then `previewed`. The preview runs it; so does the
+ * start of adding when a customer or vendor a row may be has come since (`rowsMatchedSince`), and
+ * the last batch when some rows were held back for one. A job with rows added is checked for the
+ * rows that wait alone (`rowsToCheck`). The worker acts for the companies the rows name, which can
+ * be fewer than the person checked them in, so a customer shown before stays shown.
+ */
+export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Promise<CheckedJob> {
+  const { entityId } = loaded.job;
+  const kind = implementedKind(loaded.job);
+  const rows = await rowsToCheck(ctx.tx, loaded);
+
+  const mapping = loaded.job.mappingJson;
+  const findings =
+    kind === 'leads'
+      ? await previewLeads(ctx, rows, parseMappingFor('leads', mapping), entityId)
+      : kind === 'accounts'
+        ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), entityId)
+        : kind === 'vendors'
+          ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping))
+          : kind === 'pin_codes'
+            ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
+            : kind === 'items'
+              ? await previewItems(ctx, rows, parseMappingFor('items', mapping))
+              : // H1 stock ledger, and R3's installed base
+                (kind === 'installed_base'
+                  ? await previewInstalledBase(
+                      ctx.tx,
+                      rows,
+                      parseMappingFor('installed_base', mapping),
+                      entityId,
+                      ctx.now,
+                    )
+                  : await previewOpeningStock(
+                      ctx.tx,
+                      rows,
+                      parseMappingFor('opening_stock', mapping),
+                      entityId,
+                    )
+                ).map((finding, index): RowFinding => {
+                  const rowNo = rows[index]?.rowNo ?? 0;
+                  return finding.state === 'invalid'
+                    ? invalid(rowNo, finding.errors)
+                    : {
+                        row_no: rowNo,
+                        state: 'valid',
+                        normalised_json: finding.input,
+                        errors_json: [],
+                        dedupe_json: null,
+                      };
+                });
+
+  if (loaded.job.state === 'committing') {
+    findings.forEach((finding, index) => {
+      const before = rows[index]?.shown?.existing ?? [];
+      if (finding.state !== 'valid' || before.length === 0) return;
+      finding.dedupe_json = {
+        ...(finding.dedupe_json ?? { inFileRowNo: null }),
+        existing: suggestions(finding.dedupe_json?.existing ?? [], before),
+      };
+    });
+  }
+
+  for (let start = 0; start < findings.length; start += CHUNK) {
+    const chunk = JSON.stringify(findings.slice(start, start + CHUNK));
+    await ctx.tx.execute(sql`
+      update import_rows r
+         set state = x.state, normalised_json = x.normalised_json, errors_json = x.errors_json,
+             dedupe_json = x.dedupe_json, held_back = false, updated_by = ${ctx.principal.id}
+        from jsonb_to_recordset(${chunk}::jsonb)
+             as x(row_no int, state text, normalised_json jsonb, errors_json jsonb, dedupe_json jsonb)
+       where r.job_id = ${loaded.job.id} and r.row_no = x.row_no`);
+  }
+
+  // A row added counts as ready still, so the rows added are never more than the ready ones.
+  const counts = {
+    validRows:
+      (await countRows(ctx.tx, loaded.job.id, 'valid')) +
+      (await countRows(ctx.tx, loaded.job.id, 'committed')),
+    invalidRows: await countRows(ctx.tx, loaded.job.id, 'invalid'),
+    skippedRows: await countRows(ctx.tx, loaded.job.id, 'skipped'),
+  };
+  const found =
+    kind === 'pin_codes' || kind === 'items'
+      ? null
+      : jobCompanies(entityId, findings, await companiesSeenThrough(ctx.tx, findings));
+  // The undo acts for the companies of the rows added too.
+  const companyIds =
+    found === null || loaded.job.committedRows === 0
+      ? found
+      : [...new Set([...(loaded.job.entityIds ?? []), ...found])];
+  const job = await updateJob(ctx.tx, loaded, {
+    state: 'previewed',
+    ...counts,
+    entityIds: companyIds,
+    updatedBy: ctx.principal.id,
+  });
+
+  return {
+    job,
+    found: {
+      state: 'previewed',
+      ...counts,
+      suggested: findings.filter(isSuggested).length,
+      linked: findings.filter((f) => f.dedupe_json?.linkedTo !== undefined).length,
+      companies: companyIds?.length ?? null,
+    },
+  };
+}
+
+/** What a check showed on a row. */
+interface ShownRow {
+  shown: ImportDedupeDto | null;
+}
+
+/** A ready row as its look-up reads it again. */
+interface ReadyRow extends ShownRow {
+  rowNo: number;
+  phone: string | null;
+  name: string | null;
+  village: string | null;
+  gstin: string | null;
+}
+
+/** The kinds that add a customer or a vendor another job may be adding as well. */
+export function addsPeopleOrVendors(kind: ImplementedImportKind): boolean {
+  return kind === 'leads' || kind === 'accounts' || kind === 'vendors';
+}
+
+/**
+ * The ready rows, all of a job's or those given, that may be a customer or vendor nobody was shown:
+ * the same look-up the check makes, by phone, by name and village and by a vendor's name, against
+ * what the check kept on each row. So a customer or vendor who came since the check is seen before
+ * a second one is added: when adding starts, and again as each batch goes in. What the job has
+ * added itself is no news, nor is one more of a name whose row shows as many as it can. The other
+ * kinds match nothing by name.
+ */
+export async function rowsMatchedSince(
+  tx: RequestTx,
+  loaded: LoadedJob,
+  among?: readonly number[],
+): Promise<number[]> {
+  const kind = implementedKind(loaded.job);
+  if (!addsPeopleOrVendors(kind)) return [];
+  const r = schema.importRows;
+  const cell = (path: string) => sql<string | null>`${r.normalisedJson} #>> ${path}::text[]`;
+  const rows = (await tx
+    .select({
+      rowNo: r.rowNo,
+      phone: cell('{contact,phone}'),
+      name: cell(kind === 'vendors' ? '{vendor,name}' : '{contact,name}'),
+      village: cell('{site,village}'),
+      gstin: cell('{vendor,gstin}'),
+      shown: r.dedupeJson,
+    })
+    .from(r)
+    .where(
+      and(
+        eq(r.jobId, loaded.job.id),
+        eq(r.state, 'valid'),
+        among === undefined ? undefined : inArray(r.rowNo, [...among]),
+      ),
+    )
+    .orderBy(asc(r.rowNo))) as ReadyRow[];
+  if (kind === 'vendors') {
+    const unnumbered = rows.filter((row) => row.gstin === null);
+    const named = await vendorsNamed(
+      tx,
+      unnumbered.map((row) => row.name ?? ''),
+      { archivedToo: true, exceptJob: loaded.job.id },
+    );
+    return unnumbered.flatMap((row) => {
+      const shown = row.shown?.vendors ?? [];
+      const now = named.get(matchKey(row.name)) ?? [];
+      const news = shown.length < MAX_SUGGESTIONS && now.some((v) => !shown.includes(v.id));
+      return news ? [row.rowNo] : [];
+    });
+  }
+  const now = await customerSuggestions(
+    tx,
+    rows.map((row) => ({
+      rowNo: row.rowNo,
+      phone: row.phone ?? '',
+      name: row.name ?? '',
+      village: row.village ?? undefined,
+    })),
+    loaded.job.id,
+  );
+  return rows.flatMap((row) => {
+    const shown = row.shown?.existing ?? [];
+    const byPhone = shown.filter((s) => s.matchedBy === 'phone');
+    // A customer shown for its name alone who has the row's number by now is news as well: a row
+    // of a customers file is then added to that customer.
+    const news = now(row.rowNo).some((m) =>
+      m.matchedBy === 'phone'
+        ? byPhone.length < MAX_SUGGESTIONS && !byPhone.some((s) => s.accountId === m.accountId)
+        : shown.length < MAX_SUGGESTIONS && !shown.some((s) => s.accountId === m.accountId),
+    );
+    return news ? [row.rowNo] : [];
+  });
+}
+
 /**
  * `imports.job.preview` (IMP-01): every row checked through the input its commit uses, with the
  * findings of each kind: leads and customers with dedupe suggestions by phone and by name and
@@ -627,95 +890,16 @@ export const previewImportJob = defineCommand({
     if (kind === 'items') await assertItemImport(ctx);
     if (kind === 'installed_base') assertInstalledBaseImport(ctx.principal);
 
-    const r = schema.importRows;
-    const rows = (await ctx.tx
-      .select({ rowNo: r.rowNo, raw: r.rawJson })
-      .from(r)
-      .where(eq(r.jobId, loaded.job.id))
-      .orderBy(asc(r.rowNo))) as FileRow[];
-
-    const mapping = loaded.job.mappingJson;
-    const findings =
-      kind === 'leads'
-        ? await previewLeads(ctx, rows, parseMappingFor('leads', mapping), input.entityId)
-        : kind === 'accounts'
-          ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), input.entityId)
-          : kind === 'vendors'
-            ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping))
-            : kind === 'pin_codes'
-              ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
-              : kind === 'items'
-                ? await previewItems(ctx, rows, parseMappingFor('items', mapping))
-                : // H1 stock ledger, and R3's installed base
-                  (kind === 'installed_base'
-                    ? await previewInstalledBase(
-                        ctx.tx,
-                        rows,
-                        parseMappingFor('installed_base', mapping),
-                        input.entityId,
-                        ctx.now,
-                      )
-                    : await previewOpeningStock(
-                        ctx.tx,
-                        rows,
-                        parseMappingFor('opening_stock', mapping),
-                        input.entityId,
-                      )
-                  ).map((finding, index): RowFinding => {
-                    const rowNo = rows[index]?.rowNo ?? 0;
-                    return finding.state === 'invalid'
-                      ? invalid(rowNo, finding.errors)
-                      : {
-                          row_no: rowNo,
-                          state: 'valid',
-                          normalised_json: finding.input,
-                          errors_json: [],
-                          dedupe_json: null,
-                        };
-                  });
-
-    for (let start = 0; start < findings.length; start += CHUNK) {
-      const chunk = JSON.stringify(findings.slice(start, start + CHUNK));
-      await ctx.tx.execute(sql`
-        update import_rows r
-           set state = x.state, normalised_json = x.normalised_json, errors_json = x.errors_json,
-               dedupe_json = x.dedupe_json, updated_by = ${ctx.principal.id}
-          from jsonb_to_recordset(${chunk}::jsonb)
-               as x(row_no int, state text, normalised_json jsonb, errors_json jsonb, dedupe_json jsonb)
-         where r.job_id = ${loaded.job.id} and r.row_no = x.row_no`);
-    }
-
-    const count = (state: RowFinding['state']) => findings.filter((f) => f.state === state).length;
-    const counts = {
-      validRows: count('valid'),
-      invalidRows: count('invalid'),
-      skippedRows: count('skipped'),
-    };
-    const entityIds =
-      kind === 'pin_codes' || kind === 'items'
-        ? null
-        : jobCompanies(input.entityId, findings, await companiesSeenThrough(ctx.tx, findings));
-    const previewed = await updateJob(ctx.tx, loaded, {
-      state: 'previewed',
-      ...counts,
-      entityIds,
-      updatedBy: ctx.principal.id,
-    });
+    const checked = await checkJobRows(ctx, loaded);
 
     ctx.audit({
       aggregateType: 'import_job',
       aggregateId: loaded.job.id,
       entityId: input.entityId,
       before: { state: before },
-      after: {
-        state: 'previewed',
-        ...counts,
-        suggested: findings.filter(isSuggested).length,
-        linked: findings.filter((f) => f.dedupe_json?.linkedTo !== undefined).length,
-        companies: entityIds?.length ?? null,
-      },
+      after: checked.found,
     });
 
-    return toImportJobDto(previewed);
+    return toImportJobDto(checked.job);
   },
 });

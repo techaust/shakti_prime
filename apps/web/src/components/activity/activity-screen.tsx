@@ -63,11 +63,14 @@ export function ActivityScreen({
   initialPage,
   initialPeople,
   companies,
+  screenNames,
 }: {
   initialDates: { from: string; to: string };
   initialPage: AuditPageDto;
   initialPeople: AuditPeopleDto;
   companies: Record<number, string>;
+  /** Every screen's name by its id: this page alone names screens its reader may not open. */
+  screenNames: Record<string, string>;
 }) {
   const t = useTranslations('activity');
   const common = useTranslations('common');
@@ -275,6 +278,7 @@ export function ActivityScreen({
         <ActivityDetailsSheet
           row={open}
           companies={companies}
+          screenNames={screenNames}
           closeLabel={common('close')}
           returnFocusTo={() => [viewButtons.get(open.id)]}
           onClose={() => {

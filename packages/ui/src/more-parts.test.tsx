@@ -161,6 +161,21 @@ describe('ListBeside', () => {
       />,
     );
 
+  it('gives the list 300 px beside the item, or 264 px where it holds names', () => {
+    expect(beside(true)).toContain('@2xl:grid-cols-[18.75rem_minmax(0,1fr)]');
+    const narrow = html(
+      <ListBeside
+        listLabel="Leads"
+        listWidth="narrow"
+        list={list}
+        chosen={null}
+        back={null}
+        nothing="Choose a lead"
+      />,
+    );
+    expect(narrow).toContain('@2xl:grid-cols-[16.5rem_minmax(0,1fr)]');
+  });
+
   it("gives the look and the mark to the caller's own link", () => {
     expect(list.type).toBe(BesideRows);
     expect(beside(true)).toMatch(/<a href="\?reply=a" data-beside-row="a" aria-current="true"/);

@@ -208,10 +208,13 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
     test.use(signedInAs('projectManager'));
 
     test('records Material delivered', async ({ page }) => {
-      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`);
-      await (await hydrated(page.getByRole('button', { name: 'Material delivered' }))).click();
+      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}`);
+      const delivered = page.getByRole('main').getByRole('button', { name: 'Material delivered' });
+      await (await hydrated(delivered)).click();
+      const question = page.getByRole('alertdialog', { name: 'Has the material arrived?' });
+      await question.getByRole('button', { name: 'Material delivered' }).click();
       await expect(page.getByText('The project moved on to its next stage.')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Installation done' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Installation', level: 2 })).toBeVisible();
     });
   });
 });

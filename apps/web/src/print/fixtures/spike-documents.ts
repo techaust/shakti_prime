@@ -168,14 +168,18 @@ export function spikeCompany(
 /** A quotation with `sites` copies of the seven-line solar pump kit. */
 export function spikeQuote(sites = 1): QuotePrint & { link: string } {
   const lines: QuoteLinePrint[] = [];
-  const taxByRate = new Map<number, number>();
+  const byRate = new Map<number, { on: number; tax: number }>();
   let taxable = 0;
   for (let s = 0; s < sites; s++) {
     PRODUCTS.forEach((p, i) => {
       const quantity = QUANTITY[i] ?? 1;
       const amount = p.rate * quantity;
       taxable += amount;
-      taxByRate.set(p.gst, (taxByRate.get(p.gst) ?? 0) + Math.round((amount * p.gst) / 10_000));
+      const sum = byRate.get(p.gst) ?? { on: 0, tax: 0 };
+      byRate.set(p.gst, {
+        on: sum.on + amount,
+        tax: sum.tax + Math.round((amount * p.gst) / 10_000),
+      });
       lines.push({
         description: p.description,
         detail: sites > 1 ? `${p.detail}. Site ${s + 1}` : p.detail,
@@ -188,14 +192,22 @@ export function spikeQuote(sites = 1): QuotePrint & { link: string } {
       });
     });
   }
-  const taxes: QuotePrint['totals']['taxes'] = [];
-  let taxTotal = 0;
-  for (const [rate, tax] of [...taxByRate].sort((a, b) => a[0] - b[0])) {
+  const taxRates: QuotePrint['taxRates'] = [];
+  let cgst = 0;
+  let sgst = 0;
+  for (const [rate, { on, tax }] of [...byRate].sort((a, b) => a[0] - b[0])) {
     const half = Math.round(tax / 2);
-    taxes.push({ tax: 'CGST', rate: percent(rate / 2), amount: money(half) });
-    taxes.push({ tax: 'SGST', rate: percent(rate / 2), amount: money(tax - half) });
-    taxTotal += tax;
+    taxRates.push({
+      rate: percent(rate),
+      taxable: money(on),
+      cgst: money(half),
+      sgst: money(tax - half),
+      igst: money(0),
+    });
+    cgst += half;
+    sgst += tax - half;
   }
+  const taxTotal = cgst + sgst;
   const exact = taxable + taxTotal;
   const total = Math.round(exact / 100) * 100;
   return {
@@ -210,9 +222,13 @@ export function spikeQuote(sites = 1): QuotePrint & { link: string } {
       placeOfSupply: 'Rajasthan (08)',
     },
     lines,
+    taxRates,
     totals: {
       taxable: money(taxable),
-      taxes,
+      taxes: [
+        { tax: 'CGST', amount: money(cgst) },
+        { tax: 'SGST', amount: money(sgst) },
+      ],
       rounding: money(total - exact),
       total: money(total),
       totalInWords: rupeesInWords(total / 100),
@@ -239,38 +255,30 @@ export function spikeProforma(): ProformaPrint {
     number: 'ASH/PI/2026-27/0001',
     date: '2026-09-29',
     orderNumber: 'ASH/SO/2026-27/0007',
-    cancelled: false,
+    ask: {
+      kind: 'now',
+      amount: money(advance * 100),
+      received: '0.00',
+      positions: [1],
+      of: 2,
+    },
+    asOn: '2026-09-29',
+    cancelledOn: null,
+    // Written as `upiIntentLink()` of @shakti/domain writes it, which this module does not load.
+    payLink: `upi://pay?pa=agrosolarhub@sbi&pn=Agro%20Solar%20Hub&am=${money(advance * 100)}&tn=ASH%2FPI%2F2026-27%2F0001`,
     customer: {
       name: quote.customer.name,
       addressLines: quote.customer.addressLines,
       placeOfSupply: quote.customer.placeOfSupply,
     },
     lines: quote.lines,
-    totals: {
-      ...quote.totals,
-      taxes: [
-        {
-          tax: 'CGST',
-          amount: money(
-            quote.totals.taxes
-              .filter((x) => x.tax === 'CGST')
-              .reduce((sum, x) => sum + Math.round(Number(x.amount) * 100), 0),
-          ),
-        },
-        {
-          tax: 'SGST',
-          amount: money(
-            quote.totals.taxes
-              .filter((x) => x.tax === 'SGST')
-              .reduce((sum, x) => sum + Math.round(Number(x.amount) * 100), 0),
-          ),
-        },
-      ],
-    },
+    taxRates: quote.taxRates,
+    totals: quote.totals,
     payments: [
       { label: 'Advance', due: 'On confirmation', amount: money(advance * 100) },
       { label: 'Balance', due: 'Before dispatch', amount: money(balance * 100) },
     ],
+    restNotAsked: false,
     preparedBy: 'Priya Sharma',
   };
 }
@@ -313,6 +321,7 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
     kind: 'package',
     qrPayload: `SP1:P:${fixtureId(2000 + i + 1)}`,
     hubName: 'Jaipur godown',
+    hubCode: 'JPR',
     challanNo: 'ASH/DC/2026-27/000127',
     packageNo: i + 1,
     packageCount: count,
@@ -354,6 +363,7 @@ export function longestLabels(widest: boolean): {
     package: spikePackageLabels(1).map((label) => ({
       ...label,
       hubName,
+      hubCode: code(20, 'JPR-02-'),
       toName: words(120),
       // A site with no village: its address, tehsil, district and PIN code.
       place: `${words(300)}, ${words(120)}, ${words(120)} 302013`,
@@ -386,9 +396,9 @@ export function spikeHandoverKit(serials = 25, photo: PrintImage | null = null):
         endsOn: i % 5 === 4 ? null : '2051-11-27',
       })),
       items: [
-        { name: 'DC cable, 4 sq mm', qty: '30.000' },
-        { name: 'Earthing kit', qty: '1.000' },
-        { name: 'Lightning arrester', qty: '1.000' },
+        { name: 'DC cable, 4 sq mm', qty: '30.000', unit: 'metre' },
+        { name: 'Earthing kit', qty: '1.000', unit: 'set' },
+        { name: 'Lightning arrester', qty: '1.000', unit: 'nos' },
       ],
       certificates: [
         {

@@ -87,11 +87,20 @@ describe('the bands', () => {
     expect(new Set(signs).size).toBe(5);
   });
 
+  it('is a place of the page with a name when it says what a record waits for', () => {
+    const band = html(<WaitBand tone="you" title="This order waits for you" />);
+    const id = /role="region" aria-labelledby="([^"]+)"/.exec(band)?.[1] ?? '-';
+    expect(band).toContain(`<p id="${id}"`);
+    // One that went wrong is still read out at once; a notice is no place of its own.
+    expect(html(<WaitBand tone="failed" title="It did not go" />)).toContain('role="alert"');
+    expect(html(<NoticeBand tone="plain" title="Good to know" />)).not.toContain('role=');
+  });
+
   it('is amber while it waits for somebody else, with who decides at the end of the line', () => {
     const band = html(
       <WaitBand tone="others" title="Waits for approval" who="An Executive decides" />,
     );
-    expect(band).toMatch(/^<div class="[^"]*bg-warning-soft/);
+    expect(band).toMatch(/^<div role="region" aria-labelledby="[^"]+" class="[^"]*bg-warning-soft/);
     expect(band).toMatch(/<\/div><p class="[^"]*">An Executive decides<\/p><\/div>$/);
   });
 
@@ -239,7 +248,7 @@ describe('PlainTable', () => {
     expect(wide).toMatch(/<tfoot>.*<th scope="row"[^>]*>In all<\/th>.*₹3,000.*<\/tfoot>/);
   });
 
-  it('is a list of cards on a phone, with the totals last', () => {
+  it('is a list of rows on a phone, with the totals last', () => {
     expect(phone).toMatch(/<ul class="[^"]*@md:hidden[^"]*" aria-label="Orders by village">/);
     expect(phone).not.toContain('5 HP');
     expect(heard(phone)).toBe(
@@ -261,11 +270,11 @@ describe('PlainTable, by its own width', () => {
 
   it('takes its form from its place, not from the screen', () => {
     expect(wide).toMatch(/^<div class="@container"><div class="[^"]*hidden[^"]*@md:block"/);
-    // Nothing of the screen's width hides the cards.
+    // Nothing of the screen's width hides the rows.
     expect(/<ul class="([^"]*)"/.exec(phone)?.[1]?.split(' ')).not.toContain('md:hidden');
   });
 
-  it('slides inside itself when it does not fit, and lets a button take two lines on a card', () => {
+  it('slides inside itself when it does not fit, and lets a button take two lines on a phone', () => {
     expect(wide).toContain('overflow-x-auto');
     expect(phone).toMatch(/<div class="[^"]*max-md:\[&amp;&gt;\*\]:whitespace-normal/);
   });

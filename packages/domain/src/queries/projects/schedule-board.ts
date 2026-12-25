@@ -22,6 +22,7 @@ import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
   busyFacts,
+  leaveUnderWay,
   nameConflictProjects,
   sitePoints,
   visitPeople,
@@ -47,11 +48,13 @@ type ScheduleReadContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 /** The longest visit (`SCHEDULE_SLOT_MAX_HOURS`): a visit seen in a window starts at most this early. */
-const LONGEST_VISIT_MS = 12 * HOUR_MS;
+export const LONGEST_VISIT_MS = 12 * HOUR_MS;
 /** The board's most visits; 30 engineers × 7 days × 6 visits is 1,260. */
 const BOARD_SLOTS_MAX = 2_000;
 /** The most people whose busy times the board's conflict marks read (`app.schedule_busy()`). */
 const BOARD_PEOPLE_MAX = 200;
+/** The most lines of the list of time away. */
+const TIME_AWAY_MAX = 200;
 /** The role the board's engineer rows are made of, besides anyone with a visit that week. */
 const ENGINEER_ROLE = 'field_engineer';
 
@@ -394,33 +397,48 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
   });
 }
 
-/** The company's time away not yet over, soonest first. */
+/**
+ * The company's time away not yet over, soonest first. Whoever books visits is told approved leave
+ * from today on, never the days of it gone by: row security shows them no row of leave that began
+ * before today, and `leaveUnderWay()` answers it as if it began today.
+ */
 export async function listUnavailability(
   ctx: ScheduleReadContext,
   rawInput: unknown,
 ): Promise<UnavailabilityListDto> {
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.unavailability.list');
   requireScheduler(ctx, input.entityId);
+  const underWay = await leaveUnderWay(ctx.tx, input.entityId);
   const u = schema.unavailability;
   const rows = await ctx.tx
     .select()
     .from(u)
-    .where(and(eq(u.entityId, input.entityId), gt(u.endsAt, sql`now()`)))
+    .where(
+      and(
+        eq(u.entityId, input.entityId),
+        gt(u.endsAt, sql`now()`),
+        // A scheduler reads the row of their own leave as it stands: it too is listed from today.
+        or(isNull(u.leaveRequestId), gte(u.startsAt, sql`app.start_of_today()`)),
+      ),
+    )
     .orderBy(asc(u.startsAt), asc(u.id))
-    .limit(200);
+    .limit(TIME_AWAY_MAX);
+  const recorded = rows.map((r) => ({
+    id: r.id,
+    entityId: r.entityId,
+    personId: r.personId,
+    startsAt: r.startsAt.toISOString(),
+    endsAt: r.endsAt.toISOString(),
+    kind: r.kind,
+    note: r.note,
+    approvedLeave: r.leaveRequestId !== null,
+    createdBy: r.createdBy,
+    createdAt: r.createdAt.toISOString(),
+  }));
   return UnavailabilityListDto.parse({
-    items: rows.map((r) => ({
-      id: r.id,
-      entityId: r.entityId,
-      personId: r.personId,
-      startsAt: r.startsAt.toISOString(),
-      endsAt: r.endsAt.toISOString(),
-      kind: r.kind,
-      note: r.note,
-      approvedLeave: r.leaveRequestId !== null,
-      createdBy: r.createdBy,
-      createdAt: r.createdAt.toISOString(),
-    })),
+    items: [...underWay, ...recorded]
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
+      .slice(0, TIME_AWAY_MAX),
   });
 }
 

@@ -3,7 +3,7 @@
 import { Button } from '@shakti/ui';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { findRecordElsewhere, type RecordElsewhere as Found } from '../../actions/record-place';
 import { opensOneRecord } from '../../screens/company-switch';
 import { useCompanySwitch } from './use-company-switch';
@@ -25,7 +25,8 @@ export function RecordElsewhere({ looking, children }: RecordElsewhereProps) {
   const asks = opensOneRecord(pathname, search);
   // Undefined until the answer is here; null for a record found nowhere.
   const [found, setFound] = useState<Found | null>();
-  const { pending, switchTo } = useCompanySwitch();
+  const [pending, start] = useTransition();
+  const switchTo = useCompanySwitch(start);
   useEffect(() => {
     if (!asks) return;
     let current = true;

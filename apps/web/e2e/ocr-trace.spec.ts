@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   renameSync,
@@ -33,12 +34,18 @@ const CORES = ['', '-simd', '-relaxedsimd'].flatMap((processor) =>
   ['', '-lstm'].map((mode) => `tesseract-core${processor}${mode}`),
 );
 
+/** Everything the build under test wrote for the server. */
+const SERVER = resolve(import.meta.dirname, '../.next/server');
+
+/** The files a trace lists, by their paths in the repository. */
+function tracedFiles(trace: string): string[] {
+  const { files } = JSON.parse(readFileSync(trace, 'utf8')) as { files: string[] };
+  return files.map((file) => relative(REPO, resolve(dirname(trace), file)));
+}
+
 /** The traced files of the installed packages, by their paths in the repository. */
 function tracedPackages(): string[] {
-  const { files } = JSON.parse(readFileSync(TRACE, 'utf8')) as { files: string[] };
-  return files
-    .map((file) => relative(REPO, resolve(dirname(TRACE), file)))
-    .filter((file) => file.startsWith('node_modules'));
+  return tracedFiles(TRACE).filter((file) => file.startsWith('node_modules'));
 }
 
 /** Copies the files, links as links, to the same paths under `to`. */
@@ -125,5 +132,37 @@ test.describe('the files the masking route is packed with', () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+test.describe('the files every route is packed with', () => {
+  test.beforeEach(() => {
+    test.skip(projectName() !== 'desktop-light', 'one build, one trace: read once');
+  });
+
+  // The database package names the repository's `.env` by its path, for local scripts, so a build made
+  // beside one would pack its secrets with nearly every route. CI builds with none, where this holds
+  // of itself; a build on a developer's machine has one, and there it is the check.
+  test('hold no .env file, and still hold the fonts, the guides and Chromium', () => {
+    const traces = readdirSync(SERVER, { recursive: true, encoding: 'utf8' }).filter((file) =>
+      file.endsWith('.nft.json'),
+    );
+    expect(traces.length).toBeGreaterThan(100);
+    const secrets = traces.filter((trace) =>
+      tracedFiles(join(SERVER, trace)).some((file) => /(^|[\\/])\.env(\.|$)/.test(file)),
+    );
+    expect(secrets).toEqual([]);
+
+    const page = tracedFiles(join(SERVER, 'app/(bos)/imports/page.js.nft.json'));
+    for (const kept of [
+      /^apps\/web\/help\/guides\/.+\.md$/,
+      /^apps\/web\/src\/print\/fonts\/.+\.woff2$/,
+    ]) {
+      expect(page.filter((file) => kept.test(file)).length, String(kept)).toBeGreaterThan(0);
+    }
+    const render = tracedFiles(join(SERVER, 'app/api/v1/workers/pdf/render/route.js.nft.json'));
+    expect(render.filter((file) => /\/chromium\/bin\/.+\.br$/.test(file)).length).toBeGreaterThan(
+      0,
+    );
   });
 });

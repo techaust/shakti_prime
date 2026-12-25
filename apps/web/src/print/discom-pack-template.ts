@@ -9,7 +9,7 @@
 // (`paper-gaps.ts`), never on it. No price, rate, cost or value, and a document by its requirement's name and the day it was filed only. Light
 // theme, Inter embedded. Only the render worker prints it (ADR 0009).
 import { SUBSIDY_STAGES, type DiscomPackForPrint, type SubsidyGateKey } from '@shakti/contracts';
-import { companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
+import type { CompanyPrint } from './company';
 import { printCopy, type PrintCopy } from './copy';
 import {
   discomPackFacts,
@@ -21,10 +21,18 @@ import {
   type Fact,
 } from './discom-pack-facts';
 import { formatDate } from './format';
-import { html, trusted, type Html } from './html';
-import type { PrintDocument } from './quote-template';
+import { html, type Html } from './html';
+import {
+  footWords,
+  linesTable,
+  paperDocument,
+  paperHead,
+  signingBlock,
+  unbroken,
+  type PrintDocument,
+} from './paper';
 import { singleLineDiagram, type SldFacts, type SldInverter } from './sld';
-import { baseCss, interFontFaces, lightColor, type TemplateOptions } from './styles';
+import type { TemplateOptions } from './styles';
 
 /** What the pack's template prints: the pack's records, its company and the day it was printed. */
 export interface DiscomPackPrint {
@@ -34,42 +42,26 @@ export interface DiscomPackPrint {
   printedOn: string;
 }
 
-const MARGIN = { top: '15mm', right: '15mm', bottom: '18mm', left: '15mm' };
-
 const css = `
-.letterhead{display:flex;justify-content:space-between;gap:24px;padding-bottom:12px;border-bottom:2px solid var(--accent);}
-.meta{text-align:right;}
-.meta h2{font-size:16px;line-height:24px;color:var(--accent-text);}
-.meta dl{margin:4px 0 0;display:grid;grid-template-columns:auto auto;gap:0 12px;justify-content:end;}
-.meta dt{color:var(--text-muted);}
-.meta dd{margin:0;font-weight:510;}
 .part{break-before:page;}
-h3{font-size:14px;line-height:20px;font-weight:590;margin:16px 0 6px;color:var(--accent-text);}
-table.facts{width:100%;border-collapse:collapse;}
-table.facts th{font-weight:510;text-align:left;color:var(--text-muted);padding:4px 6px;border-bottom:1px solid var(--border);width:34%;vertical-align:top;}
-table.facts td{padding:4px 6px;border-bottom:1px solid var(--border);vertical-align:top;}
-table.lines{width:100%;border-collapse:collapse;}
-table.lines thead{display:table-header-group;}
-table.lines th{font-weight:510;font-size:12px;line-height:16px;color:var(--text-muted);text-align:left;padding:5px 6px;border-bottom:1px solid var(--border-strong);background:var(--surface-2);}
-table.lines th.num{text-align:right;}
-table.lines td{padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:top;}
-table.lines tr{break-inside:avoid;}
-.detail{color:var(--text-muted);font-size:12px;line-height:16px;}
+table.facts{width:100%;break-inside:avoid;}
+table.facts th{font-weight:400;text-align:left;color:var(--text-muted);padding:4px 8px 4px 0;border-bottom:1px solid var(--border);width:34%;vertical-align:top;}
+table.facts td{padding:4px 0;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere;}
+h3+table.lines{margin-top:0;}
+/* No page holds one row of a table by itself. */
+table.lines>tbody>tr:first-child{break-after:avoid;}
+table.lines>tbody>tr:last-child{break-before:avoid;}
 .missing{color:var(--text-muted);font-style:italic;}
 .serials p{margin:0 0 4px;}
 .declaration{margin:14px 0;}
-.sign{margin-top:32px;break-inside:avoid;max-width:90mm;}
-.sign p{margin:0 0 4px;}
-.sign .for{font-weight:590;}
-.sign .line{margin-top:22px;border-top:1px solid var(--border-strong);padding-top:2px;color:var(--text-muted);font-size:12px;line-height:16px;}
-svg.sld{display:block;width:100%;height:auto;margin:12px 0;}
+.part .signs{margin-top:28px;max-width:90mm;}
+svg.sld{display:block;width:100%;height:auto;margin:16px 0 12px;}
 .sld-box rect{fill:var(--bg);stroke:var(--text);stroke-width:1.5;}
 .sld-missing rect{stroke:var(--text-muted);stroke-dasharray:6 4;}
 .sld-link line,.sld-earth line{stroke:var(--text);stroke-width:1.5;}
-.sld text{font-family:Inter,system-ui,sans-serif;text-anchor:middle;fill:var(--text);}
+.sld text{font-family:Inter,system-ui,sans-serif;text-anchor:middle;fill:var(--text);font-size:12px;}
 .sld .sld-title{font-size:13px;font-weight:590;}
-.sld .sld-detail{font-size:11px;}
-.sld .sld-note{font-size:11px;fill:var(--text-muted);}
+.sld .sld-note{fill:var(--text-muted);}
 .sld-missing text{fill:var(--text-muted);}
 `;
 
@@ -150,35 +142,37 @@ function factTable(facts: Fact[], t: PrintCopy): Html {
   </table>`;
 }
 
-/** The pack's heading on each part: the letterhead strip, the company and the pack's facts. */
+/** The head of each part, the letterhead strip on the cover alone. */
 function heading(data: DiscomPackPrint, part: string, t: PrintCopy, strip: boolean): Html {
   const { pack, company } = data;
-  return html`${strip ? letterheadStrip(company) : ''}
-    <header class="letterhead">
-      ${companyBlock(company, t)}
-      <div class="meta">
-        <h2>${part}</h2>
-        <dl>
-          <dt>${t('discomPack.project')}</dt>
-          <dd>${pack.projectNo}</dd>
-          <dt>${t('discomPack.gate')}</dt>
-          <dd>${t(`discomPack.gates.${pack.gate}`)}</dd>
-          <dt>${t('discomPack.prepared')}</dt>
-          <dd>${formatDate(pack.requestedAt)}</dd>
-        </dl>
-      </div>
-    </header>`;
+  return paperHead(
+    {
+      company,
+      title: part,
+      facts: [
+        [t('discomPack.project'), pack.projectNo],
+        [t('discomPack.gate'), t(`discomPack.gates.${pack.gate}`)],
+        [t('discomPack.prepared'), formatDate(pack.requestedAt)],
+      ],
+      strip,
+    },
+    t,
+  );
 }
 
-/** The signatory block: the company, "Authorised signatory" and lines to sign in ink. */
+/** Where the installer signs in ink: the company, "Authorised signatory", and the lines. */
 function signatory(company: CompanyPrint, t: PrintCopy): Html {
-  return html`<section class="sign">
-    <p class="for">${t('discomPack.signFor', { company: company.legalName })}</p>
-    <p>${t('discomPack.signatory')}</p>
-    <p class="line">${t('discomPack.signature')}</p>
-    <p class="line">${t('discomPack.signName')}</p>
-    <p class="line">${t('discomPack.signDate')}</p>
-  </section>`;
+  return signingBlock([
+    {
+      heading: t('paper.sign.for', { company: company.legalName }),
+      note: t('discomPack.signatory'),
+      rows: [
+        { label: t('paper.sign.signature'), tall: true },
+        { label: t('paper.sign.name') },
+        { label: t('paper.sign.date') },
+      ],
+    },
+  ]);
 }
 
 function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Html {
@@ -217,32 +211,28 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
     ${
       pack.lines.length === 0
         ? html`<p class="missing">${t('discomPack.noLines')}</p>`
-        : html`<table class="lines">
-            <thead>
-              <tr>
-                <th>${t('discomPack.columns.item')}</th>
-                <th>${t('discomPack.columns.details')}</th>
-                <th class="num">${t('discomPack.columns.quantity')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${pack.lines.map(
-                (line) =>
-                  html`<tr>
-                    <td>
-                      ${line.name}
-                      <div class="detail">${t(`discomPack.categories.${line.category}`)}</div>
-                    </td>
-                    <td>
-                      ${lineFacts(line, t).map(
-                        (f) => html`<div>${f.label}: ${f.value ?? missing}</div>`,
-                      )}
-                    </td>
-                    <td class="num">${plainQty(line.qty)}</td>
-                  </tr>`,
-              )}
-            </tbody>
-          </table>`
+        : linesTable(
+            [
+              t('paper.columns.item'),
+              t('discomPack.columns.details'),
+              { num: t('paper.columns.quantity') },
+            ],
+            pack.lines.map(
+              (line) =>
+                html`<tr>
+                  <td>
+                    ${line.name}
+                    <div class="detail">${t(`discomPack.categories.${line.category}`)}</div>
+                  </td>
+                  <td>
+                    ${lineFacts(line, t).map(
+                      (f) => html`<div>${f.label}: ${f.value ?? missing}</div>`,
+                    )}
+                  </td>
+                  <td class="num">${plainQty(line.qty)}</td>
+                </tr>`,
+            ),
+          )
     }
     <h3>${t('discomPack.sizedHeading')}</h3>
     <table class="facts">
@@ -281,7 +271,7 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
                 (item) =>
                   html`<p>
                     <strong>${item.name}</strong> (${item.serials.length}):
-                    ${item.serials.join(', ')}
+                    ${unbroken(item.serials)}
                   </p>`,
               )
       }
@@ -290,31 +280,27 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
     ${
       pack.documents.length === 0
         ? html`<p class="missing">${t('discomPack.noDocuments')}</p>`
-        : html`<table class="lines">
-            <thead>
-              <tr>
-                <th>${t('discomPack.columns.document')}</th>
-                <th>${t('discomPack.columns.needed')}</th>
-                <th>${t('discomPack.columns.filed')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${pack.documents.map(
-                (d) =>
-                  html`<tr>
-                    <td>${t(`discomPack.requirements.${d.requirementKey}`)}</td>
-                    <td>${t(d.mandatory ? 'discomPack.mandatory' : 'discomPack.optional')}</td>
-                    <td>
-                      ${
-                        d.filedAt === null
-                          ? html`<span class="missing">${t('discomPack.notFiled')}</span>`
-                          : t('discomPack.filedOn', { date: formatDate(d.filedAt) })
-                      }
-                    </td>
-                  </tr>`,
-              )}
-            </tbody>
-          </table>`
+        : linesTable(
+            [
+              t('discomPack.columns.document'),
+              t('discomPack.columns.needed'),
+              t('discomPack.columns.filed'),
+            ],
+            pack.documents.map(
+              (d) =>
+                html`<tr>
+                  <td>${t(`discomPack.requirements.${d.requirementKey}`)}</td>
+                  <td>${t(d.mandatory ? 'discomPack.mandatory' : 'discomPack.optional')}</td>
+                  <td>
+                    ${
+                      d.filedAt === null
+                        ? html`<span class="missing">${t('discomPack.notFiled')}</span>`
+                        : t('discomPack.filedOn', { date: formatDate(d.filedAt) })
+                    }
+                  </td>
+                </tr>`,
+            ),
+          )
     }
   </section>`;
 }
@@ -433,51 +419,28 @@ export function renderDiscomPack(
   const t = printCopy();
   const facts = discomPackFacts(data, t);
   const title = t('discomPack.title');
-  const page = html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta
-          http-equiv="Content-Security-Policy"
-          content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
-        />
-        <title>${title} ${data.pack.projectNo}</title>
-        <style>
-          ${trusted(baseCss(options))}${trusted(companyCss)}${trusted(css)}
-        </style>
-      </head>
-      <body>
-        ${cover(data, facts, t)} ${diagramPart(data, t)}
-        ${
-          declaresInstalled(data.pack.gate)
-            ? html`${earthingPart(data, facts, t)} ${structuralPart(data, facts, t)}`
-            : ''
-        }
-      </body>
-    </html>`;
-  const fonts = options.fonts === 'viewer' ? '' : (interFontFaces().split('\n')[0] ?? '');
-  const footer = html`<div
-    style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;font-family:Inter,system-ui,sans-serif;font-size:8pt;color:${lightColor('text-muted')};"
-  >
-    <style>
-      ${trusted(fonts)}
-    </style>
-    <span
-      >${data.company.brandName} · ${data.pack.projectNo} ·
-      ${t(`discomPack.gates.${data.pack.gate}`)}</span
-    >
-    <span
-      >${t('discomPack.printed', { date: formatDate(data.printedOn) })} ·
-      <span class="pageNumber"></span>/<span class="totalPages"></span
-    ></span>
-  </div>`.value;
-  return {
-    html: page.value,
-    options: {
-      format: 'A4',
-      margin: MARGIN,
-      headerTemplate: '<span></span>',
-      footerTemplate: footer,
+  const body = html`${cover(data, facts, t)} ${diagramPart(data, t)}
+  ${
+    declaresInstalled(data.pack.gate)
+      ? html`${earthingPart(data, facts, t)} ${structuralPart(data, facts, t)}`
+      : ''
+  }`;
+  const { company, pack, printedOn } = data;
+  return paperDocument(
+    {
+      title: `${title} ${pack.projectNo}`,
+      css,
+      body,
+      foot: footWords(
+        {
+          company,
+          paper: `${title}, ${t(`discomPack.gates.${pack.gate}`)}`,
+          number: pack.projectNo,
+          printedOn,
+        },
+        t,
+      ),
     },
-  };
+    options,
+  );
 }

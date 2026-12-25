@@ -1,5 +1,6 @@
 import {
   DomainError,
+  HeldLeftoversAsRead,
   LogSurplusInput,
   ReuseSurplusInput,
   ScrapSurplusInput,
@@ -7,6 +8,7 @@ import {
   UnholdSurplusInput,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
@@ -139,7 +141,8 @@ export const reuseSurplus = defineCommand({
 
 /**
  * `inventory.surplus.unhold`: the leftovers held for a draft dispatch's line (or every line's) are
- * available again and the need they covered is back on order. `inventory.dispatch.write`.
+ * available again and the need they covered is back on order. The page sends how many it showed as
+ * held (`seen`). `inventory.dispatch.write`.
  */
 export const unholdSurplus = defineCommand({
   name: 'inventory.surplus.unhold',
@@ -161,6 +164,15 @@ export const unholdSurplus = defineCommand({
       sql`select app.surplus_unhold(${d.id}::uuid, ${input.lineId ?? null}::uuid) as qty`,
     );
     const qty = qty3(row?.qty ?? 0);
+    // Only the definer may lock the dispatch; what it freed is what was held under that lock.
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { qty },
+        dto: HeldLeftoversAsRead,
+        by: {},
+      });
+    }
     ctx.audit({
       aggregateType: input.lineId === undefined ? 'dispatch' : 'dispatch_line',
       aggregateId: input.lineId ?? d.id,

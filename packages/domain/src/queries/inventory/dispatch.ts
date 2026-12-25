@@ -274,6 +274,7 @@ interface SheetExtra {
   arrivalPhotoFileId: string | null;
   challanId: string | null;
   challanPdfFileId: string | null;
+  challanCancelledPdfFileId: string | null;
 }
 
 /**
@@ -294,7 +295,8 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
            coalesce(d.consignment_value, dc.consignment_value)::text as "consignmentValue",
            app.dispatch_needs_eway(d.id) as "needsEwayBill",
            d.cancel_reason as "cancelReason", d.arrival_photo_file_id as "arrivalPhotoFileId",
-           c.id as "challanId", c.pdf_file_id as "challanPdfFileId"
+           c.id as "challanId", c.pdf_file_id as "challanPdfFileId",
+           c.cancelled_pdf_file_id as "challanCancelledPdfFileId"
       from dispatches d ${ROW_JOINS}
       left join dispatch_costs dc on dc.dispatch_id = d.id
      where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as (RowFacts &
@@ -356,7 +358,12 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
     challan:
       row.challanId === null || row.challanNo === null
         ? null
-        : { id: row.challanId, challanNo: row.challanNo, pdfFileId: row.challanPdfFileId },
+        : {
+            id: row.challanId,
+            challanNo: row.challanNo,
+            pdfFileId: row.challanPdfFileId,
+            cancelledPdfFileId: row.challanCancelledPdfFileId,
+          },
     lines: lines.map((l) => ({ ...l, value: transfer || noAmounts ? null : l.value })),
     packages,
     ewayBills: bills.map((b) => ({

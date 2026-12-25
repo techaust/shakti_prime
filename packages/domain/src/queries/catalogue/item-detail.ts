@@ -44,12 +44,13 @@ export async function readItemDetail(tx: Tx, itemId: string): Promise<ItemDetail
       item.purchaseUnitFactor === null ? null : trimZeros(item.purchaseUnitFactor),
     serialPattern: item.serialPattern,
     isStocked: item.isStocked,
+    takenOutByUndo: item.archivedByImport !== null,
     curve: curve.map((p) => ({ flowLph: trimZeros(p.flowLph), headM: trimZeros(p.headM) })),
   });
 }
 
 /** `12.50` → `12.5`, `600.00` → `600`: the curve reads as it was typed. */
-function trimZeros(value: string): string {
+export function trimZeros(value: string): string {
   return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
 }
 

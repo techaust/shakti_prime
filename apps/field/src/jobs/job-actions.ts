@@ -5,6 +5,7 @@ import type { PhotoPurpose } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import type { PhotoFiles } from './photo-files';
 import { encodeGreyPng, rasterize, type Stroke } from './png';
+import { noteSigned } from './signed';
 
 /**
  * F3's work on the phone (docs/03-roadmap-appendix/phase4.md §8.4, PRD FLD-01): each task kept as
@@ -109,7 +110,10 @@ export function submitSurvey(
   });
 }
 
-/** A survey photo just taken, kept on the phone, and its addition to the survey queued. */
+/**
+ * A survey photo just taken, kept on the phone, and its addition to the survey queued; answers the
+ * survey photo's id and the photo's own on the phone.
+ */
 export async function addSurveyPhoto(
   engine: SyncEngine,
   args: {
@@ -121,7 +125,7 @@ export async function addSurveyPhoto(
     at: string;
     sitePhoto: boolean;
   },
-): Promise<string> {
+): Promise<{ photoId: string; local: string }> {
   const local = await keepFieldPhoto(engine, { ...args, purpose: 'survey_photo' });
   const photoId = engine.newRecordId();
   await engine.enqueue({
@@ -140,7 +144,7 @@ export async function addSurveyPhoto(
     // The survey's submit waits until the photo has joined it (or the person has seen why not).
     parentId: args.surveyId,
   });
-  return photoId;
+  return { photoId, local };
 }
 
 export function removeSurveyPhoto(
@@ -173,9 +177,13 @@ export function submitChecklist(
     milestoneKey: string;
     checklistId: string;
     answers: { key: string; value: ChecklistAnswer }[];
+    /** Photos of an earlier check named again: the office has them, so nothing waits for them. */
+    atOffice?: readonly string[];
   },
 ): Promise<string> {
-  const photos = args.answers.flatMap((a) => (Array.isArray(a.value) ? a.value : []));
+  const photos = args.answers
+    .flatMap((a) => (Array.isArray(a.value) ? a.value : []))
+    .filter((id) => args.atOffice?.includes(id) !== true);
   return engine.enqueue({
     recordId: args.milestoneId,
     collection: 'qc_inspections',
@@ -266,7 +274,6 @@ export async function recordSignature(
     signerName: string;
     position: Position | undefined;
     at: string;
-    owner: string;
   },
 ): Promise<void> {
   const png = encodeGreyPng(
@@ -299,11 +306,16 @@ export async function recordSignature(
   });
   await engine.database.write(async () => {
     await engine.database.get(SYNC_TABLES.signatures).create((row) => {
-      row._setRaw('owner', args.owner);
+      row._setRaw('owner', engine.owner);
       row._setRaw('project_id', args.projectId);
       row._setRaw('signer_name', args.signerName.trim());
       row._setRaw('photo_id', local);
       row._setRaw('recorded_at', args.at);
+    });
+    await noteSigned(engine.database, args.projectId, {
+      recordedAt: args.at,
+      photoId: local,
+      signerName: args.signerName.trim(),
     });
   });
 }

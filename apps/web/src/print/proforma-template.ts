@@ -1,21 +1,40 @@
-// A4 proforma invoice (docs/03-roadmap-appendix/phase5.md §6.1, question 3 (a)): the selling
-// company's letterhead, logo, bank account and UPI ID from the print loader (`company.ts`), the
-// order's lines with their HSN codes, the tax split, the total in words and the order's payments;
-// light theme, 15 mm side margins, Inter embedded. Every amount arrives as the proforma holds it,
-// copied from its order; this template only formats and places them.
-import { bankBlock, companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
-import { printCopy } from './copy';
-import { formatAmount, formatDate, formatRupees } from './format';
-import { html, trusted } from './html';
+// A4 proforma invoice (docs/03-roadmap-appendix/phase5.md §6.1, question 3 (a)), made of the parts
+// every paper shares (`paper.ts`): what to pay now and how stand together at the top, with a code to
+// pay by UPI; then the order's lines, the tax for each rate, the payments and the totals. Nothing is
+// asked for before it is due, and a cancelled proforma says so in the same place and shows nowhere to
+// pay. Every amount arrives as the proforma holds it, or added up by the domain (`proformaAsk`,
+// `taxByRate`); this template only formats and places them.
+import type { ProformaAsk } from '@shakti/domain';
+import { bankPairs, type CompanyPrint } from './company';
+import { printCopy, type PrintCopy } from './copy';
+import { formatAmount, formatDate } from './format';
+import { html, trusted, type Html } from './html';
 import {
-  documentCss,
-  lineRow,
-  MARGIN,
+  cancelledBox,
+  cancelledWords,
+  companySigns,
+  footWords,
+  forWhom,
+  largeRupees,
+  linesTable,
+  paperDocument,
+  paperHead,
+  phoneInWords,
+  signingBlock,
+  taxRatesTable,
+  totalInWords,
+  totalsTable,
   type PrintDocument,
+  type TaxRatePrint,
+} from './paper';
+import { qrSvg } from './qr';
+import {
+  lineRow,
+  pricedColumns,
   type QuoteLinePrint,
-  type QuoteTaxPrint,
+  type QuoteTotalsPrint,
 } from './quote-template';
-import { baseCss, interFontFaces, lightColor, type TemplateOptions } from './styles';
+import type { TemplateOptions } from './styles';
 
 export interface ProformaPaymentPrint {
   label: string;
@@ -32,7 +51,13 @@ export interface ProformaPrint {
   /** Calendar date, "YYYY-MM-DD". */
   date: string;
   orderNumber: string;
-  cancelled: boolean;
+  /** What its reader is to pay, as the domain works it out, and the day that was true. */
+  ask: ProformaAsk;
+  asOn: string;
+  /** The calendar date it was cancelled. */
+  cancelledOn: string | null;
+  /** The link the code to pay by UPI carries; null when nothing is due now or no UPI ID is recorded. */
+  payLink: string | null;
   customer: {
     name: string;
     addressLines: string[];
@@ -40,194 +65,218 @@ export interface ProformaPrint {
     placeOfSupply: string;
   };
   lines: QuoteLinePrint[];
-  totals: {
-    taxable: string;
-    taxes: QuoteTaxPrint[];
-    rounding: string;
-    total: string;
-    totalInWords: string;
-  };
+  /** The tax of the lines for each GST rate. */
+  taxRates: TaxRatePrint[];
+  totals: QuoteTotalsPrint;
   payments: ProformaPaymentPrint[];
+  /** A payment was waived, so the payments listed come to less than the total. */
+  restNotAsked: boolean;
   preparedBy: string;
 }
 
 const css = `
-.cancelled{display:inline-block;margin-top:4px;padding:2px 8px;border:1px solid var(--danger);color:var(--danger);border-radius:4px;font-weight:590;}
-.upi{margin-top:12px;break-inside:avoid;}
-.upi .label{color:var(--text-muted);font-size:12px;line-height:16px;}
-.upi p{margin:0;font-variant-numeric:tabular-nums;}
-table.schedule{width:100%;border-collapse:collapse;margin-top:4px;}
-table.schedule th{font-weight:510;font-size:12px;line-height:16px;color:var(--text-muted);text-align:left;padding:4px 6px;border-bottom:1px solid var(--border-strong);}
-table.schedule th.num{text-align:right;}
-table.schedule td{padding:4px 6px;border-bottom:1px solid var(--border);}
-.payments{margin-top:14px;break-inside:avoid;}
-.payments .label,.note .label{color:var(--text-muted);font-size:12px;line-height:16px;}
-.note{margin-top:14px;break-inside:avoid;}
-.note p{margin:0;}
+.pay{display:flex;gap:16px;margin-top:14px;padding:14px 18px;border:2px solid var(--text);border-radius:8px;break-inside:avoid;}
+.pay .what{flex:0 0 206px;overflow-wrap:anywhere;}
+.pay .where{flex:1 1 0;min-width:0;}
+.pay .value{display:block;font-weight:590;font-size:32px;line-height:40px;letter-spacing:-0.022em;white-space:nowrap;}
+.pay .value.fitted{font-size:20px;}
+.pay .value.said{font-size:22px;line-height:30px;white-space:normal;}
+.pay .what p+p,.pay .value+p{margin-top:4px;}
+.pay dl{margin:2px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;}
+.pay dt{color:var(--text-muted);}
+.pay dd{margin:0;font-weight:510;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.pay .code{flex:0 0 126px;text-align:center;}
+.pay .code svg{width:104px;height:104px;display:block;margin:0 auto;}
+.pay .code p{margin-top:4px;font-size:12px;line-height:16px;overflow-wrap:anywhere;}
+.schedule{margin-top:10px;}
+.rest{margin-top:4px;}
+.last{margin-top:10px;}
 `;
 
-function footer(proforma: ProformaPrint): string {
-  const t = printCopy();
-  const page = t('quote.page', { page: '\u0001', total: '\u0002' });
-  const pageHtml = html`${page}`.value
-    .replace('\u0001', '<span class="pageNumber"></span>')
-    .replace('\u0002', '<span class="totalPages"></span>');
-  return html`<div
-    style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;font-family:Inter,system-ui,sans-serif;font-size:8pt;color:${lightColor('text-muted')};"
-  >
-    <style>
-      ${trusted(interFontFaces().split('\n')[0] ?? '')}
-    </style>
-    <span>${proforma.company.brandName} · ${proforma.number}</span><span>${trusted(pageHtml)}</span>
-  </div>`.value;
+/** What the box at the top says at its left: what to pay, or that nothing is to be paid now. */
+function whatToPay(proforma: ProformaPrint, t: PrintCopy): Html {
+  const { ask } = proforma;
+  const reference = html`<p>${t('proforma.noteReference', { number: proforma.number })}</p>`;
+  if (ask.kind === 'now' || ask.kind === 'total') {
+    const amount = largeRupees(ask.amount);
+    const label =
+      ask.kind === 'total'
+        ? t('proforma.pay.total')
+        : ask.positions.length > 1
+          ? t('proforma.pay.several', { count: ask.positions.length, of: ask.of })
+          : t('proforma.pay.now', { position: ask.positions[0] ?? 1, of: ask.of });
+    return html`<p class="label">${label}</p>
+      <strong class="value ${amount.size}">${amount.text}</strong>
+      ${
+        ask.kind === 'total'
+          ? ''
+          : html`<p>${t('proforma.pay.asOn', { date: formatDate(proforma.asOn) })}</p>
+              ${
+                /^0+\.00$/.test(ask.received)
+                  ? ''
+                  : html`<p>
+                      ${t('proforma.pay.received', { amount: largeRupees(ask.received).text })}
+                    </p>`
+              }`
+      }
+      ${reference}`;
+  }
+  const next = ask.kind === 'next' ? proforma.payments[ask.position - 1] : undefined;
+  return html`<strong class="value said">${t('proforma.pay.nothing')}</strong>
+    <p>${t('proforma.pay.asOn', { date: formatDate(proforma.asOn) })}</p>
+    ${
+      ask.kind === 'next'
+        ? html`<p>
+              ${t('proforma.pay.next', { position: ask.position, of: ask.of })}
+              <strong>${largeRupees(ask.amount).text}</strong>
+            </p>
+            ${next === undefined ? '' : html`<p>${next.due}</p>`}`
+        : ask.kind === 'loan'
+          ? html`<p>
+              ${t('proforma.pay.loan', { position: ask.position, of: ask.of, loan: ask.until })}
+            </p>`
+          : html`<p>${t('proforma.pay.settled')}</p>`
+    }`;
 }
 
-export function renderProforma(
+/** The box at the top: what to pay now and how, or that the proforma is cancelled. */
+async function payBox(proforma: ProformaPrint, t: PrintCopy): Promise<Html> {
+  const { ask, company, upiId } = proforma;
+  if (ask.kind === 'cancelled') {
+    return cancelledBox(
+      proforma.cancelledOn,
+      company.phone === null
+        ? t('proforma.cancelledNote', { company: company.brandName })
+        : t('proforma.cancelledCall', {
+            company: company.brandName,
+            phone: phoneInWords(company.phone),
+          }),
+      t,
+    );
+  }
+  const code =
+    ask.kind === 'now' && upiId !== null && proforma.payLink !== null
+      ? await qrSvg(proforma.payLink)
+      : undefined;
+  const where: [string, string][] = [
+    ...bankPairs(company, t),
+    ...(upiId === null || code !== undefined
+      ? []
+      : [[t('proforma.upi'), upiId] as [string, string]]),
+  ];
+  // With nothing due the UPI ID still stands, for who wants to pay early, under words that ask for
+  // nothing.
+  const asks = ask.kind === 'now' || ask.kind === 'total';
+  return html`<section class="pay">
+    <div class="what">${whatToPay(proforma, t)}</div>
+    ${
+      where.length === 0
+        ? ''
+        : html`<div class="where">
+            <p class="label">
+              ${
+                company.bank !== null
+                  ? t('company.bankHeading')
+                  : t(asks ? 'proforma.payHeading' : 'proforma.upiHeading')
+              }
+            </p>
+            <dl>
+              ${where.map(
+                ([label, value]) =>
+                  html`<dt>${label}</dt>
+                    <dd>${value}</dd>`,
+              )}
+            </dl>
+          </div>`
+    }
+    ${
+      code === undefined || upiId === null
+        ? ''
+        : html`<div class="code">
+            ${trusted(code)}
+            <p>${t(company.bank === null ? 'proforma.scan' : 'proforma.scanOr')}<br />${upiId}</p>
+          </div>`
+    }
+  </section>`;
+}
+
+/** The order's payments; the ones that are due now stand out. */
+function paymentsTable(proforma: ProformaPrint, t: PrintCopy): Html | '' {
+  if (proforma.payments.length === 0) return '';
+  const due = proforma.ask.kind === 'now' ? proforma.ask.positions : [];
+  return html`<table class="small schedule">
+      <thead>
+        <tr>
+          <th>${t('proforma.scheduleColumns.payment')}</th>
+          <th>${t('proforma.scheduleColumns.due')}</th>
+          <th class="num">${t('proforma.scheduleColumns.amount')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${proforma.payments.map(
+          (payment, index) =>
+            html`<tr class="${due.includes(index + 1) ? 'on' : ''}">
+              <td>${t('proforma.payment', { position: index + 1, label: payment.label })}</td>
+              <td>${payment.due}</td>
+              <td class="num">${formatAmount(payment.amount)}</td>
+            </tr>`,
+        )}
+      </tbody>
+    </table>
+    ${proforma.restNotAsked ? html`<p class="rest">${t('proforma.notAsked')}</p>` : ''}`;
+}
+
+export async function renderProforma(
   proforma: ProformaPrint,
   options: TemplateOptions = {},
-): PrintDocument {
+): Promise<PrintDocument> {
   const t = printCopy();
-  const page = html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta
-          http-equiv="Content-Security-Policy"
-          content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
-        />
-        <title>${t('proforma.title')} ${proforma.number}</title>
-        <style>
-          ${trusted(baseCss(options))}${trusted(companyCss)}${trusted(documentCss)}${trusted(css)}
-        </style>
-      </head>
-      <body>
-        ${letterheadStrip(proforma.company)}
-        <header class="letterhead">
-          ${companyBlock(proforma.company, t)}
-          <div class="meta">
-            <h2>${t('proforma.title')}</h2>
-            ${proforma.cancelled ? html`<p class="cancelled">${t('proforma.cancelled')}</p>` : ''}
-            <dl>
-              <dt>${t('proforma.number')}</dt>
-              <dd>${proforma.number}</dd>
-              <dt>${t('proforma.date')}</dt>
-              <dd>${formatDate(proforma.date)}</dd>
-              <dt>${t('proforma.order')}</dt>
-              <dd>${proforma.orderNumber}</dd>
-            </dl>
-          </div>
-        </header>
-        <section class="party">
-          <div>
-            <p class="label">${t('proforma.for')}</p>
-            <p><strong>${proforma.customer.name}</strong></p>
-            ${proforma.customer.addressLines.map((l) => html`<p>${l}</p>`)}
-            ${
-              proforma.customer.gstin
-                ? html`<p>${t('quote.gstin')}: ${proforma.customer.gstin}</p>`
-                : ''
-            }
-          </div>
-          <div>
-            <p class="label">${t('quote.placeOfSupply')}</p>
-            <p>${proforma.customer.placeOfSupply}</p>
-          </div>
-        </section>
-        <table class="lines">
-          <thead>
-            <tr>
-              <th class="num">${t('quote.columns.position')}</th>
-              <th>${t('quote.columns.item')}</th>
-              <th>${t('quote.columns.hsn')}</th>
-              <th class="num">${t('quote.columns.quantity')}</th>
-              <th class="num">${t('quote.columns.rate')}</th>
-              <th class="num">${t('quote.columns.gst')}</th>
-              <th class="num">${t('quote.columns.amount')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${proforma.lines.map(lineRow)}
-          </tbody>
-        </table>
-        <section class="summary">
-          <div class="words">
-            <p class="label">${t('quote.inWords')}</p>
-            <p>${proforma.totals.totalInWords}</p>
-            ${bankBlock(proforma.company, t)}
-            ${
-              proforma.upiId === null
-                ? ''
-                : html`<div class="upi">
-                    <p class="label">${t('proforma.payHeading')}</p>
-                    <p>${t('proforma.upi')}: ${proforma.upiId}</p>
-                  </div>`
-            }
-          </div>
-          <table class="totals">
-            <tr>
-              <td>${t('quote.taxable')}</td>
-              <td class="num">${formatRupees(proforma.totals.taxable)}</td>
-            </tr>
-            ${proforma.totals.taxes.map(
-              (x) =>
-                html`<tr>
-                  <td>${t('quote.taxHead', { tax: x.tax })}</td>
-                  <td class="num">${formatRupees(x.amount)}</td>
-                </tr>`,
-            )}
-            <tr>
-              <td>${t('quote.rounding')}</td>
-              <td class="num">${formatRupees(proforma.totals.rounding)}</td>
-            </tr>
-            <tr class="total">
-              <td>${t('quote.total')}</td>
-              <td class="num">${formatRupees(proforma.totals.total)}</td>
-            </tr>
-          </table>
-        </section>
-        ${
-          proforma.payments.length === 0
-            ? ''
-            : html`<section class="payments">
-                <p class="label">${t('proforma.schedule')}</p>
-                <table class="schedule">
-                  <thead>
-                    <tr>
-                      <th>${t('proforma.scheduleColumns.payment')}</th>
-                      <th>${t('proforma.scheduleColumns.due')}</th>
-                      <th class="num">${t('proforma.scheduleColumns.amount')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${proforma.payments.map(
-                      (p) =>
-                        html`<tr>
-                          <td>${p.label}</td>
-                          <td>${p.due}</td>
-                          <td class="num">${formatAmount(p.amount)}</td>
-                        </tr>`,
-                    )}
-                  </tbody>
-                </table>
-              </section>`
-        }
-        <section class="note">
-          <p>${t('proforma.note')}</p>
-          <p>${t('proforma.noteReference', { number: proforma.number })}</p>
-          <div class="sign">
-            <p class="for">${t('quote.signatory', { entity: proforma.company.legalName })}</p>
-            <p class="muted">${t('quote.preparedBy', { name: proforma.preparedBy })}</p>
-          </div>
-        </section>
-      </body>
-    </html>`;
-  return {
-    html: page.value,
-    options: {
-      format: 'A4',
-      margin: MARGIN,
-      headerTemplate: '<span></span>',
-      footerTemplate: options.fonts === 'viewer' ? '<span></span>' : footer(proforma),
+  const { company } = proforma;
+  const title = t('proforma.title');
+  // It says that it asks for payment only when it does.
+  const note = {
+    now: t('proforma.note'),
+    total: t('proforma.note'),
+    next: t('proforma.noteNothingDue'),
+    loan: t('proforma.noteNothingDue'),
+    settled: t('proforma.noteNothingDue'),
+    cancelled: '',
+  }[proforma.ask.kind];
+  const ending = html`<div class="sum">
+    <div>
+      ${taxRatesTable(proforma.taxRates, proforma.totals.taxes, t)} ${paymentsTable(proforma, t)}
+      ${totalInWords(proforma.totals.totalInWords, t)}
+      ${note === '' ? '' : html`<p class="last">${note}</p>`}
+    </div>
+    <div>
+      ${totalsTable(proforma.totals, t)}
+      ${signingBlock([companySigns(company, proforma.preparedBy, t)])}
+    </div>
+  </div>`;
+  const body = html`${paperHead(
+    {
+      company,
+      title,
+      facts: [
+        [t('paper.number'), proforma.number],
+        [t('paper.date'), formatDate(proforma.date)],
+        [t('paper.order'), proforma.orderNumber],
+      ],
     },
-  };
+    t,
+  )}
+  ${await payBox(proforma, t)} ${forWhom(proforma.customer, proforma.customer.placeOfSupply, t)}
+  ${linesTable(pricedColumns(t), proforma.lines.map(lineRow), ending)}`;
+  return paperDocument(
+    {
+      title: `${title} ${proforma.number}`,
+      css,
+      body,
+      foot: footWords({ company, paper: title, number: proforma.number }, t),
+      ...(proforma.ask.kind === 'cancelled'
+        ? { cancelled: cancelledWords(proforma.cancelledOn, t) }
+        : {}),
+    },
+    options,
+  );
 }

@@ -20,18 +20,19 @@ import {
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import {
-  dealerPositionsSql,
   heldOrdersSql,
   pipelineByStageSql,
   responseTimeSql,
   salesThisMonthSql,
 } from '../../src/queries/home/home';
+import { dealerPositionsSql } from '../../src/queries/sales/dealer-credit';
 import { periodBounds, periodStartOn } from '../../src/sales/targets';
 import { teamQueueCountsSql } from '../../src/queries/calls/call-queue';
 import {
   effectiveTargetsSql,
   targetActualsSql,
   targetHistorySql,
+  teamActualsSql,
   currentStarts,
 } from '../../src/queries/sales/targets';
 
@@ -169,14 +170,14 @@ async function main() {
     targetActualsSql(E, day.from, day.to, [caller.id]),
   );
   await explain(
-    'target_actuals, the team lead for 25 callers, today',
+    'team_actuals, the team lead for 25 callers, today',
     lead,
-    targetActualsSql(E, day.from, day.to, ids),
+    teamActualsSql(E, team, day.from, day.to),
   );
   await explain(
-    'target_actuals, the team lead for 25 callers, this month',
+    'team_actuals, the team lead for 25 callers, this month',
     lead,
-    targetActualsSql(E, month.from, month.to, ids),
+    teamActualsSql(E, team, month.from, month.to),
   );
   await explain(
     'targets in force, the team lead, 25 callers',
@@ -214,7 +215,11 @@ async function main() {
     salesThisMonthSql([1, 2, 3, 4], month.from, month.to),
   );
   await explain('orders held for credit, Accounts', accounts, heldOrdersSql([E]));
-  await explain('dealer credit positions, Accounts', accounts, dealerPositionsSql([E]));
+  await explain(
+    'dealer credit positions, Accounts',
+    accounts,
+    dealerPositionsSql({ entityIds: [E] }),
+  );
 
   await clean();
   await closeDb();

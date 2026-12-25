@@ -12,7 +12,7 @@ import { commands } from './registry';
  * reads the command sources and fails when the two differ.
  *
  * A command emits a type when its own source calls `ctx.emit` with it, when it calls a module
- * function outside `commands/` that does (the set-based import batch), or when it runs another
+ * function outside `commands/` that does, itself or through another (the set-based import batch), or when it runs another
  * command that does through `ctx.run`, itself or in such a module function (a repeat enquiry
  * reopening a lead in nurture).
  */
@@ -68,8 +68,26 @@ function derivedEmitters(): Map<string, Set<string>> {
       const runs = [...text.matchAll(RUN)].map((m) => m[1] ?? '');
       if (types.length === 0 && runs.length === 0) return [];
       const exported = [...text.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]);
-      return [{ exported, types, runs }];
+      return [{ exported, types, runs, text }];
     });
+  const calls = (text: string, helper: { exported: readonly (string | undefined)[] }) =>
+    helper.exported.some((fn) => new RegExp(`\\b${fn ?? ''}\\(`).test(text));
+  // A module function that calls another's emits what that one does (the end of a project's visits
+  // tells of their people), until nothing more is added.
+  for (let more = true; more;) {
+    more = false;
+    for (const helper of helpers) {
+      for (const other of helpers) {
+        if (other === helper || !calls(helper.text, other)) continue;
+        for (const type of other.types) {
+          if (!helper.types.includes(type)) {
+            helper.types.push(type);
+            more = true;
+          }
+        }
+      }
+    }
+  }
 
   const byCommand = new Map<string, Set<string>>();
   // The commands each command runs through `ctx.run`, by their export names.
@@ -78,7 +96,7 @@ function derivedEmitters(): Map<string, Set<string>> {
     const types = new Set(emitted(segment.text));
     const runs = [...segment.text.matchAll(RUN)].map((m) => m[1] ?? '');
     for (const helper of helpers) {
-      if (helper.exported.some((fn) => new RegExp(`\\b${fn ?? ''}\\(`).test(segment.text))) {
+      if (calls(segment.text, helper)) {
         for (const type of helper.types) types.add(type);
         runs.push(...helper.runs);
       }

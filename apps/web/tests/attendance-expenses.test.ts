@@ -170,7 +170,7 @@ async function expenseBody(by: string) {
       {
         id: newId(),
         category: 'travel',
-        spentOn: '2031-03-02',
+        spentOn: '2026-03-02',
         amount: '250.00',
         description: 'Bus to the hub',
         receiptFileId: await upload('expense_receipt', by),
@@ -178,7 +178,7 @@ async function expenseBody(by: string) {
       {
         id: newId(),
         category: 'food',
-        spentOn: '2031-03-02',
+        spentOn: '2026-03-02',
         amount: '90.50',
         description: 'Lunch at the site',
         receiptFileId: await upload('expense_receipt', by),
@@ -207,6 +207,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+  // leave the company, and are never removed themselves: the audit trail names them.
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where entity_id = ${E} and user_id in
+               (select id from users where name = 'f4 field_engineer')`,
+  );
   await closeAuthDb();
   await closeDb();
 });
@@ -683,7 +689,7 @@ describe('the sync collections', () => {
             {
               id: lineId,
               category: 'fuel',
-              spentOn: '2031-03-02',
+              spentOn: '2026-03-02',
               amount: '410.00',
               description: 'Diesel for the visit',
               receiptFileId: receipt,

@@ -68,6 +68,7 @@ export const remindVisits = defineCommand({
         // The time the values were made from: a visit moved since is not reminded of here.
         visitAt: subject.visit.startsAt.toISOString(),
         visitWho: subject.visit.who,
+        visitTimes: [],
       });
       if (sent.outcome === 'queued') queued += 1;
       else if (sent.outcome === 'held') held += 1;

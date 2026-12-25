@@ -21,6 +21,11 @@ export const UserDto = z
     displayName: z.string(),
     phone: z.string().nullable(),
     status: UserStatusSchema,
+    /**
+     * Whether they have left: their sign-in was closed for that (`offboarded`), and no company in
+     * use has them back on its staff list since.
+     */
+    left: z.boolean(),
     theme: ThemeSchema,
     twoFactorEnabled: z.boolean(),
     lastLoginAt: z.iso.datetime().nullable(),
@@ -34,6 +39,13 @@ export const UserDto = z
   })
   .strict();
 export type UserDto = z.infer<typeof UserDto>;
+
+/**
+ * What `admin.user.invite` answers: the person, and whether they had been invited already, in which
+ * case the name, phone and roles just typed were not saved and only a new link goes out.
+ */
+export const InvitedUserDto = UserDto.extend({ alreadyInvited: z.boolean() }).strict();
+export type InvitedUserDto = z.infer<typeof InvitedUserDto>;
 
 /**
  * What `admin.user.two_factor.reset` reports: the user as they are now, and whether this call

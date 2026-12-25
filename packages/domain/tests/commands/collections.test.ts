@@ -1,5 +1,6 @@
 import {
   AGEING_ROWS_MAX,
+  DUE_REMINDERS_PAGE,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type AgeingDto,
@@ -92,8 +93,18 @@ const send = (milestoneId: string, remindedOn: string, who: Principal = workers(
     values: VALUES,
   });
 
-const due = (today: string) =>
-  asPrincipal(workers(), (context) => readDueReminders(context, { entityId: E, today }));
+/** The day's whole due list, page by page: what earlier runs left due stands before this run's. */
+async function due(today: string): Promise<DueReminderDto[]> {
+  const all: DueReminderDto[] = [];
+  for (;;) {
+    const afterId = all.at(-1)?.milestoneId ?? null;
+    const page = await asPrincipal(workers(), (context) =>
+      readDueReminders(context, { entityId: E, today, afterId }),
+    );
+    all.push(...page);
+    if (page.length < DUE_REMINDERS_PAGE) return all;
+  }
+}
 
 async function remindersOf(
   milestoneId: string,

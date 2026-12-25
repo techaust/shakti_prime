@@ -2,6 +2,7 @@
 
 import type { Theme } from '@shakti/contracts';
 import { DeferredMenu } from '@shakti/ui';
+import type { Route } from 'next';
 import {
   useRef,
   useState,
@@ -10,27 +11,23 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { signOut } from '../../actions/auth';
-import {
-  CompanyTriggerButton,
-  Dot,
-  ProfileTriggerButton,
-  type CompanyOption,
-} from './menu-triggers';
+import { useFocusAfterSwitch } from './focus-after-switch';
+import { CompanyTriggerButton, PersonTriggerButton, type CompanyOption } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
-import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
+import { ShellIcon } from './shell-icon';
 
 /**
- * The company switcher and the profile menu: the top bar draws their buttons at once, and the menu
- * and its items load on first use, as every menu does (`DeferredMenu`), so one that arrives after
- * the person went elsewhere stays shut. What a choice starts is kept here, since the items are gone
- * once the menu closes, and the button shows that it is on its way.
+ * The company switcher in the top bar and the person's menu at the foot of the side menu: the shell
+ * draws their buttons at once, and the menu and its items load on first use, as every menu does
+ * (`DeferredMenu`), so one that arrives after the person went elsewhere stays shut. What a choice
+ * starts runs in a transition of the button's, since the items are gone once the menu closes, and
+ * the button shows that it is on its way.
  */
 const loadCompanyChoices = () => import('./company-switcher').then((m) => m.CompanyChoices);
 const loadProfileItems = () => import('./profile-menu').then((m) => m.ProfileItems);
 
-/** A menu of the top bar, which says like any part of the shell that it could not be opened. */
-function TopBarMenu<P extends object>({
+/** A menu of the shell, which says like any part of the shell that it could not be opened. */
+function DeferredItems<P extends object>({
   name,
   trigger,
   button,
@@ -82,58 +79,81 @@ export function DeferredCompanySwitcher({
   companies: readonly CompanyOption[];
   active: number | undefined;
 }) {
-  const { pending, switchTo } = useCompanySwitch();
+  const [pending, start] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
   useFocusAfterSwitch(active, button);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
-      <span className="text-text flex min-w-0 items-center gap-2 px-2 font-medium">
-        <Dot entityId={only.entityId} />
+      <span className="flex max-w-64 min-w-0 items-center gap-2 px-2.5 font-medium max-md:px-1.5">
+        <ShellIcon name="company" className="text-text-muted size-4 shrink-0" />
         <span className="truncate">{only.label}</span>
       </span>
     );
   }
   const current = companies.find((c) => c.entityId === active);
   return (
-    <TopBarMenu
+    <DeferredItems
       name="companies"
       trigger={<CompanyTriggerButton ref={button} current={current} />}
       button={button}
       load={loadCompanyChoices}
-      items={{ companies, current, switchTo }}
+      items={{ companies, current, start }}
       pending={pending}
       align="start"
+      className="w-68 min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
     />
   );
 }
 
-export function DeferredProfileMenu({
-  name,
-  role,
-  theme,
-}: {
+/** Whose account is open, and what their menu needs; drawn at the foot of the menu and its sheet. */
+export interface ShellPerson {
   name: string;
   role: string;
+  /** The person holds `crm.lead.write`, and so may be given new leads. */
+  takesLeads: boolean;
+  /** Where the person's own screens start; undefined for a person with none. */
+  myWork: Route | undefined;
   theme: Theme;
+}
+
+export function DeferredProfileMenu({
+  person,
+  companies,
+  current,
+  collapsed = false,
+  onNavigate,
+}: {
+  person: ShellPerson;
+  /** The companies in view. */
+  companies: readonly CompanyOption[];
+  /** The open page is one of those the menu leads to. */
+  current: boolean;
+  collapsed?: boolean;
+  /** Closes the phone's sheet this stands in, when a line of the menu leads elsewhere. */
+  onNavigate?: () => void;
 }) {
   const [signingOut, startSignOut] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
-  const leave = () => {
-    startSignOut(async () => {
-      await signOut();
-    });
-  };
   return (
-    <TopBarMenu
+    <DeferredItems
       name="account"
-      trigger={<ProfileTriggerButton ref={button} />}
+      trigger={
+        <PersonTriggerButton
+          ref={button}
+          name={person.name}
+          role={person.role}
+          current={current}
+          collapsed={collapsed}
+        />
+      }
       button={button}
       load={loadProfileItems}
-      items={{ name, role, theme, onSignOut: leave }}
+      items={{ ...person, companies, onNavigate, startSignOut }}
       pending={signingOut}
-      align="end"
-      className="w-64"
+      align="start"
+      // On a short screen the menu scrolls inside itself.
+      className="max-h-(--radix-dropdown-menu-content-available-height) w-76 min-w-0 max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto"
     />
   );
 }

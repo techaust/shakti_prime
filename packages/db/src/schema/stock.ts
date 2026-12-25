@@ -202,6 +202,10 @@ export const serials = pgTable(
     index('serials_bin_idx')
       .on(t.binId)
       .where(sql`${t.binId} is not null`),
+    // A vendor's serials: removing a vendor an import added checks this key for each one.
+    index('serials_vendor_idx')
+      .on(t.vendorId)
+      .where(sql`${t.vendorId} is not null`),
   ],
 );
 

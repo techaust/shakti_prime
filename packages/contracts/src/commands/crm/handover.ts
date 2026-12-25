@@ -13,6 +13,18 @@ export type CallerPresence = z.infer<typeof CallerPresenceSchema>;
 /** The most open leads a profile may cap at; null takes any number. */
 export const MAX_OPEN_LIMIT = 1000;
 
+/**
+ * A person's part in the handover as its form opened with it. Their presence is theirs alone and no
+ * part of it.
+ */
+export const CallerProfileAsRead = z.object({
+  isConverter: z.boolean(),
+  maxOpen: z.number().int().nullable(),
+  languages: z.array(CustomerLanguageSchema).transform((list) => list.toSorted()),
+  segments: z.array(SegmentSchema).transform((list) => list.toSorted()),
+});
+export type CallerProfileAsRead = z.infer<typeof CallerProfileAsRead>;
+
 /** `crm.caller_profile.set`: a person's part in the handover in one company. */
 export const SetCallerProfileInput = z
   .object({
@@ -24,6 +36,7 @@ export const SetCallerProfileInput = z
     languages: z.array(CustomerLanguageSchema).max(2),
     /** An empty list takes every business line. */
     segments: z.array(SegmentSchema).max(4),
+    seen: CallerProfileAsRead.strict().optional(),
   })
   .strict();
 export type SetCallerProfileInput = z.infer<typeof SetCallerProfileInput>;

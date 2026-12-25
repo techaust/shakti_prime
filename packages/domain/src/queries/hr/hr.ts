@@ -8,9 +8,14 @@ import {
   HolidayListDto,
   HrChoicesDto,
   HrChoicesInput,
+  LEAVE_AWAY_NAMES,
   LEAVE_SCREEN_ROWS,
+  LeaveDecisionDto,
   LeaveScreenDto,
+  ReadLeaveRequestInput,
   LeaveTypeListDto,
+  LeaveWithdrawalDto,
+  LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
   ListLeaveTypesInput,
@@ -18,17 +23,26 @@ import {
   ShiftListDto,
   type LeaveBalanceDto,
   type LeaveRequestRowDto,
+  type LeaveToDecideDto,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { checkPermission } from '../../command/run-command';
+import { approvedAway, othersAway, type AwaySpan } from '../../hr/leave-away';
+import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights';
+import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
+import { onStaffSql } from '../../hr/on-staff';
 import {
   toEmployeeDto,
+  toHolidayDto,
   toLeaveMovementDto,
   toLeaveRequestDto,
   toLeaveTypeDto,
   toShiftDto,
+  toShownShift,
 } from '../../hr/rows';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
@@ -65,7 +79,8 @@ export async function listEmployees(
       sortName,
       office: e.office,
       joinedOn: e.joinedOn,
-      active: e.active,
+      active: onStaffSql(e.leftOn),
+      leftOn: e.leftOn,
       // The caller's own row: their manager's record is not theirs to read (managerNameOf).
       managerName: sql<string | null>`coalesce(${m.name}, case when ${e.userId} = app.user_id()
         then app.hr_own_manager_name(${e.id}) end)`,
@@ -77,7 +92,7 @@ export async function listEmployees(
     .leftJoin(s, eq(s.id, e.shiftId))
     .where(
       and(
-        input.includeLeft ? undefined : eq(e.active, true),
+        input.includeLeft ? undefined : onStaffSql(e.leftOn),
         input.q === undefined ? undefined : ilike(e.name, containsPattern(input.q)),
         after === undefined
           ? undefined
@@ -96,6 +111,7 @@ export async function listEmployees(
       office: r.office,
       joinedOn: r.joinedOn,
       active: r.active,
+      leftOn: r.leftOn,
       managerName: r.managerName,
       shiftName: r.shiftName,
       signsIn: r.signsIn,
@@ -130,9 +146,13 @@ async function balancesOf(
   return rows.map((r) => ({ ...r, days: Number(r.days) }));
 }
 
-/** Requests with the person's and the leave type's names, newest first. */
+/**
+ * Requests with the person's and the leave type's names, newest first, each with what the caller
+ * may do with it. Who asked is never answered: the screens need only whether the caller may take
+ * the request back.
+ */
 async function requestRows(
-  tx: RequestTx,
+  { tx, principal }: { tx: RequestTx; principal: Principal },
   where: ReturnType<typeof and>,
   order: 'newest' | 'oldestWaiting',
   limit: number,
@@ -141,7 +161,12 @@ async function requestRows(
   const e = schema.employees;
   const t = schema.leaveTypes;
   const rows = await tx
-    .select({ request: r, employeeName: e.name, leaveTypeName: t.name })
+    .select({
+      request: r,
+      employeeName: e.name,
+      employeeUserId: e.userId,
+      leaveTypeName: t.name,
+    })
     .from(r)
     .innerJoin(e, eq(e.id, r.employeeId))
     .innerJoin(t, eq(t.id, r.leaveTypeId))
@@ -150,11 +175,69 @@ async function requestRows(
       ...(order === 'newest' ? [desc(r.fromDate), desc(r.id)] : [asc(r.createdAt), asc(r.id)]),
     )
     .limit(limit);
-  return rows.map((row) => ({
-    ...toLeaveRequestDto(row.request),
-    employeeName: row.employeeName,
-    leaveTypeName: row.leaveTypeName,
-  }));
+  const asks = hasGrant(principal.permissions, 'hr.leave.request', 'own');
+  return rows.map(({ request, employeeName, employeeUserId, leaveTypeName }) => {
+    const people = { requestedBy: request.requestedBy, employeeUserId };
+    return {
+      ...toLeaveRequestDto(request),
+      employeeName,
+      leaveTypeName,
+      canTakeBack: asks && request.state === 'requested' && mayTakeBackLeave(principal, people),
+      canCancel: request.state === 'approved' && mayCancelApprovedLeave(principal, people),
+    };
+  });
+}
+
+/**
+ * Which of the waiting requests the caller typed for someone else and may not approve: a second
+ * person approves them, but where an Executive is the only one there who could. Nothing for a caller
+ * who approves no leave, of whom the database's question is refused.
+ */
+async function needSecondApprover(
+  { tx, principal }: { tx: RequestTx; principal: Principal },
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0 || !hasGrant(principal.permissions, 'hr.leave.approve', 'team')) {
+    return new Set();
+  }
+  const r = schema.leaveRequests;
+  const rows = await tx
+    .select({ id: r.id })
+    .from(r)
+    .where(
+      and(
+        inArray(r.id, [...ids]),
+        eq(r.requestedBy, principal.id),
+        sql`not app.leave_sole_approver(${r.id})`,
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * What cancelling approved leave would do, read before HR confirms it: worked out by the
+ * command's own function (`planLeaveWithdrawal()`), for whoever may run `hr.leave.withdraw`.
+ */
+export async function getLeaveWithdrawal(
+  ctx: QueryContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<LeaveWithdrawalDto> {
+  const input = parseQueryInput(LeaveWithdrawalInput, rawInput, 'hr.leave.withdrawal');
+  checkPermission(ctx.principal, 'hr.employee.write', 'all');
+  const r = schema.leaveRequests;
+  const [leave] = await ctx.tx.select().from(r).where(eq(r.id, input.id)).limit(1);
+  if (!leave) {
+    throw new DomainError('not_found', `leave request ${input.id} is not readable`, {
+      reason: 'leave_request_missing',
+    });
+  }
+  if (leave.state !== 'approved') {
+    throw new DomainError('conflict', 'the leave is not approved', {
+      reason: 'leave_request_transition_not_allowed',
+    });
+  }
+  return LeaveWithdrawalDto.parse(await planLeaveWithdrawal(ctx, leave, input.lastDayKept, now));
 }
 
 /**
@@ -216,7 +299,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
       .map((h) => ({ leaveTypeId: h.leaveTypeId, leaveTypeName: h.leaveTypeName, days: h.days })),
   ];
   const requests = await requestRows(
-    ctx.tx,
+    ctx,
     and(eq(schema.leaveRequests.employeeId, row.id)),
     'newest',
     EMPLOYEE_SHEET_ROWS,
@@ -234,7 +317,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     employee: { ...toEmployeeDto(row), phone: phoneShown ? row.phone : null },
     phoneShown,
     managerName,
-    shift: shift === undefined ? null : toShiftDto(shift),
+    shift: shift === undefined ? null : toShownShift(shift),
     leaveTypes: offered,
     balances,
     requests,
@@ -266,7 +349,7 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
   const managers = await ctx.tx
     .select({ id: e.id, name: e.name })
     .from(e)
-    .where(and(eq(e.entityId, input.entityId), eq(e.active, true)))
+    .where(and(eq(e.entityId, input.entityId), onStaffSql(e.leftOn)))
     .orderBy(sql`lower(${e.name})`, asc(e.id));
   // Other people's users rows are an admin's to read, so names come from `principals`. Everyone
   // holding a role in the company is offered, as the command accepts them; a person whose roles
@@ -288,16 +371,33 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
   return HrChoicesDto.parse({ shifts, managers, people });
 }
 
+/** The approved leave the caller reads over the days of these requests, in their companies. */
+async function awayBeside(
+  ctx: QueryContext,
+  requests: readonly LeaveRequestRowDto[],
+): Promise<AwaySpan[]> {
+  if (requests.length === 0) return [];
+  // Calendar dates written `YYYY-MM-DD` sort as text.
+  const from = requests.map((r) => r.fromDate).sort()[0] ?? '';
+  const to =
+    requests
+      .map((r) => r.toDate)
+      .sort()
+      .at(-1) ?? '';
+  return approvedAway(ctx.tx, [...new Set(requests.map((r) => r.entityId))], from, to);
+}
+
 /**
  * HR › Leave: the caller's own records, the leave types offered to them, their balances and
  * requests; and, to a holder of `hr.leave.approve`, the waiting requests of the people they may
- * decide for (never their own), oldest first, each with the person's balance of its type.
+ * decide for (never their own), oldest first, each with the person's balance of its type, what is
+ * then left and who else is away on its days.
  */
 export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto> {
   const e = schema.employees;
   const r = schema.leaveRequests;
   const own = await ctx.tx
-    .select({ id: e.id, entityId: e.entityId, name: e.name, active: e.active })
+    .select({ id: e.id, entityId: e.entityId, name: e.name, active: onStaffSql(e.leftOn) })
     .from(e)
     .where(eq(e.userId, ctx.principal.id))
     .orderBy(asc(e.entityId));
@@ -316,29 +416,110 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const requests =
     ownIds.length === 0
       ? []
-      : await requestRows(ctx.tx, and(inArray(r.employeeId, ownIds)), 'newest', LEAVE_SCREEN_ROWS);
+      : await requestRows(ctx, and(inArray(r.employeeId, ownIds)), 'newest', LEAVE_SCREEN_ROWS);
   const decides = hasGrant(ctx.principal.permissions, 'hr.leave.approve', 'team');
   const waiting = decides
     ? await requestRows(
-        ctx.tx,
+        ctx,
         and(eq(r.state, 'requested'), sql`${e.userId} is distinct from ${ctx.principal.id}::uuid`),
         'oldestWaiting',
         LEAVE_SCREEN_ROWS,
       )
     : [];
-  const waitingBalances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
+    left: own.length > 0 && entities.length === 0,
     leaveTypes,
     balances,
     requests,
-    toDecide: waiting.map((w) => ({
+    toDecide: await decisionFacts(ctx, waiting),
+  });
+}
+
+/** The days these people asked for that nobody has answered, by person and type of leave. */
+async function waitingDaysOf(
+  tx: RequestTx,
+  employeeIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (employeeIds.length === 0) return new Map();
+  const r = schema.leaveRequests;
+  const rows = await tx
+    .select({
+      employeeId: r.employeeId,
+      leaveTypeId: r.leaveTypeId,
+      days: sql<string>`sum(${r.days})`,
+    })
+    .from(r)
+    .where(and(inArray(r.employeeId, [...employeeIds]), eq(r.state, 'requested')))
+    .groupBy(r.employeeId, r.leaveTypeId);
+  return new Map(rows.map((row) => [`${row.employeeId}/${row.leaveTypeId}`, Number(row.days)]));
+}
+
+/** What an approver weighs beside each request: the balance, what is then left, who is away. */
+async function decisionFacts(
+  ctx: QueryContext,
+  waiting: readonly LeaveRequestRowDto[],
+): Promise<LeaveToDecideDto[]> {
+  const needSecond = await needSecondApprover(
+    ctx,
+    waiting.map((w) => w.id),
+  );
+  const balances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
+  const asked = await waitingDaysOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
+  const away = await awayBeside(ctx, waiting);
+  return waiting.map((w) => {
+    const balance =
+      balances.find((b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId)
+        ?.days ?? 0;
+    const others = othersAway(w, away);
+    const allWaiting = asked.get(`${w.employeeId}/${w.leaveTypeId}`) ?? 0;
+    return {
       ...w,
-      balance:
-        waitingBalances.find(
-          (b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId,
-        )?.days ?? 0,
-    })),
+      canApprove: !needSecond.has(w.id),
+      balance,
+      leftAfter: balance - w.days,
+      otherWaitingDays: w.state === 'requested' ? allWaiting - w.days : allWaiting,
+      othersAway: { count: others.length, names: others.slice(0, LEAVE_AWAY_NAMES) },
+    };
+  });
+}
+
+/**
+ * One leave request, for the page it is decided on: read by whoever row security lets read it (the
+ * person, HR and the Executive, the General Manager, their manager), and decided by a holder of
+ * `hr.leave.approve`, never on their own. `leftAfter` is what an approval leaves; once decided, the
+ * balance has it already.
+ */
+export async function readLeaveRequest(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<LeaveDecisionDto> {
+  const input = parseQueryInput(ReadLeaveRequestInput, rawInput, 'hr.leave.one');
+  const r = schema.leaveRequests;
+  const [row] = await requestRows(ctx, and(eq(r.id, input.id)), 'newest', 1);
+  const [facts] = row === undefined ? [] : await decisionFacts(ctx, [row]);
+  if (row === undefined || facts === undefined) {
+    throw new DomainError('not_found', `leave request ${input.id} is not readable`, {
+      reason: 'leave_request_missing',
+    });
+  }
+  const e = schema.employees;
+  const [person] = await ctx.tx
+    .select({ userId: e.userId })
+    .from(e)
+    .where(eq(e.id, row.employeeId))
+    .limit(1);
+  const mine = person?.userId === ctx.principal.id;
+  const canDecide =
+    row.state === 'requested' &&
+    !mine &&
+    hasGrant(ctx.principal.permissions, 'hr.leave.approve', 'team');
+  return LeaveDecisionDto.parse({
+    ...facts,
+    mine,
+    canDecide,
+    canApprove: canDecide && facts.canApprove,
+    leftAfter: row.state === 'requested' ? facts.leftAfter : facts.balance,
   });
 }
 
@@ -381,11 +562,6 @@ export async function listHolidays(ctx: QueryContext, rawInput: unknown): Promis
     )
     .orderBy(asc(h.onDate), sql`${h.entityId} nulls first`);
   return HolidayListDto.parse({
-    holidays: rows.map((row) => ({
-      id: row.id,
-      entityId: row.entityId,
-      date: row.onDate,
-      name: row.name,
-    })),
+    holidays: rows.map(toHolidayDto),
   });
 }

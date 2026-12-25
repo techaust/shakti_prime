@@ -1,7 +1,10 @@
 import { SNAPSHOT_MAX_PARTS, type ConnectorSnapshotRequest } from '@shakti/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { snapshotBodies } from '../src/snapshot-parts';
 import { COMPANIES, harness, type Harness } from './harness';
+
+// These cases run a Tally and a BOS server, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 // G5 point 7 (docs/runs/phase5/g5-phase5-exit.md): a snapshot too large for one call goes in parts
 // under one snapshotId, each under the bound and its own outbox row and key, sent in order; the BOS

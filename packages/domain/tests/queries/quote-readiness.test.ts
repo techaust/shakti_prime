@@ -2,16 +2,19 @@ import {
   AGENT_PRINCIPAL_IDS,
   CONVERTING_BOARD_LIMIT,
   newId,
+  QUOTE_LEADS_SHOWN,
   type Principal,
   type QuoteDto,
   type Segment,
 } from '@shakti/contracts';
+import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestVoicePrincipal,
   principalFor,
   stageId,
   testPhone,
@@ -28,6 +31,7 @@ import { createQuote } from '../../src/commands/sales/create-quote';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadQuoteBuilder } from '../../src/queries/sales/quote-builder';
+import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { quoteReadinessFactsOf, quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 import type { QuoteGap, QuoteReadiness } from '../../src/sales/ready-to-quote';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
@@ -742,5 +746,135 @@ describe('ready, held against sales.quote.create', () => {
       'state',
       'tierId',
     ]);
+  });
+});
+
+describe('who a new quote is for (listQuoteLeads)', () => {
+  const list = (who: Principal, input: object = {}, now = NOW) =>
+    listQuoteLeads(who, (scope, fn) => withRequestContext(who, scope, fn), input, now);
+  const seller = (teamId = team) => createTestPrincipal('tele_caller_lc', [E], { teamId });
+  const idsOf = (rows: readonly { opportunityId: string }[]) => rows.map((r) => r.opportunityId);
+
+  it('lists what can be quoted and what lacks something, with each gap, changed last first', async () => {
+    const owner = await seller();
+    const bare = await tierWith([]);
+    const epc = await newLead('commercial_epc', { owner });
+    const pump = await newLead('farmer_pumps', { owner });
+    await sizePump(pump, ids.pump, owner);
+    const unsized = await newLead('farmer_pumps', { owner });
+    const stale = await newLead('farmer_pumps', { owner });
+    await storeSize(stale, { engine: '1', by: owner.id });
+    const unlisted = await newLead('commercial_epc', { owner, tier: bare.tier });
+    const untiered = await newLead('commercial_epc', { owner, tier: null });
+    const lapsed = await newLead('commercial_epc', { owner });
+    await storeQuote(lapsed, 'sent', new Date(NOW.getTime() - 1));
+    // None of these is due a quote: quoted, accepted, too early, won, kept for later, archived.
+    const quoted = await newLead('commercial_epc', { owner });
+    await storeQuote(quoted, 'draft', NOW);
+    const sold = await newLead('commercial_epc', { owner });
+    await storeQuote(sold, 'draft', new Date(0));
+    await asMigrator(
+      (m) => m`update quotes set state = 'accepted', accepted_via = 'whatsapp_reply'
+                where opportunity_id = ${sold}`,
+    );
+    await newLead('commercial_epc', { owner, stage: 2 });
+    for (const state of ['won', 'nurture']) {
+      const lead = await newLead('commercial_epc', { owner });
+      await asMigrator((m) => m`update opportunities set state = ${state} where id = ${lead}`);
+    }
+    const archived = await newLead('commercial_epc', { owner });
+    await asMigrator((m) => m`update opportunities set archived_at = now() where id = ${archived}`);
+    const order = [unsized, epc, untiered, lapsed, stale, pump, unlisted];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [n, id] of order.entries()) {
+          await tx`update opportunities set updated_at = ${new Date(NOW.getTime() - n * 1000)} where id = ${id}`;
+        }
+      }),
+    );
+
+    const page = await list(owner);
+    expect(idsOf(page.ready)).toEqual([epc, lapsed, pump]);
+    expect(page.missing.map((r) => [r.opportunityId, r.gaps])).toEqual([
+      [unsized, ['size_missing']],
+      [untiered, ['price_tier_missing']],
+      [stale, ['size_old']],
+      [unlisted, ['price_list_missing']],
+    ]);
+    expect(page.more).toBe(false);
+    expect(page.ready[0]).toMatchObject({
+      customerName: 'Readiness test customer',
+      village: 'Readiness village',
+      segment: 'commercial_epc',
+      gaps: [],
+    });
+    // A draft of today stands to its last moment, and then the lead is due a quote again.
+    expect(idsOf((await list(owner, {}, new Date(NOW.getTime() + 1))).ready)).toContain(quoted);
+  });
+
+  it('answers each person over the leads they may quote, by person and by company', async () => {
+    const owner = await seller();
+    const lead = await newLead('commercial_epc', { owner });
+    const abroadOwner = await createTestPrincipal('tele_caller_lc', [OTHER], {
+      teamId: await createTestTeam(OTHER, 'readiness abroad'),
+    });
+    const abroad = await newLead('commercial_epc', { owner: abroadOwner, entityId: OTHER });
+    const both = await createTestPrincipal('sales_team_lead', [OTHER, E], {
+      entityTeams: [
+        { entityId: OTHER, teamId: abroadOwner.teamId ?? '' },
+        { entityId: E, teamId: team },
+      ],
+    });
+    const all = async (who: Principal, input: object) => {
+      const page = await list(who, input);
+      return [...idsOf(page.ready), ...idsOf(page.missing)];
+    };
+    expect(await all(owner, {})).toEqual([lead]);
+    expect(await all(colleague, { ownerId: owner.id })).toEqual([]);
+    for (const who of [teamLead, gm, exec, both]) {
+      expect(await all(who, { ownerId: owner.id })).toEqual([lead]);
+    }
+    expect(await all(both, { ownerId: abroadOwner.id })).toEqual([abroad]);
+    expect(await all(both, { ownerId: abroadOwner.id, entityId: E })).toEqual([]);
+    await expect(list(owner, { entityId: OTHER })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('finds a customer by name or village among all the leads', async () => {
+    const owner = await seller();
+    await newLead('commercial_epc', { owner });
+    const wanted = await newLead('commercial_epc', { owner });
+    await asMigrator(async (m) => {
+      await m`update accounts set name = 'Ramdhan Ready' where id =
+                (select account_id from opportunities where id = ${wanted})`;
+      await m`update customer_sites set village = 'Kheenvsar' where id =
+                (select site_id from opportunities where id = ${wanted})`;
+    });
+    expect(idsOf((await list(owner, { q: 'ramdhan' })).ready)).toEqual([wanted]);
+    expect(idsOf((await list(owner, { q: 'kheenvsar' })).ready)).toEqual([wanted]);
+    expect(await list(owner, { q: 'nobody of this name' })).toEqual({
+      ready: [],
+      missing: [],
+      more: false,
+    });
+    expect(idsOf((await list(colleague, { q: 'ramdhan' })).ready)).toEqual([]);
+  });
+
+  it('shows 25 of a group and says when there are more', async () => {
+    const owner = await seller();
+    for (let n = 0; n < QUOTE_LEADS_SHOWN + 1; n += 1) await newLead('commercial_epc', { owner });
+    const page = await list(owner);
+    expect(page.ready).toHaveLength(QUOTE_LEADS_SHOWN);
+    expect(page.missing).toEqual([]);
+    expect(page.more).toBe(true);
+  });
+
+  it('refuses whoever may not make a quote, and anyone who is no person', async () => {
+    for (const role of ['tele_caller_cc', 'accounts', 'inventory_manager', 'hr_admin'] as const) {
+      const who = await createTestPrincipal(role, [E]);
+      await expect(list(who), role).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const voice = await createTestVoicePrincipal('executive', [E]);
+    await expect(list(voice)).rejects.toMatchObject({ details: { reason: 'people_only' } });
   });
 });

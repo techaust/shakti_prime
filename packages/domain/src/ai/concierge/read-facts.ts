@@ -46,7 +46,17 @@ export type ConciergeChatRead =
   { kind: 'skip'; skip: ConciergeSkip } | { kind: 'chat'; chat: ConciergeChat };
 
 export type ConciergeRead =
-  { kind: 'skip'; skip: ConciergeSkip } | { kind: 'facts'; facts: ConciergeRunFacts };
+  | { kind: 'skip'; skip: ConciergeSkip }
+  | {
+      kind: 'facts';
+      facts: ConciergeRunFacts;
+      /**
+       * The last of the customer's messages read to reach the chat. Ids are made as messages are
+       * stored, one at a time in a chat, so every later one has a higher id, also one Meta
+       * delivers late, whose `created_at` is when it was sent.
+       */
+      readMessageId: string;
+    };
 
 /** One chat message as the run reads it. */
 interface MessageRow {
@@ -169,8 +179,9 @@ export async function readConciergeFacts(
       .orderBy(desc(m.createdAt), desc(m.id))
       .limit(d.messagesRead)
   ).reverse();
-  const newestInbound = rows.filter((r) => r.direction === 'inbound').at(-1);
-  if (newestInbound?.id !== job.messageId) return { kind: 'skip', skip: 'superseded' };
+  const inbound = rows.filter((r) => r.direction === 'inbound');
+  if (inbound.at(-1)?.id !== job.messageId) return { kind: 'skip', skip: 'superseded' };
+  const readMessageId = inbound.reduce((last, r) => (r.id > last ? r.id : last), job.messageId);
 
   const a = schema.accounts;
   const [account] = await tx
@@ -301,6 +312,7 @@ export async function readConciergeFacts(
 
   return {
     kind: 'facts',
+    readMessageId,
     facts: {
       entityId: job.entityId,
       threadId: job.threadId,

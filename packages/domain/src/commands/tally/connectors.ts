@@ -3,6 +3,7 @@ import {
   MapTallyCompanyInput,
   newId,
   RegisterTallyConnectorInput,
+  RetireTallyConnectorKeyInput,
   RotateTallyConnectorInput,
   TallyConnectorDto,
   TallyConnectorIdInput,
@@ -221,13 +222,17 @@ export const rotateTallyConnectorKey = defineCommand({
   },
 });
 
-/** `tally.connector.retire_key`: the new key becomes the only one; the old stops working. */
+/**
+ * `tally.connector.retire_key`: the new key becomes the only one; the old stops working. A key
+ * turned off cannot be turned on again, so it is refused when the keys are no longer the two the
+ * person was shown.
+ */
 export const retireTallyConnectorKey = defineCommand({
   name: 'tally.connector.retire_key',
   permission: 'admin.integrations.write',
   minScope: 'all',
   peopleOnly: true,
-  input: TallyConnectorIdInput,
+  input: RetireTallyConnectorKeyInput,
   output: TallyConnectorDto,
   auditFields: ['keyHint', 'nextKeyHint'],
   constraintReasons: CONSTRAINT_REASONS,
@@ -235,7 +240,14 @@ export const retireTallyConnectorKey = defineCommand({
     await assertTallyGroupScope(ctx);
     const before = await readTallyConnector(ctx, input.connectorId);
     await ctx.tx.execute(sql`select app.tally_connector_retire_key(${input.connectorId}::uuid)`);
+    // The definer has locked the row, so the key it put in place is the one compared: a key made or
+    // turned off since the first read shows here, and refusing takes the whole change back.
     const after = await readTallyConnector(ctx, input.connectorId);
+    if (before.keyHint !== input.keyHint || after.keyHint !== input.nextKeyHint) {
+      throw new DomainError('conflict', 'the connector has other keys than the ones shown', {
+        reason: 'concurrent_change',
+      });
+    }
     ctx.audit({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,

@@ -11,7 +11,7 @@ import { stockCardHref } from '../../screens/inventory';
 import { Page } from '../shell/page';
 import { MovementsTable } from './movements-table';
 import { RaiseClaimButton } from './raise-claim-button';
-import { RecordCertificateButton } from './serial-dcr';
+import { RecordCertificateButton } from './record-certificate-button';
 import { useSerialStateText } from './use-inventory-text';
 
 // Loaded when a label is asked for, so the page's own script stays inside its budget.

@@ -14,6 +14,7 @@ import {
   createTestTeam,
   createTestUser,
   inLetters,
+  onFormerNumber,
   principalFor,
   testPhone,
   testTag,
@@ -346,6 +347,18 @@ describe('the installation on WhatsApp (installed)', () => {
     expect((await sendsOf(project.projectId)).map((s) => s.milestone)).toEqual(['installed']);
   });
 
+  it('goes to no chat on a number the company no longer uses', async () => {
+    const customer = await customerOnWhatsApp();
+    const project = await projectOf(customer, 'standard');
+    await onFormerNumber(customer.threadId);
+    const event = eventOf('projects.project.milestone_completed', 'project', project.projectId, {
+      accountId: customer.accountId,
+      milestoneId: project.installStep,
+    });
+    expect(await handleProjectInstalled(event, eventContext())).toBe('no_chat');
+    expect(await sendsOf(project.projectId)).toEqual([]);
+  });
+
   it('is not due for a PM Surya Ghar project still at its installation, or a cancelled project', async () => {
     const customer = await customerOnWhatsApp();
     const early = await projectOf(customer, 'surya_ghar', 'installation');
@@ -482,6 +495,26 @@ describe('the handover kit on WhatsApp (handover_kit)', () => {
     expect(
       await asPrincipal(otherManager, (ctx) => listProjectMilestoneSends(ctx, project.projectId)),
     ).toEqual([]);
+  });
+
+  it('goes to no chat on a number the company no longer uses', async () => {
+    const customer = await customerOnWhatsApp();
+    const project = await projectOf(customer, 'standard');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update project_milestones set state = 'done', done_at = now(), done_by = ${manager.id}
+                  where project_id = ${project.projectId}`;
+      }),
+    );
+    await run(manager, completeProject, { entityId: E, projectId: project.projectId });
+    const handoverId = await handoverOf(project.projectId);
+    await run(workers(), attachHandoverKit, { entityId: E, handoverId, fileId: await kitFile() });
+    await onFormerNumber(customer.threadId);
+    expect(await handleHandoverKitReady(await kitReady(handoverId), eventContext())).toBe(
+      'no_chat',
+    );
+    expect(await sendsOf(project.projectId)).toEqual([]);
   });
 
   it('is held, never sent, while its template is not approved, and recorded once', async () => {

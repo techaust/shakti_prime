@@ -5,9 +5,9 @@
 // each kind of reader: a General Manager and an Executive (every kind), a Project Manager (three),
 // Accounts (none, so every open item is passed over), the caller, and an Executive whose role lacks
 // the work on leads, for whom each such item asks whether anybody could decide it, and a General
-// Manager can. Last, the plan of the messages a page of 50 drafted replies answers, over 50 chats of
-// 2,000 messages each. Rows are written with the triggers off and removed at the end. Local database
-// only. Not part of CI.
+// Manager can. Last, the plan of the messages a page of 50 drafted replies answers and of when each
+// customer last wrote since, over 50 chats of 2,000 messages each. Rows are written with the triggers
+// off and removed at the end. Local database only. Not part of CI.
 import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
@@ -93,8 +93,11 @@ async function explain(label: string, who: Principal, of: 'count' | 'page'): Pro
   );
 }
 
-/** The page's drafted replies: 50 open items of the run, each on a chat of its own. */
-async function explainAnswers(who: Principal, readable: boolean): Promise<void> {
+/**
+ * The page's drafted replies: 50 open items of the run, each on a chat of its own. `named`: each
+ * names the last message the assistant had read, here the chat's last, so none is found since.
+ */
+async function explainAnswers(who: Principal, readable: boolean, named: boolean): Promise<void> {
   const channel = newId();
   try {
     const drafts = await asMigrator((m) =>
@@ -118,7 +121,15 @@ async function explainAnswers(who: Principal, readable: boolean): Promise<void> 
           select app.uuid_v7(), 1, t.id, 'inbound', 'text', 'Is it in stock?', 'explain-' || app.uuid_v7(),
                  now() - n * interval '5 minutes'
             from whatsapp_threads t, generate_series(1, 2000) n where t.channel_id = ${channel}`;
-        return made.map((d) => ({ ...d, entity: 1 }));
+        const last = await tx<{ thread: string; id: string }[]>`
+          select m.thread_id as thread, max(m.id::text) as id from whatsapp_messages m
+            join whatsapp_threads t on t.id = m.thread_id where t.channel_id = ${channel} group by 1`;
+        const lastOf = new Map(last.map((l) => [l.thread, l.id]));
+        return made.map((d) => ({
+          ...d,
+          entity: 1,
+          read: named ? (lastOf.get(d.thread) ?? null) : null,
+        }));
       }),
     );
     await asMigrator((m) => m`analyze whatsapp_messages, whatsapp_threads`);
@@ -130,7 +141,7 @@ async function explainAnswers(who: Principal, readable: boolean): Promise<void> 
         )) as unknown as Record<string, string>[],
     );
     process.stdout.write(
-      `\n=== The messages 50 drafts answer, on chats the reader ${readable ? 'reads' : 'may not read'} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
+      `\n=== The messages 50 drafts answer, on chats the reader ${readable ? 'reads' : 'may not read'}, by ${named ? 'the last message read' : 'the moment they were filed'} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
     );
   } finally {
     await asMigrator((m) =>
@@ -170,8 +181,10 @@ try {
     await explain(label, who, 'count');
     await explain(label, who, 'page');
   }
-  await explainAnswers(executive, true);
-  await explainAnswers(executive, false);
+  for (const named of [true, false]) {
+    await explainAnswers(executive, true, named);
+    await explainAnswers(executive, false, named);
+  }
 } finally {
   await remove();
   await asMigrator((m) => m`delete from user_entity_roles where user_id = ${manager.id}`);

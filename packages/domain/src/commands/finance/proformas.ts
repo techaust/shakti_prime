@@ -3,6 +3,8 @@ import {
   DomainError,
   IssueProformaInput,
   newId,
+  PROFORMA_PDF_AS_ISSUED,
+  PROFORMA_PDF_CANCELLED,
   ProformaDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -162,7 +164,7 @@ export const issueProforma = defineCommand({
       entityId: order.entityId,
       aggregateType: 'proforma',
       aggregateId: id,
-      payload: { documentType: 'proforma', documentId: id, version: 1 },
+      payload: { documentType: 'proforma', documentId: id, version: PROFORMA_PDF_AS_ISSUED },
     });
     return readProforma(ctx, order.entityId, order.id, id);
   },
@@ -239,7 +241,7 @@ export const cancelProforma = defineCommand({
       entityId: row.entityId,
       aggregateType: 'proforma',
       aggregateId: row.id,
-      payload: { documentType: 'proforma', documentId: row.id, version: 2 },
+      payload: { documentType: 'proforma', documentId: row.id, version: PROFORMA_PDF_CANCELLED },
     });
     return readProforma(ctx, row.entityId, row.salesOrderId, row.id);
   },

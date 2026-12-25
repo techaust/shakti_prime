@@ -7,15 +7,17 @@ import { createContext, useContext } from 'react';
 
 interface FieldControl {
   id: string;
+  /** The label's own id, for a name of more than one part. */
+  labelId?: string;
   describedBy: string | undefined;
   invalid: boolean;
 }
 
 export const FieldContext = createContext<FieldControl | undefined>(undefined);
 
-/** The ids of the helper and error lines under a field, for `aria-describedby`. */
-export function fieldIds(id: string): { helper: string; error: string } {
-  return { helper: `${id}-helper`, error: `${id}-error` };
+/** The ids of a field's label and of the helper and error lines under it. */
+export function fieldIds(id: string): { label: string; helper: string; error: string } {
+  return { label: `${id}-field-label`, helper: `${id}-helper`, error: `${id}-error` };
 }
 
 /**

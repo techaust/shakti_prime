@@ -2,6 +2,7 @@
 // migrator connection. Fixed ids so the fixture is re-creatable; values are test data, never copy.
 import { tierId } from '../../seeds/price-tiers';
 import { asMigrator } from './index';
+import { clearTeamChanges } from './team-history';
 
 /** Prefix for fixture ids; four hex characters follow. */
 export const CATALOGUE_FIXTURE_PREFIX = '01990000-0000-7000-8000-0000000c';
@@ -108,6 +109,10 @@ export async function identityFixture(): Promise<void> {
       // Remove a previous run, whichever id it carried.
       await tx`delete from sessions where user_id in (select id from users where email = 'fixture.user@shakti.test')`;
       await tx`delete from user_entity_roles where user_id in (select id from users where email = 'fixture.user@shakti.test')`;
+      await clearTeamChanges(
+        tx,
+        tx`user_id in (select id from users where email = 'fixture.user@shakti.test')`,
+      );
       await tx`delete from users where email = 'fixture.user@shakti.test'`;
       await tx`delete from principals where display_name = 'fixture user' and kind = 'user'`;
       await tx`insert into principals (id, kind, display_name) values (${userId}, 'user', 'fixture user')

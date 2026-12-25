@@ -1,8 +1,16 @@
-import { DomainError, newId, SetTaxRateInput, TaxRateRowSchema } from '@shakti/contracts';
+import {
+  DomainError,
+  newId,
+  SetTaxRateInput,
+  TaxRateAsRead,
+  TaxRateRowSchema,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, lt } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { assertTaxGroupScope } from './group-scope';
+import { lockTaxPeriods } from './tax-rows';
 
 /**
  * `tax.rate.set` (design §6, SAL-02): the one way a GST rate is recorded. The rate of an HSN code
@@ -11,7 +19,8 @@ import { assertTaxGroupScope } from './group-scope';
  * Any other overlap is refused by
  * the table's exclusion constraints, which answer `tax_rate_overlap`. Rates are shared by every
  * company, so the audit rows belong to no one company, and only a request acting for every company
- * may record one (`tax_group_scope`). Quotes keep the rate they were made with.
+ * may record one (`tax_group_scope`). Quotes keep the rate they were made with. The form sends the
+ * rate it showed as the one to end (`seen`).
  */
 export const setTaxRate = defineCommand({
   name: 'tax.rate.set',
@@ -43,13 +52,21 @@ export const setTaxRate = defineCommand({
     const target =
       input.hsn !== undefined ? eq(tr.hsn, input.hsn) : eq(tr.itemId, input.itemId ?? '');
     const actor = ctx.principal.id;
+    await lockTaxPeriods(ctx, input.hsn ?? input.itemId ?? '');
     const [open] = await ctx.tx
-      .select({ id: tr.id, ratePct: tr.ratePct, sourceRef: tr.sourceRef })
+      .select()
       .from(tr)
       .where(and(target, isNull(tr.effectiveTo), lt(tr.effectiveFrom, input.effectiveFrom)))
       .limit(1)
-      // a concurrent change of the same code waits here and then finds nothing open
       .for('update');
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ratePct: open?.ratePct ?? null, effectiveFrom: open?.effectiveFrom ?? null },
+        dto: TaxRateAsRead,
+        by: lastChangeOf(open === undefined ? [] : [open]),
+      });
+    }
     if (open) {
       await ctx.tx
         .update(tr)

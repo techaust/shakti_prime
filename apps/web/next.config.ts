@@ -52,7 +52,12 @@ const SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  // The camera reads serial numbers and the microphone is Talk to Shakti's: for this site's own
+  // pages alone, and the browser still asks the person first.
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(self), microphone=(self), geolocation=(), payment=()',
+  },
 ];
 
 /**
@@ -116,6 +121,10 @@ const config: NextConfig = {
     // for the role's guide by a hash of its words, its template and the fonts it embeds.
     '/**': ['./help/*.md', './help/guides/*.md', './src/print/fonts/*.woff2'],
   },
+  // The database package names the repository's `.env` by its path for local scripts
+  // (packages/db/src/env.ts), so a build made beside one would pack it with nearly every route. A
+  // hosted runtime has its settings as variables (e2e/ocr-trace.spec.ts reads the traces).
+  outputFileTracingExcludes: { '**': ['../../.env*', './.env*'] },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
   poweredByHeader: false,

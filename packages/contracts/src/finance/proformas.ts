@@ -85,11 +85,30 @@ export const OrderPaymentsDto = z
   .strict();
 export type OrderPaymentsDto = z.infer<typeof OrderPaymentsDto>;
 
-/** `finance.proforma.pdf.attach` (the render worker): the PDF it printed, to its proforma. */
+/**
+ * A proforma is printed as it was issued (1) and, when it is cancelled, once more marked cancelled
+ * (2), which takes the place of the first (docs/03-roadmap-appendix/phase5.md §6.1).
+ */
+export type ProformaPdfVersion = 1 | 2;
+export const PROFORMA_PDF_AS_ISSUED: ProformaPdfVersion = 1;
+export const PROFORMA_PDF_CANCELLED: ProformaPdfVersion = 2;
+
+/**
+ * `finance.proforma.pdf.attach` (the render worker): the PDF it printed, to its proforma, as the
+ * version it printed.
+ */
 export const AttachProformaPdfInput = z
-  .object({ entityId: EntityIdSchema, proformaId: IdSchema, fileId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    proformaId: IdSchema,
+    fileId: IdSchema,
+    version: z.union([z.literal(PROFORMA_PDF_AS_ISSUED), z.literal(PROFORMA_PDF_CANCELLED)]),
+  })
   .strict();
 export type AttachProformaPdfInput = z.input<typeof AttachProformaPdfInput>;
 
-export const ProformaPdfDto = z.object({ proformaId: IdSchema, pdfFileId: IdSchema }).strict();
+/** `attached` is false for a proforma as issued whose print ended after the cancel: it is left out. */
+export const ProformaPdfDto = z
+  .object({ proformaId: IdSchema, pdfFileId: IdSchema, attached: z.boolean() })
+  .strict();
 export type ProformaPdfDto = z.infer<typeof ProformaPdfDto>;

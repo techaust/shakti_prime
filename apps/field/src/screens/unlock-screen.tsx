@@ -1,16 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { scale } from '@shakti/tokens';
+import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { Body, Button, Door, Field, Logo } from '../components/ui';
 import { phoneBiometrics, useSession } from '../auth/session-context';
-import type { Biometrics } from '../auth/session';
+import { PIN_TRIES, type Biometrics } from '../auth/session';
 import { t, type MessageKey } from '../i18n';
 
-const PIN = /^\d{4}$/;
+const DIGITS = 4;
 
 type Step = 'choose' | 'confirm' | 'enter';
 
+const WORDS = {
+  choose: { title: 'unlock.chooseTitle', intro: 'unlock.chooseIntro' },
+  confirm: { title: 'unlock.confirmTitle', intro: 'unlock.confirmIntro' },
+  enter: { title: 'unlock.enterTitle', intro: 'unlock.enterIntro' },
+} as const satisfies Record<Step, { title: MessageKey; intro: MessageKey }>;
+
 /**
  * Opens the app with the 4-digit PIN or the phone's fingerprint (docs/03-roadmap-appendix/phase4.md
- * §2, question 7). Right after a sign-in the person chooses the PIN and types it again.
+ * §2, question 7). Right after a sign-in the person chooses the PIN and types it again. There is no
+ * button to go on: the fourth digit does it, and the sentence above the box says so beforehand.
  */
 export function UnlockScreen({
   hasPin,
@@ -24,8 +33,9 @@ export function UnlockScreen({
   const [pin, setPin] = useState('');
   const [chosen, setChosen] = useState('');
   const [error, setError] = useState<{ key: MessageKey; count?: number } | undefined>(undefined);
-  const [pending, setPending] = useState(false);
   const [canUseBiometric, setCanUseBiometric] = useState(false);
+  /** Set while a whole PIN is being looked at, so that one PIN is never counted twice. */
+  const checking = useRef(false);
 
   useEffect(() => {
     if (step !== 'enter') return;
@@ -38,76 +48,80 @@ export function UnlockScreen({
     };
   }, [biometrics, step]);
 
-  async function submit() {
-    if (!PIN.test(pin)) {
-      setError({ key: 'unlock.pinLength' });
-      return;
-    }
-    setError(undefined);
+  async function goOn(whole: string) {
     if (step === 'choose') {
-      setChosen(pin);
+      setChosen(whole);
       setPin('');
       setStep('confirm');
       return;
     }
-    setPending(true);
     if (step === 'confirm') {
-      if (pin !== chosen) {
-        setPending(false);
+      if (whole !== chosen) {
         setPin('');
         setChosen('');
         setStep('choose');
         setError({ key: 'unlock.mismatch' });
         return;
       }
-      await session.choosePin(pin);
+      await session.choosePin(whole);
       return;
     }
-    const wrong = await session.unlockWithPin(pin);
-    setPending(false);
+    const wrong = await session.unlockWithPin(whole);
     setPin('');
     if (wrong !== undefined && wrong.triesLeft > 0) {
       setError({ key: 'unlock.wrong', count: wrong.triesLeft });
     }
   }
 
-  const title =
-    step === 'choose'
-      ? 'unlock.chooseTitle'
-      : step === 'confirm'
-        ? 'unlock.confirmTitle'
-        : 'unlock.enterTitle';
-  const intro =
-    step === 'choose'
-      ? 'unlock.chooseIntro'
-      : step === 'confirm'
-        ? 'unlock.confirmIntro'
-        : 'unlock.enterIntro';
+  function type(value: string) {
+    if (checking.current) return;
+    const digits = value.replace(/\D/g, '').slice(0, DIGITS);
+    setPin(digits);
+    if (digits !== '') setError(undefined);
+    if (digits.length < DIGITS) return;
+    checking.current = true;
+    void goOn(digits).finally(() => {
+      checking.current = false;
+    });
+  }
 
   return (
-    <Screen title={t(title)}>
-      <Body muted>{t(intro)}</Body>
-      {error === undefined ? null : (
-        <Notice>{t(error.key, error.count === undefined ? {} : { count: error.count })}</Notice>
-      )}
+    <Door mark={<Logo />} title={t(WORDS[step].title)} intro={t(WORDS[step].intro)}>
       <Field
+        // The box starts anew at each step, so its keyboard and its focus do too.
+        key={step}
         label={t('unlock.pin')}
         value={pin}
-        onChangeText={(value) => {
-          setPin(value.replace(/\D/g, '').slice(0, 4));
-        }}
+        onChangeText={type}
+        hint={t('unlock.typed', { count: pin.length })}
+        error={
+          error === undefined
+            ? undefined
+            : t(error.key, error.count === undefined ? {} : { count: error.count })
+        }
         keyboardType="number-pad"
         secureTextEntry
-        maxLength={4}
+        autoFocus
+        maxLength={DIGITS}
+        onSubmitEditing={() => {
+          if (pin.length < DIGITS) setError({ key: 'unlock.pinLength' });
+        }}
+        submitBehavior="submit"
+        style={{ fontSize: scale.font.h1.size, letterSpacing: scale.space[5], textAlign: 'center' }}
       />
-      <Button label={t('unlock.submit')} pending={pending} onPress={() => void submit()} />
       {step === 'enter' && canUseBiometric ? (
         <Button
           variant="secondary"
+          icon="fingerprint"
           label={t('unlock.biometric')}
           onPress={() => void session.unlockWithBiometric(biometrics, t('unlock.biometricPrompt'))}
         />
       ) : null}
-    </Screen>
+      {step === 'enter' ? (
+        <View className="pt-2">
+          <Body muted>{t('unlock.forgotPin', { count: PIN_TRIES })}</Body>
+        </View>
+      ) : null}
+    </Door>
   );
 }

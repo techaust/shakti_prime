@@ -1,14 +1,11 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
-import { listItems, readCatalogueWrite } from '../../../actions/catalogue';
-import { CatalogueTabs } from '../../../components/catalogue/catalogue-tabs';
-import { ItemsScreen } from '../../../components/catalogue/items-screen';
-import { FailureMessage } from '../../../components/screens/failure';
-import { Page } from '../../../components/shell/page';
+import { listItems } from '../../../actions/catalogue';
+import { KeptItems } from '../../../components/catalogue/kept-items';
+import { KeptListPage } from '../../../components/catalogue/kept-list-page';
 import { navAnyOf, navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
-import { firstFailure } from '../../../screens/result';
+import type { AddressParams } from '../../../screens/sales-lists';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,40 +18,21 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Catalogue › Items (INV-01): the items every company sells; the kits have a page of their own
- * beside it, so each loads only its own grid. Anyone who reads prices or keeps the catalogue
- * opens it; adding and
- * changing items needs `catalogue.write`, which the commands check as well.
+ * Items and kits (docs/03-roadmap-appendix/phase1.md §6.1) for whoever keeps the catalogue and
+ * reads no price. Whoever reads prices is led to Prices and items, where the same items stand.
  */
-export default async function CataloguePage() {
-  const { can } = await screenAccess(navRequires('catalogue'));
-  if (!navAnyOf('catalogue').some((g) => can(g.key, g.scope))) notFound();
-  const t = await getTranslations('catalogue');
-
-  const first = await listItems({ limit: 50 });
-  // Products are shared: changes are offered only while the person acts for every company.
-  const write = await readCatalogueWrite();
-  const canWrite = write.ok && write.data === 'now';
-  // An items file goes through the imports, which need `imports.write` as well (C5).
-  const canImport = canWrite && can('imports.write', 'entity');
+export default async function CataloguePage({
+  searchParams,
+}: {
+  searchParams: Promise<AddressParams>;
+}) {
+  await screenAccess(navRequires('catalogue'));
   return (
-    <Page title={t('title')} description={t('intro')}>
-      <CatalogueTabs
-        current="items"
-        label={t('sections')}
-        items={t('itemsTab')}
-        kits={t('kitsTab')}
-      />
-      {write.ok && (write.data === 'all_companies' || write.data === 'executive') ? (
-        <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
-          {write.data === 'all_companies' ? t('groupNote') : t('groupNoteAsk')}
-        </p>
-      ) : null}
-      {first.ok ? (
-        <ItemsScreen initialPage={first.data} canWrite={canWrite} canImport={canImport} />
-      ) : (
-        <FailureMessage failure={firstFailure(first)} />
-      )}
-    </Page>
+    <KeptListPage
+      kind="items"
+      searchParams={searchParams}
+      read={listItems}
+      list={(first, asked) => <KeptItems first={first} input={asked} />}
+    />
   );
 }

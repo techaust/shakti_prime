@@ -45,6 +45,13 @@ describe('LeadIngestInput', () => {
     expect(LeadIngestInput.safeParse({ ...base, sourceId: undefined }).success).toBe(false);
   });
 
+  it('names the website a lead came from only for an enquiry of a website', () => {
+    const { sourceId, ...line } = { ...base, pipelineKey: 'farmer_pumps' };
+    const from = { ...line, siteId: sourceId };
+    expect(LeadIngestInput.safeParse({ ...from, channel: 'website' }).success).toBe(true);
+    expect(LeadIngestInput.safeParse(from).success).toBe(false);
+  });
+
   it('takes each consent channel once', () => {
     const consent = {
       channels: ['call', 'call'],

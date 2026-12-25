@@ -28,9 +28,12 @@ function Company({ show, name }: { show: boolean; name: string | undefined }) {
 export async function SalesBySegmentBlock({
   sales,
   companies,
+  linked,
 }: {
   sales: SalesBySegmentOverviewDto;
   companies: Record<number, string>;
+  /** Whether the reports open for the reader. */
+  linked: boolean;
 }) {
   const t = await getTranslations('home.executive');
   const parts = [
@@ -48,23 +51,25 @@ export async function SalesBySegmentBlock({
       id="home-executive-segments"
       title={t('segmentsHeading')}
       actions={
-        <Button asChild variant="secondary">
-          <Link href="/reports">{t('reportsLink')}</Link>
-        </Button>
+        linked ? (
+          <Button asChild variant="secondary">
+            <Link href="/reports">{t('reportsLink')}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {sales.total.length === 0 ? (
         <EmptyState message={t('segmentsEmpty')} />
       ) : (
         parts.map((part) => (
-          <div key={part.key} className="flex flex-col gap-2">
+          <div key={part.key} className="@container flex flex-col gap-2">
             <Company show={parts.length > 1} name={part.name} />
             {part.segments.length === 0 ? (
               <p className="text-text-muted">{t('segmentsEmpty')}</p>
             ) : (
               <dl
                 aria-label={t('segmentsCaption')}
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2 @min-[52rem]:grid-cols-4"
               >
                 {part.segments.map((s: SegmentSalesDto) => (
                   <Stat
@@ -90,9 +95,12 @@ export async function SalesBySegmentBlock({
 export async function CashBlock({
   cash,
   companies,
+  linked,
 }: {
   cash: CashOverviewDto;
   companies: Record<number, string>;
+  /** Whether the payments due open for the reader. */
+  linked: boolean;
 }) {
   const t = await getTranslations('home.executive');
   const parts = [
@@ -104,15 +112,17 @@ export async function CashBlock({
       id="home-executive-cash"
       title={t('cashHeading')}
       actions={
-        <Button asChild variant="secondary">
-          <Link href="/finance/ageing">{t('openAgeing')}</Link>
-        </Button>
+        linked ? (
+          <Button asChild variant="secondary">
+            <Link href="/finance/ageing">{t('openAgeing')}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {parts.map((part) => (
-        <div key={part.key} className="flex flex-col gap-2">
+        <div key={part.key} className="@container flex flex-col gap-2">
           <Company show={parts.length > 1} name={part.name} />
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2 @min-[52rem]:grid-cols-3">
             <Stat label={t('outstanding')} value={formatRupees(part.outstanding)} />
             <Stat
               label={t('beyond', { days: part.beyondDays })}
@@ -151,10 +161,12 @@ export async function AgentsBlock({
     a.uneditedShare === null ? '–' : formatShare(a.uneditedShare);
   return (
     <HomeBlock id="home-executive-agents" title={t('agentsHeading')}>
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Stat label={t('spendToday')} value={formatRupees(agents.spendToday)} />
-        <Stat label={t('spendMonth')} value={formatRupees(agents.spendMonthToDate)} />
-      </dl>
+      <div className="@container">
+        <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2">
+          <Stat label={t('spendToday')} value={formatRupees(agents.spendToday)} />
+          <Stat label={t('spendMonth')} value={formatRupees(agents.spendMonthToDate)} />
+        </dl>
+      </div>
       {agents.agents.length === 0 ? (
         <EmptyState message={t('agentsEmpty')} />
       ) : (
@@ -293,11 +305,11 @@ export async function ServiceBlock({
           figure(t('vouchersUnlinked'), s.vouchersUnlinked),
         ].flatMap((f) => (f === null ? [] : [f]));
         return (
-          <div key={s.entityId} className="flex flex-col gap-2">
+          <div key={s.entityId} className="@container flex flex-col gap-2">
             <Company show={slas.length > 1} name={companies[s.entityId]} />
             <dl
               aria-label={t('serviceCaption')}
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+              className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2 @min-[52rem]:grid-cols-3"
             >
               {figures.map((f) => (
                 <Stat key={f.label} label={f.label} value={f.value} hint={f.hint} />

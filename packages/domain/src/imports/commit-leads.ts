@@ -6,6 +6,7 @@ import type { CommandContext } from '../command/context';
 import { createLead, leadCreatedActivity } from '../commands/crm/create-lead';
 import { scoreLeads } from '../commands/crm/lead-attribution';
 import { shareLockStage } from '../commands/crm/opportunity-shared';
+import { holdOwnTeam } from '../crm/hold-team';
 import { inputHash } from '../idempotency/hash';
 import { toLeadDto } from '../queries/crm/lead-dto';
 import { importRowKey } from './row-key';
@@ -55,7 +56,6 @@ export async function commitLeadBatch(
   keep: (tx: RequestTx) => Promise<void> = () => Promise.resolve(),
 ): Promise<{ rowNo: number; id: string }[]> {
   const actor = ctx.principal.id;
-  const teamId = ctx.principal.teamId ?? null;
 
   const parsed = rows.map((row) => {
     const result = CreateLeadInput.safeParse(row.input);
@@ -97,8 +97,16 @@ export async function commitLeadBatch(
      limit 1`)) as unknown as { held: number }[];
   if (held.length > 0) throw new RowByRowNeeded('a customer a colleague looks after');
 
-  // The pipelines, first open stages and sources the rows name, looked up once for the batch.
   const entityIds = [...new Set(parsed.map((r) => r.input.entityId))];
+  // The caller's team in each company as it is now, held until the batch commits, as the command
+  // holds it; in the order of the companies, as a change of their teams takes them.
+  const teamIn = new Map<number, string | null>();
+  for (const entityId of [...entityIds].sort((a, b) => a - b)) {
+    await keep(tx);
+    teamIn.set(entityId, await holdOwnTeam({ tx, principal: ctx.principal }, entityId));
+  }
+
+  // The pipelines, first open stages and sources the rows name, looked up once for the batch.
   const pipelineKeys = [...new Set(parsed.map((r) => r.input.pipelineKey))];
   const p = schema.pipelines;
   await keep(tx);
@@ -222,7 +230,7 @@ export async function commitLeadBatch(
       accountId: row.accountId,
       entityId: row.input.entityId,
       ownerId: actor,
-      teamId,
+      teamId: teamIn.get(row.input.entityId) ?? null,
       createdBy: actor,
     })),
   );
@@ -285,7 +293,7 @@ export async function commitLeadBatch(
         pipelineId: row.pipelineId,
         stageId: row.stageId,
         ownerId: actor,
-        teamId,
+        teamId: teamIn.get(row.input.entityId) ?? null,
         sourceId: row.sourceId,
         createdBy: actor,
       })),

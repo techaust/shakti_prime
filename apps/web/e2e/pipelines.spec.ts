@@ -1,102 +1,194 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
+  showCompany,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
-import { ADDED_PARTNERS, REFERRAL_PARTNER, type ProjectName } from './support/users';
+import { ADDED_PARTNERS, REFERRAL_PARTNER } from './support/users';
 
-/**
- * The pipeline whose stages each project's journeys add, move, rename and archive. Run locally,
- * the projects share one database, and a new stage order names every open stage of the pipeline,
- * so a stage another project added to the same pipeline meanwhile would make the move refused.
- * Farmer Pumps is left alone: the leads board's picture shows its stages (leads.spec.ts).
- */
-const STAGE_PIPELINE: Record<ProjectName, string> = {
-  'desktop-light': 'Commercial EPC',
-  'desktop-dark': 'Residential Rooftop',
-  phone: 'Dealer and Wholesale',
-};
+// The settings of the sales work (docs/runs/phase7/vs-settings-work.md, points 1, 3 and 4): the
+// pipelines read, call results and scores, referral partners and what they earn. A pipeline is
+// changed in settings-pipeline-save.spec.ts.
 
-/** Every stage these journeys make starts so, and the seed archives any a stopped run left. */
-const JOURNEY_STAGE = 'Site survey';
-
-/** A stage name of this attempt alone, so a retry never meets the first attempt's. */
-function journeyStageName(): string {
-  return `${JOURNEY_STAGE} ${String(Date.now()).slice(-6)}`;
+/** The leads of a stage change with every other journey, so a picture shows one figure for all. */
+async function sameCounts(page: Page): Promise<void> {
+  await page.locator('main [data-dynamic]').evaluateAll((counts) => {
+    for (const count of counts) count.textContent = '12';
+  });
 }
 
-test.describe('Settings › Pipelines as an Executive', () => {
+test.describe('Settings › Pipelines and stages as an Executive', () => {
   test.use(signedInAs('executive'));
-  // The screenshot comes first and the stage journey leaves the pipeline as it found it, so the
-  // two never run at once in one project (CI gives each project its own database).
-  test.describe.configure({ mode: 'serial' });
 
-  test('shows every pipeline with its stages, the call outcomes and the score rules', async ({
-    page,
-  }) => {
+  test('shows one business line at a time, with what each stage needs', async ({ page }) => {
     await page.goto('/settings/pipelines');
     await expect(
-      page.getByRole('heading', { name: 'Pipelines and call outcomes', level: 1 }),
+      page.getByRole('heading', { name: 'Pipelines and stages', level: 1 }),
     ).toBeVisible();
-    for (const name of ['Farmer Pumps', 'Residential Rooftop', 'Commercial EPC']) {
-      await expect(page.getByRole('heading', { name, level: 3 })).toBeVisible();
+    const lines = page.getByRole('navigation', { name: 'Pipelines' });
+    // Each with its open leads; a company's own pipeline has the company after the line.
+    const line = (name: string) =>
+      lines.getByRole('link', { name: new RegExp(`^${name} [\\d,]+$`) });
+    for (const name of ['Home rooftop solar', 'Commercial solar projects', 'Dealers']) {
+      await expect(line(name)).toBeVisible();
     }
-    const farmer = page.getByRole('article', { name: 'Farmer Pumps' });
-    // New, Qualified and Quoted are kept by every pipeline: renamed, never archived.
-    for (const kept of ['New', 'Qualified', 'Quoted']) {
-      await expect(farmer.getByRole('button', { name: `Edit ${kept}` })).toBeVisible();
-      await expect(farmer.getByRole('button', { name: `Archive ${kept}` })).toHaveCount(0);
+    await expect(line('Farmer pumps')).toHaveAttribute('aria-current', 'page');
+    const stages = tableOrCards(page, 'Stages of Farmer pumps');
+    for (const stage of ['New', 'Contacted', 'Qualified', 'Quoted']) {
+      await expect(rowOf(stages, stage).first()).toBeVisible();
     }
-    await expect(farmer.getByRole('button', { name: 'Archive Contacted' })).toBeVisible();
-    // The two list editors load after the pipelines.
-    await expect(page.getByRole('button', { name: 'Save outcomes' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save rules' })).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Referral partners and commission', level: 2 }),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add commission rule' })).toBeVisible();
+    await expect(rowOf(stages, 'Won')).toContainText('Closes the lead');
+    await expect(page.getByText('Every company shares this pipeline.')).toBeVisible();
+    await expect(page.getByText('48 hours')).toBeVisible();
     await expectNoAxeViolations(page);
-    // The projects run side by side, so another project's add journey may already have put its
-    // partner on the list. Those rows leave the picture (a mask would keep their height), so the
-    // page shows the seeded partners alone whichever project runs first.
-    const added = Object.values(ADDED_PARTNERS);
-    await page
-      .getByRole('list', { name: 'Referral partners' })
-      .getByRole('listitem')
-      .filter({ hasText: new RegExp(added.join('|')) })
-      .evaluateAll((rows) => {
-        for (const row of rows) row.remove();
-      });
-    // So do the stages the other projects' stage journeys have made and not yet archived.
-    await page
-      .getByRole('list', { name: /^Stages of / })
-      .getByRole('listitem')
-      .filter({ hasText: JOURNEY_STAGE })
-      .evaluateAll((rows) => {
-        for (const row of rows) row.remove();
-      });
+    await sameCounts(page);
     await snap(page, 'settings-pipelines');
+
+    // The business line stands in the address, so a refresh shows it again.
+    await (await hydrated(line('Home rooftop solar'))).click();
+    await expect(tableOrCards(page, 'Stages of Home rooftop solar')).toBeVisible();
+    await expect(page).toHaveURL(/pipeline=residential_rooftop/);
+    await page.goBack();
+    await expect(tableOrCards(page, 'Stages of Farmer pumps')).toBeVisible();
   });
 
-  test('lists the referral partners with their codes and checks a commission rule before saving', async ({
+  test('from one company it says who can change what all share, and offers no change', async ({
     page,
   }) => {
     await page.goto('/settings/pipelines');
-    const partners = page.getByRole('list', { name: 'Referral partners' });
-    const partner = partners.getByRole('listitem').filter({ hasText: REFERRAL_PARTNER.name });
-    await expect(partner).toContainText(`Code ${REFERRAL_PARTNER.code}`);
-    await expect(partner).toContainText('Code accepted');
+    await expect(page.getByRole('link', { name: 'Change this pipeline' })).toBeVisible();
+    await showCompany(page, 'RCREF');
+    const note = page.getByRole('note');
+    await expect(note).toContainText('choose All companies at the top');
+    await expect(page.getByRole('link', { name: 'Change this pipeline' })).toHaveCount(0);
+    // The leads counted under a pipeline all share are this company's alone, and it says so.
+    await expect(page.getByText('The open leads shown are those of RCREF.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    // Its address says the same in place of a form whose save would be refused.
+    await page.goto('/settings/pipelines/farmer_pumps/edit');
+    await expect(note).toContainText('choose All companies at the top');
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 
-    // The code dialog opens with the partner's code and closes without a change. The two editors
-    // load after the pipelines, so each is clicked or typed into only once React has taken it over
-    // (a click before that was lost on a loaded machine, and the journey passed only on its retry).
-    const setCode = partner.getByRole('button', {
-      name: `Set code for ${REFERRAL_PARTNER.name}`,
-    });
+    await page.goto('/settings/call-results?company=shared');
+    await expect(note).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Change call results' })).toHaveCount(0);
+    // The company's own list is changed from the company itself.
+    await page.goto('/settings/call-results');
+    await expect(page.getByRole('link', { name: 'Change call results' })).toBeVisible();
+    await page.goto('/settings/referrals?view=commission');
+    await expect(note).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a rule' })).toHaveCount(0);
+    await showCompany(page, 'All companies');
+    await expect(note).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a rule' })).toBeVisible();
+    await page.goto('/settings/pipelines');
+    await expect(tableOrCards(page, /^Stages of /)).toBeVisible();
+    await expect(page.getByText('The open leads shown are those of')).toHaveCount(0);
+  });
+
+  test('a pipeline that does not exist is not found', async ({ page }) => {
+    await page.goto('/settings/pipelines/no_such_line/edit');
+    await expect(page.getByRole('heading', { name: /We couldn.t find this screen/ })).toBeVisible();
+  });
+});
+
+test.describe('Settings › Call results and scores as an Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('shows the list callers really get, for all and for one company', async ({ page }) => {
+    await page.goto('/settings/call-results');
+    await expect(
+      page.getByRole('heading', { name: 'Call results and scores', level: 1 }),
+    ).toBeVisible();
+    const results = tableOrCards(page, 'Call results');
+    await expect(rowOf(results, 'Interested').first()).toBeVisible();
+    await expect(page.getByText('Callers in every company use this list.')).toBeVisible();
+    await expect(page.getByText('Every lead starts at 50.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'settings-call-results');
+
+    await (
+      await hydrated(
+        page.getByRole('navigation', { name: 'Companies' }).getByRole('link', { name: 'RCREF' }),
+      )
+    ).click();
+    await expect(page).toHaveURL(/company=4/);
+    // It has no list of its own: the page says so and shows the one its callers use.
+    await expect(page.getByText('RCREF has no list of its own.')).toBeVisible();
+    await expect(rowOf(results, 'Interested').first()).toBeVisible();
+    await (
+      await hydrated(page.getByRole('radio', { name: 'Home rooftop solar' }))
+    ).check({ force: true });
+    await expect(page).toHaveURL(/line=residential_rooftop/);
+    await expect(
+      page.getByText('RCREF has no list of its own for home rooftop solar.'),
+    ).toBeVisible();
+  });
+
+  test('a call result with a name used twice is not saved, and leaving asks', async ({ page }) => {
+    await page.goto('/settings/call-results?company=4');
+    await (await hydrated(page.getByRole('link', { name: 'Change call results' }))).click();
+    await expect(page.getByRole('heading', { name: 'Call results', level: 1 })).toBeVisible();
+    await expect(page.getByText('RCREF, every business line.')).toBeVisible();
+    const add = await hydrated(page.getByRole('button', { name: 'Add a call result' }));
+    await expect(page.getByText('No list of its own')).toBeVisible();
+    await add.click();
+    await page.keyboard.type('Call me tomorrow');
+    await add.click();
+    await page.keyboard.type('call me tomorrow');
+    const names = page.getByLabel('Call result', { exact: true });
+    await expect(names).toHaveCount(2);
+    // What happens next has room for its words, under the name on a phone.
+    const next = await page.getByLabel('What happens next').first().boundingBox();
+    expect(next?.width).toBeGreaterThan(150);
+    await page.getByRole('button', { name: 'Save call results' }).click();
+    await expect(page.getByText('Another call result has this name.')).toBeVisible();
+    await expect(names.last()).toBeFocused();
+    await expectNoAxeViolations(page);
+    await snap(page, 'settings-call-results-edit');
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/settings\/call-results\?company=4$/);
+    await expect(page.getByText('RCREF has no list of its own.')).toBeVisible();
+  });
+});
+
+test.describe('Settings › Referral partners as an Executive', () => {
+  test.use(signedInAs('executive'));
+  // The picture is taken before the add journey of the same project puts its partner on the list.
+  test.describe.configure({ mode: 'serial' });
+
+  test('lists the partners with their codes, and checks a commission rule before saving', async ({
+    page,
+  }) => {
+    await page.goto('/settings/referrals');
+    const partners = tableOrCards(page, 'Referral partners');
+    const partner = rowOf(partners, REFERRAL_PARTNER.name);
+    await expect(partner).toContainText(REFERRAL_PARTNER.code);
+    await expect(partner).toContainText('Code accepted');
+    await expectNoAxeViolations(page);
+    // The projects run side by side, so another one's partner may be on the list already. Those
+    // rows leave the picture, so it shows the seeded partners alone whichever runs first.
+    await partners
+      .getByRole('row')
+      .or(partners.getByRole('listitem'))
+      .filter({ hasText: new RegExp(Object.values(ADDED_PARTNERS).join('|')) })
+      .evaluateAll((rows) => {
+        for (const row of rows) row.remove();
+      });
+    await snap(page, 'settings-referrals');
+
+    // The code dialog opens with the partner's code and closes without a change.
+    await page.reload();
+    const setCode = partner.getByRole('button', { name: `Set code for ${REFERRAL_PARTNER.name}` });
     await (await hydrated(setCode)).click();
     const dialog = page.getByRole('dialog', { name: 'Set a referral code' });
     await expect(dialog.getByLabel('Referral code')).toHaveValue(REFERRAL_PARTNER.code);
@@ -107,21 +199,23 @@ test.describe('Settings › Pipelines as an Executive', () => {
     await expect(setCode).toBeFocused();
 
     // A date that does not exist is answered on the form, and no rule is saved.
-    const form = page
-      .locator('form')
-      .filter({ has: page.getByRole('button', { name: 'Add commission rule' }) });
+    await page.getByRole('link', { name: 'Commission rules' }).click();
+    await expect(page).toHaveURL(/view=commission/);
+    await (await hydrated(page.getByRole('button', { name: 'Add a rule' }))).click();
+    const rule = page.getByRole('dialog', { name: 'Add a commission rule' });
     await expect(
-      form.getByLabel('Partner').locator('option', { hasText: REFERRAL_PARTNER.name }),
+      rule.getByLabel('Partner').locator('option', { hasText: REFERRAL_PARTNER.name }),
     ).toHaveCount(1);
-    await (await hydrated(form.getByLabel('Amount'))).fill('500');
-    await form.getByLabel('From').fill('31022031');
-    await expect(form.getByText('Enter a real date as DD-MM-YYYY.')).toBeVisible();
-    await form.getByRole('button', { name: 'Add commission rule' }).click();
+    await expect(rule.getByLabel('Last day')).toHaveAccessibleDescription(/This day still counts/);
+    await rule.getByLabel('Amount').fill('500');
+    await rule.getByLabel('From').fill('31022031');
+    await expect(rule.getByText('Enter a real date as DD-MM-YYYY.')).toBeVisible();
+    await rule.getByRole('button', { name: 'Save rule' }).click();
     await expect(page.getByText('The commission rule is saved.')).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 
-  test('adds a referral partner with no lead, and refuses a number that is a customer already', async ({
+  test('adds a partner with no lead, and refuses a number that is a customer already', async ({
     page,
   }) => {
     const name = ADDED_PARTNERS[projectName()];
@@ -129,8 +223,8 @@ test.describe('Settings › Pipelines as an Executive', () => {
     const stamp = String(Date.now());
     const mobile = `9${stamp.slice(-9)}`;
     const code = `GM${stamp.slice(-8)}`;
-    await page.goto('/settings/pipelines');
-    const add = page.getByRole('button', { name: 'Add partner' });
+    await page.goto('/settings/referrals');
+    const add = page.getByRole('button', { name: 'Add a partner' });
     await (await hydrated(add)).click();
     const dialog = page.getByRole('dialog', { name: 'Add a referral partner' });
     await expect(dialog.getByLabel('Company')).toBeVisible();
@@ -153,103 +247,33 @@ test.describe('Settings › Pipelines as an Executive', () => {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(`${name} is added as a referral partner.`)).toBeVisible();
     await expect(add).toBeFocused();
-    const partner = page
-      .getByRole('list', { name: 'Referral partners' })
-      .getByRole('listitem')
-      .filter({ hasText: name });
-    await expect(partner).toContainText(`Code ${code}`);
+    const partner = rowOf(tableOrCards(page, 'Referral partners'), name);
+    await expect(partner).toContainText(code);
     await expect(partner).toContainText('Code accepted');
-    // The new partner can be chosen for a commission rule at once.
-    const form = page
-      .locator('form')
-      .filter({ has: page.getByRole('button', { name: 'Add commission rule' }) });
-    await expect(form.getByLabel('Partner').locator('option', { hasText: name })).toHaveCount(1);
-  });
-
-  test('adds a stage, moves it up and archives it', async ({ page }) => {
-    const pipeline = STAGE_PIPELINE[projectName()];
-    await page.goto('/settings/pipelines');
-    const card = page.getByRole('article', { name: pipeline });
-    const name = journeyStageName();
-    await (await hydrated(card.getByLabel('New stage name'))).fill(name);
-    await card.getByRole('button', { name: 'Add stage' }).click();
-    await expect(page.getByText(`${name} is added as the last open stage.`)).toBeVisible();
-
-    const stages = card.getByRole('list', { name: `Stages of ${pipeline}` });
-    const added = stages.getByRole('listitem').filter({ hasText: name });
-    await expect(added).toBeVisible();
-    // The stages in the order the card lists them, by the names their Edit buttons carry.
-    const order = (): Promise<string[]> =>
-      stages
-        .getByRole('button', { name: /^Edit / })
-        .evaluateAll((buttons) =>
-          buttons.map((b) => (b.getAttribute('aria-label') ?? '').replace(/^Edit /, '')),
-        );
-    const before = await order();
-    const at = before.indexOf(name);
-    // Added as the last open stage, so an open stage sits above it.
-    expect(at).toBeGreaterThan(0);
-    const above = before[at - 1] ?? '';
-    // The move buttons keep their visible words as their name and say which stage they move.
-    const up = added.getByRole('button', { name: 'Move up' });
-    await expect(up).toHaveAccessibleDescription(name);
-    await up.click();
-    await expect(page.getByText('The new order of stages is saved.')).toBeVisible();
-    // The stage and the one above it change places, and every other stage keeps its place.
-    await expect
-      .poll(order)
-      .toEqual([...before.slice(0, at - 1), name, above, ...before.slice(at + 1)]);
-
-    await added.getByRole('button', { name: `Archive ${name}` }).click();
-    const dialog = page.getByRole('dialog', { name: 'Archive this stage?' });
-    await expect(dialog).toBeVisible();
-    await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Archive stage' }).click();
-    await expect(page.getByText(`${name} is archived.`)).toBeVisible();
-    await expect(stages.getByText(name)).toHaveCount(0);
-  });
-
-  test('a changed stage name is kept after the page is opened again', async ({ page }) => {
-    // A stage of the journey's own, so another project's picture never shows a seeded stage
-    // under a changed name.
-    const pipeline = STAGE_PIPELINE[projectName()];
-    const name = journeyStageName();
-    const renamed = `${name} booked`;
-    await page.goto('/settings/pipelines');
-    const card = page.getByRole('article', { name: pipeline });
-    await (await hydrated(card.getByLabel('New stage name'))).fill(name);
-    await card.getByRole('button', { name: 'Add stage' }).click();
-    await expect(page.getByText(`${name} is added as the last open stage.`)).toBeVisible();
-
-    await card.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Edit a stage' });
-    await dialog.getByLabel('Stage name').fill(renamed);
-    await dialog.getByRole('button', { name: 'Save stage' }).click();
-    await expect(page.getByText(`${renamed} is saved.`)).toBeVisible();
-
-    await page.reload();
-    const again = page.getByRole('article', { name: pipeline });
-    await expect(again.getByRole('button', { name: `Edit ${renamed}` })).toBeVisible();
-    await expect(again.getByRole('button', { name: `Edit ${name}`, exact: true })).toHaveCount(0);
-
-    // The journey leaves the pipeline as it found it.
-    await (await hydrated(again.getByRole('button', { name: `Archive ${renamed}` }))).click();
-    const archive = page.getByRole('dialog', { name: 'Archive this stage?' });
-    await archive.getByRole('button', { name: 'Archive stage' }).click();
-    await expect(page.getByText(`${renamed} is archived.`)).toBeVisible();
+    // The new partner can be chosen for a commission rule.
+    await page.getByRole('link', { name: 'Commission rules' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a rule' }))).click();
+    await expect(
+      page.getByRole('dialog').getByLabel('Partner').locator('option', { hasText: name }),
+    ).toHaveCount(1);
   });
 });
 
-test.describe('Settings › Pipelines as a General Manager', () => {
+test.describe('the settings of the sales work as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('is not a screen the role may open', async ({ page }) => {
-    await page.goto('/settings/pipelines');
-    await expect(
-      page
-        .getByRole('heading', { name: 'We couldn’t find this screen' })
-        .or(page.getByRole('heading', { name: "We couldn't find this screen" })),
-    ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Pipelines' })).toHaveCount(0);
-  });
+  for (const path of [
+    '/settings/pipelines',
+    '/settings/pipelines/farmer_pumps/edit',
+    '/settings/call-results',
+    '/settings/referrals',
+  ]) {
+    test(`${path} is not a screen the role may open`, async ({ page }) => {
+      await page.goto(path);
+      await expect(
+        page.getByRole('heading', { name: /We couldn.t find this screen/ }),
+      ).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Pipelines and stages' })).toHaveCount(0);
+    });
+  }
 });

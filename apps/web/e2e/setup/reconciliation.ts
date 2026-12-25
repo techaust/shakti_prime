@@ -1,8 +1,9 @@
 // TC3's journeys (`e2e/reconciliation.spec.ts`), written by the seed on the host. Per project, a
 // dealer of company 1 with its own GSTIN and one confirmed order (FN1's helpers), whose payments
 // the platform planned on confirmation, and a Tally receipt of that dealer for the order's advance
-// that waits in the review queue, unlinked. Each run puts the receipt back in the queue and the
-// order's payments back as planned, so Accounts link it and unlink it afresh. Every figure,
+// that waits in the review queue, unlinked, beside a second one of a small part of it, which
+// somebody else matches while the first one's question is open. Each run puts both back in the queue
+// and the order's payments back as planned, so Accounts link it and unlink it afresh. Every figure,
 // number and GSTIN is a test value for the journeys alone, never a client figure.
 import { newId } from '@shakti/contracts';
 import { asMigrator } from '@shakti/db/testing';
@@ -39,9 +40,15 @@ const DEALERS: Record<ProjectName, { name: string; gstin: string; soNo: string; 
     },
   };
 
-/** A receipt's GUID in Tally's shape, fixed per project. */
-const guidOf = (project: ProjectName): string =>
-  `7c3e1d20-4b5a-4c6d-8e7f-9a0b1c2d3e4f-${String(PROJECTS.indexOf(project) + 1)}`;
+/** The second receipt of each dealer: its number, and a sum well under the advance. */
+const PART = { voucher: (first: string) => `${first}/2`, amount: '545.00' };
+
+/** A receipt's place among the journeys' own, fixed per project: the second ones come after. */
+const placeOf = (project: ProjectName, part: boolean): number =>
+  PROJECTS.indexOf(project) + 1 + (part ? PROJECTS.length : 0);
+
+/** A receipt's GUID in Tally's shape. */
+const guidOf = (place: number): string => `7c3e1d20-4b5a-4c6d-8e7f-9a0b1c2d3e4f-${String(place)}`;
 
 /** The journeys' connector, made once. */
 async function ensureConnector(executiveId: string): Promise<void> {
@@ -59,15 +66,17 @@ async function ensureConnector(executiveId: string): Promise<void> {
 }
 
 /**
- * The project's receipt waiting unlinked for the order's advance, its earlier links and payments
+ * One of the project's receipts waiting unlinked for the order's advance, or a part of it (`part`), its earlier links and payments
  * removed and the order's payments put back as planned (due once they fell due, else pending).
  */
 async function resetReceipt(
   project: ProjectName,
   orderId: string,
   dealer: (typeof DEALERS)[ProjectName],
+  part = false,
 ): Promise<string> {
-  const guid = guidOf(project);
+  const place = placeOf(project, part);
+  const guid = guidOf(place);
   return asMigrator((m) =>
     m.begin(async (tx) => {
       // Links and payments are append-only; the journeys' own rows are removed past the triggers.
@@ -89,8 +98,10 @@ async function resetReceipt(
                  is_cancelled, is_optional, payload_json, state, state_changed_at, received_at,
                  updated_at)
         values (${newId()}, ${COMPANY}, ${TALLY_COMPANY}, ${CONNECTOR_ID}, ${guid},
-                ${PROJECTS.indexOf(project) + 1}, 'receipt', 'Receipt', ${dealer.voucher},
-                '2026-11-20', ${dealer.name}, ${dealer.gstin}, null, ${advance?.amount ?? '13945.00'},
+                ${place}, 'receipt', 'Receipt',
+                ${part ? PART.voucher(dealer.voucher) : dealer.voucher},
+                '2026-11-20', ${dealer.name}, ${dealer.gstin}, null,
+                ${part ? PART.amount : (advance?.amount ?? '13945.00')},
                 false, false, '{}'::jsonb, 'unlinked', now(), now(), now())
         on conflict (guid) do update
            set state = 'unlinked', state_changed_at = now(), updated_at = now(),
@@ -115,9 +126,11 @@ export async function ensureReconciliationJourneys(
     await asMigrator((m) => m`update accounts set gstin = ${dealer.gstin} where id = ${accountId}`);
     const orderId = await ensureConfirmedOrder(converterId, accountId, dealer.soNo);
     const voucherId = await resetReceipt(project, orderId, dealer);
+    await resetReceipt(project, orderId, dealer, true);
     receipts[project] = {
       voucherId,
       voucherNo: dealer.voucher,
+      partNo: PART.voucher(dealer.voucher),
       orderId,
       soNo: dealer.soNo,
       dealer: dealer.name,

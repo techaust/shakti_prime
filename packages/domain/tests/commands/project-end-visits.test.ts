@@ -411,8 +411,12 @@ describe('every way a project ends cancels its visits still to come', () => {
     const events = await cancelledEvents(all);
     expect(events.map((e) => e.slot_id).sort()).toEqual([confirmed, crewVisit].sort());
     for (const event of events) {
-      expect(event.payload).toEqual({ projectId: project.projectId, v: 1 });
+      expect(event.payload).toMatchObject({ projectId: project.projectId, v: 1 });
     }
+    // One of them lists both by start, for the customer's one message.
+    expect(
+      events.map((e) => (e.payload.visits as { slotId: string }[]).map((v) => v.slotId)).sort(),
+    ).toEqual([[], [confirmed, crewVisit]]);
     await deliver(events, 2);
     expect(await toldOf(project)).toEqual([engineer.id, ...crew.members.map((m) => m.id)].sort());
     expect(await toldOf(other)).toEqual([]);

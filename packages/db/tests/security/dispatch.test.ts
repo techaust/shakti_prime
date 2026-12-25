@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
@@ -336,10 +336,10 @@ describe("the second lane's definers", () => {
       await failure(
         as(
           manager,
-          sql`select app.attach_challan_pdf(${E}::smallint, ${newId()}::uuid, ${newId()}::uuid)`,
+          sql`select app.attach_challan_pdf(${E}::smallint, ${newId()}::uuid, ${newId()}::uuid, 1)`,
         ),
       ),
-    ).toMatchObject({ code: '42501' });
+    ).toMatchObject({ code: '42501', message: 'files.process is required' });
     expect(
       await failure(
         as(lc, sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`),
@@ -351,6 +351,70 @@ describe("the second lane's definers", () => {
       sql`select * from app.dispatch_order_facts(array[${ids.transfer}]::uuid[])`,
     )) as unknown as unknown[];
     expect(facts).toEqual([]);
+  });
+
+  it('let a second, marked challan in for a cancelled dispatch alone, once, by the worker of its company', async () => {
+    const [ready, challan, first, marked, other, otherCompany] = Array.from({ length: 6 }, newId);
+    const worker = (entity: number): Principal => ({
+      ...principalFor('system:workers', [entity]),
+      id: SYSTEM_WORKERS_PRINCIPAL_ID,
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id,
+                                         to_warehouse_id, state, created_by)
+          select ${ready ?? ''}, ${E}, coalesce(max(dispatch_no), 0) + 1, 'transfer', ${ids.hub},
+                 ${ids.otherHub}, 'ready', ${exec.id}
+            from dispatches where entity_id = ${E}`;
+        await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+          values (${challan ?? ''}, ${E}, ${ready ?? ''}, ${`DS-${tag}`}, '2097-98',
+                  ${1 + Math.floor(Math.random() * 2_000_000_000)}, ${exec.id})`;
+        for (const [id, entity] of [
+          [first, E],
+          [marked, E],
+          [other, E],
+          [otherCompany, 2],
+        ] as const) {
+          await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                      sha256, status, created_by)
+            values (${id ?? ''}, ${entity}, 'challan_pdf', 'test', ${`test/${id ?? ''}`}, 'challan.pdf',
+                    'application/pdf', 1, ${'c'.repeat(64)}, 'ready', ${exec.id})`;
+        }
+      }),
+    );
+    const attach = async (who: Principal, file: string | undefined, version: number, entity = E) =>
+      (
+        (await as(
+          who,
+          sql`select app.attach_challan_pdf(${entity}::smallint, ${challan}::uuid, ${file}::uuid,
+                                            ${version}) as ok`,
+        )) as unknown as { ok: boolean }[]
+      )[0]?.ok;
+    expect(await attach(worker(E), first, 1)).toBe(true);
+    expect(await attach(worker(E), marked, 2)).toBe(false);
+    await asMigrator(
+      (m) => m`update dispatches set state = 'cancelled', state_changed_at = now(),
+                                     cancel_reason = 'Policy test' where id = ${ready ?? ''}`,
+    );
+    // Not by a person, another company's worker, or with another company's file.
+    for (const who of [exec, manager]) {
+      expect(await failure(attach(who, marked, 2))).toMatchObject({ code: '42501' });
+    }
+    expect(await failure(attach(worker(2), marked, 2))).toMatchObject({ code: '42501' });
+    expect(await attach(worker(2), otherCompany, 2, 2)).toBe(false);
+    expect(await attach(worker(E), otherCompany, 2)).toBe(false);
+    // Not the first file over again, nor a version there is not.
+    expect(await attach(worker(E), first, 2)).toBe(false);
+    expect(await attach(worker(E), marked, 3)).toBe(false);
+    expect(await attach(worker(E), marked, 2)).toBe(true);
+    expect(await attach(worker(E), marked, 2)).toBe(true);
+    expect(await attach(worker(E), other, 2)).toBe(false);
+    expect(await attach(worker(E), other, 1)).toBe(false);
+    const [kept] = await asMigrator(
+      (m) => m`select pdf_file_id as first, cancelled_pdf_file_id as marked
+                 from delivery_challans where id = ${challan ?? ''}`,
+    );
+    expect(kept).toEqual({ first, marked });
   });
 
   it('keep customers’ names, sites and the dispatch files from an agent that reads stock (review finding 1)', async () => {

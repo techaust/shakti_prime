@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readConfig } from '../src/config';
 import { createMemoryLog } from '../src/log';
 import { MESSAGES } from '../src/messages';
 import { runSetup, type Prompter } from '../src/setup';
 import { FixtureTally } from './fixture-tally';
-import { CONNECTOR_ID, KEY, tempDir } from './harness';
+import { CONNECTOR_ID, KEY, removeInTries, tempDir } from './harness';
 import { StubBos } from './stub-bos';
+
+// This starts a Tally and a BOS server, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const env = { platform: 'linux' as const, dev: true };
 let tally: FixtureTally;
@@ -25,7 +28,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await tally.close();
   await bos.close();
-  dir.remove();
+  await removeInTries(dir.remove);
 });
 
 /** Answers the setup's questions in order and keeps what it says and asks. */

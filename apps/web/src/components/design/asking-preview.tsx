@@ -10,3 +10,4 @@ export const AskingPreview = dynamic(() => import('./asking-gallery').then((m) =
 export const BesidePreview = dynamic(() =>
   import('@shakti/ui/list-beside').then((m) => m.ListBeside),
 );
+export const ChoicePreview = dynamic(() => import('./choice-gallery').then((m) => m.ChoiceGallery));

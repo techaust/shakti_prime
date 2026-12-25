@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   const callers = Array.from({ length: CALLERS }, () => newId());
   process.stdout.write('filling…\n');
   await asMigrator(async (m) => {
-    await m`insert into teams (id, entity_id, name) values (${team}, ${ENTITY}, 'EXPLW team')`;
+    await m`insert into teams (id, entity_id, name) values (${team}, ${ENTITY}, ${`EXPLW team ${team}`})`;
     for (const id of callers) {
       await m`insert into principals (id, kind, display_name) values (${id}, 'user', 'EXPLW caller')`;
     }

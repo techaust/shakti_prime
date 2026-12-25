@@ -1,4 +1,4 @@
-import { DomainError } from '@shakti/contracts';
+import { DomainError, RejectExpenseClaimInput } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { REFERENCE_LENGTH } from '../reference';
 import { actionFailure, toResult } from './result';
@@ -40,6 +40,130 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('ask for the page again when it was opened before what it showed was sent, never for a detail', () => {
+    const missing = (path: string) =>
+      actionFailure(
+        'x',
+        new DomainError('validation_failed', 'invalid input', {
+          issues: [{ path, message: 'Invalid input: expected object, received undefined' }],
+        }),
+      );
+    for (const path of ['shown', 'shown.mark', 'shownValue', 'seen']) {
+      expect(missing(path), path).toEqual({ ok: false, error: 'page_opened_before' });
+    }
+    expect(missing('shownBy')).toEqual({
+      ok: false,
+      error: 'validation_failed',
+      field: 'shownBy',
+    });
+    // A claim turned down from such a page names no step.
+    const old = RejectExpenseClaimInput.safeParse({
+      id: '01990000-0000-7000-8000-00000000c501',
+      entityId: 1,
+      reason: 'Not ours',
+    });
+    const [issue] = old.error?.issues ?? [];
+    expect([issue?.path, issue?.message]).toEqual([['step'], 'page_opened_before']);
+  });
+
+  it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
+    const clash = {
+      kind: 'unavailable',
+      personId: '01990000-0000-7000-8000-00000000c501',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave',
+      neededMin: null,
+      gapMin: null,
+    };
+    const refusal = (details: Record<string, unknown>) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'clash', { reason: 'schedule_conflict', ...details }),
+      );
+    expect(refusal({ conflicts: [clash], inner: 'kept back' })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+      conflicts: [clash],
+    });
+    // Conflicts of another kind, or a clash with anything beside it, are not answered.
+    expect(refusal({ conflicts: [{ ...clash, startsAt: '2098-12-02' }] })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+    });
+    expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
+  it('say when a corrected day would start and end, and nothing that is not two times', () => {
+    const refusal = (dayTimes: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'round', {
+          reason: 'regularisation_times_backwards',
+          dayTimes,
+        }),
+      );
+    const times = { checkInAt: '2026-11-25T09:30:00.000Z', checkOutAt: '2026-11-25T06:30:00.000Z' };
+    expect(refusal({ ...times, name: 'kept back' })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+      dayTimes: times,
+    });
+    expect(refusal({ checkInAt: '15:00', checkOutAt: null })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+    });
+  });
+
+  it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
+    const e = new DomainError('conflict', '2 people are still in the team', {
+      reason: 'team_has_people',
+      inTheWay: 2,
+      userId: 'someone',
+    });
+    expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
+  });
+
+  it('carry what changed on a money page, only as the contract words it', () => {
+    const refused = (changed: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
+      );
+    const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
+    expect(refused(changed)).toEqual({
+      ok: false,
+      error: 'expense_month_changed',
+      moneyChanged: changed,
+    });
+    for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
+      expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
+    }
+  });
+
+  it('carry who changed a setting and what, when the refusal names it as agreed', () => {
+    const changed = {
+      by: ['An Executive'],
+      self: false,
+      things: [{ how: 'added', name: 'Later' }],
+    };
+    const refusal = (details: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'changed', {
+          reason: 'dispositions_changed_meanwhile',
+          ...details,
+        }),
+      );
+    expect(refusal({ changed })).toEqual({
+      ok: false,
+      error: 'dispositions_changed_meanwhile',
+      changed,
+    });
+    expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [
@@ -52,6 +176,97 @@ describe('action results (review 3)', () => {
       error: 'validation_failed',
       field: 'contact.phone',
     });
+  });
+
+  it('name the field a domain error names itself, whatever its code', () => {
+    for (const code of ['not_found', 'conflict', 'validation_failed', 'forbidden'] as const) {
+      const e = new DomainError(code, 'file 0197 is not usable', {
+        reason: 'expense_receipt_missing',
+        field: 'lines.2.receiptFileId',
+      });
+      expect(actionFailure('x', e)).toEqual({
+        ok: false,
+        error: 'expense_receipt_missing',
+        field: 'lines.2.receiptFileId',
+      });
+    }
+  });
+
+  it('keep the input problem’s own field when an error names both', () => {
+    const e = new DomainError('validation_failed', 'bad', {
+      issues: [{ path: 'contact.phone', message: 'x' }],
+      field: 'contact',
+    });
+    expect(actionFailure('x', e).field).toBe('contact.phone');
+  });
+
+  it('hand on what changed since the page was read, only of a conflict and only whole', () => {
+    const asRead = {
+      changed: ['qty'],
+      by: { kind: 'person', name: 'Meera' },
+      at: '2026-12-24T11:20:00.000Z',
+      now: { qty: '60.000' },
+    };
+    const refused = (code: 'conflict' | 'forbidden', details: Record<string, unknown>) =>
+      actionFailure('x', new DomainError(code, 'x', { reason: 'changed_since_read', ...details }));
+    expect(refused('conflict', { asRead, unitRate: '88' })).toEqual({
+      ok: false,
+      error: 'changed_since_read',
+      asRead,
+    });
+    const bare = { ok: false, error: 'changed_since_read' };
+    expect(refused('forbidden', { asRead })).toEqual(bare);
+    for (const wrong of [
+      { ...asRead, cost: '88' },
+      { ...asRead, by: { kind: 'system', name: 'system:workers' } },
+      { ...asRead, changed: ['rate'] },
+      { ...asRead, changed: [] },
+      'the rate is 88 now',
+    ]) {
+      expect(refused('conflict', { asRead: wrong }), JSON.stringify(wrong)).toEqual(bare);
+    }
+  });
+
+  it('hand on no other detail, and no field that is not a path of the input', () => {
+    const itemId = '01970000-0000-7000-8000-000000000001';
+    const facts = { reason: 'stock_insufficient', itemId, line: 2, serialNo: 'SN 1', sku: 'A-1' };
+    expect(actionFailure('x', new DomainError('conflict', 'short', facts))).toEqual({
+      ok: false,
+      error: 'stock_insufficient',
+    });
+    for (const field of [
+      itemId,
+      `lines.${itemId}`,
+      'lines.2.',
+      '.lines',
+      '2',
+      '',
+      'the file is gone',
+      'lines.2.receiptFileId\n',
+      `lines.${'9'.repeat(10)}.amount`,
+      'x'.repeat(200),
+      7,
+      null,
+      ['lines'],
+    ]) {
+      expect(
+        actionFailure('x', new DomainError('not_found', 'x', { field })),
+        JSON.stringify(field),
+      ).toEqual({ ok: false, error: 'not_found' });
+    }
+  });
+
+  it('never name a field for a failure of ours or of a service', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      for (const code of ['internal', 'integration_unavailable'] as const) {
+        const result = actionFailure('x', new DomainError(code, 'x', { field: 'lines.2.amount' }));
+        expect(result).not.toHaveProperty('field');
+        expect(result.reference).toHaveLength(REFERENCE_LENGTH);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('log an unexpected failure and answer the reference for support, never the message', () => {

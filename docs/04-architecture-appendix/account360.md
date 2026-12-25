@@ -52,5 +52,15 @@ At the 50th / 95th percentile: Account 360 at 70.2 / 124.7 ms (team lead), 52.1 
 - `Spike customer 42` matches 555 of the made-up customers, so it is a broad search; the list shows the first 50 by name of the first 200 found.
 - The search looks for a name from three characters and a phone from four digits, and the list says when a search found more than the 200 customers it lists.
 
+**The customers list of a team lead with several companies chosen** is read once per company, side by side, and one small statement puts the names in the database's order (`listCustomersAcross()`); everyone else's stays one read ([fu-customers-across](../runs/phase7/fu-customers-across.md)). Measured on 23-12-2026 through `app_reader` on a cloud VM of 4 processors, with 5,000 made-up customers in each of four companies, 500 of them shared, a quarter of each company the team's; page of 50, 40 runs, 20 for the search:
+
+| Caller | Customers list p50 / p95 ms | Search by name p50 / p95 ms | Inbox count p50 / p95 ms |
+|---|---|---|---|
+| General Manager, four companies, one read | 24 / 27 | 50 / 59 | 4 / 5 |
+| Team lead, one company | 24 / 28 | 32 / 34 | 3 / 4 |
+| Team lead, four companies | 41 / 50 | 43 / 50 | 5 / 8 |
+
+One company's page reads 52 customers off `accounts_name_id_idx` in name order: 1.8 ms planning and 7.2 ms execution. A page of four companies holds up to nine of the reader pool's ten connections at once: four for its own list, four for the inbox count in the page's frame when its 10-second cache is empty, and one for the notice count. Each running instance of the web app has a pool of its own, so many such people at once ask the hosted pooler for about twice what a General Manager's pages do; its size is set with that when the deployment is set up, and if it is tight one statement can count the inbox of all the companies in turn.
+
 ## Still to measure
 The customers list and its search are measured again by the lead engineer on a quiet machine at integration, on the hosted stack, and on the client's imported customers.

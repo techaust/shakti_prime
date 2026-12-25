@@ -17,6 +17,7 @@ import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
 import { measureCheckIn, type GeoPlace } from '../../hr/geofence';
 import { ownEmployee } from '../../hr/own-employee';
+import { assertSettingAsRead } from '../../hr/setting-as-read';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { assertConfigScope } from '../crm/config-scope';
 
@@ -42,6 +43,7 @@ function toSiteDto(row: SiteRow): AttendanceSiteDto {
     lng: Number(row.lng),
     radiusM: row.radiusM,
     archivedAt: row.archivedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -74,7 +76,7 @@ function auditedSite(row: SiteRow) {
   };
 }
 
-/** `hr.attendance.site.set`: a new office or hub, or the whole of one, archived or in use. */
+/** `hr.attendance.site.set`: a new office or hub, or the whole of one as it was read, archived or in use. */
 export const setAttendanceSite = defineCommand({
   name: 'hr.attendance.site.set',
   permission: 'hr.employee.write',
@@ -124,6 +126,7 @@ export const setAttendanceSite = defineCommand({
           reason: 'hr_setting_company_fixed',
         });
       }
+      assertSettingAsRead(before, input.expectedUpdatedAt);
       [row] = await ctx.tx
         .update(s)
         .set({
@@ -225,7 +228,8 @@ const CHECK_IN_AUDIT_FIELDS = [
 
 /**
  * `hr.attendance.check_in`: one check-in or check-out of the caller's own, at the time and place
- * the device recorded, the place left out when it had none. The client's `id` makes it once: sent
+ * the device recorded, the place left out when it had none. A phone gives the office's time as it
+ * last measured it, and its own clock's beside it, which only the audit row keeps. The client's `id` makes it once: sent
  * again, it answers the check-in already recorded. The audit row records no position.
  */
 export const checkIn = defineCommand({
@@ -247,6 +251,7 @@ export const checkIn = defineCommand({
     entityId: input.entityId,
     type: input.type,
     at: input.at,
+    ...(input.deviceAt === undefined ? {} : { deviceAt: input.deviceAt }),
     selfieFileId: input.selfieFileId,
     siteId: input.siteId ?? null,
     projectId: input.projectId ?? null,

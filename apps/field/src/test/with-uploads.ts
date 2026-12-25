@@ -10,10 +10,10 @@ import { createUploader, type Uploader } from '../uploads/uploader';
 export function withUploads(
   engine: SyncEngine,
   photos: PhotoTransport,
-  options: { now?: () => number; files?: PhotoFiles; owner?: string } = {},
+  options: { now?: () => number; files?: PhotoFiles } = {},
 ): SyncEngine & { uploader: Uploader } {
   const uploader = createUploader(engine.database, photos, {
-    owner: options.owner ?? '',
+    owner: engine.owner,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.files === undefined ? {} : { files: options.files }),
   });

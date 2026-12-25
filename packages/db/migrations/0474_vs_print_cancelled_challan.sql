@@ -1,0 +1,3 @@
+ALTER TABLE "delivery_challans" ADD COLUMN "cancelled_pdf_file_id" uuid;--> statement-breakpoint
+ALTER TABLE "delivery_challans" ADD CONSTRAINT "delivery_challans_cancelled_pdf_fk" FOREIGN KEY ("cancelled_pdf_file_id","entity_id") REFERENCES "public"."files"("id","entity_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "delivery_challans_cancelled_pdf_idx" ON "delivery_challans" USING btree ("cancelled_pdf_file_id");

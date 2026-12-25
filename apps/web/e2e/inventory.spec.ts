@@ -3,9 +3,11 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  openPhoneMenu,
   projectName,
   rowOf,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -64,6 +66,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(rowOf(movements, gainNote)).toContainText('Found (gain)');
 
     // Two metres from the first bin to the second: the newest movement of this project's item.
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Move between bins' }).click();
     const move = page.getByRole('dialog', { name: `Move ${item.name} between bins` });
     await move.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
@@ -81,6 +84,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(moved).toContainText(`${toBin} in ${STOCK_JOURNEY.hub.code}`);
 
     // Made in error: reversed from its row, with a note of this run.
+    await savedMessagesGone(page);
     await moved.getByRole('button', { name: 'Reverse' }).click();
     const reverse = page.getByRole('dialog', { name: 'Reverse this movement' });
     await snap(page, 'stock-reverse-dialog', { element: reverse });
@@ -158,12 +162,15 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();
     await page.goto('/inventory/stock');
     await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible();
+    // The screens of the menu's Stock entry are tabs on each of them.
+    const tabs = page.getByRole('navigation', { name: 'Pages of Stock' });
+    await expect(tabs.getByRole('link', { name: 'Hubs and bins' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Stock valuation' })).toHaveCount(0);
     // On a phone the menu is drawn only once it is opened.
     if (projectName() === 'phone') {
-      await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
+      await openPhoneMenu(page);
+      await expect(page.getByRole('link', { name: 'Stock valuation' })).toHaveCount(0);
     }
-    await expect(page.getByRole('link', { name: 'Stock valuation' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Hubs and bins' }).first()).toBeAttached();
   });
 
   test('reads the hubs and bins with no form to change them', async ({ page }) => {

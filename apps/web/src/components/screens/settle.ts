@@ -1,15 +1,55 @@
 import type { ActionResult } from '../../actions/result';
+import { errorWords } from '../../i18n/error-words';
+import type { ErrorKey } from '../../i18n/types';
+
+/**
+ * Whether a call was rejected because the connection dropped: `fetch` rejects with a `TypeError`
+ * in every browser. Anything else came from our side (the release changed under an open page, the
+ * server broke off).
+ */
+export function connectionDropped(e: unknown): boolean {
+  // Only `false` says so: outside a browser the field is not there.
+  const online = typeof navigator === 'undefined' ? undefined : navigator.onLine;
+  return e instanceof TypeError || online === false;
+}
+
+/**
+ * Whether nobody knows what became of a call: its answer never arrived (`settle()`), so the change
+ * may have been saved. The server never fails as `internal` without a reference.
+ */
+export function answerLost({
+  error,
+  reference,
+}: {
+  error: string;
+  reference?: string | undefined;
+}): boolean {
+  return error === 'connection_lost' || (error === 'internal' && reference === undefined);
+}
+
+/** Whether the change may have been saved although the person sees a failure. */
+export function mayBeSaved(failure: { error: string }): boolean {
+  return failure.error === 'internal' || failure.error === 'connection_lost';
+}
 
 /**
  * Waits for a server action's answer. An action never throws (it answers an `ActionResult`), so a
- * rejected call means the answer never arrived: the connection dropped, or the deployment changed
- * under an open page. That is shown as the catalogue's `internal` sentence in place of the
+ * rejected call means the answer never arrived: the connection dropped (`connection_lost`), or the
+ * deployment changed under an open page (`internal`). That is shown as a sentence in place of the
  * screen's error boundary, and the person can try again.
+ *
+ * A failure is handed on once it can be said: `errorWords.ready()` waits a moment for the file of
+ * sentences when the failure comes before it. So a form, a toast and an upload each say a failure
+ * the moment they hear of it.
  */
 export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  let result: ActionResult<T>;
   try {
-    return await call();
-  } catch {
-    return { ok: false, error: 'internal' };
+    result = await call();
+  } catch (e) {
+    const error: ErrorKey = connectionDropped(e) ? 'connection_lost' : 'internal';
+    return { ok: false, error };
   }
+  if (!result.ok) await errorWords.ready(result.error);
+  return result;
 }

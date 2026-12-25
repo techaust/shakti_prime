@@ -13,4 +13,4 @@ Suggestions from the agents, and enquiries passed to you, wait here for you. Not
 
 - Each item shows the customer or lead it is about, and why the agent suggests it.
 - The number on the inbox at the top counts what is waiting for you.
-- How far each agent may go on its own is set on [Agents](/admin/agents).
+- How far each agent may go on its own is set on [Assistants](/admin/agents).

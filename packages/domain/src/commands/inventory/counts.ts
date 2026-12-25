@@ -6,16 +6,19 @@ import {
   RecountStockCountInput,
   StartStockCountInput,
   StockCountDto,
+  StockCountStateAsRead,
   SubmitStockCountInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { assertEntityInScope } from '../imports/shared';
 import { serialsOutsidePattern } from '../../catalogue/serial-pattern';
 import {
   COUNT_AUDIT_FIELDS,
   COUNT_CONSTRAINTS,
+  countProgress,
   countRecord,
   fireCount,
   lockCount,
@@ -248,7 +251,10 @@ export const submitStockCount = defineCommand({
   },
 });
 
-/** `inventory.count.cancel`: stop a count before it posts, with why (`inventory.stock.adjust`). */
+/**
+ * `inventory.count.cancel`: stop a count before it posts, with why (`inventory.stock.adjust`). The
+ * page sends how far it showed the count (`seen`), since what is counted by then is lost.
+ */
 export const cancelStockCount = defineCommand({
   name: 'inventory.count.cancel',
   permission: 'inventory.stock.adjust',
@@ -260,6 +266,16 @@ export const cancelStockCount = defineCommand({
   constraintReasons: COUNT_CONSTRAINTS,
   async handler(ctx, input) {
     const row = await lockCount(ctx, input.countId);
+    if (input.seen !== undefined) {
+      const { toCount } = await countProgress(ctx.tx, row.id);
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: row.state, toCount },
+        dto: StockCountStateAsRead,
+        // Whoever counts a line does not write the count.
+        by: {},
+      });
+    }
     const to = fireCount(
       ctx,
       { state: row.state as StockCountDto['state'], toCount: 0, recountOpen: 0 },

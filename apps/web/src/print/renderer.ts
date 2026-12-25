@@ -49,12 +49,13 @@ export interface PrintRendererOptions {
  * `@sparticuz/chromium`, unpacked into the function's temporary folder on its first launch, with
  * its recommended switches and no graphics stack (a PDF needs none); everywhere else, the
  * Chromium Playwright installed on the machine (`playwright-core install chromium-headless-shell`,
- * and the Playwright image in CI). Nothing is downloaded while a document renders.
+ * and the Playwright image in CI), with the one switch of the serverless build that a reader sees:
+ * letters are spaced as the font says, not moved to whole pixels. Nothing is downloaded while a document renders.
  */
 export async function chromiumForRuntime(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<PrintRendererOptions> {
-  if (env.BOS_HOSTING !== 'amplify') return {};
+  if (env.BOS_HOSTING !== 'amplify') return { args: ['--font-render-hinting=none'] };
   const { default: serverless } = await import('@sparticuz/chromium');
   serverless.setGraphicsMode = false;
   return { executablePath: await serverless.executablePath(), args: serverless.args };

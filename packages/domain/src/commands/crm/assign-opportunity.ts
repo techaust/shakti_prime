@@ -2,6 +2,7 @@ import { AssignOpportunityInput, DomainError, OpportunityDto } from '@shakti/con
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { holdPersonsTeam } from '../../crm/hold-team';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { recordReversal } from '../agents/demotion';
 import { moveCallTasks } from './call-tasks';
@@ -47,6 +48,7 @@ export const assignOpportunity = defineCommand({
   auditFields: ['lockedUntil'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
+    await holdPersonsTeam(ctx, input.entityId, input.ownerId);
     const row = await lockOpportunity(ctx, input);
     fire(ctx, await opportunityRecord(ctx, row), 'assign');
 

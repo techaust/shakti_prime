@@ -4,15 +4,13 @@ import type { ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { ConfirmDialog } from './confirm-dialog';
 
-/** The order form's questions before typed work is lost: another vendor, or leaving the page. */
+/** The order form's question before another vendor takes the lines with it. */
 export function OrderFormAsks({
-  kind,
   lineCount,
   returnFocusTo,
   onYes,
   onClose,
 }: {
-  kind: 'vendor' | 'leave';
   lineCount: number;
   returnFocusTo: ReturnFocusTo;
   onYes: () => void;
@@ -21,9 +19,9 @@ export function OrderFormAsks({
   const t = useTranslations('procurement.orderForm');
   return (
     <ConfirmDialog
-      title={t(kind === 'vendor' ? 'vendorTitle' : 'leaveTitle')}
-      intro={kind === 'vendor' ? t('vendorIntro', { count: lineCount }) : t('leaveIntro')}
-      confirm={t(kind === 'vendor' ? 'vendorConfirm' : 'leaveConfirm')}
+      title={t('vendorTitle')}
+      intro={t('vendorIntro', { count: lineCount })}
+      confirm={t('vendorConfirm')}
       returnFocusTo={returnFocusTo}
       onConfirm={onYes}
       onClose={onClose}

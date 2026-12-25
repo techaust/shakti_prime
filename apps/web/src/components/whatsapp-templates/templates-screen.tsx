@@ -214,13 +214,18 @@ function MilestoneRow({
   const id = `milestone-${String(entityId)}-${milestone}`;
   const label = values(`whatsappMilestone.${milestone}`);
   const chosen = templates.find((tpl) => tpl.id === current?.templateId);
+  const [missing, setMissing] = useState(false);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const form = new FormData(e.currentTarget);
     const templateId = formText(form, 'templateId');
-    if (templateId === '') return;
+    if (templateId === '') {
+      setMissing(true);
+      document.getElementById(id)?.focus();
+      return;
+    }
     run({ entityId, milestone, templateId, isActive: form.get('isActive') === 'on' }, (saved) => {
       onSaved(saved);
       toast.success(t('saved', { update: label }));
@@ -245,6 +250,7 @@ function MilestoneRow({
         id={id}
         label={label}
         helper={templates.length === 0 ? t('noFit') : t(`helper.${milestone}`)}
+        error={missing ? t('noTemplate') : undefined}
         actions={
           <Button
             type="submit"
@@ -256,7 +262,14 @@ function MilestoneRow({
           </Button>
         }
       >
-        <Select name="templateId" defaultValue={current?.templateId ?? ''} required>
+        <Select
+          name="templateId"
+          defaultValue={current?.templateId ?? ''}
+          required
+          onChange={() => {
+            setMissing(false);
+          }}
+        >
           <option value="" disabled>
             {t('choose')}
           </option>

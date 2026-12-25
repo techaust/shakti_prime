@@ -8,18 +8,15 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../../src/commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../../src/commands/documents/documents';
+import { setDocumentRequirement } from '../../src/commands/documents/requirements';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCustomerDocuments, missingDocuments } from '../../src/queries/documents/documents';
 
@@ -48,9 +45,20 @@ function run<T = DocumentDto>(
   command: AnyCommand,
   input: unknown,
   entityIds: readonly number[] = [1],
+  idempotencyKey?: string,
 ): Promise<T> {
   return asPrincipal({ ...principal, entityIds: [...entityIds] }, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
+    runCommand(
+      command,
+      {
+        context,
+        audit,
+        outbox,
+        hosted: false,
+        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+      },
+      input,
+    ),
   ) as Promise<T>;
 }
 
@@ -140,7 +148,7 @@ describe('documents.document.file', () => {
          where aggregate_id = ${filed.id} and command = 'documents.document.file'`,
     );
     expect(row?.after).toMatchObject({ documentKind: 'identity_proof', identityNumbers: 1 });
-    expect(JSON.stringify(row?.after)).not.toContain('0123');
+    expect(withoutIds(row?.after)).not.toContain('0123');
   });
 
   it('files a bill as an ordinary document, read by the customer’s owner', async () => {
@@ -485,7 +493,101 @@ describe('documents.document.unfile and documents.document.view', () => {
   });
 });
 
+/** Takes a requirement no seed makes off company 1's step, so each run of the suites adds it. */
+function clearRequirement(stepKey: string, requirementKey: string) {
+  return asMigrator(
+    (m) => m`delete from document_requirements
+      where entity_id = 1 and flow = 'standard' and step_key = ${stepKey}
+        and requirement_key = ${requirementKey}`,
+  );
+}
+
+/** A requirement of company 1's standard flow, as it is stored. */
+async function storedRequirement(stepKey: string, requirementKey: string) {
+  const [row] = await asMigrator(
+    (m) => m<
+      { id: string; kinds: string[]; mandatory: boolean; position: number; active: boolean }[]
+    >`
+      select id, accepted_kinds as kinds, mandatory, position, active from document_requirements
+       where entity_id = 1 and flow = 'standard' and step_key = ${stepKey}
+         and requirement_key = ${requirementKey}`,
+  );
+  return row;
+}
+
 describe('documents.requirement.set and the completeness check', () => {
+  const added = {
+    entityId: 1,
+    mode: 'add',
+    flow: 'standard',
+    stepKey: 'install',
+    requirementKey: 'property_papers',
+    mandatory: true,
+    acceptedKinds: ['property_papers'],
+    active: true,
+  };
+  /** The person's second try: other kinds, optional. */
+  const again = { ...added, acceptedKinds: ['bank_proof'], mandatory: false };
+  /** A change of what a form showed. */
+  const change = (shown: Omit<typeof added, 'mode'>, to: Partial<typeof added>) => {
+    const { mandatory, acceptedKinds, active } = shown;
+    const opened = { mandatory, acceptedKinds, active };
+    return { ...shown, ...to, mode: 'change', opened };
+  };
+
+  it('refuses to add a requirement the step already has, and changes nothing', async () => {
+    await clearRequirement('install', 'property_papers');
+    await run(executive, setDocumentRequirement, added);
+    const before = await storedRequirement('install', 'property_papers');
+    expect(before).toMatchObject({ kinds: ['property_papers'], mandatory: true });
+    expect(await refusal(run(executive, setDocumentRequirement, again))).toEqual({
+      code: 'conflict',
+      reason: 'document_requirement_taken',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toEqual(before);
+
+    // One that is turned off is still the step's: it is turned on with Edit, not replaced.
+    await run(executive, setDocumentRequirement, change(added, { active: false }));
+    expect(await refusal(run(executive, setDocumentRequirement, again))).toEqual({
+      code: 'conflict',
+      reason: 'document_requirement_taken',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toEqual({
+      ...before,
+      active: false,
+    });
+    await clearRequirement('install', 'property_papers');
+  });
+
+  it('adds once for a double press, and answers the second press as the first', async () => {
+    await clearRequirement('install', 'property_papers');
+    const key = newId();
+    const first = await run(executive, setDocumentRequirement, added, [1], key);
+    expect(await run(executive, setDocumentRequirement, added, [1], key)).toEqual(first);
+    expect((await storedRequirement('install', 'property_papers'))?.id).toBe(first.id);
+    await clearRequirement('install', 'property_papers');
+  });
+
+  it('refuses to change a requirement the step does not have', async () => {
+    await clearRequirement('install', 'property_papers');
+    expect(await refusal(run(executive, setDocumentRequirement, change(added, {})))).toEqual({
+      code: 'not_found',
+      reason: 'document_requirement_missing',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toBeUndefined();
+  });
+
+  it('adds nothing in a company outside the request, nor for a person of another role', async () => {
+    await clearRequirement('install', 'property_papers');
+    expect(await refusal(run(executive, setDocumentRequirement, added, [2]))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await refusal(run(manager, setDocumentRequirement, added))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toBeUndefined();
+  });
+
   it('lets only an Executive change a requirement, and the check follows it', async () => {
     const customer = newId();
     await asMigrator(async (m) => {
@@ -496,17 +598,29 @@ describe('documents.requirement.set and the completeness check', () => {
     });
     const input = {
       entityId: 1,
+      mode: 'add',
       flow: 'standard',
       stepKey: 'dispatch',
       requirementKey: 'agreement',
       mandatory: true,
       acceptedKinds: ['agreement'],
-      position: 1,
       active: true,
     };
-    expect(await refusal(run(gm, setDocumentRequirement, input))).toMatchObject({
-      code: 'forbidden',
-    });
+    await clearRequirement('dispatch', 'agreement');
+    const move = {
+      entityId: 1,
+      mode: 'move',
+      flow: 'standard',
+      stepKey: 'dispatch',
+      requirementKey: 'agreement',
+      opened: ['agreement'],
+      by: 'up',
+    };
+    for (const each of [input, change(input, {}), move]) {
+      expect(await refusal(run(gm, setDocumentRequirement, each))).toMatchObject({
+        code: 'forbidden',
+      });
+    }
     const set = await run(executive, setDocumentRequirement, input);
     expect(set).toMatchObject({
       stepKey: 'dispatch',
@@ -524,10 +638,14 @@ describe('documents.requirement.set and the completeness check', () => {
         }),
       );
     expect(await missing()).toEqual(['agreement']);
-    await run(executive, setDocumentRequirement, { ...input, active: false });
+    await run(executive, setDocumentRequirement, change(input, { active: false }));
     expect(await missing()).toEqual([]);
     // Back on for the next run of the suites, which shares the database.
-    await run(executive, setDocumentRequirement, { ...input, mandatory: false });
+    await run(
+      executive,
+      setDocumentRequirement,
+      change({ ...input, active: false }, { mandatory: false, active: true }),
+    );
   });
 
   it('answers own-scope callers only for the customers they own', async () => {
@@ -555,16 +673,15 @@ describe('documents.requirement.set and the completeness check', () => {
         run(
           executive,
           setDocumentRequirement,
-          {
-            entityId: 1,
-            flow: 'standard',
-            stepKey: 'survey',
-            requirementKey: 'electricity_bill',
-            mandatory: true,
-            acceptedKinds: ['electricity_bill'],
-            position: 1,
-            active: true,
-          },
+          change(
+            {
+              ...added,
+              stepKey: 'survey',
+              requirementKey: 'electricity_bill',
+              acceptedKinds: ['electricity_bill'],
+            },
+            {},
+          ),
           [2],
         ),
       ),
@@ -576,12 +693,12 @@ describe('documents.requirement.set and the completeness check', () => {
       await refusal(
         run(executive, setDocumentRequirement, {
           entityId: 1,
+          mode: 'add',
           flow: 'standard',
           stepKey: 'net_metering',
           requirementKey: 'net_meter_certificate',
           mandatory: true,
           acceptedKinds: ['net_meter_certificate'],
-          position: 1,
           active: true,
         }),
       ),

@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
 import {
-  activeVendorsNamed,
+  vendorsNamed,
   assertRateReader,
   assertVendorReader,
   quoteDay,
@@ -91,7 +91,7 @@ export async function listVendors(
 }
 
 /**
- * The active vendors already on the list under a name (`activeVendorsNamed`), for the form that
+ * The active vendors already on the list under a name (`vendorsNamed`), for the form that
  * adds a vendor without a GSTIN, which nothing else tells apart from one of the same name.
  */
 export async function findVendorsNamed(
@@ -100,7 +100,7 @@ export async function findVendorsNamed(
 ): Promise<VendorsNamedDto> {
   assertVendorReader(ctx.principal);
   const input = parseQueryInput(FindVendorsNamedInput, rawInput, 'procurement.vendors.named');
-  const found = await activeVendorsNamed(ctx.tx, [input.name]);
+  const found = await vendorsNamed(ctx.tx, [input.name]);
   return VendorsNamedDto.parse({ vendors: [...found.values()].flat() });
 }
 

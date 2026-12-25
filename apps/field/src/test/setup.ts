@@ -162,6 +162,13 @@ jest.mock('expo-notifications', () => {
     responseListeners: new Set<MockListener<unknown>>(),
     receivedListeners: new Set<MockListener<unknown>>(),
     lastResponse: null as unknown,
+    /** Tokens dropped at Firebase; `dropFails` (an error's code) refuses the next ones. */
+    dropped: 0,
+    /** How many alerts the phone's tray shows. */
+    shown: 0,
+    dropFails: undefined as string | undefined,
+    /** Set by a test: Firebase answers once this has. */
+    dropAfter: undefined as Promise<void> | undefined,
   };
   const subscription = <T>(set: Set<T>, listener: T) => {
     set.add(listener);
@@ -186,6 +193,17 @@ jest.mock('expo-notifications', () => {
         ? Promise.reject(new Error('Default FirebaseApp is not initialized'))
         : Promise.resolve({ type: 'android', data: alerts.token }),
     ),
+    dismissAllNotificationsAsync: jest.fn(() => {
+      alerts.shown = 0;
+      return Promise.resolve();
+    }),
+    unregisterForNotificationsAsync: jest.fn(async () => {
+      await alerts.dropAfter;
+      if (alerts.dropFails !== undefined) {
+        throw Object.assign(new Error('not dropped'), { code: alerts.dropFails });
+      }
+      alerts.dropped += 1;
+    }),
     addPushTokenListener: jest.fn((listener: MockListener<MockPushToken>) =>
       subscription(alerts.tokenListeners, listener),
     ),
@@ -231,4 +249,22 @@ jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
   requestForegroundPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
   getCurrentPositionAsync: jest.fn(),
+}));
+
+// vs-field: the phone's own small store, where the app's look is kept, as a map a test reads.
+jest.mock('expo-sqlite/kv-store', () => {
+  const values = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItemSync: jest.fn((key: string) => values.get(key) ?? null),
+      setItemSync: jest.fn((key: string, value: string) => {
+        values.set(key, value);
+      }),
+    },
+    __values: values,
+  };
+});
+jest.mock('expo-system-ui', () => ({
+  setBackgroundColorAsync: jest.fn(() => Promise.resolve()),
 }));

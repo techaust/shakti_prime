@@ -171,6 +171,7 @@ export const WHATSAPP_MILESTONES = [
   'dispatched',
   'visit_booked',
   'visit_reminder',
+  'visit_cancelled',
   'installed',
   'payment_due',
   'handover_kit',
@@ -199,6 +200,8 @@ export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly strin
   // J9: who comes and when, in India (docs/03-roadmap-appendix/phase4.md §8.2).
   visit_booked: ['engineer_name', 'visit_date'],
   visit_reminder: ['engineer_name', 'visit_date'],
+  // The day of the cancelled visit, or of each one cancelled in the same act, in one line.
+  visit_cancelled: ['visit_dates'],
   // J11: the order's number and the day of the installation, in India.
   installed: ['order_no', 'installed_on'],
   // FN3: a template with a QR code takes the UPI link last; one without takes the first four
@@ -217,6 +220,8 @@ export const WHATSAPP_LIVE_MILESTONES = [
   // J9 visit booking
   'visit_booked',
   'visit_reminder',
+  // A confirmed visit still to come cancelled, by hand or with its project.
+  'visit_cancelled',
   // FN3 collections: a payment milestone due, then 3 and 7 days after (phase5.md §7.2).
   'payment_due',
   // J11 handover: the system installed, then the handover kit with its PDF.
@@ -236,6 +241,8 @@ export const WHATSAPP_SUBJECT_MILESTONES = [
   // J9: once per visit and confirmed time, and once per visit and day.
   'visit_booked',
   'visit_reminder',
+  // Once per act: a project's end cancels several visits in one.
+  'visit_cancelled',
   // J11: once per project.
   'installed',
   'handover_kit',
@@ -259,6 +266,7 @@ export const WHATSAPP_MILESTONE_SHAPES: Record<
   // J9: a visit's confirmation and its reminder, words alone.
   visit_booked: { header: 'none', buttons: [] },
   visit_reminder: { header: 'none', buttons: [] },
+  visit_cancelled: { header: 'none', buttons: [] },
   payment_due: { header: 'image', buttons: [] },
   // J11: the installation in words alone; the handover kit with its PDF as the header document.
   installed: { header: 'none', buttons: [] },
@@ -287,6 +295,7 @@ export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
   dispatched: 'dispatch',
   visit_booked: 'project',
   visit_reminder: 'project',
+  visit_cancelled: 'project',
   installed: 'project',
   handover_kit: 'project',
 };
@@ -295,6 +304,7 @@ export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
 export const WHATSAPP_VISIT_MILESTONES = [
   'visit_booked',
   'visit_reminder',
+  'visit_cancelled',
 ] as const satisfies readonly WhatsAppMilestone[];
 export type WhatsAppVisitMilestone = (typeof WHATSAPP_VISIT_MILESTONES)[number];
 

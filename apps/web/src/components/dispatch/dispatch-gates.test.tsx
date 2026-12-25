@@ -11,7 +11,7 @@ vi.mock('../../actions/dispatch-gates', () => ({ readDispatchGates: read }));
 vi.mock('../../screens/access', () => ({
   screenAccess: () => Promise.resolve({ can: () => true }),
 }));
-vi.mock('../inventory/serial-dcr', () => ({ RecordCertificateButton: () => null }));
+vi.mock('../inventory/record-certificate-button', () => ({ RecordCertificateButton: () => null }));
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: 'dispatch.gates') =>
     Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),

@@ -147,6 +147,7 @@ export function CompareScreen({
                 return {
                   id: v.id,
                   label: v.name,
+                  place: 'own' as const,
                   value:
                     cell === undefined ? (
                       t('noQuote')

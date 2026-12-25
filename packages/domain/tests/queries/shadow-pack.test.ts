@@ -26,12 +26,13 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotReport } from '../../src/queries/agents/copilot';
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
+import { freePeriod } from '../fixtures/free-period';
 
 // The G2 shadow review pack on Postgres (docs/03-roadmap-appendix/phase2.md §8.1): the Concierge's
 // and the Co-pilot's figures per action type, the hand-offs, the spend per lead and the review
-// sample, on rows seeded straight into one period of the past that no other suite writes (a random
-// month between 2011 and 2017), in company 3, with company 1's rows of the same period beside them
-// that must never be counted.
+// sample, on rows seeded straight into one period of the past that holds no agent run yet (30 days
+// between 2011 and 2017), in company 3, with company 1's rows of the same period beside them that
+// must never be counted.
 
 const ENTITY = 3;
 const OTHER = 1;
@@ -40,13 +41,15 @@ const QUALIFICATION = CONCIERGE_ACTION_TYPES.qualification;
 const TASK = CONCIERGE_ACTION_TYPES.callback;
 const TEMPLATE = COPILOT_ACTION_TYPES.template;
 
-// A period of 30 IST days starting on a random day of 2011 to mid-2017. Its hand-offs go to the
-// audit trail's default partition, so the period stays clear of the months the retention suite
-// makes partitions for (1971 to 2010, and seven years and ten months ago) and of query-audit's.
-const START = new Date(Date.UTC(2011, 0, 1) + Math.floor(Math.random() * 2300) * 86_400_000);
-const FROM = START.toISOString().slice(0, 10);
-const TO = new Date(START.getTime() + 29 * 86_400_000).toISOString().slice(0, 10);
-const T0 = Date.parse(`${FROM}T00:00:00+05:30`);
+// A period of 30 IST days starting in 2011 to mid-2017, in which neither company has an agent run.
+// Its hand-offs go to the audit trail's default partition, so the period stays clear of the months
+// the retention suite makes partitions for (1971 to 2010, and seven years and ten months ago) and
+// of query-audit's: 1 January 2011 in India begins on the last day of 2010 in UTC.
+let FROM: string;
+let TO: string;
+/** The day after the period, free too, for a case whose rows the period's figures must not count. */
+let DAY_AFTER: string;
+let T0: number;
 /** A time `minutes` into the period. */
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
 
@@ -222,6 +225,27 @@ async function handOff(row: {
   );
 }
 
+/** A time `minutes` into a day in India. */
+const onDay = (day: string, minutes: number): string =>
+  new Date(Date.parse(`${day}T00:00:00+05:30`) + minutes * 60_000).toISOString();
+
+/** A reply the assistant drafted on the lead's chat in Shadow, `minute` into a day in India. */
+const draftOf = (l: Lead, day: string, minute: number) =>
+  seedRun({
+    agent: 'agent:concierge',
+    actionType: REPLY,
+    at: onDay(day, minute),
+    action: {
+      input: {
+        entityId: ENTITY,
+        threadId: l.threadId,
+        accountId: l.accountId,
+        body: `Draft at ${String(minute)}`,
+      },
+      state: 'shadowed',
+    },
+  });
+
 const ask = <T>(
   who: Principal,
   query: (ctx: RequestContext, input: unknown) => Promise<T>,
@@ -247,6 +271,14 @@ let copilotFacts = '';
 let copilotTemplate = '';
 
 beforeAll(async () => {
+  ({ from: FROM, to: DAY_AFTER } = await freePeriod({
+    entityIds: [ENTITY, OTHER],
+    days: 31,
+    first: '2011-01-02',
+    last: '2017-04-18',
+  }));
+  TO = new Date(Date.parse(DAY_AFTER) - 86_400_000).toISOString().slice(0, 10);
+  T0 = Date.parse(`${FROM}T00:00:00+05:30`);
   executive = await createTestPrincipal('executive', [ENTITY]);
   gm = await createTestPrincipal('general_manager', [ENTITY]);
   caller = await createTestPrincipal('tele_caller_cc', [ENTITY]);
@@ -579,6 +611,43 @@ describe('the Concierge report’s figures (§8.1)', () => {
     expect(await handoffsToday()).toBe(before + 1);
   });
 
+  it('counts a draft of the period’s last minute, and none of the day after', async () => {
+    const { from: day } = await freePeriod({
+      entityIds: [ENTITY],
+      days: 2,
+      first: '1990-01-01',
+      last: '1999-12-29',
+    });
+    for (const minute of [24 * 60 - 1, 24 * 60]) await draftOf(leadA, day, minute);
+    const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
+      from: day,
+      to: day,
+      limit: 10,
+    });
+    expect(report.items.map((i) => i.draft)).toEqual(['Draft at 1439']);
+    expect(report.drafts.total).toBe(1);
+  });
+
+  it('takes a reply sent after the customer wrote again for the later draft alone', async () => {
+    const l = await lead();
+    const day = DAY_AFTER;
+    await message(l, { at: onDay(day, 1), inbound: true, body: 'Need a pump' });
+    await draftOf(l, day, 2);
+    await message(l, { at: onDay(day, 3), inbound: true, body: 'And a pipe' });
+    await draftOf(l, day, 4);
+    await message(l, { at: onDay(day, 5), body: 'We have both' });
+    const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
+      from: day,
+      to: day,
+      limit: 10,
+    });
+    expect(report.items.map((i) => [i.draft, i.sent?.body ?? null])).toEqual([
+      ['Draft at 4', 'We have both'],
+      ['Draft at 2', null],
+    ]);
+    expect(report.drafts.answered).toBe(1);
+  });
+
   it('gives the AI spend over the distinct leads it worked on', async () => {
     const report = await conciergeReport(executive);
     // 7 replies at ₹4, 3 facts at ₹2, 4 callbacks at ₹1, 3 refused at ₹3 and one run for nothing:
@@ -589,11 +658,13 @@ describe('the Concierge report’s figures (§8.1)', () => {
   it('rounds the spend per lead half up to the paisa', async () => {
     // One paisa over two leads, on a day of the 1990s of its own (no audit rows are written):
     // half a paisa a lead, shown as one.
-    const day = (offset: number) =>
-      new Date(Date.UTC(1990, 0, 1) + offset * 86_400_000).toISOString();
-    const base = Math.floor(Math.random() * 3650);
-    const runAt = (minutes: number) =>
-      new Date(Date.parse(day(base)) + minutes * 60_000).toISOString();
+    const { from: first } = await freePeriod({
+      entityIds: [ENTITY],
+      days: 1,
+      first: '1990-01-01',
+      last: '1999-12-29',
+    });
+    const runAt = (minutes: number) => new Date(Date.parse(first) + minutes * 60_000).toISOString();
     await seedRun({ agent: 'agent:concierge', actionType: REPLY, at: runAt(1), costPaise: 1 });
     for (const l of [leadA, leadB]) {
       await seedRun({
@@ -612,7 +683,6 @@ describe('the Concierge report’s figures (§8.1)', () => {
         },
       });
     }
-    const first = day(base).slice(0, 10);
     const report = await ask<ConciergeReportDto>(executive, loadConciergeReport, {
       from: first,
       to: first,

@@ -131,10 +131,14 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         MobileTokenResponse,
         fetchImpl,
       ),
-    revoke: (accessToken: string) =>
+    /**
+     * Signs the phone out with its own refresh token, so it needs no access token and no code: a
+     * sign-out made with no signal, or while the code is due, is sent the same way later.
+     */
+    revoke: (refreshToken: string, deviceId: string) =>
       call(
         '/auth/mobile/revoke',
-        { method: 'POST', body: {}, accessToken },
+        { method: 'POST', body: { refreshToken, deviceId, appVersion: appVersion() } },
         MobileRevokeResponse,
         fetchImpl,
       ),

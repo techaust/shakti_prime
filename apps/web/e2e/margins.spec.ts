@@ -70,7 +70,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
   }) => {
     // Up to four pages a round, read again while other journeys confirm orders.
     test.setTimeout(150_000);
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     const margins = page.getByRole('region', { name: 'Margin on jobs this financial year' });
     await expect(margins).toBeVisible();
     const projects = page.getByRole('region', { name: 'Project budgets this financial year' });
@@ -90,11 +90,11 @@ test.describe('as the Executive, margins and job costs against budget', () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // The same company and period on FN6's totals by company and on its tiles: equal figures. The
+    // The same company and period on FN6's totals by company and on the last line of its totals: equal figures. The
     // other journeys confirm orders as the run goes on, so both are read again until they agree.
     const period = `from=${String(from)}&to=${String(to)}`;
     await expect(async () => {
-      await page.goto('/home');
+      await page.goto('/home?view=figures');
       const home = await figuresOf(
         rowOf(dataGrid(page, 'Margin on jobs by company'), COMPANY_1).first(),
       );
@@ -104,23 +104,23 @@ test.describe('as the Executive, margins and job costs against budget', () => {
         .filter({ has: page.locator('dl') });
       const tiles = await figuresOf(budgets);
       await page.goto(`/finance/job-costs?company=${String(J.entityId)}&view=company&${period}`);
-      const fn6 = await rowOf(
-        dataGrid(page, 'Totals by company for the orders confirmed in the period'),
-        COMPANY_1,
-      )
+      const fn6 = await rowOf(dataGrid(page, "The period's jobs by company"), COMPANY_1)
         .first()
         .innerText();
       for (const figure of home) expect(fn6).toContain(figure);
       await page.goto(`/finance/job-costs?company=${String(J.entityId)}&view=segment&${period}`);
-      const totals = await page.getByRole('region', { name: 'All jobs in the period' }).innerText();
-      // The budget is FN6's tile of the company's totals (its grouped views show it); material
-      // used and its difference are in FN6's rows, and the suites compare them with the summary.
+      const totals = await rowOf(
+        dataGrid(page, "The period's jobs by business line"),
+        'All jobs',
+      ).innerText();
+      // The budget stands on the last line of FN6's totals; the suites compare the material used and
+      // its difference with the summary.
       expect(tiles).toHaveLength(3);
       expect(totals).toContain(tiles[0] ?? '');
     }).toPass({ timeout: 90_000 });
 
     // The project budgets lead to the jobs of the same company and period.
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     await projects
       .locator('div')
       .filter({ has: page.getByRole('heading', { name: COMPANY_1, level: 3 }) })
@@ -178,7 +178,9 @@ test.describe('as the Executive, margins and job costs against budget', () => {
       new RegExp(`^${VARIANCE} \\d{2}-\\d{2}-\\d{4} to \\d{2}-\\d{2}-\\d{4}\\.csv$`),
     );
     const text = await readFile(await file.path(), 'utf8');
-    expect(text.split('\r\n')[0]).toMatch(/^Engineer,Jobs,Material budget,Material used,/);
+    expect(text.split('\r\n')[0]).toMatch(
+      /^Engineer,Jobs,Material budget,Material of budgeted jobs,/,
+    );
     expect(text).toContain('Ravi Meena');
     expect(text).toMatch(/\r\nEvery job in the period,\d+,/);
     await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();

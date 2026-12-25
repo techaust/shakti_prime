@@ -86,6 +86,7 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
       ? undefined
       : await getArrivalRecord({ entityId: dispatch.entityId, dispatchId: dispatch.id });
   const photo = UPLOAD_LIMITS.arrival_photo;
+  const cancelled = dispatch.state === 'cancelled';
   // R2: leftover stock of the lines' items, and a delivered dispatch's return and leftovers.
   const returns = await getTranslations('returns');
   const suggestions =
@@ -119,7 +120,11 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
           dispatchNo: dispatch.dispatchNo,
           vehicleNo: dispatch.vehicleNo,
           challanNo: dispatch.challan?.challanNo ?? null,
-          challanFileId: dispatch.challan?.pdfFileId ?? null,
+          challanFileId:
+            (cancelled ? dispatch.challan?.cancelledPdfFileId : dispatch.challan?.pdfFileId) ??
+            null,
+          cancelled,
+          printedBefore: cancelled && (dispatch.challan?.pdfFileId ?? null) !== null,
           arrivalFileId: dispatch.arrivalPhotoFileId,
           picked: dispatch.lines
             .filter((l) => Number(l.qtyPicked) > 0)

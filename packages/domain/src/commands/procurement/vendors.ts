@@ -4,11 +4,13 @@ import {
   DomainError,
   newId,
   UpdateVendorInput,
+  VendorAsRead,
   VendorDto,
   type VendorAddress,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toVendorDto } from '../../queries/procurement/vendor-read';
@@ -68,7 +70,7 @@ function auditedVendor(row: VendorRow) {
 export async function lockVendor(
   ctx: CommandContext,
   vendorId: string,
-  options: { archivedToo?: boolean } = {},
+  options: { archivedToo?: boolean; undoneToo?: boolean } = {},
 ): Promise<VendorRow> {
   const [row] = await ctx.tx
     .select()
@@ -81,7 +83,8 @@ export async function lockVendor(
       reason: 'vendor_missing',
     });
   }
-  if (!row.isActive && options.archivedToo !== true) {
+  const undone = row.archivedByImport !== null && options.undoneToo === true;
+  if (!row.isActive && options.archivedToo !== true && !undone) {
     throw new DomainError('conflict', `vendor ${vendorId} is archived`, {
       reason: 'vendor_archived',
     });
@@ -144,9 +147,19 @@ export const updateVendor = defineCommand({
   input: UpdateVendorInput,
   output: VendorDto,
   auditFields: VENDOR_AUDIT_FIELDS,
+  // The note and the address are people's own words: those the form opened with stay out of the trail.
+  auditInput: (input) => ({ ...input, seen: undefined }),
   constraintReasons: { vendors_gstin_unique: 'vendor_gstin_taken' },
   async handler(ctx, input) {
     const before = await lockVendor(ctx, input.vendorId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...toVendorDto(before) },
+        dto: VendorAsRead,
+        by: lastChangeOf([before]),
+      });
+    }
     const [row] = await ctx.tx
       .update(schema.vendors)
       .set({
@@ -185,7 +198,9 @@ export const updateVendor = defineCommand({
 
 /**
  * `procurement.vendor.archive`: the vendor leaves the active list. Its quotes, people and items
- * stay on record and readable; archiving withdraws no quote.
+ * stay on record and readable; archiving withdraws no quote. A vendor the undo of an import
+ * archived may be archived by a person as well: it is then the person's word, and no later file
+ * brings it back.
  */
 export const archiveVendor = defineCommand({
   name: 'procurement.vendor.archive',
@@ -196,10 +211,10 @@ export const archiveVendor = defineCommand({
   output: VendorDto,
   auditFields: ['isActive'],
   async handler(ctx, input) {
-    await lockVendor(ctx, input.vendorId);
+    const before = await lockVendor(ctx, input.vendorId, { undoneToo: true });
     const [row] = await ctx.tx
       .update(schema.vendors)
-      .set({ isActive: false, updatedBy: ctx.principal.id })
+      .set({ isActive: false, archivedByImport: null, updatedBy: ctx.principal.id })
       .where(eq(schema.vendors.id, input.vendorId))
       .returning();
     if (!row) throw new DomainError('internal', 'vendor archive returned no row');
@@ -207,7 +222,7 @@ export const archiveVendor = defineCommand({
       aggregateType: 'vendor',
       aggregateId: row.id,
       entityId: null,
-      before: { isActive: true },
+      before: { isActive: before.isActive },
       after: { isActive: false },
     });
     ctx.emit({

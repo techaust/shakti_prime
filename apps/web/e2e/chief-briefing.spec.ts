@@ -9,8 +9,8 @@ import {
 } from './support/fixtures';
 import { CHIEF_BRIEFING } from './support/users';
 
-// AG3 (docs/runs/phase6/ag3-chief-of-staff.md point 12): the Chief of Staff's morning card at the
-// top of the Executive's and the General Manager's home. The seed (setup/chief-briefing.ts)
+// AG3 (docs/runs/phase6/ag3-chief-of-staff.md point 12): the Chief of Staff's morning card, under
+// what waits on the Executive's and the General Manager's home. The seed (setup/chief-briefing.ts)
 // records today's briefing of the journeys' first company as the Chief, with no model call; the
 // card shows it with its time, and each check that found something, read under the viewer, links
 // to its list. A General Manager sees their company's card alone; a Sales Team Lead sees none; the
@@ -44,11 +44,20 @@ test.describe('as an Executive', () => {
       mask: [list, region.getByText(/came in over the last 7 days/), page.locator('time')],
     });
 
-    // The seed's lead with no owner: the leads check links to the leads list.
+    // The seed's lead with no owner: the leads check opens the list of just those leads, as many.
     const leads = list.getByRole('link', { name: /leads? (has|have) no owner/ });
     await expect(leads).toBeVisible();
-    await leads.click();
-    await expect(page).toHaveURL(/\/leads$/);
+    await expect(async () => {
+      // Another journey may add such a lead between the two pages, so both are read again.
+      await page.goto('/home');
+      const counted = Number(/\d+/.exec((await leads.textContent()) ?? '')?.[0]);
+      await leads.click();
+      await expect(page).toHaveURL(/\/home\?list=leads_without_owner&company=1$/);
+      await expect(page.getByRole('heading', { level: 1, name: /no owner$/ })).toBeVisible();
+      expect(await page.getByRole('main').getByRole('listitem').count()).toBe(
+        Math.min(counted, 50),
+      );
+    }).toPass({ timeout: 45_000 });
   });
 
   test('finds the notice of the briefing in the notification centre', async ({ page }) => {

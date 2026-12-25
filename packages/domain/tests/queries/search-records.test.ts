@@ -57,7 +57,8 @@ import {
 const TAG = `q${testTag(22)}`;
 /** The tag with one character dropped: close in spelling, no longer contained. */
 const MISSPELT = `${TAG.slice(0, 10)}${TAG.slice(11)}`;
-const DIGITS = String(Math.floor(10_000 + Math.random() * 89_999));
+/** Five digits no phone of the database ends with before this run's own do. */
+let DIGITS: string;
 /** Dispatch numbers of this run alone, one per company. */
 const DISPATCH_NO = 100_000_000 + Math.floor(Math.random() * 800_000_000);
 
@@ -105,6 +106,20 @@ interface NewCustomer {
   lead?: boolean;
 }
 
+/** Five digits that end no customer's phone yet, another suite's or an earlier run's. */
+async function freeDigits(): Promise<string> {
+  const [free] = await asMigrator(
+    (m) => m<{ digits: string }[]>`
+      select n::text as digits from generate_series(10000, 99999) n
+       where not exists (select 1 from contact_phones p where right(p.e164, 5) = n::text)
+       order by random() limit 1`,
+  );
+  if (free === undefined) {
+    throw new Error('a phone ends with every five digits: this suite needs a fresh database');
+  }
+  return free.digits;
+}
+
 /** A customer as the commands leave one, written by the table owner. */
 async function newCustomer(input: NewCustomer): Promise<string> {
   const [account, contact, site] = [newId(), newId(), newId()];
@@ -140,6 +155,7 @@ async function newCustomer(input: NewCustomer): Promise<string> {
 let matrix: EntityMatrixFixture;
 
 beforeAll(async () => {
+  DIGITS = await freeDigits();
   owner = (await createTestPrincipal('executive')).id;
   stranger = (await createTestPrincipal('executive')).id;
   vendor = newId();
@@ -721,6 +737,8 @@ describe('searchRecords: how many reads one search makes', () => {
 });
 
 describe('the lookups find what a plain query over the policies finds, in its order', () => {
+  /** The village of the sites the projects below stand at. */
+  const GRAM = `Gram ${testTag(20)}`;
   /** Rows whose best matched text scores as the lookups score it, read under the policies alone. */
   async function plain(tx: RequestTx, texts: ReturnType<typeof sql>, q: string, limit: number) {
     const near = matchesBySimilarity(q)
@@ -759,17 +777,23 @@ describe('the lookups find what a plain query over the policies finds, in its or
         join contact_phones ph on ph.contact_id = ac.contact_id
        where a.archived_at is null and ph.e164_reversed ^@ ${tail}`;
   };
-  const projectTexts = sql`
+  // A number matches only where it holds the text: another suite's random number may resemble it.
+  const projectTexts = (q: string) => sql`
     select p.id, p.updated_at, p.project_no as text from projects p
+     where p.project_no ilike ${containsPattern(q)}
     union all
     select p.id, p.updated_at, c.account_name
-      from projects p cross join lateral app.project_customers(array[p.id]) c`;
+      from projects p cross join lateral app.project_customers(array[p.id]) c
+    union all
+    select p.id, p.updated_at, c.village
+      from projects p cross join lateral app.project_customers(array[p.id]) c
+     where c.village is not null`;
 
   beforeAll(async () => {
     // Enough close names in company 3 that the lookups stop at one of their narrow passes for
     // whoever reads that company, and go on to the last for everyone else.
     for (let n = 1; n <= 12; n++) {
-      const exact = await newCustomer({ entityId: 3, name: TAG, village: `Gram ${testTag(20)}` });
+      const exact = await newCustomer({ entityId: 3, name: TAG, village: GRAM });
       const near = await newCustomer({ entityId: 3, name: `${MISSPELT} ${String(n)}`, lead: true });
       await asMigrator(async (m) => {
         for (const [i, account] of [exact, near].entries()) {
@@ -780,10 +804,11 @@ describe('the lookups find what a plain query over the policies finds, in its or
                      round_off, grand_total, confirmed_at, confirmed_by, created_by)
             values (${order}, 3, ${no}, '2098-99', ${account}, 'farm', ${tierId('dealer')}, '08',
                     'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
-          await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
-                     scheme, flow, owner_id, created_by)
-            values (${newId()}, 3, ${no}, '2098-99', ${order}, ${account}, 'farmer_pumps', 'none',
-                    'standard', ${owner}, ${owner})`;
+          await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                     segment, scheme, flow, owner_id, created_by)
+            values (${newId()}, 3, ${no}, '2098-99', ${order}, ${account},
+                    (select id from customer_sites where account_id = ${account} limit 1),
+                    'farmer_pumps', 'none', 'standard', ${owner}, ${owner})`;
         }
       });
     }
@@ -797,13 +822,17 @@ describe('the lookups find what a plain query over the policies finds, in its or
     ['a Lead Converter who owns nothing', () => as('tele_caller_lc', [3], stranger)],
     ['a Field Engineer, their own', () => as('field_engineer', [1])],
   ];
-  const TEXTS = [
+  const TEXTS = () => [
     TAG,
     TAG.toUpperCase(),
     MISSPELT,
     TAG.slice(0, 9),
     `${TAG} Dealer`,
     `Village ${MISSPELT}`,
+    // The village of a project's own site, as it is written and close to it.
+    GRAM,
+    GRAM.slice(0, 9),
+    GRAM.toLowerCase(),
     `${TAG}/PRJ`,
     DIGITS,
     // Texts many rows of other suites match, so a lookup meets more than it hands back.
@@ -814,7 +843,7 @@ describe('the lookups find what a plain query over the policies finds, in its or
   it.each(CALLERS)('for %s', { timeout: 120_000 }, async (_label, caller) => {
     const who = caller();
     let compared = 0;
-    for (const q of TEXTS) {
+    for (const q of TEXTS()) {
       for (const limit of [20, 8]) {
         await asPrincipal(who, async (ctx) => {
           const input = { q, limit };
@@ -826,7 +855,7 @@ describe('the lookups find what a plain query over the policies finds, in its or
           if (!who.permissions.some((g) => g.key === 'projects.read')) return;
           // A project's number is looked for from three characters, its customer's name from two.
           if (q.length < 3) return;
-          const projects = await plain(ctx.tx, projectTexts, q, limit);
+          const projects = await plain(ctx.tx, projectTexts(q), q, limit);
           expect(await hits(projectSearchQuery(ctx, input)), `projects ${q}`).toEqual(projects);
           compared += projects.length;
         });

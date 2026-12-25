@@ -242,9 +242,17 @@ describe('HR2 definers', () => {
       p,
       {},
       async ({ tx }) => {
-        const rows = (await tx.execute(
-          sql`select * from app.attendance_roster(${entityId}::smallint, null, null, 200)`,
-        )) as unknown as Record<string, unknown>[];
+        // To its end, 200 at a time: earlier runs' people stand before this run's.
+        const rows: Record<string, unknown>[] = [];
+        for (let more = true; more;) {
+          const last = rows.at(-1);
+          const page = (await tx.execute(
+            sql`select * from app.attendance_roster(${entityId}::smallint, ${last?.name ?? null},
+                                                    ${last?.id ?? null}::uuid, 200)`,
+          )) as unknown as Record<string, unknown>[];
+          rows.push(...page);
+          more = page.length === 200;
+        }
         for (const row of rows) {
           expect(Object.keys(row).sort()).toEqual(
             ['active', 'id', 'joined_on', 'left_on', 'name', 'shift_id'].sort(),

@@ -1,5 +1,6 @@
 import { addColumns, createTable, schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
 import {
+  ATTENDANCE_EVENTS_TABLE,
   F3_TABLES,
   F4_TABLES,
   OUTBOX_PARENT_COLUMN,
@@ -15,7 +16,7 @@ import {
  * command waits for. Version 3 (F3): the visits, checklists, quality checks, surveys and their
  * photos, deliveries and the signatures taken on the phone, a photo's accuracy, and the record an
  * outbox command belongs to. Version 4 (F5): each photo's place in the uploader's queue; every
- * command and photo waiting on the phone stays as it was.
+ * command and photo waiting on the phone stays as it was. Version 5: the person's own check-ins.
  */
 export const fieldMigrations = schemaMigrations({
   migrations: [
@@ -38,5 +39,6 @@ export const fieldMigrations = schemaMigrations({
       toVersion: 4,
       steps: [addColumns({ table: SYNC_TABLES.photos, columns: [...PHOTO_UPLOAD_COLUMNS] })],
     },
+    { toVersion: 5, steps: [createTable(ATTENDANCE_EVENTS_TABLE)] },
   ],
 });

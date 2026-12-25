@@ -4,14 +4,15 @@ Your work is to take each installation from a confirmed order to a finished site
 
 ## Your day
 
-1. Open [Projects](/projects) to see each project and where it stands.
+1. Open [Projects](/projects). Needs attention shows what waits for you, with the button that moves it on.
 2. As a Project Manager, open [Visit schedule](/projects/schedule) to see the visits booked and who is away.
 
 ## Running a project
 
 - A project starts by itself when an order that needs installing is confirmed.
 - Assign its manager and engineers.
-- Mark each step done in order.
+- Mark each step done in order. The band on a project's page says what it waits for.
+- For a rooftop, send the papers of each approval, then record what the electricity company answered.
 - Put a project on hold, with a reason, when it cannot go on.
 - Complete it when every step is done.
 

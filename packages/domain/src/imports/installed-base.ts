@@ -302,17 +302,17 @@ export async function commitInstalledBaseBatch(
 
 /**
  * Takes back the serials an installed base job added that nothing has used since; answers how
- * many it removed and how many it kept.
+ * many it removed, and which it kept.
  */
 export async function undoInstalledBase(
   tx: RequestTx,
   jobId: string,
   serialIds: readonly string[],
-): Promise<{ removed: number; kept: number }> {
-  if (serialIds.length === 0) return { removed: 0, kept: 0 };
+): Promise<{ removed: number; kept: string[] }> {
+  if (serialIds.length === 0) return { removed: 0, kept: [] };
   const [done] = (await tx.execute(
-    sql`select app.installed_base_remove(${jobId}::uuid, ${`{${serialIds.join(',')}}`}::uuid[]) as n`,
-  )) as unknown as { n: number }[];
-  const removed = done?.n ?? 0;
-  return { removed, kept: serialIds.length - removed };
+    sql`select app.installed_base_remove(${jobId}::uuid, ${`{${serialIds.join(',')}}`}::uuid[]) as kept`,
+  )) as unknown as { kept: string[] }[];
+  const kept = done?.kept ?? [];
+  return { removed: serialIds.length - kept.length, kept };
 }

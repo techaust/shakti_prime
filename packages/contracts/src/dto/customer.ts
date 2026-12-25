@@ -11,6 +11,8 @@ import {
   SiteTypeSchema,
 } from '../crm/enums';
 import { E164Schema } from '../crm/phone';
+import { SizingKindSchema } from '../crm/sizing';
+import { SizingReviewGapSchema } from './sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ConsentDto } from '../commands/crm/customer';
 import { TagDto } from '../commands/crm/tags';
@@ -134,6 +136,10 @@ export const CustomerLeadDto = z
     ownerName: z.string().nullable(),
     updatedAt: z.iso.datetime(),
     tags: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+    /** The kinds whose newest sizing is outside its limits with nobody to review it, and why. */
+    unreviewedSizings: z.array(
+      z.object({ kind: SizingKindSchema, why: SizingReviewGapSchema }).strict(),
+    ),
   })
   .strict();
 export type CustomerLeadDto = z.infer<typeof CustomerLeadDto>;
@@ -241,6 +247,11 @@ export const Account360Dto = z
      * customer withdrew consent to calls. The numbers are then never offered as a call link.
      */
     callOptOut: z.boolean(),
+    /**
+     * Whether an erasure of one of the customer's people waits for an open order
+     * (`app.customer_erasure_waits()`): nothing new is written about them but what it needs.
+     */
+    erasureWaits: z.boolean(),
     sites: z.array(CustomerSiteDto),
     leads: z.array(CustomerLeadDto),
     tasks: z.array(CustomerTaskDto),

@@ -10,7 +10,8 @@ import { t } from '../i18n';
  * Android channel, "Work alerts"; the permission asked once after the first unlock, with a sentence
  * saying what alerts are for; the phone's own FCM token (never Expo's) sent to the office at each
  * start when it changed and whenever Firebase gives a new one; nothing sent, and Settings saying
- * alerts are not set up yet, while the build has no Firebase project (until the final phase).
+ * alerts are not set up yet, while the build has no Firebase project (until the final phase). A
+ * sign-out drops the token at Firebase, so an alert still held for it never arrives.
  */
 
 /** The channel the office's pushes name (`FCM_ANDROID_CHANNEL` on the server). */
@@ -80,9 +81,58 @@ async function unregister(deps: AlertsDeps): Promise<void> {
   if (answer.ok) await tokenStore.forgetSentAlertToken();
 }
 
-/** The phone's FCM token, or undefined when the build has no Firebase project (or it failed). */
-async function deviceToken(): Promise<string | undefined> {
+/** What `expo-notifications` answers when Firebase could not be told to drop the token. */
+const DROP_FAILED = 'E_UNREGISTER_FOR_NOTIFICATIONS_FAILED';
+
+let dropping: Promise<boolean> | undefined;
+
+async function drop(): Promise<boolean> {
+  if ((await tokenStore.alertTokenOf()) === null) return true;
   try {
+    await Notifications.unregisterForNotificationsAsync();
+  } catch (error) {
+    // No signal: tried again. Any other failure is a build with no Firebase project to tell.
+    if ((error as { code?: unknown } | null)?.code === DROP_FAILED) return false;
+  }
+  await tokenStore.forgetAlertTokenOf();
+  return true;
+}
+
+/**
+ * Drops the phone's Firebase token, once signed out: an alert sent to it, one held for a phone with
+ * no signal too, then reaches nobody. Answers false when Firebase could not be told, and the token
+ * is still to be dropped; one try at a time, however many ask.
+ */
+export function dropAlertToken(): Promise<boolean> {
+  dropping ??= drop().finally(() => {
+    dropping = undefined;
+  });
+  return dropping;
+}
+
+/**
+ * Takes down the alerts the phone still shows, once signed out: they were the person's. One that
+ * cannot be taken down says only a fixed sentence, so nothing waits for it.
+ */
+export async function clearShownAlerts(): Promise<void> {
+  await Notifications.dismissAllNotificationsAsync();
+}
+
+/**
+ * Whether the phone may fetch a token for the person signed in: not while it holds one fetched for
+ * someone else, whose alerts would arrive with theirs.
+ */
+async function mayFetchToken(userId: string): Promise<boolean> {
+  await dropping;
+  const of = await tokenStore.alertTokenOf();
+  return of === null || of === userId || dropAlertToken();
+}
+
+/** The phone's FCM token, or undefined when the build has no Firebase project (or it failed). */
+async function deviceToken(userId: string): Promise<string | undefined> {
+  try {
+    // Written first: a token fetched as the app closed is still dropped at the sign-out.
+    await tokenStore.saveAlertTokenOf(userId);
     const token = await Notifications.getDevicePushTokenAsync();
     return typeof token.data === 'string' && token.data !== '' ? token.data : undefined;
   } catch {
@@ -93,12 +143,13 @@ async function deviceToken(): Promise<string | undefined> {
 /**
  * After an unlock: the permission (asked once, unless `ask` from Turn on alerts), then the token
  * to the office when it changed, and the listener for a new one. Answers where alerts stand and
- * how to stop listening. Never throws: alerts are never a reason for the app to fail.
+ * how to stop listening, and `again` when the token of someone signed out before could not be
+ * dropped yet, so nothing was sent. Never throws: alerts are never a reason for the app to fail.
  */
 export async function startAlerts(
   deps: AlertsDeps,
   options: { ask?: boolean } = {},
-): Promise<{ state: AlertsState; stop: () => void }> {
+): Promise<{ state: AlertsState; stop: () => void; again?: true }> {
   const none = { stop: () => undefined };
   try {
     await setUpAlertChannel();
@@ -114,7 +165,11 @@ export async function startAlerts(
       if (options.ask === true && !permission.canAskAgain) await Linking.openSettings();
       return { state: { kind: 'off' }, ...none };
     }
-    const token = await deviceToken();
+    const userId = (await tokenStore.userId()) ?? '';
+    if (!(await mayFetchToken(userId))) {
+      return { state: { kind: 'unknown' }, again: true, ...none };
+    }
+    const token = await deviceToken(userId);
     if (token === undefined) return { state: { kind: 'unavailable' }, ...none };
     await register(deps, token);
     const subscription = Notifications.addPushTokenListener((next) => {

@@ -10,9 +10,11 @@ import {
   DialogTitle,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import type { ReactNode, SyntheticEvent } from 'react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useEffectEvent, type ReactNode, type SyntheticEvent } from 'react';
+import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from './failure';
-import type { CommandFailure } from './use-command';
+import { useCommand, type CommandFailure } from './use-command';
 
 /**
  * The question before a step that changes much on one press: what it is about and what follows,
@@ -51,6 +53,8 @@ export function ConfirmDialog({
 }) {
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
+    // React hands the event on to a form this is shown in, which would save itself.
+    e.stopPropagation();
     if (!pending) onConfirm();
   }
 
@@ -79,5 +83,60 @@ export function ConfirmDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Asks before a command that cannot be taken back runs. Each opening has its own idempotency key
+ * and shows only its own failure, so a double press acts once and an old refusal never greets the
+ * next question.
+ */
+export function ConfirmCommand<I, T>({
+  title,
+  body,
+  confirm,
+  action,
+  input,
+  returnFocusTo,
+  onDone,
+  onRefused,
+  onClose,
+}: {
+  title: string;
+  /** What stops or is lost, and whether it can be put back. */
+  body: string;
+  /** The button that does it, named as the button that asked. */
+  confirm: string;
+  action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>;
+  input: I;
+  returnFocusTo: ReturnFocusTo;
+  onDone: (data: T) => void;
+  /** Not done, perhaps because someone else changed it first; the question stays and says why. */
+  onRefused?: () => void;
+  onClose: () => void;
+}) {
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(action);
+  const refused = useEffectEvent(() => onRefused?.());
+  useEffect(() => {
+    if (failure !== undefined) refused();
+  }, [failure]);
+  return (
+    <ConfirmDialog
+      title={title}
+      submitLabel={confirm}
+      cancelLabel={common('cancel')}
+      closeLabel={common('close')}
+      danger
+      pending={pending}
+      failure={failure}
+      returnFocusTo={returnFocusTo}
+      onConfirm={() => {
+        run(input, onDone);
+      }}
+      onClose={onClose}
+    >
+      {body}
+    </ConfirmDialog>
   );
 }

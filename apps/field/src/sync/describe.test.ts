@@ -35,7 +35,13 @@ describe('a site edit the office kept fields of', () => {
       server,
       kept: ['village', 'address'],
     });
-    expect(view.rows).toEqual([
+    // The two the office kept are the person's to choose; the PIN went in.
+    expect(view.rows.map((r) => [r.field, r.asked, r.mineAt])).toEqual([
+      ['address', true, at],
+      ['village', true, at],
+      ['pin', false, at],
+    ]);
+    expect(view.rows.map(({ label, mine, office }) => ({ label, mine, office }))).toEqual([
       {
         label: 'conflicts.fields.address',
         mine: { text: 'Near the old well' },
@@ -107,7 +113,7 @@ describe('a check-in or a claim the office refused', () => {
     for (const reason of ['expense_receipt_missing', 'expense_project_missing']) {
       // A new claim is gone once it is refused; one the office has is there to open again.
       expect(says('create', reason)).toContain('Make the claim again');
-      expect(says('update', reason)).toContain('Open the claim in My expenses');
+      expect(says('update', reason)).toContain('Open the claim under Claims');
     }
   });
 });

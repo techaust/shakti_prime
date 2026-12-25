@@ -61,6 +61,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'text-subtle', bg: 'surface-2', kind: 'text' },
   { fg: 'border-strong', bg: 'surface', kind: 'ui' },
   { fg: 'border-strong', bg: 'bg', kind: 'ui' },
+  { fg: 'border-strong', bg: 'ground', kind: 'ui' },
   { fg: 'accent', bg: 'surface', kind: 'ui' },
   { fg: 'focus', bg: 'surface', kind: 'ui' },
   { fg: 'focus', bg: 'bg', kind: 'ui' },

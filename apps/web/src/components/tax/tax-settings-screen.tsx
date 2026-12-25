@@ -17,9 +17,17 @@ const RuleDialog = dynamic(() => import('./rule-dialog').then((m) => m.RuleDialo
 /**
  * Settings › Tax rates: the GST rates and the composite supply splits with the dates they apply.
  * Both belong to every company, so the add buttons show only while the person acts for all of
- * them; otherwise the screen says to choose All companies first.
+ * them; otherwise the screen says to choose All companies first, or, to someone who has no such
+ * choice, who can change them.
  */
-export function TaxSettingsScreen({ initial }: { initial: TaxSettingsDto }) {
+export function TaxSettingsScreen({
+  initial,
+  canChooseAll,
+}: {
+  initial: TaxSettingsDto;
+  /** Whether the person is showing one company of several, and may choose All companies. */
+  canChooseAll: boolean;
+}) {
   const t = useTranslations('taxSettings');
   const activity = useTranslations('activity');
   const common = useTranslations('common');
@@ -107,7 +115,7 @@ export function TaxSettingsScreen({ initial }: { initial: TaxSettingsDto }) {
     <div className="flex min-w-0 flex-col gap-8">
       {canChange ? null : (
         <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
-          {t('groupNote')}
+          {canChooseAll ? t('groupNote') : t('groupAsk')}
         </p>
       )}
       <FailureMessage failure={failure} />

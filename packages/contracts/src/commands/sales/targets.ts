@@ -142,7 +142,7 @@ export const MyProgressDto = z
   .strict();
 export type MyProgressDto = z.infer<typeof MyProgressDto>;
 
-/** `targets.team`: a team's progress and its callers' leaderboard for a period. */
+/** `targets.team`: a team's progress and the leaderboard of who worked in it for a period. */
 export const TeamProgressInput = z
   .object({
     entityId: EntityIdSchema.optional(),
@@ -153,10 +153,29 @@ export const TeamProgressInput = z
   .strict();
 export type TeamProgressInput = z.input<typeof TeamProgressInput>;
 
+/**
+ * Why a person who is in the team now shows no target: they cannot sign in (suspended,
+ * gone from the business, or invited and yet to sign in), their role logs no calls, or none is set
+ * for the period.
+ */
+export const WhyNoTargetSchema = z.enum(['cannot_sign_in', 'logs_no_calls', 'not_set']);
+export type WhyNoTarget = z.infer<typeof WhyNoTargetSchema>;
+
+/**
+ * A person of the team with the work they did in it in the period. When they came into it and when
+ * they left it are given for a moment inside the period, and are null otherwise; somebody who left
+ * and is back joined later than they left.
+ */
 export const LeaderboardRowDto = z
   .object({
     callerId: IdSchema,
     callerName: z.string(),
+    /** One of the team's callers now; somebody who is not has no target here. */
+    inTeam: z.boolean(),
+    joinedAt: z.iso.datetime().nullable(),
+    leftAt: z.iso.datetime().nullable(),
+    /** Null when a target is shown, and of somebody who is not in the team now. */
+    whyNoTarget: WhyNoTargetSchema.nullable(),
     metrics: z.array(MetricProgressDto),
   })
   .strict();
@@ -171,7 +190,7 @@ export const TeamProgressDto = z
     startsOn: CalendarDateSchema,
     endsOn: CalendarDateSchema,
     metric: TargetMetricSchema,
-    /** The team's target against the sum of its callers' figures. */
+    /** The team's target against all the work done in it, whoever did it and where they are now. */
     team: z.array(MetricProgressDto),
     leaderboard: z.array(LeaderboardRowDto),
   })

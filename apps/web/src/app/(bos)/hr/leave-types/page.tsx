@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listLeaveTypes } from '../../../../actions/hr';
 import { LeaveTypesScreen } from '../../../../components/hr/leave-types-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { ReadFailed } from '../../../../components/screens/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { screenAccess, screenTitle } from '../../../../screens/access';
+import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../screens/access';
 import { firstFailure } from '../../../../screens/result';
 import { settingCompanies } from '../companies';
 
@@ -19,24 +19,36 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-/** HR › Leave types (docs/03-roadmap-appendix/phase5.md §5): each company's kinds of leave and the group's. */
+/**
+ * HR › Kinds of leave (docs/03-roadmap-appendix/phase5.md §5): what people can ask for in each
+ * company and in all of them, and whether it is paid.
+ */
 export default async function LeaveTypesPage() {
-  const { principal, access } = await screenAccess(navRequires('hr-leave-types'));
+  const screen = await screenAccess(navRequires('hr-leave-types'));
+  const { principal, access } = screen;
   const t = await getTranslations('hr');
-  const list = await listLeaveTypes({});
-  const coversGroup = await executeQuery(principal, {}, (ctx) => requestCoversAllCompanies(ctx), {
-    name: 'hr.leaveTypes.coversAll',
-  });
+  const [list, coversGroup] = await Promise.all([
+    listLeaveTypes({ includeArchived: true }),
+    executeQuery(principal, {}, (ctx) => requestCoversAllCompanies(ctx), {
+      name: 'hr.leaveTypes.coversAll',
+    }),
+  ]);
+  const failure = firstFailure(list);
+  if (!list.ok || failure !== undefined) {
+    return (
+      <Page title={t('leaveTypes.title')} description={t('leaveTypes.intro')} width="detail">
+        {failure === undefined ? null : (
+          <ReadFailed title={t('leaveTypes.failed')} failure={failure} />
+        )}
+      </Page>
+    );
+  }
   return (
-    <Page title={t('leaveTypes.title')} description={t('leaveTypes.intro')}>
-      {list.ok ? (
-        <LeaveTypesScreen
-          initial={list.data}
-          companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(list)} />
-      )}
-    </Page>
+    <LeaveTypesScreen
+      initial={list.data}
+      companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
+      coversGroup={coversGroup}
+      canChooseAll={canChooseAllCompanies(screen)}
+    />
   );
 }

@@ -105,6 +105,27 @@ const ReturnLines = z
     error: 'each line once',
   });
 
+/** The lines of a return as its page showed them: what goes back, by quantity or by serial. */
+export const ReturnLinesAsRead = z.object({
+  lines: z.array(
+    z.object({
+      itemId: IdSchema,
+      qty: StockQtySchema,
+      binCode: z.string().nullable(),
+      serialNos: z.array(z.string()).transform((list) => list.toSorted()),
+    }),
+  ),
+});
+export type ReturnLinesAsRead = z.infer<typeof ReturnLinesAsRead>;
+
+/** A draft return as its form opened with it. */
+export const ReturnAsRead = ReturnLinesAsRead.extend({ reason: z.string() });
+export type ReturnAsRead = z.infer<typeof ReturnAsRead>;
+
+/** The leftovers held for a dispatch's line (or for all its lines), as the page said them. */
+export const HeldLeftoversAsRead = z.object({ qty: StockQtySchema });
+export type HeldLeftoversAsRead = z.infer<typeof HeldLeftoversAsRead>;
+
 /** A customer return from a delivered dispatch, or a supplier return from a posted receipt. */
 export const CreateReturnInput = z.discriminatedUnion('kind', [
   z
@@ -136,13 +157,19 @@ export const UpdateReturnInput = z
     kind: ReturnKindSchema,
     reason: Reason.optional(),
     lines: ReturnLines.optional(),
+    /** The return the form opened with, whose lines it replaces as a whole. */
+    seen: ReturnAsRead.strict().optional(),
   })
   .strict();
 export type UpdateReturnInput = z.input<typeof UpdateReturnInput>;
 
 /** A customer return received into the hub's quarantine bin. */
 export const ReceiveReturnInput = z
-  .object({ entityId: EntityIdSchema, returnId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    returnId: IdSchema,
+    seen: ReturnLinesAsRead.strict().optional(),
+  })
   .strict();
 export type ReceiveReturnInput = z.input<typeof ReceiveReturnInput>;
 
@@ -154,6 +181,7 @@ export const SendReturnInput = z
     vehicleNo: VehicleNoSchema.optional(),
     ewbNo: EwayBillNoSchema.optional(),
     ewbValidUntil: z.iso.datetime().optional(),
+    seen: ReturnLinesAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => (v.ewbNo === undefined) === (v.ewbValidUntil === undefined), {
@@ -271,7 +299,12 @@ export type ReuseSurplusInput = z.input<typeof ReuseSurplusInput>;
 
 /** The lots held for a draft dispatch's line (or every line's) put back. */
 export const UnholdSurplusInput = z
-  .object({ entityId: EntityIdSchema, dispatchId: IdSchema, lineId: IdSchema.optional() })
+  .object({
+    entityId: EntityIdSchema,
+    dispatchId: IdSchema,
+    lineId: IdSchema.optional(),
+    seen: HeldLeftoversAsRead.strict().optional(),
+  })
   .strict();
 export type UnholdSurplusInput = z.input<typeof UnholdSurplusInput>;
 

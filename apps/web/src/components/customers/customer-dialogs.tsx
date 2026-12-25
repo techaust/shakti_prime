@@ -52,6 +52,7 @@ import {
 } from '../../screens/contract-values';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -657,7 +658,7 @@ function ProofUpload({
 }) {
   const t = useTranslations('customers.dialogs');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const recorded = useRef<string | undefined>(undefined);
 
   const types = new Intl.ListFormat('en-IN', { type: 'disjunction' }).format(
@@ -683,7 +684,7 @@ function ProofUpload({
           checkingLong: t('consentProofChecking'),
           ready: t('consentProofReady'),
           failed: files('uploader.failed'),
-          error: (key) => errors(key),
+          error: sayError,
         },
         (fileId) => {
           recorded.current = fileId;

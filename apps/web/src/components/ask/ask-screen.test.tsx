@@ -204,3 +204,109 @@ describe('Ask shown again by Back, as the server first read it', () => {
     expect(address()).toBe('/ask');
   });
 });
+
+describe('a conversation of Ask deleted', () => {
+  let removal: ReturnType<typeof heldAction>;
+
+  /** Opens Leads and asks to delete it; the answer is the test's to give. */
+  async function deleteLeads(): Promise<void> {
+    removal = heldAction();
+    actions.deleteAskConversation.mockImplementation(removal.action);
+    window.history.replaceState(null, '', `/ask?conversation=${A}`);
+    await mount(screen(detail(A, 'Leads')));
+    await click(button(en.ask.delete.deleteButton));
+    await click(button(en.ask.delete.deleteForGood));
+    expect(removal.action.mock.calls[0]?.[0]).toEqual({ conversationId: A });
+  }
+  const deleted = async () => {
+    await removal.answer(0, { ok: true, data: { conversationId: A } });
+    await settled();
+  };
+  const listed = () => document.querySelector('nav ul')?.textContent ?? '';
+
+  it('gives its place to a new one, in the address too, when nothing else was done', async () => {
+    await deleteLeads();
+    await deleted();
+    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(address()).toBe('/ask');
+    expect(listed()).not.toContain('Leads');
+    expect(listed()).toContain('Stock');
+    expect(document.body.textContent).toContain(en.ask.delete.done);
+  });
+
+  it('leaves the conversation chosen meanwhile, its question and the address alone', async () => {
+    await deleteLeads();
+    await choose('Stock');
+    await settled();
+    await type('How many pumps?');
+    await click(button(en.ask.delete.deleteButton));
+    await deleted();
+    expect(heading()).toBe('Stock');
+    expect(box().value).toBe('How many pumps?');
+    expect(address()).toBe(`/ask?conversation=${B}`);
+    expect(listed()).not.toContain('Leads');
+    // Named, so nobody reads it as the one on the screen, whose own question still stands.
+    expect(document.body.textContent).toContain('The conversation “Leads” is deleted.');
+    expect(document.body.textContent).toContain(en.ask.delete.question);
+  });
+
+  it('gives way to the conversation still being read when the answer comes', async () => {
+    const read = heldAction();
+    actions.readAskConversation.mockImplementation(read.action);
+    await deleteLeads();
+    await choose('Stock');
+    await deleted();
+    await read.answer(0, { ok: true, data: detail(B, 'Stock') });
+    await settled();
+    expect(heading()).toBe('Stock');
+    expect(address()).toBe(`/ask?conversation=${B}`);
+  });
+
+  it('leaves a new conversation begun meanwhile, and the answer it waits for', async () => {
+    await deleteLeads();
+    await click(button(en.ask.conversations.newConversation));
+    await ask('Which stock is low?');
+    await deleted();
+    await route.answer(0, answerIn(B, 'Stock'));
+    await settled();
+    expect(heading()).toBe('Stock');
+    expect(document.querySelectorAll('article')).toHaveLength(1);
+    expect(address()).toBe(`/ask?conversation=${B}`);
+    expect(listed()).not.toContain('Leads');
+  });
+
+  it('goes although a question was asked in it meanwhile, and does not come back', async () => {
+    await deleteLeads();
+    await ask('And now?');
+    await deleted();
+    expect(heading()).toBe(en.ask.conversations.newConversation);
+    await route.answer(0, answerIn(A, 'Leads'));
+    await settled();
+    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(address()).toBe('/ask');
+    expect(listed()).not.toContain('Leads');
+  });
+
+  it('does not open again from a read of it that comes after', async () => {
+    const read = heldAction();
+    actions.readAskConversation.mockImplementation(read.action);
+    await deleteLeads();
+    await choose('Leads');
+    await deleted();
+    await read.answer(0, { ok: true, data: detail(A, 'Leads') });
+    await settled();
+    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(address()).toBe('/ask');
+  });
+
+  it('leaves everything as it was when it fails', async () => {
+    await deleteLeads();
+    await removal.answer(0, { ok: false, error: 'internal' });
+    await settled();
+    expect(heading()).toBe('Leads');
+    expect(document.querySelectorAll('article')).toHaveLength(1);
+    expect(address()).toBe(`/ask?conversation=${A}`);
+    expect(listed()).toContain('Leads');
+    expect(document.body.textContent).toContain(en.ask.delete.question);
+  });
+});

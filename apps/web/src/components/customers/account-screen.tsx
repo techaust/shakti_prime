@@ -114,6 +114,7 @@ export function AccountScreen({
   canRaiseClaim = false,
   projects,
   loans,
+  notice,
 }: {
   initial: Account360Dto;
   companies: Record<number, string>;
@@ -125,6 +126,8 @@ export function AccountScreen({
   duplicates?: AccountDuplicatesDto | undefined;
   /** R3: the caller raises warranty claims for the company shown (`inventory.warranty.write`). */
   canRaiseClaim?: boolean;
+  /** What whoever opens the customer is told first, drawn on the server: `ErasureWaitsLine`. */
+  notice?: ReactNode;
   /** J1: the customer's projects in this company, for a caller who reads projects. */
   projects?: ReactNode;
   /** J2: the customer's loans in this company, when the caller reads them. */
@@ -200,6 +203,7 @@ export function AccountScreen({
       }
     >
       <FailureMessage failure={refresh.failure} />
+      {notice}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Detail label={t('account.company')}>{companies[view.entityId] ?? ''}</Detail>
         <Detail label={t('account.gstin')}>{view.account.gstin ?? t('notRecorded')}</Detail>
@@ -598,6 +602,7 @@ function Leads({
 }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
+  const sizingT = useTranslations('sizing');
   const qualification = useTranslations('qualification');
   const untag = useCommand(untagLead);
   // The lead whose sizing panel is open: one at a time, loaded when first opened.
@@ -630,6 +635,15 @@ function Leads({
                   : t('leads.owner', { name: l.ownerName })}{' '}
                 · {formatDateTime(l.updatedAt)}
               </span>
+              {l.unreviewedSizings.map(({ kind, why }) => (
+                <p
+                  key={kind}
+                  className="border-warning bg-warning-soft rounded-lg border px-3 py-2 text-sm"
+                >
+                  {t('leads.unreviewedSizing', { kind: sizingT(`kind.${kind}`) })}{' '}
+                  {sizingT(`result.nobodyToReview.${why}`)}
+                </p>
+              ))}
               <div className="flex flex-wrap items-center gap-2">
                 {l.tags.map((tag) => (
                   <span
@@ -859,6 +873,11 @@ function Tasks({
                   ? null
                   : ` · ${t('tasks.forPerson', { name: task.assigneeName })}`}
               </span>
+              {task.routedReason === null ? null : (
+                <span className="text-text-muted text-sm">
+                  {t(`tasks.routed.${task.routedReason}`)}
+                </span>
+              )}
               {view.canWorkLeads ? (
                 <div className="flex flex-wrap gap-2">
                   <Button

@@ -44,6 +44,7 @@ import { startVoiceSession } from '../../src/commands/voice/sessions';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+import { farMoments } from '../fixtures/free-period';
 
 // G6 (docs/runs/phase6/g6-phase6-exit.md point 9, ROADMAP §8's exit gate): the promotion path end
 // to end, for each Phase 6 action type that may run on its own (`sales.quote.create`,
@@ -107,11 +108,11 @@ function run<T = unknown>(
   ) as Promise<T>;
 }
 
-/** A moment of this run's own, far in the future, so no earlier run's records fall in its windows. */
-function ownMoment(): Date {
-  const days = 50 * 365 + Math.floor(Math.random() * 10_000) * 200;
-  return new Date(Date.now() + days * DAY);
-}
+/**
+ * A moment of this case's own, far in the future, so neither an earlier run's records nor another
+ * case's fall in its windows (`farMoments()`).
+ */
+let ownMoment: () => Date;
 
 // --- The leads and the projects --------------------------------------------------------------
 
@@ -488,6 +489,7 @@ async function person(role: 'project_manager' | 'general_manager' | 'field_engin
 }
 
 beforeAll(async () => {
+  ownMoment = await farMoments(E);
   await removeQuoteRows();
   executive = await createTestPrincipal('executive');
   await clearSettings();

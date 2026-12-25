@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
+import { LeftSignInFacts } from '../../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { StaffRoleKeySchema } from '../../roles';
 
@@ -9,7 +10,11 @@ export const EntityRoleInput = z
   .object({
     entityId: EntityIdSchema,
     roleKey: StaffRoleKeySchema,
-    teamId: IdSchema.optional(),
+    /**
+     * The team in that company; null for none. Left out, a person keeps the team they are in there
+     * and a new person has none, so a change of role alone never drops a team.
+     */
+    teamId: IdSchema.nullable().optional(),
   })
   .strict();
 export type EntityRoleInput = z.infer<typeof EntityRoleInput>;
@@ -45,11 +50,15 @@ export const SetUserRolesInput = z
   .strict();
 export type SetUserRolesInput = z.infer<typeof SetUserRolesInput>;
 
-/** `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. */
+/**
+ * `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. Sent
+ * from the list of who left, it carries what that list said of the person (`seen`).
+ */
 export const SuspendUserInput = z
   .object({
     userId: IdSchema,
     reason: z.string().trim().min(1).max(200).optional(),
+    seen: LeftSignInFacts.strict().optional(),
   })
   .strict();
 export type SuspendUserInput = z.infer<typeof SuspendUserInput>;

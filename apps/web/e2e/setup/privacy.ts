@@ -4,17 +4,20 @@
 // erased them (an erased person's name is empty, so the new one is the only one found). Every
 // name and number is a test value. DP1b: that customer has a rooftop project under PM Surya Ghar
 // with its subsidy application, which the erasure keeps and names with its reason. A third customer
-// has another merged into it, which its person's erasure says it takes along.
+// has another merged into it, which its person's erasure says it takes along. A fourth has two people
+// and two notes nothing shows to be either's (fu-erase-own), with a file the tele-caller uploaded and
+// never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its
+// person's erasure waits for; a sixth had one, cancelled since, so its case can be finished.
 import { newId } from '@shakti/contracts';
-import { asMigrator, tierId } from '@shakti/db/testing';
-import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf } from '../support/users';
+import { asMigrator, PIPELINE_SEED, stageId, tierId } from '@shakti/db/testing';
+import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf, privacySharedNotes } from '../support/users';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
 
 const ENTITY = PRIVACY_JOURNEY.entityId;
 
 /**
- * DP1b: a confirmed rooftop order of the customer, its project and the project's subsidy
+ * DP1b: a dispatched rooftop order of the customer, its project and the project's subsidy
  * application, numbered afresh for each customer made. Written with the guards set aside, as J4's
  * subsidy fixtures are, since no command writes them in one go.
  */
@@ -31,7 +34,7 @@ async function addSubsidyProject(m: Sql, account: string, by: string): Promise<v
                tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
       values (${order}, ${ENTITY}, ${`JRN/SO/2098-99/${n}`}, '2098-99', ${account}, 'farm', ${site},
-              ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${by}, ${by})`;
+              ${tierId('retail')}, '08', 'intra', 'dispatched', 0, 0, 0, 0, 0, 0, 0, now(), ${by}, ${by})`;
     await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                segment, scheme, flow, owner_id, created_by)
       values (${project}, ${ENTITY}, ${`JRN/PRJ/2098-99/${n}`}, '2098-99', ${order}, ${account}, ${site},
@@ -53,13 +56,67 @@ async function addMergedCustomer(m: Sql, kept: string, name: string, by: string)
   });
 }
 
+/**
+ * A second person on the customer and two notes typed since, with a lead of its own: on a customer
+ * two people share nothing shows whose the notes and the lead are.
+ */
+async function addFamily(
+  m: Sql,
+  account: string,
+  other: { name: string; phone: string },
+  notes: readonly string[],
+  by: string,
+  uploader?: string,
+): Promise<void> {
+  const contact = newId();
+  await m`insert into contacts (id, name, created_by) values (${contact}, ${other.name}, ${by})`;
+  await m`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${account}, ${contact}, 'family', ${by})`;
+  await m`delete from contact_phones where e164 = ${other.phone}`;
+  await m`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          values (${newId()}, ${contact}, ${other.phone}, true, ${by})`;
+  await m`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
+          values (${newId()}, ${ENTITY}, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${by})`;
+  for (const body of notes) {
+    await m`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
+            values (${newId()}, ${ENTITY}, ${account}, 'note', ${by}, ${body})`;
+  }
+  if (uploader === undefined) return;
+  const file = newId();
+  await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+                             account_id, created_by)
+          values (${file}, ${ENTITY}, 'customer_document', 'local', ${`${String(ENTITY)}/customer_document/${file}`},
+                  'Journey paper.pdf', 'application/pdf', 10, ${'e'.repeat(64)}, 'ready', ${account}, ${uploader})`;
+}
+
+/** A confirmed order of the customer with nothing sent, invoiced or paid: it is under way. */
+async function addOpenOrder(m: Sql, account: string, by: string): Promise<void> {
+  const site = newId();
+  const order = newId();
+  const n = order.replaceAll('-', '').slice(-8);
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into customer_sites (id, account_id, type, village, district, created_by)
+      values (${site}, ${account}, 'borewell', 'Journey order village', 'Jaipur', ${by})`;
+    await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
+               tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+               tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+      values (${order}, ${ENTITY}, ${`JRW/SO/2098-99/${n}`}, '2098-99', ${account}, 'farm', ${site},
+              ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${by}, ${by})`;
+  });
+}
+
 async function ensurePerson(
   m: Sql,
   farm: string,
   person: string,
   phone: string,
   by: string,
-  extra?: 'subsidy' | 'merged',
+  extra?:
+    | 'subsidy'
+    | 'merged'
+    | 'order'
+    | { other: string; phone: string; notes: readonly string[]; uploader?: string },
 ): Promise<void> {
   const [found] = await m<{ account: string; projects: number }[]>`
     select ac.account_id as account,
@@ -85,10 +142,63 @@ async function ensurePerson(
           values (${newId()}, ${contact}, ${phone}, true, ${by})`;
   if (extra === 'subsidy') await addSubsidyProject(m, account, by);
   if (extra === 'merged') await addMergedCustomer(m, account, `${farm} before`, by);
+  if (extra === 'order') await addOpenOrder(m, account, by);
+  if (typeof extra === 'object') {
+    const { other, phone: theirs, notes, uploader } = extra;
+    await addFamily(m, account, { name: other, phone: theirs }, notes, by, uploader);
+  }
+}
+
+/**
+ * An erasure whose order was cancelled since, as the erasure and the notice scan leave it: the
+ * person is gone, and the customer's name waits to be erased. Made again once a run finished it.
+ */
+async function ensureReadyCase(m: Sql, farm: string, by: string): Promise<void> {
+  const [found] = await m`select 1 from accounts where name = ${farm} limit 1`;
+  if (found) return;
+  const [account, contact, order, request] = [newId(), newId(), newId(), newId()];
+  const orderNo = `JRC/SO/2098-99/${order.replaceAll('-', '').slice(-8)}`;
+  const today = m`(now() at time zone 'Asia/Kolkata')::date`;
+  await m`insert into accounts (id, type, name, erasure_reached_at, created_by)
+          values (${account}, 'farm', ${farm}, now(), ${by})`;
+  await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, ${ENTITY}, ${by}, ${by})`;
+  await m`insert into contacts (id, name, archived_at, created_by) values (${contact}, '', now(), ${by})`;
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type,
+               tier_id, place_of_supply_state, supply_kind, state, cancel_reason, subtotal, cgst, sgst, igst,
+               tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+      values (${order}, ${ENTITY}, ${orderNo}, '2098-99', ${account}, 'farm', ${tierId('retail')}, '08',
+              'intra', 'cancelled', 'Not needed', 0, 0, 0, 0, 0, 0, 0, now(), ${by}, ${by})`;
+  });
+  const reach = {
+    at: new Date().toISOString(),
+    full: [account],
+    people: [contact],
+    ...Object.fromEntries(
+      ['shared', 'own', 'kept', 'near', 'keptChats', 'keptCalls', 'theirs'].map((k) => [k, []]),
+    ),
+  };
+  const erasure = {
+    erased: { people: 1, phones: 1 },
+    kept: [{ record: 'audit_trail', count: 1, reason: 'audit_trail' }],
+    waiting: [{ record: 'customer', count: 1, orderId: order, orderNo }],
+    reach,
+  };
+  await m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+            received_on, due_on, state, handled_by, erased_at, erasure_json, ready_at, created_by)
+          values (${request}, ${ENTITY}, 'erasure', 'contact', ${contact}, 'Asked by letter to be forgotten',
+                  ${today}, ${today} + 30, 'in_progress', ${by}, now(), ${m.json(erasure)}, now(), ${by})`;
+  await m`insert into privacy_request_items (id, entity_id, request_id, kind, record_id, order_id, created_by)
+          values (${newId()}, ${ENTITY}, ${request}, 'customer', ${account}, ${order}, ${by})`;
 }
 
 /** Makes the privacy fixtures. */
-export async function ensurePrivacyJourneys(executiveId: string): Promise<void> {
+export async function ensurePrivacyJourneys(
+  executiveId: string,
+  teleCallerId: string,
+): Promise<void> {
   await asMigrator(async (m) => {
     for (const [i, project] of PROJECTS.entries()) {
       const j = privacyJourneyOf(project);
@@ -109,6 +219,21 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
         executiveId,
         'merged',
       );
+      await ensurePerson(m, j.sharedFarm, j.sharedPerson, `+9198700001${String(i)}3`, executiveId, {
+        other: j.sharedOther,
+        phone: `+9198700001${String(i)}4`,
+        notes: privacySharedNotes(j.sharedPerson),
+        uploader: teleCallerId,
+      });
+      await ensurePerson(
+        m,
+        j.orderFarm,
+        j.orderPerson,
+        `+9198700001${String(i)}5`,
+        executiveId,
+        'order',
+      );
+      await ensureReadyCase(m, j.readyFarm, executiveId);
     }
     // RCREF's officer, always the same, and none for Shakti Motor Pumps.
     const { officer, contactCompany, noOfficerCompany } = PRIVACY_JOURNEY;
@@ -117,6 +242,20 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
             on conflict (entity_id) do update
               set name = excluded.name, email = excluded.email, phone = excluded.phone`;
     await m`delete from privacy_contacts where entity_id = ${noOfficerCompany.entityId}`;
+    // An erasure in hand, for the General Manager to read, once.
+    const { readFarm, readPerson, readNote } = PRIVACY_JOURNEY;
+    await ensurePerson(m, readFarm, readPerson, '+919870000190', executiveId, {
+      other: `${readPerson}'s son`,
+      phone: '+919870000191',
+      notes: [readNote],
+    });
+    await m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+              received_on, due_on, state, handled_by, created_by)
+            select ${newId()}, ${ENTITY}, 'erasure', 'contact', c.id, 'Asked by letter to be forgotten',
+                   (now() at time zone 'Asia/Kolkata')::date,
+                   (now() at time zone 'Asia/Kolkata')::date + 30, 'in_progress', ${executiveId}, ${executiveId}
+              from contacts c where c.name = ${readPerson}
+               and not exists (select 1 from privacy_requests r where r.contact_id = c.id)`;
     // A case of company 1 for the General Manager to read, once.
     const reader = privacyJourneyOf('desktop-light');
     const [found] = await m<{ id: string }[]>`

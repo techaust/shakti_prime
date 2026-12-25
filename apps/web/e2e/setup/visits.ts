@@ -1,7 +1,7 @@
 // J9's visit journey fixtures (`e2e/visits.spec.ts`, docs/03-roadmap-appendix/phase4.md §8.2),
 // written by the seed on the host, afresh each run. In company 1, which has a WhatsApp number
-// (whatsapp.ts): its `visit_booked` template, approved as Meta's event would approve it and mapped
-// as an Executive maps it; per journey project, a customer who writes on WhatsApp and agreed to
+// (whatsapp.ts): its `visit_booked` and `visit_cancelled` templates, approved as Meta's event would
+// approve them and mapped as an Executive maps them; per journey project, a customer who writes on WhatsApp and agreed to
 // messages there, a project of theirs with its five standard steps open and no visit (it waits
 // in the queue), and a second project with a visit the WhatsApp assistant proposed from the time
 // the customer picked of its offer on their chat, for the Field Engineer on the journey's day from
@@ -37,15 +37,19 @@ const scope = { entityIds: [E] };
 const workers = principalFor('system:workers', [E], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
 const waIdOf = (typed: string): string => `91${typed.replace(/\D/g, '')}`;
 
-/** The company's `visit_booked` template, registered, approved and mapped. */
-async function ensureTemplate(executive: Principal): Promise<void> {
-  const { name, label } = VISIT_JOURNEY.template;
+/** The company's template of a visit's message, registered, approved and mapped. */
+async function ensureTemplate(
+  executive: Principal,
+  milestone: 'visit_booked' | 'visit_cancelled',
+  { name, label }: { name: string; label: string },
+  params: string[],
+): Promise<void> {
   const made = await executeCommand(executive, scope, registerWhatsAppTemplate, {
     entityId: E,
     name,
     label,
     category: 'utility',
-    params: ['Engineer', 'Date and time'],
+    params,
     buttons: [],
     header: 'none',
   });
@@ -56,7 +60,7 @@ async function ensureTemplate(executive: Principal): Promise<void> {
   });
   await executeCommand(executive, scope, setWhatsAppMilestone, {
     entityId: E,
-    milestone: 'visit_booked',
+    milestone,
     templateId: made.id,
     isActive: true,
   });
@@ -69,7 +73,13 @@ export async function ensureVisitJourneys(people: {
   fieldEngineer: string;
 }): Promise<VisitJourneySeed> {
   const executive = principalFor('executive', [1, 2, 3, 4], { id: people.executive });
-  await ensureTemplate(executive);
+  await ensureTemplate(executive, 'visit_booked', VISIT_JOURNEY.template, [
+    'Engineer',
+    'Date and time',
+  ]);
+  await ensureTemplate(executive, 'visit_cancelled', VISIT_JOURNEY.cancelTemplate, [
+    'Date and time',
+  ]);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       const like = `${P}%`;

@@ -1,10 +1,12 @@
 import {
   ArchiveBinInput,
   ArchiveHubInput,
+  BinAsRead,
   BinDto,
   CreateBinInput,
   CreateHubInput,
   DomainError,
+  HubAsRead,
   HubDto,
   newId,
   UpdateBinInput,
@@ -12,6 +14,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { insertBatches } from '../../command/insert-batches';
@@ -250,7 +253,10 @@ export const createHub = defineCommand({
   },
 });
 
-/** `inventory.hub.update`: a hub's code, name and site; its kind stays as made. */
+/**
+ * `inventory.hub.update`: a hub's code, name and site; its kind stays as made. The form saves them
+ * together, so it sends the hub it opened with (`seen`).
+ */
 export const updateHub = defineCommand({
   name: 'inventory.hub.update',
   permission: 'inventory.stock.adjust',
@@ -265,6 +271,14 @@ export const updateHub = defineCommand({
     const before = await lockHub(ctx, input.hubId);
     if (before.archivedAt !== null) {
       throw new DomainError('conflict', 'hub archived', { reason: 'hub_archived' });
+    }
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...before },
+        dto: HubAsRead,
+        by: lastChangeOf([before]),
+      });
     }
     const [after] = await ctx.tx
       .update(schema.warehouses)
@@ -391,7 +405,10 @@ export const createBin = defineCommand({
   },
 });
 
-/** `inventory.bin.update`: a bin's code, and the kind of a storage, quarantine or surplus bin. */
+/**
+ * `inventory.bin.update`: a bin's code, and the kind of a storage, quarantine or surplus bin. The
+ * form sends the bin it opened with (`seen`).
+ */
 export const updateBin = defineCommand({
   name: 'inventory.bin.update',
   permission: 'inventory.stock.adjust',
@@ -406,6 +423,14 @@ export const updateBin = defineCommand({
     const before = await lockBin(ctx, input.binId);
     if (before.archivedAt !== null) {
       throw new DomainError('conflict', 'bin archived', { reason: 'bin_archived' });
+    }
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { code: before.code, kind: before.kind },
+        dto: BinAsRead,
+        by: lastChangeOf([before]),
+      });
     }
     const [after] = await ctx.tx
       .update(schema.bins)

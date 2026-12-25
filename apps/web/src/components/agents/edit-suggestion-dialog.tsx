@@ -20,6 +20,7 @@ import { editSuggestion } from '../../actions/agents';
 import { agentFieldName } from '../../screens/agents';
 import { dueFromLocal, localFromIso } from '../../screens/customers';
 import { DateTime } from '../date-time';
+import { WroteAgain } from './wrote-again';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -109,6 +110,7 @@ function EditSuggestionForm({
           </p>
         </div>
       )}
+      <WroteAgain item={item} live newTab />
       {item.fields.map((field) => {
         const name = agentFieldName(field.name);
         const label = name === undefined ? field.name : t(`fields.${name}`);

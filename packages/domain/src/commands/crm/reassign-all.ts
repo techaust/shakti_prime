@@ -35,7 +35,8 @@ interface LeadRow {
  * A caller whose assign right covers a team only is offered, and may name, the people of that
  * team. Refuses a target who is not among them, or a round that finds no converter present;
  * answers how many leads moved (at most `REASSIGN_ALL_LIMIT` a run), how many of the leaver's
- * leads the caller can see still remain, and whether the caller's reach is a team's.
+ * leads the caller can see still remain, and whether the caller's reach is a team's: by the right to
+ * assign, or by the leads they read, since a lead they do not read is neither moved nor counted.
  * Queues behind the company's other handovers.
  */
 export const reassignAllLeads = defineCommand({
@@ -128,7 +129,9 @@ export const reassignAllLeads = defineCommand({
       entityId: input.entityId,
       moved,
       remaining: left?.remaining ?? 0,
-      teamOnly: !hasGrant(ctx.principal.permissions, 'crm.lead.assign', 'entity'),
+      teamOnly: !(['crm.lead.assign', 'crm.lead.read'] as const).every((key) =>
+        hasGrant(ctx.principal.permissions, key, 'entity'),
+      ),
     };
   },
 });

@@ -8,3 +8,5 @@ export type { CompositeParts, CompositeQuery } from './composite';
 export { computeLine } from './compute-line';
 export type { LineInput } from './compute-line';
 export { computeDocument } from './compute-document';
+export { taxByRate } from './tax-by-rate';
+export type { RatedLine } from './tax-by-rate';

@@ -55,7 +55,7 @@ export function assertJobCompaniesCovered(
 
 /**
  * Refuses a file whose content was already added in the company: a job of another upload with
- * the same bytes that is adding its rows, has added them, or stopped with rows added. A job left
+ * the same bytes that is adding its rows, has added them, or has added some of them. A job left
  * before adding, or undone, does not count. `lock` first takes the company's lock on that content
  * until the transaction ends, so of two jobs of one content committing at once the second waits
  * and then finds the first.
@@ -83,7 +83,8 @@ export async function assertContentNotImported(
         ne(f.id, file.id),
         or(
           inArray(j.state, ['committing', 'committed']),
-          and(eq(j.state, 'failed'), gt(j.committedRows, 0)),
+          // Stopped, or back at its check, with some of its rows added.
+          and(inArray(j.state, ['failed', 'previewed']), gt(j.committedRows, 0)),
         ),
       ),
     )
@@ -92,6 +93,35 @@ export async function assertContentNotImported(
     throw new DomainError('conflict', 'this file was imported before', {
       reason: 'import_file_duplicate',
     });
+  }
+}
+
+/**
+ * Lets one job at a time add customers in a company, and one add vendors, until the transaction
+ * ends: a batch that looks for the twins of its rows under it sees all that other jobs have added,
+ * and none adds one between the look and the batch's own rows. Leads and customers files take the
+ * same lock, since both make customers, one for each company the job's rows name; vendors have one
+ * for the group, whose list they are.
+ *
+ * A batch holds its job's row and nothing else others wait for when it asks, and asks for the
+ * companies in the order of their ids; a job's other steps (its check, its start, its undo) and
+ * the commands that add one record never ask. So a holder never waits for one who waits for it.
+ */
+export async function lockAdding(
+  tx: RequestTx,
+  job: Pick<JobRow, 'entityId' | 'entityIds'>,
+  kind: ImplementedImportKind,
+): Promise<void> {
+  const keys =
+    kind === 'vendors'
+      ? ['vendors']
+      : [...new Set([job.entityId, ...(job.entityIds ?? [])])]
+          .sort((x, y) => x - y)
+          .map((entityId) => `customers:${String(entityId)}`);
+  for (const key of keys) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`import-adding:${key}`}, 0))`,
+    );
   }
 }
 

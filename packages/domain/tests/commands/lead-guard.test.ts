@@ -837,7 +837,7 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
     expect(log.entries).toEqual([]);
   });
 
-  it('two jobs whose rows share new numbers in opposite orders both commit at once', async () => {
+  it('two jobs whose rows share new numbers in opposite orders: one adds them, the other asks', async () => {
     const importer = await narrowImporter();
     const numbers = Array.from({ length: 16 }, () => digits());
     const lines = numbers.map((phone, i) => `Shared ${String(i + 1)},${phone},Sikar`);
@@ -847,7 +847,8 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
       await run(importer, commitImportJob, { entityId: 1, jobId: job.id });
     }
     // A budget too short for a set-based try, and a clock that stands still: both batches go row
-    // by row, in file order, at the same time. Neither holds a number, so neither waits.
+    // by row, in file order, at the same time. The company's lock lets one add at a time, so the
+    // two never wait for each other's numbers, and the second sees who the first has added.
     const results = await withSettings(
       { logger: memoryLogger(), now: () => 0, budgetMs: NO_SET_BASED_BUDGET },
       () =>
@@ -857,9 +858,20 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
           ),
         ),
     );
-    for (const done of results) {
-      expect(done).toMatchObject({ state: 'committed', committedRows: 16, failedBatch: null });
-    }
+    const added = results.findIndex((job) => job.state === 'committed');
+    expect(results[added]).toMatchObject({ committedRows: 16, failedBatch: null });
+    expect(results[1 - added]).toMatchObject({
+      state: 'committing',
+      committedRows: 0,
+      failedBatch: null,
+    });
+    // The next batch finds only rows held back, so the job goes back to the person who sent it.
+    const held = added === 0 ? backward : forward;
+    expect(await run(importer, commitImportBatch, { entityId: 1, jobId: held.id })).toMatchObject({
+      state: 'previewed',
+      validRows: 16,
+      committedRows: 0,
+    });
   });
 
   /**
@@ -1045,13 +1057,13 @@ describe('an import batch begun late, and two jobs sharing numbers (the last-mil
     const importer = await narrowImporter();
     const job = await previewedJob(importer, [`Cut One,${digits()},Sikar`]);
     await run(importer, commitImportJob, { entityId: 1, jobId: job.id });
-    // The set-based try is made with all the budget; its first five statements (the colleague
-    // check, the pipelines, their first stages, the share lock on the first stage and the lead
-    // sources) find all the time left, and the key's claim finds one second left before the
+    // The set-based try is made with all the budget; its first six statements (the colleague
+    // check, the caller's team, the pipelines, their first stages, the share lock on the first stage
+    // and the lead sources) find all the time left, and the key's claim finds one second left before the
     // deadline, which becomes its statement timeout. The clock reads 0 after that, so the
     // row-by-row slice has all its time.
     const deadline = importBatchSettings.budgetMs - ROW_BY_ROW_SLICE_MS;
-    const readings = [0, 0, 0, 0, 0, 0, 0, deadline - 1_000];
+    const readings = [0, 0, 0, 0, 0, 0, 0, 0, deadline - 1_000];
     const log = memoryLogger();
     // The row's key is claimed elsewhere for three seconds: the set-based insert waits and is cut
     // off after one second, and the row-by-row claim waits out the rest within its lock wait.

@@ -41,6 +41,7 @@ function row(kind: 'customer' | 'lead', first: LeadState, second: LeadState): Du
     createdAt: '2026-10-06T04:30:00.000Z',
     first: side(1, first),
     second: side(2, second),
+    mergeByManager: false,
   });
 }
 

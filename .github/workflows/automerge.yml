@@ -82,7 +82,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       ONE_PULL_REQUEST: ${{ inputs.pull_request }}
       # The files that define the checks, for MERGE_RULE and OWN_CHECKS alike. This list, with
-      # PACKAGE_KEYS below, is the one place that names them; the documents name only their kinds:
+      # PACKAGE_KEYS and LOCK_KEYS below, is the one place that names them; the documents name only
+      # their kinds:
       # - the workflows, and the settings, ignore files and programs the checks run with: a check
       #   passes unread when any of them leaves a file out, is emptied or ends the run early;
       # - what the test configs load before the tests, and what the Playwright config imports;
@@ -104,7 +105,8 @@ jobs:
       #   (`default-model.ts`) waits for the owner's reading alone: no live run is asked for on it
       #   while neither EVAL_PATHS nor agent-evals.yml names it.
       # Left out, since ordinary work changes them: the copy lint's own settings
-      # (`copy-lint.config.json`: each new button key), the journeys' seeds and the lockfile.
+      # (`copy-lint.config.json`: each new button key) and the journeys' seeds. The lockfile is
+      # judged by its entries (LOCK_KEYS).
       # The names count in any capitals, as a Windows runner reads them, so they are written small.
       CHECKS_PATH: |
         def checks_path: ascii_downcase |
@@ -161,7 +163,7 @@ jobs:
       # - `babel`, `prettier` and `jest`, where those tools take settings from;
       # - each dependency that is no plain version range: a package of the workspace, a folder, an
       #   alias or an address can stand under a tool's name. A change of a range is an ordinary
-      #   dependency bump, whose lockfile pnpm checks. A prerelease has three numbers
+      #   dependency bump, whose lockfile LOCK_KEYS judges. A prerelease has three numbers
       #   before it (`5.0.0-rc.1`), and what ends as an archive's name does (`.tgz`, `.tar`,
       #   `.tar.gz`) is no plain version. `packageManager`, `engines` and `devEngines` do not count.
       PACKAGE_KEYS: |
@@ -180,6 +182,218 @@ jobs:
            (("dependencies", "devDependencies", "optionalDependencies", "peerDependencies") as $key
             | list($key) | select(.value | plain_range | not))]
           | from_entries;
+      # The entries of a pnpm-lock.yaml that are no plain registry package, as one flat list of names
+      # and values, since `pnpm install --frozen-lockfile` takes a lockfile that puts a folder, an
+      # archive, a repository, an address or another package in a tool's place, with no
+      # package.json changed (docs/runs/phase7/fu-lockfile-judged.md holds what pnpm takes and
+      # refuses). A name whose value differs between two commits waits for the owner. Not on the list
+      # is only:
+      # - a package `name@version` whose resolution is its sha512 integrity and nothing else, with
+      #   the plain fields pnpm writes beside it, and its snapshot;
+      # - a dependency at a plain version, with the peers pnpm writes in brackets after it, that has
+      #   its snapshot. An alias is on the list as "`string-width-cjs` is `string-width`", without
+      #   its version, so that a bump of one that is there stays ordinary;
+      # - a specifier: pnpm refuses one that is not the package.json's, which PACKAGE_KEYS judges;
+      # - the pnpm that `packageManager` asks for, in a document of its own before the last one, with
+      #   its own programs (`@pnpm/exe.linux-x64`) at the same version and nothing beside them.
+      # A package of the scope `@jsr` is never plain: pnpm takes it from another registry by itself.
+      # On the list too, as "`esbuild` has commands", is each package with commands, again without its
+      # version: pnpm puts those of every package the lockfile installs on the path of the install
+      # scripts that `allowBuilds` lets run, before the machine's own programs, so one called `node`
+      # would run in its place while the checks install their packages.
+      # And so is, as "`vitest` brings `vite`", a peer with commands that a workspace package gets
+      # through a dependency of its own: pnpm puts them into that package's `node_modules/.bin`, on
+      # the path of its scripts, by the lockfile's word alone (`autoInstallPeers`). One that is a
+      # dependency of its own anyway, at the same version, is not, nor one marked optional: pnpm adds
+      # nothing for either there.
+      # `leaves` reads the file line by line, with `jq -Rs`, and knows only the forms pnpm writes: it
+      # stops with an error at any other line (an anchor, a comment, a tab), at one out of place and
+      # at a name given twice, since pnpm reads much more YAML than it writes and a part that is
+      # passed over could say anything. When pnpm writes a form these definitions do not know (a new
+      # pnpm, or a package whose own text needs one), every change of the lockfile waits, the
+      # summary names the line, and a pull request of its own teaches them the form first
+      # (docs/runbooks/slice-integration.md, section 8). `shown` is what a summary says of the
+      # names, which come from the pull request.
+      LOCK_KEYS: |
+        def quoted: "'(?:[ -&(-~]|'')*'";
+        def in_quotes: "'(?:[^']|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"";
+        def plain_start: "(?:[A-Za-z0-9^~<=./()\\\\$+;_]|[^\\x00-\\x7f])";
+        def scalar: "(?:\(in_quotes)|\(plain_start)(?:[^: ]|:(?=[^ ])| +(?=[^ #]))*)";
+        def part: "(?:\(in_quotes)|\(plain_start)(?:[^: ,\\[\\]{}]|:(?=[^ ,\\[\\]{}])| (?=[^ #:,\\[\\]{}]))*)";
+        def pair: "(?:\(quoted)|[A-Za-z0-9_$][A-Za-z0-9_.$-]*(?: [A-Za-z0-9_.$-]+)*): \(part)";
+        def flow: "\\{\(pair)(?:, \(pair))*\\}|\\[\(part)(?:, \(part))*\\]|\\{\\}";
+        def key_line:
+          "\\A(?<indent>(?:  )*)(?<key>\(quoted)|[A-Za-z0-9._$](?:[!#-&(-9;-~]|:(?=[^ ])| (?=[<>=^~]))*):(?: (?<value>\(scalar)|\(flow)|\\|2?[-+]?))?\\z";
+        def item_line: "\\A(?<indent>(?:  )*)- (?<item>\(quoted)|[A-Za-z0-9][A-Za-z0-9@/._~+-]*)\\z";
+        def bare: if startswith("'") then .[1:-1] | gsub("''"; "'") else . end;
+        # A group that matched nothing is null, whichever jq this is.
+        def captured($form): capture($form) | map_values(if . == "" then null else . end);
+        # An error is the number of the line that stops the reader.
+        def leaves:
+          "[\\x00-\\x09\\x0b-\\x1f\\x{7f}-\\x{9f}\\x{2028}\\x{2029}\\x{feff}]" as $never
+          | split("\n") as $lines
+          | if $lines[-1] != "" or length == 0 then error([1, ($lines | length)] | max)
+            elif test($never) then error([$lines | to_entries[] | select(.value | test($never)) | .key + 1] | first)
+            else [$lines | to_entries[] | select(.value != "")] end
+          | key_line as $key_line
+          | item_line as $item_line
+          | (if .[0].value == "---" then 0 else 1 end) as $first
+          | ($first + (map(select(.value == "---")) | length)) as $documents
+          # takes: what may stand under the line before: "anything" after a name with no value, "items"
+          # after the first item of its list, "nothing" after a value; or the lines of a text of several
+          # lines, "text" and, for the first of them, "text at 6": it says by itself how far in they stand.
+          | [foreach .[] as {key: $before, value: $line} ({doc: $first, path: [], takes: "nothing"};
+              (.path | length) as $deep
+              | .leaf = null
+              | if (.takes | startswith("text")) and ($line | startswith("      ")) then
+                  if .takes == "text at 6" and $line[6:7] == " " then error($before + 1)
+                  elif $line[6:] == "" then . else .takes = "text" end
+                elif $line == "---" then {doc: (.doc + 1), path: [], takes: "nothing"}
+                elif $line | test("\\A *- ") then
+                  ($line | captured($item_line) // error($before + 1)) as $l
+                  | if (.takes | IN("anything", "items") | not) or ($l.indent // "" | length) != $deep * 2 then
+                      error($before + 1) else . end
+                  | .takes = "items"
+                  | .items += 1
+                  | .leaf = {doc, path: (.path + ["- \($l.item | bare)"]), value: .items, line: ($before + 1)}
+                else
+                  ($line | captured($key_line) // error($before + 1)) as $l
+                  | (($l.indent // "" | length) / 2) as $depth
+                  | if $depth > $deep or ($depth == $deep and $depth > 0 and .takes != "anything") then
+                      error($before + 1) else . end
+                  | .path = .path[:$depth] + [$l.key | bare]
+                  | .takes = (if $l.value == null then "anything"
+                      elif $l.value | startswith("|") | not then "nothing"
+                      # Only a deprecation is a text of several lines, which stand under it, six spaces in.
+                      elif $depth != 2 or .path[0] != "packages" or .path[2] != "deprecated" then error($before + 1)
+                      elif $l.value | startswith("|2") then "text" else "text at 6" end)
+                  | .items = 0
+                  | .leaf = {doc, path, value: $l.value, line: ($before + 1)}
+                end;
+              .leaf | values)]
+          | if (map([.doc, .path]) | unique | length) != length then
+              error([group_by([.doc, .path])[] | select(length > 1) | .[1].line] | min)
+            elif (map(select(.path == ["lockfileVersion"])) | length) != $documents then error($lines | length - 1)
+            else . end
+          | . as $all
+          | [range(length) | $all[.] as $leaf
+             | select($leaf.value != null or ($all[. + 1].path | length) <= ($leaf.path | length))
+             | $leaf];
+        def lock_keys:
+          "[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?" as $version
+          | "(?:@[A-Za-z0-9_~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9._~-]*" as $name
+          | "(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))*" as $peers
+          | def plain($form):
+              test("\\A\($form)\\z") and (test("\\A@jsr/|\\.(?:tgz|tar|tar\\.gz)(?:\\(|\\z)"; "i") | not);
+            def is_dependency: IN("dependencies", "devDependencies", "optionalDependencies");
+            leaves as $leaves
+          | $leaves[-1].doc as $main
+          # The version of pnpm that each document before the main one is there for.
+          | ([$leaves[] | select(.path[2:] == ["packageManagerDependencies", "pnpm", "version"])
+              | {key: "\(.doc)", value}] | from_entries) as $pnpm
+          | def pnpms($doc; $package; $at):
+              $doc == $main or (($package == "pnpm" or ($package | startswith("@pnpm/exe."))) and $at == $pnpm["\($doc)"]);
+            def pnpms_own($doc; $entry):
+              ($entry | capture("\\A(?<package>.[^@]*)@(?<at>.*)\\z") // {}) as {$package, $at}
+              | pnpms($doc; $package // ""; $at);
+          # Each package that has an entry: whether it is one of the registry's, by its integrity alone,
+          # whether it has commands, whatever `hasBin` says (pnpm reads `'true'` and `yes` as true too),
+          # and its peers.
+            (reduce ($leaves[] | select(.path[0] == "packages")) as
+                {$doc, path: [$top, $package, $field, $more, $last], $value} ({};
+              .["\($doc) \($package)"] |=
+                (.plain = (.plain or ($field == "resolution" and $more == null
+                    and ($package | plain("\($name)@\($version)")) and pnpms_own($doc; $package)
+                    and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z"))))
+                  | if $field == "hasBin" then .commands = true
+                    elif $field == "peerDependencies" and $more != null then .peers[$more] = true
+                    elif $field == "peerDependenciesMeta" and $last == "optional" and $value == "true" then
+                      .optional[$more] = true
+                    else . end))) as $registry
+          # The package a dependency stands for, with its version and peers: its own name's or, for an alias,
+          # the one its value names.
+          | def target($doc; $dep; $value):
+              "\($doc) " + ($value // "" | bare | if test("\\A@?[^@(]+@") then . else "\($dep)@\(.)" end);
+            def without_peers: sub("\\(.*"; "");
+          # Each snapshot, and what it depends on.
+            (reduce ($leaves[] | select(.path[0] == "snapshots")) as {$doc, path: [$top, $package, $kind, $dep], $value} ({};
+              .["\($doc) \($package)"] |= (. // {}
+                | if $dep != null and ($kind | is_dependency) then .[$dep] = (target($doc; $dep; $value) | without_peers) else . end)
+            )) as $snapshots
+          | [$leaves[] | select(.path[0] == "importers" and .path[4] == "version" and (.path[2] | is_dependency))
+             | . as {$doc, path: [$top, $of, $kind, $dep], $value}
+             | {in: "\($doc) \($of)", $dep, is: target($doc; $dep; $value)}
+            ] as $direct
+          | (reduce $direct[] as $one ({}; .[$one.in][$one.dep] = ($one.is | without_peers))) as $own
+          | reduce (
+              # A peer that a workspace package gets through a dependency of its own: pnpm puts its commands
+              # beside those of the package's own dependencies, unless it is one of these itself. One of
+              # their names at another version, or for another package, can bring a command they lack.
+              ($direct[] | . as {$in, $dep, $is}
+                | $registry[$is | without_peers] as $entry
+                | $entry.peers // {} | keys[]
+                | $snapshots[$is][.] as $held
+                | select($held and $registry[$held].commands and ($entry.optional[.] or $own[$in][.] == $held | not))
+                | ["\($dep) brings \(.)", true]),
+              ($leaves[]
+              | . as {$doc, $path, $value}
+              | $path as [$top, $of, $kind, $dep, $field]
+              | ($path | length) as $deep
+              | def entry($at):
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
+                  | [$where + ($at | map(if test("[ \"]") then tojson else . end) | join(" > ")), [$path, $value]];
+                def commands:
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
+                  | select($kind == "hasBin") | $of | capture("\\A(?<package>\($name))@")
+                  | ["\($where)\(.package) has commands", true];
+                def dependency:
+                  ($value // "" | bare) as $to
+                  | if ($dep | plain($name) | not) or (pnpms($doc; $dep; $to) | not) then entry([$of, $dep])
+                    elif $to | plain("\($version)\($peers)") then
+                      if $snapshots["\($doc) \($dep)@\($to)"] then empty else entry([$of, $dep]) end
+                    elif ($to | plain("\($name)@\($version)\($peers)")) and $snapshots["\($doc) \($to)"] then
+                      ["\($dep) is \($to | capture("\\A(?<package>\($name))@").package)", true]
+                    else entry([$of, $dep]) end;
+                if $top == "importers" then
+                  (($kind | is_dependency) or ($kind == "packageManagerDependencies" and $dep == "pnpm")) as $known
+                  | if $value == "{}" and ($deep == 2 or ($deep == 3 and $kind == "configDependencies")) then empty
+                    elif $known and $deep == 5 and $field == "specifier" and $value != null then empty
+                    elif $known and $deep == 5 and $field == "version" then dependency
+                    else entry($path) end
+                elif $top == "packages" and $deep > 1 then
+                  if $registry["\($doc) \($of)"].plain | not then entry([$top, $of]), commands
+                  elif $kind == "hasBin" then commands
+                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "deprecated", "bundledDependencies") then
+                    empty
+                  # The two that say which peers there are, only as pnpm writes them.
+                  elif $kind == "peerDependencies" and $deep == 4 then empty
+                  elif $kind == "peerDependenciesMeta" and $deep == 5 and $field == "optional" then empty
+                  else entry($path) end
+                elif $top == "snapshots" and $deep > 1 then
+                  ($of | without_peers) as $package
+                  | if ($of | plain("\($name)@\($version)\($peers)") | not) or $registry["\($doc) \($package)"] == null
+                      or (pnpms_own($doc; $of) | not) then entry([$top, $of])
+                  elif $deep == 2 and $value == "{}" then empty
+                  elif $deep == 3 and $kind == "optional" then empty
+                  elif $deep == 4 and $kind == "transitivePeerDependencies" then empty
+                  elif $deep == 4 and ($kind | IN("dependencies", "optionalDependencies")) then dependency
+                  else entry($path) end
+                else entry($path) end)) as [$name, $what]
+              ({}; .[$name] |= if . == [true] then . else . + [$what] end);
+        # Each name with what became of it, for a person to read: at most five, on one line.
+        def shown:
+          map((.name | gsub("(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))"; "")
+              | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:#\" -]"; "?")
+              | if length > 80 then .[:77] + "..." elif test("[^ ]") then . else "?" end)
+            + " (\(.how))")
+          | unique
+          | if length > 5 then "\(.[:5] | join(", ")) and \(length - 5) more"
+            elif length > 0 then join(", ") else empty end;
+        def lock_changes:
+          .[0] as $was | .[1] as $is
+          | [$was + $is | keys[] | select($was[.] != $is[.])
+             | {name: ., how: (if $was[.] == null then "new" elif $is[.] == null then "gone" else "changed" end)}]
+          | shown;
       # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
       # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $moved:
@@ -187,16 +401,17 @@ jobs:
       # the commits of main that commit does not hold. Read from that commit and its merge base with
       # main: $files: every path that differs (a renamed file both as it was and as it is), with
       # `odd` where either side is no plain file but a link or a submodule; $whole: whether that
-      # list is complete; $scripts: the package.json files that differ in a key of PACKAGE_KEYS.
+      # list is complete; $scripts: the package.json files that differ in a key of PACKAGE_KEYS and
+      # the lockfiles that differ in an entry of LOCK_KEYS, each with what differs in brackets.
       # A link is read as the file it points to, whose later changes nothing here would see, and a
       # name that is not UTF-8 reaches this workflow with its bytes replaced (U+FFFD), so it cannot
       # be read back: a person looks at both, with or without the label.
       # Only the owner's pull requests and Dependabot's minor and patch bumps merge; a Dependabot
       # group is minor and patch by .github/dependabot.yml, a single bump needs the same major. A
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
-      # (owner, 13-10-2026): CHECKS_PATH, and the PACKAGE_KEYS of any package.json, so a
-      # dependency bump still merges on green. The label lets it through only while the approval
-      # stands (the step below).
+      # (owner, 13-10-2026): CHECKS_PATH, the PACKAGE_KEYS of any package.json and the LOCK_KEYS of
+      # any lockfile, so a dependency bump still merges on green. The label lets it through only
+      # while the approval stands (the step below).
       # G6: $evaled is true when the pull request changes a path of EVAL_PATHS below, and $evals
       # the state of the latest `Agent evals` run on the tested commit (none, running, passed or
       # failed); such a pull request merges only once that run passed.
@@ -207,7 +422,7 @@ jobs:
           | any;
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
-          + [$scripts[] | "\(.) (a key the checks depend on)"]
+          + $scripts
         | unique as $checks
         | [$files[] | select(.odd) | .filename] as $odd
         | if $pr.state != "OPEN" then "skip: not open"
@@ -306,14 +521,14 @@ jobs:
       # push only took main into the branch for it. An absent file is absent, not empty: when
       # two sides are the same the merge is the third, absent or not, and otherwise a file added
       # or deleted on one side and changed on another, or a conflict in `git merge-file`, ends
-      # the approval. A package.json's PACKAGE_KEYS are merged the same way key by key, so a key
-      # main changed is kept and one both sides changed differently ends the approval. So does
-      # a commit that cannot be compared, a comparison with no merge base or at GitHub's 300
-      # files, a file listed by a comparison and found at none of the commits, and one over the
-      # contents API's size limit.
+      # the approval. A package.json's PACKAGE_KEYS are merged the same way key by key, and a
+      # lockfile's LOCK_KEYS name by name, so a key main changed is kept and one both sides changed
+      # differently ends the approval. So does a commit that cannot be compared, a comparison with
+      # no merge base or at GitHub's 300 files, a file listed by a comparison and found at none of
+      # the commits, and one that GitHub does not give whole or that cannot be read as its kind.
       # `judged` reads the two comparisons and prints `lapse<TAB><why>`, or a line
-      # `checks<TAB><path>` or `scripts<TAB><path>` per file to judge, each path's parts
-      # %-encoded, so a name prints on one line and goes into the address as it is
+      # `checks<TAB><path>`, `scripts<TAB><path>` or `lock<TAB><path>` per file to judge, each
+      # path's parts %-encoded, so a name prints on one line and goes into the address as it is
       # (apps/web/src/merge-workflows.test.ts runs these definitions).
       OWN_CHECKS: |
         def judged:
@@ -328,10 +543,11 @@ jobs:
               | unique[]
               | (if checks_path then "checks"
                  elif test("(^|/)package\\.json$"; "i") then "scripts"
+                 elif test("(^|/)pnpm-lock\\.yaml$"; "i") then "lock"
                  else empty end) as $kind
               | "\($kind)\t\(split("/") | map(@uri) | join("/"))"
             end;
-        def scripts_merge:
+        def unmerged:
           .[0] as $ours | .[1] as $base | .[2] as $theirs | .[3] as $pushed
           | [[.[] | keys[]] | unique[]
              | . as $key
@@ -339,8 +555,53 @@ jobs:
              | . as [$o, $b, $t, $p]
              | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
              | select($merged == null or $merged != $p)
-             | $key]
-          | if length == 0 then empty else join(", ") end;
+             | {name: $key, how: (if $p == [] then "gone" elif $merged == [] then "new" else "changed" end)}];
+        def scripts_merge: unmerged | if length == 0 then empty else map(.name) | join(", ") end;
+      # Two functions of the shell, for the look and for PUSH_JUDGE: each reads them with `eval`.
+      READ_FILE: |
+        # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
+        # the commit has no such file; answers 1 when GitHub does not give it whole and 2 when the
+        # read itself failed. The contents API gives no text over 1 MiB but still names the blob,
+        # which is then read by itself (up to 100 MiB); either way the bytes must be that blob's.
+        fetch() {
+          local answer="$RUNNER_TEMP/response" error="$RUNNER_TEMP/error" sha
+          rm -f "$3"
+          if ! gh api "repos/${GH_REPO}/contents/$1?ref=$2" > "$answer" 2> "$error"; then
+            if grep -q 'HTTP 404' "$error"; then return 0; fi
+            return 2
+          fi
+          sha=$(jq -er 'select(type == "object" and .type == "file") | .sha' "$answer") || return 1
+          if jq -e '.encoding == "none"' "$answer" > /dev/null; then
+            gh api "repos/${GH_REPO}/git/blobs/${sha}" > "$answer" 2> "$error" || return 2
+          fi
+          jq -er 'select(.encoding == "base64") | .content' "$answer" | base64 -d > "$3" 2> /dev/null
+          # The blob's name by git's own rule, not by `git hash-object`: outside a repository git
+          # takes its own default, which Git 3 changes to SHA-256.
+          if [ "$({ printf 'blob %s\0' "$(stat -c %s "$3")"; cat "$3"; } | sha1sum)" != "$sha  -" ]; then
+            rm -f "$3"
+            return 1
+          fi
+        }
+        # What is judged of the file $2, which stands at path $1: the PACKAGE_KEYS of a
+        # package.json or the LOCK_KEYS of a lockfile, as JSON. Fails unless the file holds one JSON
+        # object whose scripts and dependencies are lists, or a lockfile as pnpm writes it; of a
+        # lockfile it then prints which line stops it.
+        keys_of() {
+          local found
+          case "${1,,}" in
+            *pnpm-lock.yaml)
+              found=$(jq -Rsrc "$LOCK_KEYS"' try lock_keys catch
+                if type == "number" then "it holds a line pnpm does not write (line \(.))" else error(.) end' \
+                "$2" 2> /dev/null) || return 1
+              printf '%s\n' "$found"
+              [[ "$found" == \{* ]]
+              ;;
+            *)
+              jq -sc "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
+                then .[0] | package_keys else error("not one object") end' "$2" 2> /dev/null
+              ;;
+          esac
+        }
       # Judges everything pushed since the approved commit as one push from BEFORE (that commit) to
       # AFTER (the tested head). Prints `stands`, `lapse<TAB><why the approval does not stand>`, or
       # `unread<TAB><what GitHub failed to hand over>`, which says nothing about the approval.
@@ -361,6 +622,7 @@ jobs:
         work="${RUNNER_TEMP}/checks-ok"
         rm -rf "$work"
         mkdir -p "$work"
+        eval "$READ_FILE"
         # Whether the last read failed because GitHub has no such thing, and not on the way.
         not_found() { grep -q 'HTTP 404' "$work/error"; }
         # The pull request's own changes at a commit: the merge base with the base branch, and
@@ -369,21 +631,6 @@ jobs:
           gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" \
             --jq '{merge_base: .merge_base_commit.sha,
                    files: [.files[]? | {filename, previous_filename}]}' 2> "$work/error"
-        }
-        # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
-        # the commit has no such file; answers 1 when GitHub does not give it whole and 2 when the
-        # read itself failed.
-        fetch() {
-          rm -f "$3"
-          if gh api "repos/${GH_REPO}/contents/$1?ref=$2" > "$work/response" 2> "$work/error"; then
-            jq -e 'type == "object" and .type == "file" and .encoding == "base64"
-                   and (.content | type) == "string"' "$work/response" > /dev/null || return 1
-            jq -r .content "$work/response" | base64 -d > "$3"
-          elif not_found; then
-            return 0
-          else
-            return 2
-          fi
         }
         # Whether two files are the same, an absent one the same only as another absent one.
         same() {
@@ -408,16 +655,6 @@ jobs:
             git merge-file -p "$1" "$2" "$3" > "$4"
           else
             return 1
-          fi
-        }
-        # The PACKAGE_KEYS of a package.json as JSON, `{}` where the file is absent; fails unless the
-        # file holds one JSON object and its scripts and dependencies are lists.
-        scripts_of() {
-          if [ -e "$1" ]; then
-            jq -sc "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
-              then .[0] | package_keys else error("not one object") end' "$1"
-          else
-            echo '{}'
           fi
         }
         onto=${BASE_REF#refs/heads/}
@@ -461,15 +698,24 @@ jobs:
               lapse "the push changed ${path} beyond taking main into the branch"
             fi
           else
+            judging='scripts_merge' parts=keys
+            if [ "$kind" = lock ]; then judging="${LOCK_KEYS} unmerged | shown" parts=entries; fi
             scripts=''
-            for side in ours base theirs pushed; do
-              if ! one=$(scripts_of "$dir/$side"); then
-                lapse "the keys of ${path} could not be read"
+            for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
+              at=${side#* } side=${side%% *} one='{}'
+              if [ -e "$dir/$side" ] && ! one=$(keys_of "$path" "$dir/$side"); then
+                # A lockfile that taking main in left byte for byte as main has it needs no reading.
+                if [ "$kind" = lock ] && same "$dir/pushed" "$dir/theirs" \
+                  && merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged" \
+                  && same "$dir/merged" "$dir/pushed"; then
+                  continue 2
+                fi
+                lapse "the ${parts} of ${path} could not be read at ${at}${one:+: ${one}}"
               fi
               scripts+="${one}"$'\n'
             done
-            if ! changed=$(jq -rs "${CHECKS_PATH} ${OWN_CHECKS} scripts_merge" <<< "$scripts"); then
-              lapse "the keys of ${path} could not be read"
+            if ! changed=$(jq -rs "${CHECKS_PATH} ${OWN_CHECKS} ${judging}" <<< "$scripts"); then
+              lapse "the ${parts} of ${path} could not be read"
             fi
             if [ -n "$changed" ]; then
               lapse "the push changed ${changed} of ${path} beyond taking main into the branch"
@@ -502,6 +748,7 @@ jobs:
         run: |
           set -euo pipefail
           main_sha() { gh api "repos/${GH_REPO}/git/ref/heads/main" --jq .object.sha; }
+          eval "$READ_FILE"
           status=0
           say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
           # A pull request that cannot be read is named and left to the next look, whatever failed; the
@@ -565,21 +812,20 @@ jobs:
               <<< "$trees"
           }
 
-          # The PACKAGE_KEYS of a package.json (its path %-encoded) at a commit. Where the file is not
-          # there, or is not one JSON object GitHub gives whole, the answer names the commit, so it
-          # is never the same as another commit's. Fails when the read itself failed.
-          scripts_at() {
-            local answer
-            if answer=$(gh api "repos/${GH_REPO}/contents/$1?ref=$2" 2> "$RUNNER_TEMP/error"); then
-              jq -r 'select(.type == "file" and .encoding == "base64") | .content' <<< "$answer" \
-                | base64 -d 2> /dev/null \
-                | jq -cs "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
-                    then .[0] | package_keys else error("not one object") end' 2> /dev/null \
-                || echo "none at $2"
-            elif grep -q 'HTTP 404' "$RUNNER_TEMP/error"; then
-              echo "none at $2"
+          # What is judged of a package.json or a lockfile (its path %-encoded) at a commit. Where the
+          # file is not there, or cannot be read whole as what it is, the answer names the commit,
+          # so it is never the same as another commit's, and then why. Fails when the read itself
+          # failed.
+          keys_at() {
+            local file="$RUNNER_TEMP/file" got=0 found=''
+            fetch "$1" "$2" "$file" || got=$?
+            if [ "$got" = 2 ]; then return 1; fi
+            if [ "$got" = 0 ] && [ ! -e "$file" ]; then
+              echo "none at $2: absent"
+            elif [ "$got" != 0 ] || ! found=$(keys_of "$1" "$file"); then
+              echo "none at $2: ${found:-it cannot be read whole}"
             else
-              return 1
+              printf '%s\n' "$found"
             fi
           }
 
@@ -660,7 +906,7 @@ jobs:
 
           judge() {
             local number=$1 tested=$2 ci=$3 made=$4 pr changed files whole compared behind base path
-            local was is moved scripts decision branch now head evaled evals unlabelled verdict why
+            local was is what moved scripts decision branch now head evaled evals unlabelled verdict why
             if ! pr=$(details "$number"); then
               unread "$number" "its details could not be read"
               return
@@ -681,14 +927,32 @@ jobs:
             scripts='[]'
             while IFS= read -r path; do
               [ -n "$path" ] || continue
-              if ! was=$(scripts_at "$path" "$base") || ! is=$(scripts_at "$path" "$tested"); then
+              if ! was=$(keys_at "$path" "$base") || ! is=$(keys_at "$path" "$tested"); then
                 unread "$number" "the keys of ${path} could not be read"
                 return
               fi
-              if [ "$was" != "$is" ]; then
-                scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
+              if [ "$was" = "$is" ]; then continue; fi
+              what="a key the checks depend on"
+              if [[ "${path,,}" == *pnpm-lock.yaml ]]; then
+                if [[ "$is" == *": absent" ]]; then
+                  what="it is deleted"
+                elif [[ "$was" == *": absent" ]]; then
+                  what="it is new"
+                elif [[ "$is" != \{* ]]; then
+                  what=${is#*: }
+                elif [[ "$was" != \{* ]]; then
+                  what="where it comes from main, ${was#*: }"
+                else
+                  if ! what=$(printf '%s\n' "$was" "$is" | jq -rs "$LOCK_KEYS lock_changes"); then
+                    unread "$number" "the entries of ${path} could not be compared"
+                    return
+                  fi
+                  if [ -z "$what" ]; then continue; fi
+                  what="an entry that is more than a plain registry package: ${what}"
+                fi
               fi
-            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"; "i"))
+              scripts=$(jq -c --arg p "$path ($what)" '. + [$p]' <<< "$scripts")
+            done < <(jq -r '.[].filename | select(test("(^|/)(package\\.json|pnpm-lock\\.yaml)$"; "i"))
               | split("/") | map(@uri) | join("/")' <<< "$files")
             moved=false
             if [ "$ci" = failed ] && ! moved=$(main_moved "$made"); then

@@ -46,8 +46,9 @@ export const providerCalls = pgTable(
      */
     opportunityId: uuid('opportunity_id'),
     /**
-     * The customer's phone called; it is never copied here, only named. Cleared when the number
-     * comes off the customer or the customer is anonymised, so the call never holds a number back.
+     * The customer's phone called, or the one an inbound call came from when one person of the
+     * company has it; it is never copied here, only named. Cleared when the number comes off the
+     * customer or the customer is anonymised, so the call never holds a number back.
      */
     contactPhoneId: uuid('contact_phone_id').references(() => contactPhones.id, {
       onDelete: 'set null',

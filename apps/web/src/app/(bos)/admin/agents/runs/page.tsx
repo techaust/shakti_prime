@@ -9,7 +9,7 @@ import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { AGENT_TRACES_REQUIRE, runsQuery } from '../../../../../screens/agent-runs';
-import { screenAccess, screenTitle } from '../../../../../screens/access';
+import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Admin › Agents › Runs (G6, docs/runs/phase6/g6-phase6-exit.md point 10): one company's agent runs
- * of the last 30 days, by agent and outcome, each with its trace when one is kept. Opened with
+ * of the last 30 days, the one chosen at the top or on the page, by agent and outcome, each with
+ * its trace when one is kept. Opened with
  * Admin › Agents' control, the audit trail and the Executive's agent control (an Executive); no
  * menu entry, only Admin › Agents' link.
  */
@@ -31,11 +32,12 @@ export default async function AgentRunsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { access, activeEntityId } = await screenAccess(REQUIRES);
+  const { access, activeEntityId, principal } = await screenAccess(REQUIRES);
+  const names = companyNames(access);
   const t = await getTranslations('agents.runs');
   const query = runsQuery(await searchParams, {
-    entityIds: access.entities.map((e) => e.entityId),
-    fallbackEntityId: activeEntityId ?? access.entities[0]?.entityId,
+    entityIds: principal.entityIds,
+    fallbackEntityId: activeEntityId ?? principal.entityIds[0],
     agents: AGENT_ROLE_KEYS,
     outcomes: AGENT_RUN_OUTCOMES,
   });
@@ -49,7 +51,7 @@ export default async function AgentRunsPage({
           ...(query.outcome === undefined ? {} : { outcome: query.outcome }),
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
         });
-  const companyName = access.entities.find((e) => e.entityId === entityId)?.entityName;
+  const companyName = entityId === undefined ? undefined : names[entityId];
   return (
     <Page
       title={t('title')}
@@ -67,6 +69,7 @@ export default async function AgentRunsPage({
           page={page.data}
           query={query}
           entityId={entityId}
+          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }))}
           agents={AGENT_ROLE_KEYS}
           outcomes={AGENT_RUN_OUTCOMES}
         />

@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 import { formatDateTime } from '../../screens/format';
 import { PhotoPlace } from '../files/photo-place';
 import { useOpenFile } from '../files/use-open-file';
-import { FailureMessage } from '../screens/failure';
+import { ActFailure } from './act-failure';
 
 /**
- * F3: the customer's signature beside the project's handover step: who signed, when, who recorded
+ * F3: the customer's signature on the Handover tab: who signed, when, who recorded
  * it, where it was signed, and Open signature for a person who reads the file. The newest one
  * stands; an earlier one is kept and counted.
  */
@@ -19,8 +19,8 @@ export function HandoverSignature({ view }: { view: HandoverSignatureViewDto }) 
   const { signature } = view;
   if (signature === null) return null;
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-sm" data-dynamic>
+    <div className="flex min-w-0 flex-col items-start gap-2 break-words">
+      <span data-dynamic>
         {t('signedBy', {
           signer: signature.signerName,
           date: formatDateTime(signature.createdAt),
@@ -28,7 +28,7 @@ export function HandoverSignature({ view }: { view: HandoverSignatureViewDto }) 
         })}
       </span>
       {view.count > 1 ? (
-        <span className="text-text-muted text-sm">{t('earlier', { count: view.count - 1 })}</span>
+        <span className="text-text-muted">{t('earlier', { count: view.count - 1 })}</span>
       ) : null}
       {signature.canOpen ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -45,7 +45,7 @@ export function HandoverSignature({ view }: { view: HandoverSignatureViewDto }) 
           </Button>
         </div>
       ) : null}
-      <FailureMessage failure={file.failure} />
+      <ActFailure failure={file.failure} />
     </div>
   );
 }

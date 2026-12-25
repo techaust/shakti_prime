@@ -91,7 +91,8 @@ function Side({
 /**
  * A duplicate card (CRM-03): the two customers, or the two leads, side by side with why they were
  * put forward and how sure the match is. A person holding `crm.lead.merge` merges them or sets the
- * pair aside; everyone else who sees both sides reads the card.
+ * pair aside; everyone else who sees both sides reads the card. A pair that is a manager's to merge
+ * (`mergeByManager`) says so where Merge would be.
  */
 export function DuplicateCard({
   row,
@@ -157,17 +158,22 @@ export function DuplicateCard({
             >
               {t('notSame')}
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                onMerge(row);
-              }}
-            >
-              {t('merge')}
-            </Button>
+            {row.mergeByManager ? null : (
+              <Button
+                size="sm"
+                onClick={() => {
+                  onMerge(row);
+                }}
+              >
+                {t('merge')}
+              </Button>
+            )}
           </div>
         ) : null}
       </div>
+      {canMerge && row.mergeByManager ? (
+        <p className="text-text-muted text-sm">{t('mergeByManager')}</p>
+      ) : null}
       <FailureMessage failure={dismiss.failure} />
     </article>
   );

@@ -18,7 +18,10 @@ async function addLead(page: Page, first: string, company?: string): Promise<str
   const name = `${first} ${String(Date.now()).slice(-6)}`;
   await page.goto('/leads/new');
   if (company !== undefined) {
-    await page.getByLabel('Company', { exact: true }).selectOption({ label: company });
+    // A choice made before the page's scripts are there leaves the lines of business as they were.
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: company });
   }
   await page.getByLabel('Customer name').fill(name);
   await page.getByLabel('Mobile number').fill(freshMobile());
@@ -165,7 +168,7 @@ test.describe('company numbers as an Executive', () => {
     await openInWorkspace(page, lead);
     await expect(
       page.getByText(
-        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call.',
+        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the call result to save the call.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('region', { name: 'Call from the screen' })).toHaveCount(0);

@@ -29,18 +29,21 @@ export function formatPhone(e164: string): string {
   return india ? `+91 ${india[1] ?? ''} ${india[2] ?? ''}` : e164;
 }
 
-const MONEY_TYPED = /^(\d{1,12})(?:\.(\d{1,2}))?$/;
+/** Digits, grouped by commas or not, with up to two decimals, after a rupee sign or none. */
+const MONEY_TYPED = /^(?:₹\s*)?(\d[\d,]*)(?:\.(\d{1,2}))?$/;
 
 /**
  * What a person types into a price box (`24,750`, `₹ 24750.5`) as the two-decimal money string
  * the API carries (`24750.50`); undefined when it is not an amount. Only the spelling changes:
- * the digits are kept as typed, so no rounding happens here.
+ * the digits are kept as typed, so no rounding happens here. A space between the digits is wrong:
+ * several cells of a sheet pasted into one box come as `100 200 300`.
  */
 export function moneyFromTyped(typed: string): string | undefined {
-  const cleaned = typed.replaceAll(/[\s,₹]/g, '');
-  const match = MONEY_TYPED.exec(cleaned);
+  const match = MONEY_TYPED.exec(typed.trim());
   if (!match) return undefined;
-  const [, whole = '', paise = ''] = match;
+  const [, grouped = '', paise = ''] = match;
+  const whole = grouped.replaceAll(',', '');
+  if (whole.length > 12) return undefined;
   return `${whole.replace(/^0+(?=\d)/, '')}.${paise.padEnd(2, '0')}`;
 }
 

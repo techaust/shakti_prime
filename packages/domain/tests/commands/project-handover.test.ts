@@ -34,12 +34,8 @@ import { approveSubsidyGate } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { cmcEndsOn, cmcRunStep, type CmcTerm } from '../../src/projects/cmc';
 import { istDay } from '../../src/projects/schedule';
-import {
-  cmcNextReminderOn,
-  cmcRegisterCounts,
-  getProjectHandover,
-  listCmcRegister,
-} from '../../src/queries/projects/handover';
+import { cmcNextReminderOn, getProjectHandover } from '../../src/queries/projects/handover';
+import { listContracts, readProjectBoard } from '../../src/queries/projects/project-board';
 import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
 import { handoverKitGaps } from '../../src/queries/projects/paper-gaps';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
@@ -660,7 +656,7 @@ describe('the reads (point 9)', () => {
     );
     expect(refused).toBe('forbidden');
     const listed = await read(otherManager, (ctx) =>
-      listCmcRegister(ctx, { entityId: E, state: 'active' }),
+      listContracts(ctx, { entityId: E, state: 'active' }),
     ).then(
       () => 'read',
       (e: unknown) => (e as { code?: string }).code,
@@ -668,43 +664,63 @@ describe('the reads (point 9)', () => {
     expect(listed).toBe('forbidden');
   });
 
-  it('the register: a state’s terms by end date, a page at a time, with the counts', async () => {
-    const counts = await read(gm, (ctx) => cmcRegisterCounts(ctx, { entityId: E }));
-    expect(counts.active).toBeGreaterThan(0);
-    const seen: string[] = [];
-    let cursor: string | undefined;
-    let pages = 0;
-    for (;;) {
-      const page: CmcRegisterPageDto = await read(gm, (ctx) =>
-        listCmcRegister(ctx, {
-          entityId: E,
-          state: 'active',
-          limit: 1,
-          ...(cursor === undefined ? {} : { cursor }),
-        }),
-      );
-      pages += 1;
-      for (const line of page.items) {
-        expect(line.state).toBe('active');
-        expect(line.customerName).not.toBe('');
-        expect(line.nextReminderOn).toBe(cmcNextReminderOn(line));
-        seen.push(`${line.endsOn}|${line.id}`);
+  it('the register: a state’s terms by end date, a page at a time, with the tab’s count', async () => {
+    const pages = async (input: Record<string, unknown>) => {
+      const lines: CmcRegisterPageDto['items'] = [];
+      let cursor: string | undefined;
+      for (let n = 0; n < 500; n += 1) {
+        const page: CmcRegisterPageDto = await read(gm, (ctx) =>
+          listContracts(ctx, {
+            entityId: E,
+            limit: 1,
+            ...input,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        );
+        for (const line of page.items) {
+          expect(line.customerName).not.toBe('');
+          expect(line.nextReminderOn).toBe(cmcNextReminderOn(line));
+          lines.push(line);
+        }
+        if (page.nextCursor === null) break;
+        cursor = page.nextCursor;
       }
-      if (page.nextCursor === null || pages > 500) break;
-      cursor = page.nextCursor;
+      const order = lines.map((l) => `${l.endsOn}|${l.id}`);
+      expect(order).toEqual([...order].sort());
+      expect(new Set(order).size).toBe(order.length);
+      return lines;
+    };
+    // Other suites open terms in this company as they run (J4's net meter approval), so the lists
+    // are checked against this suite's own terms, each listed once, and the count against them.
+    const own = (states: readonly string[]) =>
+      asMigrator(
+        (m) => m<{ id: string }[]>`
+          select c.id::text from cmc_register c
+           where c.entity_id = ${E} and c.state in ${m([...states])} and c.project_id::text like ${like}`,
+      ).then((rows) => rows.map((r) => r.id));
+    const active = await pages({ state: 'active' });
+    expect(active.every((l) => l.state === 'active')).toBe(true);
+    const running = await own(['active']);
+    expect(running.length).toBeGreaterThan(1);
+    expect(active.map((l) => l.id)).toEqual(expect.arrayContaining(running));
+    // Opened on nothing chosen it holds those due and those ended, which the tab counts.
+    const [due, ended] = running;
+    for (const [id, state] of [
+      [due, 'due'],
+      [ended, 'expired'],
+    ] as const) {
+      const line = active.find((l) => l.id === id);
+      if (line === undefined) throw new Error('two of this suite’s contracts are needed');
+      await setTerm(line.id, { ...line, state });
     }
-    expect(seen).toEqual([...seen].sort());
-    expect(new Set(seen).size).toBe(seen.length);
-    // Other suites open terms in this company as they run (J4's net meter approval), so the list is
-    // checked against this suite's own running terms, each listed once, and the counts against it.
-    const own = await asMigrator(
-      (m) => m<{ id: string }[]>`
-        select c.id::text from cmc_register c
-         where c.entity_id = ${E} and c.state = 'active' and c.project_id::text like ${like}`,
+    const open = await pages({});
+    expect(open.every((l) => l.state === 'due' || l.state === 'expired')).toBe(true);
+    const ours = await own(['due', 'expired']);
+    expect(ours).toEqual(expect.arrayContaining([due, ended]));
+    expect(open.map((l) => l.id)).toEqual(expect.arrayContaining(ours));
+    const board = await read(gm, (ctx) =>
+      readProjectBoard(ctx, { view: 'going', entityId: E, limit: 1 }),
     );
-    expect(own.length).toBeGreaterThan(0);
-    const listed = new Set(seen.map((s) => s.split('|')[1]));
-    for (const { id } of own) expect(listed.has(id), id).toBe(true);
-    expect(counts.active).toBeGreaterThanOrEqual(own.length);
+    expect(board.counts.contracts).toBeGreaterThanOrEqual(ours.length);
   });
 });

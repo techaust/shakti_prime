@@ -14,6 +14,7 @@
     "./class-rules": "./src/class-rules.ts",
     "./bar-chart": "./src/bar-chart.tsx",
     "./beside-row": "./src/beside-row.tsx",
+    "./changed-facts": "./src/changed-facts.tsx",
     "./checkbox": "./src/checkbox.tsx",
     "./day-line": "./src/day-line.tsx",
     "./deferred-menu": "./src/deferred-menu.tsx",
@@ -24,6 +25,7 @@
     "./fold": "./src/fold.tsx",
     "./held-notice": "./src/held-notice.tsx",
     "./join": "./src/join.ts",
+    "./keep-dates": "./src/keep-dates.tsx",
     "./limit-bar": "./src/limit-bar.tsx",
     "./line-chart": "./src/line-chart.tsx",
     "./list-beside": "./src/list-beside.tsx",
@@ -41,6 +43,7 @@
     "./suggest-box": "./src/suggest-box.tsx",
     "./switch": "./src/switch.tsx",
     "./todo-list": "./src/todo-list.tsx",
+    "./unit-input": "./src/unit-input.tsx",
     "./wait-band": "./src/wait-band.tsx",
     "./icons": "./src/icons.ts"
   },

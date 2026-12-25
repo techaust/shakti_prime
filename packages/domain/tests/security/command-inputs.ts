@@ -28,7 +28,7 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
-  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
   'tally.release.publish': {
@@ -61,7 +61,12 @@ const U2_APPROVE_INPUTS: Record<string, unknown> = {
 
 /** FN4: the monthly stock valuation check, people's only and behind finance.cost.read. */
 const FN4_INPUTS: Record<string, unknown> = {
-  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
+  'finance.stock_valuation.record': {
+    entityId: 1,
+    month: '2026-01',
+    shownValue: '0.00',
+    tallyValue: '1000.00',
+  },
   'finance.stock_valuation.revise': {
     entityId: 1,
     month: '2026-01',
@@ -71,12 +76,21 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
+/** A month's claims as a page would have shown them. */
+const SHOWN_CLAIMS = { fingerprint: 'abcdefghijkl', claimCount: 1, total: '100.00' };
+
 /** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
 const FN5_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
   'finance.expense.claim.accounts_approve': { id: newId(), entityId: 1 },
-  'finance.expense.claim.reject': { id: newId(), entityId: 1, reason: 'Refused claim' },
-  'finance.expense.reimburse': { entityId: 1, month: '2026-01' },
+  'finance.expense.claim.reject': {
+    id: newId(),
+    entityId: 1,
+    step: 'submitted',
+    reason: 'Refused claim',
+  },
+  'finance.expense.reimburse': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
+  'finance.expense.to_pay.export': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
   'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
 };
 
@@ -103,6 +117,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
     rate: '850.00',
   },
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
+};
+
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
 };
 
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
@@ -156,6 +182,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     userId: newId(),
     entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
   },
+  'admin.team.create': { entityId: 1, name: 'Refused team' },
+  'admin.team.rename': { teamId: newId(), name: 'Refused team' },
+  'admin.team.archive': { teamId: newId() },
   'admin.user.suspend': { userId: newId() },
   'admin.user.two_factor.reset': { userId: newId() },
   'crm.commission_rule.set': {
@@ -167,8 +196,10 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -176,13 +207,19 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     phone: '9800000000',
     code: 'AGENT124',
   },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.referral_partner.set': {
+    accountId: newId(),
+    opened: null,
+    code: 'AGENT123',
+    isActive: true,
+  },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',
@@ -391,7 +428,19 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
-  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.request.erase': {
+    entityId: 1,
+    requestId: newId(),
+    confirm: true,
+    seen: { version: 'a'.repeat(32), choices: [] },
+  },
+  'privacy.request.item.choose': {
+    entityId: 1,
+    requestId: newId(),
+    kind: 'note',
+    recordIds: [newId()],
+    choice: 'keep',
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -425,6 +474,7 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  ...PIPELINE_SAVE_INPUTS,
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -508,6 +558,14 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
+  'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
+  'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
+  'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
+  'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
+  'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
+  'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -695,6 +753,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.sizing.record': {
     entityId: 1,
@@ -779,7 +838,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
   ...TC2_CONNECTOR_INPUTS,
-  'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
+  'tally.snapshot.confirm': {
+    entityId: 1,
+    snapshotId: newId(),
+    shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
+  },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -815,12 +878,13 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -872,6 +936,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     joinedOn: '2030-01-01',
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.leaving.cancel': { id: newId() },
+  'hr.employee.reinstate': { id: newId(), backFrom: '2026-01-02', reason: 'Refused return' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
@@ -881,7 +947,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     graceMinutes: 10,
     weeklyOffDays: [7],
   },
-  'hr.holiday.set': { entityId: 1, date: '2031-01-26', name: 'Republic Day' },
+  'hr.holiday.set': {
+    entityId: 1,
+    date: '2031-01-26',
+    name: 'Republic Day',
+    expectedUpdatedAt: null,
+  },
   'hr.leave_type.set': {
     entityId: 1,
     name: 'Casual',
@@ -898,6 +969,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'hr.leave.approve': { id: newId() },
   'hr.leave.reject': { id: newId() },
   'hr.leave.cancel': { id: newId() },
+  'hr.leave.withdraw': {
+    id: newId(),
+    lastDayKept: null,
+    seenToDate: '2031-03-03',
+    reason: 'Plans changed',
+  },
   'hr.leave.adjust': {
     employeeId: newId(),
     leaveTypeId: newId(),
@@ -916,6 +993,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     voucherId: newId(),
     refType: 'sales_order',
     refId: newId(),
+    shown: { version: 1, amount: '1000.00', owed: '1000.00' },
   },
   'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
@@ -947,10 +1025,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.project.resume': { entityId: 1, projectId: newId() },
   'projects.project.complete': { entityId: 1, projectId: newId() },
   'projects.project.cancel': { entityId: 1, projectId: newId(), reason: 'withdrawn' },
-  'projects.project.assign': { entityId: 1, projectId: newId(), ownerId: null, assigneeIds: [] },
+  'projects.project.assign': {
+    entityId: 1,
+    projectId: newId(),
+    ownerId: null,
+    assigneeIds: [],
+    shown: { ownerId: null, assigneeIds: [] },
+  },
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -966,6 +1051,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {
@@ -1008,12 +1094,20 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     releaseOn: 'order_paid',
     effectiveFrom: '2099-01',
     slabs: [{ fromPct: '100', perUnit: '1.00' }],
+    expectedVersion: null,
   },
   'hr.incentive.rule.archive': {
     entityId: 1,
     roleKey: 'tele_caller_lc',
     metric: 'orders',
     effectiveFrom: '2099-01',
+    expectedVersion: 1,
+  },
+  'hr.incentive.rule.resume': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    expectedVersion: 1,
   },
   'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
@@ -1112,6 +1206,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.refuse',
       'privacy.request.export',
       'privacy.request.erase',
+      'privacy.request.item.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',
@@ -1133,6 +1228,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
+    shown: {
+      portalApplicationNo: null,
+      consumerNo: null,
+      discom: null,
+      sanctionedLoadKw: null,
+      loadEnhancementRequired: false,
+      registeredOn: null,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    },
   },
   'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
   'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
@@ -1344,7 +1450,12 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'inventory.reservation.scan': { entityId: 1 },
   // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
   'inventory.eway.watch': { entityId: 1 },
-  'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
+  'inventory.challan.pdf.attach': {
+    entityId: 1,
+    challanId: newId(),
+    fileId: newId(),
+    version: 1,
+  },
   // J1: a project drafted from a confirmed order, the platform's alone.
   'projects.project.draft': { entityId: 1, orderId: newId() },
   // J1: the project of a cancelled order, closed or kept by the platform alone.
@@ -1373,10 +1484,14 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   },
   // Approved leave written on the visit schedule, the platform's alone.
   'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
+  'projects.unavailability.record_person_leave': { entityId: 1, employeeId: newId() },
+  'projects.unavailability.settle_leave': { entityId: 1 },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
   'agents.autonomy.demote_check': { entityId: 1 },
+  // The sign-ins of people who left, the platform's alone.
+  'hr.sign_in.close_left': { entityId: 1 },
   // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
   'hr.incentive.close': { entityId: 1, month: '2026-01' },
   'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },

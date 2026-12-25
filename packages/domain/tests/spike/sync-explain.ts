@@ -176,6 +176,7 @@ async function main(): Promise<void> {
   await prepareDatabase();
   const engineer = await createTestPrincipal('field_engineer', [1]);
   const manager = await createTestPrincipal('project_manager', [1]);
+  const hr = await createTestPrincipal('hr_admin', [1]);
   await seed(engineer.id, manager.id);
   const [counts] = await asMigrator(
     (m) => m<
@@ -192,6 +193,8 @@ async function main(): Promise<void> {
   for (const [label, who] of [
     ['Field Engineer', engineer],
     ['Project Manager', manager],
+    // Whoever does not read projects still syncs, and is sent none.
+    ['HR Admin', hr],
   ] as const) {
     for (const spec of SYNC_REGISTRY) {
       await explain(

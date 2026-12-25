@@ -5,7 +5,7 @@ import { PasswordInput } from '@shakti/ui/password-input';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
-import { validityMessage } from '../form';
+import { LARGE_BOX, validityMessage } from '../form';
 
 /**
  * A password box for the sign-in, set-password, change-password and authenticator forms (SR1-L3):
@@ -17,6 +17,7 @@ export function PasswordTextInput({
   invalid = false,
   errorId,
   newPassword = false,
+  large = false,
   onInvalid,
   onInput,
   ...props
@@ -24,6 +25,8 @@ export function PasswordTextInput({
   invalid?: boolean;
   errorId?: string;
   newPassword?: boolean;
+  /** The box of a public page (`LARGE_BOX`). */
+  large?: boolean;
 }) {
   const t = useTranslations('fields');
   return (
@@ -48,7 +51,11 @@ export function PasswordTextInput({
         e.currentTarget.setCustomValidity('');
         onInput?.(e);
       }}
-      inputClassName="bg-surface border-border-strong text-text h-9 w-full rounded-md border px-3 max-md:h-11"
+      inputClassName={
+        large
+          ? LARGE_BOX
+          : 'bg-surface border-border-strong text-text h-9 w-full rounded-md border px-3 max-md:h-11'
+      }
     />
   );
 }

@@ -294,6 +294,12 @@ export type StartImportInput = z.infer<typeof StartImportInput>;
 
 const JobRef = { entityId: EntityIdSchema, jobId: IdSchema };
 
+/** How a file's columns were matched as the form opened; null where they were not yet. */
+export const ImportMappingAsRead = z.object({
+  mapping: ImportMappingSchema.nullable(),
+});
+export type ImportMappingAsRead = z.infer<typeof ImportMappingAsRead>;
+
 /**
  * `imports.job.map`: the job's columns are matched to lead fields, from a mapping given now or a
  * saved template of the same kind, and optionally saved as a new template.
@@ -307,6 +313,7 @@ export const MapImportJobInput = z
       .object({ name: z.string().trim().min(2).max(80) })
       .strict()
       .optional(),
+    seen: ImportMappingAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => (v.templateId === undefined) !== (v.mapping === undefined), {
@@ -330,8 +337,20 @@ export type PreviewImportJobInput = z.infer<typeof PreviewImportJobInput>;
 export const FailImportJobInput = z.object(JobRef).strict();
 export type FailImportJobInput = z.infer<typeof FailImportJobInput>;
 
+/**
+ * The check of a file as its page showed it: how many rows go in now, and how its columns were
+ * matched.
+ */
+export const ImportCheckAsRead = z.object({
+  readyRows: z.number().int().min(0),
+  mapping: ImportMappingSchema.nullable(),
+});
+export type ImportCheckAsRead = z.infer<typeof ImportCheckAsRead>;
+
 /** `imports.job.commit`: a previewed job with valid rows starts committing. */
-export const CommitImportJobInput = z.object(JobRef).strict();
+export const CommitImportJobInput = z
+  .object({ ...JobRef, seen: ImportCheckAsRead.strict().optional() })
+  .strict();
 export type CommitImportJobInput = z.infer<typeof CommitImportJobInput>;
 
 /**

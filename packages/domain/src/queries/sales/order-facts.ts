@@ -1,23 +1,27 @@
 import {
   CreateSalesOrderInput,
   DomainError,
-  ItemUnitSchema,
+  PRICED_SEARCH_LIMIT,
+  PricedSearchDto,
   SalesOrderBuilderDto,
   SalesOrderBuilderInput,
   SalesOrderPreviewDto,
+  SearchOrderItemsInput,
   type PlaceOfSupply,
   type QuoteChoiceDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { priceQuote, type PricedQuote } from '../../sales/quote-pricing';
 import { transition } from '../../state-machines/define-machine';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
 import { placeOfSupply } from '../../tax';
 import { parseQueryInput } from '../parse-input';
+import { dealerCreditWith } from './order-credit';
+import { listedChoices, matchingChoices } from './price-choices';
 import {
   livePriceList,
   loadQuoteSources,
@@ -207,6 +211,55 @@ export async function loadSalesOrderBuilder(
 ): Promise<SalesOrderBuilderDto> {
   const input = parseQueryInput(SalesOrderBuilderInput, rawInput, 'sales.order.builder');
   checkPermission(ctx.principal, 'sales.order.create', 'own');
+  return formOf(ctx, input, now, (priceListId) =>
+    listedChoices(ctx, priceListId, MAX_CHOICES, false),
+  );
+}
+
+/**
+ * The dealer's order form a person fills in: `loadSalesOrderBuilder()` without its choices, each of
+ * which is searched for (`searchOrderItems`).
+ */
+export async function loadSalesOrderForm(
+  ctx: BuilderContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<SalesOrderBuilderDto> {
+  const input = parseQueryInput(SalesOrderBuilderInput, rawInput, 'sales.order.form');
+  checkPerson(ctx.principal, 'sales.order.form');
+  checkPermission(ctx.principal, 'sales.order.create', 'own');
+  return formOf(ctx, input, now, () => Promise.resolve([]));
+}
+
+/**
+ * The order form's search: at most `PRICED_SEARCH_LIMIT` items whose name or code holds the text, of
+ * those on sale with a price on the dealer's list in use today, the closest first. Never a kit
+ * (`order_kit_tax_missing`).
+ */
+export async function searchOrderItems(
+  ctx: BuilderContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<PricedSearchDto> {
+  const input = parseQueryInput(SearchOrderItemsInput, rawInput, 'sales.order.items');
+  checkPerson(ctx.principal, 'sales.order.items');
+  checkPermission(ctx.principal, 'sales.order.create', 'own');
+  const { priceListId } = await dealerPricing(ctx, input, now);
+  return PricedSearchDto.parse({
+    choices:
+      priceListId === null
+        ? []
+        : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, false),
+    kitsOffered: false,
+  });
+}
+
+/** The dealer, their tier and the list an order would be priced from today. */
+async function dealerPricing(
+  ctx: BuilderContext,
+  input: { entityId: number; accountId: string },
+  now: Date,
+) {
   const read = { ...ctx, now };
   const dealer = await loadOrderDealer(read, input.entityId, input.accountId);
   if (dealer.type !== 'dealer') {
@@ -218,28 +271,24 @@ export async function loadSalesOrderBuilder(
   const today = istCalendarDate(now);
   const priceListId =
     tier === null ? null : await livePriceList(read, tier.id, dealer.entityId, today);
-  const choices: QuoteChoiceDto[] = [];
-  if (priceListId !== null) {
-    const pli = schema.priceListItems;
-    const i = schema.items;
-    const items = await ctx.tx
-      .select({ id: i.id, sku: i.sku, name: i.name, unit: i.unit, price: pli.price })
-      .from(pli)
-      .innerJoin(i, eq(i.id, pli.itemId))
-      .where(and(eq(pli.priceListId, priceListId), eq(i.isActive, true), isNull(i.archivedAt)))
-      .orderBy(asc(i.name), asc(i.id))
-      .limit(MAX_CHOICES);
-    for (const item of items) {
-      choices.push({ kind: 'item', ...item, unit: ItemUnitSchema.parse(item.unit) });
-    }
-  }
+  return { dealer, tier, priceListId, today };
+}
+
+/** The form's facts, with the choices `choicesOn` takes from the dealer's list. */
+async function formOf(
+  ctx: BuilderContext,
+  input: { entityId: number; accountId: string },
+  now: Date,
+  choicesOn: (priceListId: string) => Promise<QuoteChoiceDto[]>,
+): Promise<SalesOrderBuilderDto> {
+  const { dealer, tier, priceListId, today } = await dealerPricing(ctx, input, now);
   return SalesOrderBuilderDto.parse({
     entityId: dealer.entityId,
     accountId: dealer.accountId,
     customerName: dealer.name,
     tierName: tier?.name ?? null,
     priceListId,
-    choices,
+    choices: priceListId === null ? [] : await choicesOn(priceListId),
     today,
   });
 }
@@ -261,5 +310,6 @@ export async function previewSalesOrder(
     supplyKind: built.supply.kind,
     lines: built.priced.lines,
     totals: built.priced.totals,
+    credit: await dealerCreditWith({ ...ctx, now }, input, built.priced.totals.grandTotal),
   });
 }

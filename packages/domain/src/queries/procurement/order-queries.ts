@@ -493,6 +493,8 @@ export interface PurchaseOrderPrintData {
   vendor: { name: string; gstin: string | null; addressLines: string[] };
   /** Where the hub the goods go to is, when its record says. */
   hub: { addressLines: string[] };
+  /** When the order was cancelled; null while it stands. */
+  cancelledAt: string | null;
 }
 
 interface CompanyRow {
@@ -520,6 +522,7 @@ function printDataOf(
   company: CompanyRow,
   vendor: VendorRow,
   hub: HubRow | null,
+  cancelledAt: string | null,
 ): PurchaseOrderPrintData {
   const lines = (...parts: (string | null | undefined)[]) =>
     parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '');
@@ -545,6 +548,7 @@ function printDataOf(
       ),
     },
     hub: { addressLines: lines(hub?.address, hub?.pin) },
+    cancelledAt,
   };
 }
 
@@ -636,6 +640,7 @@ export async function purchaseOrderForPrint(
       company: CompanyRow | null;
       vendor: VendorRow | null;
       hub: HubRow | null;
+      cancelledAt: string | null;
     } | null;
   }[];
   const print = row?.print;
@@ -653,7 +658,7 @@ export async function purchaseOrderForPrint(
     ctx.principal,
     now,
   );
-  return { ...printDataOf(order, company, vendor, print.hub), order };
+  return { ...printDataOf(order, company, vendor, print.hub, print.cancelledAt), order };
 }
 
 /** Whom the mailer sends an order to, and the address replies go to; no rate. */

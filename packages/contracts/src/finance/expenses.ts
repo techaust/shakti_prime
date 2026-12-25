@@ -147,6 +147,8 @@ export const MyExpensesDto = z
     claimedProjects: z.array(ExpenseProjectOptionDto),
     // FN5: each listed claim's progress past its draft.
     progress: z.array(ExpenseClaimProgressDto),
+    /** The person's claims approved and not paid yet: money on its way to them. */
+    toPay: z.object({ claims: z.number().int().min(0), total: MoneySchema }).strict(),
   })
   .strict();
 export type MyExpensesDto = z.infer<typeof MyExpensesDto>;

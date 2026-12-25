@@ -120,6 +120,13 @@ export const colors: Readonly<Record<ColorToken, Readonly<Record<Theme, string>>
   buildColors('standard');
 
 /**
+ * What a QR label is printed in, words and code alike, whatever the theme's text is
+ * (docs/08-design-system.md §2.2). A thermal printer prints black or nothing, and its driver may
+ * turn the text's near-black into dots with white specks between them, which a scanner cannot read.
+ */
+export const labelColors = { ink: '#000000', paper: '#FFFFFF' } as const;
+
+/**
  * The high-contrast variant of every colour token, for field phones in daylight (docs/08-design-system.md
  * §2.1): generated from `highContrastInputs`, with the fixed hues moved to the variant's
  * minimums (`contrastMinimums`: 7:1 for text, 4.5:1 for outlines and icons).
@@ -188,7 +195,7 @@ const fontWeight = { normal: 400, medium: 510, semibold: 590 } as const;
  */
 export const scale = {
   space: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 },
-  radius: { sm: 4, md: 6, lg: 8, xl: 12 },
+  radius: { sm: 5, md: 7, lg: 12, xl: 16 },
   fontWeight,
   font: {
     /** The public landing page's headline from `md` up; below it the page uses `display`. */
@@ -198,6 +205,8 @@ export const scale = {
     figure: { size: 26, line: 32, weight: fontWeight.semibold },
     h1: { size: 24, line: 32, weight: fontWeight.semibold },
     h2: { size: 20, line: 28, weight: fontWeight.semibold },
+    /** What a question before a serious action asks: the kit's `Question`. */
+    question: { size: 18, line: 26, weight: fontWeight.semibold },
     h3: { size: 16, line: 24, weight: fontWeight.semibold },
     body: { size: 14, line: 20, weight: fontWeight.normal },
     'body-dense': { size: 13, line: 18, weight: fontWeight.normal },
@@ -205,15 +214,24 @@ export const scale = {
     caption: { size: 12, line: 16, weight: fontWeight.normal },
     numeric: { size: 14, line: 20, weight: fontWeight.medium },
   },
+  /** The roles a phone layout (below `md`) draws in another size; the CSS changes them there. */
+  fontPhone: {
+    h1: { size: 22, line: 28 },
+    body: { size: 15, line: 22 },
+    numeric: { size: 15, line: 22 },
+  },
   /** For native apps and charts; the web app loads Inter through next/font (`--font-inter`). */
   fontFamily: 'Inter, system-ui, sans-serif',
   motion: { fast: 120, panel: 180, dialog: 240 },
-  breakpoint: { sm: 640, md: 768, lg: 1024, xl: 1280 },
+  breakpoint: { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 },
   row: { comfortable: 40, compact: 32 },
   control: { desktop: 36, phone: 44 },
   focusRing: { width: 2, offset: 2 },
-  /** The app shell (docs/08-design-system.md §5): sidebar open and collapsed to icons, and the top bar. */
-  shell: { sidebar: 240, sidebarCollapsed: 56, topbar: 48 },
+  /**
+   * The app shell (docs/08-design-system.md §5): the side menu open and folded to icons, the top bar,
+   * and the bar at a phone's foot.
+   */
+  shell: { sidebar: 232, sidebarCollapsed: 56, topbar: 52, phoneBar: 60 },
   /** Content widths (docs/08-design-system.md §5): forms and detail pages; grids and boards use the full width. */
   content: { form: 720, detail: 1200 },
 } as const;

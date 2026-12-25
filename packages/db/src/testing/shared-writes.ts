@@ -50,6 +50,8 @@ const GROUP_SETTING =
 const TALLY = 'A Tally connector and its releases serve every company.';
 const ERASED =
   "An erasure or the retention of old leads covers the customer's leads in every company, though asked for from one (docs/05-database.md §4.1).";
+const RANG =
+  'Whoever has the number that rang counts as in contact for the clean-up of old customers, in every company; the day of their number’s row moves, and the call is of the company rung.';
 const RETENTION = 'The record of a retention job, filed under the company it ran for, or none.';
 
 /**
@@ -181,6 +183,16 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // Suppliers.
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
+  close_left_sign_ins: {
+    rule: 'platform',
+    reason:
+      'One sign-in serves every company, so it is closed only once no company in use has the person on its staff list.',
+  },
+  settle_left_statuses: {
+    rule: 'platform',
+    reason:
+      'Closed already: only the word for why changes, for somebody no company has on its staff list.',
+  },
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
@@ -189,8 +201,10 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   record_import_files_deleted: { rule: 'platform', reason: RETENTION },
   record_import_identity_check: { rule: 'platform', reason: RETENTION },
   record_import_purge_failure: { rule: 'platform', reason: RETENTION },
+  record_inbound_call: { rule: 'platform', reason: RANG },
   record_knowledge_index: { rule: 'platform', reason: 'The index of a vault file it was given.' },
   record_knowledge_transcript: { rule: 'platform', reason: 'The transcript of a vault recording.' },
+  record_missed_call: { rule: 'platform', reason: RANG },
   record_notice_push: { rule: 'platform', reason: 'A push sent to a person of the company named.' },
   record_phone_dnd: { rule: 'platform', reason: CUSTOMER },
   record_playbook_check: { rule: 'platform', reason: 'The conflict check of a playbook rule.' },
@@ -232,7 +246,7 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
   retention_kept_lapse_merge: {
     writes: ['opportunities'],
     reason:
-      'Undoing a merge ends the reason the leads of both customers were kept, in every company.',
+      'A merge and its undoing change who is judged together, so the leads of both customers are looked at again, in every company.',
   },
   retention_kept_lapse_type: {
     writes: ['opportunities'],
@@ -246,10 +260,18 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
     writes: ['expense_lines'],
     reason: 'The receipts of the claim just turned down are let go: its own lines, in its company.',
   },
+  lead_takes_its_work: {
+    writes: ['inbox_items', 'tasks'],
+    reason: "The open work about the lead that changed team, in the lead's own company.",
+  },
   job_budget_on_confirm: { writes: ['job_budgets'], reason: "The budget of the order's own job." },
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_warranty: { writes: ['job_cost_entries'], reason: JOB_COST },
+  record_team_change: {
+    writes: ['team_membership_changes'],
+    reason: "The team of the role just saved or taken away, in the role's own company.",
+  },
   subsidy_gates_history: {
     writes: ['subsidy_gate_events'],
     reason: 'The history of the gate just moved, under its company.',

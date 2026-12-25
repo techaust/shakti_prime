@@ -12,3 +12,9 @@ ef0a4bedfbed9308434c9eb3c3c78553c332ecc1:packages/domain/src/privacy/input-maski
 # deployment's release, ND3); a public value, no secret.
 547731619fcb7929a95b77c176fd5f3e8bf26be3:.github/workflows/release.yml:generic-api-key:185
 547731619fcb7929a95b77c176fd5f3e8bf26be3:apps/web/src/release-workflows.test.ts:generic-api-key:412
+# A made-up customer name in a test of names that match across scripts ("ward1234567890", the digits
+# 1 to 0 written in Gurmukhi and in mathematical bold); no secret.
+7568db1a75963330073c83a4fe870fa3a9c135d2:packages/domain/tests/commands/import-names.test.ts:generic-api-key:68
+# The same made-up name, quoted in two notes about it.
+db5525f611edabad8cc4e0e225057322f191d85d:seats/readme.md:generic-api-key:92
+5bada1717f044f55f1d3273177fc5e6b0fa94226:docs/runs/phase7/fu-calls-lists.md:generic-api-key:239

@@ -15,7 +15,7 @@ Your work is to keep stock right: what comes in, where it is kept, what goes out
 
 ## Goods coming in
 
-- Receive goods against the purchase order on [Procurement](/procurement): count what came in and scan every serial.
+- Receive goods against the purchase order on [Purchase orders](/procurement): count what came in and scan every serial.
 - Stock arriving in a storage bin goes first to orders waiting for it.
 
 ## Goods going out

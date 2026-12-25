@@ -1,4 +1,5 @@
 import {
+  CompositeRuleAsRead,
   CompositeRuleRowSchema,
   DomainError,
   newId,
@@ -6,8 +7,10 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, lt } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { assertTaxGroupScope } from './group-scope';
+import { lockTaxPeriods } from './tax-rows';
 
 /**
  * `tax.composite.set` (design §6, ADR 0007): the goods and services split of a composite supply
@@ -16,7 +19,8 @@ import { assertTaxGroupScope } from './group-scope';
  * without a rule (DOM-7). Any other overlap is refused by the exclusion constraint, which answers
  * `composite_rule_overlap`.
  * Rules are shared by every company, so the audit rows belong to no one company, and only a request
- * acting for every company may record one (`tax_group_scope`).
+ * acting for every company may record one (`tax_group_scope`). The form sends the split it showed as
+ * the one to end (`seen`).
  */
 export const setCompositeRule = defineCommand({
   name: 'tax.composite.set',
@@ -41,14 +45,9 @@ export const setCompositeRule = defineCommand({
     await assertTaxGroupScope(ctx);
     const cr = schema.compositeSupplyRules;
     const actor = ctx.principal.id;
+    await lockTaxPeriods(ctx, input.segment);
     const [open] = await ctx.tx
-      .select({
-        id: cr.id,
-        goodsSharePct: cr.goodsSharePct,
-        servicesSharePct: cr.servicesSharePct,
-        goodsRatePct: cr.goodsRatePct,
-        servicesRatePct: cr.servicesRatePct,
-      })
+      .select()
       .from(cr)
       .where(
         and(
@@ -58,8 +57,21 @@ export const setCompositeRule = defineCommand({
         ),
       )
       .limit(1)
-      // a concurrent change of the same segment waits here and then finds nothing open
       .for('update');
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          goodsSharePct: open?.goodsSharePct ?? null,
+          servicesSharePct: open?.servicesSharePct ?? null,
+          goodsRatePct: open?.goodsRatePct ?? null,
+          servicesRatePct: open?.servicesRatePct ?? null,
+          effectiveFrom: open?.effectiveFrom ?? null,
+        },
+        dto: CompositeRuleAsRead,
+        by: lastChangeOf(open === undefined ? [] : [open]),
+      });
+    }
     if (open) {
       await ctx.tx
         .update(cr)

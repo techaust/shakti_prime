@@ -228,14 +228,22 @@ describe('the vendors import kind', () => {
       { ...beside, vendors: [onList.id], sameNameRowNo: 6 },
       { ...beside, sameNameRowNo: 3 },
       null,
-      null,
+      // The archived vendor is shown too, as archived.
+      { ...beside, vendors: [gone.id] },
       null,
       null,
       null,
     ]);
     // What tells the two apart: the town and the GSTIN of the one already there.
     expect(all.vendors).toEqual({
-      [onList.id]: { id: onList.id, name: listed, gstin: onList.gstin, city: 'Jaipur' },
+      [onList.id]: {
+        id: onList.id,
+        name: listed,
+        gstin: onList.gstin,
+        city: 'Jaipur',
+        archived: false,
+      },
+      [gone.id]: { id: gone.id, name: gone.name, gstin: null, city: null, archived: true },
     });
 
     // Only those rows, however long the file, and how many they are.
@@ -246,9 +254,9 @@ describe('the vendors import kind', () => {
     const rest = await asPrincipal(executive, (ctx) =>
       listImportRows(ctx, { ...ref, suggested: true, limit: 50, after: 1 }),
     );
-    expect(rest.rows.map((r) => r.rowNo)).toEqual([2]);
+    expect(rest.rows.map((r) => r.rowNo)).toEqual([2, 4]);
     const counts = () => asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref));
-    expect(await counts()).toMatchObject({ waiting: 6, suggested: 2, refused: 1 });
+    expect(await counts()).toMatchObject({ waiting: 6, suggested: 3, refused: 1 });
 
     // Someone who may import but reads no vendor sees that there is one, never which.
     const blind = {
@@ -300,6 +308,89 @@ describe('the vendors import kind', () => {
       (m) => m<{ name: string }[]>`select name from vendors where id = ${usedId}`,
     );
     expect(named?.name).toBe(`Rollback used ${tag} two`);
+  });
+
+  describe('a vendor a person archived', () => {
+    /** A vendor of an undone file that something names, so the undo archives it. */
+    async function addedAndUsed(gstin: string, name: string) {
+      const job = await committedJob(`Supplier,GSTIN,City\n${name},${gstin},Jaipur`);
+      const id = (await vendorId(gstin)) ?? '';
+      const item = newId();
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into items (id, sku, name, category, hsn, unit)
+                   values (${item}, ${`T-${gstin}`}, ${`Item of ${name}`}, 'cable', '8544', 'metre')`;
+          await tx`insert into item_vendors (id, item_id, vendor_id, created_by)
+                   values (${newId()}, ${item}, ${id}, ${executive.id})`;
+        }),
+      );
+      return { id, undo: { entityId: 1, jobId: job.id } };
+    }
+
+    /** What the check says of the file sent again. */
+    async function checkedAgain(gstin: string, name: string) {
+      const job = await startedJob(executive, `Supplier,GSTIN,City\n${name},${gstin},Kota`);
+      const ref = { entityId: 1, jobId: job.id };
+      const columns = { vendorName: 'Supplier', gstin: 'GSTIN', city: 'City' };
+      await run(executive, mapImportJob, { ...ref, mapping: { columns } });
+      await run(executive, previewImportJob, ref);
+      const page = await asPrincipal(executive, (ctx) =>
+        listImportRows(ctx, { ...ref, limit: 50 }),
+      );
+      return page.rows.map((r) => r.errors);
+    }
+    const refused = [[{ field: 'gstin', code: 'vendor_archived' }]];
+
+    it('stays archived when the person archived it before the undo', async () => {
+      const gstin = fresh();
+      const name = `Person before ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      await run(executive, rollbackImportJob, vendor.undo);
+      expect(await checkedAgain(gstin, `${name} again`)).toEqual(refused);
+    });
+
+    it('is not removed by the undo when nothing names it, and stays archived', async () => {
+      const [gstin, other] = [fresh(), fresh()];
+      const name = `Person alone ${tag}`;
+      const job = await committedJob(
+        `Supplier,GSTIN,City\n${name},${gstin},Jaipur\n${name} other,${other},Kota`,
+      );
+      const id = (await vendorId(gstin)) ?? '';
+      await run(executive, archiveVendor, { vendorId: id });
+      await run(executive, rollbackImportJob, { entityId: 1, jobId: job.id });
+      expect(await vendorId(other)).toBeUndefined();
+      expect(await vendorId(gstin)).toBe(id);
+      expect(await activeOf(gstin)).toBe(false);
+      expect(await checkedAgain(gstin, name)).toEqual(refused);
+    });
+
+    it('stays archived when the person archives it after the undo did', async () => {
+      const gstin = fresh();
+      const name = `Person since ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, rollbackImportJob, vendor.undo);
+      // Before that, a file would bring it back.
+      expect(await checkedAgain(gstin, name)).toEqual([[]]);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      expect(await checkedAgain(gstin, name)).toEqual(refused);
+      // It is the person's archive now, so there is nothing more to archive.
+      await expect(run(executive, archiveVendor, { vendorId: vendor.id })).rejects.toMatchObject({
+        details: { reason: 'vendor_archived' },
+      });
+    });
+
+    it('stays archived when the person archived it after a later file brought it back', async () => {
+      const gstin = fresh();
+      const name = `Person after ${tag}`;
+      const vendor = await addedAndUsed(gstin, name);
+      await run(executive, rollbackImportJob, vendor.undo);
+      expect(await activeOf(gstin)).toBe(false);
+      await committedJob(`Supplier,GSTIN,City\n${name} two,${gstin},Kota`);
+      expect(await activeOf(gstin)).toBe(true);
+      await run(executive, archiveVendor, { vendorId: vendor.id });
+      expect(await checkedAgain(gstin, `${name} three`)).toEqual(refused);
+    });
   });
 
   it('archives on rollback a vendor an order, a serial or a claim of any company names', async () => {
@@ -362,6 +453,19 @@ describe('the vendors import kind', () => {
       ]),
     );
     for (const table of found?.tables ?? []) expect(found?.body).toContain(`public.${table} `);
+  });
+
+  it('finds a vendor by an index in every table that names one', async () => {
+    // Removing a vendor asks each such table for it: read whole, a table of 200,000 serials takes
+    // 17 ms a vendor, and a list of 500 most of ten seconds.
+    const bare = await asMigrator(
+      (m) => m<{ table: string }[]>`
+        select c.conrelid::regclass::text as table from pg_constraint c
+         where c.contype = 'f' and c.confrelid = 'public.vendors'::regclass
+           and not exists (select 1 from pg_index i
+                            where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])`,
+    );
+    expect(bare.map((b) => b.table)).toEqual([]);
   });
 
   it('merges an address cell by cell: a blank cell keeps what the vendor has (review M5)', async () => {

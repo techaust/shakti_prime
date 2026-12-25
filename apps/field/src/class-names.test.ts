@@ -51,7 +51,7 @@ function classesOf(node: ts.Expression): string[] {
 /** The class names of a file's elements, each list with the element that carries it. */
 function elementsOf(path: string, source = files.readFileSync(path, 'utf8')) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const found: { classes: string[]; holds: string }[] = [];
+  const found: { classes: string[]; tag: string; holds: string }[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isJsxAttribute(node) && /[cC]lassName$/.test(node.name.getText())) {
       const value = node.initializer;
@@ -62,7 +62,11 @@ function elementsOf(path: string, source = files.readFileSync(path, 'utf8')) {
             ? value.expression
             : (value as ts.Expression);
       if (expression !== undefined) {
-        found.push({ classes: classesOf(expression), holds: node.parent.parent.parent.getText() });
+        found.push({
+          classes: classesOf(expression),
+          tag: node.parent.parent.tagName.getText(),
+          holds: node.parent.parent.parent.getText(),
+        });
       }
     }
     ts.forEachChild(node, visit);
@@ -94,6 +98,28 @@ describe("the app's class names", () => {
     expect(() => elementsOf('two.tsx', '<View className={shade} />')).toThrow(
       'where they are used',
     );
+  });
+
+  it('give whatever can be pressed 44 px of height or more', () => {
+    const TALL = ['min-h-control', 'min-h-bar'];
+    const tall = (classes: readonly string[]) =>
+      classes.some((name) => TALL.includes(name)) ||
+      // A card's 16 px above and below its first line of 24.
+      classes.includes('p-4') ||
+      // The whole ground behind a sheet.
+      (classes.includes('absolute') && classes.includes('inset-0'));
+    const low = screens
+      .filter((path) => !path.startsWith('src/test/'))
+      .flatMap((path) =>
+        elementsOf(path)
+          .filter(({ tag, classes }) => tag === 'Pressable' && !tall(classes))
+          .map(({ classes }) => `${path}: ${classes.join(' ')}`),
+      );
+    expect(low).toEqual([]);
+    const css = generateRules(new Set(TALL), theme).map(([, rule]) => rule.toString());
+    const heights = css.map((rule) => Number(/min-height: (\d+)px/.exec(rule)?.[1]));
+    expect(heights).toHaveLength(2);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
   });
 
   it("give a height to the camera's picture, the one every screen that takes a photo shows", () => {

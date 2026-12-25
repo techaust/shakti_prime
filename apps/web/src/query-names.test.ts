@@ -49,18 +49,34 @@ function callArguments(text: string, open: number): string[] {
   throw new Error('a call is not closed');
 }
 
-/** Every `executeQuery(…)` call in the web app, with the file and line it is on. */
-const calls = filesUnder(here).flatMap((path) => {
-  const text = readFileSync(path, 'utf8');
-  const file = relative(here, path).replaceAll('\\', '/');
-  return [...text.matchAll(/(?<![\w.])executeQuery\(/g)].map((match) => {
-    const open = match.index + match[0].length - 1;
-    return {
-      where: `${file}:${String(text.slice(0, open).split('\n').length)}`,
-      args: callArguments(text, open),
-    };
-  });
-});
+const sources = filesUnder(here).map((path) => ({
+  file: relative(here, path).replaceAll('\\', '/'),
+  text: readFileSync(path, 'utf8'),
+}));
+
+/** Every call the pattern finds up to its `(`, with the file and line it is on. */
+const callsOf = (pattern: RegExp) =>
+  sources.flatMap(({ file, text }) =>
+    [...text.matchAll(pattern)].map((match) => {
+      const open = match.index + match[0].length - 1;
+      return {
+        file,
+        where: `${file}:${String(text.slice(0, open).split('\n').length)}`,
+        args: callArguments(text, open),
+      };
+    }),
+  );
+
+const calls = callsOf(/(?<![\w.])executeQuery\(/g);
+
+/**
+ * The actions' `companyRead(principal, requestId, name)` (`actions/support.ts`), which hands its name
+ * on: the name is checked where it is given. An action's own helper of that name takes other things.
+ */
+const WRAPPER = 'actions/support.ts';
+const wrapped = callsOf(/(?<![\w.]|function )companyRead\(/g).filter(({ file }) =>
+  sources.some((s) => s.file === file && /\bcompanyRead\b[^;]*from '\.\/support'/.test(s.text)),
+);
 
 describe('query timing lines', () => {
   it('finds the reads the web app makes', () => {
@@ -71,6 +87,15 @@ describe('query timing lines', () => {
     // The fourth argument is the options, with the name as a string: `{ name: 'listLeads' }`.
     const unnamed = calls
       .filter(({ args }) => !/^\{[^}]*\bname:\s*(['"])[^'"\s]+\1/.test(args[3] ?? ''))
+      .filter(({ file, args }) => !(file === WRAPPER && args[3] === '{ name }'))
+      .map(({ where }) => where);
+    expect(unnamed).toEqual([]);
+  });
+
+  it('names every read that goes through companyRead', () => {
+    expect(wrapped.length).toBeGreaterThan(0);
+    const unnamed = wrapped
+      .filter(({ args }) => args.length !== 3 || !/^'[^'\s]+'$/.test(args[2] ?? ''))
       .map(({ where }) => where);
     expect(unnamed).toEqual([]);
   });

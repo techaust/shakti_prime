@@ -54,6 +54,11 @@ export interface CommandContext {
   /** The runtime's field cipher (`RunOptions.fieldCipher`), for a command that seals a field. */
   fieldCipher?: FieldCipher;
   /**
+   * Says that the press is held to what its page showed (`seen`, AGENTS.md §5): `assertAsRead()`
+   * calls it, and a command that compares the facts in a way of its own does so itself.
+   */
+  heldToPage?: () => void;
+  /**
    * Set when an import batch runs this command for one of its rows (`NestedRunOptions`): the
    * command then leaves out what only a person's own save needs, such as holding a new number.
    */

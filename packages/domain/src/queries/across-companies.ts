@@ -42,19 +42,37 @@ export function customerScope(
   principal: Principal,
   entityId: number | undefined,
 ): { entityIds?: readonly number[] } {
+  return companyScope(principal, ['crm.account.read', 'crm.lead.read'], entityId);
+}
+
+/**
+ * The scope of a call about one record of a known company, allowed under `permissions`: narrowed to
+ * the company for the readers `readsTeamsApart()` picks out, the whole request for everyone else.
+ */
+export function companyScope(
+  principal: Principal,
+  permissions: readonly PermissionKey[],
+  entityId: number | undefined,
+): { entityIds?: readonly number[] } {
   return entityId !== undefined &&
     principal.entityIds.includes(entityId) &&
-    readsTeamsApart(principal, ['crm.account.read', 'crm.lead.read'])
+    readsTeamsApart(principal, permissions)
     ? { entityIds: [entityId] }
     : {};
 }
 
-/** A team reader with a team in one or more of the several companies they act for. */
-function readsTeamsApart(principal: Principal, permissions: readonly PermissionKey[]): boolean {
+/**
+ * A team reader with a team in one or more of the several companies they act for: the one reader
+ * whose request for several companies shows less than those companies do one by one.
+ */
+export function readsTeamsApart(
+  principal: Principal,
+  permissions: readonly PermissionKey[],
+): boolean {
   return (
     principal.entityIds.length > 1 &&
     principal.teamId === undefined &&
-    (principal.entityTeams ?? []).length > 0 &&
+    (principal.entityTeams ?? []).some((t) => principal.entityIds.includes(t.entityId)) &&
     permissions.some(
       (p) =>
         hasGrant(principal.permissions, p, 'team') && !hasGrant(principal.permissions, p, 'entity'),

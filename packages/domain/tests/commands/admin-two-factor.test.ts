@@ -4,6 +4,7 @@ import {
   asOutboxPublisher,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
 } from '@shakti/db/testing';
@@ -56,7 +57,7 @@ describe('admin.user.two_factor.reset (review 3)', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
 
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     await expect(
       asPrincipal(exec, (context) =>
         runCommand(resetTwoFactor, { context, audit, outbox }, { userId: exec.id }),
@@ -69,7 +70,7 @@ describe('admin.user.two_factor.reset (review 3)', () => {
   });
 
   it('refuses an unknown user and someone who also works outside the request scope', async () => {
-    const exec1 = await createTestPrincipal('executive', [1]);
+    const exec1 = await createTestExecutive([1]);
     await expect(
       asPrincipal(exec1, (context) =>
         runCommand(resetTwoFactor, { context, audit, outbox }, { userId: newId() }),
@@ -89,7 +90,7 @@ describe('admin.user.two_factor.reset (review 3)', () => {
   });
 
   it('removes the app, clears the flag, signs the user out everywhere, audits and emits', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     const { user } = await enrolledUser([
       { entityId: 1, roleKey: 'accounts' },
       { entityId: 2, roleKey: 'accounts' },
@@ -136,10 +137,7 @@ describe('admin.user.two_factor.reset (review 3)', () => {
   });
 
   it('reports a removal to one of two resets racing for the same app', async () => {
-    const [exec1, exec2] = await Promise.all([
-      createTestPrincipal('executive'),
-      createTestPrincipal('executive'),
-    ]);
+    const [exec1, exec2] = await Promise.all([createTestExecutive(), createTestExecutive()]);
     const { user } = await enrolledUser([{ entityId: 3, roleKey: 'accounts' }]);
     const results = await Promise.all(
       [exec1, exec2].map((exec) =>
@@ -153,7 +151,7 @@ describe('admin.user.two_factor.reset (review 3)', () => {
   });
 
   it('answers a user with no authenticator app as is, changing nothing', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
     const session = newId();
     await asMigrator(

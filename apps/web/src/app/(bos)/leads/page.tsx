@@ -1,9 +1,8 @@
-import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { leadFormOptions, listLeads } from '../../../actions/crm';
 import { LeadsScreen } from '../../../components/leads/leads-screen';
+import { leadsHeaderActions } from '../../../components/leads/header-actions';
 import { LeadsViewSwitch } from '../../../components/leads/view-switch';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
@@ -27,16 +26,8 @@ export default async function LeadsPage() {
     <Page
       title={t('title')}
       description={t('intro')}
-      actions={
-        <>
-          <LeadsViewSwitch current="list" />
-          {canAdd ? (
-            <Button asChild>
-              <Link href="/leads/new">{t('add')}</Link>
-            </Button>
-          ) : null}
-        </>
-      }
+      actions={<LeadsViewSwitch current="list" />}
+      {...await leadsHeaderActions(principal.permissions)}
     >
       {page.ok && options.ok ? (
         <LeadsScreen

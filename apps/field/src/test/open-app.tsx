@@ -45,7 +45,6 @@ export function officeApi(office: FakeOffice) {
 
 async function typePin(): Promise<void> {
   await fireEvent.changeText(await screen.findByLabelText(t('unlock.pin')), PIN);
-  await fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
 }
 
 /** Opens the app of a person signed in on this phone and types their PIN. */
@@ -67,7 +66,7 @@ export async function openApp() {
   // The router's own helper starts Jest's fake timers; the store and the sync need real ones.
   jest.useRealTimers();
   await typePin();
-  await screen.findByText(t('today.visitsTitle'));
+  await screen.findByText(t('today.otherJobs'));
 
   const appState = (next: AppStateStatus) => {
     for (const listener of listeners) listener(next);
@@ -91,6 +90,12 @@ export async function openApp() {
       act(() => {
         DeviceEventEmitter.emit('hardwareBackPress');
       }),
+    /** The phone's screen off and on again at once: the app looks for its work and its sign-in. */
+    wake: () =>
+      act(() => {
+        appState('background');
+        appState('active');
+      }),
     /** The app away for longer than the lock allows, then opened again with the PIN. */
     async lockAndOpen() {
       const left = Date.now();
@@ -106,4 +111,35 @@ export async function openApp() {
       await typePin();
     },
   };
+}
+
+/** A line drawn on the signature pad. */
+export async function drawLine(pad: ReturnType<typeof screen.getByLabelText>): Promise<void> {
+  const touch = {
+    touchActive: true,
+    startPageX: 10,
+    startPageY: 10,
+    startTimeStamp: 0,
+    currentPageX: 60,
+    currentPageY: 40,
+    currentTimeStamp: 1,
+    previousPageX: 10,
+    previousPageY: 10,
+    previousTimeStamp: 0,
+  };
+  const touchHistory = {
+    numberActiveTouches: 1,
+    indexOfSingleActiveTouch: 0,
+    mostRecentTimeStamp: 1,
+    touchBank: [touch],
+  };
+  await fireEvent(pad, 'layout', { nativeEvent: { layout: { width: 300, height: 200 } } });
+  await fireEvent(pad, 'responderGrant', {
+    nativeEvent: { locationX: 10, locationY: 10 },
+    touchHistory,
+  });
+  await fireEvent(pad, 'responderMove', {
+    nativeEvent: { locationX: 60, locationY: 40, touches: [] },
+    touchHistory,
+  });
 }

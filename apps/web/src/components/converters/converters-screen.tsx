@@ -41,11 +41,14 @@ export function ConvertersScreen({
   initial,
   entityId,
   companies,
+  inTeam,
 }: {
   initial: CallerProfilePersonDto[];
   entityId: number;
   /** The companies the caller may choose between, by id. */
   companies: Record<number, string>;
+  /** False for a team lead who is in no team here, which is then why nobody shows. */
+  inTeam: boolean;
 }) {
   const t = useTranslations('converters');
   const common = useTranslations('common');
@@ -153,7 +156,7 @@ export function ConvertersScreen({
         columns={columns}
         rows={rows}
         rowKey={(p) => p.userId}
-        empty={<EmptyState message={t('empty')} />}
+        empty={<EmptyState message={inTeam ? t('empty') : common('notInTeam')} />}
       />
       <Dialog
         open={editing !== undefined}
