@@ -1,7 +1,23 @@
 seat: 19
 max_agents: 2
-updated: 24-12-2026 19:56 UTC
+updated: 25-12-2026 00:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1088
+role: fix
+branch: feat/vs-stock
+run_file: docs/runs/phase7/vs-stock.md
+wait_for: none
+done_when: report: vs-stock room
+note: Start now: at least 1 kB of room on the counting page, no limit raised. The lead's word of 25-12-2026 at the end of the report says how.
+
+lane: 1089
+role: fix
+branch: feat/vs-leads
+run_file: docs/runs/phase7/vs-leads.md
+wait_for: none
+done_when: report: vs-leads room
+note: After the counting page: the same for Calling, Converting and a customer's page. The lead's word of 25-12-2026 at the end of the report says what may come later and what not.
 
 lane: 997
 role: fix
@@ -10,11 +26,3 @@ run_file: docs/runs/phase7/vs-settings-systems.md
 wait_for: none
 done_when: report: vs-settings-systems fixes
 note: Start now. The page that answers 'Is everything working?' says Yes over five broken systems: the rule is turned round. The review and the lead's word stand at the end of the run file.
-
-lane: 1053
-role: fix
-branch: feat/vs-stock
-run_file: docs/runs/phase7/vs-stock.md
-wait_for: none
-done_when: report: vs-stock ready
-note: Start now: Stock may merge. The check's last points, the comma first and for the whole product, then main taken in and everything made ready for the pull request, as the lead's word at the end of the run file says. Seat 10 built it; its returns stand on this branch and follow.
