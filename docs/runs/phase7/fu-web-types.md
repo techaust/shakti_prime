@@ -18,4 +18,41 @@ Since `feat/vs-sales` came into `join/two` (`241cf5805`; the round before, `48dc
 Your two commits are in `join/two`, and GitHub's typecheck passes at `90c80fe3e`. Thank you, seat 19: the cause and not the limit.
 **5. Three pages stand over their weight there:** `/inbox` 193.1 of 193, `/admin/privacy/[id]` 189.8 of 189, `/targets` 189.6 of 189. No limit is raised. Find what each loads at first that it only needs after a press, or what a small import drags in (the formats, the commas' words, the kit as a whole), and mend it where it helps every page. `feat/vs-shell-panels` comes in soon and changes the frame: measure again on `join/two` when it is there. The same word at the end of the report, and SC1 to SC7 (lane 1203) after it.
 
+### 25-12-2026, seat 19 (cloud): the report on the types
+
+**What it was.** Growth, not one line. `48dc4ad91` already held 4,087 MiB of live memory after its check, against GitHub's 4,096; the two joins after it (`feat/vs-sales`, `feat/vs-returns`) brought 73 MiB more, and the check died. No translator is behind it: the line of `shadow-review-sheet.tsx` was already mended here, and no other translator is typed by the whole catalogue. It did not hang either: with 12 GB the head ended in 2 min 3 s.
+
+**How it was found.** The compiler's own API, run file by file, then a copy of it outside the repository that counts the types and symbols each expression makes. Two expressions stood far above the rest: the registry's `satisfies Record<string, AnyCommand>` (171,646 types) and the second `drizzle()` of `client.ts` (101,357); then the events' catalogue (44,916), the items' specifications (31,650) and the endpoints (23,634).
+
+| `web`, whole check | `48dc4ad91` | Head before (`d39298468`) | Now (`fcfbebb4d`) |
+|---|---|---|---|
+| Types | 1,724,867 | 1,754,778 | 1,599,244 |
+| Instantiations | 12,201,797 | 12,570,462 | 11,834,599 |
+| Symbols | 5,526,578 | 5,615,391 | 5,330,744 |
+| Live memory at the end, after a collection | 4,087 MiB | 4,160 MiB | 3,973 MiB |
+| "Memory used" as `tsc` prints it, 12 GB allowed | 4.25 GB | 5.33 GB | not run |
+| At `--max-old-space-size=4096` | ends, 190 s (another check beside it) | out of memory | ends, 138 s |
+
+`tsc`'s own "Memory used" includes what is not yet collected, so it moves with the heap allowed; the live figure is the one to compare. The plain `NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter web typecheck` passes in 2 min 25 s. `ci.yml` sets no heap: GitHub's runner died at 4,084 MB, so 4,096 stands for it here.
+
+**The mends**
+- `f4627676f`: `home-waiting.ts` still imported `warrantyListHref`, which vs-returns took away, so Home's list of claims with a supplier had no address. The address is the same as before. This was the only error of a type in `web` and its journeys.
+- `1a7546d4f`: `home-work.test.ts` in the domain still read `listWarrantyClaims`, gone the same way; it reads `listClaimWork` now.
+- `fcfbebb4d`: the registry, the events, the specifications, the score factors, the sync records and the endpoints are held to `z.core.$ZodType`; a command in the registry is still held to everything else a command is (`RegisteredCommand`). Types only. `client.ts` makes both pools' clients with one function, the same call as before. 187 MiB less, eight files.
+
+**It is not well inside 4 GB.** About 120 MiB are free, and two large joins took 73. What is left is spread over the whole project: the program alone, before any check, takes 1,630 MiB. The ways on, for the lead:
+
+| Choice | Live memory | Time | What it costs |
+|---|---|---|---|
+| One pass, as now | 3,973 MiB | 138 s | the next few joins may break it |
+| Hold commands to the core type everywhere (`Command`, `executeCommand`, `AnyCommand`) | 3,801 MiB | about the same | 47 files; every test that calls `command.input.safeParse(x)` writes `z.safeParse(command.input, x)`; tried whole in `web`, taken back to keep this small |
+| Two passes: app, journeys, scripts and `apps/web/tests`; then every test (`apps/web/tests` again) | 3,570 and 3,581 MiB | 113 and 117 s | a second `tsconfig` and a change of the `typecheck` script |
+| Three passes: app; journeys, scripts and `apps/web/tests`; the tests beside the code | 3,084, not measured together (2,450 and 2,583 apart), 3,322 MiB | 94, 52 and 58, 104 s | the same, and one more |
+
+No split in two that was measured comes under 3.4 GB, since the tests import nearly the whole app. Each was run with the compiler's API over the same options, every file in at least one pass and no error in any.
+
+**Checks.** Typecheck of `contracts`, `db`, `domain` and `web`: no error. Unit tests: domain `src/command`, `src/sync` and `src/ai` 978 passed, web `src/screens` 1,390 passed, contracts and db all passed. ESLint and Prettier on the changed files: clean. `docs/09-testing.md` §7 has the line that keeps it from growing back.
+
+**Not checked:** the suites on a real Postgres (the database is stopped on this lane), so `home-work.test.ts` is typechecked but not run, and neither is the reader's pool; no journeys; `join/two` after `d39298468`. The lead's point 5 (the weight of three pages) is not begun.
+
 ## Review
