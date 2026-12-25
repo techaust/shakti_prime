@@ -567,3 +567,41 @@ describe('a relative who was erased since', () => {
     expect(await notTold(project)).toEqual([]);
   });
 });
+
+describe('one word for two visits cancelled at one time', () => {
+  it('that does not arrive asks for one call, about both', async () => {
+    const project = await projectOf(await customer());
+    const one = await toldVisit(project, 3 * DAY_MS);
+    const other = await toldVisit(project, one.startsAt);
+    for (const visit of [one, other]) {
+      await cancelByHand(visit);
+      await deliver(await eventsOf([visit]));
+    }
+    const said = await cancellations(project);
+    expect(said).toHaveLength(1);
+    await refused.send(said[0]?.id);
+    await sweep();
+    await deliver(await eventsOf([one, other]));
+    expect((await noticeRows(project, 'visit_cancel_not_told')).map((n) => n.payload_json)).toEqual(
+      [{ visitIds: [one.id, other.id].sort() }],
+    );
+    expect(await cancellations(project)).toHaveLength(1);
+  });
+
+  it('but not about one that another person still hears of', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const one = await toldVisit(project, 3 * DAY_MS);
+    const other = await toldVisit(project, one.startsAt);
+    // The son knows the second visit by a later day.
+    const son = await relativeOf(c);
+    await moveVisit(other, daysLater(one.startsAt, 1));
+    await toldTo(project, other, son.threadId);
+    await cancelByHand(one);
+    await cancelByHand(other);
+    await deliver(await eventsOf([one]));
+    await refused.send((await cancellations(project))[0]?.id);
+    await deliver(await eventsOf([other]));
+    expect((await cancellations(project)).map((m) => m.thread_id)).toContain(son.threadId);
+  });
+});

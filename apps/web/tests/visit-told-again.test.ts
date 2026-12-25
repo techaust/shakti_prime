@@ -201,8 +201,13 @@ describe('a silence is taken up again when the other visit leaves the time', () 
     const after = new Date(first.startsAt.getTime() + 60_000);
     await deliver(await eventsOf([other]), 2, after);
     expect(await cancellations(project)).toEqual([]);
-    // One for each of the two visits.
-    expect(await notTold(project)).toEqual([manager.id, manager.id]);
+    // One call for the hour, about both visits.
+    expect(await notTold(project)).toEqual([manager.id]);
+    const [notice] = await asMigrator(
+      (m) => m<{ about: string[] }[]>`select payload_json -> 'visitIds' as about from notifications
+        where type = 'visit_cancel_not_told' and subject_id = ${project.projectId}`,
+    );
+    expect(notice?.about.sort()).toEqual([first.id, other.id].sort());
   });
 });
 
