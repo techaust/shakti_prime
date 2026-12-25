@@ -74,7 +74,11 @@ describe('followed', () => {
     mine.expected = { iso: undefined, text: '01-0', from: '2026-12-30' };
     mine.lines = mine.lines.map((l) => (l.itemId === 'a' ? { ...l, qty: '15' } : l));
     const now = savedDraft(
-      order({ notes: 'Theirs', expectedAt: null, lines: [line('a', '12.000', '70.0000'), line('b', '5.000')] }),
+      order({
+        notes: 'Theirs',
+        expectedAt: null,
+        lines: [line('a', '12.000', '70.0000'), line('b', '5.000')],
+      }),
     );
     const boxes = followed(mine, was, now);
     expect(boxes.notes).toBe('Mine');

@@ -1,4 +1,4 @@
-import { hasGrant } from '@shakti/contracts';
+import { hasGrant, PURCHASE_ORDER_STATES, type PurchaseOrderDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { ChangeIcon } from '@shakti/ui/icons';
 import type { Metadata } from 'next';
@@ -150,6 +150,9 @@ export default async function PurchaseOrderPage({
         poNo: order.poNo,
         vendorName: order.vendorName,
         state: order.state,
+        states: Object.fromEntries(
+          PURCHASE_ORDER_STATES.map((state) => [state, t(`order.states.${state}`)]),
+        ) as Record<PurchaseOrderDto['state'], string>,
         updatedAt: order.updatedAt,
       }}
       emailContacts={emails}

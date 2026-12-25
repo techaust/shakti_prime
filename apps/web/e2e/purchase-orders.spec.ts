@@ -373,8 +373,8 @@ test.describe('two people on one order', () => {
       name: 'This changed while it was open on your screen',
     });
     await expect(moved).toBeFocused();
-    await expect(moved).toContainText('Draft');
-    await expect(moved).toContainText('Approved');
+    await expect(moved).toContainText('To approve');
+    await expect(moved).toContainText('To send');
     await expect(asked.getByLabel('Reason')).toHaveValue('Ordered twice.');
     await expectNoAxeViolations(page);
     await asked.getByRole('button', { name: 'Cancel the order' }).click();

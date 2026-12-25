@@ -274,7 +274,17 @@ describe('a purchase order', () => {
 
   it('is cancelled only as it stood when the question opened, and the reason stays', async () => {
     const ask = en.procurement.orderActions;
-    show(<EndQuestion {...opened} kind="cancel" orderId="order" poNo="SS/PO/7" state="draft" />);
+    const { states } = en.buying.order;
+    show(
+      <EndQuestion
+        {...opened}
+        kind="cancel"
+        orderId="order"
+        poNo="SS/PO/7"
+        state="draft"
+        states={states}
+      />,
+    );
     await settled(() => {
       expect(document.querySelector('textarea')).not.toBeNull();
     });
@@ -284,7 +294,7 @@ describe('a purchase order', () => {
     await press(ask.cancelConfirm);
     expect(sent('cancelPurchaseOrder').seen).toEqual({ state: 'draft' });
     await settled(() => {
-      toldOf(en.procurement.orderStates.draft, en.procurement.orderStates.approved);
+      toldOf(states.draft, states.approved);
     });
     server.cancelPurchaseOrder.mockResolvedValueOnce(saved);
     await press(ask.cancelConfirm);

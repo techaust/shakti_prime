@@ -183,12 +183,16 @@ export function EndQuestion({
   orderId,
   poNo,
   state,
+  states,
   returnFocusTo,
   onClose,
   onDone,
-}: AboutOrder & { kind: 'cancel' | 'close'; state: PurchaseOrderDto['state'] }) {
+}: AboutOrder & {
+  kind: 'cancel' | 'close';
+  state: PurchaseOrderDto['state'];
+  states: Record<PurchaseOrderDto['state'], string>;
+}) {
   const t = useTranslations('procurement.orderActions');
-  const states = useTranslations('procurement.orderStates');
   const common = useTranslations('common');
   const words = useFailureWords();
   const cancel = useCommand(cancelPurchaseOrder);
@@ -197,7 +201,7 @@ export function EndQuestion({
   const { pending } = cancelling ? cancel : close;
   const [opened] = useState({ state });
   const { seen, changed, otherFailure } = useAsRead(opened, cancel.failure, {
-    state: { label: t('standing'), show: (stands) => states(stands) },
+    state: { label: t('standing'), show: (stands) => states[stands] },
   });
   return (
     <Question

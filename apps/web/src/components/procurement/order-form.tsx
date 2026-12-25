@@ -18,20 +18,11 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type SyntheticEvent,
   type ComponentProps,
 } from 'react';
 import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
-import {
-  changedLines,
-  itemLine,
-  lineBox,
-  lineProblems,
-  linesToSend,
-  quotesFor,
-  type DraftLine,
-} from '../../screens/order-draft';
+import { changedLines, itemLine, type DraftLine } from '../../screens/order-draft';
 import type { DraftBoxes, SavedDraft } from '../../screens/order-moved';
 import { purchaseHref } from '../../screens/buying-links';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -157,7 +148,7 @@ export function OrderForm({
   useEffect(takeFocus);
 
   const canRate = companies?.find((c) => c.id === companyId)?.canRate ?? canRateHere;
-  const quotesOfLine = (itemId: string) => quotesFor(quotesOf(sheet), itemId, companyId);
+  const terms = { canRate, quotes: quotesOf(sheet), entityId: companyId };
   // A page that came without the vendor's items could not read them; the person may try again.
   const unread =
     sheet !== undefined || reading.pending
@@ -181,7 +172,7 @@ export function OrderForm({
     'notes',
   ]);
 
-  /** What is missing or wrong, by the box it is wrong in, in the order of the page. */
+  /** What is missing or wrong above the lines, by its box, in the order of the page. */
   const problems: { box: string; says: ReactNode }[] = [
     ...(companies !== undefined && companyId === undefined
       ? [{ box: 'order-company', says: t('companyMissing') }]
@@ -190,16 +181,6 @@ export function OrderForm({
     ...(hubId === '' ? [{ box: 'order-hub', says: t('hubMissing') }] : []),
     ...(expected.text !== '' && expected.iso === undefined
       ? [{ box: 'order-expected', says: t('expectedWrong') }]
-      : []),
-    ...lines.flatMap((line) => {
-      const wrong = lineProblems(line, canRate, quotesOfLine(line.itemId));
-      return (['qty', 'rate'] as const).flatMap((kind) => {
-        const says = wrong[kind];
-        return says === undefined ? [] : [{ box: lineBox(kind, line.itemId), says: t(says) }];
-      });
-    }),
-    ...(vendor !== undefined && lines.length === 0
-      ? [{ box: 'order-add-item', says: t('linesMissing') }]
       : []),
   ];
   const wrongIn = (box: string) =>
@@ -223,13 +204,15 @@ export function OrderForm({
     if (chosen !== undefined) readVendor(chosen);
   };
 
-  const save = (event: SyntheticEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (command.pending || told === null || saved) return;
-    const [first] = problems;
-    if (first !== undefined) {
+    // The lines' part says what is wrong in them and what they send. It stands on the page once a
+    // vendor is chosen, so nothing is waited for but by a press made while it is on its way.
+    const part = vendor === undefined ? undefined : await loadLines();
+    const wrong = [...problems.map((p) => p.box), ...(part?.wrongBoxes(lines, terms) ?? [])];
+    if (part === undefined || wrong[0] !== undefined) {
       setChecked(true);
-      const box = document.getElementById(first.box);
+      const box = document.getElementById(wrong[0] ?? '');
       (box?.matches('input, select, textarea') === false
         ? box.querySelector<HTMLElement>('input')
         : box
@@ -240,7 +223,7 @@ export function OrderForm({
       deliverToWarehouseId: hubId,
       expectedAt: expected.iso ?? null,
       notes: notes.trim() === '' ? null : notes.trim(),
-      lines: linesToSend(lines, canRate),
+      lines: part.linesToSend(lines, canRate),
     };
     command.run(
       draft === undefined
@@ -295,7 +278,15 @@ export function OrderForm({
         </Button>
       }
     >
-      <form id={FORM} onSubmit={save} className="flex flex-col gap-5" noValidate>
+      <form
+        id={FORM}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="flex flex-col gap-5"
+        noValidate
+      >
         {draft !== undefined ? null : (
           <Suspense>
             <OrderStart
@@ -364,11 +355,8 @@ export function OrderForm({
                   readVendor(vendor);
                 }}
                 lines={lines}
-                canRate={canRate}
-                quoteOf={(itemId) => quotesOfLine(itemId)[0]}
-                quotes={quotesOf(sheet)}
-                entityId={companyId}
-                wrongIn={wrongIn}
+                {...terms}
+                checked={checked}
                 onLines={(change, focusOn) => {
                   setLines(change);
                   next.current = focusOn;

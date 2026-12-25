@@ -64,6 +64,8 @@ export interface OrderFacts {
   poNo: string;
   vendorName: string;
   state: PurchaseOrderDto['state'];
+  /** What the page calls each state, for a question that says it moved meanwhile. */
+  states: Record<PurchaseOrderDto['state'], string>;
   /** When the order the page shows was last written. */
   updatedAt: string | null;
 }
@@ -190,7 +192,7 @@ export function OrderTasks({
       )}
       {task?.do === 'email' ? <EmailQuestion {...about} contacts={emailContacts} /> : null}
       {task?.do === 'cancel' || task?.do === 'close' ? (
-        <EndQuestion {...about} kind={task.do} state={order.state} />
+        <EndQuestion {...about} kind={task.do} state={order.state} states={order.states} />
       ) : null}
       {task?.do === 'reverse' ? (
         <ReverseQuestion {...about} receiptId={task.receiptId} grnNo={task.grnNo} />
