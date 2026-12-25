@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
-| State | ready: every point is in, `join/two` (`b74a84a49`) is taken in, the security suite is clean |
-| Next step | the lead merges it into `join/two`, which has moved on since; then the pictures |
+| State | joined: `join/two` (`5740d08b7`) is taken in, and the lead's six points of 18:16 are done |
+| Next step | the lead merges it into `join/two`; the suites run on GitHub; then the pictures |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -473,6 +473,68 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
 4. `orders-without-prices.ts`: `join/two`'s, with your word of a lead that went to a colleague. `feat/vs-sales` changes the same file and comes soon: keep yours small there.
 5. The doors' test over the pages that are new (Stock, dispatch, HR, visits, the inbox, the vault): it is the best check of the whole menu we have.
 6. No limit is raised. Typecheck, lint, the unit tests, the build, the journeys of the forms that changed; the suites run on GitHub after I joined it. **Push `report: vs-shell-panels joined` as soon as those are green,** also if `join/two` moved again meanwhile: I take the rest.
+
+### 25-12-2026, seat 16, lane 1187: joined (cloud worktree)
+
+**What failed or was not run, first:**
+1. **One journey failed once and passed on its second try:** *sets a holiday for one company…* of `settings-hr.spec.ts`, on the light desktop. After a holiday was removed no button held the keyboard's place for 15 seconds. Ten times in a row, one at a time, it passed (38 of 38 with the sign-ins). Run several at once on the same holidays it fails, as the copies remove each other's. The holidays screen is as on `join/two`; I found no cause and changed nothing
+2. **Not run here:** the security suites (they run on GitHub, by the lead's word) but for two files of the domain's, 69 of the 120 journey files, Lighthouse, a real phone or screen reader. **No picture was made or compared.**
+3. **`join/two` has moved on:** the head I took is **`5740d08b7`**, and it stood at `77cb18299` when I looked last. Not taken in.
+4. The doors' test runs each page with every read failing. It proves that the page lets the role in, not what it then shows.
+
+**The lead's six points**
+
+| Point | What stands |
+|---|---|
+| 1 Help | `join/two`'s words in the ten files, with this branch's marks. A line that held two acts of two permissions is two lines now (the e-way bill, sending off, the arrival; the reorder level beside moving stock; correcting a recording's words). *Stock counts* keeps its first line, "See the counts…": without it the General Manager, the Project Manager and Accounts read nothing under *What you can do* |
+| 2 `failure` | Five new forms say theirs at Save: a paper to file, a person of the staff, time away, a crew, a visit. The five with `ChangedFacts` keep it above the bar, and Save says only what it does not. The scroll into sight of month's stock is gone, since the sentence stands at the button |
+| 3 `seenNotices` | required; `notifications.notice.read_all` is in ASKS, and in WAITS of neither file |
+| 4 `orders-without-prices.ts` | `join/two`'s text; mine is `numberText()` only, four lines, by which a number is found whatever signs it was typed with |
+| 5 The doors | every page of the menu, the new ones too, opens for all eleven roles, in one company and in two: **no door refused, so none was mended.** The test has 11 cases more: each page of a record that the shell leads a person back to (a visit, a crew, a paper, a count, a person, a file and the others of `RECORD_PAGES`) opens for each role it is offered to. 57 cases |
+| 6 Limits | none raised. `/inbox` was over by a few bytes. It is inside since `describeDevice()`, the name of a browser, has a file of its own (`screens/device.ts`): every page that shows a date carried it, and three places use it |
+
+**What else the merge met** (one merge commit, `b2f0172bf`; no migration of this branch, `db:generate` finds nothing, `db:docs` and `machines:docs` change nothing):
+
+| Where | What stands |
+|---|---|
+| `en.json` | by key, no clash; three sentences more, for a visit, a crew and a paper that is not there |
+| Three new kinds of notice (the time of a visit not told, somebody on a visit who goes on leave, a project with no site) | an icon, a group in the settings, and who is told, in `NOTICE_REACH`; held against the database's own functions in `notice-reach.test.ts` |
+| `ListFilters` | this branch's row with `join/two`'s `wraps`: on a phone the search has a line of its own, the filters stand under it and *Clear* among them |
+| Search | *Papers and approvals* has the words of the two screens it replaces, and those of this branch (naksha, feasibility, net meter and the rest) |
+| `comma-rule.test.ts` | two places more on its list, with their reason: they compare the number of a record without its signs, never an amount |
+
+**Faults of `join/two` at that head, not of this branch:** the ask for papers in the list of approvals, the test of the comma boxes and an unused import of `subsidy.spec.ts` failed the typecheck, and `subsidy.test.ts` the lint. `join/two` has mended them since; I took its own lines, so they do not clash.
+
+| Page | Now | Limit |
+|---|---|---|
+| `/inbox` | 192.8 | 193 |
+| `/calling` | 194.9 | 196 |
+| `/converting` | 198.5 | 200 |
+| `/projects` | 191.1 | 192 |
+| `/knowledge/files/[id]` | 188.4 | 189 |
+| `/settings/notifications` | 187.5 | 188 |
+| An order; a quote | 206.4; 204.6 | 208; 207 |
+| Book a visit; move it | 205.8; 202.2 | 210; 206 |
+| Home | 182.7 | 185 |
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, whole `pnpm lint`, `format:check`, `copy-lint` | pass, 12 of 12 packages |
+| Unit tests | web 5,686 passed, 1 skipped; domain 4,886; contracts 404; ui 313; db 259; tokens 218. In the merge commit itself one was red (`comma-rule.test.ts`), mended in the next |
+| `pnpm build`, `js-budget` | pass, 199 pages inside |
+| Journeys, on the new database of 54331, three projects, pictures ignored (51 files) | four runs: 171, 432, 315 and 419 passed, 4, 66, 10 and 68 skipped, none failed, one on its second try (point 1). The last run and the point's ten are on the same build. After it three files took `join/two`'s own lines, which change no behaviour; the unit tests, typecheck and lint ran after that |
+| `design.spec.ts`, `imports.spec.ts` | pass: both failed at the last join |
+| `notice-reach.test.ts`, `record-place.test.ts` on Postgres | 55 passed |
+| `check-doc-links.py` | 3 lines, none of this branch: `fu-label-files.md`, `fu-seen-areas.md`, `vs-assistants.md` |
+
+**Pictures that change besides those of the last report:** `approvals*`, `schedule-*`, `visit-book-*`, `project-answer`, every form of the staff, crews and time away that shows a refusal, and the rows of filters of the inbox, the knowledge pages and the playbook.
+
+**What I decided myself:**
+- The reach of the three new kinds of notice: whoever may write the schedule or works on projects for the time not told; whoever works on projects for the other two.
+- With `wraps`, *Clear* stands among the filters on a phone, not on a line under the row.
+- A record page is asked for as the way back has it, with its company in the address (`recordAddress()`): the forms *New quote* and *New order* do not open without one, and nothing of the shell leads to them so.
+
+**For the merge:** `js-budget.json` changes, so the pull request needs the owner's `checks-ok`.
 
 ## Review
 
