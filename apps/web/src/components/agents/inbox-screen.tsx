@@ -670,6 +670,8 @@ function InboxGroupRows({
             key={`${String(one.calls.items[0]?.entityId)}:${one.calls.personId}`}
             size="sm"
             variant="ghost"
+            // A long name goes on to the next line rather than push the page sideways.
+            className="h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
             onClick={() => {
               onTogether(one.calls);
             }}
