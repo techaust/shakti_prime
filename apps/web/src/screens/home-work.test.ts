@@ -115,11 +115,10 @@ describe('the team’s day of visits', () => {
   });
 
   it('gives them eight rows of marks together, so that what needs somebody stays in sight', () => {
-    const at = (n: number) => `${String(n)}`;
     // Three visits at once are three rows, so two people take six and a third has no room.
     const busy = Array.from({ length: 4 }, (_, i): [string, HomeScheduledVisitDto[]] => [
-      `Person ${at(i)}`,
-      [1, 1.5, 2].map((h, k) => visit(`v${at(i)}-${at(k)}`, h + i / 100, h + 3)),
+      `Person ${String(i)}`,
+      [1, 1.5, 2].map((h, k) => visit(`v${String(i)}-${String(k)}`, h + i / 100, h + 3)),
     ]);
     const { lanes, more } = engineerLanes([day(1, busy)], NOW);
     expect(lanes.map((l) => l.person.name)).toEqual(['Person 0', 'Person 1']);

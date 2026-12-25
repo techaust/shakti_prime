@@ -646,9 +646,7 @@ function answers(href: string): boolean {
   if (key === undefined || record === null) return true;
   // The ids above carry their company: 3000 to 3999 and 4000 to 4999.
   const of = held().find((e) => e.entityId === Math.floor(Number(record[1]) / 1000));
-  return (
-    of !== undefined && hasGrant(permissions, key, READS_AT[of.roleKey as keyof typeof READS_AT])
-  );
+  return of !== undefined && hasGrant(permissions, key, READS_AT[of.roleKey]);
 }
 
 const PAIRS = ROLES.flatMap((one) =>
