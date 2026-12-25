@@ -9,6 +9,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { parseQueryInput } from '../parse-input';
+import { moneyToGiveBack } from './give-back';
 import { namesRecord, requireQueue } from './reconciliation';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -16,7 +17,8 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 /**
  * Tally work's tabs (docs/runs/phase7/vs-money.md point 8): what each of its four screens holds for
  * one company, counted as its own list reads it, under the caller's own policies. A matched record
- * is counted by its state alone: only linking gives it that state, and unlinking takes it away. With
+ * is counted by its state alone: only linking gives it that state, and unlinking takes it away; what
+ * another order took of what it left over is a match more. With
  * a search (`q`) the two lists of records count what it finds in them, as they do. `at` is the
  * clock: a month is over once the next has begun in India.
  */
@@ -49,9 +51,19 @@ export async function readTallyWorkCounts(
                ? months
                : sql`null::jsonb`
            } as "monthsToRecord",
+           ${
+             hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity')
+               ? sql`(select count(*)::int ${moneyToGiveBack(input.entityId, input.q)})`
+               : sql`0`
+           } as "toGiveBack",
            (select count(*)::int from tally_vouchers v
              where v.entity_id = ${input.entityId} and v.state = 'linked'
-                   ${namesRecord(sql`v`, input.q)}) as matched`)) as unknown as Omit<
+                   ${namesRecord(sql`v`, input.q)})
+           + (select count(*)::int from reconciliation_links r
+                join tally_vouchers v on v.id = r.tally_voucher_id
+               where r.entity_id = ${input.entityId} and r.part_of_id is not null
+                 and not exists (select 1 from reconciliation_links u where u.reverses_id = r.id)
+                     ${namesRecord(sql`v`, input.q)}) as matched`)) as unknown as Omit<
     TallyWorkCountsDto,
     'entityId'
   >[];

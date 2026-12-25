@@ -170,8 +170,8 @@ async function loanOf(ctx: CommandContext, order: FollowedOrder): Promise<OrderL
   );
   if (!gated) return NO_LOAN;
   try {
-    const gate = await ctx.savepoint(() =>
-      one<unknown>(ctx, sql`select app.order_loan_gate(${order.orderId}::uuid) as v`),
+    const gate = await ctx.savepoint((tx) =>
+      one<unknown>({ ...ctx, tx }, sql`select app.order_loan_gate(${order.orderId}::uuid) as v`),
     );
     return LoanGate.parse(gate) ?? NO_LOAN;
   } catch {
@@ -274,7 +274,10 @@ export async function settleOrder(
     });
   }
   await followPayments(ctx, { ...order, state }, actor);
-  return link?.receipt === true && order.milestones.length > 0 && owedBy(order) === 0n
+  return link?.receipt === true &&
+    order.state !== 'cancelled' &&
+    order.milestones.length > 0 &&
+    owedBy(order) === 0n
     ? { orderId, entityId: order.entityId, voucherId }
     : null;
 }

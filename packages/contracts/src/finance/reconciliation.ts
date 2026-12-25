@@ -110,6 +110,8 @@ export const VoucherLinkDto = z
     method: ReconciliationMethodSchema.nullable(),
     /** What the link applied to the order's payments: the voucher's amount, or none. */
     applied: MoneySchema,
+    /** What a receipt brought beyond what the order owed, which is owed back. */
+    over: MoneySchema,
   })
   .strict();
 export type VoucherLinkDto = z.infer<typeof VoucherLinkDto>;
@@ -201,6 +203,8 @@ export const LinkedVoucherDto = z
     refType: ReconciliationRefTypeSchema,
     method: ReconciliationMethodSchema,
     applied: MoneySchema,
+    /** What it left over of the record's sum. */
+    over: MoneySchema,
     linkedAt: z.string(),
   })
   .strict();

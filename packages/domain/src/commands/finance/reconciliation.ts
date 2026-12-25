@@ -1,8 +1,10 @@
 import {
   DomainError,
+  LinkRestInput,
   LinkVoucherInput,
   newId,
   RECONCILE_BATCH,
+  RestAsRead,
   ReconcileVouchersInput,
   ReconcileVouchersOutcome,
   ReconciliationMethodSchema,
@@ -17,11 +19,13 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { translateDatabaseError } from '../../command/run-command';
 import {
   chooseMatch,
+  shareReceipt,
   OPEN_ORDER_STATES,
   spreadPayment,
   takeBack,
@@ -47,6 +51,8 @@ import { owedBy, readFollowedOrder, settleOrder, type PaidInFull } from './order
 
 const MoneyText = z.string().regex(/^-?\d{1,12}\.\d{2}$/);
 
+const Payments = z.array(z.object({ id: z.string(), milestoneId: z.string(), amount: MoneyText }));
+
 const LinkFacts = z.object({
   id: z.string(),
   orderId: z.string(),
@@ -54,7 +60,12 @@ const LinkFacts = z.object({
   refId: z.string(),
   method: ReconciliationMethodSchema,
   applied: MoneyText,
-  payments: z.array(z.object({ id: z.string(), milestoneId: z.string(), amount: MoneyText })),
+  /** What it left over, and what other orders took of that. */
+  over: MoneyText,
+  rests: z.array(
+    z.object({ id: z.string(), orderId: z.string(), applied: MoneyText, payments: Payments }),
+  ),
+  payments: Payments,
 });
 
 /** What `app.recon_voucher_facts()` answers. */
@@ -110,6 +121,23 @@ function checkChanges(changes: readonly MilestoneChange[], actor: Actor, now: Da
   }
 }
 
+/** What a match or its undoing did to each payment, into the audit trail. */
+function auditChanges(
+  ctx: CommandContext,
+  entityId: number,
+  changes: readonly MilestoneChange[],
+): void {
+  for (const c of changes) {
+    ctx.audit({
+      aggregateType: 'payment_milestone',
+      aggregateId: c.milestoneId,
+      entityId,
+      before: { state: c.from },
+      after: { state: c.to, paidAmount: c.paidAfter },
+    });
+  }
+}
+
 interface LinkTarget {
   orderId: string;
   refType: ReconciliationRefType;
@@ -120,8 +148,9 @@ interface LinkTarget {
 /**
  * Links a voucher to its order and applies it: a receipt pays the order's open milestones in order,
  * a credit note from the last (each through the milestone machine), a sale pays nothing; then the
- * order moves as its vouchers now say. `actor` is the platform, which the machines give these
- * effects to. Answers the link's id and what it paid.
+ * order moves as its vouchers now say. A receipt that is more than the order owes pays what is owed
+ * and the rest is owed back; one that names a cancelled order is owed back whole. `actor` is the
+ * platform, which the machines give these effects to. Answers the link's id and what it paid.
  */
 async function applyLink(
   ctx: CommandContext,
@@ -130,14 +159,16 @@ async function applyLink(
   target: LinkTarget,
   /** What a person was told the order still owes; the platform's own match was told nothing. */
   shownOwed?: Money,
-): Promise<{ linkId: string; applied: Money; paid: PaidInFull | null }> {
+): Promise<{ linkId: string; applied: Money; over: Money; paid: PaidInFull | null }> {
   const order = await readFollowedOrder(ctx, target.orderId);
   if (order.entityId !== voucher.entityId) {
     throw new DomainError('not_found', `order ${target.orderId} is not visible`, {
       reason: 'order_missing',
     });
   }
-  if (!OPEN_ORDER_STATES.includes(order.state)) {
+  const late =
+    order.state === 'cancelled' && voucher.type === 'receipt' && target.method === 'buyer_order_no';
+  if (!OPEN_ORDER_STATES.includes(order.state) && !late) {
     throw new DomainError('conflict', `order ${target.orderId} is not open`, {
       reason: 'reconciliation_order_not_open',
     });
@@ -148,13 +179,19 @@ async function applyLink(
       changed: { what: 'order', owed: moneyFromPaise(owedBy(order)) } satisfies MoneyChangeDto,
     });
   }
-  const pays = voucher.type !== 'sales';
-  const changes = pays
-    ? spreadPayment(order.milestones, voucher.amount, voucher.type === 'receipt' ? 'first' : 'last')
-    : [];
+  const { applied, over } = shareReceipt(voucher, { state: order.state, owed: owedBy(order) });
+  // A receipt found by its customer's GSTIN alone may be for something else, so none of it is left over.
+  if (target.method === 'gstin' && over !== '0.00') {
+    throw new DomainError('conflict', 'the amount is more than the order still owes', {
+      reason: 'reconciliation_over_balance',
+    });
+  }
+  const changes =
+    voucher.type === 'sales' || late
+      ? []
+      : spreadPayment(order.milestones, applied, voucher.type === 'receipt' ? 'first' : 'last');
   checkChanges(changes, actor, ctx.now);
   const linkId = newId();
-  const applied = pays ? voucher.amount : '0.00';
   const released = await one<string>(
     ctx,
     sql`select app.recon_link(${JSON.stringify({
@@ -165,6 +202,7 @@ async function applyLink(
       refId: target.refId,
       method: target.method,
       applied,
+      over,
       payments: changes.map((c) => ({ id: newId(), milestoneId: c.milestoneId, amount: c.amount })),
       milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
     })}::jsonb) as v`,
@@ -181,37 +219,33 @@ async function applyLink(
       refType: target.refType,
       refId: target.refId,
       applied,
+      leftOver: over,
     },
   });
-  for (const c of changes) {
-    ctx.audit({
-      aggregateType: 'payment_milestone',
-      aggregateId: c.milestoneId,
-      entityId: voucher.entityId,
-      before: { state: c.from },
-      after: { state: c.to, paidAmount: c.paidAfter },
-    });
-  }
+  auditChanges(ctx, voucher.entityId, changes);
   const paid = await settleOrder(ctx, order.orderId, actor, voucher.id, {
     receipt: voucher.type === 'receipt',
     released: released === 'released',
   });
-  return { linkId, applied, paid };
+  return { linkId, applied, over, paid };
 }
 
+/** One match to undo: the voucher's own, or what another order took of what it left over. */
+type MatchToUndo = Pick<z.infer<typeof LinkFacts>, 'id' | 'orderId' | 'applied' | 'payments'>;
+
 /**
- * Undoes a voucher's live link and everything it applied: a row naming the link, each payment
- * taken back from its milestone (through the milestone machine), then the order moved back as its
- * vouchers now say.
+ * Undoes one match and everything it applied: a row naming it, each payment taken back from its
+ * milestone (through the milestone machine), then the order moved back as its vouchers now say.
  */
-async function undoLink(
+async function undoMatch(
   ctx: CommandContext,
   actor: Actor,
   voucher: VoucherFacts,
+  link: MatchToUndo,
   reason: ReconciliationUndoReason,
+  /** The voucher's state once it is undone. */
+  after: string,
 ): Promise<void> {
-  const link = voucher.link;
-  if (link === null) return;
   const order = await readFollowedOrder(ctx, link.orderId);
   const byId = new Map(order.milestones.map((m) => [m.id, m]));
   const changes = link.payments.map((p) => {
@@ -240,31 +274,68 @@ async function undoLink(
     aggregateId: voucher.id,
     entityId: voucher.entityId,
     before: { state: voucher.state, orderId: link.orderId, applied: link.applied },
-    after: { state: reason === 'unlinked' ? 'unlinked' : voucher.state, undoReason: reason },
+    after: { state: after, undoReason: reason },
   });
-  for (const { change } of changes) {
-    ctx.audit({
-      aggregateType: 'payment_milestone',
-      aggregateId: change.milestoneId,
-      entityId: voucher.entityId,
-      before: { state: change.from },
-      after: { state: change.to, paidAmount: change.paidAfter },
-    });
-  }
+  auditChanges(
+    ctx,
+    voucher.entityId,
+    changes.map((c) => c.change),
+  );
   await settleOrder(ctx, link.orderId, actor, voucher.id, null);
   // HR3: an undo that leaves owing again an order that owed nothing tells the incentive engine,
   // whether or not the order has a commission (`finance.order.unpaid`, emitted by the command);
   // its worker withdraws only what the order's payment had released.
   if (order.milestones.length > 0 && owedBy(order) === 0n) {
-    const after = await readFollowedOrder(ctx, link.orderId);
-    if (owedBy(after) > 0n) {
+    const now = await readFollowedOrder(ctx, link.orderId);
+    if (owedBy(now) > 0n) {
       noteOrderUnpaid(ctx, {
-        orderId: after.orderId,
-        entityId: after.entityId,
+        orderId: now.orderId,
+        entityId: now.entityId,
         voucherId: voucher.id,
       });
     }
   }
+}
+
+/** Locks several orders in the one order of their ids, so two presses never wait for each other. */
+async function lockOrders(ctx: CommandContext, orderIds: readonly string[]): Promise<void> {
+  for (const id of [...new Set(orderIds)].sort()) await readFollowedOrder(ctx, id);
+}
+
+/**
+ * Undoes a voucher's live match, whatever it left over with it: first what other orders took of
+ * that, then the match itself, so nothing of the voucher stays anywhere.
+ */
+async function undoLink(
+  ctx: CommandContext,
+  actor: Actor,
+  voucher: VoucherFacts,
+  reason: ReconciliationUndoReason,
+): Promise<void> {
+  const { link } = voucher;
+  if (link === null) return;
+  await lockOrders(ctx, [link.orderId, ...link.rests.map((r) => r.orderId)]);
+  for (const rest of link.rests) await undoMatch(ctx, actor, voucher, rest, reason, voucher.state);
+  await undoMatch(
+    ctx,
+    actor,
+    voucher,
+    link,
+    reason,
+    reason === 'unlinked' ? 'unlinked' : voucher.state,
+  );
+}
+
+/** Tells who waits for it that a receipt left an order owing nothing. */
+function emitPaid(ctx: CommandContext, paid: PaidInFull | null): void {
+  if (paid === null) return;
+  ctx.emit({
+    type: 'finance.order.paid',
+    entityId: paid.entityId,
+    aggregateType: 'sales_order',
+    aggregateId: paid.orderId,
+    payload: { voucherId: paid.voucherId },
+  });
 }
 
 /** The audit keys the reconciliation commands record. */
@@ -277,6 +348,7 @@ const RECON_AUDIT_FIELDS = [
   'refType',
   'refId',
   'applied',
+  'leftOver',
   'paidAmount',
   'undoReason',
   'released',
@@ -320,8 +392,9 @@ async function reconcileReceived(
     const { candidate } = outcome;
     let refused: string | undefined;
     try {
-      const { paid } = await ctx.savepoint(() =>
-        applyLink(ctx, actor, facts, {
+      // Its own statements, so that one the database refuses is the savepoint's failure alone.
+      const { paid } = await ctx.savepoint((tx) =>
+        applyLink({ ...ctx, tx }, actor, facts, {
           orderId: candidate.orderId,
           refType: candidate.refType,
           refId: candidate.refId,
@@ -442,15 +515,7 @@ export const reconcileVouchers = defineCommand({
         continue;
       }
       const done = await reconcileReceived(ctx, actor, voucher);
-      if (done.paid !== null) {
-        ctx.emit({
-          type: 'finance.order.paid',
-          entityId: done.paid.entityId,
-          aggregateType: 'sales_order',
-          aggregateId: done.paid.orderId,
-          payload: { voucherId: done.paid.voucherId },
-        });
-      }
+      emitPaid(ctx, done.paid);
       if (done.undone) outcome.undone += 1;
       if (done.linked) outcome.linked += 1;
       else outcome.queued += 1;
@@ -558,7 +623,7 @@ async function matchNow(
 /** What a voucher's link looks like after a person linked or unlinked it. */
 function linkDto(
   voucher: VoucherFacts,
-  link: { linkId: string; target: LinkTarget; applied: Money } | null,
+  link: { linkId: string; target: LinkTarget; applied: Money; over: Money } | null,
 ): VoucherLinkDto {
   return {
     voucherId: voucher.id,
@@ -569,14 +634,15 @@ function linkDto(
     refId: link?.target.refId ?? null,
     method: link?.target.method ?? null,
     applied: link?.applied ?? '0.00',
+    over: link?.over ?? '0.00',
   };
 }
 
 /**
  * `finance.recon.link` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts link a voucher waiting
- * in the review queue to an order, one of its proformas or its project. The order must be open,
- * and a receipt or credit note must be at or below what it still owes
- * (`reconciliation_over_balance`). Both are compared, under their locks, with what the person was
+ * in the review queue to an order, one of its proformas or its project. The order must be open, and a
+ * credit note at or below what it still owes (`reconciliation_over_balance`); of a receipt that is
+ * more, the order takes what it owes and the rest is owed back. Both are compared, under their locks, with what the person was
  * shown (`shown`): a record matched already, gone from Tally or changed there since, or an order
  * that owes another sum by now, is not linked. Audited; people only.
  */
@@ -647,23 +713,15 @@ export const linkVoucher = defineCommand({
     };
     // The person fires the voucher's link; what it applies to the milestones and the order are
     // the link's effects, which the machines leave to the platform.
-    const { linkId, applied, paid } = await applyLink(
+    const { linkId, applied, over, paid } = await applyLink(
       ctx,
       LINK_EFFECTS,
       voucher,
       target,
       input.shown.owed,
     );
-    if (paid !== null) {
-      ctx.emit({
-        type: 'finance.order.paid',
-        entityId: paid.entityId,
-        aggregateType: 'sales_order',
-        aggregateId: paid.orderId,
-        payload: { voucherId: paid.voucherId },
-      });
-    }
-    return linkDto(voucher, { linkId, target, applied });
+    emitPaid(ctx, paid);
+    return linkDto(voucher, { linkId, target, applied, over });
   },
 });
 
@@ -683,9 +741,21 @@ export const unlinkVoucher = defineCommand({
   input: UnlinkVoucherInput,
   output: VoucherLinkDto,
   auditFields: RECON_AUDIT_FIELDS,
-  constraintReasons: { reconciliation_voucher_not_waiting: 'concurrent_change' },
+  constraintReasons: {
+    reconciliation_voucher_not_waiting: 'concurrent_change',
+    reconciliation_money_settled: 'reconciliation_money_settled',
+  },
   async handler(ctx, input) {
     const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
+    const rest = voucher.link?.rests.find((r) => r.id === input.linkId);
+    if (rest !== undefined && voucher.link !== null) {
+      // Only what another order took of what was left over: the record's own match stands, and what
+      // was taken is owed back again.
+      await lockOrders(ctx, [voucher.link.orderId, rest.orderId]);
+      await undoMatch(ctx, UNLINK_EFFECTS, voucher, rest, 'unlinked', voucher.state);
+      emitOrdersUnpaid(ctx);
+      return linkDto(voucher, null);
+    }
     if (voucher.link?.id !== input.linkId) {
       throw new DomainError('conflict', `link ${input.linkId} is not voucher ${voucher.id}'s now`, {
         reason: 'reconciliation_link_changed',
@@ -703,5 +773,110 @@ export const unlinkVoucher = defineCommand({
     // HR3: the order, if the undo left it owing again.
     emitOrdersUnpaid(ctx);
     return linkDto(voucher, null);
+  },
+});
+
+/**
+ * `finance.recon.link_rest` (the owner's answer of 25-12-2026): what the match of a receipt left over
+ * pays another open order of the same customer, up to what that order owes, by Accounts' own hand; it
+ * is never moved by itself. It is a match of its own that names the first (`part_of_id`), so the
+ * receipt's sum stands in as many places as it went to and never twice, and undoing the first undoes
+ * it too. What was left over and what the order owes are held to what the person was shown. People
+ * only; `finance.payment.write` too, since the money that waited to be given back is no longer owed.
+ */
+export const linkRest = defineCommand({
+  name: 'finance.recon.link_rest',
+  permission: 'finance.recon.write',
+  minScope: 'entity',
+  alsoRequires: [{ permission: 'finance.payment.write', minScope: 'entity' }],
+  peopleOnly: true,
+  input: LinkRestInput,
+  output: VoucherLinkDto,
+  auditFields: RECON_AUDIT_FIELDS,
+  constraintReasons: {
+    reconciliation_voucher_not_waiting: 'concurrent_change',
+    reconciliation_order_not_open: 'reconciliation_order_not_open',
+    reconciliation_other_customer: 'reconciliation_other_customer',
+    payment_milestones_amounts_check: 'reconciliation_over_balance',
+  },
+  async handler(ctx, input) {
+    const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
+    const { link } = voucher;
+    if (link?.id !== input.linkId) {
+      throw new DomainError('conflict', `link ${input.linkId} is not voucher ${voucher.id}'s now`, {
+        reason: 'reconciliation_link_changed',
+        changed: await matchNow(ctx, voucher, input.linkId),
+      });
+    }
+    await lockOrders(ctx, [link.orderId, input.orderId]);
+    const order = await readFollowedOrder(ctx, input.orderId);
+    if (order.entityId !== input.entityId) {
+      throw new DomainError('not_found', `order ${input.orderId} is not visible`, {
+        reason: 'order_missing',
+      });
+    }
+    const owedBack = toPaise(
+      (await one<string>(
+        ctx,
+        sql`select app.order_money_owed(${link.orderId}::uuid)::numeric(14, 2)::text as v`,
+      )) ?? '0.00',
+    );
+    const untaken = link.rests.reduce((sum, r) => sum - toPaise(r.applied), toPaise(link.over));
+    const least = untaken < owedBack ? untaken : owedBack;
+    const left = least < 0n ? 0n : least;
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { left: moneyFromPaise(left), owed: moneyFromPaise(owedBy(order)) },
+      dto: RestAsRead,
+      // A match of Tally's or a colleague's settlement moved them, and neither names one person here.
+      by: {},
+    });
+    if (!OPEN_ORDER_STATES.includes(order.state)) {
+      throw new DomainError('conflict', `order ${input.orderId} is not open`, {
+        reason: 'reconciliation_order_not_open',
+      });
+    }
+    const applied = moneyFromPaise(left < owedBy(order) ? left : owedBy(order));
+    const changes = spreadPayment(order.milestones, applied, 'first');
+    checkChanges(changes, LINK_EFFECTS, ctx.now);
+    const linkId = newId();
+    const target: LinkTarget = {
+      orderId: order.orderId,
+      refType: 'sales_order',
+      refId: order.orderId,
+      method: 'manual',
+    };
+    const released = await one<string>(
+      ctx,
+      sql`select app.recon_link(${JSON.stringify({
+        id: linkId,
+        voucherId: voucher.id,
+        ...target,
+        applied,
+        partOfId: link.id,
+        payments: changes.map((c) => ({
+          id: newId(),
+          milestoneId: c.milestoneId,
+          amount: c.amount,
+        })),
+        milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
+      })}::jsonb) as v`,
+    );
+    ctx.audit({
+      aggregateType: 'tally_voucher',
+      aggregateId: voucher.id,
+      entityId: voucher.entityId,
+      before: { orderId: link.orderId },
+      after: { matchedBy: 'manual', orderId: order.orderId, applied },
+    });
+    auditChanges(ctx, voucher.entityId, changes);
+    emitPaid(
+      ctx,
+      await settleOrder(ctx, order.orderId, LINK_EFFECTS, voucher.id, {
+        receipt: true,
+        released: released === 'released',
+      }),
+    );
+    return linkDto(voucher, { linkId, target, applied, over: '0.00' });
   },
 });

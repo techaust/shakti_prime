@@ -4,6 +4,7 @@ import {
   fitsBalance,
   orderMoves,
   owedOn,
+  shareReceipt,
   spreadPayment,
   takeBack,
   type MilestoneFacts,
@@ -89,13 +90,31 @@ describe('chooseMatch (question 5 (a))', () => {
     });
   });
 
+  it('takes what is owed of a receipt that names its order, and all of one for a cancelled order', () => {
+    const fits = (over: Partial<ReconcileCandidate>, amount = '12000.00') =>
+      chooseMatch(receipt(amount), [candidate(over)]).matched;
+    expect(fits({})).toBe(true);
+    // An order that owes nothing takes nothing of it, and the GSTIN alone does not say it is its own.
+    expect(fits({ owed: '0.00' })).toBe(false);
+    expect(fits({ method: 'gstin' })).toBe(false);
+    expect(fits({ state: 'cancelled', owed: '0.00' })).toBe(true);
+    expect(fits({ state: 'cancelled', method: 'gstin' })).toBe(false);
+    expect(fits({ state: 'closed', owed: '0.00' })).toBe(false);
+    // A credit note is no money to give back.
+    expect(
+      chooseMatch({ type: 'credit_note', amount: '12000.00', usable: true }, [candidate()]).matched,
+    ).toBe(false);
+  });
+
   it('links a sale whatever the order owes', () => {
     expect(
       chooseMatch({ type: 'sales', amount: '99999.00', usable: true }, [
         candidate({ owed: '0.00' }),
       ]).matched,
     ).toBe(true);
-    expect(fitsBalance('sales', '1.00', { planned: false, owed: '0.00' })).toEqual({ fits: true });
+    expect(fitsBalance('sales', '1.00', { planned: false, owed: '0.00' }, true)).toEqual({
+      fits: true,
+    });
   });
 });
 
@@ -117,7 +136,33 @@ const BALANCE: MilestoneFacts = {
 };
 const milestones = (): MilestoneFacts[] => [ADVANCE, BALANCE];
 
+describe('shareReceipt', () => {
+  it.each([
+    ['receipt', '7000.00', 'confirmed', 1_000_000n, '7000.00', '0.00'],
+    ['receipt', '10000.00', 'confirmed', 1_000_000n, '10000.00', '0.00'],
+    ['receipt', '10000.01', 'confirmed', 1_000_000n, '10000.00', '0.01'],
+    ['receipt', '500.00', 'cancelled', 1_000_000n, '0.00', '500.00'],
+    ['sales', '500.00', 'confirmed', 100n, '0.00', '0.00'],
+    ['credit_note', '500.00', 'confirmed', 100n, '500.00', '0.00'],
+  ] as const)(
+    'of a %s of %s on an order %s that owes %s paise',
+    (type, amount, state, owed, applied, over) => {
+      expect(shareReceipt({ type, amount }, { state, owed })).toEqual({ applied, over });
+    },
+  );
+});
+
 describe('spreadPayment', () => {
+  it('pays the oldest invoice first and what no invoice asks for last; a credit note the newest first', () => {
+    const rest = { ...BALANCE, id: 'rest' };
+    const older = { ...BALANCE, id: 'older', seq: 4, splitFrom: 'rest', invoicedOn: '2026-11-01' };
+    const newer = { ...BALANCE, id: 'newer', seq: 3, splitFrom: 'rest', invoicedOn: '2026-12-01' };
+    const paid = (from: 'first' | 'last') =>
+      spreadPayment([ADVANCE, rest, newer, older], '16000.00', from).map((c) => c.milestoneId);
+    expect(paid('first')).toEqual(['m1', 'older', 'newer', 'rest']);
+    expect(paid('last')).toEqual(['newer', 'older', 'rest', 'm1']);
+  });
+
   it('pays a receipt over the milestones in order', () => {
     expect(spreadPayment(milestones(), '7000.00', 'first')).toEqual([
       {

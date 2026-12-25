@@ -315,8 +315,11 @@ export const planConfirmedMilestones = defineCommand({
     let result: PlanResult;
     try {
       // In a savepoint, so a refused plan leaves the transaction usable to record why.
-      result = await ctx.savepoint(() =>
-        planOrder(ctx, facts, { kind: 'system', job: 'finance.milestone.plan_confirmed' }),
+      result = await ctx.savepoint((tx) =>
+        planOrder({ ...ctx, tx }, facts, {
+          kind: 'system',
+          job: 'finance.milestone.plan_confirmed',
+        }),
       );
     } catch (error) {
       const reason = planFailureOf(error);

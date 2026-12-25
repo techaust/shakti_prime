@@ -34,6 +34,8 @@ export const TallyWorkCountsDto = z
       .object({ months: z.number().int().min(0), oldest: StockCheckMonthSchema.nullable() })
       .strict()
       .nullable(),
+    /** Orders with money to give back (`listMoneyToGiveBack`). */
+    toGiveBack: z.number().int().min(0),
     /** Records matched to an order (`listLinkedVouchers`). */
     matched: z.number().int().min(0),
   })

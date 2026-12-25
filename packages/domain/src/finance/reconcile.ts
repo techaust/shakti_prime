@@ -58,17 +58,43 @@ export type NoMatchReason =
 export type MatchOutcome =
   { matched: true; candidate: ReconcileCandidate } | { matched: false; why: NoMatchReason };
 
-/** Whether a receipt or credit note of this amount fits what the order still owes. */
+/**
+ * Whether a receipt or credit note of this amount fits what the order still owes. A receipt that is
+ * more than an order owes fits all the same where the order is known to be its own (`named`): it
+ * pays what is owed and the rest is owed back (`shareReceipt()`). Of an order that owes nothing it
+ * takes nothing, so such a receipt waits for a person.
+ */
 export function fitsBalance(
   type: ReconciledVoucherType,
   amount: Money,
   order: { planned: boolean; owed: Money },
+  named: boolean,
 ): { fits: true } | { fits: false; why: 'not_planned' | 'over_balance' } {
   if (type === 'sales') return { fits: true };
   if (!order.planned) return { fits: false, why: 'not_planned' };
-  return toPaise(amount) <= toPaise(order.owed)
+  if (toPaise(amount) <= toPaise(order.owed)) return { fits: true };
+  return type === 'receipt' && named && toPaise(order.owed) > 0n
     ? { fits: true }
     : { fits: false, why: 'over_balance' };
+}
+
+/**
+ * What a receipt pays of its order and what it leaves over, which add up to it always. An order
+ * cancelled before the receipt came takes nothing of it. A credit note brings no money, so nothing
+ * is left over of one: more than the order owes is `spreadPayment()`'s to refuse.
+ */
+export function shareReceipt(
+  voucher: { type: ReconciledVoucherType; amount: Money },
+  order: { state: string; owed: bigint },
+): { applied: Money; over: Money } {
+  if (voucher.type === 'sales') return { applied: '0.00', over: '0.00' };
+  const amount = toPaise(voucher.amount);
+  if (voucher.type !== 'receipt') return { applied: voucher.amount, over: '0.00' };
+  const owed = order.state === 'cancelled' ? 0n : order.owed;
+  if (amount <= owed || (owed === 0n && order.state !== 'cancelled')) {
+    return { applied: voucher.amount, over: '0.00' };
+  }
+  return { applied: moneyFromPaise(owed), over: moneyFromPaise(amount - owed) };
 }
 
 /** The one order a step's candidates name, or how many distinct orders they name. */
@@ -90,7 +116,9 @@ function oneOrder(candidates: readonly ReconcileCandidate[]): ReconcileCandidate
  * one order's number or one of its proformas' decides; when it names none, the party's GSTIN must
  * name exactly one open order of the company's customers. (The phone step waits for the connector
  * to send a party's phone, which Tally's voucher does not carry.) The order must still be open, and
- * a receipt or credit note must be at or below what it still owes. Anything else waits for Accounts.
+ * a receipt or credit note must be at or below what it still owes. A receipt that names its order by
+ * the number may be more, and may come after the order was cancelled: what the order has no use for is
+ * owed back (the owner's answer of 25-12-2026). Anything else waits for Accounts.
  */
 export function chooseMatch(
   voucher: { type: ReconciledVoucherType; amount: Money; usable: boolean },
@@ -103,10 +131,14 @@ export function chooseMatch(
   if (typeof picked === 'number') {
     return { matched: false, why: picked === 0 ? 'no_candidate' : 'several_candidates' };
   }
+  const named = picked.method === 'buyer_order_no';
+  if (voucher.type === 'receipt' && named && picked.state === 'cancelled') {
+    return { matched: true, candidate: picked };
+  }
   if (!OPEN_ORDER_STATES.includes(picked.state as SalesOrderMachineState)) {
     return { matched: false, why: 'order_not_open' };
   }
-  const fit = fitsBalance(voucher.type, voucher.amount, picked);
+  const fit = fitsBalance(voucher.type, voucher.amount, picked, named);
   return fit.fits ? { matched: true, candidate: picked } : { matched: false, why: fit.why };
 }
 

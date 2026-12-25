@@ -3592,6 +3592,20 @@
       "when": 1798197807087,
       "tag": "0512_fu_goods_money_follow_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1798198562637,
+      "tag": "0513_fu_goods_money_give_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1798198577338,
+      "tag": "0514_fu_goods_money_give_back_rls",
+      "breakpoints": true
     }
   ]
 }

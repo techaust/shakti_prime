@@ -227,6 +227,7 @@ interface LinkedRow {
   ref_type: string;
   method: string;
   applied: string;
+  over: string;
   linked_at: string;
 }
 
@@ -241,7 +242,7 @@ export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
     select v.id, v.entity_id, v.type, v.voucher_no, v.voucher_date::text as voucher_date,
            v.party_name, v.amount::numeric(14, 2)::text as amount, l.id as link_id,
            l.sales_order_id as order_id, so.so_no, l.ref_type, l.method,
-           l.applied::numeric(14, 2)::text as applied,
+           l.applied::numeric(14, 2)::text as applied, l.over::numeric(14, 2)::text as over,
            to_char(v.state_changed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
              as linked_at
       from tally_vouchers v
@@ -282,6 +283,7 @@ export async function listLinkedVouchers(ctx: Ctx, raw: unknown): Promise<Linked
         refType: r.ref_type,
         method: r.method,
         applied: r.applied,
+        over: r.over,
         linkedAt: r.linked_at,
       }),
     ),
@@ -344,7 +346,9 @@ async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconO
                coalesce(sum(m.amount - m.paid_amount) filter (where ${OPEN_PAYMENT}), 0) as due_now,
                (array_agg(jsonb_build_object(
                   'label', m.label,
-                  'owed', (m.amount - m.paid_amount)::numeric(14, 2)::text) order by m.seq)
+                  'owed', (m.amount - m.paid_amount)::numeric(14, 2)::text)
+                  order by coalesce((select f.seq from payment_milestones f where f.id = m.split_from),
+                                    m.seq), m.invoiced_on nulls last, m.seq)
                   filter (where ${OWING} and m.amount > m.paid_amount))[1] as payment
           from payment_milestones m
          where m.sales_order_id = so.id and m.entity_id = so.entity_id) p on true

@@ -329,8 +329,8 @@ describe('two at once', () => {
       const following = [workers(), followOrder, { entityId: E, orderId: o.id }] as const;
       const matching = [workers(), reconcileVouchers, { entityId: E }] as const;
       const [one, two] = paidFirst ? [matching, following] : [following, matching];
-      const held = await heldCommand(...one);
-      const met = await meets(held, () => press(...two));
+      const held = await heldCommand(one[0], one[1], one[2]);
+      const met = await meets(held, () => press(two[0], two[1], two[2]));
       expect(met.waited).toBe(true);
       expect(met.refused).toBeUndefined();
       expect(await stateOf(o)).toBe('closed');

@@ -53,6 +53,17 @@ export const reconciliationLinks = pgTable(
     /** How the link was made; null on the row that undoes one. */
     method: text('method'),
     applied: money('applied').notNull(),
+    /**
+     * What a receipt brought beyond what its order owed, all of it for an order cancelled before it
+     * came: it pays nothing and is owed back (`order_money_back`). `applied` and this are the
+     * receipt's sum.
+     */
+    over: money('over').notNull().default('0'),
+    /**
+     * For a match of what another match left over to one more order of the same customer: that match.
+     * It pays its order and takes as much off what is owed back of the first.
+     */
+    partOfId: uuid('part_of_id').references((): AnyPgColumn => reconciliationLinks.id),
     /** The link this row undoes, and why. */
     reversesId: uuid('reverses_id').references((): AnyPgColumn => reconciliationLinks.id),
     undoReason: text('undo_reason'),
@@ -74,6 +85,13 @@ export const reconciliationLinks = pgTable(
     // An order's links (its Payments tab, the invoice and close checks).
     index('reconciliation_links_order_idx').on(t.salesOrderId, t.createdAt),
     index('reconciliation_links_entity_created_idx').on(t.entityId, t.createdAt.desc()),
+    // Money to give back (order_money_back): the matches that left something over, and what took it.
+    index('reconciliation_links_over_idx')
+      .on(t.entityId, t.salesOrderId)
+      .where(sql`${t.over} > 0`),
+    index('reconciliation_links_part_of_idx')
+      .on(t.partOfId)
+      .where(sql`${t.partOfId} is not null`),
     check(
       'reconciliation_links_ref_type_check',
       sql`${t.refType} in ('sales_order', 'proforma', 'project')`,
@@ -93,6 +111,13 @@ export const reconciliationLinks = pgTable(
        and (${t.reversesId} is null) = (${t.undoReason} is null)`,
     ),
     check('reconciliation_links_applied_check', sql`${t.applied} >= 0`),
+    // Only a match leaves something over, and what was left over leaves nothing over again.
+    check(
+      'reconciliation_links_over_check',
+      sql`${t.over} >= 0
+       and (${t.over} = 0 or (${t.reversesId} is null and ${t.partOfId} is null))
+       and (${t.partOfId} is null or (${t.reversesId} is null and ${t.applied} > 0))`,
+    ),
     check('reconciliation_links_alter_id_check', sql`${t.voucherAlterId} >= 0`),
   ],
 );
@@ -161,5 +186,53 @@ export const payments = pgTable(
       'payments_amount_check',
       sql`${t.amount} <> 0 and (${t.reversesId} is null) = (${t.amount} > 0)`,
     ),
+  ],
+);
+
+/**
+ * What Accounts did with money an order has no use for (docs/runs/phase7/fu-goods-and-money.md): what
+ * was paid on an order that was then cancelled, or beyond what an order owed. Append-only: how much,
+ * and how in the words of the person who did it, never by a named way, since what may become of such
+ * money is the CA's to say; it writes nothing to Tally. A row settled by mistake is taken back by one
+ * of the opposite sum that names it. Written only by `app.order_money_settle()` and
+ * `app.order_money_unsettle()`; read with `finance.read` over the order.
+ */
+export const orderMoneySettlements = pgTable(
+  'order_money_settlements',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    salesOrderId: uuid('sales_order_id').notNull(),
+    /** Positive when settled; the row that takes one back carries its negative. */
+    amount: money('amount').notNull(),
+    note: text('note').notNull(),
+    reversesId: uuid('reverses_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => principals.id),
+  },
+  (t) => [
+    foreignKey({
+      name: 'order_money_settlements_order_entity_fk',
+      columns: [t.salesOrderId, t.entityId],
+      foreignColumns: [salesOrders.id, salesOrders.entityId],
+    }),
+    // Named here: the generated name passes Postgres's 63 characters.
+    foreignKey({
+      name: 'order_money_settlements_reverses_fk',
+      columns: [t.reversesId],
+      foreignColumns: [t.id],
+    }),
+    // One is taken back once.
+    unique('order_money_settlements_reverses_unique').on(t.reversesId),
+    index('order_money_settlements_order_idx').on(t.salesOrderId, t.createdAt),
+    check(
+      'order_money_settlements_amount_check',
+      sql`${t.amount} <> 0 and (${t.reversesId} is null) = (${t.amount} > 0)`,
+    ),
+    check('order_money_settlements_note_check', sql`length(btrim(${t.note})) between 3 and 300`),
   ],
 );
