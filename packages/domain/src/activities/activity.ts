@@ -27,7 +27,9 @@ export interface ActivityRecord {
 /** The longest code a payload keeps. */
 export const ACTIVITY_CODE_MAX = 80;
 const MAX_KEYS = 16;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An id, or a list of them. */
+const IDS =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})*$/i;
 /**
  * A code as the commands write it: a key, a code or a list of them (`name,gstin`), or a time
  * (`2026-10-01T04:00:00.000Z`). No spaces, no `+` and no `@`, so no name, phone number or email
@@ -52,7 +54,7 @@ export function payloadProblem(payload: Readonly<Record<string, unknown>>): stri
       continue;
     }
     if (typeof value !== 'string') return `${key} is not an id, code or count`;
-    if (UUID.test(value)) continue;
+    if (IDS.test(value)) continue;
     if (value.length > ACTIVITY_CODE_MAX) return `${key} is longer than a code`;
     if (!CODE.test(value)) return `${key} is not an id, code or count`;
   }

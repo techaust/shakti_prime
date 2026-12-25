@@ -338,7 +338,7 @@ export async function attachEnquiry(
       sourceCode: input.sourceCode ?? null,
       consent: input.consent !== undefined,
       // What was answered before, so that an erasure can tell it from what is answered since.
-      factsBefore: held?.facts ?? '',
+      factsBefore: held === undefined || held.facts === '' ? 'none' : held.facts,
       // Else the entry says so, with the number: what it brings is not the lead's person's
       // (`app.privacy_shared_records()`).
       ...(asker === undefined

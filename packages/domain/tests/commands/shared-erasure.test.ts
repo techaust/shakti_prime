@@ -777,9 +777,11 @@ describe('a lead that names the person who asked', () => {
     await askedAgain(f.first.account, f.two.lead, f.one.person);
     // Empty itself, and made in the step that saved the first person.
     await askedAgain(f.first.account, f.first.lead, f.two.person);
-    const both = [`lead:${f.two.lead}`, `lead:${f.first.lead}`].sort();
-    expect(await askedLeads(f.one.person)).toEqual(both);
-    expect(await askedLeads(f.two.person)).toEqual(both);
+    // The second's own is asked about at the second's erasure alone: at the first's it stays.
+    expect(await askedLeads(f.one.person)).toEqual([`lead:${f.first.lead}`]);
+    expect(await askedLeads(f.two.person)).toEqual(
+      [`lead:${f.two.lead}`, `lead:${f.first.lead}`].sort(),
+    );
     // Someone erased before is somebody else too.
     const g = await eachWithALead();
     // A third person, or the customer would be the second's alone and go whole.
@@ -789,13 +791,16 @@ describe('a lead that names the person who asked', () => {
     expect(await askedLeads(g.two.person)).toEqual([`lead:${g.two.lead}`]);
   });
 
-  it('that stays by choice names nobody; one that goes by choice names no one still known', async () => {
+  it('that stays by choice names nobody, and one of somebody who stays is not offered at all', async () => {
     const f = await eachWithALead();
     await askedAgain(f.first.account, f.one.lead, f.two.person);
     await askedAgain(f.first.account, f.two.lead, f.one.person);
-    await erase(contact(f.one.person), (i) => (i.recordId === f.two.lead ? 'erase' : 'keep'));
+    const { asked } = await erase(contact(f.one.person), (i) =>
+      i.recordId === f.one.lead ? 'keep' : 'erase',
+    );
+    expect(asked.map((i) => i.recordId)).not.toContain(f.two.lead);
     expect(await state(f.one.lead)).toEqual({ erased: false, person: null });
-    expect(await state(f.two.lead)).toEqual({ erased: true, person: null });
+    expect(await state(f.two.lead)).toEqual({ erased: false, person: f.two.person });
     expect(await placesOf(theirValues(f.one))).toEqual([]);
   });
 

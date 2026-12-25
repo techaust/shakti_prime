@@ -318,7 +318,9 @@ begin
             case v_mode
               when 'attach' then pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
-                'consent', pg_catalog.cardinality(v_consents) > 0, 'factsBefore', v_facts_before)
+                'consent', pg_catalog.cardinality(v_consents) > 0,
+                -- `none`, or an entry that says nothing of it.
+                'factsBefore', coalesce(nullif(v_facts_before, ''), 'none'))
               else pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
                 'existingAccount', v_existing)
@@ -1951,7 +1953,14 @@ begin
     || array(
     select x.id from pg_catalog.jsonb_to_recordset(v_answers) as n(lead uuid, since timestamptz)
       join public.audit_logs x on x.aggregate_type = 'opportunity' and x.aggregate_id = n.lead::text
-       and x.command = 'crm.lead.qualification.set' and x.created_at >= n.since)
+       and x.command = any (array['crm.lead.qualification.set', 'crm.lead.ingest']) and x.created_at >= n.since)
+    -- The enquiry a site that goes came with was written down in the same step, with its place.
+    || array(
+    select x.id from public.customer_sites s
+      join public.opportunities o on o.site_id = s.id
+      join public.audit_logs x on x.aggregate_type = 'opportunity' and x.aggregate_id = o.id::text
+       and x.created_at = s.created_at
+     where s.id = any (v_shared.sites))
     || array(
     select x.id from public.audit_logs x
      where x.aggregate_type = 'sizing'

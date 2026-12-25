@@ -21,6 +21,14 @@ describe('payloadProblem', () => {
     ).toBeUndefined();
   });
 
+  it('takes a list of ids however long, and nothing beside them', () => {
+    const id = '01990000-0000-7000-8000-00000000e101';
+    expect(payloadProblem({ answers: Array.from({ length: 5 }, () => id).join(',') })).toBe(
+      undefined,
+    );
+    expect(payloadProblem({ answers: `${id},${id},Vikas Farmer` })).toBeDefined();
+  });
+
   it('takes a code of exactly the longest length and refuses one character more', () => {
     expect(payloadProblem({ code: 'a'.repeat(ACTIVITY_CODE_MAX) })).toBeUndefined();
     expect(payloadProblem({ code: 'a'.repeat(ACTIVITY_CODE_MAX + 1) })).toMatch(/longer/);

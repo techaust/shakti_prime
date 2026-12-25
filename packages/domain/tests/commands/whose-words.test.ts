@@ -231,6 +231,16 @@ describe('"Who asked?" after a form nobody could name', () => {
     }
   });
 
+  it('answers every form under that name, however often he asked', async () => {
+    const f = await fatherAndSon();
+    const again = [brought(), brought()];
+    for (const words of again) await arrives('website', { name: f.son, phone: f.phone }, words);
+    const { contactId: son } = await whoAsked(f.lead, someoneNew(f.son, number()));
+    const text = JSON.stringify(await copyOf(son));
+    for (const words of [f.sons, ...again]) expect(text).toContain(words.message);
+    expect((await bar(f.lead)).anotherAsked).toBeNull();
+  });
+
   it('answers nothing when two of the customer’s people have that name', async () => {
     const f = await fatherAndSon();
     await addPerson(f.account, f.son, number());
@@ -276,7 +286,7 @@ describe('"Who asked?" after a form nobody could name', () => {
       // Gone with him: his name, his number and his own words.
       expect(await placesOf([f.father, f.phone.slice(-10), f.own])).toEqual([]);
       expect(done.asked.map((i) => i.text)).toEqual(
-        expect.arrayContaining([f.own, f.son, f.sons.message]),
+        expect.arrayContaining([f.son, f.sons.message]),
       );
       // Left: the stranger's words, on a lead that names Sita, and in no copy of hers.
       expect(await placesOf([f.sons.message])).toContain('activities.body');
