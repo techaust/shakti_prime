@@ -46,7 +46,7 @@ export default async function NewCrewPage({
       entityId={entityId}
       crew={undefined}
       people={people.data.people
-        .filter((person) => person.goes)
+        .filter((person) => person.standing === 'goes')
         .map(({ id, name }) => ({ id, name }))}
       back={back}
     />

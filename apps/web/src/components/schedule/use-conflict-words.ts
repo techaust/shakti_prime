@@ -31,6 +31,8 @@ export function useConflictWords(
         return name === null ? words('busy', { person }) : words('busyFor', { person, name });
       case 'cannot_go':
         return words('cannotGo', { person });
+      case 'no_sign_in':
+        return words('noSignIn', { person });
       case 'travel_time':
         return words('travel', { person, needed: neededMin ?? 0, gap: gapMin ?? 0 });
       case 'unavailable':
@@ -61,6 +63,7 @@ export function useShortClash(): (conflicts: readonly ScheduleConflictDto[]) => 
       return t('short', { minutes: (first.neededMin ?? 0) - (first.gapMin ?? 0) });
     }
     if (first.kind === 'cannot_go') return t('gone');
+    if (first.kind === 'no_sign_in') return t('noSignIn');
     return t(first.kind === 'unavailable' ? 'away' : 'busy');
   };
 }

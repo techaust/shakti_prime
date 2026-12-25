@@ -39,5 +39,7 @@ export function useVisitAsRead(visit: PlannedSlotAsRead, who?: { names: Names; c
   const [opened] = useState(() => plannedAsRead(visit));
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const { seen, changed } = useAsRead(opened, failure, useVisitFacts(who));
-  return { seen, changed, onFailed: setFailure };
+  /** Somebody else goes now than the page names: a sentence with the name is no longer true. */
+  const othersGo = changed?.facts.some(({ id }) => id === 'engineerId' || id === 'crewId') === true;
+  return { seen, changed, othersGo, onFailed: setFailure };
 }

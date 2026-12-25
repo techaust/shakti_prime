@@ -1,4 +1,4 @@
-import type { ScheduleConflictDto, UnavailabilityKind } from '@shakti/contracts';
+import type { ScheduleConflictDto, UnavailabilityKind, VisitStanding } from '@shakti/contracts';
 import { WORKSHOP_DEFAULTS, type ScheduleDefaults } from '../workshop-defaults';
 
 /**
@@ -39,6 +39,9 @@ export interface AwayFact {
 export type TravelRule = Pick<ScheduleDefaults, 'roadFactor' | 'averageSpeedKmh' | 'bufferMin'>;
 
 export type ScheduleConflict = ScheduleConflictDto;
+
+/** Why a person can go on no visit: they left the company, or cannot sign in yet. */
+export type NotGoing = Exclude<VisitStanding, 'goes'>;
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -111,7 +114,13 @@ function nextOf(slot: VisitFact, visits: readonly VisitFact[]): VisitFact[] {
   return after.filter((v) => v.startsAt.getTime() === earliest);
 }
 
-const KIND_ORDER = { cannot_go: 0, double_booking: 1, unavailable: 2, travel_time: 3 } as const;
+const KIND_ORDER = {
+  cannot_go: 0,
+  no_sign_in: 0,
+  double_booking: 1,
+  unavailable: 2,
+  travel_time: 3,
+} as const;
 
 function conflict(
   kind: ScheduleConflict['kind'],
@@ -134,17 +143,17 @@ function conflict(
 }
 
 /**
- * The people on a visit who can go on none: they left the company or may not sign in. A visit they
- * were given before keeps them, marked with this until somebody else is chosen.
+ * The people on a visit who can go on none: they left the company, or cannot sign in yet. A visit
+ * they were given before keeps them, marked with this until somebody else is chosen.
  */
 export function whoCannotGo(
   personIds: readonly string[],
-  gone: ReadonlySet<string>,
+  gone: ReadonlyMap<string, NotGoing>,
 ): ScheduleConflict[] {
-  return [...new Set(personIds)]
-    .filter((id) => gone.has(id))
-    .sort()
-    .map((id) => conflict('cannot_go', id, {}));
+  return [...new Set(personIds)].sort().flatMap((id) => {
+    const why = gone.get(id);
+    return why === undefined ? [] : [conflict(why === 'left' ? 'cannot_go' : why, id, {})];
+  });
 }
 
 /**

@@ -50,7 +50,7 @@ import { DayOfWho } from './day-of-who';
 import type { Names } from './use-conflict-words';
 import { usePageForm } from './use-page-form';
 import { useVisitFacts } from './use-visit-as-read';
-import { WhoOptions } from './who-options';
+import { useWhoWords, WhoOptions } from './who-options';
 
 type FreeTime = SlotSuggestionsDto['suggestions'][number];
 type Holiday = SlotSuggestionsDto['holidays'][number];
@@ -141,6 +141,7 @@ export function VisitForm({
   beside,
 }: VisitFormProps) {
   const t = useTranslations('schedule.form');
+  const whoWords = useWhoWords();
   const form = usePageForm<{
     /** A free time's key, or another; none when the free times read hold none. */
     pick: string | undefined;
@@ -222,7 +223,7 @@ export function VisitForm({
     );
   }
 
-  /** Whether nobody new can be given to them: the visit's own person who left, or its old crew. */
+  /** Whoever no new visit is given to: the visit's own person who left, or its old crew. */
   const goneOf = (chosenWho: string) =>
     (chosenWho.startsWith('c:') ? assignees.crews : assignees.engineers).find(
       (one) => one.id === chosenWho.slice(2) && one.gone !== undefined,
@@ -454,11 +455,7 @@ export function VisitForm({
                 id="visit-who"
                 label={t('who')}
                 // Said whole: the box is too narrow for a name and what became of them.
-                helper={
-                  gone === undefined
-                    ? undefined
-                    : t(gone.gone === 'left' ? 'whoLeft' : 'whoArchived', { name: gone.name })
-                }
+                helper={gone === undefined ? undefined : whoWords(gone)}
                 error={
                   wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined
                 }

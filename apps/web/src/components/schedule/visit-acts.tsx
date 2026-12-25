@@ -67,12 +67,16 @@ export function ConfirmVisit({
   const clash = useClashAtSave('schedule.visit.confirm', names, conflicts);
   const read = useVisitAsRead(visit);
   const { startsAt, endsAt, engineerId, crewId } = read.seen;
-  const told = t('confirm.detail', {
-    who,
-    day: formatDate(startsAt),
-    from: istTime(startsAt),
-    to: endWords(read.seen),
-  });
+  const told = read.othersGo
+    ? undefined
+    : t('confirm.detail', {
+        who,
+        day: formatDate(startsAt),
+        from: istTime(startsAt),
+        to: endWords(read.seen),
+      });
+  const clashes =
+    clash.clashes === undefined ? undefined : t('confirm.clash', { clashes: clash.clashes });
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof confirmSlot>[0]>
       {...look}
@@ -92,11 +96,7 @@ export function ConfirmVisit({
       title={t('confirm.title', { name: nameOf(visit) })}
       detail={
         <span className="flex flex-col gap-2">
-          <span>
-            {clash.clashes === undefined
-              ? told
-              : `${t('confirm.clash', { clashes: clash.clashes })} ${told}`}
-          </span>
+          <span>{[clashes, told].filter((said) => said !== undefined).join(' ')}</span>
           <BookedToldLine entityId={entityId} projectId={visit.projectId} />
         </span>
       }
@@ -330,7 +330,7 @@ function CancelQuestion({
           t('cancel.kept')
         ) : (
           <span className="flex flex-col gap-2">
-            <span>{t('cancel.booked', { who })}</span>
+            {read.othersGo ? null : <span>{t('cancel.booked', { who })}</span>}
             <CustomerOfCancelled entityId={entityId} visit={visit} notToCall={notToCall} />
           </span>
         )

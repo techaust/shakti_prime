@@ -89,7 +89,8 @@ async function joiningConflicts(
 /**
  * `projects.crew.save` (J5, docs/03-roadmap-appendix/phase4.md §7.2, §14): a new crew of the
  * company or a change to one, with its name, its lead and its members (each a person who works for
- * the company and may sign in, the lead among them; the list replaces the one before). Whoever joins
+ * the company, the lead among them; the list replaces the one before; whoever joins or comes to lead
+ * may sign in, and a member who cannot yet stays until they are taken off). Whoever joins
  * goes on its visits still to come: they are put on the projects of those confirmed and told, and
  * whoever is taken off is told that each is no more theirs. Archived, it leaves the board and takes
  * no new visit; one with visits still to come is not archived, and its own people are not checked
@@ -193,10 +194,18 @@ export const saveCrew = defineCommand({
     const had = before?.memberIds ?? [];
     const leaving = had.filter((id) => !input.memberIds.includes(id));
     const joining = input.memberIds.filter((id) => !had.includes(id));
-    const checked = input.archived ? joining : input.memberIds;
-    if ((await peopleNotGoing(ctx.tx, crew.entityId, checked)).size > 0) {
+    // Whoever left stays in no crew that is saved. A member who cannot sign in yet stays in theirs,
+    // and is given nothing new: they neither join a crew nor come to lead one.
+    const gone = await peopleNotGoing(ctx.tx, crew.entityId, input.memberIds);
+    const given = [...joining, ...(before?.leadId === input.leadId ? [] : [input.leadId])];
+    if ((input.archived ? joining : input.memberIds).some((id) => gone.get(id) === 'left')) {
       throw new DomainError('validation_failed', 'a person who does not go for the company', {
         reason: 'crew_person_outside',
+      });
+    }
+    if (given.some((id) => gone.get(id) === 'no_sign_in')) {
+      throw new DomainError('validation_failed', 'a person who cannot sign in yet', {
+        reason: 'crew_person_no_sign_in',
       });
     }
     const visits = before === null ? [] : await visitsToComeOf(ctx, crew.id);

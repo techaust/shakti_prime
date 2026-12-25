@@ -481,19 +481,21 @@ export function endWords({ startsAt, endsAt }: Times): string {
     : `${dayOfMonth(day)} ${istTime(endsAt)}`;
 }
 
+/** Why no new visit is given to them: a person who left or cannot sign in yet, or a crew archived. */
+export type AssigneeGone = 'left' | 'no_sign_in' | 'archived';
+
 /** A visit's own person or crew, or the one it was dropped on. */
 export interface OwnAssignee {
   /** `e:` or `c:` and an id. */
   who: string;
   name: string;
-  /** Why no new visit is given to them: a person who left, or a crew archived. */
-  gone?: 'left' | 'archived' | undefined;
+  gone?: AssigneeGone | undefined;
 }
 
 /**
  * Who may be chosen for a visit: the engineers and the crews, and the visit's own person or crew
  * whatever they are, so that the form never shows somebody else in their place. One who can go on
- * no visit any more stands there marked.
+ * no new visit stands there marked.
  */
 export function withOwn(
   offered: Pick<Assignees, 'engineers' | 'crews'>,
@@ -518,5 +520,5 @@ export interface Assignees {
 export interface Assignee {
   id: string;
   name: string;
-  gone?: 'left' | 'archived' | undefined;
+  gone?: AssigneeGone | undefined;
 }

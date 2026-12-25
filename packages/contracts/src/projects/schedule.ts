@@ -20,15 +20,24 @@ export type UnavailabilityKind = z.infer<typeof UnavailabilityKindSchema>;
 /**
  * What stands in a visit's way: a person on two visits at once, a person away, or too little time to
  * travel between two visits of one person (question 6 (a), `findScheduleConflicts()`); or a person
- * who can go on no visit any more, since they left the company or may not sign in (`cannot_go`).
+ * who can go on no visit any more, since they left the company (`cannot_go`), or on none yet, since
+ * they were invited and have not signed in, or their sign-in is stopped for now (`no_sign_in`).
  */
 export const ScheduleConflictKindSchema = z.enum([
   'double_booking',
   'unavailable',
   'travel_time',
   'cannot_go',
+  'no_sign_in',
 ]);
 export type ScheduleConflictKind = z.infer<typeof ScheduleConflictKindSchema>;
+
+/**
+ * Whether a person can be sent on a visit of the company: not yet (`no_sign_in`: invited, or their
+ * sign-in is stopped for now), or no more (`left`: no role there, or closed because they left).
+ */
+export const VisitStandingSchema = z.enum(['goes', 'no_sign_in', 'left']);
+export type VisitStanding = z.infer<typeof VisitStandingSchema>;
 
 /** The longest one visit lasts, in hours; a visit may cross midnight. */
 export const SCHEDULE_SLOT_MAX_HOURS = 12;
@@ -597,8 +606,8 @@ export const CrewListItemDto = CrewDto.extend({
       .object({
         id: IdSchema,
         name: z.string(),
-        /** False for somebody who left the company or may not sign in: a save takes them off. */
-        goes: z.boolean(),
+        /** A save takes off whoever left; one who cannot sign in yet stays until taken off. */
+        standing: VisitStandingSchema,
       })
       .strict(),
   ),

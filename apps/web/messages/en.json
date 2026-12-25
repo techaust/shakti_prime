@@ -719,7 +719,9 @@
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
     "schedule_slot_person_outside": "This person no longer works for this company, or never did. Choose somebody else.",
+    "schedule_slot_person_no_sign_in": "This person cannot sign in yet, so no visit can be given to them. Choose somebody else.",
     "crew_person_outside": "Everyone in a crew must work for its company now. Take off whoever has left, and choose people from this company.",
+    "crew_person_no_sign_in": "Somebody you added to this crew, or chose to lead it, cannot sign in yet. Choose somebody else for now.",
     "crew_has_visits": "This crew still has visits to come. Move or cancel them first, then archive the crew.",
     "crew_name_taken": "Another crew of this company has that name. Choose a different name.",
     "crew_lead_not_member": "The crew lead must be one of the crew's members. Add them to the crew.",
@@ -13477,7 +13479,7 @@
       "none": "None"
     },
     "clash": {
-      "title": "{count, plural, one {One visit clashes with another booking} other {# visits clash with another booking}}",
+      "title": "{count, plural, one {One visit needs a look} other {# visits need a look}}",
       "at": "{name}, at {time}.",
       "on": "{name}, on {day} at {time}.",
       "look": "Look at the visit",
@@ -13486,10 +13488,12 @@
       "short": "Clash: {minutes} min short",
       "busy": "Clash: busy then",
       "away": "Clash: away then",
-      "gone": "Clash: person left"
+      "gone": "Clash: person left",
+      "noSignIn": "Cannot sign in yet"
     },
     "conflicts": {
       "title": "{count, plural, one {This clashes with another booking} other {This clashes with # other bookings}}",
+      "notGoing": "Not everybody on this visit can go",
       "busy": "{person} already has a visit at this time.",
       "busyFor": "{person} already has a visit for {name} at this time.",
       "travel": "{person} needs {needed} minutes on the road and has {gap}.",
@@ -13497,6 +13501,7 @@
       "training": "{person} is in training at this time.",
       "other": "{person} is away at this time.",
       "cannotGo": "{person} no longer works here. Choose somebody else.",
+      "noSignIn": "{person} cannot sign in yet. Choose somebody else.",
       "new": "New: {clash}"
     },
     "map": {
@@ -13618,6 +13623,7 @@
       "band": {
         "clash": "This visit clashes with another booking",
         "gone": "Somebody else has to go on this visit",
+        "noSignIn": "Whoever goes on this visit cannot sign in yet",
         "giveOn": "Choose who goes",
         "clashKept": "This visit is not confirmed yet.",
         "moveTo": "Move it to {time}",
@@ -13704,6 +13710,7 @@
       "whoMissing": "Choose an engineer or a crew.",
       "whoGone": "Choose somebody else for this visit.",
       "whoLeft": "{name}, no longer works here",
+      "whoNoSignIn": "{name}, cannot sign in yet",
       "whoArchived": "{name}, archived",
       "engineers": "Engineers",
       "crews": "Crews",
@@ -13804,6 +13811,9 @@
       "archived": "Archived",
       "place": "Where it stands",
       "leadAlways": "Leads the crew",
+      "leadAlwaysNoSignIn": "Leads the crew, and cannot sign in yet",
+      "leadNoSignIn": "{person}, cannot sign in yet",
+      "noSignIn": "Cannot sign in yet",
       "gone": "{person} no longer works here, and is taken off when you save.",
       "leadGone": "{person} led the crew and no longer works here. Choose who leads it now.",
       "save": "Save the crew",
@@ -13812,6 +13822,7 @@
       "clashReasonHelper": "Kept in the activity log with the clashes.",
       "clashes": {
         "title": "{count, plural, one {This clashes with a visit of the crew} other {# clashes with visits of the crew}}",
+        "notGoing": "Not everybody in this crew can go",
         "busy": "{person} already has a visit when the crew has one.",
         "busyFor": "{person} already has a visit for {name} when the crew has one.",
         "travel": "{person} needs {needed} minutes on the road between a visit of the crew and another, and has {gap}.",
@@ -13819,6 +13830,7 @@
         "training": "{person} is in training when the crew has a visit.",
         "other": "{person} is away when the crew has a visit.",
         "cannotGo": "{person} no longer works here.",
+        "noSignIn": "{person} cannot sign in yet.",
         "new": "New: {clash}"
       },
       "archive": "Archive the crew",

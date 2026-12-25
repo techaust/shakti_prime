@@ -63,6 +63,7 @@ import {
 import { bookVisit } from '../../src/commands/projects/visit-book';
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listProjectPeople } from '../../src/queries/projects/list-projects';
 import { readProjectBoard, readProjectWait } from '../../src/queries/projects/project-board';
 import {
   projectVisits,
@@ -2571,7 +2572,7 @@ describe('the board, the queue and the slot finder', () => {
       members: crew.memberIds.map((id) => ({
         id,
         name: 'schedule suite field_engineer',
-        goes: true,
+        standing: 'goes',
       })),
       visitsToCome: 0,
       nextVisit: null,
@@ -3733,8 +3734,8 @@ describe('two people at the schedule at once', () => {
 
 describe('people who no longer work for the company', () => {
   /** Stops a person signing in, as `admin.user.suspend` leaves them. */
-  const suspend = (who: Principal) =>
-    asMigrator((m) => m`update users set status = 'suspended' where id = ${who.id}`);
+  const signIn = (status: string) => (who: Principal) =>
+    asMigrator((m) => m`update users set status = ${status} where id = ${who.id}`);
   const leaves = (who: Principal) =>
     asMigrator(
       (m) => m`delete from user_entity_roles where user_id = ${who.id} and entity_id = ${E}`,
@@ -3745,9 +3746,12 @@ describe('people who no longer work for the company', () => {
     );
 
   it.each([
-    { how: 'suspended', go: suspend },
-    { how: 'out of the company', go: leaves },
-  ])('$how: offered no visit, refused one, and the one they have is marked', async ({ go }) => {
+    { how: 'suspended', go: signIn('suspended'), standing: 'no_sign_in' },
+    { how: 'invited and not in yet', go: signIn('invited'), standing: 'no_sign_in' },
+    { how: 'closed because they left', go: signIn('offboarded'), standing: 'left' },
+    { how: 'out of the company', go: leaves, standing: 'left' },
+  ])('$how: offered no visit, refused one, and the one they have is marked', async (now) => {
+    const { go, standing } = now;
     const [engineer, next] = [await person('field_engineer'), await person('field_engineer')];
     const project = await makeProject();
     const slot = await run<ScheduleSlotDto>(
@@ -3760,8 +3764,16 @@ describe('people who no longer work for the company', () => {
 
     const board = await boardOf();
     expect(board.slots.find((x) => x.id === slot.id)?.conflicts).toEqual([
-      expect.objectContaining({ kind: 'cannot_go', personId: engineer.id }),
+      expect.objectContaining({
+        kind: standing === 'left' ? 'cannot_go' : 'no_sign_in',
+        personId: engineer.id,
+      }),
     ]);
+    const listed = await asPrincipal(manager, (ctx) => listProjectPeople(ctx, { entityId: E }));
+    // Whoever holds no role there any more is not among the company's people at all.
+    expect(listed.people.find((x) => x.id === engineer.id)?.standing).toBe(
+      go === leaves ? undefined : standing,
+    );
     const free = await asPrincipal(manager, (ctx) =>
       suggestScheduleSlots(ctx, {
         entityId: E,
@@ -3771,7 +3783,11 @@ describe('people who no longer work for the company', () => {
       }),
     );
     expect(free.suggestions.map((x) => x.engineerId)).not.toContain(engineer.id);
-    const refused = { code: 'validation_failed', reason: 'schedule_slot_person_outside' };
+    const refused = {
+      code: 'validation_failed',
+      reason:
+        standing === 'left' ? 'schedule_slot_person_outside' : 'schedule_slot_person_no_sign_in',
+    };
     const more = visit(await makeProject(), { engineerId: engineer.id }, '14:00', '15:00');
     for (const command of [proposeSlot, bookVisit]) {
       expect(await failure(manager, command, more)).toMatchObject(refused);
@@ -3801,9 +3817,9 @@ describe('people who no longer work for the company', () => {
     expect(listed?.members).toContainEqual({
       id: gone.id,
       name: 'schedule suite field_engineer',
-      goes: false,
+      standing: 'left',
     });
-    expect(listed?.members.filter((x) => x.goes)).toHaveLength(2);
+    expect(listed?.members.filter((x) => x.standing === 'goes')).toHaveLength(2);
     // Whoever left stays in no crew that is saved, and an archive leaves its people alone.
     expect(await failure(manager, saveCrew, { ...crew, crewId, memberIds: all })).toMatchObject({
       reason: 'crew_person_outside',
@@ -3825,6 +3841,73 @@ describe('people who no longer work for the company', () => {
     });
     expect(back).toMatchObject({ archivedAt: null, memberIds: [lead.id, helper.id].sort() });
   });
+
+  it.each(['invited', 'suspended'])(
+    'a member who is %s stays in their crew until taken off, and is given no other place',
+    async (status) => {
+      const [lead, helper, waits] = [
+        await person('field_engineer'),
+        await person('field_engineer'),
+        await person('field_engineer'),
+      ];
+      const crew = { entityId: E, name: `schedule suite wait ${lead.id.slice(-6)}` };
+      const all = [lead.id, waits.id];
+      const { id: crewId } = await run<CrewDto>(manager, saveCrew, {
+        ...crew,
+        leadId: lead.id,
+        memberIds: all,
+      });
+      const slot = await run<ScheduleSlotDto>(
+        manager,
+        bookVisit,
+        visit(await makeProject(), { crewId }, '10:00', '11:00'),
+      );
+      await signIn(status)(waits);
+      const listed = async () =>
+        (await asPrincipal(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews.find(
+          (c) => c.id === crewId,
+        );
+      expect((await listed())?.members).toContainEqual({
+        id: waits.id,
+        name: 'schedule suite field_engineer',
+        standing: 'no_sign_in',
+      });
+      // Its visit says why, and not that they left.
+      expect((await boardOf('crew')).slots.find((x) => x.id === slot.id)?.conflicts).toEqual([
+        expect.objectContaining({ kind: 'no_sign_in', personId: waits.id }),
+      ]);
+      // Another name and one more person: whoever cannot sign in yet stays.
+      const saved = await run<CrewDto>(manager, saveCrew, {
+        ...crew,
+        crewId,
+        name: `${crew.name} b`,
+        leadId: lead.id,
+        memberIds: [...all, helper.id],
+      });
+      expect(saved.memberIds).toEqual([...all, helper.id].sort());
+      const refused = { code: 'validation_failed', reason: 'crew_person_no_sign_in' };
+      // Nor do they come to lead it, though they are in it, or join another.
+      expect(
+        await failure(manager, saveCrew, { ...crew, crewId, leadId: waits.id, memberIds: all }),
+      ).toMatchObject(refused);
+      expect(
+        await failure(manager, saveCrew, {
+          ...crew,
+          crewId: null,
+          name: `${crew.name} c`,
+          leadId: helper.id,
+          memberIds: [helper.id, waits.id],
+        }),
+      ).toMatchObject(refused);
+      const without = await run<CrewDto>(manager, saveCrew, {
+        ...crew,
+        crewId,
+        leadId: lead.id,
+        memberIds: [lead.id, helper.id],
+      });
+      expect(without.memberIds).not.toContain(waits.id);
+    },
+  );
 });
 
 describe('who a visit is taken from and given to', () => {
@@ -3914,6 +3997,42 @@ describe('who a visit is taken from and given to', () => {
     });
     expect((await changesOf(slot.id)).at(-1)).toMatchObject({ left: [lead.id], joined: [] });
   });
+
+  it.each(['the booking', 'the crew'])(
+    'a crew joined while a visit is booked for it: %s first, and the joiner goes on it, told',
+    async (first) => {
+      const other = await person('project_manager');
+      const [lead, helper] = [await person('field_engineer'), await person('field_engineer')];
+      const crew = {
+        entityId: E,
+        name: `schedule suite beside ${lead.id.slice(-6)}`,
+        leadId: lead.id,
+      };
+      const { id: crewId } = await run<CrewDto>(manager, saveCrew, {
+        ...crew,
+        memberIds: [lead.id],
+      });
+      const project = await makeProject();
+      const book = visit(project, { crewId }, '10:00', '11:00');
+      const join = { ...crew, crewId, memberIds: [lead.id, helper.id] };
+      if (first === 'the booking') {
+        // The booking is open and not saved: the crew's save waits for it, then finds its visit.
+        const held = await heldCommand<ScheduleSlotDto>(other, bookVisit, book);
+        const met = await meets(held, () => run<CrewDto>(manager, saveCrew, join));
+        expect(met).toMatchObject({ waited: true, refused: undefined });
+        expect(await changesOf(met.held.id)).toEqual([
+          expect.objectContaining({ left: [], joined: [helper.id] }),
+        ]);
+      } else {
+        // The other way round the booking waits, and is for the crew with whoever joined.
+        const held = await heldCommand<CrewDto>(manager, saveCrew, join);
+        const met = await meets(held, () => run<ScheduleSlotDto>(other, bookVisit, book));
+        expect(met).toMatchObject({ waited: true, refused: undefined });
+        expect(met.other === undefined ? [] : await changesOf(met.other.id)).toEqual([]);
+      }
+      expect(await onProject(project)).toEqual(expect.arrayContaining([lead.id, helper.id]));
+    },
+  );
 
   it('a crew with visits to come is archived only once they are moved, and says how many', async () => {
     const lead = await person('field_engineer');

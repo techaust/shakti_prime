@@ -43,7 +43,7 @@ export default async function RecordAwayPage({
     <AwayForm
       entityId={entityId}
       people={people.data.people
-        .filter((person) => person.goes)
+        .filter((person) => person.standing === 'goes')
         .map(({ id, name }) => ({ id, name }))}
       today={today}
       back={back}

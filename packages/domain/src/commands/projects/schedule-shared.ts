@@ -19,6 +19,7 @@ import {
   whoCannotGo,
   type AwayFact,
   type GeoPoint,
+  type NotGoing,
   type VisitFact,
 } from '../../projects/schedule';
 import type { Actor } from '../../state-machines/define-machine';
@@ -324,21 +325,21 @@ export async function peopleOfCompany(
 }
 
 /**
- * Which of `people` can go on no visit of the company: whoever has no role there any more, or may
- * not sign in (`app.people_not_going()`). Nobody new is sent; a visit they have keeps them, marked.
+ * Which of `people` can go on no visit of the company, and why: whoever left it, and whoever cannot
+ * sign in yet (`app.people_not_going()`). Nobody new is sent; a visit they have keeps them, marked.
  */
 export async function peopleNotGoing(
   tx: RequestTx,
   entityId: number,
   people: readonly string[],
-): Promise<Set<string>> {
-  if (people.length === 0) return new Set();
+): Promise<Map<string, NotGoing>> {
+  if (people.length === 0) return new Map();
   const rows = (await tx.execute(
-    sql`select person_id::text as person_id
+    sql`select person_id::text as person_id, why
           from app.people_not_going(${entityId}::smallint,
                                     ${`{${[...new Set(people)].join(',')}}`}::uuid[])`,
-  )) as unknown as { person_id: string }[];
-  return new Set(rows.map((r) => r.person_id));
+  )) as unknown as { person_id: string; why: NotGoing }[];
+  return new Map(rows.map((r) => [r.person_id, r.why]));
 }
 
 /**
@@ -526,9 +527,10 @@ export async function visitPeople(
   plan: Pick<VisitPlan, 'entityId' | 'engineerId' | 'crewId'>,
 ): Promise<string[]> {
   if (plan.engineerId !== null) {
-    if ((await peopleNotGoing(tx, plan.entityId, [plan.engineerId])).size > 0) {
+    const why = (await peopleNotGoing(tx, plan.entityId, [plan.engineerId])).get(plan.engineerId);
+    if (why !== undefined) {
       throw new DomainError('validation_failed', 'the engineer does not go for the company', {
-        reason: 'schedule_slot_person_outside',
+        reason: why === 'left' ? 'schedule_slot_person_outside' : 'schedule_slot_person_no_sign_in',
       });
     }
     return [plan.engineerId];

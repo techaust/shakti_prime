@@ -419,6 +419,38 @@ describe('people of a booked visit who changed: whoever it was taken from, whoev
     ).toEqual([]);
   });
 
+  it('tells whoever joined once, when the booking is handled only after they joined', async () => {
+    const project = await makeProject([crewA, crewB]);
+    const crewId = await makeCrew([crewA, crewB]);
+    const slotId = await makeSlot(project, { crewId }, 'confirmed');
+    const booked = {
+      event: 'projects.visit.booked',
+      entityId: E,
+      slotId,
+      projectId: project.id,
+      startsAt: START,
+    } as const;
+    /** The event of a crew somebody joined, as its command left it for the queue. */
+    const joins = async (minutesAgo: number) => {
+      const event = change(project, slotId, [], [crewB]);
+      await asMigrator(
+        (m) => m`insert into outbox_events
+                   (id, entity_id, aggregate_type, aggregate_id, type, payload_json, created_at)
+                 values (${event.eventId}, ${E}, 'schedule_slot', ${slotId}, ${event.event},
+                         ${m.json({ v: 1 })}, now() - ${`${String(minutesAgo)} minutes`}::interval)`,
+      );
+      return event;
+    };
+    const joined = await joins(1);
+    // The booking told everybody who was on it by then, the one who joined among them.
+    expect(told(await notify({ ...booked, eventId: newId() }))).toEqual(
+      [crewA.id, crewB.id].sort().map((id) => [id, 'visit_assigned']),
+    );
+    expect((await notify(joined)).notices).toEqual([]);
+    // Taken off and put back later, they are told: what they had heard was before that.
+    expect(told(await notify(await joins(-1)))).toEqual([[crewB.id, 'visit_assigned']]);
+  });
+
   it('tells nobody who no longer works here', async () => {
     const user = await createTestUser([{ entityId: OTHER, roleKey: 'field_engineer' }], {
       name: 'field notices phone person',

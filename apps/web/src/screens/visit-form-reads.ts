@@ -47,12 +47,18 @@ export function visitAssignees({
   /** Whoever the visit was dropped on, by `whoOf()`. */
   droppedOn?: string | undefined;
 }): { assignees: Assignees; names: Record<string, string>; offers: (who: string) => boolean } {
-  const going = new Map(people.filter((one) => one.goes).map((one) => [one.id, one.name]));
+  const engineers = people.filter((one) => one.standing === 'goes');
+  const going = new Map(engineers.map((one) => [one.id, one.name]));
   const crewNames = new Map(crews.map((one) => [one.id, one.name]));
   const stands = (who: string) => (who.startsWith('c:') ? crewNames : going).get(who.slice(2));
   const added: OwnAssignee[] = [];
   if (own !== undefined && own.who.length > 2) {
-    const gone = own.who.startsWith('c:') ? 'archived' : 'left';
+    const person = people.find((one) => one.id === own.who.slice(2));
+    const gone = own.who.startsWith('c:')
+      ? 'archived'
+      : person?.standing === 'no_sign_in'
+        ? 'no_sign_in'
+        : 'left';
     added.push(stands(own.who) === undefined ? { ...own, gone } : own);
   }
   if (droppedOn !== undefined) {
@@ -61,8 +67,8 @@ export function visitAssignees({
   }
   const assignees = withOwn(
     {
-      engineers: people
-        .filter((one) => one.goes && one.roleKey === 'field_engineer')
+      engineers: engineers
+        .filter((one) => one.roleKey === 'field_engineer')
         .map(({ id, name }) => ({ id, name })),
       crews: crews.map(({ id, name }) => ({ id, name })),
     },

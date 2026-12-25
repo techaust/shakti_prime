@@ -280,7 +280,9 @@ async function BoardView({
             ? read.data.rows.map(({ id, name }) => ({ id, name }))
             : people.ok
               ? people.data.people
-                  .filter((person) => person.goes && person.roleKey === 'field_engineer')
+                  .filter(
+                    (person) => person.standing === 'goes' && person.roleKey === 'field_engineer',
+                  )
                   .map(({ id, name }) => ({ id, name }))
               : []
         }

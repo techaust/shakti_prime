@@ -5,10 +5,12 @@
 -- that leave approved later falls on.
 
 -- 1. app.people_not_going(company, people): of the people named, those who go on no visit of the
---    company: they hold no role there, or may not sign in now. For whoever books its visits, reads
---    its projects or gives them people. It says the ids it was given, and nothing else of anybody.
+--    company, and why: `left` (they hold no role there, or their sign-in was closed because they
+--    left), or `no_sign_in` (invited and not in yet, or stopped for now). For whoever books its
+--    visits, reads its projects or gives them people. It says the ids it was given, and nothing else
+--    of anybody.
 create function app.people_not_going(p_entity smallint, p_people uuid[])
-  returns table (person_id uuid)
+  returns table (person_id uuid, why text)
   language plpgsql stable security definer set search_path = '' as $$
 begin
   if app.user_id() is null
@@ -24,7 +26,13 @@ begin
     raise exception 'at most 5000 people' using errcode = '22023';
   end if;
   return query
-    select distinct x.id from pg_catalog.unnest(p_people) as x(id)
+    select distinct x.id,
+           case when exists (select 1 from public.users u
+                              where u.id = x.id and u.status in ('invited', 'suspended'))
+                 and exists (select 1 from public.user_entity_roles r
+                              where r.user_id = x.id and r.entity_id = p_entity)
+                then 'no_sign_in' else 'left' end
+      from pg_catalog.unnest(p_people) as x(id)
      where not app.notice_recipient_ok(x.id, p_entity)
      order by x.id;
 end
@@ -181,11 +189,14 @@ revoke execute on function app.visit_booked_by(smallint, uuid, timestamptz) from
 grant execute on function app.visit_booked_by(smallint, uuid, timestamptz) to app_user, app_reader;
 --> statement-breakpoint
 
--- 5. app.notice_visit_change_people(company, visit, left, joined, start): of the people a confirmed
---    visit was taken from, those who are not on it now; of those who joined it, those who are while
---    it stands confirmed for that start. Only people of the company who may get a notice.
+-- 5. app.notice_visit_change_people(company, visit, left, joined, start, event): of the people a
+--    confirmed visit was taken from, those who are not on it now; of those who joined it, those who
+--    are while it stands confirmed for that start, but whoever was told of the visit since that
+--    event: its booking, when it was handled only then, tells everybody on it. Only people of the
+--    company who may get a notice.
 create function app.notice_visit_change_people(p_entity smallint, p_slot uuid, p_left uuid[],
-                                               p_joined uuid[], p_starts timestamptz)
+                                               p_joined uuid[], p_starts timestamptz,
+                                               p_event uuid)
   returns table (user_id uuid, project_id uuid, goes boolean)
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -212,13 +223,19 @@ begin
       from told t
      where t.goes = t.on_it and (t.stands or not t.goes)
        and app.notice_recipient_ok(t.id, p_entity)
+       and not (t.goes and exists (
+             select 1
+               from public.outbox_events o
+               join public.notifications n on n.user_id = t.id and n.created_at >= o.created_at
+              where o.id = p_event and n.type = 'visit_assigned'
+                and pg_catalog.starts_with(n.dedupe_key, 'visit_assigned:' || p_slot::text || ':')))
      order by t.id;
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.notice_visit_change_people(smallint, uuid, uuid[], uuid[], timestamptz) from public, readonly_reporter;
+revoke execute on function app.notice_visit_change_people(smallint, uuid, uuid[], uuid[], timestamptz, uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.notice_visit_change_people(smallint, uuid, uuid[], uuid[], timestamptz) to app_user;
+grant execute on function app.notice_visit_change_people(smallint, uuid, uuid[], uuid[], timestamptz, uuid) to app_user;
 --> statement-breakpoint
 
 -- 6. app.visits_of_leave(company, times away): the company's visits still to come, kept or confirmed,

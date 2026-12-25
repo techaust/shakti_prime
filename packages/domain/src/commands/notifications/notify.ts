@@ -426,7 +426,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           subjectType: 'project',
           subjectId: p.project_id,
           payload: {},
-          dedupeKey: `visit_assigned:${input.eventId}`,
+          // Named by its visit, so that whoever joins its crew meanwhile is not told of it twice.
+          dedupeKey: `visit_assigned:${input.slotId}:${input.eventId}`,
         }));
     }
     case 'projects.visit.cancelled': {
@@ -482,13 +483,15 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
     }
     case 'projects.visit.people_changed': {
       // A confirmed visit taken from people, in the words of a cancelled one, and joined by others
-      // with their crew. One put back or taken off since is told nothing: the later event tells.
+      // with their crew. One put back or taken off since is told nothing: the later event tells. Nor
+      // is one whom the visit's booking, handled after they joined, told already.
       const people = (await ctx.tx.execute(
         sql`select user_id, project_id, goes
               from app.notice_visit_change_people(${input.entityId}::smallint, ${input.slotId}::uuid,
                                                   ${`{${input.left.join(',')}}`}::uuid[],
                                                   ${`{${input.joined.join(',')}}`}::uuid[],
-                                                  ${input.startsAt}::timestamptz)`,
+                                                  ${input.startsAt}::timestamptz,
+                                                  ${input.eventId}::uuid)`,
       )) as unknown as { user_id: string; project_id: string; goes: boolean }[];
       return people.map((p) => {
         const type = p.goes ? 'visit_assigned' : 'visit_cancelled';

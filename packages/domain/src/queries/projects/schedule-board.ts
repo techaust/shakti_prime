@@ -679,7 +679,7 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
       members: c.memberIds.map((id) => ({
         id,
         name: names.get(id) ?? '',
-        goes: !gone.has(id),
+        standing: gone.get(id) ?? 'goes',
       })),
       visitsToCome: counts.get(c.id) ?? 0,
       nextVisit: next.get(c.id) ?? null,

@@ -837,7 +837,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.alert) }),
   },
-  'app.notice_visit_change_people(smallint,uuid,uuid[],uuid[],timestamp with time zone)': {
+  'app.notice_visit_change_people(smallint,uuid,uuid[],uuid[],timestamp with time zone,uuid)': {
     of: 'vs-visits, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({
@@ -845,6 +845,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       2: sql`array[${uuid(SWEEP_RECORDS.engineer)}]`,
       3: sql`'{}'::uuid[]`,
       4: sql`now()`,
+      5: uuid(SWEEP_RECORDS.visit),
     }),
   },
   'app.notice_visit_people(smallint,uuid)': {
@@ -853,7 +854,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     args: () => ({ 1: uuid(SWEEP_RECORDS.visit) }),
   },
   'app.people_not_going(smallint,uuid[])': {
-    of: 'vs-visits, who can go on no visit any more',
+    of: 'vs-visits, who can go on no visit any more, or not yet',
     control: { by: 'owner:project_manager' },
     // An id of nobody: whoever it names goes on no visit.
     args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),

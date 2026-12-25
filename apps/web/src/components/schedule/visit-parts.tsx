@@ -107,12 +107,16 @@ export function VisitBand({
     );
   }
   if (clashing) {
-    // Nobody else is in the way: whoever was to go left, and another hour would not mend it.
-    const gone = visit.conflicts.every((clash) => clash.kind === 'cannot_go');
+    // Nobody else is in the way: whoever was to go left, or cannot sign in yet, and another hour
+    // would not mend it.
+    const waits = visit.conflicts.every((clash) => clash.kind === 'no_sign_in');
+    const gone =
+      waits ||
+      visit.conflicts.every((clash) => clash.kind === 'cannot_go' || clash.kind === 'no_sign_in');
     return (
       <WaitBand
         tone="others"
-        title={t(gone ? 'gone' : 'clash')}
+        title={t(waits ? 'noSignIn' : gone ? 'gone' : 'clash')}
         detail={visit.state === 'proposed' ? `${clashes} ${t('clashKept')}` : clashes}
         action={
           moveTo === null ? (

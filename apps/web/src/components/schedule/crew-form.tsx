@@ -57,7 +57,8 @@ function useCrewFacts(names: Names): AsReadWords<CrewAsRead> {
 /**
  * A crew: its name, who leads it and who is in it. Somebody who joins and has a visit at the same
  * time as the crew is named by the answer, and the reason is then asked. Somebody who left the company
- * is named and taken off by the next save, and a new lead is asked for when they led it.
+ * is named and taken off by the next save, and a new lead is asked for when they led it. A member who
+ * cannot sign in yet is marked, and stays until somebody takes them off.
  */
 export function CrewForm({
   entityId,
@@ -77,9 +78,20 @@ export function CrewForm({
   const save = useCommand(saveCrew);
   // The crew the form was opened with, however the page is read again beside it.
   const [opened] = useState(crew);
-  const left = (opened?.members ?? []).filter((one) => !people.some(({ id }) => id === one.id));
+  const members = opened?.members ?? [];
+  const left = members.filter((one) => one.standing === 'left');
   const leftIds = new Set(left.map((one) => one.id));
-  const names = Object.fromEntries([...left, ...people].map((person) => [person.id, person.name]));
+  const waitingIds = new Set(
+    members.filter((one) => one.standing === 'no_sign_in').map((one) => one.id),
+  );
+  // The crew's own people stand in the list whatever became of them, but whoever left.
+  const listed = [
+    ...people,
+    ...members.filter((one) => !leftIds.has(one.id) && !people.some(({ id }) => id === one.id)),
+  ].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  // Nobody who cannot sign in yet comes to lead a crew; one who leads it goes on leading it.
+  const leads = listed.filter((one) => !waitingIds.has(one.id) || one.id === opened?.leadId);
+  const names = Object.fromEntries([...left, ...listed].map((person) => [person.id, person.name]));
   const [facts] = useState<CrewAsRead>(() =>
     crew === undefined
       ? { name: '', leadId: '', memberIds: [], archived: false }
@@ -210,9 +222,11 @@ export function CrewForm({
             }}
           >
             <option value="">{t('leadChoose')}</option>
-            {people.map((person) => (
+            {leads.map((person) => (
               <option key={person.id} value={person.id}>
-                {person.name}
+                {waitingIds.has(person.id)
+                  ? t('leadNoSignIn', { person: person.name })
+                  : person.name}
               </option>
             ))}
           </Select>
@@ -224,15 +238,21 @@ export function CrewForm({
               {t('gone', { person: one.name })}
             </p>
           ))}
-          {people.map((person) => {
-            const leads = person.id === values.lead;
+          {listed.map((person) => {
+            const leading = person.id === values.lead;
+            const waiting = waitingIds.has(person.id);
+            const detail = waiting
+              ? t(leading ? 'leadAlwaysNoSignIn' : 'noSignIn')
+              : leading
+                ? t('leadAlways')
+                : undefined;
             return (
               <CheckField
                 key={person.id}
                 label={person.name}
-                {...(leads ? { detail: t('leadAlways') } : {})}
-                checked={leads || values.members.includes(person.id)}
-                disabled={leads}
+                {...(detail === undefined ? {} : { detail })}
+                checked={leading || values.members.includes(person.id)}
+                disabled={leading}
                 onChange={(event) => {
                   const others = values.members.filter((id) => id !== person.id);
                   set({
