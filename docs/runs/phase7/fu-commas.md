@@ -142,6 +142,14 @@ What the ways **T**, **B**, **P** and **R** do today was run, not guessed: the f
 | The voice benchmark's transcripts (`apps/web/src/integrations/voice/benchmark/normalise.ts:350`) | Speech put into words, two of them compared; no figure is kept. | left alone |
 | The orchestrator's date (`ai/orchestrator/prompt.ts:68`) | No number: the comma after "Thursday". | an agent's file: named, not changed |
 
+### 25-12-2026, 19:48, the lead: the review ruled; seat 8 mends what it found
+
+43 spellings over 27 readers, down to the ledger: thank you. You mend them yourself on this branch, after one merge of `origin/join/two`; the lead reads the difference.
+- **1, high, first:** a row of a CSV with more filled cells than the headings is a problem of that row, never a valid one, in your words; the matching step says it before the rows are checked, with how many. A row with fewer cells than headings, and a heading row with a comma of its own, are looked at too. The figures of opening stock are the first case of the test.
+- **2, high:** `feat/vs-returns` brings it; it is about to be joined, and `main` does not get this branch without it.
+- **3 to 9** by your smallest mends: 3 by the save's own reader; 4 for every box of the terms; 5 with a sentence for a number that is none, wherever `commaWords()` answers nothing and the form stops; 6 to 9 as you wrote them (9 is `feat/vs-customers`', which you join now: put it there).
+- **10 to 15:** with them, each being a line or a test. 14, a website's lead: left out, never guessed.
+- Each seen red once. No limit is raised (`/targets` and `/inbox` stand at theirs). `report: fu-commas mends`. The customers' join goes first.
 
 ## Review
 **Reviewed 25-12-2026, seat 8's cloud VM, by a seat that built none of it.** Read and run at two commits of `join/two`: `d883ece27` (this branch's own join) and `ccf86e5b8` (after `feat/vs-leads`). My probes of the readers, seven web forms, the files and the phone gave the same answers, line for line, at both, so each finding stands at both unless it says otherwise. Lines are those of `d883ece27`; where `ccf86e5b8` differs it follows after a stroke. Postgres (54333) was used at `ccf86e5b8` only.
