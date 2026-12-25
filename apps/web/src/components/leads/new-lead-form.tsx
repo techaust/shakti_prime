@@ -19,6 +19,7 @@ import {
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { withMissingChoice } from './missing-choice';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
 import { useFormGuard, useTypedEarly } from './use-form-guard';
 
@@ -59,7 +60,15 @@ export function NewLeadForm({
   const leads = useTranslations('leads');
   const router = useRouter();
   const { run, pending, failure } = useCommand(takeEnquiry);
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
+  const { fieldError, formFailure } = useFieldFailure(
+    withMissingChoice(failure, {
+      entityId: t('needed.company'),
+      pipelineKey: t('needed.pipeline'),
+      'account.type': t('needed.accountType'),
+      'site.type': t('needed.siteType'),
+    }),
+    FIELDS,
+  );
   const [entityId, setEntityId] = useState(
     companies.length === 1 ? companies[0]?.id : companies.find((c) => c.id === initialEntityId)?.id,
   );

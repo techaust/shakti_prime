@@ -2,20 +2,23 @@
 
 import type { LeadPageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
-import { keepPage } from '../../calls/in-hand';
+import { keepPage, nothingInHand } from '../../calls/in-hand';
 import { isPageKey } from '../../screens/page-key';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { callableOf } from '../calling/callable-lead';
 import { LastCallLine } from '../calling/parts-beside';
+import { readOrPassedOn, usePassedOn } from '../calling/passed-on';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useReadAgain } from '../calling/use-read-again';
+import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 import { leavePage } from '../shell/leave-page';
 import { Page } from '../shell/page';
@@ -23,6 +26,9 @@ import { askFirst } from './ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
 import { LeadBody } from './lead-body';
 import { leadPlace } from './lead-place';
+
+/** What stands here once a result handed the lead to a colleague. */
+const HandedOn = dynamic(() => import('./handed-on').then((m) => m.HandedOn));
 
 /**
  * A lead's own page (`/leads/[entityId]/[opportunityId]`, docs/runs/phase7/vs-leads.md, point 1):
@@ -46,12 +52,32 @@ export function LeadPageScreen({
   const [tab, setTab] = useState(initialTab);
   const [quoting, setQuoting] = useState(false);
   const keys = useNumberKeys();
-  const { load, failure } = useQuery<LeadPageDto>();
+  const { load, failure } = useQuery<LeadPageDto | null>();
+  const passedOn = usePassedOn();
+  /** The reader's own result handed the lead on: it is not theirs to read any more. */
+  const [gone, setGone] = useState(false);
   const { entityId, opportunityId } = lead;
 
+  const { has: wasPassedOn, note: notePassedOn } = passedOn;
+  const read = useCallback(
+    (by: typeof loadLeadPage) => {
+      load(
+        async () =>
+          readOrPassedOn(
+            await settle(() => by({ entityId, opportunityId })),
+            wasPassedOn(opportunityId),
+          ),
+        (answer) => {
+          if (answer === null) setGone(true);
+          else setLead(answer);
+        },
+      );
+    },
+    [load, wasPassedOn, entityId, opportunityId],
+  );
   const reread = useCallback(() => {
-    load(() => loadLeadPage({ entityId, opportunityId }), setLead);
-  }, [load, entityId, opportunityId]);
+    read(loadLeadPage);
+  }, [read]);
 
   const onTab = useCallback(
     (next: LeadPageTab) => {
@@ -70,14 +96,21 @@ export function LeadPageScreen({
     });
   }, []);
 
-  const callable = useMemo(() => callableOf(lead), [lead]);
-  const call = useLeadCall(callable, false, { onSaved: reread, readAgain: reread });
+  const callable = useMemo(() => (gone ? null : callableOf(lead)), [gone, lead]);
+  const call = useLeadCall(callable, false, {
+    onSaved: (saved) => {
+      notePassedOn(saved);
+      reread();
+    },
+    readAgain: reread,
+  });
   useReadAgain(call.logging, {
     lead: () => {
-      load(() => recheckLeadPage({ entityId, opportunityId }), setLead);
+      if (!gone) read(recheckLeadPage);
     },
   });
-  const copilot = useCopilot(lead.can.log ? callable : null);
+  const mayLog = lead.can.log && !gone;
+  const copilot = useCopilot(mayLog ? callable : null);
   const questions = useLeadQuestions(lead, reread);
 
   // A customer who rings never takes the page away from a call, a question or a waiting outcome.
@@ -94,7 +127,7 @@ export function LeadPageScreen({
   const { pick, picked } = logging;
   const outcomes = tab === 'calls' && !quoting ? lead.dispositions : undefined;
   useEffect(() => {
-    if (!keys.on || !lead.can.log) return undefined;
+    if (!keys.on || !mayLog) return undefined;
     function onKey(event: KeyboardEvent) {
       if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = shortcutFor(event);
@@ -112,12 +145,42 @@ export function LeadPageScreen({
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [keys.on, lead.can.log, outcomes, picked, press, pick]);
+  }, [keys.on, mayLog, outcomes, picked, press, pick]);
+
+  const toLeads = { href: '/leads', label: nav('leads') };
+  const lastCall = (
+    <LastCallLine
+      logging={logging}
+      onUndone={() => {
+        onTab('calls');
+      }}
+      onOpen={(to) => {
+        if (to.opportunityId === opportunityId) onTab('calls');
+        // A call left on another lead, before this page was opened.
+        else {
+          leavePage(() => {
+            router.push(leadPageHref(to.entityId, to.opportunityId, 'calls'));
+          });
+        }
+      }}
+      onPassedOn={() => {
+        if (nothingInHand()) read(recheckLeadPage);
+      }}
+    />
+  );
+  if (gone) {
+    return (
+      <Page width="detail" back={toLeads} title={lead.customerName} tabs={<></>}>
+        {lastCall}
+        <HandedOn />
+      </Page>
+    );
+  }
 
   return (
     <Page
       width="detail"
-      back={{ href: '/leads', label: nav('leads') }}
+      back={toLeads}
       title={lead.customerName}
       description={leadPlace(lead, company)}
       {...leadHeader({
@@ -147,21 +210,7 @@ export function LeadPageScreen({
     >
       <SignalPlace>
         <PartFailure failure={failure} onRetry={reread} />
-        <LastCallLine
-          logging={logging}
-          onUndone={() => {
-            onTab('calls');
-          }}
-          onOpen={(to) => {
-            if (to.opportunityId === opportunityId) onTab('calls');
-            // A call left on another lead, before this page was opened.
-            else {
-              leavePage(() => {
-                router.push(leadPageHref(to.entityId, to.opportunityId, 'calls'));
-              });
-            }
-          }}
-        />
+        {lastCall}
         <LeadBody
           lead={lead}
           tab={tab}

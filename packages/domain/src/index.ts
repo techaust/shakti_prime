@@ -719,6 +719,7 @@ export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
 export { loadConvertingTeamAcross } from './queries/crm/converting-team';
 export { listLeadPeople } from './queries/crm/lead-people';
+export { loadCustomerHolder } from './queries/crm/customer-holder';
 export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';

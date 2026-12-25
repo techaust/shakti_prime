@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadConvertingBoard, recheckConvertingBoard } from '../../actions/converting';
+import { nothingInHand } from '../../calls/in-hand';
 import { outcomeForKey } from '../../screens/calling';
 import {
   boardInput,
@@ -22,6 +23,7 @@ import { isPageKey } from '../../screens/page-key';
 import { callableOf } from '../calling/callable-lead';
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import { LastCallLine, LeadSearch } from '../calling/parts-beside';
+import { usePassedOn } from '../calling/passed-on';
 import { QueueFrame } from '../calling/queue-parts';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
@@ -116,8 +118,17 @@ export function ConvertingScreen({
   const keys = useNumberKeys();
 
   const { load: loadBoard, failure: boardFailure } = useQuery<ConvertingBoardDto>();
-  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
-    useOpenLead(initialLead);
+  const passedOn = usePassedOn();
+  const goneOn = useRef<() => void>(() => undefined);
+  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } = useOpenLead(
+    initialLead,
+    {
+      has: passedOn.has,
+      onGone: () => {
+        goneOn.current();
+      },
+    },
+  );
 
   const readBoard = useCallback(
     (by: typeof loadConvertingBoard) => {
@@ -151,7 +162,13 @@ export function ConvertingScreen({
   }, [refreshBoard, reread]);
 
   const callable = useMemo(() => (lead === null ? null : callableOf(lead)), [lead]);
-  const call = useLeadCall(callable, leaving, { onSaved: changed, readAgain: reread });
+  const call = useLeadCall(callable, leaving, {
+    onSaved: (saved) => {
+      passedOn.note(saved);
+      changed();
+    },
+    readAgain: reread,
+  });
   const { logging, press } = call;
   const { pick, picked } = logging;
   useReadAgain(logging, {
@@ -161,13 +178,19 @@ export function ConvertingScreen({
     lead: recheck,
   });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
+  /** The open lead is done with here: the next thing to do opens in its place. */
+  const leave = () => {
+    const next = board.actions.find((a) => a.opportunityId !== lead?.opportunityId);
+    if (next === undefined) close();
+    else openLead(next, tabOfAction(next));
+    refreshBoard();
+  };
+  useEffect(() => {
+    goneOn.current = leave;
+  });
   const questions = useLeadQuestions(lead, (question) => {
-    if (question === 'give' || question === 'lose' || question === 'later') {
-      const next = board.actions.find((a) => a.opportunityId !== lead?.opportunityId);
-      if (next === undefined) close();
-      else openLead(next, tabOfAction(next));
-      refreshBoard();
-    } else changed();
+    if (question === 'give' || question === 'lose' || question === 'later') leave();
+    else changed();
   });
 
   const openId = lead?.opportunityId;
@@ -380,6 +403,9 @@ export function ConvertingScreen({
               }}
               onOpen={(ref) => {
                 openLead(ref, 'calls');
+              }}
+              onPassedOn={({ opportunityId }) => {
+                if (opportunityId === openId && nothingInHand()) recheck();
               }}
             />
             <PartFailure failure={failure} onRetry={reread} />

@@ -3680,6 +3680,9 @@
       "intro": "Choose the stage this lead has reached.",
       "stage": "Stage",
       "noStage": "This line of business has no other open stage to move the lead to.",
+      "otherStage": "Another stage",
+      "stageOf": "The stage of {name}",
+      "chooseStage": "Choose the stage this lead has reached.",
       "submit": "Move lead",
       "done": "{name} moved to {stage}."
     },
@@ -3688,6 +3691,7 @@
       "intro": "They work on this lead next. It stays with them for a set time before anyone else can take it.",
       "person": "Person",
       "loading": "Finding the people you can choose",
+      "holder": "Who looks after the lead",
       "none": "No one you can hand this lead to works in this company.",
       "needPerson": "Choose the person to hand this lead to.",
       "submit": "Give the lead",
@@ -3785,6 +3789,12 @@
     "pin": "PIN code",
     "source": "Where the lead came from",
     "sourceUnknown": "Not known",
+    "needed": {
+      "company": "Choose the company.",
+      "pipeline": "Choose the line of business.",
+      "accountType": "Choose the type of customer.",
+      "siteType": "Choose the kind of site."
+    },
     "choose": "Choose one",
     "submit": "Save lead",
     "cancel": "Cancel",
@@ -3803,6 +3813,10 @@
     "phone": "Mobile number",
     "phoneHelper": "The 10-digit mobile number",
     "interest": "Interested in",
+    "needed": {
+      "company": "Choose the company.",
+      "interest": "Choose what the customer is interested in."
+    },
     "choose": "Choose one",
     "village": "Village or town",
     "pin": "PIN code",
@@ -8590,6 +8604,7 @@
       "usedUp": "Call saved. All tries are used, so the lead moves to follow-up. First follow-up call {when}.",
       "nurture": "Call saved. The lead is set to follow up later.",
       "qualified": "Call saved. The lead moved to Qualified.",
+      "handedOn": "Call saved. The lead moved to Qualified. {person} looks after this customer now.",
       "lost": "Call saved. The lead is marked as lost.",
       "saved": "Call saved."
     },
@@ -8653,6 +8668,7 @@
         "dnd_not_set_up": "The do-not-disturb check is not set up yet, so sales calls cannot be checked against it."
       },
       "mayCall": "You may call until 9 PM.",
+      "numberEnds": "The number ends in {last4}.",
       "refusedNow": "This customer cannot be called now",
       "doNotCall": "Do not call this customer",
       "doNotCallDetail": "They asked us not to call.",
@@ -8677,6 +8693,10 @@
       },
       "logNow": "The call has ended. Choose its result to save it.",
       "refused": "This call cannot be placed now:",
+      "number": "The customer's number",
+      "numberEnding": "Ends in {last4}",
+      "numberChanged": "The customer's number changed while this page was open",
+      "numberChangedNote": "Nobody was called. Press Call to call the number as it is now.",
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
       "addOwnPhone": "Add it on your profile",
       "turnedOff": "Calling from the screen is turned off for this company.",
@@ -9934,6 +9954,10 @@
       "clear": "Clear",
       "cleared": "The draft was set aside.",
       "unsure": "This message may not be sent.",
+      "newMessage": "Not sent: this chat has a new message",
+      "newMessageNote": "Read it above. Send your words again if they are still right.",
+      "readyChanged": "Not sent: this ready message was changed",
+      "readyChangedNote": "Choose it again and read what it asks for, then send it.",
       "unsureDetail": "The answer did not reach us. Open the chat again and look before you send it once more.",
       "readyLabel": "Send a ready message",
       "ready": "Ready message",
@@ -10608,6 +10632,11 @@
     }
   },
   "leadPage": {
+    "handedOn": {
+      "title": "This lead is with a colleague now",
+      "message": "Nothing more waits for you here.",
+      "openCalls": "Open your calls"
+    },
     "pageTitle": "Lead",
     "loading": "Opening the lead",
     "tabsLabel": "Parts of this lead",

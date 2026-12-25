@@ -37,6 +37,7 @@ export function afterReturn({ dialled, saved }: PlacedCall, providerCallId: stri
 interface CalledLead {
   entityId: number;
   opportunityId: string;
+  accountId: string;
   customerName: string;
 }
 
@@ -183,18 +184,19 @@ export function useCallLogging(
   const hold = useHeld<HeldCall, LogCallResultDto>({
     send: (press) => logCall(heldInput(press), press.key),
     onSent: ({ input }, result) => {
-      const { entityId, opportunityId, customerName } = input;
+      const { entityId, opportunityId, accountId, customerName } = input;
       settled(opportunityId);
-      const done = { entityId, opportunityId, customerName, result };
+      const done = { entityId, opportunityId, accountId, customerName, result };
       setLast(done);
       onSaved(done);
     },
     onRefused: (press, failure) => {
-      const { entityId, opportunityId, customerName, outcomeId, providerCallId } = press.input;
+      const { entityId, opportunityId, accountId, customerName, outcomeId, providerCallId } =
+        press.input;
       if (providerCallId !== undefined) {
         setPlaced((placed) => afterReturn(placed, providerCallId));
       }
-      failed({ entityId, opportunityId, customerName, outcomeId, failure, press });
+      failed({ entityId, opportunityId, accountId, customerName, outcomeId, failure, press });
     },
   });
   const { hold: holdCall, undo: undoHeld, held, sending } = hold;
@@ -232,7 +234,7 @@ export function useCallLogging(
   const saveCall = useCallback(
     (outcome: CallOutcomeDto, detail: OutcomeDetail) => {
       if (lead === null) return;
-      const { entityId, opportunityId, customerName } = lead;
+      const { entityId, opportunityId, accountId, customerName } = lead;
       // The dialled call this log saves: only the open lead's. Another lead's stays for its own
       // log (T3 re-check 12).
       const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
@@ -252,13 +254,20 @@ export function useCallLogging(
             setPlaced((placed) => afterSave(placed, linked.providerCallId));
           }
           settled(opportunityId);
-          const done = { entityId, opportunityId, customerName, result };
+          const done = { entityId, opportunityId, accountId, customerName, result };
           setLast(done);
           onSaved(done);
         },
         {
           onFailed: (failure) => {
-            failed({ entityId, opportunityId, customerName, outcomeId: outcome.id, failure });
+            failed({
+              entityId,
+              opportunityId,
+              accountId,
+              customerName,
+              outcomeId: outcome.id,
+              failure,
+            });
           },
         },
       );
@@ -275,7 +284,7 @@ export function useCallLogging(
     (outcome: CallOutcomeDto, meant = false) => {
       if (lead === null || leaving || !lead.canLog || lead.consentWithdrawn) return;
       if (save.pending || onItsWay) return;
-      const { entityId, opportunityId, customerName } = lead;
+      const { entityId, opportunityId, accountId, customerName } = lead;
       const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
       const refused = failures.find((call) => call.opportunityId === opportunityId)?.press;
       const called =
@@ -291,6 +300,7 @@ export function useCallLogging(
       const input = again?.input ?? {
         entityId,
         opportunityId,
+        accountId,
         customerName,
         outcomeId: outcome.id,
         outcomeLabel: outcome.label,

@@ -15,6 +15,7 @@ import {
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { withMissingChoice } from './missing-choice';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
 import { useFormGuard, useTypedEarly } from './use-form-guard';
 
@@ -50,7 +51,14 @@ export function WalkInForm({
   const t = useTranslations('leadWalkIn');
   const leads = useTranslations('leads');
   const { run, pending, failure } = useCommand(takeEnquiry);
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
+  const { fieldError, formFailure } = useFieldFailure(
+    withMissingChoice(failure, {
+      entityId: t('needed.company'),
+      pipelineKey: t('needed.interest'),
+      'account.type': t('needed.interest'),
+    }),
+    FIELDS,
+  );
   const [entityId, setEntityId] = useState(companies.length === 1 ? companies[0]?.id : undefined);
   const [pipelineKey, setPipelineKey] = useState('');
   const [villageNeeded, setVillageNeeded] = useState(false);

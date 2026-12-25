@@ -25,8 +25,8 @@ interface Sent {
   key: unknown;
   /** Answers with the data. */
   ok: (data: unknown) => Promise<void>;
-  /** Refuses with an error key. */
-  refuse: (error: string) => Promise<void>;
+  /** Refuses with an error key, and with what else the answer says. */
+  refuse: (error: string, more?: object) => Promise<void>;
   /** The answer never comes back. */
   lose: () => Promise<void>;
 }
@@ -58,9 +58,9 @@ const { sent, atOnce, action } = vi.hoisted(() => {
             settle(() => {
               resolve({ ok: true, data });
             }),
-          refuse: (error) =>
+          refuse: (error, more = {}) =>
             settle(() => {
-              resolve({ ok: false, error } as ActionResult<unknown>);
+              resolve({ ok: false, error, ...more } as ActionResult<unknown>);
             }),
           lose: () =>
             settle(() => {
@@ -83,6 +83,7 @@ vi.mock('../../actions/leads-page', () => ({
   loadLeadPage: action('loadLeadPage'),
   recheckLeadPage: action('recheckLeadPage'),
   listLeadPeople: action('listLeadPeople'),
+  customerHolder: action('customerHolder'),
 }));
 vi.mock('../../actions/converting', () => ({
   loadConvertingBoard: action('loadBoard'),
@@ -1152,42 +1153,45 @@ describe('Converting, a lead on its way', () => {
 
 // An Executive changed the call results while the caller had the lead open: the result that was
 // pressed is no longer there. Its key may now stand for another one, which is never saved for it.
-describe.each(screens)('$name, call results changed meanwhile', ({ start }) => {
-  it('brings the new list by itself, and saves nothing until the caller chooses again', async () => {
-    await start();
-    const read = calls('loadCallLead').length;
-    await press('3');
-    expect(last('logCall').input).toMatchObject({ dispositionId: id('e003') });
-    await last('logCall').refuse('disposition_not_offered');
-    expect(text()).toContain(en.errors.disposition_not_offered);
-    expect(calls('loadCallLead')).toHaveLength(read + 1);
-
+describe.each(screens)('$name, call results changed meanwhile', ({ start, toOutcomes }) => {
+  /** The lead as it is read again, with another result under the key. */
+  const newList = (): LeadPageDto => {
     const [old] = lead('a').dispositions;
     if (old === undefined) throw new Error('no call result');
-    await last('loadCallLead').ok({
+    return {
       ...lead('a'),
       dispositions: [{ ...old, id: id('e009'), code: 'switched_off', label: 'Phone switched off' }],
-    });
+    };
+  };
+  /** Calling left the lead at the press, so the caller goes back to it. */
+  const back = async () => {
+    if (heading()?.includes(NAMES.a) !== true) await open('a');
+  };
+
+  it('brings the new list, and saves nothing until the caller chooses again', async () => {
+    await start();
+    await toOutcomes();
+    await pick();
+    await sendNow();
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e003') });
+    atOnce.set('loadLeadPage', newList);
+    await last('logCall').refuse('disposition_not_offered');
+    await back();
+    expect(text()).toContain(en.errors.disposition_not_offered);
     expect(button('Phone switched off').disabled).toBe(false);
     expect(buttons().some((b) => b.textContent.includes('Not reachable'))).toBe(false);
-    expect(text()).toContain(en.errors.disposition_not_offered);
     expect(calls('logCall')).toHaveLength(1);
 
     await press('3');
-    expect(last('logCall').input).toMatchObject({ dispositionId: id('e009') });
+    await sendNow();
     expect(calls('logCall')).toHaveLength(2);
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e009') });
   });
 
   it('closes the detail asked for a result that is gone', async () => {
-    const [old] = lead('a').dispositions;
-    if (old === undefined) throw new Error('no call result');
     await start();
-    await click(button(NAMES.c));
-    await last('loadCallLead').ok({
-      ...lead('c'),
-      dispositions: [{ ...old, nextAction: 'not_interested', label: 'Not interested' }],
-    });
-    await press('3');
+    await toOutcomes();
+    await press('5');
     const dialog = () => document.querySelector('[role="dialog"]');
     // Its code is fetched when it is first asked.
     await act(async () => {
@@ -1201,8 +1205,109 @@ describe.each(screens)('$name, call results changed meanwhile', ({ start }) => {
       form.requestSubmit();
       await settled();
     });
+    atOnce.set('loadLeadPage', newList);
     await last('logCall').refuse('disposition_not_offered');
     expect(dialog()).toBeNull();
     expect(text()).toContain(en.errors.disposition_not_offered);
+    expect(button('Phone switched off').disabled).toBe(false);
+  });
+});
+
+describe.each(screens)('$name, a number that changed meanwhile', ({ start }) => {
+  it('calls the number the page showed, and says when it is another one', async () => {
+    const { bar, plan } = en.calling;
+    const ends = (last4: string) => plan.numberEnds.replace('{last4}', last4);
+    await start();
+    expect(text()).toContain(ends('0191'));
+    await press('d');
+    expect(last('dialCall').input).toMatchObject({ seen: { phoneLast4: '0191' } });
+    // The lead is read again by itself, and its answer is on its way.
+    holdLeads();
+    await last('dialCall').refuse('changed_since_read', {
+      asRead: { changed: ['phoneLast4'], now: { phoneLast4: '7702' }, by: null, at: null },
+    });
+    for (const words of [bar.numberChanged, bar.numberChangedNote]) expect(text()).toContain(words);
+    for (const last4 of ['0191', '7702']) {
+      expect(text()).toContain(bar.numberEnding.replace('{last4}', last4));
+    }
+    expect(text()).toContain(ends('7702'));
+    expect(text()).not.toContain(en.errors.changed_since_read);
+
+    // What was said stays when the lead comes in with its new number, and is what Call sends.
+    await last('loadLeadPage').ok({ ...lead('a'), phoneLast4: '7702' });
+    expect(text()).toContain(bar.numberChanged);
+    await press('d');
+    expect(calls('dialCall')).toHaveLength(2);
+    expect(last('dialCall').input).toMatchObject({ seen: { phoneLast4: '7702' } });
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    expect(text()).not.toContain(bar.numberChanged);
+  });
+});
+
+/** A call whose result hands the lead to a Lead Converter. */
+const QUALIFIED = { ...SAVED, nextAction: 'qualified', call: { id: id('b0aa') } };
+const HOLDER = 'Meera Soni';
+const handedOn = en.calling.logged.handedOn.replace('{person}', HOLDER);
+
+describe('a lead that a call result hands on', () => {
+  /** The name is asked for a moment after the save, and again while there is none. */
+  const later = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const save = async (toOutcomes: () => Promise<void>) => {
+    await toOutcomes();
+    await pick();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await sendNow();
+  };
+
+  it('Calling: opens the next lead, and says who has the customer once it is so', async () => {
+    await mount(calling());
+    await save(() => Promise.resolve());
+    const read = calls('loadLeadPage').length;
+    atOnce.set('customerHolder', () => ({ name: null }));
+    await last('logCall').ok(QUALIFIED);
+    expect(heading()).toContain(NAMES.b);
+    expect(text()).toContain(en.calling.logged.qualified);
+    await later(500);
+    expect(last('customerHolder').input).toEqual({ entityId: 1, accountId: id('d00a') });
+    atOnce.set('customerHolder', () => ({ name: HOLDER }));
+    await later(1_000);
+    expect(text()).toContain(handedOn);
+    // The lead that went is not read again, so nothing says that it is not found.
+    expect(calls('loadLeadPage')).toHaveLength(read);
+    expect(calls('recheckLeadPage')).toHaveLength(0);
+    // Answered once, it is not asked again.
+    const asks = calls('customerHolder').length;
+    await later(60_000);
+    expect(calls('customerHolder')).toHaveLength(asks);
+  });
+
+  it('Converting: opens the next thing to do once the lead is a colleague’s', async () => {
+    await mount(converting());
+    await save(() => press('l'));
+    atOnce.set('customerHolder', () => ({ name: HOLDER }));
+    // The first read comes before the handover, and the lead stays.
+    await last('logCall').ok(QUALIFIED);
+    expect(heading()).toContain(NAMES.a);
+    await later(500);
+    expect(text()).toContain(handedOn);
+    await last('recheckLeadPage').refuse('lead_missing');
+    await later(100);
+    expect(heading()).toContain(NAMES.b);
+    expect(text()).not.toContain(en.errors.lead_missing);
+    expect(text()).toContain(handedOn);
+  });
+
+  it('Converting: says so of a lead that went without the person’s doing', async () => {
+    await mount(converting());
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settled();
+    });
+    await last('recheckLeadPage').refuse('lead_missing');
+    expect(heading()).toContain(NAMES.a);
+    expect(text()).toContain(en.errors.lead_missing);
   });
 });

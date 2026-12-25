@@ -2,11 +2,13 @@
 
 import type { ProviderCallDto } from '@shakti/contracts';
 import { StatusBadge, type StatusTone } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { DoneIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatPhone } from '../../screens/format';
+import { useAsRead } from '../screens/use-as-read';
 import { PartFailure } from './signal';
 import { clock, elapsedSeconds, ENDS } from './use-dialling';
 import type { LeadCall } from './use-lead-call';
@@ -59,7 +61,10 @@ function MayCall({ call }: { call: LeadCall }) {
       <p className="text-text-muted flex items-start gap-2">
         <DoneIcon aria-hidden className="text-success mt-0.5 size-4 shrink-0" />
         <span className="min-w-0 break-words">
-          {t('mayCall')} {t(`purpose.${plan.plan.purposeReason}`)}
+          {t('mayCall')} {t(`purpose.${plan.plan.purposeReason}`)}{' '}
+          {dialling.numberShown === undefined
+            ? null
+            : t('numberEnds', { last4: dialling.numberShown })}
         </span>
       </p>
       {/* The line would refuse the call, so it is dialled by hand; the reason is the company's. */}
@@ -161,6 +166,11 @@ export function CallArea({ call }: { call: LeadCall }) {
   const t = useTranslations('calling.bar');
   const refusalT = useTranslations('calling.plan.refusal');
   const { lead, dialling, logging } = call;
+  const { changed, otherFailure } = useAsRead(
+    dialling.pressed ?? { phoneLast4: '' },
+    dialling.failure,
+    { phoneLast4: { label: t('number'), show: (last4) => t('numberEnding', { last4 }) } },
+  );
   if (lead?.canLog !== true) return null;
   const callable = call.way !== 'none' || dialling.shown !== undefined;
   return (
@@ -187,7 +197,10 @@ export function CallArea({ call }: { call: LeadCall }) {
           }
         />
       )}
-      <PartFailure failure={logging.dial.failure ?? dialling.failure} />
+      {changed === undefined ? null : (
+        <ChangedFacts {...changed} title={t('numberChanged')} detail={t('numberChangedNote')} />
+      )}
+      <PartFailure failure={logging.dial.failure ?? otherFailure} />
       <PartFailure failure={dialling.unread} onRetry={dialling.askNow} />
     </section>
   );

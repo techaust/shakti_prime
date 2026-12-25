@@ -2,7 +2,9 @@
 
 import {
   ListLeadAssigneesInput,
+  LoadCustomerHolderInput,
   LoadLeadPageInput,
+  type CustomerHolderDto,
   type LeadPageDto,
   type LeadPersonDto,
   type Principal,
@@ -11,6 +13,7 @@ import {
   customerScope,
   executeQuery,
   listLeadPeople as listLeadPeopleQuery,
+  loadCustomerHolder,
   loadLeadPage as loadLeadPageQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -39,6 +42,24 @@ async function leadPage(principal: Principal, rawInput: unknown): Promise<LeadPa
     (context) => loadLeadPageQuery(context, input, now),
     { name: 'loadLeadPage' },
   );
+}
+
+/**
+ * Who looks after the customer of a lead that was just qualified and handed on; asked by the page a
+ * few times until the handover is made, which never extends the session (WEB-8).
+ */
+export async function customerHolder(rawInput: unknown): Promise<ActionResult<CustomerHolderDto>> {
+  return toResult('customerHolder', async () => {
+    const principal = await signedInQuietly();
+    const input = parseInput(LoadCustomerHolderInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => loadCustomerHolder(context, input),
+      { name: 'customerHolder', pool: 'app_user' },
+    );
+  });
 }
 
 /** The people a lead of one company can be given to: who is there, and how many leads each has. */

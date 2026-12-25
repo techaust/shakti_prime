@@ -34,6 +34,7 @@ export function useLeadCall(
     saved: logging.saved,
     leaving,
     onCall: logging.onDialled,
+    readAgain: told.readAgain,
   });
 
   const reachable =

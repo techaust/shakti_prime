@@ -32,6 +32,7 @@ import { reassignAllLeads } from '../../src/commands/crm/reassign-all';
 import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
+import { loadCustomerHolder } from '../../src/queries/crm/customer-holder';
 import { executeQuery } from '../../src/command/execute';
 import { callBackIn } from '../fixtures/call-back-time';
 import { executeCommand } from '../../src/command/execute';
@@ -403,6 +404,33 @@ describe('the handover', () => {
              and aggregate_id in (${lead.id}, ${lead.account.id})`,
     );
     expect(audited.length).toBeGreaterThan(0);
+  });
+
+  it('tells whoever qualified the lead who has the customer now, by name alone', async () => {
+    const lead = await newLead();
+    const holder = (who: Principal, entityId = CO) =>
+      executeQuery(
+        who,
+        { entityIds: [entityId], requestId: newId() },
+        (context) => loadCustomerHolder(context, { entityId, accountId: lead.account.id }),
+        { name: 'customerHolder', pool: 'app_user' },
+      );
+    // Still the caller's own customer.
+    expect(await holder(caller)).toEqual({ name: null });
+    await run(teamLead, assignOpportunity, {
+      entityId: CO,
+      opportunityId: lead.id,
+      ownerId: converterY.id,
+    });
+    expect(await relationshipOwner(lead)).toBe(converterY.id);
+    expect(await holder(caller)).toEqual({ name: 'Yash Converter' });
+    // Their own customer now, and one the team lead may change: neither is a colleague's to name.
+    expect(await holder(converterY)).toEqual({ name: null });
+    expect(await holder(teamLead)).toEqual({ name: null });
+    // Another company knows of no such customer, and a role that adds no enquiries asks nothing.
+    expect(await holder(gmOther, 2)).toEqual({ name: null });
+    expect(code(await refusal(holder(caller, 2)))).toBe('forbidden');
+    expect(code(await refusal(holder(principalFor('hr', [CO]))))).toBe('forbidden');
   });
 
   it('holds the lock against another caller and still lets the team lead reassign', async () => {

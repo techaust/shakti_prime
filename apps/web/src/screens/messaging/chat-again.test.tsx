@@ -258,3 +258,120 @@ describe('a message that comes by itself', () => {
     expect(jump).toHaveBeenCalledOnce();
   });
 });
+
+describe('a reply to a chat that went on meanwhile', () => {
+  const { newMessage, newMessageNote, readyChanged, readyChangedNote } = en.messaging.reply;
+  const SENT = 'Our engineer comes on Friday.';
+  const seenOf = (n: number) =>
+    (assistant.own.mock.calls[n]?.[0] as { seen: { newestMessageId: string } }).seen;
+  const refuse = (now: object) => {
+    assistant.own.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: Object.keys(now), now, by: null, at: null },
+    });
+  };
+  const sendIt = async () => {
+    await click(button(en.messaging.thread.send));
+    await pass(0);
+  };
+
+  it('is not sent, keeps its words, and shows the message it did not know of', async () => {
+    const asked = open(message(1, FIRST));
+    reads.recheck.mockResolvedValue({ ok: true, data: asked });
+    await mount(screen(asked));
+    await type(SENT);
+    refuse({ newestMessageId: message(2, NEXT).id });
+    const read = { ok: true, data: open(message(2, NEXT), message(1, FIRST)) };
+    reads.load.mockResolvedValue(read);
+    reads.recheck.mockResolvedValue(read);
+    await sendIt();
+    expect(seenOf(0)).toEqual({ newestMessageId: message(1, FIRST).id });
+    expect(text()).toContain(NEXT);
+    expect(text()).toContain(newMessage);
+    expect(text()).toContain(newMessageNote);
+    expect(box().value).toBe(SENT);
+    // It stands while the chat is read again by itself, until the words have gone.
+    await pass(WAITING_POLL_MS);
+    expect(text()).toContain(newMessage);
+    await sendIt();
+    expect(seenOf(1)).toEqual({ newestMessageId: message(2, NEXT).id });
+    expect(box().value).toBe('');
+    expect(text()).not.toContain(newMessage);
+  });
+
+  it('knows the person’s own last message before the chat is read again', async () => {
+    const asked = open(message(1, FIRST));
+    reads.recheck.mockResolvedValue({ ok: true, data: asked });
+    // The read after the first reply is slow.
+    reads.load.mockReturnValue(new Promise(() => undefined));
+    await mount(screen(asked));
+    const own = reply(2);
+    assistant.own.mockResolvedValueOnce({ ok: true, data: own });
+    await type(SENT);
+    await sendIt();
+    await type('He brings the pump.');
+    await sendIt();
+    expect(seenOf(1)).toEqual({ newestMessageId: own.id });
+  });
+
+  it('is a ready message with the words the person chose it by, chosen again when they changed', async () => {
+    const ready = (label: string, params: string[]) =>
+      ({
+        ...open(message(1, FIRST)),
+        thread: { ...open(message(1, FIRST)).thread, windowOpen: false },
+        templates: [{ id: ID, name: 'visit_day', label, params }],
+      }) as unknown as ThreadViewDto;
+    const first = ready('Day of the visit', ['Day']);
+    reads.recheck.mockResolvedValue({ ok: true, data: first });
+    await mount(screen(first));
+    await vi.waitFor(() => button(en.messaging.thread.send));
+    const choose = () =>
+      acted(() => {
+        const list = document.querySelector('select');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(
+          list,
+          'visit_day',
+        );
+        list?.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    const fill = (index: number, words: string) =>
+      acted(() => {
+        const field = document.querySelectorAll('form input')[index];
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+          field,
+          words,
+        );
+        field?.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    await choose();
+    await fill(0, 'Friday');
+    refuse({ templateLabel: 'Visit booked', templateValues: ['Day', 'Time'] });
+    const second = { ok: true, data: ready('Visit booked', ['Day', 'Time']) };
+    reads.load.mockResolvedValue(second);
+    reads.recheck.mockResolvedValue(second);
+    await sendIt();
+    expect(assistant.own.mock.calls[0]?.[0]).toMatchObject({
+      templateName: 'visit_day',
+      params: ['Friday'],
+      seen: {
+        newestMessageId: message(1, FIRST).id,
+        templateLabel: 'Day of the visit',
+        templateValues: ['Day'],
+      },
+    });
+    expect(text()).toContain(readyChanged);
+    expect(text()).toContain(readyChangedNote);
+    // What was typed fitted the old words: it is chosen again, with a blank for each it has now.
+    expect(document.querySelectorAll('form input')).toHaveLength(0);
+    await choose();
+    await fill(0, 'Friday');
+    await fill(1, '11 AM');
+    await sendIt();
+    expect(assistant.own.mock.calls[1]?.[0]).toMatchObject({
+      params: ['Friday', '11 AM'],
+      seen: { templateLabel: 'Visit booked', templateValues: ['Day', 'Time'] },
+    });
+    expect(text()).not.toContain(readyChanged);
+  });
+});

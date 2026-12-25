@@ -28,7 +28,8 @@ const ASKS = `
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
-    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume`;
+    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -122,12 +123,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.account.update': 'A customer: Edit',
     'crm.contact.update': "A customer's person: Edit",
     'crm.site.upsert': "A customer's site: Edit",
-  },
-  'feat/vs-leads': {
-    'crm.opportunity.assign': 'A lead: Give to',
-    'crm.opportunity.stage.move': 'A lead: Move to a stage',
-    'messaging.message.send': 'A chat: Send',
-    'calls.call.dial': 'A lead: Call',
   },
   'feat/vs-projects': {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',

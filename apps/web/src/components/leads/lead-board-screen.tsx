@@ -62,6 +62,9 @@ const QualificationDialog = dynamic(() =>
   import('./qualification-card').then((m) => m.QualificationDialog),
 );
 
+/** What a colleague moved between the page and a drop, fetched with the first such answer. */
+const MovedMeanwhile = dynamic(() => import('./moved-meanwhile').then((m) => m.MovedMeanwhile));
+
 const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
   open: 'accent',
   nurture: 'info',
@@ -108,7 +111,8 @@ export function LeadBoardScreen({
   const [details, setDetails] = useState<BoardLeadDto | undefined>();
   const [dragging, setDragging] = useState<string | undefined>();
   const [over, setOver] = useState<string | undefined>();
-  const [showDropFailure, setShowDropFailure] = useState(false);
+  // The card that was dropped last, as the board showed it then: what became of it is said here.
+  const [dropped, setDropped] = useState<BoardLeadDto>();
   // A lead dropped on Won before anything was sold: why, and how many times, so it is read again.
   const [unsold, setUnsold] = useState(0);
   const move = useCommand(moveOpportunityStage);
@@ -163,7 +167,7 @@ export function LeadBoardScreen({
   }
 
   function open(kind: LeadQuestion, lead: BoardLeadDto) {
-    setShowDropFailure(false);
+    setDropped(undefined);
     setUnsold(0);
     setDialog({ kind, lead });
   }
@@ -184,16 +188,34 @@ export function LeadBoardScreen({
     }
     if (decision === 'none') return;
     if (decision === 'unsold') {
-      setShowDropFailure(false);
+      setDropped(undefined);
       setUnsold((times) => times + 1);
       return;
     }
     setUnsold(0);
-    setShowDropFailure(true);
-    move.run({ entityId: lead.entityId, opportunityId: lead.id, stageId: stage.id }, (result) => {
-      changed(result);
-      toast.success(t('moveDialog.done', { name: lead.customerName, stage: stage.name }));
-    });
+    setDropped(lead);
+    move.run(
+      {
+        entityId: lead.entityId,
+        opportunityId: lead.id,
+        stageId: stage.id,
+        seen: { stageId: lead.stageId },
+      },
+      (result) => {
+        changed(result);
+        toast.success(t('moveDialog.done', { name: lead.customerName, stage: stage.name }));
+      },
+      {
+        // A colleague moved it on: its card goes where the lead is, to be dragged from there.
+        onFailed: ({ asRead }) => {
+          const stageId = asRead?.now.stageId;
+          if (typeof stageId !== 'string') return;
+          setBoard((b) =>
+            applyChange(b, { ...lead, stageId, updatedAt: asRead?.at ?? lead.updatedAt }, states),
+          );
+        },
+      },
+    );
   }
 
   function dropZone(
@@ -294,7 +316,17 @@ export function LeadBoardScreen({
         </Field>
       </div>
 
-      {showDropFailure ? <FailureMessage failure={move.failure} /> : null}
+      {dropped === undefined || move.failure === undefined ? null : move.failure.asRead ===
+        undefined ? (
+        <FailureMessage failure={move.failure} />
+      ) : move.pending ? null : (
+        <MovedMeanwhile
+          name={dropped.customerName}
+          stageId={dropped.stageId}
+          stageNames={stageNames}
+          failure={move.failure}
+        />
+      )}
       {unsold === 0 ? null : (
         <FailureMessage failure={{ error: 'win_needs_order', attempt: unsold }} />
       )}
@@ -381,7 +413,10 @@ export function LeadBoardScreen({
           lead={{
             ...dialog.lead,
             opportunityId: dialog.lead.id,
-            owner: dialog.lead.ownerId === null ? null : { id: dialog.lead.ownerId },
+            owner:
+              dialog.lead.ownerId === null
+                ? null
+                : { id: dialog.lead.ownerId, name: dialog.lead.ownerName },
           }}
           stages={stages}
           returnFocusTo={returnFocusTo(dialog.lead)}
