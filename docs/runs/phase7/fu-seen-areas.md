@@ -145,17 +145,26 @@ Every table counted and hashed after a refused press: thank you. 1 and 2 hold `m
 
 AGENTS §5, SECURITY and the design system say so in one clause each.
 
-**Where it stands.** All six are built, on 00795e74c; the commits after it change this document alone. Checked on that code:
-- typecheck of the domain and of web, and lint of the folders of prices and projects: green;
-- `subsidy`, `discom-packs` and `project-handover` on a database of their own: 59 passed; the domain's `src/command`: 336 passed; web's folders of prices, projects, pipelines, catalogue, screens and `after-lost.test.tsx` passed; 15 rules taken out one at a time, and each fails a test;
-- the build passes; `js-budget` finds `/inbox` (193.1 of 193 kB) and `/targets` (189.6 of 189) over, the same figures `fix/fu-web-types` found on `join/two`, where it has since brought them down;
-- `pnpm test:security`, whole, on the new database `postgres`: db 4,092, domain 5,448, web 1,285 passed, 3 skipped, none failed;
-- in the browser, on the production build: two Enters 0 to 600 ms apart and an Enter held for 3.5 s write nothing over a colleague's price, and one Enter later does; a lost press of Set a price on a draft, with a colleague and with nobody else, whether it had reached the server or not, and on a list in use with a colleague; a return and an approval of papers sent again. The look at 1280, 400 and 320 px, light and dark: sound, and axe finds nothing.
+**Decided here, beyond the ruling.** The second click of a double click on *Try again*, and typing on within the first second, are held to the same rule as a second Enter. An answer refused for papers sent again tells it once for both answers. The rule is about a colleague's price alone: after a lost answer an Enter counts at once, since it goes with the first key.
 
-- the whole typecheck, `format:check`, `copy-lint`, `db:docs` (no change), lint and unit tests: green; the last cases of a list in use in the browser: passed;
-- journeys `price-master` and `subsidy`: light 46 passed; dark and phone 45 passed and 1 failed each, the journey of two Executives, which pressed Enter 0.9 s after it was told and so met the new rule. The journey is mended (it holds the key, then waits the second) and has to run again.
+**Tests.** `after-lost.test.tsx` 6 new (the lists change between the two presses, on a draft and on a list in use, with a colleague and with nobody), `price-sheet.test.tsx` 6, `form-boxes.test.tsx` 5, `use-as-read.test.ts` 1, `subsidy.test.ts` 4 (the return beside the approval on two connections in both orders, two returns at once, who may not answer is told nothing, nobody named). 15 rules were taken out one at a time, the lock of the return among them: each fails a test. Two older cases of the typed list and the journey of two Executives now wait the second a person needs to read; what they ask is unchanged.
 
-Missing: that run, in three projects, with the typecheck and lint of `apps/web/e2e`. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
+**Checks.** The code of the app stands since 00795e74c, but for one journey (1c01019b9).
+
+- `pnpm test:security`, whole, once, on the new database `postgres`: db 4,092, domain 5,448, web 1,285 passed, 3 skipped, none failed.
+- The whole typecheck, lint (once, unbroken), `format:check`, `copy-lint`: green. `db:docs`: no change. Unit tests: domain 4,935, web 6,171 (1 skipped), contracts 404, ui 309, db 259 and the others passed; `ci-journeys.test.ts` is green, since `join/two` has the line. The journey's file was linted, formatted and typechecked again after its change.
+- Build: passed. `js-budget`: `/inbox` 193.1 of 193 kB and `/targets` 189.6 of 189 are over, the figures `fix/fu-web-types` gives for `join/two` before this lane; it has brought them down there since 2c61ee8cf. No limit is raised.
+- Journeys `price-master` and `subsidy`, on a new database, retries off, pictures not compared: 46 of 46 in each of light, dark and phone. On the first run dark and phone failed one, the journey of two Executives: it pressed Enter 0.9 s after it was told, so the new rule held it back. It now holds the key down (nothing is saved), waits the second and presses.
+- In the browser, on the production build, with a script that is not in the branch. Two Enters 0, 60, 120, 200, 300 and 600 ms apart, and one held 3.5 s: the colleague's 95 stands, and an Enter after it saves 90. *Try again* by pointer 0.3 s after the notice saves; a double click does not. Set a price, lost before the server or after it, on a draft and on a list in use: with a colleague's price, refused, told "What you read ₹100.00, Now ₹95.00" with the name, and saved by the next press; with nobody about, one save and one line in the price history. Where one's own lost price was saved and a colleague's came after it, the first press says that this changed and the second tells by whom. A return and an approval of papers sent again: refused, told "Sent again" within one minute, what was typed stays, and the next press passes.
+- The look at 1280, 400 and 320 px, light and dark: the typed list, Set a price on a draft and on a list in use, the return and the approval as a refusal leaves them. Axe finds nothing and nothing is wider than the screen. With the text doubled the page of the answer is 4 to 18 px too wide, less than the review found for the shared top bar.
+- Pictures: no form changes at rest and no journey takes a new one, so no Linux picture should change; not run in the Linux image.
+- Not run: the journeys of the count, the targets and the picking, since none of those boxes was changed (read, not pressed in the browser).
+
+**Seen, and left as it is**
+- The forms of a project's details, its people and a commission rule read their facts from the page as it stands, not as it was opened. Nothing reads those pages again under an open form today, so nothing shows; whoever adds that keeps the opening there too.
+- If the last list a person may change is withdrawn just as the page is read again after a lost press, the button of Set a price goes, and the open form with it.
+
+**Where it stands.** Done. The database `postgres` on 54331 holds the suite's rows: make it again before the next journeys. This lane's other databases are dropped.
 
 ## Review
 
