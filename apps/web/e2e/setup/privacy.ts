@@ -70,7 +70,7 @@ async function addChat(
                                            last_inbound_at, created_by)
       select ${thread}, ${ENTITY}, c.id, ${who.phone.slice(1)}, ${who.account}, p.id, now() - interval '3 days', ${by}
         from entity_channels c, contact_phones p
-       where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and p.e164 = ${who.phone}`;
+       where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and c.is_active and p.e164 = ${who.phone}`;
     await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
                                             body_masked, created_at)
       values (${newId()}, ${ENTITY}, ${thread}, 'inbound', 'text', ${`wamid.e2e.${newId()}`},
@@ -113,7 +113,7 @@ async function addNumberChat(m: Sql, phone: string, other: string, by: string): 
     await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, last_inbound_at, created_at, created_by)
       select ${thread}, ${ENTITY}, c.id, ${phone.slice(1)}, now() - interval '200 days',
              now() - interval '200 days', ${by}
-        from entity_channels c where c.entity_id = ${ENTITY} and c.channel = 'whatsapp'`;
+        from entity_channels c where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and c.is_active`;
     await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
                                             body_masked, created_at)
       values (${newId()}, ${ENTITY}, ${thread}, 'inbound', 'text', ${`wamid.e2e.${newId()}`},

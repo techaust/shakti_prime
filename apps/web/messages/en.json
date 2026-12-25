@@ -9225,6 +9225,7 @@
       "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
       "wordsErased": "The words of this message were erased.",
+      "fileErased": "This file was erased.",
       "file": "File from the customer",
       "open": "Open",
       "removed": {

@@ -18,6 +18,7 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { promotionDecisions, promotionRuns, promotionWindow } from '../../src/ai/promotion';
 import { createAiProvider } from '../../src/ai/provider';
@@ -50,6 +51,7 @@ import {
   valuesOf,
   type Customer,
 } from './erasure-support';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { age, answerOf, clean, MONTHS, workers, type CleanUp } from './retention-support';
 
 /**
@@ -956,6 +958,80 @@ describe('only what is the person’s own', () => {
       // Another night finds nothing left to do.
       expect(await night()).toMatchObject({ chats: 0, failedChats: 0 });
     });
+
+    it('the setting for a number that said STOP is the same in the database', async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ keeps: boolean }[]>`select app.keeps_stopped_numbers() as keeps`,
+      );
+      expect(row?.keeps).toBe(WORKSHOP_DEFAULTS.whatsapp.keepStoppedNumbers);
+    });
+
+    it.each([
+      ['the clean-up', false],
+      ['the clean-up', true],
+      ['the erasure', false],
+      ['the erasure', true],
+    ] as const)(
+      'a STOP said in it, after %s, is kept only when the setting says so (%s)',
+      async (way, keeps) => {
+        const [said, quiet] = [await customer(), await customer()];
+        const chats = [await unmatched(said), await unmatched(quiet)];
+        if (way === 'the clean-up') {
+          for (const [i, c] of [said, quiet].entries()) {
+            const made = chats[i];
+            if (made !== undefined) await old(c, made.talk, true);
+          }
+        }
+        const requests =
+          way === 'the erasure'
+            ? [
+                await inHand('erasure', { kind: 'contact', id: said.person }),
+                await inHand('erasure', { kind: 'contact', id: quiet.person }),
+              ]
+            : [];
+        const undone = new Error('taken back');
+        await expect(
+          asMigrator((m) =>
+            m.begin(async (tx) => {
+              await tx.unsafe(`create or replace function app.keeps_stopped_numbers() returns boolean
+                language sql immutable set search_path = '' as 'select ${String(keeps)}'`);
+              await tx`update whatsapp_threads set opted_out_at = '2001-06-01' where id = ${chats[0]?.talk.thread ?? ''}`;
+              const who = way === 'the erasure' ? exec : workers;
+              await tx`select set_config('app.user_id', ${who.id}, true), set_config('app.entity_ids', '{1}', true),
+                              set_config('app.permissions', 'privacy.write:entity,crm.retention.run:entity', true)`;
+              if (way === 'the clean-up') {
+                await tx`select app.anonymise_stale_chats(1::smallint, 24, 500)`;
+              }
+              for (const id of requests) {
+                await tx`select app.erase_privacy_subject(1::smallint, ${id}::uuid)`;
+              }
+              const rows = await tx<{ wa_id: string | null; digest: string | null }[]>`
+                select t.wa_id, t.stopped_digest as digest from whatsapp_threads t
+                  join unnest(${chats.map((c) => c.talk.thread)}::uuid[]) with ordinality g(id, n) on g.id = t.id
+                 order by g.n`;
+              expect(rows.map((r) => r.wa_id)).toEqual([null, null]);
+              // A digest of the number alone, with no key, would be found by trying every number.
+              const plain = createHash('sha256').update(said.phone.slice(1)).digest('hex');
+              expect(rows.map((r) => r.digest)).toEqual([
+                keeps ? expect.stringMatching(/^sha256:[0-9a-f]{64}$/) : null,
+                null,
+              ]);
+              expect(rows[0]?.digest ?? '').not.toContain(plain);
+              // Whoever comes back with the number is written to, or not.
+              for (const [c, stopped] of [
+                [said, keeps],
+                [quiet, false],
+              ] as const) {
+                const [asked] = await tx<{ out: boolean }[]>`
+                  select app.whatsapp_number_opted_out(${c.phone}, null) as out`;
+                expect(asked?.out).toBe(stopped);
+              }
+              throw undone;
+            }),
+          ),
+        ).rejects.toBe(undone);
+      },
+    );
   });
 
   it('erasing or cleaning a second time changes nothing more', async () => {

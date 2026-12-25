@@ -219,6 +219,10 @@ const staffRecord = (copy: PrivacyCopy = out('sign_in'), note?: string): Privacy
 const FIELD_PHOTO =
   'where and when a site, inspection, arrival or signature photo was taken, kept with its record';
 
+/** WhatsApp's id of a message is base64 that anyone can read a customer's number from. */
+const WHATSAPP_ID =
+  'WhatsApp’s id of a message, which holds the number: a digest of itself once its chat is erased';
+
 /** A company's own setting or reference list. */
 const SETTING = 'a company setting or reference list, about no person';
 /** A product, stock or supplier record. */
@@ -280,7 +284,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'agent_run_traces',
     customer: ownRule('agent_traces_scope', out('internal_note')),
   },
-  { table: 'agent_runs', holds: 'what each assistant run cost and how it ended, by id' },
+  {
+    table: 'agent_runs',
+    holds: 'what each assistant run cost and how it ended, by id',
+    checked: { thread_id: 'a chat’s id, with no personal value of its own' },
+  },
   {
     table: 'ask_conversations',
     staff: ownRule(
@@ -948,8 +956,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'webhook_inbox', customer: ownRule('webhook_purge', out('no_personal_value')) },
   {
     table: 'whatsapp_message_keys',
-    holds: 'the provider’s ids of a message',
-    checked: { thread_id: 'a chat’s id, with no personal value of its own' },
+    holds: 'WhatsApp’s ids of a message, in which it writes the customer’s number',
+    checked: {
+      provider_message_id: WHATSAPP_ID,
+      thread_id: 'a chat’s id, with no personal value of its own',
+    },
   },
   {
     table: 'whatsapp_messages',
@@ -959,7 +970,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       part('messages'),
       'what the person sent and what we sent',
     ),
-    checked: { template_name: 'the name of a message template' },
+    checked: {
+      provider_message_id: WHATSAPP_ID,
+      template_name: 'the name of a message template',
+    },
   },
   {
     table: 'whatsapp_milestone_sends',
@@ -980,6 +994,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'app.lead_anonymise_scope',
     holds: 'the subjects an erasure or the retention job names, within one transaction',
   },
+  { table: 'app.stopped_number_key', holds: 'the key a stopped number’s digest is made with' },
   { table: 'app.stock_reason_grants', holds: SETTING },
   { table: 'app.stock_reason_moves', holds: SETTING },
   {

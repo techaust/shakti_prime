@@ -54,7 +54,8 @@ function render(
       assigneeId: null,
       windowOpenUntil: null,
       windowOpen: false,
-      optedOut: false,
+      // As the chat is read: a number that is gone is sent nothing.
+      optedOut: number === null,
       handledBy: 'people',
       handoffReason: null,
       handedOffAt: null,
@@ -124,6 +125,34 @@ describe('a WhatsApp chat', () => {
     ).not.toContain(wordsErased);
     // In a chat that has its number, a message without words lost none.
     expect(render([theirs, press, ours])).not.toContain(wordsErased);
+  });
+
+  it('says that a file was erased, with nothing to open, and that nobody stopped the messages', () => {
+    const { fileErased, optedOut, optedOutNote, windowClosed } = en.messaging.thread;
+    const sent = (fileKind: WhatsAppMessageDto['fileKind']) =>
+      message(1, {
+        direction: 'inbound',
+        kind: 'media',
+        isOffer: false,
+        templateName: null,
+        templateLabel: null,
+        templateParams: null,
+        status: null,
+        sentByName: null,
+        fileId: ID,
+        fileKind,
+        fileState: 'ready',
+      });
+    for (const kind of ['photo', 'sound'] as const) {
+      const emptied = render([sent(kind)], false, null);
+      expect(emptied).toContain(fileErased);
+      expect(emptied).not.toContain('<button');
+      for (const line of [optedOut, optedOutNote, windowClosed])
+        expect(emptied).not.toContain(line);
+      const whole = render([sent(kind)]);
+      expect(whole).toContain('<button');
+      expect(whole).not.toContain(fileErased);
+    }
   });
 
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {

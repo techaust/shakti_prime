@@ -71,6 +71,8 @@ export const WhatsAppThread = forwardRef<
     return <FailureMessage failure={read.failure} />;
   }
   const { thread } = view;
+  // The customer's records went and the number with them: nothing here is theirs to have stopped.
+  const erased = thread.number === null;
   // The page's newest messages first, then the earlier pages; shown oldest first.
   const messages = [...view.messages, ...earlier].reverse();
 
@@ -89,7 +91,9 @@ export const WhatsAppThread = forwardRef<
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {thread.optedOut ? <StatusBadge tone="danger">{t('optedOut')}</StatusBadge> : null}
+          {thread.optedOut && !erased ? (
+            <StatusBadge tone="danger">{t('optedOut')}</StatusBadge>
+          ) : null}
           <StatusBadge tone={thread.handledBy === 'people' ? 'accent' : 'neutral'}>
             {t(thread.handledBy)}
           </StatusBadge>
@@ -127,18 +131,20 @@ export const WhatsAppThread = forwardRef<
             message={m}
             entityId={entityId}
             offersHeld={view.offersHeld}
-            erased={thread.number === null}
+            erased={erased}
           />
         ))}
       </ol>
-      <p className="text-text-muted text-sm">
-        {thread.windowOpen && thread.windowOpenUntil !== null
-          ? t.rich('windowOpen', {
-              when: formatDateTime(thread.windowOpenUntil),
-              time: (chunks) => <time dateTime={thread.windowOpenUntil ?? ''}>{chunks}</time>,
-            })
-          : t('windowClosed')}
-      </p>
+      {erased ? null : (
+        <p className="text-text-muted text-sm">
+          {thread.windowOpen && thread.windowOpenUntil !== null
+            ? t.rich('windowOpen', {
+                when: formatDateTime(thread.windowOpenUntil),
+                time: (chunks) => <time dateTime={thread.windowOpenUntil ?? ''}>{chunks}</time>,
+              })
+            : t('windowClosed')}
+        </p>
+      )}
       {/* J9: the visit times the assistant offered here, and the customer's pick. */}
       <VisitOffersLine
         key={`visits:${draftLineKey(view.messages[0]?.id, reads)}`}
@@ -153,7 +159,7 @@ export const WhatsAppThread = forwardRef<
           onDecided={reload}
         />
       ) : null}
-      {thread.optedOut ? (
+      {erased ? null : thread.optedOut ? (
         <p className="text-text-muted text-sm">{t('optedOutNote')}</p>
       ) : view.canSend ? (
         <Composer
@@ -306,6 +312,8 @@ function MessageItem({
           <RemovedFile summary={message.mediaSummary} />
         ) : message.fileId === null ? (
           <p className="text-text-muted text-sm">{t('mediaNotKept')}</p>
+        ) : erased ? (
+          <p className="text-text-muted text-sm">{t('fileErased')}</p>
         ) : (
           <CustomerFile entityId={entityId} message={message} />
         )
