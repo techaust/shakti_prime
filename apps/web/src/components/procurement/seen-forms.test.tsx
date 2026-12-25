@@ -254,10 +254,8 @@ describe('a purchase order', () => {
   });
 
   it('says no word of a rate to whoever reads none', async () => {
-    const plain = (over: object = {}) => {
-      const { totals: _, ...rest } = order(over) as Record<string, unknown>;
-      return rest;
-    };
+    const plain = (over: object = {}) =>
+      Object.fromEntries(Object.entries(order(over)).filter(([field]) => field !== 'totals'));
     const bare = [{ ...line('cable', 'Cable 6 sq mm', '10.000', null), unitRate: undefined }];
     await form(false, { totals: undefined, lines: bare });
     server.updatePurchaseOrder.mockResolvedValueOnce(refusal(['notes'], {}));
@@ -319,7 +317,7 @@ describe('a vendor', () => {
     kind: 'supplier',
     notes: null,
   } as unknown as VendorDto;
-  const { id: _, ...facts } = vendor;
+  const facts = Object.fromEntries(Object.entries(vendor).filter(([field]) => field !== 'id'));
   const people = en.procurement.peopleForm;
   const items = en.procurement.itemForm;
 

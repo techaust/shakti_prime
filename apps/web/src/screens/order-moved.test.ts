@@ -1,4 +1,4 @@
-import type { PurchaseOrderWithRatesDto } from '@shakti/contracts';
+import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   followed,
@@ -47,8 +47,8 @@ describe('savedDraft', () => {
       { itemId: 'a', qty: '10.000', unitRate: '68.5000' },
       { itemId: 'b', qty: '4.000', unitRate: null },
     ]);
-    const { totals: _, ...plain } = order();
-    const unread = savedDraft(plain as unknown as PurchaseOrderWithRatesDto);
+    const plain = Object.entries(order()).filter(([field]) => field !== 'totals');
+    const unread = savedDraft(Object.fromEntries(plain) as PurchaseOrderDto);
     expect(unread.seen.lines[0]).toEqual({ itemId: 'a', qty: '10.000' });
     expect(unread.lines[0]?.savedRate).toBeUndefined();
   });

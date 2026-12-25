@@ -55,7 +55,11 @@ export function useMappingFacts(
       defaults?: Partial<Record<ImportField, string>>;
     };
     const [column, value] = [columns[field], defaults[field]];
-    const name = choicesOf(field as DefaultableField)?.find((c) => c.value === value)?.label;
+    // Only a detail that can be chosen for every row has a choice.
+    const name =
+      value === undefined
+        ? undefined
+        : choicesOf(field as DefaultableField).find((c) => c.value === value)?.label;
     return (
       [
         ...(column === undefined ? [] : [t('column', { column })]),
