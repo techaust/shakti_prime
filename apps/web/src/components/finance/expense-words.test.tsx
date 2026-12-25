@@ -8,6 +8,10 @@ import { ExpenseClaimsList } from './expense-claims-list';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 vi.mock('next-intl/server', async () => (await import('../../screens/render-page')).serverWords);
+// The renderer asks who is signed in, for the frame round the page: nobody here.
+vi.mock('../../auth/current-principal', () => ({
+  currentSession: () => Promise.resolve(undefined),
+}));
 vi.mock('../../actions/expense-approval', () => ({}));
 
 // One claim is read by its person (My expenses and the phone app), by its approvers (Expense
