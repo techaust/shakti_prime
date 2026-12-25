@@ -185,12 +185,12 @@ The five lines with a difference include the found serial's two lines (−1 in i
 | The same, while hubs are counted | a Store Manager | 9.9, 10.2 | 12.7, 13.2 | met |
 | Leftovers, one hub | an Inventory Manager | 51.1, 54.2 | 58.4, 59.4 | met |
 | Leftovers that were used | an Inventory Manager | 37.1, 41.7 | 40.7, 47.0 | met |
-| Claims, With us, first page | an Inventory Manager | 7.5, 7.6 | 8.5, 9.2 | met |
+| Claims, With us, first page | an Inventory Manager | 6.4, 6.2 | 10.5, 8.7 | met |
 | The same | a Store Manager | 9.2, 9.7 | 12.9, 12.2 | met |
-| Claims, With the vendor, first page | an Inventory Manager | 7.5, 8.0 | 9.7, 11.2 | met |
-| Claims, Finished, first page | an Inventory Manager | 11.0, 11.6 | 13.6, 12.9 | met |
-| The same, a page 4,000 claims further | an Inventory Manager | 13.0, 12.7 | 17.1, 13.6 | met |
-| The three tab numbers of Warranty claims | an Inventory Manager | 2.3, 2.4 | 3.5, 3.6 | met |
+| Claims, With the vendor, first page | an Inventory Manager | 6.9, 6.3 | 12.1, 11.2 | met |
+| Claims, Finished, first page | an Inventory Manager | 9.3, 10.2 | 11.2, 13.5 | met |
+| The same, a page 4,000 claims further | an Inventory Manager | 11.9, 11.0 | 20.4, 17.2 | met |
+| The three tab numbers of Warranty claims | an Inventory Manager | 2.8, 2.9 | 3.6, 4.2 | met |
 | A customer's products to start a claim on | an Inventory Manager | 4.0, 4.2 | 4.6, 5.3 | met |
 | The same, a dealer with 3,000 of them (200 shown) | an Inventory Manager | 14.8, 14.9 | 18.8, 17.7 | met |
 | A claim's log | an Inventory Manager | 15.6, 16.7 | 18.5, 22.5 | met |
@@ -223,13 +223,16 @@ The five lines with a difference include the found serial's two lines (−1 in i
 | Leftovers that were used, searched, nothing found | an Inventory Manager | 111.0, 125.1 | 120.0, 137.6 | met |
 | The same, while hubs are counted | a Store Manager | 164.3, 179.7 | 179.2, 194.6 | met |
 | Leftovers, searched, nothing found, while hubs are counted | a Store Manager | 104.8, 116.2 | 120.3, 137.4 | met |
-| Claims, With us, searched by a customer | an Inventory Manager | 16.2, 16.8 | 18.6, 21.6 | met |
-| Claims, Finished, searched by a customer | an Inventory Manager | 88.2, 85.7 | 97.9, 92.9 | met |
-| Claims, Finished, searched by a word 2,000 customers have | an Inventory Manager | 82.7, 81.7 | 93.1, 110.1 | met |
-| Claims, Finished, searched by a serial number | an Inventory Manager | 85.6, 84.6 | 94.5, 92.3 | met |
-| Claims, Finished, searched by a claim's number | an Inventory Manager | 85.1, 84.6 | 91.0, 91.1 | met |
-| Claims, Finished, searched, nothing found | an Inventory Manager | 84.7, 86.0 | 92.0, 92.6 | met |
-| Claims, Finished, searched, nothing found, while hubs are counted | a Store Manager | 162.5, 152.8 | 187.4, 168.4 | met |
+| Claims, With us, searched by a customer | an Inventory Manager | 16.6, 17.4 | 26.4, 25.6 | met |
+| Claims, Finished, searched by a customer | an Inventory Manager | 57.4, 55.2 | 76.1, 70.1 | met |
+| Claims, Finished, searched by a word 2,000 customers have | an Inventory Manager | 56.9, 54.3 | 81.6, 69.1 | met |
+| Claims, Finished, searched by a serial number | an Inventory Manager | 51.7, 50.6 | 70.4, 59.4 | met |
+| Claims, Finished, searched by a claim's number | an Inventory Manager | 50.5, 50.6 | 71.1, 63.1 | met |
+| Claims, Finished, searched, nothing found | an Inventory Manager | 51.9, 48.8 | 69.4, 64.5 | met |
+| Claims, Finished, searched, nothing found, while hubs are counted | a Store Manager | 116.5, 123.5 | 166.1, 163.4 | met |
+| Claims, Finished, searched by a word 2,000 customers have, while hubs are counted | a Store Manager | 111.2, 106.7 | 150.2, 126.9 | met |
+| The same | who counts in one company and is General Manager of three | 68.1, 66.9 | 91.5, 80.2 | met |
+| One claim | an Inventory Manager | 5.4, 5.4 | 9.2, 7.7 | met |
 | The products of a dealer with 3,000, searched by a serial number | an Inventory Manager | 16.5, 15.7 | 20.2, 20.8 | met |
 | The same, nothing found | an Inventory Manager | 15.0, 14.4 | 19.1, 17.3 | met |
 
@@ -237,4 +240,6 @@ The five lines with a difference include the found serial's two lines (−1 in i
 - **The serials of a return are looked up one by one by their key.** Read the other way round, every serial of the companies was asked whether a count hides it, for whoever counts: 541 to 613 ms at p95 before, 154 to 188 ms after. The serials of leftovers and claims are looked up the same way: a Store Manager's search of the used leftovers that finds nothing took 1.4 s before, 195 ms after.
 - **A person who counts in one company and is General Manager of three more**, over the four, with hubs counted in each (100 runs, p95 of `app_user` and `app_reader`): leftovers, first page 86 and 95 ms; the three tab numbers 26 and 25 ms; leftovers for 40 items 25 and 26 ms; returns to do 17 and 17 ms; finished returns by a word 2,000 customers have 136 and 131 ms; the used leftovers searched, nothing found, 166 and 165 ms. The Store Manager's own first page of leftovers came to 107 and 146 ms, and their tab numbers to 22 and 23 ms (5 to 7 ms before the policies changed), in the last run over every read (20 runs each).
 - **Once, before the serials of leftovers were looked up by key,** a connection answered a Store Manager's first page of leftovers in 436 ms at p95 and the tab numbers in 128 ms. Five later runs, one of them over every read of a Store Manager and one over every read of all, stayed at 95 to 146 ms and 15 to 23 ms. The cause was not proven; the function that hides a counted row keeps its plan for each connection.
+- **The rows of claims were measured again on 25-12-2026,** at the same volume, on the code of c89e314ff, where a claim's customer comes from `app.warranty_claim_customers()` and a search by one from `app.warranty_claims_of_customer()`. A search reads the companies' claims and their customers once for the list, not once a row under the customers' policy.
+- **The numbers a draft return names are locked** by the return's lines and `serials_entity_item_idx`, then by key in the order of their ids: 0.7 ms for 15 numbers.
 - **Two indexes nothing reads were dropped** (`stock_returns_entity_created_idx`, `warranty_claims_entity_created_idx`): the plans of the lists and of their numbers are the ones above without them.
