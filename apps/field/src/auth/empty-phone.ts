@@ -18,14 +18,20 @@ import { PHOTO_MISSING } from './api';
  * (`token-store.ts`), last, since it holds what the app goes on from when it is closed halfway.
  */
 
-/** What had not reached the office: the changes made on the phone and the photos taken with it. */
+/**
+ * What had not reached the office: the changes made on the phone and the photos taken with it. Null
+ * is a phone that could not count them, which is never told as nothing.
+ */
 export interface Unsent {
-  changes: number;
-  photos: number;
+  changes: number | null;
+  photos: number | null;
 }
 
 export interface PhoneStores {
-  /** Everyone's: every change the office has not taken, those to check too, and every photo. */
+  /**
+   * Everyone's: every change the office has not taken, those to check too, and every photo. What
+   * is under way ends here: nothing is kept after the count that would go without being in it.
+   */
   unsent(): Promise<Unsent>;
   /** Removes everything outside the secure store; whether it then found nothing. */
   empty(): Promise<boolean>;
@@ -40,17 +46,21 @@ export interface PhoneParts {
 }
 
 async function unsentIn(database: Database): Promise<Unsent> {
-  const [changes, photos] = await Promise.all([
-    database
-      .get(SYNC_TABLES.outbox)
-      .query(Q.where('status', Q.notEq('sent')))
-      .fetchCount(),
-    database
-      .get(SYNC_TABLES.photos)
-      .query(Q.where('file_id', null), Q.where('last_reason', Q.notEq(PHOTO_MISSING)))
-      .fetchCount(),
-  ]);
-  return { changes, photos };
+  endWorkUnderWay(database);
+  // After every write that had begun, which still lands, and is counted.
+  return database.read(async () => {
+    const [changes, photos] = await Promise.all([
+      database
+        .get(SYNC_TABLES.outbox)
+        .query(Q.where('status', Q.notEq('sent')))
+        .fetchCount(),
+      database
+        .get(SYNC_TABLES.photos)
+        .query(Q.where('file_id', null), Q.where('last_reason', Q.notEq(PHOTO_MISSING)))
+        .fetchCount(),
+    ]);
+    return { changes, photos };
+  });
 }
 
 /** The whole store: its tables, its key-value part and its file. */
@@ -78,7 +88,7 @@ async function emptyStore(database: Database, inside: StoreInside): Promise<bool
 export function phoneStores({ database, inside, files }: PhoneParts): PhoneStores {
   let reported = false;
   return {
-    unsent: () => unsentIn(database()),
+    unsent: async () => unsentIn(database()),
     async empty() {
       forgetAppUploader();
       takePendingAlert();

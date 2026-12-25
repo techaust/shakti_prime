@@ -131,7 +131,7 @@ function PhoneItem({
           <p>{t('endedAt', { time: formatDateTime(phone.revokedAt) })}</p>
         )}
         {phone.revokedReason === null ? null : <p>{t(`reason.${phone.revokedReason}`)}</p>}
-        <EmptyLines phone={phone} />
+        <EmptyLines empty={phone.empty} />
       </div>
       {empty === null ? null : empty.mayRecord ? (
         <p className="text-sm">
@@ -237,17 +237,19 @@ function PhoneBadge({ phone }: { phone: MobileDeviceDto }) {
  * Where the order to empty the phone stands, in the phone's own words: nothing here says that it
  * was reached, or is empty, before it said so.
  */
-function EmptyLines({ phone }: { phone: MobileDeviceDto }) {
+export function EmptyLines({ empty }: Pick<MobileDeviceDto, 'empty'>) {
   const t = useTranslations('users.phones');
-  const { empty } = phone;
   if (empty === null) return null;
   if (empty.emptied !== null) {
-    const { at, changes, photos } = empty.emptied;
+    const { changes, photos } = empty.emptied;
+    const time = formatDateTime(empty.emptied.at);
     return (
       <p>
-        {changes + photos === 0
-          ? t('emptiedClean', { time: formatDateTime(at) })
-          : t('emptiedAt', { time: formatDateTime(at), changes, photos })}
+        {changes === null || photos === null
+          ? t('emptiedUncounted', { time })
+          : changes + photos === 0
+            ? t('emptiedClean', { time })
+            : t('emptiedAt', { time, changes, photos })}
       </p>
     );
   }

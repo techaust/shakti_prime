@@ -21160,7 +21160,7 @@
         },
         "mobile_devices_emptied_check": {
           "name": "mobile_devices_emptied_check",
-          "value": "(\"mobile_devices\".\"emptied_at\" is null) = (\"mobile_devices\".\"emptied_changes\" is null)\n          and (\"mobile_devices\".\"emptied_at\" is null) = (\"mobile_devices\".\"emptied_photos\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null or \"mobile_devices\".\"emptied_changes\" >= 0)\n          and (\"mobile_devices\".\"emptied_photos\" is null or \"mobile_devices\".\"emptied_photos\" >= 0)"
+          "value": "(\"mobile_devices\".\"emptied_at\" is not null or \"mobile_devices\".\"emptied_changes\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null) = (\"mobile_devices\".\"emptied_photos\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null or \"mobile_devices\".\"emptied_changes\" >= 0)\n          and (\"mobile_devices\".\"emptied_photos\" is null or \"mobile_devices\".\"emptied_photos\" >= 0)"
         }
       },
       "isRLSEnabled": false

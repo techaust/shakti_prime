@@ -87,8 +87,8 @@ export async function listMobileDevices(
                 oldestPhotoAt: oldestPhotoAt?.toISOString() ?? null,
                 reportedAt: statusReportedAt.toISOString(),
               },
-        // The check constraints keep the counts with the word that it is done, and that word with
-        // the order.
+        // The check constraints keep the word that it is done with the order; the counts, both or
+        // neither, are as the phone had them.
         empty:
           emptyAskedAt === null
             ? null
@@ -96,7 +96,7 @@ export async function listMobileDevices(
                 askedAt: emptyAskedAt.toISOString(),
                 toldAt: emptyToldAt?.toISOString() ?? null,
                 emptied:
-                  emptiedAt === null || emptiedChanges === null || emptiedPhotos === null
+                  emptiedAt === null
                     ? null
                     : {
                         at: emptiedAt.toISOString(),

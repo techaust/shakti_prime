@@ -2,6 +2,7 @@ import {
   newId,
   type FieldStatus,
   type MobileAccountChangeReason,
+  type MobileCheckRequest,
   type MobileDevice,
   type MobileDeviceRevokeReason,
 } from '@shakti/contracts';
@@ -59,7 +60,7 @@ export type SignInOutcome = { kind: 'signedIn'; id: string } | { kind: 'toEmpty'
 export interface DeviceCheck {
   deviceId: string;
   presentedHash: string;
-  emptied?: { changes: number; photos: number } | undefined;
+  emptied?: MobileCheckRequest['emptied'];
   now: Date;
 }
 

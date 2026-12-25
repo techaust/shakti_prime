@@ -100,7 +100,10 @@ export const mobileDevices = pgTable(
     emptyToldAt: timestamp('empty_told_at', { withTimezone: true }),
     /** When the app said it had removed everything: its own word, which ends the row for good. */
     emptiedAt: timestamp('emptied_at', { withTimezone: true }),
-    /** What had not reached the office and went with it, as the app counted it just before. */
+    /**
+     * What had not reached the office and went with it, as the app counted it just before; both
+     * null when it could not.
+     */
     emptiedChanges: integer('emptied_changes'),
     emptiedPhotos: integer('emptied_photos'),
     ...timestamps,
@@ -169,7 +172,7 @@ export const mobileDevices = pgTable(
     ),
     // fu-phone-empty: an order names who gave it and stands only on a phone signed out, so no
     // phone signs in with one; the phone is told of an order, and empty only once it was told; the
-    // counts come with the word that it is done.
+    // counts come, both or neither, with the word that it is done.
     check(
       'mobile_devices_empty_asked_check',
       sql`(${t.emptyAskedAt} is null) = (${t.emptyAskedBy} is null)
@@ -182,8 +185,8 @@ export const mobileDevices = pgTable(
     ),
     check(
       'mobile_devices_emptied_check',
-      sql`(${t.emptiedAt} is null) = (${t.emptiedChanges} is null)
-          and (${t.emptiedAt} is null) = (${t.emptiedPhotos} is null)
+      sql`(${t.emptiedAt} is not null or ${t.emptiedChanges} is null)
+          and (${t.emptiedChanges} is null) = (${t.emptiedPhotos} is null)
           and (${t.emptiedChanges} is null or ${t.emptiedChanges} >= 0)
           and (${t.emptiedPhotos} is null or ${t.emptiedPhotos} >= 0)`,
     ),

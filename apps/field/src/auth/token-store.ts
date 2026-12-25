@@ -80,8 +80,9 @@ export interface Emptying {
   /** The sign-in that ended with it; null on a phone that held none any more. */
   refreshToken: string | null;
   deviceId: string;
-  changes: number;
-  photos: number;
+  /** Null when the phone could not count them. */
+  changes: number | null;
+  photos: number | null;
   /** Every store was looked at and holds nothing: only the office is still to hear. */
   empty: boolean;
 }
@@ -268,8 +269,8 @@ export function createTokenStore() {
     emptying: () =>
       parsed<Emptying>(
         KEYS.emptying,
-        ({ refreshToken = null, deviceId, changes, photos, empty }) =>
-          typeof deviceId === 'string' && typeof changes === 'number' && typeof photos === 'number'
+        ({ refreshToken = null, deviceId, changes = null, photos = null, empty }) =>
+          typeof deviceId === 'string'
             ? { refreshToken, deviceId, changes, photos, empty: empty === true }
             : null,
       ),

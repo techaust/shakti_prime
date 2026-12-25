@@ -107,12 +107,15 @@ export const MobileDeviceDto = z
       .object({
         askedAt: z.iso.datetime(),
         toldAt: z.iso.datetime().nullable(),
-        /** When the app said it had removed everything, and what had not reached the office. */
+        /**
+         * When the app said it had removed everything, and what had not reached the office; both
+         * counts null when the phone could not count it.
+         */
         emptied: z
           .object({
             at: z.iso.datetime(),
-            changes: z.number().int().min(0),
-            photos: z.number().int().min(0),
+            changes: z.number().int().min(0).nullable(),
+            photos: z.number().int().min(0).nullable(),
           })
           .strict()
           .nullable(),

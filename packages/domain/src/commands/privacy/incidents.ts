@@ -139,7 +139,9 @@ async function assertPhoneOrdered(ctx: CommandContext, phoneId: string): Promise
     .where(eq(d.id, phoneId))
     .limit(1);
   if (!phone) {
-    throw new DomainError('not_found', 'no phone with that id', { reason: 'phone_missing' });
+    throw new DomainError('not_found', 'no phone with that id', {
+      reason: 'field_phone_missing',
+    });
   }
   if (phone.emptyAskedAt === null) {
     throw new DomainError('not_found', 'no order stands on the phone', {

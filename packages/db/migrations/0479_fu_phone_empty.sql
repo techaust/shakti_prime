@@ -11,7 +11,7 @@ ALTER TABLE "mobile_devices" ADD CONSTRAINT "mobile_devices_empty_asked_check" C
           and ("mobile_devices"."empty_asked_at" is null or "mobile_devices"."revoked_at" is not null)) NOT VALID;--> statement-breakpoint
 ALTER TABLE "mobile_devices" ADD CONSTRAINT "mobile_devices_empty_told_check" CHECK (("mobile_devices"."empty_told_at" is null or "mobile_devices"."empty_asked_at" is not null)
           and ("mobile_devices"."emptied_at" is null or "mobile_devices"."empty_told_at" is not null)) NOT VALID;--> statement-breakpoint
-ALTER TABLE "mobile_devices" ADD CONSTRAINT "mobile_devices_emptied_check" CHECK (("mobile_devices"."emptied_at" is null) = ("mobile_devices"."emptied_changes" is null)
-          and ("mobile_devices"."emptied_at" is null) = ("mobile_devices"."emptied_photos" is null)
+ALTER TABLE "mobile_devices" ADD CONSTRAINT "mobile_devices_emptied_check" CHECK (("mobile_devices"."emptied_at" is not null or "mobile_devices"."emptied_changes" is null)
+          and ("mobile_devices"."emptied_changes" is null) = ("mobile_devices"."emptied_photos" is null)
           and ("mobile_devices"."emptied_changes" is null or "mobile_devices"."emptied_changes" >= 0)
           and ("mobile_devices"."emptied_photos" is null or "mobile_devices"."emptied_photos" >= 0)) NOT VALID;

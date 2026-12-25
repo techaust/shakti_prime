@@ -13,6 +13,7 @@ import {
   SyncPushResponse,
   formatFieldStatus,
   type FieldStatus,
+  type MobileCheckRequest,
   type MobileDevice,
   type SyncCommand,
 } from '@shakti/contracts';
@@ -148,11 +149,7 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
      * to empty itself; nothing changes by asking. `emptied` says that it has, with what had not
      * reached the office and went with it.
      */
-    check: (
-      refreshToken: string,
-      deviceId: string,
-      emptied?: { changes: number; photos: number },
-    ) =>
+    check: (refreshToken: string, deviceId: string, emptied?: MobileCheckRequest['emptied']) =>
       call(
         '/auth/mobile/check',
         {

@@ -8,7 +8,7 @@ import {
   PIN_TRIES,
   type SessionState,
 } from '../auth/session';
-import type { PhoneStores } from '../auth/empty-phone';
+import type { PhoneStores, Unsent } from '../auth/empty-phone';
 import { createTokenStore } from '../auth/token-store';
 import { me, no, tokenPair } from './fake-api';
 
@@ -130,7 +130,7 @@ function createOffice(
   now: () => number,
   note: (event: string) => void,
   onSignOut: (signIn: number) => void,
-  onEmptied: (said: { changes: number; photos: number }) => void,
+  onEmptied: (said: Unsent) => void,
 ) {
   /** By installation: a phone that emptied itself comes back as another. */
   const rows = new Map<string, SignedIn>();
@@ -199,7 +199,7 @@ function createOffice(
     check(
       token: string,
       phone: string,
-      emptied?: { changes: number; photos: number },
+      emptied?: Unsent,
     ): ApiResult<{ ended: boolean; empty: boolean }> {
       const row = rows.get(phone);
       if (emptied !== undefined) onEmptied(emptied);
@@ -333,9 +333,12 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   const work = new Set<number>();
   let made = 0;
   let found: number | undefined;
+  /** Cleared as the unsent work is counted: the store takes none after that (`empty-phone.ts`). */
+  let takesWork = true;
   const stores: PhoneStores = {
     async unsent() {
       const alive = inLife(life);
+      takesWork = false;
       await clock.wait(upTo(5)).then(alive);
       found = work.size;
       return { changes: work.size, photos: 0 };
@@ -350,7 +353,11 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       await clock.wait(upTo(300)).then(alive);
       // At times a file will not go, or Firebase is not reached.
       if (trouble && random() < 0.2) return false;
+      if (work.size > 0 && work.size !== found) {
+        broken('the office told of more or less than what went', String(work.size));
+      }
       work.clear();
+      takesWork = true;
       await clock.wait(upTo(300)).then(alive);
       return work.size === 0;
     },
@@ -376,7 +383,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       broken('the office ended a sign-in the phone still holds');
     }
   };
-  const onEmptied = (said: { changes: number }) => {
+  const onEmptied = (said: Unsent) => {
     // Someone may have signed in since, as a new installation, and begun work.
     const since = kept.has('shakti.refresh_token') || kept.has('shakti.owed_sign_out');
     const left = [...kept.keys()].filter((key) => !/emptying$|device_id$|_version$/.test(key));
@@ -435,7 +442,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     me: (token: string) => call(`me ${token}`, () => office.me(token)),
     revoke: (token: string, phone: string) =>
       call(`sign out ${token}`, () => office.revoke(token, phone)),
-    check: (token: string, phone: string, emptied?: { changes: number; photos: number }) =>
+    check: (token: string, phone: string, emptied?: Unsent) =>
       call(`${emptied === undefined ? 'ask' : 'emptied'} ${token}`, () =>
         office.check(token, phone, emptied),
       ),
@@ -635,7 +642,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
         return (
           state.status === 'ready' &&
           start(() => {
-            work.add((made += 1));
+            if (takesWork) work.add((made += 1));
           })
         );
       case 'officeOrders':
@@ -653,6 +660,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
           screens += 1;
           away = false;
           closedAt = taps;
+          takesWork = true;
           session = startApp();
           before = 'loading';
           screen = screenOf(session.getState());

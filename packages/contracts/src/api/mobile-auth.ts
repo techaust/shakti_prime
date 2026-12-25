@@ -132,12 +132,16 @@ export const MobileCheckRequest = z
     refreshToken: RefreshTokenSchema,
     deviceId: z.uuid(),
     appVersion: SemverSchema,
+    /** Both null from a phone that could not count them: that is not nothing. */
     emptied: z
       .object({
-        changes: z.number().int().min(0).max(1_000_000),
-        photos: z.number().int().min(0).max(1_000_000),
+        changes: z.number().int().min(0).max(1_000_000).nullable(),
+        photos: z.number().int().min(0).max(1_000_000).nullable(),
       })
       .strict()
+      .refine(({ changes, photos }) => (changes === null) === (photos === null), {
+        message: 'counted both or neither',
+      })
       .optional(),
   })
   .strict();

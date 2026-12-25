@@ -77,7 +77,7 @@ test.describe('as an Executive', () => {
     });
     await expect(
       gone.getByText(
-        /^Emptied on .+\. 4 changes and 1 photo that had not been sent went with it\.$/,
+        /^Emptied on .+\. 4 changes and 1 photo that had not been sent went with it\. A form that was not finished is not counted\.$/,
       ),
     ).toBeVisible();
     await expect(gone.getByRole('button')).toHaveCount(0);
@@ -162,7 +162,7 @@ test.describe('as an Executive', () => {
     const last = itemOf(await openPhones(page, owner), phone);
     await expect(
       last.getByText(
-        /^Emptied on .+\. 7 changes and 2 photos that had not been sent went with it\.$/,
+        /^Emptied on .+\. 7 changes and 2 photos that had not been sent went with it\. A form that was not finished is not counted\.$/,
       ),
     ).toBeVisible();
     // The register already has it: the link leads to that entry.

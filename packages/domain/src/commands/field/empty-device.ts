@@ -48,7 +48,9 @@ async function lockPhone(ctx: CommandContext, id: string) {
         reason: 'device_outside_scope',
       });
     }
-    throw new DomainError('not_found', 'no phone with that id', { reason: 'phone_missing' });
+    throw new DomainError('not_found', 'no phone with that id', {
+      reason: 'field_phone_missing',
+    });
   }
   if (phone.emptiedAt !== null) {
     throw new DomainError('conflict', 'the phone has been emptied', { reason: 'phone_emptied' });

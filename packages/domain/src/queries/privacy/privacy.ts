@@ -438,7 +438,9 @@ export async function getIncidentPhone(ctx: Ctx, rawInput: unknown): Promise<Inc
       }[]
     | [];
   if (!r) {
-    throw new DomainError('not_found', 'no phone with that id', { reason: 'phone_missing' });
+    throw new DomainError('not_found', 'no phone with that id', {
+      reason: 'field_phone_missing',
+    });
   }
   if (r.emptyAskedAt === null) {
     throw new DomainError('not_found', 'no order stands on the phone', {

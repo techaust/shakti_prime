@@ -9,7 +9,7 @@ import type { MessageKey, MessageValues } from '../i18n';
 import { errorKey } from '../i18n';
 import type { LoopOutcome } from '../sync/loop';
 import type { Api, ApiResult } from './api';
-import type { PhoneStores } from './empty-phone';
+import type { PhoneStores, Unsent } from './empty-phone';
 import {
   tokenStore,
   type Emptying,
@@ -448,13 +448,15 @@ export function createSession(
     };
   }
 
-  /** What had not reached the office; a store that cannot be read does not keep the phone full. */
-  async function unsentHere(): Promise<{ changes: number; photos: number }> {
-    const { changes, photos } = (await stores?.unsent().catch(() => undefined)) ?? {
-      changes: 0,
-      photos: 0,
-    };
-    return { changes: Math.min(changes, MOST_COUNTED), photos: Math.min(photos, MOST_COUNTED) };
+  /**
+   * What had not reached the office. A store that cannot be read does not keep the phone full, and
+   * the office hears that it was not counted.
+   */
+  async function unsentHere(): Promise<Unsent> {
+    const counted = await stores?.unsent().catch(() => undefined);
+    const most = (count: number | null | undefined) =>
+      count == null ? null : Math.min(count, MOST_COUNTED);
+    return { changes: most(counted?.changes), photos: most(counted?.photos) };
   }
 
   /** Says to the office that the phone is empty, until it answers; then there is nothing left. */
@@ -465,8 +467,8 @@ export function createSession(
       const { refreshToken, deviceId, changes, photos } = begun;
       const answer = await api.check(refreshToken, deviceId, { changes, photos });
       if (!answer.ok) return notTaken(answer);
-      // Unless it was ordered emptied again meanwhile, under another sign-in.
-      if ((await store.emptying())?.empty === true) await store.forgetEmptying();
+      // Unless it was ordered emptied again meanwhile, as another installation.
+      if ((await store.emptying())?.deviceId === deviceId) await store.forgetEmptying();
       return { kind: 'done' };
     })().finally(() => {
       telling = undefined;
