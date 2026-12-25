@@ -270,6 +270,7 @@ describe('a phone the office ordered emptied', () => {
     const { row, api } = office({ ordered: false });
     const { database, session } = await fullPhone(api);
     expect(await session.unlockWithPin(PIN)).toBeUndefined();
+    values.delete('shakti.owed_sign_out');
     let full = true;
     secure.setItemAsync.mockImplementation((key: string, value: string) =>
       full && key === 'shakti.owed_sign_out'

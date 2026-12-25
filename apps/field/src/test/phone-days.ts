@@ -332,7 +332,8 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       .then(() => clock.wait(took))
       .then(alive)
       .then(run);
-    last = step;
+    // A step the store refused holds up none that comes after it.
+    last = isFullAtTimes(seed) ? step.catch(() => undefined) : step;
     const done = inOrder ? step : step.then((value) => clock.wait(upTo(3)).then(() => value));
     return done.then(alive);
   };
