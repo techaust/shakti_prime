@@ -168,7 +168,7 @@ What passes on the old rule too, and why it is there:
 
 ### 25-12-2026, seat 5 (lane 1135): the matrix and the cost
 
-*The cost at volume and the verdict follow.* **Run** marks what I ran, **read** what I only read.
+*Back at 16:17 UTC. The cost at volume is being measured now (nothing of it was measured before the stop); it and the verdict follow.* **Run** marks what I ran, **read** what I only read.
 
 **1. Medium. With All companies chosen, a person of two roles loses chats that one of the companies alone still gives them** (`packages/db/migrations/0501_fu_chat_readers_rls.sql:44-52` with `intersectGrants()`, `packages/domain/src/auth/resolve-principal.ts:99`; the chat's actions, `apps/web/src/actions/messaging.ts:121-150`).
 - **Who.** All companies gives a person only the rights that both roles hold, each at the narrower reach. The old policy asked for `crm.account.read`, which ten of the eleven roles hold, so the chats stayed. The new one asks besides for `crm.lead.read` or `messaging.send`, which an Inventory Manager and a Field Engineer do not hold: with either of them as the second role both rights are gone. With a Project Manager or Accounts as the second role only `messaging.send` is gone, so the chats of customers with no lead are.
@@ -198,7 +198,7 @@ What passes on the old rule too, and why it is there:
 | in `app.privacy_case_customer()`, the case's company (`r.entity_id = p_entity`) | a case in one company opens the customer's chat in another to whoever handles cases in both | yes: the present case asks as a handler of the other company alone, whom the policy's own line already stops |
 | in the same function, the company of the request | asked directly, it answers yes or no about a company outside the request | yes, one line |
 | in `app.whatsapp_customer_facts()`, `o.archived_at is null` | a person whose only lead there is put away is told the times of a customer they may not open | yes, one line |
-| `app_reader` on the policy | every read of a chat on the readers' connection finds nothing | being run against the wider suites |
+| `app_reader` on the policy | every read of a chat on the readers' connection finds nothing | no: `reader-parity` and three cases of `apps/web/tests` fail |
 | the chat's own lead in the question of who may write | nothing for the seeded roles: whoever writes by that lead reads by it | no |
 | `messaging.send` for the company, asked once | nothing but speed | no |
 | in the times, the way through a lead | nothing: whoever opens the customer by a lead reads the chat itself | no |
