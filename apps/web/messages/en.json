@@ -243,7 +243,7 @@
     "warranty_serial_other_customer": "This serial was delivered to a different customer. Check the serial number or the customer.",
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
     "warranty_claim_waiting": "A claim for this product is with the stores already. Wait until they have looked at it before you raise another.",
-    "warranty_goods_not_delivered": "This product was not delivered on this order, or it came back. Refresh the page and choose another product.",
+    "warranty_goods_not_delivered": "This product was not delivered on an order you sold, or it came back. Refresh the page and choose another product.",
     "file_not_clean": "This file failed the safety check and was not kept. Ask the customer to send it again.",
     "file_customer_mismatch": "This file came from a different customer. File it against the customer who sent it.",
     "file_needs_review": "This file needs a person to check what it is before it is filed.",
