@@ -12,6 +12,8 @@ describe('matchKeyword (docs/03-roadmap-appendix/phase2.md §6.1)', () => {
     expect(matchKeyword('human.')).toBe('human');
     expect(matchKeyword('Insaan se baat')).toBe('human');
     expect(matchKeyword('status?')).toBe('status');
+    expect(matchKeyword('START')).toBe('start');
+    expect(matchKeyword('start!')).toBe('start');
   });
 
   it('never reads a keyword inside a longer message, nor in nothing', () => {
@@ -23,7 +25,7 @@ describe('matchKeyword (docs/03-roadmap-appendix/phase2.md §6.1)', () => {
   });
 
   it('reads the lists it is given', () => {
-    const keywords = { stop: ['ruko'], human: [], status: [] };
+    const keywords = { stop: ['ruko'], start: [], human: [], status: [] };
     expect(matchKeyword('Ruko', keywords)).toBe('stop');
     expect(matchKeyword('stop', keywords)).toBeNull();
   });

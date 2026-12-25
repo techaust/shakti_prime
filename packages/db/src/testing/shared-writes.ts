@@ -52,6 +52,7 @@ const ERASED =
   "An erasure or the retention of old leads covers the customer's leads in every company, though asked for from one (docs/05-database.md §4.1).";
 const RANG =
   'Whoever has the number that rang counts as in contact for the clean-up of old customers, in every company; the day of their number’s row moves, and the call is of the company rung.';
+const STOPS = 'A STOP and a START are for a number, which every company may have on record.';
 const RETENTION = 'The record of a retention job, filed under the company it ran for, or none.';
 
 /**
@@ -236,7 +237,15 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   webhook_purge: { rule: 'platform', reason: RETENTION },
   whatsapp_expire_media: { rule: 'platform', reason: RETENTION },
   whatsapp_media_orphans_record: { rule: 'platform', reason: RETENTION },
+  whatsapp_erased_sign: { rule: 'platform', reason: STOPS },
+  whatsapp_erased_word: { rule: 'platform', reason: STOPS },
+  whatsapp_record_opt_in: { rule: 'platform', reason: STOPS },
   whatsapp_record_opt_out: { rule: 'platform', reason: CUSTOMER },
+  whatsapp_stops_arrived: {
+    rule: 'platform',
+    reason:
+      'The phones and chats the request wrote itself a moment ago, whose STOP holds in every company.',
+  },
 };
 
 /** A trigger that writes: the tables it may write, in the order of the alphabet, and why it may. */
@@ -268,6 +277,10 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
     writes: ['opportunities'],
     reason:
       'A dealer who becomes a household is one customer everywhere: no company keeps the leads as a dealer.',
+  },
+  whatsapp_stop_leaves: {
+    writes: ['whatsapp_stop_scope'],
+    reason: 'The note that the number about to go was looked at, made in the same transaction.',
   },
   drop_anonymised_agent_traces: { writes: ['agent_run_traces'], reason: ERASED },
   drop_anonymised_voice_commands: { writes: ['voice_commands'], reason: ERASED },
@@ -313,5 +326,7 @@ export const SHARED_WRITE_KEYS: Record<string, string> = {
   provider_calls_contact_phone_id_contact_phones_id_fk: ONE_NUMBER,
   reservation_needs_sales_order_line_id_sales_order_lines_id_fk: SAME_PARENT,
   reservations_need_fk: SAME_PARENT,
+  whatsapp_stopped_phones_contact_phone_id_contact_phones_id_fk:
+    'That a phone stands as stopped goes with the phone, once the STOP is kept another way.',
   whatsapp_threads_contact_phone_id_contact_phones_id_fk: ONE_NUMBER,
 };

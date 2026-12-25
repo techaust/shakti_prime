@@ -832,8 +832,9 @@ export const PRINCIPAL_TABLES = [
  * the entity loops (scoped by company) apply. Asserted in retention.test.ts, agents.test.ts and
  * webhooks.test.ts (`webhook_inbox`, which no request role reads at all), whatsapp.test.ts
  * (`whatsapp_message_keys`, Meta's message ids, read and written only by the WhatsApp definers)
- * and whatsapp-quotes.test.ts (`whatsapp_milestone_sends`, each milestone once per subject,
- * read and written only by the milestone definers).
+ * whatsapp-quotes.test.ts (`whatsapp_milestone_sends`, each milestone once per subject,
+ * read and written only by the milestone definers) and whatsapp-stops.test.ts (`whatsapp_stops` and
+ * `whatsapp_stopped_phones`, the numbers that stopped messages, which no request role reads at all).
  */
 export const PLATFORM_TABLES = [
   'retention_runs',
@@ -841,6 +842,8 @@ export const PLATFORM_TABLES = [
   'webhook_inbox',
   'whatsapp_message_keys',
   'whatsapp_milestone_sends',
+  'whatsapp_stops',
+  'whatsapp_stopped_phones',
 ] as const;
 
 /**

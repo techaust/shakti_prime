@@ -990,6 +990,18 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     checked: { thread_id: 'a chat’s id, with no personal value of its own' },
   },
   { table: 'whatsapp_milestones', holds: SETTING },
+  {
+    table: 'whatsapp_stopped_phones',
+    holds: 'that a phone stands as stopped, by its id, and goes with the phone',
+    checked: { contact_phone_id: 'a phone’s id, with no personal value of its own' },
+  },
+  {
+    table: 'whatsapp_stops',
+    // Kept until the number comes back, says START or gives a new consent, so that nobody who said
+    // no is written to again (docs/07-security.md §5). No case, copy or screen names it.
+    holds:
+      'a STOP of a number the BOS no longer holds: the day, and a sign the number cannot be read from',
+  },
   { table: 'whatsapp_templates', holds: SETTING, checked: { name: 'a template’s name' } },
   {
     table: 'whatsapp_threads',
@@ -1008,6 +1020,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     table: 'app.surplus_posting_scope',
     holds: 'the transactions that may post leftover stock, within one transaction (R2)',
+  },
+  {
+    table: 'app.whatsapp_stop_scope',
+    holds: 'the phones and chats whose number is about to go, by id, within one transaction',
   },
 ];
 
