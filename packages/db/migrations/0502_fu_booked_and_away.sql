@@ -76,20 +76,23 @@ revoke execute on function app.who_cannot_come(smallint, uuid[], timestamptz, ti
 -- 2. app.visits_without_their_person(company, person): the company's visits still to come, kept or
 --    confirmed, whose person, by name or in the crew, cannot come at their hour, or opens only their
 --    own projects and is on this one no more though the visit is confirmed. A visit saved with a
---    reason once the time away stood is no such visit: whoever saved it was told, and chose. A visit
---    of a crew has a row for each such member. Of one person, or of everybody where p_person is null.
+--    reason once the time away stood, or whose crew the person joined then, is no such visit: whoever
+--    saved it was told, and chose. A visit of a crew has a row for each such member. Of one person, or
+--    of everybody where p_person is null.
 create function app.visits_without_their_person(p_entity smallint, p_person uuid)
   returns table (slot_id uuid, project_id uuid, person_id uuid, starts_at timestamptz,
                  ends_at timestamptz, state text)
   language sql stable set search_path = '' as $$
   with visits as materialized (
     select s.id, s.project_id, w.id as person_id, s.starts_at, s.ends_at, s.state,
-           case when s.override_reason is not null then s.updated_at end as saved_over
+           greatest(case when s.override_reason is not null then s.updated_at end,
+                    case when s.created_at <= w.joined_at then w.joined_at end) as saved_over
       from public.schedule_slots s
       join lateral (
-        select s.engineer_id as id where s.engineer_id is not null
-        union
-        select cm.person_id from public.crew_members cm where cm.crew_id = s.crew_id) w on true
+        select s.engineer_id as id, null::timestamptz as joined_at where s.engineer_id is not null
+        union all
+        select cm.person_id, cm.created_at from public.crew_members cm
+         where cm.crew_id = s.crew_id) w on true
      where s.entity_id = p_entity and s.state <> 'cancelled' and s.state in ('proposed', 'confirmed')
        -- A visit lasts at most 12 hours (schedule_slots_time_check).
        and s.starts_at > pg_catalog.now() - interval '12 hours' and s.ends_at > pg_catalog.now()

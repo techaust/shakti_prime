@@ -1803,13 +1803,26 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       }),
     );
     await approvedLeave(stranger, '2097-03-10', '2097-03-10');
-    // Leave the day after, leave gone by and leave still waiting say nothing of a visit's day.
+    // Leave the day after and leave gone by say nothing of a visit's day. Leave still waiting is
+    // named once, with no word of its kind, and the next save goes through with no reason.
+    const four = { ...crew, crewId, memberIds: [lead.id, near.id, past.id, waits.id] };
+    const told = await failure(manager, saveCrew, four);
+    expect(told).toMatchObject({ code: 'conflict', reason: 'schedule_asked_away' });
+    expect(told.details?.conflicts).toEqual([
+      {
+        kind: 'asked_away',
+        personId: waits.id,
+        slotId: null,
+        projectNo: null,
+        customerName: null,
+        unavailabilityId: null,
+        unavailabilityKind: null,
+        neededMin: null,
+        gapMin: null,
+      },
+    ]);
     await expect(
-      run(manager, saveCrew, {
-        ...crew,
-        crewId,
-        memberIds: [lead.id, near.id, past.id, waits.id],
-      }),
+      run(manager, saveCrew, { ...four, seenClashes: shownIn(told) }),
     ).resolves.toBeDefined();
     // Leave another company approved is named, without its kind.
     await approvedLeave(elsewhere, '2097-03-10', '2097-03-10', OTHER);
