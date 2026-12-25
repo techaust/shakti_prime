@@ -740,7 +740,6 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
         : {
             isSerialTracked: true,
             warrantyMonths: item.serialWarrantyMonths,
-            warrantyBasis: 'dispatch',
           }),
     };
     const made = (await r.run(createItem, input)) as { id: string };

@@ -46,9 +46,10 @@ export interface FirstStepLine {
   parts: HomeFirstStepDto[];
   /**
    * `do`: the person takes it, on the page of `href`. `widen`: they may once every company is in
-   * view. `ask`: someone else takes it.
+   * view. `narrow`: they may in its company, whose page does not open for all those in view.
+   * `ask`: someone else takes it.
    */
-  way: { kind: 'do'; href: Route } | { kind: 'widen' } | { kind: 'ask' };
+  way: { kind: 'do'; href: Route } | { kind: 'widen' | 'narrow' | 'ask' };
 }
 
 /** The answers of one kind among a line's parts. */
@@ -59,47 +60,59 @@ export function partsOf<K extends HomeFirstStepKind>(
   return line.parts.filter((p): p is StepOf<K> => p.step === step);
 }
 
+interface StepPage {
+  href: Route;
+  /** The menu screens that open it; any one does. */
+  screens: readonly string[];
+}
+
+const page = (href: string, ...screens: string[]): StepPage => ({ href: href as Route, screens });
+/** Whoever reads no price keeps the items on pages of their own, where these addresses lead them. */
+const items = (path: string) => page(`/price-master${path}`, 'price-master', 'catalogue');
+
 const STAFF_PAGE = {
-  shift: '/hr/shifts',
-  leave_type: '/hr/leave-types',
-  person: '/hr/people',
-} as const;
+  shift: page('/hr/shifts', 'hr-shifts'),
+  leave_type: page('/hr/leave-types', 'hr-leave-types'),
+  person: page('/hr/people', 'hr-people'),
+};
 
 /** The page a step is taken on: the record itself where there is one, else its list. */
-function pageOf(step: HomeFirstStepKind, line: Pick<FirstStepLine, 'entityIds' | 'parts'>): Route {
+function pageOf(line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>): StepPage {
   const [entityId] = line.entityIds;
-  const [first] = line.parts;
   const only = line.entityIds.length === 1 ? entityId : undefined;
-  switch (step) {
+  switch (line.step) {
     case 'company_details':
-      return `/settings/companies/${String(entityId)}` as Route;
+      return page(`/settings/companies/${String(entityId)}`, 'settings-companies');
     case 'gst_rates':
-      return '/settings/tax';
-    case 'people': {
-      const alone = partsOf(line, 'people').every((p) => p.active > 0);
-      return alone ? '/admin/teams' : '/admin/users';
-    }
+      return page('/settings/tax', 'settings-tax');
+    case 'people':
+      return partsOf(line, 'people').every((p) => p.active > 0)
+        ? page('/admin/teams', 'admin-teams')
+        : page('/admin/users', 'admin-users');
     case 'items':
-      return '/price-master/items/new';
+      return items('/items/new');
     case 'price_list':
-      return '/price-master/lists';
+      return page('/price-master/lists', 'price-master');
     case 'pump_curve': {
-      const id = first?.step === 'pump_curve' ? first.itemId : null;
-      return id === null ? '/price-master?category=pump' : `/price-master/items/${id}`;
+      const id = partsOf(line, 'pump_curve')[0]?.itemId ?? null;
+      return items(id === null ? '?category=pump' : `/items/${id}`);
     }
     case 'hub':
-      return '/inventory/hubs';
+      return page('/inventory/hubs', 'inventory-hubs');
     case 'vendor':
-      return '/procurement/vendors';
+      return page('/procurement/vendors', 'procurement');
     case 'staff_list': {
       const missing = partsOf(line, 'staff_list').flatMap((p) => p.missing);
       const next = (['shift', 'leave_type', 'person'] as const).find((g) => missing.includes(g));
       return STAFF_PAGE[next ?? 'person'];
     }
     case 'converter':
-      return only === undefined ? '/converters' : `/converters?company=${String(only)}`;
+      return page(
+        only === undefined ? '/converters' : `/converters?company=${String(only)}`,
+        'converters',
+      );
     case 'lead_sources':
-      return '/settings/lead-sources';
+      return page('/settings/lead-sources', 'settings-lead-sources');
   }
 }
 
@@ -111,13 +124,28 @@ export interface FirstStepScope {
   mayWiden: boolean;
 }
 
+function wayTo(
+  line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>,
+  may: boolean,
+  group: boolean,
+  reach: Pick<HomeReach, 'answers'>,
+  scope: FirstStepScope,
+): FirstStepLine['way'] {
+  if (!may) return { kind: 'ask' };
+  if (group && !scope.coversGroup) return { kind: scope.mayWiden ? 'widen' : 'ask' };
+  const { href, screens } = pageOf(line);
+  return screens.some((screen) => reach.answers(screen))
+    ? { kind: 'do', href }
+    : { kind: 'narrow' };
+}
+
 /**
  * The lines, in the steps' order: each step once, over every company it stands in, and a step of
  * the whole group's with the one answer every company gives.
  */
 export function firstStepLines(
   parts: readonly HomeFirstStepsDto[],
-  reach: Pick<HomeReach, 'may'>,
+  reach: Pick<HomeReach, 'may' | 'answers'>,
   scope: FirstStepScope,
 ): FirstStepLine[] {
   return ORDER.flatMap((step): FirstStepLine[] => {
@@ -129,14 +157,8 @@ export function firstStepLines(
     const mine = own.filter((o) => reach.may(o.entityId, does));
     // The button leads to a company where the person may take the step.
     const told = mine.length > 0 && mine.length < own.length && !group ? mine : own;
-    const line = { entityIds: told.map((o) => o.entityId), parts: told.map((o) => o.s) };
-    const way: FirstStepLine['way'] =
-      mine.length === 0 || (group && !scope.coversGroup && !scope.mayWiden)
-        ? { kind: 'ask' }
-        : group && !scope.coversGroup
-          ? { kind: 'widen' }
-          : { kind: 'do', href: pageOf(step, line) };
-    return [{ step, ...line, way }];
+    const line = { step, entityIds: told.map((o) => o.entityId), parts: told.map((o) => o.s) };
+    return [{ ...line, way: wayTo(line, mine.length > 0, group, reach, scope) }];
   });
 }
 

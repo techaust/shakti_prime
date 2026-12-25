@@ -113,9 +113,11 @@ export async function loadDemoGoods(
     const found = await demoVendor(r, vendor.name);
     const vendorId =
       found?.id ??
-      ((await r.run(createVendor, { name: vendor.name, stateCode: setup.hub.stateCode })) as {
-        id: string;
-      }).id;
+      (
+        (await r.run(createVendor, { name: vendor.name, stateCode: setup.hub.stateCode })) as {
+          id: string;
+        }
+      ).id;
     const sheet = await r.read('demoData.vendor', (ctx) => getVendor(ctx, { vendorId }));
     const supplied = new Set(sheet.items.map((i) => i.itemId));
     for (const key of vendor.items) {
@@ -129,14 +131,11 @@ export async function loadDemoGoods(
   if ((await demoHub(r, setup)) !== undefined) return;
   // The stock comes with its hub, once: what a reviewer sells from it is not filled up again.
   const hub = (await r.run(createHub, { ...setup.hub, kind: 'godown' })) as { id: string };
-  const { bins } = (await r.run(createBin, {
+  const { id: binId } = (await r.run(createBin, {
     hubId: hub.id,
     code: setup.bin,
     kind: 'storage',
-  })) as { bins?: { id: string; code: string }[] };
-  const binId =
-    bins?.find((b) => b.code === setup.bin)?.id ??
-    (await demoHub(r, setup))?.bins.find((b) => b.code === setup.bin)?.id;
+  })) as { id: string };
   log(`the hub ${setup.hub.code} with its bins`);
   for (const { item, ...what } of setup.stock) {
     await r.run(
@@ -176,27 +175,31 @@ export async function loadDemoStaff(
   );
   const shiftId =
     shifts.find((s) => s.name === setup.shift && s.entityId === entityId)?.id ??
-    ((await r.run(setShift, {
-      entityId,
-      name: setup.shift,
-      startTime: '10:00',
-      endTime: '18:00',
-      lunchMinutes: 30,
-      graceMinutes: 15,
-      weeklyOffDays: [7],
-    })) as { id: string }).id;
+    (
+      (await r.run(setShift, {
+        entityId,
+        name: setup.shift,
+        startTime: '10:00',
+        endTime: '18:00',
+        lunchMinutes: 30,
+        graceMinutes: 15,
+        weeklyOffDays: [7],
+      })) as { id: string }
+    ).id;
   const { leaveTypes } = await r.read('demoData.leave', (ctx) =>
     listLeaveTypes(ctx, { includeArchived: true }),
   );
   const leaveTypeId =
     leaveTypes.find((l) => l.name === setup.leave.name && l.entityId === entityId)?.id ??
-    ((await r.run(setLeaveType, {
-      entityId,
-      name: setup.leave.name,
-      daysPerYear: setup.leave.days,
-      carriesForward: false,
-      paid: true,
-    })) as { id: string }).id;
+    (
+      (await r.run(setLeaveType, {
+        entityId,
+        name: setup.leave.name,
+        daysPerYear: setup.leave.days,
+        carriesForward: false,
+        paid: true,
+      })) as { id: string }
+    ).id;
 
   let added = 0;
   for (const person of people) {
@@ -254,7 +257,13 @@ export async function removeDemoSetup(
       setup.stock.flatMap((s) => ('serials' in s ? [[s.item, s.serials] as const] : [])),
     );
     for (const held of await heldThere(r, setup, hub.id)) {
-      const out = { entityId, itemId: held.itemId, binId: held.binId, adjustment: 'loss', note: NOTE };
+      const out = {
+        entityId,
+        itemId: held.itemId,
+        binId: held.binId,
+        adjustment: 'loss',
+        note: NOTE,
+      };
       const what = held.isSerialTracked
         ? [...serials.values()].flat().map((serialNo) => ({ serialNos: [serialNo] }))
         : [{ qty: held.onHand }];
@@ -287,7 +296,8 @@ export async function removeDemoSetup(
   }
   const { leaveTypes } = await r.read('demoData.leave', (ctx) => listLeaveTypes(ctx, {}));
   for (const { archivedAt, updatedAt, ...kind } of leaveTypes) {
-    if (kind.name !== setup.leave.name || kind.entityId !== entityId || archivedAt !== null) continue;
+    if (kind.name !== setup.leave.name || kind.entityId !== entityId || archivedAt !== null)
+      continue;
     await r.run(setLeaveType, { ...kind, archived: true, expectedUpdatedAt: updatedAt });
   }
 }

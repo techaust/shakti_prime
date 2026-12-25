@@ -199,7 +199,13 @@ async function firstWords(viewer: FirstStepsViewer) {
         : executive
           ? t(`who.${line.step}`)
           : t('who.orExecutive'),
-    widen: t('widen'),
+    /** What to choose at the top first, where the page does not open as things stand. */
+    first: (line: FirstStepLine): string[] =>
+      line.way.kind === 'widen'
+        ? [t('widen')]
+        : line.way.kind === 'narrow'
+          ? [t('narrow', { company: companies(line.entityIds.slice(0, 1)) })]
+          : [],
   };
 }
 type FirstWords = Awaited<ReturnType<typeof firstWords>>;
@@ -222,10 +228,7 @@ function OpenStep({
     <TodoItem
       icon={<Icon />}
       title={title}
-      detail={`${words.who(line)} · ${[
-        ...words.why(line),
-        ...(line.way.kind === 'widen' ? [words.widen] : []),
-      ].join(' ')}`}
+      detail={`${words.who(line)} · ${[...words.why(line), ...words.first(line)].join(' ')}`}
       {...(line.way.kind === 'do'
         ? {
             action: (

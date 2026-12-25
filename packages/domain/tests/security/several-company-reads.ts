@@ -104,6 +104,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/home-day.ts': [
         'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeFirstSteps homeFirstStepsQuery',
         'homeOrdersMonth homeOrdersByDay',
         'homePastDues homePastDue',
         'homePeopleToday homePeople',

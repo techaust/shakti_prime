@@ -1787,6 +1787,7 @@
       "open": "Open",
       "more": "{names} and {count} more",
       "widen": "Choose All companies at the top first.",
+      "narrow": "Choose {company} at the top first.",
       "todo": {
         "company_details": "Fill in the companies’ details",
         "gst_rates": "Set the GST rates",

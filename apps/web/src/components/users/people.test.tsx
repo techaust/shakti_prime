@@ -10,6 +10,7 @@ import {
   type SessionDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -24,7 +25,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../actions/admin', () => ({ listUsers: vi.fn() }));
 vi.mock('../../actions/field', () => ({}));
-vi.mock('../../actions/handover', () => ({}));
+vi.mock('../../actions/handover', () => ({ saveCallerProfile: vi.fn() }));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const NAMES = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
@@ -208,6 +209,7 @@ describe('a person’s own page', () => {
     canOpenRoles = true,
     sessions: SessionDto[] = [],
     standing?: PersonStandingDto,
+    takes: ComponentProps<typeof PersonScreen>['takes'] = [],
   ) =>
     render(
       <PersonScreen
@@ -232,8 +234,34 @@ describe('a person’s own page', () => {
         links={{ openLeads: '/admin/users/own', teams: '/admin/teams' }}
         now="2026-12-24T05:30:00.000Z"
         canOpenRoles={canOpenRoles}
+        takes={takes}
       />,
     );
+
+  it('says of somebody who is given leads whether both switches are on, in one place', () => {
+    const profile = {
+      userId: id(1),
+      name: 'Asha Devi',
+      teamId: id(9),
+      roleKey: 'tele_caller_lc' as const,
+      isConverter: true,
+      presence: 'away' as const,
+      maxOpen: null,
+      languages: [],
+      segments: [],
+    };
+    const html = page({}, id(7), true, [], undefined, [
+      { entityId: 1, profile },
+      { entityId: 2, profile: { ...profile, roleKey: 'tele_caller_cc', isConverter: false } },
+    ]);
+    // The converter's first switch is on, their own is off, and who turns it on is said.
+    expect(html).toMatch(/role="switch"[^>]* checked=""/);
+    expect(html.match(/role="switch"/g)).toHaveLength(1);
+    expect(words(html)).toContain('Takes qualified leads, Shakti Supreme');
+    expect(words(html)).toContain('“Taking new leads” is off, so no new lead comes to them.');
+    expect(words(html)).toContain('Asha Devi turns it on in the menu under their own name.');
+    expect(words(page())).not.toContain('Taking leads');
+  });
 
   it('says the role with the open leads, and each company with its team', () => {
     const html = page({

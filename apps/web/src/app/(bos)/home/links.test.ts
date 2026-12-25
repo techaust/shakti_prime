@@ -2,6 +2,7 @@ import {
   HOME_LANES,
   HomeWaitingDto,
   hasGrant,
+  type HomeFirstStepDto,
   type HomeLaneDto,
   type HomeWaitingKind,
   type PermissionGrant,
@@ -31,6 +32,20 @@ import { REPORT_LIBRARY } from '../../../screens/reports';
 // page is drawn whole, with something in every line, lane and figure, for a person of each two
 // different day roles in two companies; and each address is held against what `screenAccess()` asks:
 // the grants held in every company viewed.
+
+const FIRST_STEPS: HomeFirstStepDto[] = [
+  { step: 'company_details', missing: ['address'] },
+  { step: 'gst_rates', items: 0, withoutRate: 0, anyRate: false, noSplit: [] },
+  { step: 'people', active: 0, invited: 0, withoutTeam: 0 },
+  { step: 'items' },
+  { step: 'price_list', inUse: false, drafts: 0, tiersWithout: [] },
+  { step: 'pump_curve', pumps: 2, itemId: null },
+  { step: 'hub' },
+  { step: 'vendor' },
+  { step: 'staff_list', missing: ['shift', 'leave_type', 'person'] },
+  { step: 'converter', off: [] },
+  { step: 'lead_sources' },
+];
 
 const NOW = '2026-12-23T05:30:00.000Z';
 const ONE = 3;
@@ -228,6 +243,20 @@ vi.mock('../../../actions/home-day', () => ({
           (e) => ({ ...HomeWaitingDto.shape.rows.element.parse(row(9, e)), entityId: e }),
         ),
         moreCallers: 2,
+      },
+    }),
+  // A company that lacks everything, for whoever may mend it and whoever waits for it.
+  homeFirstSteps: () =>
+    Promise.resolve({
+      ok: true,
+      data: {
+        coversGroup: true,
+        parts: held().map(({ entityId }) => ({
+          entityId,
+          steps: FIRST_STEPS,
+          ownLeads: { off: true, notSet: true },
+          onStaffList: false,
+        })),
       },
     }),
   homeTeamQueues: each(['lead'], queue),
