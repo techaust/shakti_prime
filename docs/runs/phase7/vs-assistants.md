@@ -5,9 +5,9 @@
 | Branch | `feat/vs-assistants` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742); the early check on seat 14 (lane 767), Opus 5.6 at high |
-| State | early check done (lane 767, seat 14, 23-12-2026) |
-| Next step | the lead reads the early check, then opens the screens; one question stays with the owner (point 16) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742); the early check on seat 14 (lane 767), the screens on seat 5 (lanes 950 and 1005), finished on seat 10 (lane 1077), all Opus 5.6 at high |
+| State | built: points 10 to 21, looked at, tested and reported (lane 1077, seat 10, 25-12-2026) |
+| Next step | the review by another seat, then the prep with its pictures; one question stays with the owner (point 16) |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, Ask, Talk to Shakti, Files and the Playbook to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js`, `pages/insight.css` and `pages/rest.js` (its Talk, recording and Add a file pages) with the reports of the lanes `insight` and `rest`, and the audit's `home` and `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F, `public-knowledge` PK). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -232,5 +232,98 @@ Read, and excellent; the index as you made it stands, with its reason. Nothing i
 
 ### 24-12-2026, seat 5, 17:16 UTC: alive (lane 1005)
 The account's 5-hour limit stopped both lanes at about 15:45 UTC, and the VM started again at 17:14; nothing was lost, both branches are pushed. **Lane 950 (this slice):** every screen of points 10 to 21 is built with its words and tests; what runs now is the build with its page sizes, then the look in a browser and the journeys; it waits for its turn at the heavy lock. **Lane 914 (`fix/fu-chance-tests`):** every mend is in; the journeys under load passed on desktop-light (669, none failed) and desktop-dark (626, one passed at its second try and is looked into); the phone runs now, then the suites' three rounds on a fresh database.
+
+### 25-12-2026, seat 10 (lane 1077): done
+**State:** points 10 to 21 are built, looked at and tested. Taken over from seat 5 at e07f26323; its screens were read, not taken on trust, and what was off is mended below. `main` was not taken in again. Tier B stands: one index, no definer, no policy, no command, no path of `EVAL_PATHS`, nothing under `apps/voice-agent`, `packages/voice` or the kit, and `js-budget.json` as `main` has it. Skills: the four the brief names were opened late, after the changes: the two on React in their summaries only, checked against the six pages (no read waits for another without need); the two on guidelines fetch their rules from a site this lane may not reach, so they were not applied.
+
+**Point by point** (`W` is `apps/web/src`; every line stands on this branch)
+| Point | Built in | Shown by |
+|---|---|---|
+| 10 names, the line between the pages, loading shapes | `W/components/assistants/related-pages.tsx`; `loading.tsx` of the six pages; the names through `agents.names`, which `vs-settings-systems` rewrites | `ask-screen.test.tsx`, `files-screen.test.tsx`, `playbook-screen.test.tsx` |
+| 11 the list beside the item | `W/components/agents/inbox-screen.tsx`, `inbox-item.tsx`; the address in `W/screens/inbox.ts` (`inboxAddress`) | `inbox-screen.test.tsx` (23), `inbox-item.test.tsx` (11), `inbox.test.ts`; `agents`, `concierge`, `orchestrator`, `sizing-agent`, `handover`, `triage` |
+| 12 ten seconds with Undo | `useHeld` in `inbox-screen.tsx:213`, `decide()` | the first block of `inbox-screen.test.tsx`; `agents.spec.ts` |
+| 13 Decided | `inbox-decided.tsx`; `listInboxDecidedAcross()` | `inbox-reads.test.ts`; `agents.spec.ts` |
+| 14 Add both, for calls only | `add-together.tsx`; `callsToAddTogether()` in `inbox.ts:203` | `inbox-screen.test.tsx`, "calls for the same person" |
+| 15 Ask | `W/components/ask`; `W/screens/ask-start.ts` (questions by grant); `sourceHref()` in `ask.ts:67` | `ask-screen.test.tsx` (18), `ask-start.test.ts`, `ask.test.ts`, `ask-route.test.ts`; `ask.spec.ts` |
+| 16 Talk | `W/components/voice`; `microphoneProblem()` in `talk.ts:61`; `listVoiceCommandLinks` | `voice-screen.test.tsx` (25), `talk.test.ts`; `voice.spec.ts`, `voice-command.spec.ts` |
+| 17 the weight | the room, More, the questions, notes and forms load when used | `js-budget` below |
+| 18 Files and a file's page | `W/components/knowledge/files-list.tsx`, `words-inside.tsx`, `knowledge-file-screen.tsx`, `file-text.tsx`, `rules-of-file.tsx` | `files-screen.test.tsx` (11), `knowledge-file-screen.test.tsx` (19), `knowledge-reads.test.ts`; `knowledge.spec.ts` |
+| 19 a recording | `recording-player.tsx`, `correct-words.tsx` | the same file page's tests; `knowledge-audio.spec.ts` |
+| 20 Add a file | `add-file-dialog.tsx` | `add-file-dialog.test.tsx` (6); `knowledge.spec.ts` |
+| 21 the Playbook | `playbook-screen.tsx`, `rule-pane.tsx`, `rule-question.tsx`, `new-rule.tsx` | `playbook-screen.test.tsx` (15), `playbook.test.ts`; `playbook.spec.ts` |
+
+**Mended in this lane** (the lost signal, the failed reads, the list of reads and the unknown kind each with a test seen failing on the code before it)
+- **With no signal an inbox answer took the page away, and the typed words with it:** a refusal asked for the page again, and offline the browser left it for its own "no internet" page. Now the page is asked for only once the server answers again, for one answer and for Add both alike. The journey "changes the words where they stand, also with no signal" does it with the signal cut.
+- **A read that failed was told as something else:** a file's text as "no text yet", a rule or an item as gone, the rules of a file as none, a rule's writer as unknown. Each now says that it could not be read, and why.
+- **The list of reads over several companies** lacked this slice's reads, so its test failed. Seven are in `several-company-reads.ts`, each judged: the two of the inbox go company by company for a team reader (`companyRead`) and otherwise by the grants held in every company; the four of Files and the Playbook need whole companies' grants, with no team rule; the links of a talk are the speaker's own rows. No leak was found.
+- An item opened from a link, or next after an answer, could stand out of sight in the list: the list now moves to it (`row-in-sight.ts`).
+- A suggested quote's item names were pressed into four lines beside the list; the table scrolls as before and the names are read in one.
+- "Add both for" with a long name pushed a phone's page sideways at twice the text; a time broke between its date and hour.
+- An address with an unknown kind showed a filter that did not filter; one with a broken id said "some details are missing" in place of "no longer in your inbox".
+- Two tests that passed or failed by chance: the first of `wrote-again.test.tsx` (the item's code had to load in time), and the caller's journey in `agents.spec.ts`, which could meet the row another of her journeys had just decided.
+- A new journey in `voice.spec.ts`: the microphone refused, none there, in use, and no signal; each says what to do, the room is left, the recording question is asked again and the typed question stands below. The help page of the inbox names its buttons by what they look like.
+
+**The assistants' rules, checked again:** everything goes through the commands that exist, at their level; what may only be suggested has no button that runs it. One press, one key, one send. A customer's, a file's and an assistant's words are text only (a test types `<img onerror>`). No cost figure is read here: a quote shows price list prices. No action of this slice logs a word, a number or a name. Only the stand-in transports were used.
+
+**What a person read is what happens** (`fu-read-then-done`): no command of these screens takes `seen` yet, and the brief keeps this slice out of them. They are `knowledge.playbook.approve`, `knowledge.playbook.edit`, `knowledge.playbook.retire` and `knowledge.transcript.correct`: two people who change one rule or one recording's words still overwrite each other silently. The inbox is safe today: the second answer to an item is refused, the item says it has left the inbox and the typed words stay. What is missing is a slice in the domain, then `useAsRead()` in `directive-form-dialog.tsx`, `rule-question.tsx` and `correct-words.tsx`.
+
+**Different from the drawing, and why**
+- The inbox shows the date and time, not "40 min": the product writes moments one way, and the kit has no age that keeps itself true. It shows the message a reply answers, not the whole conversation, with the way to the chat.
+- Why an item is suggested, a template's words, who can approve a rule by name, and an Ask source opened at its passage: nothing keeps these (the early check). A person who cannot approve reads that an Executive does.
+- Ask's answers hold no table; its three examples with no tool are left out. A file is read by parts, not pages, and named as such. A recording's text is whole, with no speakers or times.
+- The recording question is asked before every talk, in the brief's words.
+- The box to find a file stands in the row of filters, as on every list, not alone and wide.
+- The colour marked in a file is the accent's, from the tokens, not yellow.
+
+**Missing in the kit or the shell**
+- `ListBeside` does not bring the chosen row into sight when the address changes; `row-in-sight.ts` does it here, and belongs in it.
+- `ListFilters` clips its second box at the edge of a phone with no sign that there is more to the right; it stands in the shell.
+- `QuoteLinesTable` (of `vs-sales`) turns into cards by the window's width, not by its own: beside a list it stays a wide table that scrolls. The same for the top bar on a phone at twice the text: the company's name is one letter.
+- No part says how long ago something was and keeps it true.
+
+**Decisions and assumptions**
+- `components/form-error.tsx` was split out of `components/form.tsx` by seat 5 for the page weight; `client-namespaces.ts` and one line of `page-actions.test.ts` follow the pages that changed.
+- A person who leaves the page with an answer held sends it, as `useHeld` does everywhere.
+- The four old test files of the inbox's cards went with the cards; their cases stand in `inbox-item.test.tsx`, `inbox-screen.test.tsx` and `wrote-again.test.tsx`.
+
+**The ten points of the checklist**, as built on this branch. Light, dark and phone gave the same result unless said; the pictures of the journeys are compared only after the prep, and Lighthouse runs in CI, so points 7 and 8 are open to that extent on every row. Point 10 was judged with the audit's nine questions by the builder; the reviewer's own mark is still to come.
+| Screen | 1 to 9 | Light, dark | Phone | What keeps it from 10 |
+|---|---|---|---|---|
+| Agent Inbox, waiting | all | 9, 9 | 9 | no age beside a row, no reason for a suggestion; a quote's table scrolls sideways |
+| Agent Inbox, Decided | all | 9, 9 | 9 | who and when, but not what was sent: nothing keeps it for this list |
+| Ask | all | 9, 9 | 9 | a source opens at its file, not at its passage |
+| Talk, before and after | all | 9, 9 | 9 | the recording question comes before every talk until the owner answers |
+| Talk, live and the cards | all | 9, 9 | 9 | seen with the stand-in room only, never with a real voice |
+| Files | all | 9, 9 | 9 | on a phone the filters run past the edge with no sign (the shell's) |
+| A file and a recording | all | 9, 9 | 9 | no speakers or times in a recording; two people can overwrite each other's correction |
+| Playbook | all | 9, 9 | 9 | who can approve is not named; two people can overwrite each other's change |
+
+**The look:** a production build with the journeys' own set-up, at 1280, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal; as an Executive, team lead, tele-caller, store manager, HR, Accounts and field engineer; with 48 items waiting, with a few and with none; with an unknown item, file and conversation and another company's file. It found what is mended above.
+
+**The pictures the prep makes** (all three projects): `agent-inbox`, `agent-inbox-undo`, `agent-inbox-decided`, `concierge-draft`, `concierge-report`, `orchestrator-visit-card`, `orchestrator-documents-card`, `orchestrator-late-card`, `sizing-suggestion-card`, `sizing-suggestion-builder`, `triage-proposals`, `ask`, `ask-new`, `knowledge`, `knowledge-file`, `knowledge-recording`, `playbook`, `voice-start`, `voice-live`, `voice-rules`, `voice-command-cards`, `voice-command-decided`, `voice-command-gm`. New ones among them: `agent-inbox-undo`, `agent-inbox-decided`, `ask-new`, `knowledge-file`, `voice-rules`. `admin-agents` and `orchestrator-late-notice` should not change. The help pages of the five areas changed too.
+
+**Checks.** All on the sources of 0545e9f7f; every later commit before this report is empty.
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | passed |
+| ESLint, one folder a command: `apps/web/src/components`, `screens`, `app`, `actions`, `testing`, `i18n`, `style-rules.test.ts`, `apps/web/tests`, `apps/web/e2e`; `packages/contracts`; `packages/db`; `packages/domain/src/queries`, `src/knowledge`, `src/index.ts`, `tests`; `tools/copy-lint` | passed, no warning. The whole-repository lint was not run in one go |
+| `pnpm format:check`, `pnpm copy-lint` | passed |
+| `pnpm db:docs`, `machines:docs`, `pnpm db:generate` | nothing changed; "No schema changes" |
+| Unit tests | web 3,779 passed and 1 skipped, domain 4,550, contracts 392, db 249, copy-lint 20 |
+| The security suite and `db:verify`, through `integrate.sh` on its own database | both rc=0, INTEGRATION PARTIAL: db 3,970, domain 3,733, web 1,004 passed and 3 skipped. The known chance failure of `actions.test.ts` did not come |
+| Build and `js-budget` | "Every page is within its budget (139 pages)", no limit raised: `/inbox` 192.6 of 193 kB, `/knowledge/playbook` 190.3 of 191, `/ask` 189.4 of 190, `/voice` 189.3 of 191, a file 188.8 of 189, `/knowledge` 187.0 of 189 |
+| The slice's twelve specs, no retry | desktop-light 76 passed. Desktop-dark and phone, 74 passed and 2 skipped each, ran on c6b0537c2, before the last change (the inbox reads its filter with the server's rule, and tests); they were not run again after it |
+| `shell`, `help`, `error-words`, `messages`, `copilot`, `autonomy`, `access`, `content-policy`, `project-handover`, `leave-guard`, no retry | desktop-light 122 passed, 11 skipped; phone 123 passed, 10 skipped |
+| `check-doc-links.py` | two findings, neither from this lane: this file's link to `vs-insight.md`, whose brief is not on this branch, and `fu-label-files.md`, which names a folder that is not there |
+
+No test was skipped or weakened by this slice.
+
+**Plans** (`tests/spike/assistants-explain.ts` again, since the read of what was decided gained a condition after the early check; the same volume, the slot's Postgres). Decided still goes back along `inbox_items_done_idx` for the wide roles and by assignee and team for a caller and a lead. The whole read through `executeQuery`, p50 and p95 of 30 runs: decided 12 to 28 ms and 14 to 34 ms over ten kinds of reader; the counts 4 to 29 and 6 to 35; the list for a General Manager of all companies 55 and 67, of one kind 24 and 30; files by name or kind 3 to 6 and 4 to 13; a part of a file's text 5 and 8; a file's rules, the Playbook's counts and a rule's people 2 to 3 and 3 to 6; the links of twenty requests 11 and 16. The script reads each with one request context; a team lead of several companies pays for one read a company.
+
+**Not run:** the comparison of pictures, Lighthouse, the secret scan, the audit, the whole-repository lint, the older specs in desktop-dark, and any real microphone, voice or model.
+
+**Open**
+- The owner's: whether the recording question must come before every talk (point 16).
+- The lead's: a slice that gives the four commands above `seen`; the four things named for the kit and the shell; the plain names from `vs-settings-systems`; and room on `/inbox`, which has 0.4 kB left.
 
 ## Review
