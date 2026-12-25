@@ -1,0 +1,98 @@
+name: The release's build
+
+# Makes the build a release makes, by the same steps (release.yml, from *Install* to *The packed
+# server is whole*), before a release does: on a pull request that changes what it is made of, and on
+# main once a day. Then it starts what was packed on this machine and prints one document with it. It
+# deploys nothing, holds no secret, names no environment and is no required check.
+#
+# A workflow of its own and no job of ci.yml: a release and the merge workflow take the newest run of
+# CI on a commit as its verdict, and a run by the clock with this one job in it would be that run on
+# main, whatever CI itself had said.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/release-build.yml
+      - .npmrc
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - apps/web/amplify.jsonc
+      - apps/web/next.config.ts
+      - apps/web/package.json
+      - apps/web/scripts/packed-app.ts
+      - apps/web/scripts/packed-build.ts
+      - apps/web/src/proxy.ts
+      - apps/web/src/server-maps.ts
+      - tools/release/**
+  schedule:
+    # 2 AM in India; GitHub runs the clock on the default branch alone.
+    - cron: '30 20 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Built as a release is
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: supabase/postgres:17.6.1.177@sha256:8b1dc570b774b7a21ff15542ff783e285fd68c86fbf3e703a6a15e02f340bf60
+        env:
+          POSTGRES_PASSWORD: postgres_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # As in release.yml, where the reason stands.
+      pnpm_config_node_linker: hoisted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: The OCR model
+        run: bash tools/release/ocr-model.sh
+      - name: Build
+        working-directory: apps/web
+        env:
+          BOS_COMMIT_SHA: ${{ github.sha }}
+        run: pnpm exec adapter-nextjs build
+      - name: The packed server is whole
+        working-directory: apps/web
+        run: pnpm exec tsx scripts/packed-build.ts
+      # The roles' passwords are this run's own database's, as in ci.yml.
+      - name: It starts, answers and prints a document
+        env:
+          DATABASE_URL_MIGRATOR: postgres://postgres:postgres_ci@localhost:5432/postgres
+          DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/postgres
+          APP_USER_PASSWORD: app_user_ci
+          DATABASE_URL_AUTH: postgres://auth_service:auth_service_ci@localhost:5432/postgres
+          AUTH_SERVICE_PASSWORD: auth_service_ci
+          DATABASE_URL_OUTBOX: postgres://outbox_publisher:outbox_publisher_ci@localhost:5432/postgres
+          OUTBOX_PUBLISHER_PASSWORD: outbox_publisher_ci
+          DATABASE_URL_READER: postgres://app_reader:app_reader_ci@localhost:5432/postgres
+          APP_READER_PASSWORD: app_reader_ci
+          BOS_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+          pnpm --filter web exec tsx scripts/packed-app.ts
