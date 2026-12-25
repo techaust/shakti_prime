@@ -58,6 +58,7 @@ export const CLIENT_SCOPES = {
     'roles',
     // What the pages of a setting share: a read that failed, their tabs.
     'settingsParts',
+    'signal',
     'sizing',
     // What runs by itself: connections, Tally and the assistants.
     'systems',
