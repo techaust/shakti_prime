@@ -12,7 +12,7 @@ import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { getReceiveGoods, postGoodsReceipt } from '../../actions/purchase-orders';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { purchaseHref } from '../../screens/buying-links';
-import { outstanding, plainQty } from '../../screens/order-quantities';
+import { byThePiece, outstanding, plainQty } from '../../screens/order-quantities';
 import { quantityWords } from '../../screens/quantity-words';
 import {
   readReceipt,
@@ -229,7 +229,9 @@ export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
     }
     const { qty = '' } = entries[lineId] ?? {};
     const asked =
-      found.key === 'qtyWrong' ? commaWords(qty, lineOf(lineId)?.isSerialTracked) : undefined;
+      found.key === 'qtyWrong'
+        ? commaWords(qty, byThePiece(lineOf(lineId)?.purchaseUnit))
+        : undefined;
     return asked ?? t(found.key);
   };
   const lineOf = (id: string) => open.find((l) => l.id === id);

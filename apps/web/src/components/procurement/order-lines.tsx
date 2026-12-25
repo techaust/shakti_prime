@@ -10,6 +10,7 @@ import { vendorHref } from '../../screens/buying-links';
 import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
 import { lineBox, shownRate, type DraftLine, type QuotedRate } from '../../screens/order-draft';
+import { byThePiece } from '../../screens/order-quantities';
 import { FailureMessage } from '../screens/failure';
 import { useCommaWords } from '../screens/use-comma-words';
 import type { CommandFailure } from '../screens/use-command';
@@ -116,9 +117,10 @@ function OrderLines({
   const each = useTranslations('procurement.perUnit');
   const commaWords = useCommaWords();
   /** What is wrong in a line's box; of a comma that groups no thousands, what to write instead. */
-  const wrongHere = (kind: 'qty' | 'rate', itemId: string, typed = '') => {
+  const wrongHere = (kind: 'qty' | 'rate', { itemId, unit }: DraftLine, typed = '') => {
     const wrong = wrongIn(lineBox(kind, itemId));
-    return wrong === undefined ? undefined : (commaWords(typed) ?? wrong);
+    if (wrong === undefined) return undefined;
+    return commaWords(typed, kind === 'qty' && byThePiece(unit)) ?? wrong;
   };
   return (
     <ul className="divide-border border-border flex flex-col divide-y border-b">
@@ -151,7 +153,7 @@ function OrderLines({
             <Field
               id={lineBox('qty', line.itemId)}
               label={t('qty')}
-              error={wrongHere('qty', line.itemId, line.qty)}
+              error={wrongHere('qty', line, line.qty)}
               actions={<span className="text-text-muted">{many(line.unit)}</span>}
             >
               <Input
@@ -167,7 +169,7 @@ function OrderLines({
               <Field
                 id={lineBox('rate', line.itemId)}
                 label={t('rate')}
-                error={wrongHere('rate', line.itemId, line.typedRate)}
+                error={wrongHere('rate', line, line.typedRate)}
                 helper={
                   quote !== undefined ? (
                     <>

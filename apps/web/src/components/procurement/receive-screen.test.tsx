@@ -170,6 +170,20 @@ describe('ReceiveScreen', () => {
     });
   });
 
+  it.each([
+    ['metre', 'Write 7.5, with a point.'],
+    ['nos', en.common.number.noCommas],
+  ])('says how to write 7,5 of something counted in %s', async (unit, says) => {
+    const page = goods('40.000');
+    const [cable, ...rest] = page.order.lines;
+    const lines = [{ ...cable, purchaseUnit: unit }, ...rest];
+    show({ ...page, order: { ...page.order, lines } } as ReceiveGoodsDto);
+    set(box('receive-qty-cable'), '7,5');
+    await press(words.submit);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(host.textContent).toContain(says);
+  });
+
   it('asks before a count is left, and only once something was counted', async () => {
     show(goods('40.000'));
     const leave = async () => {

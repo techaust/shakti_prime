@@ -1,6 +1,8 @@
 // The sums of a quantity on a purchase order and its receipts, exact to three decimals. Apart from
 // the rest of `purchase-orders.ts`, so that receiving on a phone fetches only these.
 
+import type { ItemUnit } from '@shakti/contracts';
+
 /** A stored quantity as people read it: `5.000` is `5`, `2.500` is `2.5`. */
 export function plainQty(qty: string): string {
   return qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty;
@@ -50,3 +52,6 @@ export function compareQty(typed: string, expected: string): QtyGap | undefined 
     ? { kind: 'short', by: qtyText(due - came) }
     : { kind: 'over', by: qtyText(came - due) };
 }
+
+/** Whether an item is counted piece by piece, so that nobody is asked to write a part of one. */
+export const byThePiece = (unit: ItemUnit | undefined): boolean => unit === 'nos' || unit === 'set';
