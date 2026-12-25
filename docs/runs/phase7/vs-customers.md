@@ -586,3 +586,54 @@ Read: 0479, the domain and the contracts up to `6827e5892`. **0479 had grown aft
 - **N1: mended for a join** (run): the enquiry before each of its statements beside a join, behind it, and with either side rolled back, always stands on the live customer whose number it is. The same enquiry sent twice at once makes one lead; two enquiries of one number make one lead and one repeat. **A missed call (N2) is recorded in both cases now,** through the same hold; the handler that takes such a refusal as final is as it was.
 - **The rest of N1, low (N7):** an enquiry written just before a separation commits stays with the kept customer, while the person who asked goes back to the other (8 of its 12 places). It is the separation's own rule, for every lead made while the two were joined: a chat goes back with its person, a lead does not. With `fix/fu-lead-asker` a lead will know who asked, and the separation could go by that.
 - The two new questions refuse null settings, a role without the right, a made-up phone and another company's phone (run, eleven roles). The board hands on the reason alone, no number and no digits. `hold_customer()` is now open to the lead intake too and answers nothing. `project-visits.ts:262` still reads the row alone: whether a visit's customer may be rung.
+
+#### 6. Plans and times at 50,000 customers
+
+**How (run).** The slice's own filling (50,000 customers in four companies, 80 callers in eight teams), and on top of it what it lacks: 200,000 leads in all, one customer in five with a second company, one lead in three with a converter of another team while the customer stays with the caller, a chat with three in ten, 2,000 open pairs, one customer with 400 more leads and 2,000 rows of history. On `6827e5892`, `app_reader`, 20 runs a cell: **the middle / the slowest twentieth, in ms; bold is over 300.** A dash: not theirs to read.
+
+| Read | Executive, 4 | GM | Team lead | Team lead, 2 | Store | Caller | Converter | Inventory | Project | Field | Accounts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| leads open | 55 / 70 | 54 / 58 | 72 / 80 | 75 / 87 | 66 / 79 | 50 / 53 | 48 / 53 | - | 48 / 53 | - | 47 / 49 |
+| leads open, row 1,000 | 60 / 63 | 53 / 56 | 81 / 88 | 80 / 86 | 71 / 75 | 60 / 66 | 53 / 55 | - | 55 / 66 | - | 57 / 63 |
+| leads attention/to call | 198 / 206 | 115 / 119 | 75 / 78 | 80 / 90 | 64 / 79 | 66 / 71 | 54 / 56 | - | 119 / 127 | - | 115 / 117 |
+| leads closed | 35 / 36 | 32 / 34 | 46 / 48 | 49 / 52 | 41 / 47 | 41 / 43 | 3 / 3 | - | 35 / 37 | - | 36 / 37 |
+| leads by campaign (none) | 252 / 273 | 190 / 197 | 20 / 27 | 20 / 21 | 6 / 6 | 6 / 6 | 3 / 4 | - | 194 / 206 | - | 179 / 191 |
+| leads by score | 55 / 67 | 48 / 52 | 51 / 61 | 56 / 60 | 75 / 83 | 64 / 69 | 56 / 64 | - | 53 / 58 | - | 51 / 53 |
+| leads, a name | 70 / 85 | 67 / 70 | 72 / 83 | 78 / 82 | 81 / 87 | 72 / 81 | 27 / 29 | - | 56 / 66 | - | 59 / 64 |
+| leads, a word every customer has | **2354 / 2425** | **1123 / 1147** | **924 / 949** | **947 / 1018** | **496 / 509** | **482 / 486** | **1814 / 1845** | - | **1156 / 1181** | - | **1130 / 1160** |
+| leads, nothing | 21 / 21 | 20 / 25 | 20 / 21 | 20 / 21 | 20 / 22 | 20 / 22 | 20 / 21 | - | 19 / 21 | - | 19 / 20 |
+| leads, end of a number | 71 / 74 | 67 / 72 | 67 / 73 | 72 / 80 | 87 / 94 | 77 / 85 | 12 / 13 | - | 60 / 69 | - | 60 / 66 |
+| lead counts | 192 / 198 | 87 / 88 | 42 / 48 | 44 / 64 | 12 / 12 | 12 / 13 | 8 / 8 | - | 89 / 93 | - | 90 / 92 |
+| board | **314 / 337** | 249 / 265 | 231 / 250 | 257 / 286 | 12 / 13 | 12 / 13 | 62 / 68 | - | 237 / 250 | - | 234 / 254 |
+| board kinds | 23 / 30 | 13 / 19 | 11 / 15 | 12 / 14 | 8 / 10 | 8 / 11 | 6 / 6 | - | 10 / 11 | - | 11 / 14 |
+| customers all | 136 / 146 | 107 / 123 | 177 / 188 | 205 / 244 | 159 / 176 | 161 / 186 | 173 / 236 | 112 / 124 | 93 / 102 | 95 / 109 | 92 / 101 |
+| customers all, row 2000 | 139 / 157 | 124 / 139 | 185 / 206 | 195 / 232 | 178 / 191 | 170 / 189 | 156 / 176 | 121 / 128 | 106 / 113 | 133 / 143 | 114 / 134 |
+| customers dealers | 104 / 116 | 96 / 103 | 111 / 131 | 143 / 162 | 18 / 20 | 17 / 22 | 16 / 21 | 106 / 119 | 102 / 121 | 17 / 22 | 82 / 99 |
+| customers of a person | 107 / 123 | 106 / 116 | 110 / 123 | 104 / 117 | 104 / 114 | 98 / 106 | 13 / 14 | 104 / 120 | 88 / 99 | 63 / 73 | 87 / 104 |
+| customers with work | **574 / 610** | 260 / 283 | 203 / 227 | 264 / 297 | 168 / 177 | 165 / 181 | 249 / 259 | 61 / 69 | 253 / 272 | 161 / 168 | 248 / 259 |
+| customers, a name | 107 / 118 | 115 / 120 | 102 / 108 | 104 / 118 | 96 / 100 | 90 / 101 | 29 / 31 | 117 / 128 | 98 / 105 | 67 / 70 | 97 / 104 |
+| customers, a word every customer has | **411 / 434** | **364 / 390** | **385 / 403** | **381 / 389** | **353 / 370** | **339 / 353** | 258 / 272 | **346 / 355** | **335 / 348** | **283 / 301** | **338 / 385** |
+| customers, nothing | 28 / 32 | 28 / 30 | 27 / 29 | 35 / 43 | 29 / 30 | 29 / 32 | 29 / 31 | 30 / 35 | 29 / 35 | 29 / 33 | 29 / 42 |
+| customers, end of a number | 121 / 131 | 117 / 126 | 118 / 129 | 115 / 136 | 114 / 121 | 98 / 105 | 40 / 45 | 80 / 86 | 96 / 104 | 76 / 81 | 94 / 102 |
+| with work, a word every customer has | **407 / 434** | **370 / 381** | **408 / 420** | **440 / 535** | **379 / 395** | **390 / 404** | 279 / 294 | **324 / 336** | **356 / 385** | 254 / 266 | **369 / 402** |
+| customer counts | **588 / 610** | 239 / 253 | 206 / 214 | **272 / 357** | 132 / 150 | 130 / 139 | 229 / 237 | 114 / 123 | 227 / 244 | 207 / 226 | 225 / 256 |
+| customer counts, a word every customer has | **956 / 1012** | **327 / 332** | **365 / 382** | **690 / 895** | **313 / 322** | **325 / 352** | **297 / 315** | 261 / 280 | **300 / 308** | 266 / 274 | **300 / 334** |
+| pairs | 75 / 81 | 58 / 64 | 62 / 75 | 109 / 121 | - | - | - | - | - | - | - |
+| one pair | 99 / 109 | 71 / 83 | 69 / 78 | 111 / 125 | - | - | - | - | - | - | - |
+| big customer: header | 84 / 100 | 84 / 89 | 83 / 94 | 81 / 89 | 82 / 102 | 66 / 74 | - | 45 / 48 | 59 / 65 | 42 / 48 | 62 / 70 |
+| big customer: open | 102 / 113 | 101 / 110 | 98 / 106 | 97 / 101 | 97 / 112 | 84 / 93 | - | 53 / 59 | 80 / 88 | 52 / 57 | 85 / 91 |
+| big customer: people | 88 / 98 | 87 / 93 | 86 / 102 | 85 / 95 | 86 / 90 | 85 / 92 | - | 74 / 81 | 77 / 79 | 74 / 76 | 78 / 84 |
+| big customer: history words | 17 / 17 | 17 / 18 | 17 / 17 | 17 / 18 | 17 / 19 | 17 / 19 | 13 / 14 | 13 / 14 | 18 / 20 | 13 / 14 | 19 / 22 |
+| leads, a surname of 1 in 10 | 254 / 272 | 159 / 171 | 153 / 167 | 162 / 190 | 113 / 123 | 101 / 106 | 110 / 116 | - | 136 / 140 | - | 138 / 143 |
+| customers, a surname of 1 in 10 | 158 / 164 | 132 / 143 | 164 / 165 | 181 / 198 | 173 / 188 | 173 / 192 | 175 / 184 | 151 / 161 | 137 / 155 | 99 / 106 | 142 / 150 |
+| customer counts, a surname of 1 in 10 | 174 / 189 | 117 / 122 | 146 / 154 | 206 / 235 | 119 / 132 | 121 / 135 | 123 / 129 | 57 / 68 | 97 / 103 | 76 / 79 | 95 / 106 |
+
+**Over 300 ms, for seat 13**
+
+| # | Severity | Read | Where the time goes | Before this slice |
+|---|---|---|---|---|
+| P1 | medium | **The Executive's counts of the customers' views, 588 ms** (its report said 247) | three counts one after the other: every relationship (300), the open work (240), the pairs. My first run said 1,167; that was with 15,000 pairs my own test runs had left, so do not work from that number | new with this slice |
+| P2 | medium | **The Executive's With open work, 574 ms** (its report said 207; the others 160 to 265) | the statement that finds the page reads all 57,000 open things, sorts them on disk (3 MB) and keeps the first 51 | new with this slice |
+| P3 | low | **The board of an Executive, 314 to 327 ms** | `calledLeads()` (100) and the customers of 400 cards, now with the two questions about each number (80). The same data on `1700477da`, before the fix round: 257. The number's question costs a board some 50 to 70 ms and a list nothing that shows | the board of all companies at once is new |
+| P4 | low, not a likely search | **A word that every customer has:** leads 0.5 to 2.4 s, customers and their counts 0.3 to 1 s | `app.lead_search_ids()` and `app.customer_search_ids()` rank or sort all 50,000 they find to give 200. **With a surname that one customer in ten has, 5,000 of them, every search and count is under 300** (last rows) | the two definers are older than this slice; the leads list asks for 200 where the search above every screen asks for a few |
+
