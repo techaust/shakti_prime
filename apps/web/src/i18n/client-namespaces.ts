@@ -351,6 +351,8 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
+  // No other page has the words of these settings (`PANEL_FRAME_WORDS`).
+  '/settings/notifications': ['notifications.settings', 'notifications.types'],
   // The question before targets typed and not saved are left.
   '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
@@ -358,3 +360,36 @@ export const CLIENT_SCOPES = {
 } as const satisfies Record<string, readonly GroupOrPart[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
+
+/**
+ * Of the words of Help and of the notices, the ones every page has: those of the button in the top
+ * bar, and what the panel says until its answer has come, or has failed to. The answer brings the
+ * rest (`panelWords()`).
+ */
+export const PANEL_FRAME_WORDS = {
+  help: [
+    'open',
+    'close',
+    'loading',
+    'panelIntro',
+    'panelKey',
+    'panelOwnKey',
+    'readFailed',
+    'titleFor',
+  ],
+  notifications: [
+    'allRead',
+    'bell',
+    'bellMore',
+    'bellMoreLabel',
+    'bellUnread',
+    'close',
+    'loading',
+    'markAllRead',
+    'panelIntro',
+    'panelTitle',
+    'readFailed',
+  ],
+} as const satisfies Partial<Record<Namespace, readonly string[]>>;
+
+export type PanelWithWords = keyof typeof PANEL_FRAME_WORDS;

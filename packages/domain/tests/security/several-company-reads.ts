@@ -207,14 +207,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
       'apps/web/src/actions/field.ts': ['listMobileDevices listMobileDevices'],
       'apps/web/src/actions/files.ts': ['fileStatus.file getFile'],
-      'apps/web/src/actions/handover.ts': [
-        'ownPresence loadOwnPresence',
-        'ownPresences loadOwnPresences',
-      ],
+      'apps/web/src/actions/handover.ts': ['ownPresences loadOwnPresences'],
       'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
-        'notificationSettings loadNotificationSettings',
+        'notificationSettings loadNotificationSettings, loadNoticeTypesReached',
         'pushBrowser loadPushBrowser',
       ],
       'apps/web/src/actions/press.ts': ['pressOutcome readPressOutcome'],

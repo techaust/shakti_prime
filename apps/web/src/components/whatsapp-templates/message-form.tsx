@@ -87,6 +87,7 @@ export function MessageForm({
       back={{ href: list, label: t('title') }}
       badge={<MessageStateBadge state={current.state} />}
       changes={changes}
+      failure={<FailureMessage failure={failures.formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('save')}
@@ -161,7 +162,6 @@ export function MessageForm({
             setActive(e.currentTarget.checked);
           }}
         />
-        <FailureMessage failure={failures.formFailure} />
       </form>
       {guard.question}
     </FormPage>

@@ -798,7 +798,7 @@ export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
 export { searchRecords, searchRecordsAcross } from './queries/search/records';
-export { recordIsHere } from './queries/shell/record-place';
+export { recordIsHere, wentToColleague } from './queries/shell/record-place';
 export {
   accountQuotes,
   getQuote,
@@ -1313,7 +1313,11 @@ export {
   unsubscribePush,
 } from './commands/notifications/own';
 export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
-export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
+export {
+  loadNotificationSettings,
+  loadPushBrowser,
+  loadNoticeTypesReached,
+} from './queries/notifications/settings';
 export {
   choiceFor,
   inQuietHours,

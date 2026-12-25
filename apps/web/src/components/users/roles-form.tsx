@@ -94,6 +94,7 @@ export function RolesForm({
       title={t('title', { name: user.displayName })}
       back={{ href: page, label: user.displayName }}
       changes={changes}
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -123,7 +124,6 @@ export function RolesForm({
           error={needsRole ? invite('needsRole') : fieldError('entityRoles')}
           errorRow={needsRole ? undefined : failedRow(failure)}
         />
-        <FailureMessage failure={formFailure} />
       </form>
       <Dialog
         open={movingFrom !== undefined}

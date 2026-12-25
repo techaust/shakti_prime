@@ -1,21 +1,23 @@
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { buttonLook } from '../components/button-look';
+import { ScreenMessage } from '../components/screens/screen-message';
 
 /** An address that leads nowhere (AUDIT M38): a plain sentence and a way back. */
 export default async function NotFound() {
   const t = await getTranslations('notFound');
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-h1">{t('title')}</h1>
-        <p className="text-text-muted">{t('body')}</p>
-      </div>
-      <Link
-        href="/home"
-        className="bg-accent text-accent-fg hover:bg-accent-hover inline-flex h-9 items-center self-start rounded-md px-4 font-medium max-md:h-11"
+    <main className="flex min-h-dvh flex-col justify-center px-4">
+      <ScreenMessage
+        title={t('title')}
+        actions={
+          <Link href="/home" className={buttonLook('primary')}>
+            {t('home')}
+          </Link>
+        }
       >
-        {t('home')}
-      </Link>
+        <p className="text-text-muted">{t('body')}</p>
+      </ScreenMessage>
     </main>
   );
 }

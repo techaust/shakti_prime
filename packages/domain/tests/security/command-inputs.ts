@@ -809,7 +809,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     account: { type: 'farm' },
   },
   'notifications.notice.read': { ids: [newId()] },
-  'notifications.notice.read_all': {},
+  'notifications.notice.read_all': { seenNotices: { ids: [newId()], more: true } },
   'notifications.preferences.set': { types: [], quietFrom: null, quietTo: null },
   'notifications.push.subscribe': {
     endpoint: 'https://fcm.googleapis.com/fcm/send/refused',

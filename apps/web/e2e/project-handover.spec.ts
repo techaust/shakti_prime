@@ -24,7 +24,7 @@ import { DISPATCH_JOURNEY, HANDOVER_JOURNEY, PROJECT_JOURNEY } from './support/u
 // another project, can open neither the handover nor the contracts.
 // No name or figure here is client data.
 
-const NOT_HERE = 'This project is not here';
+const NOT_HERE = "We couldn't find this project";
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 const J = HANDOVER_JOURNEY;
 

@@ -152,6 +152,7 @@ export function NewClaimForm({
           {common('notNow')}
         </Button>
       }
+      failure={<FormFailure failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={raise.pending}>
           <DoneIcon aria-hidden />
@@ -250,7 +251,6 @@ export function NewClaimForm({
             }}
           />
         </Field>
-        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

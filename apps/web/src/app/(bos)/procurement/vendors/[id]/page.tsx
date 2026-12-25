@@ -21,7 +21,7 @@ import {
   type VendorMoreItem,
 } from '../../../../../components/procurement/vendor-tasks';
 import { Page } from '../../../../../components/shell/page';
-import { navRequires } from '../../../../../nav';
+import { VENDORS_REQUIRE } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { addressId, buyingAddress } from '../../../../../screens/buying-list';
 import { formatDate } from '../../../../../screens/format';
@@ -36,7 +36,7 @@ export const dynamic = 'force-dynamic';
 const ORDERS_SHOWN = 10;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('procurement'), (await getTranslations('buying.vendor'))('title'));
+  return screenTitle(VENDORS_REQUIRE, (await getTranslations('buying.vendor'))('title'));
 }
 
 /** A supplier quote's document limits, from `UPLOAD_LIMITS`. */
@@ -54,7 +54,7 @@ function quoteDocumentLimit() {
  * there is more.
  */
 export default async function VendorPage({ params }: { params: Promise<{ id: string }> }) {
-  const { principal, access, can } = await screenAccess(navRequires('procurement'));
+  const { principal, access, can } = await screenAccess(VENDORS_REQUIRE);
   const id = addressId((await params).id);
   if (id === undefined) notFound();
   const companies = orderCompanies(principal, access.entities);

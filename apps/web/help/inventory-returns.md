@@ -6,11 +6,13 @@ What customers send back, what goes back to a vendor, and what a job did not use
 
 - See every return that waits for something, whose move it is, and open it.
 - Find a return by the customer, a serial number or the return's number.
-- Record a return: choose the delivery it came with, or the receipt for goods that go back to a vendor, and say what comes back.
-- Take a customer's goods in. They stand in a bin of their own until you decide.
-- Decide each item: back on the shelf, to leftovers, or written off. An item can be split.
-- Send goods back to a vendor, with the vehicle's number and, above the e-way bill limit, that bill.
-- Cancel a return before anything has moved.
+- {inventory.stock.adjust} Record what a customer sends back: choose the delivery it came with, and say what comes back.
+- {procurement.grn.write} Record what goes back to a vendor: choose the receipt it came with.
+- {inventory.stock.adjust} Take a customer's goods in. They stand in a bin of their own until you decide.
+- {inventory.stock.adjust} Decide each item: back on the shelf, to leftovers, or written off. An item can be split.
+- {procurement.grn.write} Send goods back to a vendor, with the vehicle's number and, above the e-way bill limit, that bill.
+- {inventory.stock.adjust} Cancel a customer's return before anything has moved.
+- {procurement.grn.write} Cancel a return to a vendor before the goods are sent.
 
 ## Good to know
 

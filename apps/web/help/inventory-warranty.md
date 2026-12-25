@@ -5,11 +5,11 @@ What customers reported on our products, by who has the next move: us, the vendo
 ## What you can do
 
 - Find a claim by the customer, a serial number or the claim's number.
-- Start a claim: choose the customer, the product with the fault, and write what is wrong.
-- Give a replacement from stock. It takes over the same warranty.
-- Send the faulty one to its vendor, with the return number they gave.
-- Record the vendor's answer: a credit note, or the serial number of the new one they sent.
-- Turn a claim down, saying why. It cannot be opened again.
+- {inventory.warranty.write} Start a claim: choose the customer, the product with the fault, and write what is wrong.
+- {inventory.warranty.write} Give a replacement from stock. It takes over the same warranty.
+- {procurement.po.write} Send the faulty one to its vendor, with the return number they gave.
+- {procurement.grn.write} Record the vendor's answer: a credit note, or the serial number of the new one they sent.
+- {inventory.warranty.write} Turn a claim down, saying why. It cannot be opened again.
 
 ## Good to know
 

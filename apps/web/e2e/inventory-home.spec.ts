@@ -192,9 +192,7 @@ test.describe('the Inventory home', () => {
       ).toBeVisible();
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expectNoAxeViolations(page);
-      await (
-        await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
-      ).click();
+      await (await hydrated(page.getByRole('button', { name: /^Find a / }).first())).click();
       const palette = page.getByRole('dialog');
       await palette.getByRole('combobox').fill(serial.slice(-4));
       const hit = palette.getByRole('option', { name: new RegExp(serial) });

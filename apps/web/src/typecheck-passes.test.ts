@@ -26,7 +26,10 @@ function project(file: string): { files: string[]; options: ts.CompilerOptions }
   expect(found.errors, file).toEqual([]);
   // Where the options were read from is the one thing that differs between the projects.
   const options = { ...found.options, configFilePath: undefined };
-  return { files: found.fileNames.map((name) => relative(WEB, name)), options };
+  return {
+    files: found.fileNames.map((name) => relative(WEB, name).replaceAll('\\', '/')),
+    options,
+  };
 }
 
 const { scripts } = JSON.parse(readFileSync(`${WEB}package.json`, 'utf8')) as {

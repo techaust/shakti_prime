@@ -106,10 +106,268 @@ html:has([data-shell]) {
   }
 }
 
+/* The header of a page (`page.tsx`). A form's stays in sight over the boxes that pass under it. */
+@layer components {
+  [data-form-head] {
+    @apply form-head:bg-surface form-head:border-border form-head:sticky form-head:top-topbar form-head:z-20 form-head:-mx-2 form-head:border-b form-head:px-2 form-head:py-3;
+  }
+
+  /* What a page does: beside the title, and on a phone in a bar above the shell's own. */
+  [data-action-bar] {
+    @apply foot-bar:bg-surface foot-bar:border-border foot-bar:@container foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:items-stretch foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5 flex max-w-full min-w-0 shrink-0;
+  }
+
+  [data-action-row] {
+    @apply foot-bar:flex-nowrap foot-bar:grow foot-bar:items-stretch flex min-w-0 flex-wrap items-center gap-2;
+  }
+
+  /* A form's says how many changes are not saved, what Save does and why it did not go through. */
+  [data-action-bar='form'] {
+    @apply foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1;
+  }
+
+  /* Its buttons stand at the end of their line, where they take two with large text. */
+  [data-action-bar='form'] > [data-action-row] {
+    @apply md:justify-end;
+  }
+
+  [data-action-bar='form'] > :not([data-action-row]) {
+    @apply min-w-0 empty:hidden md:max-w-72 md:text-right;
+  }
+
+  /* A button may be one that this person does not get and draws nothing: More then stands beside the
+     title, never alone in the bar. */
+  [data-action-bar]:not(:has([data-action]:not(:empty))) {
+    @apply foot-bar:@container-normal foot-bar:static foot-bar:border-0 foot-bar:p-0;
+  }
+
+  /* By its row, since the button of a message (Sonner's) has the same mark and its own look; the row
+     counts for nothing, so that a button's own classes stand where they did. */
+  :where([data-action-row]) > [data-action] {
+    @apply flex min-w-0 empty:hidden max-md:flex-auto;
+  }
+
+  /* In the bar of a phone the buttons share one line, over two lines of words where they must. Where
+     large text leaves even that no room, a button is never narrower than its longest word and the
+     second stands on a line of its own; the page keeps its foot clear of the taller bar (above). */
+  @container (width < 15rem) {
+    [data-action-row] {
+      @apply flex-wrap;
+    }
+
+    :where([data-action-row]) > [data-action] {
+      @apply min-w-min;
+    }
+  }
+}
+
+@layer utilities {
+  :where([data-action-row]) > [data-action] > * {
+    @apply max-md:h-auto max-md:min-h-control-phone max-md:min-w-0 max-md:flex-1 max-md:px-2 max-md:py-1 max-md:text-center max-md:whitespace-normal;
+
+    @container (width < 15rem) {
+      min-width: min-content;
+    }
+  }
+
+  /* The names of the two columns of the notification settings stay in sight (`NotificationSettings`),
+     under the header of the form where that one does, and a box the keyboard is in stays clear of them. */
+  [data-notice-kinds] thead {
+    @apply bg-surface top-topbar text-text-muted text-body-dense sticky z-10;
+
+    @variant form-head {
+      top: calc(var(--topbar-height) + var(--page-header-room, 0px));
+    }
+  }
+
+  /* A quarter of the screen each at most, so that with large text on a small phone the names of the
+     notices break and nothing moves sideways. */
+  [data-notice-kinds] thead th {
+    @apply py-2 text-left font-medium;
+  }
+
+  [data-notice-kinds] thead th + th {
+    @apply text-center;
+
+    width: min(calc(var(--spacing) * 20), 25vw);
+  }
+
+  [data-notice-kinds] tbody th[scope='row'] {
+    @apply py-1.5 pr-3 text-left font-normal wrap-anywhere;
+  }
+
+  [data-notice-kinds] tbody th[scope='rowgroup'] {
+    @apply text-h3 pt-4 pb-1.5 text-left;
+  }
+
+  [data-notice-kinds] td {
+    @apply p-0;
+  }
+
+  [data-notice-kinds] input {
+    @apply scroll-mt-14;
+  }
+
+  /* With large text on a phone a name has a line of its own, with its ticks under the two columns'
+     names: beside them its words would break inside. */
+  @container (width < 15rem) {
+    [data-notice-kinds],
+    [data-notice-kinds] :is(thead, tbody) {
+      @apply block;
+    }
+
+    [data-notice-kinds] tr {
+      @apply grid grid-cols-[1fr_25vw_25vw];
+    }
+
+    [data-notice-kinds] thead th + th {
+      @apply w-auto;
+    }
+
+    [data-notice-kinds] tbody th {
+      @apply col-span-full;
+    }
+
+    [data-notice-kinds] td:nth-of-type(1) {
+      @apply col-start-2;
+    }
+  }
+}
+
+/* The ways of the top bar at its right: on a small phone they get narrower before one leaves it. */
+@layer utilities {
+  [data-bar-icons] :is(a, button) {
+    @apply max-md:min-w-0 max-md:shrink;
+  }
+
+  [data-bar-icons] :is(a, button) svg {
+    @apply text-text-muted size-4.5;
+  }
+
+  /* One place of the bar at a phone's foot (`PhoneBar`). It is as wide as its own word and an equal
+     share of what is left: with five places of one width, Customers and Converting would touch on a
+     phone of 320 px. */
+  [data-phone-place] {
+    @apply text-text-muted aria-[current=page]:text-accent-text aria-[current=page]:border-accent flex min-w-0 flex-auto flex-col items-center justify-center gap-0.5 border-t-2 border-transparent font-medium focus-visible:-outline-offset-2;
+  }
+
+  [data-phone-place] svg {
+    @apply size-5 shrink-0;
+  }
+
+  /* One word at the caption's size, which stops growing where a fifth of a small phone is full. */
+  [data-phone-place] > span {
+    @apply text-caption leading-tight;
+
+    font-size: min(var(--font-caption-size), 3.75vw);
+  }
+}
+
+/* A count in the top bar of a phone. With large text it stops growing, as the names of the bar at the
+   foot do: the last one would reach past the screen, and the page would move sideways. */
+@layer utilities {
+  @media (max-width: 767px) {
+    [data-count] {
+      min-width: min(1rem, 5vw);
+      height: min(1rem, 5vw);
+      padding-inline: min(0.25rem, 1.25vw);
+      font-size: min(var(--font-caption-size), 3.75vw);
+    }
+
+    [data-count-place]::before {
+      width: min(1.25rem, 6.25vw);
+    }
+  }
+}
+
+/* A screen that is not there, or did not open (`ScreenMessage`): in the middle, in the look of the
+   kit's failed state. Large text on a small phone breaks the words of a button, never the page. */
+@layer components {
+  [data-screen-message] {
+    @apply mx-auto flex w-full max-w-md flex-col items-center gap-4 py-12 text-center;
+  }
+
+  [data-screen-message] > div:first-child {
+    @apply flex flex-col gap-1;
+  }
+
+  [data-screen-message] h1 {
+    @apply text-h2;
+  }
+
+  [data-screen-message] > div:last-child {
+    @apply flex max-w-full flex-wrap items-center justify-center gap-3;
+  }
+}
+
+@layer utilities {
+  [data-screen-message] > div:last-child > * {
+    @apply min-h-control max-md:min-h-control-phone inline-flex h-auto max-w-full items-center py-1 text-center whitespace-normal;
+  }
+}
+
+/* A choice in a list's filters is as wide as what is chosen (`ListFilters`). */
+[data-filters] select {
+  field-sizing: content;
+}
+
+/* A row that slides sideways (the tabs of a page, a list's filters on a phone) fades at the side
+   where there is more of it. A row that fits has nothing to slide, so nothing of it fades. */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes slides {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 2rem;
+  }
+
+  10% {
+    --fade-start: 2rem;
+  }
+
+  90% {
+    --fade-end: 2rem;
+  }
+
+  100% {
+    --fade-start: 2rem;
+    --fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-slides] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+    /* The ring of the keyboard's place is drawn outside the row, and stays whole. */
+    mask-clip: no-clip;
+    animation: slides linear both;
+    animation-timeline: scroll(self inline);
+    /* What the keyboard brings into sight stops clear of the fade. */
+    scroll-padding-inline: 2rem;
+  }
+}
+
 /* A device's own contrast theme draws a transparent border like any other, so every line of a menu
    and every tab would look like the open one. The open one alone has a line there. */
 @media (forced-colors: active) {
-  nav .border-transparent {
+  nav .border-transparent,
+  nav [data-phone-place] {
     border-color: Canvas;
   }
 

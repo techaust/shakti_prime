@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { recordStockValuation, reviseStockValuation } from '../../actions/stock-valuation';
 import { STOCK_CHECK_NOTE_MAX, STOCK_CHECK_REASON_MAX } from '../../screens/contract-values';
@@ -108,12 +108,6 @@ export function MonthStockForm({
   const { pending, failure } = last;
   const { fieldError, formFailure } = useFieldFailure(failure, ['tallyValue', 'note', 'reason']);
   const commaWords = useCommaWords();
-  // On a phone Record stands in the bar and the refusal under the last box: it is brought into sight.
-  const refusal = useRef<HTMLDivElement>(null);
-  const refused = formFailure?.attempt;
-  useEffect(() => {
-    if (refused !== undefined) refusal.current?.scrollIntoView({ block: 'nearest' });
-  }, [refused]);
   const changes = (['tallyValue', 'note', 'reason'] as const).filter(
     (name) => typed[name].trim() !== saved[name],
   ).length;
@@ -194,6 +188,11 @@ export function MonthStockForm({
         <Button asChild variant="secondary">
           <Link href={back.href}>{t('cancel')}</Link>
         </Button>
+      }
+      failure={
+        formFailure && (
+          <FailureMessage failure={{ ...formFailure, sentence: sentenceOf(formFailure) }} />
+        )
       }
       save={
         <Button type="submit" form={FORM} pending={pending} disabled={here === undefined}>
@@ -312,11 +311,6 @@ export function MonthStockForm({
               }}
             />
           </Field>
-        )}
-        {formFailure === undefined ? null : (
-          <div ref={refusal}>
-            <FailureMessage failure={{ ...formFailure, sentence: sentenceOf(formFailure) }} />
-          </div>
         )}
       </form>
       {guard.question}

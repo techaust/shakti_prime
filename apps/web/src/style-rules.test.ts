@@ -45,11 +45,6 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     why: "an item's name takes what its Remove button leaves of the row, whatever the row's width",
   },
   {
-    name: 'components/shell/phone-bar.tsx',
-    value: 'text-[length:min(var(--font-caption-size),3.75vw)]',
-    why: 'the one word of a place in the bar stops growing where a fifth of the phone is full',
-  },
-  {
     name: 'screens/messaging/whatsapp-thread.tsx',
     value: 'max-h-[55dvh]',
     why: "a chat scrolls inside itself, in a part of the screen's own height that leaves room for the reply",
@@ -66,7 +61,6 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
  * visual build takes its own off the list; a new folder is under the rule from its first file.
  */
 const TYPE_ROLES_TO_COME: readonly string[] = [
-  'app/(bos)',
   'components/activity',
   'components/agents',
   'components/calls',
@@ -76,18 +70,15 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/finance',
   'components/form-error.tsx',
   'components/form.tsx',
-  'components/help',
   'components/home',
   'components/integrations',
   'components/inventory',
   'components/knowledge',
   'components/loans',
-  'components/notifications',
   'components/privacy',
   'components/projects',
   'components/returns',
   'components/screens',
-  'components/theme.tsx',
   'screens/concierge',
   'screens/scan',
 ];

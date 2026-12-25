@@ -8,11 +8,7 @@ import { commands } from './registry';
  * branch named. That branch sends the facts, makes them required in the contract (but for a command
  * that also runs with nothing read) and takes the line out. The list is empty when all have.
  */
-const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-shell-panels': {
-    'notifications.notice.read_all': 'Notices: Mark all as read',
-  },
-};
+const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
 
 /** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {};
@@ -33,7 +29,7 @@ describe('the screens that do not send yet what they showed', () => {
       .map(([name, screen]) => ({ name, screen })),
   )('$name: $screen', ({ name }) => {
     for (const shape of shapesOf(name)) {
-      const facts = shape.seen ?? shape.seenNotices;
+      const facts = shape.seen;
       expect(facts, `${name} takes nothing of its page`).toBeDefined();
       expect(facts?.safeParse(undefined).success, `${name}: its screen sends nothing yet`).toBe(
         true,

@@ -146,7 +146,7 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
 
     // ⌘K finds the quote by its number (RPT-03).
     await page
-      .getByRole('button', { name: /^Search or go to/ })
+      .getByRole('button', { name: /^Find a / })
       .first()
       .click();
     const palette = page.getByRole('dialog');
@@ -261,7 +261,7 @@ test.describe('as an Executive, the form of a new quote', () => {
     // A search nobody matches says so; the row's own button clears it.
     await page.getByRole('searchbox', { name: 'Customer or village' }).fill('xqzwvk');
     await expect(page.getByText('No lead matches here')).toBeVisible();
-    await page.getByRole('button', { name: 'Clear them' }).click();
+    await page.getByRole('button', { name: 'Clear' }).click();
     await expect(page.getByText('No lead matches here')).toHaveCount(0);
   });
 });
