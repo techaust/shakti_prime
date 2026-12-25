@@ -18,6 +18,7 @@ The visits to project sites by day and by week, who is away, and the crews.
 - **Busy in another company** shows the hours someone is taken by another company. Its customer and place are not shown.
 - A public holiday or a Sunday is named on the day and beside the free times. You can still book it.
 - Someone who has left the company can't be given a visit. A visit they still have is marked as a clash, so you can give it to someone else.
+- Someone who has not signed in yet, or whose sign-in is stopped for now, can't be given a new visit either. They stay in their crew until you take them off.
 - On the visit's page you may be offered the first time that is free.
 - The road between two sites is counted when free times are offered.
 - Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
