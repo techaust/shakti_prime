@@ -653,6 +653,12 @@ By the ten points: 1 Tokens and shared parts 9 (the phone's short rows are ours)
 
 Seat 2 looks at the data beside this (lane 1113): read its findings before you report; medium and worse join this list. The screens this area scored under 9 are scored again by whoever checks. `main` is not taken in yet: the lead says when.
 
+### 25-12-2026, the lead: seat 2's look at the data, into the same round
+
+D1, D2 and D3 as proposed, each with its case. Of the word for the join: **SECURITY's sentence gives the rule.** Why an order is held is told to those who may see the dealer's credit or release it; everybody else who reads the order reads that it waits, and for whom. `homeHeldOrders()` on `main` follows at this slice's join, with its test by role.
+
+When N1 to N12 and D1 to D3 are in: take in `origin/join/two` by one merge commit, this slice's migrations behind its last one; its copy of the prices' dealer-credit migration falls away (0482 there). The gate and its three callers meet `feat/vs-stock`'s `app.order_payment_gate_now()` when Stock stands on `join/two`: look whether it does before you begin the join. Then the whole checks and `report: vs-sales ready`.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
