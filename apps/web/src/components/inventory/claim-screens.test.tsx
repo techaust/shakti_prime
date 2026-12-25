@@ -232,12 +232,13 @@ describe('a claim’s page', () => {
       vendorWait: { days: 14, ask: false },
     });
     // The day keeps together in a span of its own, so the words are read without the tags.
-    const words = (await band(sent, ALL)).replaceAll(/<[^>]*>/g, '');
-    expect(words).toMatch(/Sent: 18-02-2030, \d\d:\d\d\. Their number: VE-118\./);
+    const wordsOf = async (it: WarrantyClaimDto) =>
+      (await band(it, ALL)).replaceAll(/<[^>]*>/g, '');
+    expect(await wordsOf(sent)).toMatch(/Sent: 18-02-2030, \d\d:\d\d\. Their number: VE-118\./);
     expect(await band(sent, ALL)).toContain('has not answered yet');
     const late = { ...sent, vendorWait: { days: 15, ask: true } };
     expect(await band(late, ALL)).toContain('has not answered for 15 days');
-    expect(await band(late, ALL)).toContain('Sent: 18-02-2030');
+    expect(await wordsOf(late)).toContain('Sent: 18-02-2030');
     expect(html(await ClaimBadge({ claim: late }))).toContain('Ask Vikas Electricals');
     // The step stands with its day too when the log could not be read.
     expect(html(await ClaimSteps({ claim: sent, log: undefined }))).toContain('18-02-2030');
