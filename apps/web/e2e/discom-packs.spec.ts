@@ -135,9 +135,13 @@ test.describe('as a Field Engineer on another project', () => {
 
   test('finds neither the project nor its packs', async ({ page }) => {
     await page.goto(here());
-    await expect(page.getByRole('heading', { name: 'This project is not here' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "We couldn't find this project" }),
+    ).toBeVisible();
     await page.goto(`${here()}/send`);
-    await expect(page.getByRole('heading', { name: 'This project is not here' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "We couldn't find this project" }),
+    ).toBeVisible();
     await expect(page.getByText('Prepared')).toHaveCount(0);
   });
 });

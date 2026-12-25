@@ -1,12 +1,18 @@
 'use server';
 
-import { PageAddressInput } from '@shakti/contracts';
-import { executeQuery, principalForEntity, recordIsHere } from '@shakti/domain';
+import { LOOKED_AFTER_KINDS, PageAddressInput, type Principal } from '@shakti/contracts';
+import {
+  executeQuery,
+  principalForEntity,
+  recordIsHere,
+  wentToColleague,
+  type UserAccess,
+} from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import { currentSession } from '../auth/current-principal';
 import { visibleNav } from '../screens/menu-access';
-import { askedRecord, opensRecord, recordAddress } from '../shell/record-place';
+import { askedRecord, opensRecord, recordAddress, type AskedRecord } from '../shell/record-place';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
 
@@ -35,7 +41,9 @@ export type RecordPlace = ({ found: true } & RecordElsewhere) | ({ found: false 
  * companies with the role and team they hold there, under row security, and only where that role
  * opens the page; so of a record they could not read anywhere it says exactly what it says of one
  * that does not exist, with words made from the address alone. Null for an address that names no
- * record, for a part of a record's page, and for a page their role does not open. The sentences are made here, so no page carries them until they are needed.
+ * record, for a part of a record's page, and for a page their role does not open. Only of a customer
+ * or a quote they were told of themselves, when its lead was theirs, does it say that a colleague
+ * has it now (`wentToColleague()`). The sentences are made here, so no page carries them until they are needed.
  */
 export async function findRecordElsewhere(
   rawInput: unknown,
@@ -73,10 +81,11 @@ export async function findRecordElsewhere(
       // A page that is not theirs to open, or a part of the record's own page: only a screen that
       // was not found, whatever record it asks about.
       if (!asked.whole || !opensRecord(principal.permissions, asked)) return null;
+      const theirs = await wentOn(principal, access, requestId, asked);
       return {
         found: false,
-        title: t(`missing.${asked.kind}`),
-        body: t('missingBody'),
+        title: t(theirs ? 'withColleague' : `missing.${asked.kind}`),
+        body: t(theirs ? 'withColleagueBody' : 'missingBody'),
         list: mayList
           ? { href: asked.list.href, label: t('toList', { screen: nav(asked.list.label) }) }
           : null,
@@ -102,4 +111,31 @@ export async function findRecordElsewhere(
       },
     };
   });
+}
+
+/** Whether their own notices say that the record was theirs, in any company they work in. */
+async function wentOn(
+  principal: Principal,
+  access: UserAccess,
+  requestId: string,
+  asked: AskedRecord,
+): Promise<boolean> {
+  const kind = LOOKED_AFTER_KINDS.find((k) => k === asked.kind);
+  if (kind === undefined) return false;
+  const everywhere = { ...principal, entityIds: access.entities.map((e) => e.entityId) };
+  const answers = await Promise.all(
+    access.entities.map(({ entityId }) => {
+      const there = principalForEntity(everywhere, access, entityId);
+      return (
+        there !== undefined &&
+        executeQuery(
+          there,
+          { requestId, entityIds: [entityId] },
+          (ctx) => wentToColleague(ctx, { kind, id: asked.id }),
+          { name: 'findRecordElsewhere' },
+        )
+      );
+    }),
+  );
+  return answers.includes(true);
 }

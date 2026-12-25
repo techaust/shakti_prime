@@ -15,6 +15,7 @@ import {
   SCREEN_WORDS,
 } from '../../e2e/support/search-words';
 import { NAV_ITEMS, type NavItem } from '../nav';
+import { FOUND, id } from './found-records.fixture';
 import { searchReach, staffMenu, visibleActions, visibleNav } from './menu-access';
 import {
   actionEntries,
@@ -29,8 +30,6 @@ import {
   type PageEntry,
 } from './palette';
 import { WORDED_IDS, wordsFor } from './palette-words';
-
-const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 const TELE_CALLER: PermissionGrant[] = [
   { key: 'crm.lead.read', scope: 'own' },
@@ -54,71 +53,6 @@ const NOTHING: RecordSearchDto = {
   serials: [],
   people: [],
   staff: [],
-};
-const FOUND: RecordSearchDto = {
-  customers: [
-    { id: id(1), entityId: 2, name: 'Ramesh Patil', type: 'farm', village: 'Ozar' },
-    { id: id(2), entityId: 1, name: 'Shri Ramesh Pumps', type: 'dealer', village: null },
-  ],
-  quotes: [
-    {
-      id: id(4),
-      entityId: 2,
-      quoteNo: 'SMP/Q/2026-27/0012',
-      customerName: 'Ramesh Patil',
-      state: 'sent',
-    },
-  ],
-  orders: [
-    {
-      id: id(5),
-      entityId: 1,
-      soNo: 'SS/SO/2026-27/0042',
-      customerName: 'Ramesh Traders',
-      state: 'confirmed',
-    },
-  ],
-  projects: [
-    {
-      id: id(7),
-      entityId: 1,
-      projectNo: 'SS/PRJ/2026-27/0007',
-      customerName: 'Ramesh Traders',
-      state: 'active',
-    },
-  ],
-  dispatches: [
-    {
-      id: id(8),
-      entityId: 1,
-      dispatchNo: 42,
-      challanNo: 'SS/DC/2026-27/0009',
-      customerName: 'Ramesh Traders',
-      state: 'ready',
-    },
-  ],
-  purchaseOrders: [
-    {
-      id: id(9),
-      entityId: 1,
-      poNo: 'SS/PO/2026-27/0003',
-      vendorName: 'Ramesh Cables',
-      state: 'draft',
-    },
-  ],
-  vendors: [{ id: id(10), name: 'Cables by Ramesh', city: 'Jaipur' }],
-  serials: [
-    {
-      id: id(6),
-      entityId: 3,
-      serialNo: 'KSB2026A0417',
-      sku: 'PMP-5HP',
-      itemName: 'Submersible pump 5 HP',
-      state: 'in_stock',
-    },
-  ],
-  people: [{ id: id(3), displayName: 'Ramesh Kale', email: 'ramesh.kale@shakti.test' }],
-  staff: [{ id: id(11), entityId: 1, name: 'Kale Ramesh', office: null }],
 };
 
 /** A page's or an action's name, as the shell gives it from the catalogue. */
@@ -431,7 +365,6 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
       'store_manager',
       'inventory_manager',
       'project_manager',
-      'field_engineer',
       'accounts',
     ],
   },
@@ -518,7 +451,6 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
       'store_manager',
       'inventory_manager',
       'project_manager',
-      'field_engineer',
       'accounts',
     ],
   },

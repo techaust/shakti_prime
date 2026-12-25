@@ -3095,7 +3095,9 @@
       "tallyCheck": "We couldn't find this daily check",
       "tallyRecord": "We couldn't find this record from Tally"
     },
-    "missingBody": "It may have been removed, or it is not one you look after."
+    "missingBody": "It may have been removed, or it is not one you look after.",
+    "withColleague": "This customer is now with a colleague",
+    "withColleagueBody": "You no longer look after this customer, so the page does not open for you."
   },
   "paletteFound": {
     "customer": "{type, select, dealer {Dealer} other {Customer}}",

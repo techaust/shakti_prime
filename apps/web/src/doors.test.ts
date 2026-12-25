@@ -1,11 +1,23 @@
-import { STAFF_ROLE_KEYS, type Principal, type StaffRoleKey } from '@shakti/contracts';
+import {
+  STAFF_ROLE_KEYS,
+  type PermissionGrant,
+  type Principal,
+  type RecordSearchDto,
+  type StaffRoleKey,
+} from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
+import { searchRecords } from '@shakti/domain';
+import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { createTranslator } from 'next-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
-import { OWN_SCREENS, PALETTE_ACTIONS } from './screens/palette';
-import { staffMenu, staffSettings, visibleNav } from './screens/menu-access';
+import { NAV_ITEMS } from './nav';
+import { FOUND } from './screens/found-records.fixture';
+import { staffMenu, staffSettings, visibleActions, visibleNav } from './screens/menu-access';
+import { foundEntries, OWN_SCREENS } from './screens/palette';
 
 // Every door the shell shows a role opens for that role (W51 of docs/runs/phase7/joined-walk.md): the
 // lines of the menu, the settings, the screens and the actions the search offers, and each kind of
@@ -55,13 +67,16 @@ vi.mock('next-intl/server', () => ({
 type PageModule = {
   default: (props: { params: Promise<object>; searchParams: Promise<object> }) => unknown;
 };
-const PAGES = import.meta.glob<PageModule>('./app/(bos)/**/page.tsx');
+const BOS = join(import.meta.dirname, 'app', '(bos)');
+const PAGES = readdirSync(BOS, { recursive: true, encoding: 'utf8' })
+  .map((file) => file.replaceAll('\\', '/'))
+  .filter((file) => file.endsWith('/page.tsx'));
 
 /** The page an address opens, with the values its folders take; a named folder before one that takes any. */
 function pageOf(pathname: string) {
   const parts = pathname.split('/').slice(1);
-  const matches = Object.keys(PAGES).flatMap((file) => {
-    const folders = file.split('/').slice(3, -1);
+  const matches = PAGES.flatMap((file) => {
+    const folders = file.split('/').slice(0, -1);
     const params: Record<string, string> = {};
     const fits =
       folders.length === parts.length &&
@@ -84,8 +99,7 @@ function pageOf(pathname: string) {
 async function knock(address: string, from: readonly string[] = []): Promise<string> {
   const { pathname, searchParams } = new URL(address, 'http://localhost');
   const { file, params } = pageOf(pathname);
-  const { default: page } = (await PAGES[file]?.()) ?? {};
-  if (page === undefined) throw new Error(`no page in ${file}`);
+  const { default: page } = (await import(join(BOS, file))) as PageModule;
   try {
     await page({
       params: Promise.resolve(params),
@@ -102,13 +116,16 @@ async function knock(address: string, from: readonly string[] = []): Promise<str
   return 'open';
 }
 
-function signIn(roleKey: StaffRoleKey, entityIds: readonly number[]) {
-  const permissions = grantsForRole(roleKey);
+function signIn(
+  roleKey: StaffRoleKey,
+  entityIds: readonly number[],
+  permissions: readonly PermissionGrant[] = grantsForRole(roleKey),
+): Principal {
   const principal = {
     id: '01990000-0000-7000-8000-00000000d001',
     kind: 'user',
     entityIds,
-    roleKeys: [roleKey],
+    roleKey,
     permissions,
   } as unknown as Principal;
   caller.session = {
@@ -142,7 +159,6 @@ function doors(role: StaffRoleKey): string[] {
     ...(menu.settings === undefined ? [] : [menu.settings]),
     ...(menu.myWork === undefined ? [] : [menu.myWork]),
   ];
-  const held = new Set(grants.map((g) => g.key));
   return [
     ...new Set<string>([
       ...entries.flatMap((entry) => [entry.href, ...entry.screens.map((s) => s.href)]),
@@ -150,8 +166,83 @@ function doors(role: StaffRoleKey): string[] {
         group.lines.flatMap((line) => [line.href, ...line.screens.map((s) => s.href)]),
       ),
       ...visibleNav(grants).map((item) => item.href),
-      ...PALETTE_ACTIONS.filter((a) => a.requires.every((g) => held.has(g.key))).map((a) => a.href),
+      ...visibleActions(grants).map((a) => a.href),
       ...OWN_SCREENS.flatMap((screen) => screen.href ?? []),
     ]),
   ];
 }
+
+/** The kinds of record the search reads for the person, by the statement it makes. */
+async function kindsFound(principal: Principal) {
+  const statements: string[] = [];
+  // A read built step by step, such as the team members': its last step answers.
+  const built: object = new Proxy(
+    {},
+    { get: (_, step) => (step === 'limit' ? () => FOUND.people : () => built) },
+  );
+  const tx = {
+    execute: (query: SQL) => {
+      statements.push(new PgDialect().sqlToQuery(query).sql);
+      return Promise.resolve([]);
+    },
+    select: () => built,
+  };
+  const answer = await searchRecords(
+    { tx, principal, entityIds: principal.entityIds } as unknown as Parameters<
+      typeof searchRecords
+    >[0],
+    { q: 'zz9' },
+  );
+  const text = statements.join();
+  const read = Object.entries(FOUND)
+    .filter(
+      ([kind]) => text.includes(` as "${kind}"`) || answer[kind as keyof typeof FOUND].length > 0,
+    )
+    // Each of the person's own company, as every answer is.
+    .map(([kind, hits]) => [
+      kind,
+      hits.map((hit) => ('entityId' in hit ? { ...hit, entityId: principal.entityIds[0] } : hit)),
+    ]);
+  return { ...answer, ...Object.fromEntries(read) } as RecordSearchDto;
+}
+
+describe.each([
+  ['in one company', [1]],
+  ['in two companies at once', [1, 2]],
+])('every door of the shell opens, %s', (_, companies) => {
+  it.each(STAFF_ROLE_KEYS)('%s: the menu, the settings and the search of pages', async (role) => {
+    signIn(role, companies);
+    const addresses = doors(role);
+    expect(addresses.length).toBeGreaterThan(4);
+    const answers = [];
+    for (const address of addresses) answers.push(await knock(address));
+    expect(answers.filter((answer) => answer !== 'open')).toEqual([]);
+  });
+
+  it.each(STAFF_ROLE_KEYS)('%s: each record the search finds', async (role) => {
+    const found = await kindsFound(signIn(role, companies));
+    const answers = [];
+    for (const entry of foundEntries('zz9', found)) answers.push(await knock(entry.href));
+    expect(answers.filter((answer) => answer !== 'open')).toEqual([]);
+  });
+});
+
+describe('the test itself', () => {
+  it('meets a closed door: somebody with no grant opens no screen that asks for one', async () => {
+    signIn('executive', [1], []);
+    const open = [];
+    for (const { href, requires } of NAV_ITEMS) {
+      if (requires.length > 0 && (await knock(href)) === 'open') open.push(href);
+    }
+    expect(open).toEqual([]);
+  });
+
+  it('knows what a role finds: an engineer vendors and no purchase order', async () => {
+    const kinds = async (role: StaffRoleKey) =>
+      Object.entries(await kindsFound(signIn(role, [1])))
+        .filter(([, hits]) => hits.length > 0)
+        .map(([kind]) => kind);
+    expect(await kinds('field_engineer')).toEqual(['customers', 'orders', 'projects', 'vendors']);
+    expect(await kinds('executive')).toEqual(Object.keys(FOUND));
+  });
+});

@@ -454,7 +454,7 @@ import {
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
-import { recordIsHere } from '../../src/queries/shell/record-place';
+import { recordIsHere, wentToColleague } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import { getProjectHandover, listProjectMilestoneSends } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
@@ -1257,6 +1257,7 @@ const firstCompany = (ctx: RequestContext): RequestContext => ({
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // Whether a record of an address is in the caller's companies (the not-found page).
+  wentToColleague: (ctx) => wentToColleague(ctx, { kind: 'customer', id: newId() }),
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // The people who need an administrator, read from the audit trail, leads and invitations.
   peopleWhoNeedYou: (ctx) => listUsers(ctx, { limit: 20, view: 'needs_you' }, new Date(NOW)),
