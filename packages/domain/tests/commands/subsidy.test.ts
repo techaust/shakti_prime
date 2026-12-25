@@ -1244,7 +1244,7 @@ describe('papers sent again since they were read (AGENTS.md §5)', () => {
           await returned();
           return again;
         },
-        press: (seen) => executeCommand(gm, {}, command, { ...gate, ...answered, seen }),
+        press: (seen) => run<SubsidyFlowDto>(gm, command, { ...gate, ...answered, seen }),
         record,
       });
       expect(told).toMatchObject({

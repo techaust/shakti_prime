@@ -6,7 +6,7 @@ import type {
   SetPriceInput,
 } from '@shakti/contracts';
 import { useEffect, useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
 import {
@@ -303,6 +303,7 @@ describe('against what the database holds', () => {
   let by: AsReadChange['by'];
   /** How far the page's clock is ahead: a person takes a moment to read what a box says. */
   let ahead: number;
+  let clock: MockInstance<() => number>;
   const aSecondLater = () => {
     ahead += 1000;
   };
@@ -310,7 +311,7 @@ describe('against what the database holds', () => {
   beforeEach(() => {
     ahead = 0;
     const now = performance.now.bind(performance);
-    vi.spyOn(performance, 'now').mockImplementation(() => now() + ahead);
+    clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + ahead);
     stored = Object.fromEntries(rows.map((r) => [r.id, r.price]));
     list = { state: 'draft', effectiveFrom: '2027-01-01', approvedAt: null };
     answered = new Map();
@@ -348,7 +349,7 @@ describe('against what the database holds', () => {
   });
 
   afterEach(() => {
-    vi.mocked(performance.now).mockRestore();
+    clock.mockRestore();
   });
 
   async function enter(n: number, value: string) {
@@ -567,6 +568,7 @@ describe('against what the database holds', () => {
     await press('Escape');
     await settled();
     expect(box(2).value).toBe('777');
+    await type(2, '77');
     await enter(2, '777');
     const [first, second, ...more] = vi.mocked(actions.setPrice).mock.calls;
     expect(first?.[0]).toMatchObject({ seen: { state: 'draft', price: '200.00' } });
