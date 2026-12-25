@@ -127,6 +127,10 @@ const items = (id: string, entity = 1) =>
 const choice = (id: string, kind: string, record: string, chosen = 'keep', entity = 1) =>
   sql`select c.others_left as left from app.choose_privacy_items(
         ${entity}::smallint, ${id}::uuid, ${kind}, array[${record}::uuid], ${chosen}) c`;
+const copyChats = (id: string, entity = 1) =>
+  sql`select * from app.privacy_copy_chats(${entity}::smallint, ${id}::uuid)`;
+const chooseChat = (id: string, thread: string, chosen = 'theirs', entity = 1) =>
+  sql`select * from app.choose_privacy_copy_chat(${entity}::smallint, ${id}::uuid, ${thread}::uuid, ${chosen})`;
 const eraseAll = (id: string, entity = 1) =>
   sql`select app.erase_privacy_subject(${entity}::smallint, ${id}::uuid) as answer`;
 
@@ -134,7 +138,13 @@ const waits = (on = account) => sql`select app.customer_erasure_waits(${on}::uui
 
 describe('the definers', () => {
   it('refuse who may not run them, and a company outside the request', async () => {
-    for (const query of [items(erasure), choice(erasure, 'note', note), eraseAll(erasure)]) {
+    for (const query of [
+      items(erasure),
+      choice(erasure, 'note', note),
+      eraseAll(erasure),
+      copyChats(access),
+      chooseChat(access, newId()),
+    ]) {
       for (const [who, principal] of refused) {
         expect((await failure(as(principal, query))).code, who).toBe('42501');
       }
@@ -144,6 +154,8 @@ describe('the definers', () => {
       items(erasure, 2),
       choice(erasure, 'note', note, 'keep', 2),
       eraseAll(erasure, 2),
+      copyChats(access, 2),
+      chooseChat(access, newId(), 'theirs', 2),
     ]) {
       expect((await failure(as(exec, query))).code).toBe('42501');
     }
@@ -185,6 +197,19 @@ describe('the definers', () => {
       'privacy_lead_has_several app_reader',
       'privacy_lead_has_several app_user',
     ]);
+  });
+
+  it('of a copy answer only for a person who asks to see their records', async () => {
+    expect(await as(exec, copyChats(erasure))).toEqual([]);
+    expect(await as(exec, copyChats(newId()))).toEqual([]);
+    expect(await failure(as(exec, chooseChat(erasure, newId())))).toMatchObject({
+      constraint: 'privacy_request_transition_not_allowed',
+    });
+    expect(await failure(as(exec, chooseChat(access, newId())))).toMatchObject({
+      constraint: 'privacy_item_not_asked',
+    });
+    // An erasure's words for a choice are not a copy's.
+    expect((await failure(as(exec, chooseChat(access, newId(), 'erase')))).code).toBe('23514');
   });
 
   it('answer only for an erasure in hand, and take only what it asks about', async () => {

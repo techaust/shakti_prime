@@ -305,6 +305,43 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
   });
 
+  test('leaves a chat on a phone somebody else has too out of the copy until it is marked as theirs', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'See their records', j.numberPerson, 'Asked by letter for a copy');
+    await expect(page.getByText("Chats we can't tell are theirs")).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(
+      page.getByRole('heading', { name: "Chats we can't tell are theirs" }),
+    ).toBeVisible();
+    await expect(page.getByText(PRIVACY_NUMBER_CHAT, { exact: true })).toBeVisible();
+    const chat = page.getByRole('group', { name: /Whose chat this is/ });
+    await expect(chat.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-copy-chat', {
+      mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
+    });
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
+    await (await hydrated(chat.getByText('Theirs', { exact: true }))).click();
+    await saved;
+    await page.reload();
+    await expect(chat.getByRole('radio', { name: 'Theirs', exact: true })).toBeChecked();
+    // The copy then holds it, with their name and number.
+    await (await hydrated(page.getByRole('button', { name: 'Prepare a copy' }))).click();
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByText(/^WhatsApp messages: 1 record$/)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await (await hydrated(page.getByRole('button', { name: 'Mark answered' }))).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer.getByLabel('What they were told').fill('We sent the copy by post.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+    await expect(chat).toHaveCount(0);
+  });
+
   test('is asked about a chat on a phone somebody else has too, and tells the person it was kept', async ({
     page,
   }) => {

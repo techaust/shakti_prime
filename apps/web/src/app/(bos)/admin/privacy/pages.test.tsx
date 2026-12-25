@@ -1,12 +1,18 @@
 import { newId, type PermissionGrant, type PrivacyRequestDto } from '@shakti/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CopyChats } from '../../../../components/privacy/copy-chats';
 import { ErasureAfter, ErasureBefore } from '../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../components/privacy/privacy-case-screen';
+import { FailureMessage } from '../../../../components/screens/failure';
 
 // What a case's page hands to its screen when the records of an erasure can, and cannot, be read.
 // The answers are stand-ins; the read itself is proved on the database.
 
-const reads = vi.hoisted(() => ({ getPrivacyRequest: vi.fn(), listPrivacyItems: vi.fn() }));
+const reads = vi.hoisted(() => ({
+  getPrivacyRequest: vi.fn(),
+  listPrivacyItems: vi.fn(),
+  listPrivacyLeftOut: vi.fn(),
+}));
 const grants = vi.hoisted((): { permissions: PermissionGrant[] } => ({ permissions: [] }));
 
 vi.mock('next/navigation', () => ({
@@ -57,6 +63,7 @@ beforeEach(() => {
   grants.permissions = [READ, WRITE];
   reads.getPrivacyRequest.mockResolvedValue({ ok: true, data: request });
   reads.listPrivacyItems.mockResolvedValue({ ok: true, data: read });
+  reads.listPrivacyLeftOut.mockResolvedValue({ ok: true, data: { chats: [] } });
 });
 
 describe('a case of an erasure', () => {
@@ -99,5 +106,37 @@ describe('a case of an erasure', () => {
     grants.permissions = [READ];
     expect((await page()).before).toBeUndefined();
     expect(reads.listPrivacyItems).not.toHaveBeenCalled();
+  });
+});
+
+describe('a case of a copy', () => {
+  const subject = { kind: 'contact' as const, id: newId() };
+  const access = { ...request, kind: 'access' as const, subject };
+
+  it('hands on the chats nobody can tell are theirs, to who handles it alone', async () => {
+    reads.getPrivacyRequest.mockResolvedValue({ ok: true, data: access });
+    expect((await page()).told).toMatchObject({ type: CopyChats, props: { chats: [] } });
+    expect(reads.listPrivacyLeftOut.mock.calls).toEqual([[{ entityId: 1, requestId: id }]]);
+    expect(reads.listPrivacyItems).not.toHaveBeenCalled();
+    grants.permissions = [READ];
+    expect((await page()).told).toBeNull();
+    expect(reads.listPrivacyLeftOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that they could not be read, never that there are none', async () => {
+    reads.getPrivacyRequest.mockResolvedValue({ ok: true, data: access });
+    reads.listPrivacyLeftOut.mockResolvedValue({ ok: false, error: 'internal' });
+    expect((await page()).told).toMatchObject({ type: FailureMessage });
+  });
+
+  it.each([
+    ['received', 'contact'],
+    ['refused', 'contact'],
+    ['in_progress', 'employee'],
+  ])('asks about none while it is %s, for a subject of the kind %s', async (state, kind) => {
+    const data = { ...access, state, subject: { ...subject, kind } };
+    reads.getPrivacyRequest.mockResolvedValue({ ok: true, data });
+    await page();
+    expect(reads.listPrivacyLeftOut).not.toHaveBeenCalled();
   });
 });
