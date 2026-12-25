@@ -918,6 +918,8 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 
 ### Check of the fixes, people (seat 4, lane 1003)
 
+*The lead answered this check on 25-12-2026 at 15:55 (above: P12 blocks, one more round in two steps). I agree with it and add nothing; what follows is of the code before that round.*
+
 25-12-2026, Opus 5.6 at high, on the fix round's code at `08c7e3ed7`: its production build, on a database that was empty (the four migrations ran on it). The households were made anew by the commands. "Tried" is on the screens with the stored row read beside it.
 
 #### New findings
@@ -944,7 +946,7 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 | P3 | **Mended.** Naresh's copy holds his enquiry and his note; the Read me and the case say what is left out. One sentence is untrue for the one who asked himself (P20) | `asked-by-another.test.ts`, read |
 | P4 | **In part.** The row now says "Names this person. Mahesh Privacy, phone ending 2112, asked on 25-12-2026. Somebody who gave the name Pooja Thirdname …". Above it still stands "we can't tell whether these records belong to this person", and after *Keep* the answer still tells Naresh "we could not tell whether they are yours", for the enquiry that names him. The name a form gave is listed among the notes as a bare name, with no word of what it is | `who-asked.test.tsx`, read |
 | P5 | **Mended** in the list, the queue, the search and Calling | The list's words: **not caught** (P21); the answer behind them: caught |
-| P6 | **Mended.** "Another person asked on this number, as Vikas Webson", on Calling and in the history, for a new lead and for one joined; gone from every table with an erasure that takes it | `set-lead-person.test.ts`, read |
+| P6 | **Mended.** "Another person asked on this number, as Vikas Webson", on Calling and in the history, for a new lead and for one joined. Whose copy such words go to after a press on "Who asked?" is seat 11's R1; I did not see it, since I read no copy after that press | `set-lead-person.test.ts`, read |
 | P7 | **Mended.** "Hariram Farmer already has an open lead for this. The enquiry from Mukesh Farmer was added to it", and "Enquired again: Mukesh Farmer" | Caught for the form |
 | P8 | **Mended.** "It goes to Bhanwar Convert, phone ending 2109. Lokesh Convert asked …"; the refusal names whose agreement is missing; a change meanwhile is refused and shown (P19 beside it) | `who-asked.test.tsx`, `whatsapp-quotes.test.ts`, read |
 | P9 | **Mended**, built here: below | Caught: a colleague written over, a message still sent |
@@ -961,7 +963,7 @@ The person who left (N9 of the brief's household, a number given on): there is s
 - **A colleague at the same moment:** nothing is written over; "What you read: Kamla. Now: Dinesh", and the second press saves.
 - **After it,** the name, the last four digits, the opening line's language, the script's card and the queue follow at once. The number already shown and the calling rules do not (P12, P13), nor the chat (P22). The quote on its way to the father was not sent, and the chat says why; the quote's page does not (P14).
 - **Who may:** asked of the server, a caller for another's lead and one of another company get "not found"; Accounts, the project manager, the field engineer, HR and the inventory manager are refused; the General Manager passes. A team lead with a team was not tried by me.
-- **Sizes:** 1280, 400 and 320 px, light or dark, and letters at 200 %: axe clean, nothing wider than the page, every target at least 44 px high on a phone. At 320 px the question is longer than the screen and scrolls; at 200 % it is about four screens long to Save.
+- **Sizes:** 1280, 400 and 320 px, light or dark, and letters at 200 %: axe clean, nothing wider than the page, the button, the choices and Save at least 44 px high on a phone. At 320 px the question is longer than the screen and scrolls; at 200 % it is about four screens long to Save.
 
 #### The brothers, whole
 - **The copies, file by file.** Naresh's holds himself, his number, his enquiry, his note, his place and his chat; Mahesh's the same of his. Neither holds the other's name, number, note, chat or web message, nor the third person's.
@@ -972,7 +974,17 @@ The person who left (N9 of the brief's household, a number given on): there is s
 #### Checks
 - **The journeys**, pictures ignored: calling, converting, privacy, whatsapp-quotes, leads, customers, click-to-dial, schedule, duplicates, the incoming call and the walk-in, 91 passed in each of light, dark and phone; none failed, none tried twice.
 - **Planted faults:** 13. Six were caught (above and the Owner said to have asked); seven in the pages were not (P21).
-- **The db security suite,** whole: 3,999 passed. The domain and web files run as this is written.
+- **The db security suite,** whole: 3,999 passed. The domain files of this slice and its neighbours, `tests/security` with them: 919 passed in 39 files. The web files that touch it, named one by one: 283 passed in 16 files, run without the machine's lock at the lead's word, with nothing else running.
+
+#### Not checked
+- Web's other security files and domain's: the round's own figures, on `738da13a5`.
+- A copy read after "Who asked?" (seat 11's R1), an erasure of the name a form gave with *Erase* chosen, and a team lead with a team pressing "Who asked?".
+- Orders, dispatches, handovers and payment reminders on their way when the person changes: the quote alone was tried on the screens.
+- P12 on Converting: the same code, read and not tried. A real call or message, a screen reader, the pinned pictures.
+- Seat 10's round and the merge with `feat/vs-leads`.
+
+#### Verdict
+**The code of `08c7e3ed7` may not be merged yet.** First P12, since it puts the wrong number under the right name in the very use the question is made for, and with it seat 11's R1. P21 comes before the pages are drawn anew, or nothing tells when P1 is lost again; P13 and P14 belong with P12. P15, the rest of P4, P19 and P20 are words that are not true, and small. P16, P17, P18 and P22 can follow. Everything else I found in the first review is mended: whom a lead names, whose number stands beside it, whose chat a quote goes to, and what each brother gets and leaves behind were right in every case I tried.
 
 ### The fixes checked, data and rights (seat 11, lane 995)
 
