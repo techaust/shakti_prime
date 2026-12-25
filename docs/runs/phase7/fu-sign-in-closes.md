@@ -83,6 +83,10 @@ The reads of who left and whom the night closed (`listLeftSignIns`, `listNightCl
 
 **Plan** of the night's list with the new answer, as `app_reader` over the four companies, 94 rows of the week: 29.7 ms, against 10.4 ms without it; the list holds one week alone.
 
+### 25-12-2026, 20:03, the lead: the review ruled
+
+Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, by its own smallest mends, on this branch after one merge of `origin/join/two`: SC1 and SC2 are one change (whom the night does not close is told at once; whom it closes by itself is left out); SC3's lock in both commands. The pictures and the journeys come with GitHub's run. `report: fu-sign-in-closes mends`. `fix/fu-web-types` goes first.
+
 ## Review
 
 ### 25-12-2026, seat 19 (lane 1194): the review of `01c24b681`, on the merged tree `683777d47`
