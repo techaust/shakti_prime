@@ -19,6 +19,7 @@ import {
   settled,
   unmount,
 } from '../../testing/mount';
+import { CompaniesInViewProvider } from '../screens/opened-for';
 import { PriceSheet, SheetNotice, SheetTabs, TypedPricesHolder } from './price-sheet';
 import { ApproveList } from './sheet-actions';
 
@@ -89,17 +90,19 @@ beforeEach(async () => {
     },
   });
   await mount(
-    <TypedPricesHolder priceListId={LIST} counts={sheet(rows).counts} asked={{}}>
-      <SheetTabs priceListId={LIST} open="not_priced" params={{}} />
-      <ApproveList priceListId={LIST} listName="Retail" from="01-01-2027" setByOthers={[]} />
-      <SheetNotice>{null}</SheetNotice>
-      <PriceSheet
-        first={sheet(rows)}
-        input={{ priceListId: LIST, view: 'not_priced' }}
-        typing
-        listName="Retail"
-      />
-    </TypedPricesHolder>,
+    <CompaniesInViewProvider companies={[1]}>
+      <TypedPricesHolder priceListId={LIST} counts={sheet(rows).counts} asked={{}}>
+        <SheetTabs priceListId={LIST} open="not_priced" params={{}} />
+        <ApproveList priceListId={LIST} listName="Retail" from="01-01-2027" setByOthers={[]} />
+        <SheetNotice>{null}</SheetNotice>
+        <PriceSheet
+          first={sheet(rows)}
+          input={{ priceListId: LIST, view: 'not_priced' }}
+          typing
+          listName="Retail"
+        />
+      </TypedPricesHolder>
+    </CompaniesInViewProvider>,
   );
 });
 afterEach(unmount);
@@ -138,7 +141,8 @@ it('saves a price on Enter, goes to the box under it, and shows the server’s c
       price: '1250.00',
       seen: { state: 'draft', price: null },
     },
-    expect.any(String),
+    // With the company of the page, since a typed price is no form.
+    { key: expect.any(String) as string, openedFor: [1] },
   );
   await save.answer(0, saved('1250.00'));
   expect(rowOf(1)).toContain(words.saved);
@@ -217,11 +221,11 @@ it('tries a lost price again with the same key, so that it is saved once', async
   await read.answer(0, { ok: true, data: sheet([rows[0]]) });
   expect(rowOf(1)).toContain(en.errors.internal);
   const firstKey = vi.mocked(actions.setPrice).mock.calls[0]?.[1];
-  expect(firstKey).toEqual(expect.any(String));
+  expect(firstKey).toEqual({ key: expect.any(String) as string, openedFor: [1] });
   actions.setPrice = save.action;
   await click(button(words.tryAgain, table()));
   expect(save.action).toHaveBeenCalledOnce();
-  expect(save.action.mock.calls[0]?.[1]).toBe(firstKey);
+  expect(save.action.mock.calls[0]?.[1]).toEqual(firstKey);
 });
 
 it('keeps what was typed over a price while that one was being saved', async () => {
