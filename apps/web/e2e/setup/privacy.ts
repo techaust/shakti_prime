@@ -8,7 +8,9 @@
 // and two notes nothing shows to be either's (fu-erase-own), with a file the tele-caller uploaded and
 // never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its
 // person's erasure waits for; a sixth had one, cancelled since, so its case can be finished.
-import { newId } from '@shakti/contracts';
+// The customer who is erased has a WhatsApp chat with messages both ways and a reply an assistant
+// drafted in it (fu-erase-assistants): the words go, and the chat then says so.
+import { AGENT_PRINCIPAL_IDS, newId } from '@shakti/contracts';
 import { asMigrator, PIPELINE_SEED, stageId, tierId } from '@shakti/db/testing';
 import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf, privacySharedNotes } from '../support/users';
 
@@ -41,6 +43,44 @@ async function addSubsidyProject(m: Sql, account: string, by: string): Promise<v
               'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', ${by}, ${by})`;
     await tx`insert into subsidy_applications (id, entity_id, project_id, state, discom, created_by)
       values (${newId()}, ${ENTITY}, ${project}, 'survey', 'Journey electricity company', ${by})`;
+  });
+}
+
+/**
+ * A chat with the person, both ways, and a reply an assistant drafted in Shadow, long ago so that no
+ * figure of the assistants' record counts it. Written as it stands, past the guards of a new message.
+ */
+async function addChat(
+  m: Sql,
+  who: { account: string; phone: string; person: string },
+  by: string,
+): Promise<void> {
+  const [thread, run] = [newId(), newId()];
+  const agent = AGENT_PRINCIPAL_IDS['agent:concierge'];
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, contact_phone_id,
+                                           last_inbound_at, created_by)
+      select ${thread}, ${ENTITY}, c.id, ${who.phone.slice(1)}, ${who.account}, p.id, now() - interval '3 days', ${by}
+        from entity_channels c, contact_phones p
+       where c.entity_id = ${ENTITY} and c.channel = 'whatsapp' and p.e164 = ${who.phone}`;
+    await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
+                                            body_masked, created_at)
+      values (${newId()}, ${ENTITY}, ${thread}, 'inbound', 'text', ${`wamid.e2e.${newId()}`},
+              ${`This is ${who.person}. When will the pump come?`}, now() - interval '3 days')`;
+    await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status,
+                                            sent_by, created_at)
+      values (${newId()}, ${ENTITY}, ${thread}, 'outbound', 'text',
+              ${`Namaste ${who.person}, it comes on Friday.`}, 'read', ${by}, now() - interval '2 days')`;
+    await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome,
+                                     request_id, created_at)
+      values (${run}, ${ENTITY}, 'agent:concierge', ${agent}, 'whatsapp_reply', 'messaging.reply.send',
+              'shadowed', ${run}, '2001-01-01')`;
+    await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy,
+                                        state, created_by, created_at)
+      values (${newId()}, ${ENTITY}, ${run}, 'agent:concierge', 'messaging.reply.send',
+              ${tx.json({ entityId: ENTITY, threadId: thread, accountId: who.account, body: `Dear ${who.person}` })},
+              'shadow', 'shadowed', ${agent}, '2001-01-01')`;
   });
 }
 
@@ -140,7 +180,10 @@ async function ensurePerson(
   await m`delete from contact_phones where e164 = ${phone}`;
   await m`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
           values (${newId()}, ${contact}, ${phone}, true, ${by})`;
-  if (extra === 'subsidy') await addSubsidyProject(m, account, by);
+  if (extra === 'subsidy') {
+    await addSubsidyProject(m, account, by);
+    await addChat(m, { account, phone, person }, by);
+  }
   if (extra === 'merged') await addMergedCustomer(m, account, `${farm} before`, by);
   if (extra === 'order') await addOpenOrder(m, account, by);
   if (typeof extra === 'object') {

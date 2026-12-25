@@ -106,9 +106,20 @@ test.describe('as the Executive, privacy cases', () => {
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
     await savedMessagesGone(page);
+    // The customer's page, for the chat afterwards: the case leads to it from what goes unasked.
+    await page.getByRole('link', { name: 'Show them' }).click();
+    const customer = await page
+      .getByRole('link', { name: j.eraseFarm, exact: true })
+      .first()
+      .getAttribute('href');
     await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
     const erase = page.getByRole('dialog', { name: "Erase this person's records" });
     await expect(erase.getByText("This can't be undone.")).toBeVisible();
+    await expect(
+      erase.getByText(
+        'In a WhatsApp chat, the messages go, theirs and ours, and the files they sent.',
+      ),
+    ).toBeVisible();
     // Which person of that name, what goes, and that the answer's address goes with it.
     await expect(erase.getByText(`(on the customer ${j.eraseFarm}, phone ending`)).toBeVisible();
     await expect(erase.getByText('These are theirs, so they are erased too:')).toBeVisible();
@@ -133,6 +144,18 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
     // The button that asked is gone, so a keyboard goes on from the section's heading.
     await expect(page.getByRole('heading', { name: 'Erasing their records' })).toBeFocused();
+    // Both sides of the chat, what an assistant drafted in it, and where a name may still stand.
+    await expect(page.getByText('2 WhatsApp messages', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('1 suggestion an assistant wrote about them', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('and is removed 90 days after it was last used.', { exact: false }),
+    ).toBeVisible();
+    await savedMessagesGone(page);
+    await snap(page, 'privacy-erased', {
+      mask: [page.getByText(/Received \d/), page.getByText(/\d{2}-\d{2}-\d{4}/)],
+    });
     await expect(page.getByRole('button', { name: 'Refuse' })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
@@ -143,6 +166,12 @@ test.describe('as the Executive, privacy cases', () => {
       .fill('Your records are erased; we keep only the record of changes the law requires.');
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+
+    // The chat stays with its times, and says for each message that its words were erased.
+    await page.goto(customer ?? '');
+    await expect(page.getByText('The words of this message were erased.')).toHaveCount(2);
+    await expect(page.getByText(j.erasePerson)).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('says that a customer merged into the person’s is erased too, before it is confirmed', async ({
