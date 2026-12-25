@@ -69,7 +69,8 @@ const Sent = vi.hoisted(
 );
 /** What the list of dispatches asks for. */
 const dispatches = vi.hoisted(() => {
-  const none = (data: object) => vi.fn((_input: unknown) => Promise.resolve({ ok: true, data }));
+  const none = (data: object) =>
+    vi.fn<(input: unknown) => Promise<unknown>>(() => Promise.resolve({ ok: true, data }));
   return {
     listDispatchWork: none({ items: [], nextCursor: null }),
     readDispatchTabs: none({ toDo: 2, onTheRoad: 0, delivered: 0 }),

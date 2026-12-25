@@ -36,9 +36,6 @@ export function SerialMore({
   // The item that was chosen goes with the menu: the forms belong to the menu's button.
   const button = useRef<HTMLButtonElement>(null);
   const returnFocusTo = () => [button.current];
-  const from = (open: (button: HTMLElement) => void) => () => {
-    if (button.current !== null) open(button.current);
-  };
   return (
     <>
       <MoreMenu
@@ -52,7 +49,9 @@ export function SerialMore({
                 {
                   id: 'label',
                   label: labels('firstLabel'),
-                  onSelect: from(label.open),
+                  onSelect: () => {
+                    if (button.current !== null) label.open(button.current);
+                  },
                 },
               ]
             : []),
@@ -62,7 +61,9 @@ export function SerialMore({
                 {
                   id: 'certificate',
                   label: certificate.current === null ? t('dcrRecord') : t('dcrChange'),
-                  onSelect: from(number.open),
+                  onSelect: () => {
+                    if (button.current !== null) number.open(button.current);
+                  },
                 },
               ]),
         ]}
