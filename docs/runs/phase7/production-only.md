@@ -1040,6 +1040,7 @@ Reviewer: Opus 5.6 at high. The code reviewed is `199ba1e29`; what came after it
 | N4 | low | Things in Supabase's schemas that stand on the app's tables go unnamed | tried |
 | N5 | low | A look without a network goes on for 20 seconds and says one reason eight times | tried |
 | N7 | low | A note written over by hand leaves a state that no word ends | tried |
+| N9 | low | No test notices when the database's address is given to the AWS program | tried |
 | N8 | low | "Nothing was changed" when the logins were just barred (seat 14's R5, medium there) | tried |
 
 #### The findings
@@ -1066,6 +1067,8 @@ Step 2 drops everything, step 3 then fetches the copy and compares its SHA-256. 
 **N7, low. A stopped run whose note is written over or taken off by hand cannot be ended by any word, and is told untrue things** (`database.ts`, `phaseIn`). *Tried,* 12 ways (emptied, dropped or made again; the owner's mark set over the note, or no comment; `empty` and `back`): all 12 refuse, with every login barred. After the owner's mark, `back` says "this would remove the tables of a database that is whole", and with no comment both say "if it was emptied already, there is nothing to do". *Fix:* one line in the runbook, "between a stopped run and its end nobody touches the comments", and words for a database whose logins are barred: "a clean start was stopped here and its note is gone; ask the lead developer".
 
 **N8, low. "Nothing was changed" when `back` has just barred the logins** (`back.ts`, `standing`). *Tried:* the connection cut at the answer of the commit that bars them: the logins barred, and that sentence. The site would answer nobody and no one would know why. *Fix:* set `standing` before that commit, as `run.ts` does with `unknown`.
+
+**N9, low. The filter that keeps the database's address from the AWS program has no test** (`files-store.ts`, `awsAnswer`; `pg-tools.ts`, `settings`). *Tried:* taken out, every test passes. *Fix:* one test with a stand-in named `aws` on the PATH that writes down the names it is given, and the same for `pg_restore`.
 
 #### The findings of the early check, again
 | | State | How, this time |
@@ -1106,7 +1109,7 @@ Step 2 drops everything, step 3 then fetches the copy and compares its SHA-256. 
 - **Memory and time:** 1 GB of rows is read with 120 MB above rest, 6 seconds each way. One row of 50 MB takes 23 seconds, and it grows with the square of its length; the app has none like it.
 
 #### The three guards not taken out before
-The certificate: three ways out of it (not checked, not asked for, a hosted address taken for a local one), each noticed by `connection.test.ts`. The other two are being run.
+The certificate: three ways out of it (not checked, not asked for, a hosted address taken for a local one), each noticed by `connection.test.ts`. The reading to the copy's last block: its program's failure not read, a copy that ends inside a table, its SHA-256 not compared, each noticed by one test. **Not noticed (N9):** the address kept from the AWS program (`awsAnswer`: the whole filter taken out, and the small letters alone), and this shell's settings kept from `pg_restore`; 89 security tests and the unit tests pass without them.
 
 #### Not tried
 Anything hosted. Windows and PowerShell (seat 1's half). A copy made by a real server of version 16: `pg_dump` 16 refuses to read this one, so only the copy's head was changed. Ctrl-C on a terminal, which was tried in the early check. Two thirds of the single statements inside the dropping.
