@@ -59,4 +59,56 @@ The order, the words and the rule "a line stands while its command would refuse"
 - A line that several companies share is one line with their names, never one for each; more than three names are "and 1 more".
 - On the first morning after the clean start the Executive meets this list with eleven lines: the first one or two stand open with their button, the rest is one line each. It must read in ten seconds.
 
+### Report, 25-12-2026 (cloud VM, seat 1, lane 1145)
+
+**What it does now**
+- **Home** says what comes first while a company cannot make its first quote, first purchase or first day at work: eleven lines in one fixed order, each with who takes it, what is missing and a button. The first two stand open, the rest are one line each, a line shared by companies names three and then "and 1 more". It stands in the quiet place, or under what waits. The other roles read "What your work still needs" with whom to ask, and only the lines that stop them. A caller reads that leads do not reach them, why, and turns their own switch on there.
+- **The lists** of items, kits, price lists, GST rates, staff, vendors, kinds of leave, purchase orders, projects and Tally records say in an empty company that nothing is there yet, why, and who adds the first one (W49).
+- **Converters and callers** (W50): a person's page shows both switches in the same words, and says when only one is on; the menu under one's own name says it too.
+- **W6:** a split is offered only for work taxed as one job. **W39:** "HR has not given you days in this company yet."
+- **A pump without a curve** has the button for it where the curve is missing.
+- **The demo data** brings a rate of 10 % on its own items, the pumps' curves, a hub with a bin and stock with and without serial numbers, two vendors with what they supply, a shift, a kind of leave and the staff. `remove` takes it out again.
+
+**Where it is**
+- The read: `packages/domain/src/queries/home/first-steps.ts`, one statement for each company, and the contract `packages/contracts/src/dto/home-first-steps.ts`. The page and the commands ask by the same functions: `tax/in-force.ts`, `queries/catalogue/on-sale.ts`, `queries/pricing/live-list.ts`, `procurement/delivery-hub.ts`, `hr/offered.ts`.
+- The page: `apps/web/src/screens/first-steps.ts`, `components/home/first-steps.tsx`, `take-leads.tsx`, `components/users/person-leads.tsx`, `components/catalogue/add-curve.tsx`.
+- The demo data: `apps/web/scripts/demo-data-setup.ts`. For tests: `packages/db/src/testing/empty-database.ts`, `apps/web/e2e/support/own-app.ts`, `apps/web/e2e/setup/empty-company.ts`.
+- No migration, no new permission, no new setting. No page limit raised.
+
+**Tests added**
+- `packages/domain/tests/queries/first-steps.test.ts`: 13, each line held to its command on a database with nothing in it.
+- `apps/web/src/screens/first-steps.test.ts`, `components/home/first-steps.test.ts`; cases in the tests of my leave, the order form, tax settings, reconciliation, people, own presences and the demo data.
+- `apps/web/e2e/first-morning.spec.ts`: two journeys, on a database and a server of their own. One goes from the first sign-in of an empty company to the quote sent, the order sent and the staff list, by the buttons of Home alone; the other makes the quote, the order, the receipt and reads the leave with the demo data. The long walk is in desktop-light only; the other two projects check the first page.
+
+**The plan of the read** (`packages/domain/tests/spike/first-steps-explain.ts`, 5,000 items, prices and rates; `EXPLAIN (ANALYZE)`): 31.2 ms for an Executive and 22.6 ms for a Lead Converter; whole read over 30 runs: middle 37.8 ms, longest 63.4 ms, and 26.1 ms and 42.4 ms. It scans the items on sale once, since "none has a rate" is a question about all of them.
+
+**Decisions the brief did not settle**
+- The vendor and the lead sources are lines of their own.
+- When a line goes: the GST line once every item on sale has a rate; the curve line with the first pump that has one; the price-list line once a list prices something and every price tier given to a customer has one.
+- The split of goods and services is named by itself once the rates are there, and only to those who quote or set taxes: no purchase waits for it.
+- What belongs to every company (items, GST, curves, hubs) asks a person of one company to ask an Executive who works in all.
+- The demo data leaves the companies' details, the split and the lead forms open, since they are the client's to give, so Home still asks for them.
+- `loadOwnPresences()` also answers whether a converter is not set to take qualified leads; it reads the person's own role rows for it.
+- `first-steps.test.ts` under `components/home` is a `.test.ts` without JSX, because lint keeps the database's testing helpers out of `.test.tsx`.
+- Taken as they are from `join/two`, so that a later merge is clean: `settings-safety.spec.ts`, `vendor-form.test.tsx`, and the GSTIN check's own entry (`packages/contracts/package.json`, `imports.spec.ts`, `customer-edits.test.ts`).
+
+**For the pages on other branches; nothing of theirs is changed here**
+- `feat/vs-customers`, Lead converters: say "Taking new leads: On" or "Off" in place of "Present" and "Away", and in the form "They turn on Taking new leads themselves, in the menu under their own name".
+- `feat/vs-stock`: Hubs has "No hub is set up yet"; add who adds the first one (an Executive) and why it matters. Stock and movements need a sentence of their own for "nothing yet", apart from "matches these filters".
+- `feat/vs-assistants`: "No rules match these choices" and "No runs match in the last 30 days" also stand where nobody narrowed anything.
+- `feat/vs-home-work`: keep `<FirstSteps>` and `viewer.first` in the new homes and in `HomeWaits`; `home/page.tsx`, `waits.tsx`, `reads.ts` and `links.test.ts` will conflict.
+- `feat/vs-visits`, the visit schedule: "once an administrator adds them" names no role of ours; it is an Executive.
+- `feat/vs-leads`: Calling speaks of a "140-series number", which a caller does not know.
+- `feat/vs-sales`: a quote refused for the customer's missing price tier has no way there to ask for one.
+
+**Skills loaded:** `vercel-react-best-practices`.
+
+#### Where it stands
+
+- **Done:** the code, the words, the documents and the tests above. Green: the unit tests (web 4,667 with one skipped, domain 4,858, contracts 401, db 259) before the last wording change, and home, screens and shell again after it (1,123); typecheck of contracts, db, domain and web; lint of the folders changed; copy lint; the format check; `demo-data.test.ts` 12 of 12.
+- **Not done:** the whole security suite on a fresh database (asked of the coordinator). Since the split got its own name on Home, the build, the page weights and the two journeys have not run again; before that change every page was within its limit and both journeys passed in desktop-light. The older journeys over the changed pages have not run at all, nor have the Linux screenshots.
+- **What failed last:** one expectation in `own-presences.test.ts`, mended in a9cddeb2f; the suites that use the changed domain code are running with it.
+- **Next step:** the whole security suite on a fresh database, then build, page weights and the journeys on another.
+- **Not on GitHub:** nothing of the code. The Postgres on 54332 holds my own databases, which may be dropped: `first_steps`, `first_steps_volume`, `walk_empty`, `walk_demo`, `first_morning`, `first_demo`.
+
 ## Review
