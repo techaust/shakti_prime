@@ -107,10 +107,14 @@ async function failure(principal: Principal, command: AnyCommand, input: unknown
   );
 }
 
-async function person(role: RoleKey, entityIds: number[] = [E]): Promise<Principal> {
+async function person(
+  role: RoleKey,
+  entityIds: number[] = [E],
+  name = `Withdraw suite ${role}`,
+): Promise<Principal> {
   const user = await createTestUser(
     entityIds.map((entityId) => ({ entityId, roleKey: role })),
-    { name: `Withdraw suite ${role}` },
+    { name },
   );
   return createTestPrincipal(role, entityIds, { id: user.id });
 }
@@ -975,7 +979,10 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
   const signInEvents = (employeeId: string) => eventsOf('hr.employee.sign_in_changed', employeeId);
 
   it('linked late, corrected to another person, and taken away; leave gone by stays off', async () => {
-    const [first, second] = [await person('field_engineer'), await person('field_engineer')];
+    // The board shows 200 engineers by name, and every suite's people stay in the company: names
+    // that come first keep these two on it.
+    const onBoard = () => person('field_engineer', [E], '0 Withdraw suite engineer');
+    const [first, second] = [await onBoard(), await onBoard()];
     const helper = await onStaff('Linked late', { joinedOn: '2020-01-01' });
     // A leave long over, and one to come.
     const past = await approved(helper.id, '2021-03-01', '2021-03-02');

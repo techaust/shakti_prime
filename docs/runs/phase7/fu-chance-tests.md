@@ -92,6 +92,8 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 25 | `retention.test.ts`, "a failed run stays recorded" | It counts one run of the nightly purge in ten seconds, while pg_cron starts the same purge in the same database at 02:45 UTC (08:15 in India): of the runs whose db suite stands across that minute, about 1 in 50 | `clearOf('02:45')`: it starts after the job, when that comes within 15 seconds |
 | 26 | New with #491: `field-day.test.ts` (three tests with a check-in of yesterday), `attendance-expenses.test.ts` (domain), "takes no spend of a day still to come" | Their days are worked out before the server reads "today": a midnight in India between the two fails them, a second or two of each day | `clearOf(INDIA_MIDNIGHT)`: they start after it, when it comes within 8 seconds |
 | 27 | `visits.spec.ts`, both chats (the lead's note of 25-12) | The page's frame answers before the chat is in it, and `count()` never waits: it read 0 | The chat is waited for first, the same lines as `126e2db7e` on `feat/vs-leads`. No other `expect.poll` opens a page and counts at once; the some 60 other reads that do not wait (`count()`, `isVisible()`, `all()`, `allTextContents()`) were read one by one, and none can fail by coming early |
+| 28 | `leave-withdrawal.test.ts` (domain), "linked late, corrected to another person, and taken away" (round B) | The visit board shows 200 Field Engineers by name. The suites' people stay in their companies, and company 3 had 250 by the fifth domain run on one database: the test's two were no longer on the board. Every run from then on; never in CI | Its two people have names that come first |
+| 29 | `inbox-rights.test.ts` (domain), "gives nothing of a chat of another company, to a person who reads both" (round B) | Its draft is dated to November, and the inbox shows the newest 100: with company 1's 170 open items of earlier runs it was not on the page. Every run from then on; never in CI | The test reads the inbox to its last page |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
 | Row | The chance, forced | Old | New | A planted fault still fails the new one |
@@ -114,6 +116,7 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 24 | March's partitions taken away, on a database dated to November | 4 of 38 fail | 38 pass | Yes: on a database made this month the new files fail as the old do, 4 of 38 |
 | 25 | The nightly job's minute moved into the test's ten seconds | Fails, 2 runs for 1 | Passes, waiting for the job | Its one run is still counted exactly |
 | 26 | The wait itself, by its own unit test (`clear-of.test.ts`): the database's clock cannot be moved here | | 9 of 9 | The days are still tomorrow, today and yesterday |
+| 28, 29 | The database of round B, as it was | 2 of 2 fail, again | 62 of 62 pass in the two files | The same checks stand |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
