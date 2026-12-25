@@ -716,9 +716,10 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     const first = await pageOf(accounts);
     expect(first.total).toBe(32);
     expect(first.items).toHaveLength(20);
-    // Its number, date, party and type, and nothing else: no amount.
+    // Its number, date, party, type and the order it changes, and nothing else: no amount.
     expect(Object.keys(first.items[0] ?? {}).sort()).toEqual([
       'guid',
+      'order',
       'partyName',
       'type',
       'voucherDate',
@@ -739,13 +740,17 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     expect(gmPage.total).toBe(31);
     // What a confirmation marks is the whole check, the purchase he cannot read included.
     expect([first.recordsMarked, gmPage.recordsMarked]).toEqual([32, 32]);
+    // The word for them is made of what each may see, so it tells him nothing of the purchase.
+    expect(gmPage.mark).not.toBe(first.mark);
 
+    const shown = { recordsMarked: 32, paymentsUndone: 0, mark: first.mark };
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     expect(
       await failure(
         executeCommand(caller, { entityIds: [1] }, confirmTallySnapshot, {
           entityId: 1,
           snapshotId: held.snapshotId,
+          shown,
         }),
       ),
     ).toMatchObject({ code: 'forbidden' });
@@ -755,6 +760,7 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
         executeCommand(elsewhere, { entityIds: [2] }, confirmTallySnapshot, {
           entityId: 2,
           snapshotId: held.snapshotId,
+          shown,
         }),
       ),
     ).toMatchObject({ code: 'not_found' });
@@ -762,6 +768,7 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     const confirmed = await executeCommand(accounts, { entityIds: [1] }, confirmTallySnapshot, {
       entityId: 1,
       snapshotId: held.snapshotId,
+      shown,
     });
     // The thirty sales, the first sale and the purchase; the receipt was a tombstone already.
     expect(confirmed.tombstoned).toBe(32);
@@ -772,6 +779,7 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
         executeCommand(accounts, { entityIds: [1] }, confirmTallySnapshot, {
           entityId: 1,
           snapshotId: held.snapshotId,
+          shown,
         }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'tally_snapshot_not_held' });

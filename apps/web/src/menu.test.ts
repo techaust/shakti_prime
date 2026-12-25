@@ -163,8 +163,8 @@ describe('where every screen belongs (menu.ts)', () => {
     ...SETTINGS_GROUPS.flatMap((group) => group.lines.flatMap((line) => line.screens)),
   ];
 
-  it('gives each screen one place, but for the three pages that serve two', () => {
-    const twice = ['hr-incentives', 'hr-leave', 'procurement'];
+  it('gives each screen one place, but for the one page that serves two', () => {
+    const twice = ['procurement'];
     expect([...places].sort()).toEqual([...NAV_ITEMS.map((i) => i.id), ...twice].sort());
   });
 
@@ -319,9 +319,9 @@ describe('the menu follows the grants, not the role', () => {
   });
 
   it('keeps Leave to decide from someone who cannot open its page', () => {
-    const menu = staffMenu(without('hr_admin', 'hr.leave.request'), 'hr_admin');
+    const menu = staffMenu(without('hr_admin', 'hr.leave.approve'), 'hr_admin');
     expect(everyEntry(menu).map((entry) => entry.key)).not.toContain('leaveToDecide');
-    expect(menu.myWork?.href).toBe('/hr/attendance');
+    expect(menu.myWork?.href).toBe('/my-work');
   });
 
   it('gives someone with no grants Home alone', () => {
@@ -402,11 +402,14 @@ describe('the line of the open page (markedEntry)', () => {
     ['/settings', 'settings'],
     ['/admin/agents/runs/0199', 'settings'],
     ['/admin/integrations/tally', 'settings'],
-    ['/hr/attendance', 'myWork'],
+    ['/my-work', 'myWork'],
+    ['/my-work/attendance', 'myWork'],
+    ['/my-work/leave/new', 'myWork'],
+    ['/my-work/claims/0199', 'myWork'],
+    ['/my-work/incentives', 'myWork'],
     ['/hr/attendance/team', 'attendance'],
     ['/hr/leave', 'leaveToDecide'],
     ['/hr/incentives', 'incentives'],
-    ['/expenses', 'myWork'],
     // The top bar's pages, a person's own settings, and an address that only begins alike.
     ['/inbox', undefined],
     ['/voice', undefined],
@@ -419,8 +422,11 @@ describe('the line of the open page (markedEntry)', () => {
 
   it('is My work for a person whose leave and incentives are only their own', () => {
     const caller = menuOf('tele_caller_cc');
-    expect(markedEntry('/hr/leave', caller)).toBe('myWork');
-    expect(markedEntry('/hr/incentives', caller)).toBe('myWork');
+    expect(markedEntry('/my-work/leave', caller)).toBe('myWork');
+    expect(markedEntry('/my-work/incentives', caller)).toBe('myWork');
+    // The company's leave and incentives are no line of theirs.
+    expect(everyEntry(caller).map((entry) => entry.key)).not.toContain('leaveToDecide');
+    expect(everyEntry(caller).map((entry) => entry.key)).not.toContain('incentives');
     expect(navAnyOf('hr-incentives')).toHaveLength(2);
   });
 });
