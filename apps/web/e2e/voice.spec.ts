@@ -368,7 +368,12 @@ test.describe('as a General Manager', () => {
     await answerRecording(page, 'No recording');
     await start.click();
     await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
-    await worker(page, { type: 'caption', speaker: 'person', text: 'How many pumps are left?' });
+    await worker(page, {
+      type: 'caption',
+      speaker: 'person',
+      text: 'How many pumps are left?',
+      final: true,
+    });
     await page.context().setOffline(true);
     await page.evaluate(() => {
       window.voiceConnection?.('lost');
