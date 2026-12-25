@@ -144,7 +144,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | `POST /api/v1/workers/outbox/hr.leave.approved` (QStash URL group `evt-hr.leave.approved`) |
 | [`hr.leave.changed`](#hrleavechanged) | HR cancelled approved leave, all of it or its last days: the request and the person on the staff. | `hr.leave.withdraw` | `POST /api/v1/workers/outbox/hr.leave.changed` (QStash URL group `evt-hr.leave.changed`) |
 | [`hr.employee.sign_in_changed`](#hremployeesign_in_changed) | The sign-in on a person's staff record was linked, changed or taken away. | `hr.employee.update` | `POST /api/v1/workers/outbox/hr.employee.sign_in_changed` (QStash URL group `evt-hr.employee.sign_in_changed`) |
-| [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
+| [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in and the night does not close it. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
 | [`hr.employee.reinstated`](#hremployeereinstated) | HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed. | `hr.employee.leaving.cancel`, `hr.employee.reinstate` | none |
 
 ### projects
@@ -187,7 +187,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`admin.user.invited`](#adminuserinvited) | A person was invited with a role; the server action then mails the link to set a password. | `admin.user.invite` | none |
-| [`admin.user.suspended`](#adminusersuspended) | The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere. | `admin.user.suspend`, `hr.sign_in.close_left` | none |
+| [`admin.user.suspended`](#adminusersuspended) | The sign-in of a person was closed and they were signed out everywhere: by an Executive, one event for each company they have a role in, or by the night because they left, one event alone, of the company whose turn it was. | `admin.user.suspend`, `hr.sign_in.close_left` | none |
 | [`admin.user.two_factor_reset`](#adminusertwo_factor_reset) | A person's lost authenticator app was removed and they were signed out everywhere. | `admin.user.two_factor.reset` | none |
 | [`admin.user.reactivated`](#adminuserreactivated) | A closed sign-in was opened again: the person may sign in, or use their invitation. | `admin.user.reactivate` | none |
 | [`admin.user.roles_changed`](#adminuserroles_changed) | A person's roles in the request's companies were replaced and they were signed out everywhere. | `admin.user.role.set` | none |
