@@ -178,16 +178,21 @@ const atWord = (phrase: string, text: string) => ` ${phrase}`.includes(` ${text}
 /** The least letters of a word that is found with one of them wrong. */
 const MISSPELT_MIN_CHARS = 5;
 
-/** Whether one letter dropped, added or changed makes one word of the other: "salry", "passward". */
+/**
+ * Whether one letter dropped, added or changed, or two that changed places, makes one word of the
+ * other: "salry", "passward", "qoute".
+ */
 function oneLetterOff(typed: string, word: string): boolean {
   if (Math.min(typed.length, word.length) < MISSPELT_MIN_CHARS) return false;
   let from = 0;
   while (from < typed.length && typed[from] === word[from]) from += 1;
   const rest = [typed, word].map((w) => w.slice(from)) as [string, string];
+  const [ours, theirs] = rest;
   return (
-    rest[0].slice(1) === rest[1].slice(1) ||
-    rest[0].slice(1) === rest[1] ||
-    rest[0] === rest[1].slice(1)
+    ours.slice(1) === theirs.slice(1) ||
+    ours.slice(1) === theirs ||
+    ours === theirs.slice(1) ||
+    (ours[0] === theirs[1] && ours[1] === theirs[0] && ours.slice(2) === theirs.slice(2))
   );
 }
 
@@ -220,8 +225,15 @@ export function pageMatch(typed: string, name: string, words: readonly string[])
   const all = [own, ...said].join(' ');
   if (text.includes(' ') && text.split(' ').every((word) => atWord(all, word))) return 6;
   if (text.length >= INSIDE_MIN_CHARS && own.includes(text)) return 7;
-  return all.split(' ').some((word) => oneLetterOff(text, word)) ? 8 : undefined;
+  if (all.split(' ').some((word) => oneLetterOff(text, word))) return 8;
+  // "my leads", "set target" and "customer list" ask for the screen of what is left.
+  const rest = text.replace(ASIDE, '');
+  return rest === text || rest === '' || pageMatch(rest, name, words) === undefined ? undefined : 9;
 }
+
+/** What people put round the name of a screen: a word of doing before it, or that it is a list. */
+const ASIDE =
+  /^(?:(?:my|all|the|show|open|see|view|set|send|make|check|find) )+| (?:list|screen|page)$/g;
 
 /** The `pageMatch()` of a page one of whose everyday words is the typed text. */
 const SAID = 3;
