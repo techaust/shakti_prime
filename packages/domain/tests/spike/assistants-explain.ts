@@ -6,7 +6,7 @@
 // 100,000 of them company 2's with a trace about one of its 3,000 leads, and in company 2 over 92
 // days 9,000 practised proposals each of the Triage agent and the Co-pilot and 9,000 decisions on
 // the Co-pilot's. And the definers of Is everything working? over 200,000 messages of Google's lead
-// forms, 2,000 of them set aside for one form: the whole time of each, since a plan shows only the
+// forms, 2,000 of them set aside for one form, and 3,000 of WhatsApp to a number of no company: the whole time of each, since a plan shows only the
 // call. Everything it made is removed at the end. Local database only (prepareDatabase
 // refuses any other host). Not part of CI.
 import { AGENT_PRINCIPAL_IDS, type Principal } from '@shakti/contracts';
@@ -154,6 +154,16 @@ async function fill(by: string): Promise<void> {
                case when g % 100 = 0 then 'form_unmapped' end
           from generate_series(1, 200000) g,
                lateral (select now() - (g % 90) * interval '1 day' - interval '1 hour' as at) d`;
+      // And three thousand WhatsApp messages of the month, to a number no company has.
+      await tx`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
+                                          signature_ok, attempts, received_at, processed_at, error_code)
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, 'meta_whatsapp', ${PURPOSE} || 'w' || g,
+               jsonb_build_object('entry', jsonb_build_array(jsonb_build_object('changes', jsonb_build_array(
+                 jsonb_build_object('value', jsonb_build_object('messages', jsonb_build_array(jsonb_build_object('id', g)))))))),
+               encode(sha256(convert_to(${PURPOSE} || 'w' || g, 'UTF8')), 'hex'), true, 1, d.at, d.at,
+               'whatsapp_number_unknown'
+          from generate_series(1, 3000) g,
+               lateral (select now() - (g % 30) * interval '1 day' - interval '1 hour' as at) d`;
     }),
   );
   await asMigrator(async (m) => {
@@ -190,6 +200,22 @@ async function main(): Promise<void> {
       );
       process.stdout.write(
         `\n### ${String(ids.length)} messages put back: ${(released - started).toFixed(1)} ms, counted: ${(performance.now() - released).toFixed(1)} ms\n`,
+      );
+    });
+    // Those that wait and those set aside alike, filed under the company that lets the form go.
+    await asMigrator(
+      (m) => m`update webhook_inbox set entity_id = ${E}
+                where provider_event_id like ${`${PURPOSE}%`} and provider = 'google_leadform'
+                  and processed_at is null`,
+    );
+    await asPrincipal(inCompany, async ({ tx }) => {
+      await tx.execute(
+        sql`update ingest_sources set archived_at = now(), updated_by = ${exec.id} where id = ${SOURCE}`,
+      );
+      const started = performance.now();
+      await tx.execute(sql`select app.ingest_source_let_go(${SOURCE}::uuid)`);
+      process.stdout.write(
+        `\n### the form let go: ${(performance.now() - started).toFixed(1)} ms\n`,
       );
     });
     await explained('spend, every company, the Executive', exec, (c) => loadAgentSpendSummary(c));

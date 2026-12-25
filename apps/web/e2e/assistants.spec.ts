@@ -23,7 +23,8 @@ import { AUTONOMY, KILL_SWITCH } from './support/users';
 
 // Settings › Assistants (docs/runs/phase7/vs-settings-systems.md points 4 and 5): one assistant is
 // stopped, then all of them at one company, by keyboard; what waits in the Inbox is refused
-// meanwhile; they start again, on a phone; and one Save keeps two choices and a limit together.
+// meanwhile; they start again, on a phone; and one Save keeps two choices and a limit together, and
+// writes over nothing that was saved in another tab since.
 // A stop reaches every journey on the database, so one project alone works it, at one company, and
 // starts them again whatever happens.
 
@@ -167,6 +168,31 @@ test.describe('what an assistant may do, as an Executive', () => {
       await expect(boxes[1] ?? limit).toHaveValue('shadow');
       await expect(limit).toHaveValue(/^45(\.00)?$/);
       await expectNoAxeViolations(page);
+
+      // Saved meanwhile in another tab: nothing is written over, and the page says what is new.
+      const other = await page.context().newPage();
+      await openAssistant(other, AUTONOMY.company.name, NAME);
+      await (await hydrated(other.getByLabel('It stops for the day when it has spent'))).fill('60');
+      await other.getByRole('button', { name: 'Save changes' }).click();
+      await expect(other.getByText('Saved. It works by this from its next step on.')).toBeVisible();
+      await other.close();
+      await (await hydrated(boxes[1] ?? limit)).selectOption('suggest');
+      await save.click();
+      const news = page.getByRole('group', {
+        name: 'This changed while it was open on your screen',
+      });
+      await expect(news).toBeFocused();
+      await expect(news).toContainText('Daily limit');
+      await expect(news).toContainText('₹60.00');
+      await expect(limit).toHaveValue(/^60(\.00)?$/);
+      await expect(boxes[1] ?? limit).toHaveValue('suggest');
+      await expectNoAxeViolations(page);
+      // Read and still right: the second press keeps both.
+      await save.click();
+      await expect(page.getByText('Saved. It works by this from its next step on.')).toBeVisible();
+      await page.reload();
+      await expect(limit).toHaveValue(/^60(\.00)?$/);
+      await expect(boxes[1] ?? limit).toHaveValue('suggest');
     } finally {
       await page.reload();
       await hydrated(limit);
