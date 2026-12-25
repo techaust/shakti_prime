@@ -1965,6 +1965,7 @@
       "callback_due": "The call back was due {when}.",
       "quote_expiring": "Quote {number}, {amount}, ends {when}.",
       "order_held": "The order is held for credit since {time}.",
+      "quote_ready": "Ready for a quote.",
       "sizing_missing": "Needs a sizing before a quote."
     },
     "targets": {
@@ -8737,6 +8738,11 @@
       "sending": "Saving the call with {name}.",
       "left": "The call with {name} has no result yet.",
       "leftDetail": "Open the lead and choose how the call went."
+    },
+    "leaving": {
+      "title": "Leave before this is saved?",
+      "body": "{count, plural, one {The result of your call with {name} has not gone through.} other {# call results have not gone through.}} If you leave now, open the lead later and check: the call may not be on it.",
+      "waiting": "Your last call result is saved first"
     },
     "myCalls": "My calls",
     "skip": "Skip for now",

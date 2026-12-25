@@ -137,11 +137,11 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     ).toBeVisible();
     await opened.close();
 
-    const { chat, reply, words } = await openDraft(page, 'discard');
+    const { chat, reply, words: box } = await openDraft(page, 'discard');
     await reply.getByRole('button', { name: 'Clear' }).click();
     await expect(page.getByText('The draft was set aside.', { exact: false })).toBeVisible();
     // The chat still waits for the team, whose reply box stays open and empty.
-    await expect(words).toHaveValue('');
+    await expect(box).toHaveValue('');
     await expect(reply.getByText(WROTE_THIS)).toHaveCount(0);
     await expect(chat.getByText(CONCIERGE_JOURNEY.draft)).toHaveCount(0);
     await expectNoAxeViolations(page);

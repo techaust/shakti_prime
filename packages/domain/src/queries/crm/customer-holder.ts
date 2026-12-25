@@ -15,7 +15,11 @@ export async function loadCustomerHolder(
   ctx: Pick<RequestContext, 'tx' | 'principal'>,
   rawInput: unknown,
 ): Promise<CustomerHolderDto> {
-  const { entityId, accountId } = parseQueryInput(LoadCustomerHolderInput, rawInput);
+  const { entityId, accountId } = parseQueryInput(
+    LoadCustomerHolderInput,
+    rawInput,
+    'crm.customer.holder',
+  );
   checkPermission(ctx.principal, 'crm.lead.write', 'own');
   checkPermission(ctx.principal, 'crm.account.write', 'own');
   const [holder] = (await ctx.tx.execute(

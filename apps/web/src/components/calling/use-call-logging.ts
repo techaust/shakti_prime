@@ -66,6 +66,14 @@ export interface UnsavedCall extends CalledLead {
   press?: HeldAction<HeldCall>;
 }
 
+/** Call results with no answer yet, while the person signs out or changes the company. */
+export interface OnTheWayOut {
+  /** Whose calls they are of. */
+  names: readonly string[];
+  /** Goes all the same. */
+  leave: () => void;
+}
+
 /** Which call a log saves: the one placed from the screen, or when the one dialled by hand began. */
 type LoggedCall = Pick<HeldCall, 'startedAt' | 'providerCallId' | 'durationSeconds'>;
 
@@ -158,6 +166,9 @@ export function useCallLogging(
   const undone = useRef(new Map<string, string>());
   /** The lead whose outcome was just taken back, until it is left again: its next one is meant. */
   const takenBack = useRef<string>(undefined);
+  const [wayOut, setWayOut] = useState<OnTheWayOut>();
+  /** The line of the last calls stands, which asks before the page is left. */
+  const canAsk = useRef(false);
   const openId = lead?.opportunityId;
   useEffect(
     () => () => {
@@ -197,6 +208,11 @@ export function useCallLogging(
         setPlaced((placed) => afterReturn(placed, providerCallId));
       }
       failed({ entityId, opportunityId, accountId, customerName, outcomeId, failure, press });
+    },
+    onLeaving: (presses, leave) => {
+      // Its question could not be fetched: nothing stands in the way out.
+      if (canAsk.current) setWayOut({ names: presses.map((p) => p.input.customerName), leave });
+      else leave();
     },
   });
   const { hold: holdCall, undo: undoHeld, held, sending } = hold;
@@ -347,6 +363,14 @@ export function useCallLogging(
     return press.input;
   }, [undoHeld]);
 
+  /** Told by the line of the last calls while it stands. */
+  const asks = useCallback((stands: boolean) => {
+    canAsk.current = stands;
+  }, []);
+  const stay = useCallback(() => {
+    setWayOut(undefined);
+  }, []);
+
   const failure = failures.find((call) => call.opportunityId === lead?.opportunityId);
   return {
     shown: number?.e164,
@@ -370,6 +394,11 @@ export function useCallLogging(
     /** The calls not saved on other leads. */
     unsaved: failures.filter((call) => call.opportunityId !== lead?.opportunityId),
     settled,
+    /** The page sends the last result before a sign-out or a change of company. */
+    leavingAfter: hold.leaving,
+    wayOut,
+    stay,
+    asks,
     onDialled,
     saved,
     leaving,

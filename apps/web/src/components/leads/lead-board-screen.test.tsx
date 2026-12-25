@@ -38,6 +38,8 @@ const lead: BoardLeadDto = {
   updatedAt: NOW,
 };
 const board: LeadBoardDto = {
+  pipelineId: id('b001'),
+  perStage: 25,
   items: [lead],
   counts: [{ stageId: fresh.id, count: 1 }],
   more: [],

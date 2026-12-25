@@ -5,7 +5,9 @@ import { Button } from '@shakti/ui';
 import { HeldNotice } from '@shakti/ui/held-notice';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
 import { HOLD_MS } from '../screens/held-action';
+import { LeaveQuestion } from '../screens/leave-question';
 import { useNearTime } from './near-time';
 import { neverAnswered } from './signal';
 import type { SavedCall } from './use-call-logging';
@@ -39,7 +41,8 @@ function useSavedWords(): (result: LogCallResultDto, holder: string | undefined)
  * The line about the last calls, at the top of the page: an outcome that goes in ten seconds, with
  * Undo; the call that is being saved; the last one saved and what follows; and each call on a lead
  * that is not open which was not saved, or was left with no result, by its customer's name, with the
- * way back to it.
+ * way back to it. It also asks before a sign-out or a change of company leaves behind a result that
+ * has no answer yet.
  */
 export function LastCallLine({
   logging,
@@ -58,7 +61,14 @@ export function LastCallLine({
   const unsaved = useTranslations('calling.unsaved');
   const common = useTranslations('common');
   const words = useSavedWords();
-  const { held, sending, last } = logging;
+  const leaving = useTranslations('calling.leaving');
+  const { held, sending, last, asks, wayOut, stay } = logging;
+  useEffect(() => {
+    asks(true);
+    return () => {
+      asks(false);
+    };
+  }, [asks]);
   const holder = useCustomerHolder(last, onPassedOn);
   const press = held?.input;
   const onWay = sending.at(-1)?.input;
@@ -139,12 +149,30 @@ export function LastCallLine({
       />
       {press === undefined && onWay !== undefined ? (
         <div role="status">
-          <NoticeBand tone="plain" title={t('sending', { name: onWay.customerName })} />
+          <NoticeBand
+            tone="plain"
+            title={
+              logging.leavingAfter ? leaving('waiting') : t('sending', { name: onWay.customerName })
+            }
+          />
         </div>
       ) : null}
       {press === undefined && onWay === undefined && last !== undefined ? (
         <NoticeBand tone="done" title={last.customerName} detail={words(last.result, holder)} />
       ) : null}
+      {wayOut === undefined ? null : (
+        <LeaveQuestion
+          words={{
+            title: leaving('title'),
+            body: leaving('body', { count: wayOut.names.length, name: wayOut.names[0] ?? '' }),
+          }}
+          onStay={stay}
+          onLeave={() => {
+            stay();
+            wayOut.leave();
+          }}
+        />
+      )}
     </div>
   );
 }
