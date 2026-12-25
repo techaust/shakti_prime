@@ -19,9 +19,18 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 ### 25-12-2026, on the lead's VM
 
+**Where it stands: not done, a fresh database is needed.** `join/two` (`b80598ef2`) is taken in as `0de14c430`, and all that needs no database is green on it. The database on 54333 holds this lane's migrations under their old numbers, which `join/two`'s own now have. Then, in this order, all through `bash tools/integration/heavy.sh`:
+1. `pnpm db:migrate`, `pnpm db:docs`, `pnpm --filter @shakti/domain machines:docs` (commit what they change; `docs/data` is `join/two`'s until then), `pnpm --filter @shakti/db exec vitest run`.
+2. `pnpm --filter @shakti/db test:security`, the same for `@shakti/domain` and `web`: one by one, since turbo stops at the first red.
+3. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed` once, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`.
+
 **Two departures from the plan, for the lead**
 1. **The dispatch gate keeps its own comparison.** §6 of the plan lets `app.dispatch_gate()` ask `app.dispatch_needs_eway()`. Built so, a caller outside the company was told of the e-way bill before anything else, and an existing test of the gate failed. The gate is as it was on `main`; both compare the same `consignment_value` with the same threshold.
 2. **The count beside a company uses the rights its page is read with**, not those held in that company alone, so the number is what the page shows once opened. Nobody gets a number for a company or a list whose page they could not open there: `apps/web/tests/companies-waiting.test.ts` asks every pair of two staff roles in two companies, on all three pages, and finds none.
+
+**For the CA:** whether several consignments of one kit on one day count together for the e-way bill; whether the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
+
+**Pictures, new or changed (none made):** by this branch `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home`, the money pages with a choice of company, the purchase order after a receipt. Seen to differ from their baselines on the host, so partly by the machine's own drawing: `inventory-home`, `inventory-home-section`, `inventory-reports`, `inventory-report-stock-on-hand`, `purchase-order-email-dialog`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-orders-list`; the last five show nothing this branch changed.
 
 **For lane A, point 5** (green: `e0f5d77ba`)
 - `consignmentShares()` in `packages/domain/src/stock/consignment.ts` owns the value. *Mark ready* asks it through `dispatchShares()` (`commands/inventory/dispatch-consignment.ts`), which takes the order's lock before the challan's number is drawn. An event of point 2 goes after `app.dispatch_ready()`.
@@ -41,16 +50,22 @@ Not yours: points 1 to 4, the payment gate, returns.
 - *Papers and approvals* shows every company at once already, so it has no such line.
 - Whole kits without part prices, sent one by one, can differ from the line by a paisa.
 
-**For the CA:** whether several consignments of one kit on one day count together for the e-way bill; whether the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
+#### Checks
 
-**Pictures, new or changed (none made):** by this branch `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home`, the money pages with a choice of company, the purchase order after a receipt. Seen to differ from their baselines on the host, so partly by the machine's own drawing: `inventory-home`, `inventory-home-section`, `inventory-reports`, `inventory-report-stock-on-hand`, `purchase-order-email-dialog`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-orders-list`; the last five show nothing this branch changed.
+**On the merged tree, `0de14c430`**
 
-#### Where it stands
+| Check | Result |
+|---|---|
+| `db:generate` | "No schema changes" |
+| typecheck of all eleven workspaces; copy-lint; format:check | passed |
+| units: contracts, domain | 408; 4,958 passed |
+| units of web | 6,704 passed, 2 failed, neither this branch's: `ask-start.test.ts` wants `leadsByStage` among the four questions Ask offers (test and code are `join/two`'s own); `doors.test.ts` ran over its 5 s once and passes alone |
+| lint, 27 folders and files, one at a time | clean |
+| build; js-budget | passed; 201 pages, all within |
 
-**`join/two` (`b80598ef2`) is taken in.** The migrations moved unchanged to `0526` and `0527`. None of its 15 new migrations redefines a function, trigger or check of theirs: `app.dispatch_ready()` was last written in `0316`, `app.challan_for_print()` in `0475`; only `app.stock_return_set_lines()` (`0521`) reads `dispatch_lines`, and no value of it. On the merged tree: `db:generate` "No schema changes", typecheck of all eleven workspaces, copy-lint: passed. `docs/data` is `join/two`'s until `db:docs` runs on a database.
-**Everything below was run before the merge.** To be run again on it, on a fresh database: the one on 54333 holds the migrations under their old numbers (this lane's own run took it before the word to merge came).
+- **The merge:** 11 conflicts, each read on both sides; `join/two`'s text everywhere, with what this branch added put back (the company before the search box in `list-filters.tsx`, two button names, the figure *Items to put away*). The migrations moved unchanged to `0526` and `0527`. None of its 15 new ones redefines a function, trigger or check of theirs: `app.dispatch_ready()` was last written in `0316`, `app.challan_for_print()` in `0475`; only `app.stock_return_set_lines()` (`0521`) reads `dispatch_lines`, and no value of it.
 
-**Green, and on which commit**
+**Before the merge, on Postgres**
 
 | Check | Commit | Result |
 |---|---|---|
@@ -76,19 +91,8 @@ Not yours: points 1 to 4, the payment gate, returns.
 | `purchase-orders.spec.ts`, `inventory-home.spec.ts`, three screens | `041495935` | 15 failed, every first attempt by its pictures alone |
 | journeys with pictures ignored, desktop light: kit-in-parts, purchase-orders, inventory-home, dispatch, dispatch-gates, field-jobs, labels, inventory, orders-without-prices, collections, expense-approval, job-costs, margins, finance | `65d359471` | passed as far as they came, but for the order sent by email: it can be sent once on a database, and an earlier run had sent it |
 
-**Red, and why: none of it this branch's**
-- Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
-- `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`.
-- `inbox-reads.test.ts` ("Called Farm" reads `not_called`): a real fault of the base, not of its test. In `queries/agents/inbox-details.ts` the inner condition is written as `"opportunity_id" = "id"`, both of `calls`. Mended on `join/two`.
-- `shared-writes.test.ts` of the domain: `agents.inbox.complete` stands in no list. **Still so on `join/two`**, for whoever owns it there.
-- The other files of the 11 (`attendance-expenses`, `handover`, `knowledge-audio`, `playbook-check`, `playbook`, `teams-work`, `teams`, `order-views`): an inbox item that may not be handed over (`inbox_item.assign needs its permission`), a page's facts sent in an older form, and `187def5d7`'s causes. **Proven the base's:** the same 11 files run at `b59f00737` on the same database fail in all 34 of these tests, and in one more of `order-views`.
+- **The domain's 34:** the same 11 files, run at `b59f00737`, fail in all 34 tests too, so they are the base's. `join/two` has since mended `inbox-reads` (a real fault: the inner condition compared two columns of `calls`), `agent-refusals` and `187def5d7`'s files. `shared-writes.test.ts` of the domain (`agents.inbox.complete` stands in no list) was still open there when looked at; the run on the merged tree will say.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
-
-**Not run:** with pictures ignored, `returns`, `reservations`, `reconciliation`, and the dark and the phone screen of the journeys above: the VM started anew in the middle of that run (about 17:56 UTC), and the database on 54333 is down since.
-
-**Next:** `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`, all through `heavy.sh`.
-
-**A fresh database**, please, for that last run: 54333 answers nobody since the restart, and the order sent by email wants one. No correction to a migration is left.
 
 **Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
 
