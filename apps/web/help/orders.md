@@ -17,3 +17,4 @@ Orders made from accepted quotes, and dealers' own orders. The list opens on the
 - A dealer's order over the credit limit, or with an invoice unpaid past the credit days, is held until paid or released. The form says so before you make it.
 - If someone changed an order while you had it open, your step is not done. The page shows what changed and who changed it, so you can decide again.
 - A cancelled order cannot be confirmed again.
+- {projects.sold.read} The page of an order you sold also leads to its project, or says how it stands.

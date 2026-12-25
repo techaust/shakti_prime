@@ -139,6 +139,39 @@ function open(
   );
 }
 
+describe('Open now for whoever does not read every project', () => {
+  const nothing = CustomerOpenDto.parse({
+    work: [],
+    tasks: [],
+    contact: null,
+    site: null,
+    leads: [],
+  });
+  const seen = (props: Partial<Parameters<typeof OpenView>[0]>) =>
+    page(<OpenView header={header()} view={nothing} history={[]} now={AT} {...props} />);
+
+  it('never says that the customer has no project', () => {
+    expect(seen({})).toContain('No lead, order or project of theirs waits now.');
+    const some = seen({ readsAllProjects: false });
+    expect(some).toContain('Nothing is open that you can see');
+    expect(some).toContain('No lead or order of theirs waits now.');
+    expect(some).not.toMatch(/project/i);
+  });
+
+  it('counts the project of an order they sold, and leads to where it stands', () => {
+    const detail = '3 of 5: Installation. It waits for: The visit, which is booked';
+    const html = seen({
+      readsAllProjects: false,
+      sold: [{ orderId: LEAD, title: 'Project of order SO/12', detail }],
+    });
+    expect(html).toContain('1 thing is open');
+    expect(html).toContain('Project of order SO/12');
+    expect(html).toContain(detail);
+    expect(html).toContain('view=orders');
+    expect(html).not.toContain('No lead or order of theirs');
+  });
+});
+
 describe('the header of a customer', () => {
   it('says who they are and who looks after them, and offers a call and a quote', () => {
     const html = page(null);
