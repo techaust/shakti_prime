@@ -254,9 +254,10 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phon
 
 #### Where it stands (25-12-2026)
 - **Done:** all of the ruling, the merge of `join/two` at `082b53011` (`33d7a6b5e`), pushed.
-- **Not done:** the checks on the merged tree. After the merge only the field app's types were checked (pass) and part of its tests: 3 of 385 failed, on a comma the merge asks for again; mended with this section.
-- **Next command:** `bash tools/integration/heavy.sh pnpm --filter @shakti/field test`, then the checks below in order.
-- **Database:** the new one on 54332, on which no migration has run yet.
+- **Checked on the merged tree so far:** the types of contracts, db, domain, field and web (pass); the field app's unit tests (968 passed); the web security suite on the new database (1,357 passed, 3 skipped, `main`'s own; 1 failed, the set-up of a new case of this slice, mended since and to be run again alone).
+- **Not done:** the domain and db security suites, the other unit tests, copy-lint, lint, format, build and js-budget. They run in that order.
+- **Next command:** `bash tools/integration/heavy.sh pnpm --filter web exec vitest run --config vitest.security.config.ts tests/field-refusals.test.ts`, then `bash tools/integration/heavy.sh pnpm --filter @shakti/domain test:security`, and on from there.
+- **Database:** the one on 54332, migrated to 0527.
 - **The last checks before this merge** (on `28c709ce5`): the unit tests passed but two files of web (`errors-catalogue.test.ts`, mended with this section's commit; `menu.test.ts`, no file of this slice); lint had not finished.
 
 ## Review

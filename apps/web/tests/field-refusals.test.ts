@@ -412,7 +412,7 @@ const CASES: { [N in SyncCommandName]?: Cases<N> } = {
     },
     slot_ended_with_project: {
       refused: async () => {
-        const slot = await fx.visit(mine, 'survey', me.phone.userId, 'confirmed', 6);
+        const slot = await fx.visit(mine, 'survey', me.phone.userId, 'proposed', 6);
         await asMigrator((m) =>
           m.begin(async (tx) => {
             await tx`set local session_replication_role = replica`;
