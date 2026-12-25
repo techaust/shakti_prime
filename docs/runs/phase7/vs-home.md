@@ -620,7 +620,7 @@ The pictures are in (8a7834f2a); name those that change. `report: vs-home ready`
 | Check | Result |
 |---|---|
 | Typecheck of web; `format:check`; `copy-lint` | passed |
-| `pnpm lint`, whole repository | LINTRESULT |
+| `pnpm lint`, whole repository | passed |
 | Unit tests of web | 3,738 passed, 1 skipped |
 | On Postgres, web: `home-day` | 24 passed |
 | Build and `js-budget` | passed, `/home` 183.6 of 185 kB as before |
