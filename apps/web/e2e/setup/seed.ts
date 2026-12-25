@@ -181,6 +181,7 @@ import {
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  DOCUMENT_COLLECTION_JOURNEY,
   PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
@@ -1181,7 +1182,15 @@ progress('the WhatsApp document journeys');
 await ensureDocumentCollectionJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+  engineer: await ensureUser(
+    emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key),
+    DOCUMENT_COLLECTION_JOURNEY.engineer.name,
+    'field_engineer',
+    [1],
+  ),
 });
+// The engineer signs in to see the papers of their own projects, and no others.
+await setPassword(emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
 
 // J1 projects
 progress('the project journeys');

@@ -820,6 +820,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      // Which of a company's people can go on no visit any more, for the schedule and its forms.
+      'app.people_not_going(smallint,uuid[])',
       // Whom a staff list has back, for People and the question about who left.
       'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
@@ -930,6 +932,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Who booked a confirmed visit last, whom the visit worker asks to call a customer not told.
+      'app.visit_booked_by(smallint,uuid,timestamp with time zone)',
+      // Whether a customer would hear of a visit booked now, asked before a person books one.
+      'app.visit_booked_check(smallint,uuid)',
       // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
       'app.visit_cancel_check(smallint,uuid,uuid)',
       // What the customer was told of cancelled visits, read before the visit worker writes to them.

@@ -782,7 +782,8 @@ describe('what the Team Lead was handed leaves their inbox with the lead', () =>
   it('when the platform hands the lead over later, and the next one is another item', async () => {
     const { lead } = await handed();
     await asMigrator(
-      (m) => m`update opportunities set locked_until = now() - interval '1 hour' where id = ${lead.id}`,
+      (m) =>
+        m`update opportunities set locked_until = now() - interval '1 hour' where id = ${lead.id}`,
     );
     const again = await handOver(lead);
     expect(again.outcome).toBe('team_lead');
@@ -797,9 +798,7 @@ describe('what the Team Lead was handed leaves their inbox with the lead', () =>
     for (const who of [gm, teamLead, caller, gmOther]) {
       const refused = await refusal(
         asPrincipal(who, (ctx) =>
-          ctx.tx.execute(
-            sql`select app.close_routed_work(${CO}::smallint, ${lead.id}::uuid)`,
-          ),
+          ctx.tx.execute(sql`select app.close_routed_work(${CO}::smallint, ${lead.id}::uuid)`),
         ),
       );
       expect((refused as { cause?: { code?: string } } | undefined)?.cause?.code).toBe('42501');

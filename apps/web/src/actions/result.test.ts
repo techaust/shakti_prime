@@ -72,6 +72,7 @@ describe('action results (review 3)', () => {
       personId: '01990000-0000-7000-8000-00000000c501',
       slotId: null,
       projectNo: null,
+      customerName: null,
       unavailabilityId: null,
       unavailabilityKind: 'leave',
       neededMin: null,

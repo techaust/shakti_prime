@@ -217,6 +217,7 @@ export const CLIENT_SCOPES = {
   // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab
   // and the papers waiting for a person. F3: a photo's place and time. J10: an approval's packs for the electricity company.
   '/projects': [
+    'approvals',
     'common',
     'discomPacks',
     'documents',

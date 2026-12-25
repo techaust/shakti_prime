@@ -1305,8 +1305,8 @@ export const DISPATCH_IDS = {
 /**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
- * and none has a visit (so it waits in the queue), and a second project with a visit booked for
- * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * and none has a visit (so it waits for one, longer than any other journey's), and a second project
+ * with a visit booked for the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
  * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
  * own, far ahead. Every name here is a test value for these journeys alone.
  */
@@ -1328,6 +1328,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
     phone: '01990000-0000-7000-8000-0000e2e50221',
   },
+  /** The waiting projects, by which their Book is found: all of them are the same customer's. */
+  waitingIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50210',
+    phone: '01990000-0000-7000-8000-0000e2e50220',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1339,11 +1345,11 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
   },
-  /** The journey's day as the day view says it. */
+  /** The journey's day as the schedule says it. */
   dayInWords: {
-    'desktop-light': 'Monday, 2 June 2098',
-    'desktop-dark': 'Tuesday, 3 June 2098',
-    phone: 'Wednesday, 4 June 2098',
+    'desktop-light': 'Monday 02-06-2098',
+    'desktop-dark': 'Tuesday 03-06-2098',
+    phone: 'Wednesday 04-06-2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1357,6 +1363,7 @@ export const SCHEDULE_JOURNEY = {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
   bookedIds: Record<ProjectName, string>;
+  waitingIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1424,30 +1431,35 @@ export const privacySharedNotes = (person: string) =>
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
- * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
- * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with three
+ * papers the customer sent back waiting for a person: two the journey files, one it rejects. The
  * company has an approved template for asking. Every name and number is a test value.
  */
 export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
     },
   },
   template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+  /** The Field Engineer on each of the three projects, as `emailFor` names them. */
+  engineer: { key: 'papersEngineer', name: 'Journey papers engineer' },
 } as const;
 
 /**

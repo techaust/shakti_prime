@@ -642,9 +642,7 @@ describe('work handed to a person', () => {
     const other = await person('sales_team_lead', otherTeam);
     const { id } = await lead(teamLead);
     const item = await routed(teamLead, { lead: id });
-    await write(
-      (tx) => tx`update inbox_items set team_id = ${otherTeam} where id = ${item}`,
-    );
+    await write((tx) => tx`update inbox_items set team_id = ${otherTeam} where id = ${item}`);
     expect(await openIds(other)).toEqual([item]);
     await write((tx) => tx`delete from user_entity_roles where user_id = ${teamLead.id}`);
     expect(await openIds(gm)).toEqual([item]);

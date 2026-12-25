@@ -343,7 +343,9 @@ describe('correcting the words of a recording', () => {
     await click(button(en.knowledge.correcting.saveButton));
     await settled();
     expect(
-      actions.correctKnowledgeTranscript.mock.calls.map(([sent]) => (sent as { seen: unknown }).seen),
+      actions.correctKnowledgeTranscript.mock.calls.map(
+        ([sent]) => (sent as { seen: unknown }).seen,
+      ),
     ).toEqual([{ transcriptCorrectedAt: null }, { transcriptCorrectedAt: correctedAt }]);
   });
 

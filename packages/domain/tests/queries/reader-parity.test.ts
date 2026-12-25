@@ -152,7 +152,7 @@ import {
   readDocument,
 } from '../../src/queries/documents/documents';
 // J7 document collection on WhatsApp.
-import { listDocumentQueue, readDocumentSettings } from '../../src/queries/documents/queue';
+import { readDocumentSettings } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -522,6 +522,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
@@ -542,6 +543,7 @@ import {
   listProjectBoardPeople,
   readProjectWait,
 } from '../../src/queries/projects/project-board';
+import { readApprovalsQueue, readPaperToCheck } from '../../src/queries/projects/approvals-queue';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { listProjectStaff } from '../../src/queries/projects/project-staff';
 // J6 QC and cost lines
@@ -554,15 +556,14 @@ import {
   listCrews,
   listUnavailability,
   scheduleBoard,
+  scheduleCounts,
   scheduleQueue,
+  findVisitProjects,
+  scheduleVisit,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
 // J4 PM Surya Ghar and subsidy gates
-import {
-  getSubsidyFlow,
-  listSubsidyQueue,
-  readSubsidyFlow,
-} from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
 // J10 DISCOM packs
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
@@ -679,6 +680,8 @@ const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 /** R3: a claim and a customer no company has, the same on both pools. */
 const NO_CLAIM = newId();
 const NO_CUSTOMER = newId();
+/** A paper and a visit no company has. */
+const NO_PAPER = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }, new Date(NOW)),
@@ -719,8 +722,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: the documents waiting for a person.
-  listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
@@ -1063,6 +1064,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readVisitsTold: (ctx) =>
     readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
+  // vs-visits: whom the worker asks to call a customer WhatsApp did not tell of a visit.
+  readVisitBookedBy: (ctx) =>
+    readVisitBookedBy(ctx, { entityId: 1, slotId: newId(), startsAt: '2099-01-05T04:00:00.000Z' }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
@@ -1222,12 +1226,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readProjectWait: (ctx) => readProjectWait(ctx, { entityId: 1, projectId: newId() }),
   listFinishedProjects: (ctx) => listFinishedProjects(ctx, {}),
   listContracts: (ctx) => listContracts(ctx, {}),
+  // Papers and approvals across the companies of the caller, and a paper that does not exist.
+  readApprovalsQueue: (ctx) => readApprovalsQueue(ctx, { side: 'waiting' }),
+  readPaperToCheck: (ctx) => readPaperToCheck(ctx, { entityId: 1, intakeId: NO_PAPER }),
   readProjectPapers: (ctx) => readProjectPapers(ctx, { entityId: 1, projectId: newId() }),
   listProjectStaff: (ctx) => listProjectStaff(ctx, { entityId: 1, projectId: newId() }),
   // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
-  listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
   // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
   getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
   listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
@@ -1408,6 +1414,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   scheduleCrewBoard: (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
   scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  findVisitProjects: (ctx) => findVisitProjects(ctx, { entityId: 1, q: 'schedule' }),
+  scheduleCounts: (ctx) => scheduleCounts(ctx),
+  scheduleVisit: (ctx) => scheduleVisit(ctx, { entityId: 1, slotId: NO_PAPER }, new Date(NOW)),
   // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
   // listed here rather than among the exported `list…` and `read…` queries).
   checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),

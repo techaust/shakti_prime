@@ -106,6 +106,8 @@ export const SWEEP_RECORDS = {
   settledAway: at(0x68),
   /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
   awayUnderWay: at(0x69),
+  /** Leave of the person over their visit of tomorrow, for whoever looks after the project. */
+  awayOverVisit: at(0x7a),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -165,6 +167,8 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.settledAway}, 1, ${owner}, '2098-02-01T18:30:00Z', '2098-02-02T18:30:00Z', 'leave',
           ${PHASE5_RECORDS.approvedLeave}, ${owner}),
           (${R.awayUnderWay}, 1, ${owner}, now() - interval '30 hours', now() + interval '30 hours', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner}),
+          (${R.awayOverVisit}, 1, ${R.person}, now() - interval '1 hour', now() + interval '60 hours', 'leave',
           ${PHASE5_RECORDS.approvedLeave}, ${owner})`;
 
       // ---- the orders: each confirmed as it is written, so no trigger plans or budgets it
