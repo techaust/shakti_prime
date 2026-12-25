@@ -45,6 +45,7 @@ import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { VoiceSpendSection } from './voice-spend-section';
 
 /** Autonomy an agent may be given for every action type: Automatic is per action type only. */
@@ -478,12 +479,14 @@ function CapForm({
   const t = useTranslations('agents');
   const { run, pending, failure } = useCommand(setAgentConfig);
   const [invalid, setInvalid] = useState(false);
+  const commas = useSentCommas();
   const id = `cap-${agentNameKey(row.agent)}`;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const paise = paiseFromRupees(formText(new FormData(e.currentTarget), 'cap'));
+    commas.keep(e.currentTarget, ['cap']);
     if (paise === undefined) {
       setInvalid(true);
       return;
@@ -500,7 +503,7 @@ function CapForm({
       <Field
         id={id}
         label={t('admin.capLabel', { agent: name })}
-        error={invalid ? t('admin.capInvalid') : undefined}
+        error={invalid ? (commas.said('cap') ?? t('admin.capInvalid')) : undefined}
         className="[&>label]:sr-only"
         actions={
           <Button type="submit" size="sm" variant="secondary" pending={pending}>

@@ -42,6 +42,7 @@ import { homeCredit } from '../../src/queries/home/home';
 import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
 import { getQuote } from '../../src/queries/sales/list-quotes';
+import { asShown } from '../as-shown';
 
 // The sales-integrity fixes of the Phase 0–1 audit (12-10-2026): DOM-1 to DOM-5, DOM-V1 and
 // ARCH-5, each through the real commands on real Postgres. Orders are made in company 4, as in
@@ -147,8 +148,8 @@ afterAll(async () => {
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 

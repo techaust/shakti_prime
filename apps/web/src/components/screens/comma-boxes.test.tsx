@@ -129,6 +129,9 @@ const DEALER = {
   creditDays: null,
 } as unknown as DealerStandingRowDto;
 
+/** What the boxes say of `1,5`; one that counts whole things asks for no point. */
+const WITH_POINT = en.common.number.withPoint.replace('{number}', '1.5');
+
 const credit = (kind: 'terms' | 'dues') => (
   <CreditFormDialog
     kind={kind}
@@ -172,21 +175,21 @@ const BOXES: Record<string, Box> = {
     opens: en.priceMaster.setPrice.button,
     box: () => boxOf('set-price-amount'),
     save: en.priceMaster.setPrice.submit,
-    says: en.priceMaster.setPrice.priceWrong,
+    says: WITH_POINT,
     takes: ['24,750', { price: '24750.00' }],
   },
   'how many a kit holds': {
     form: <KitForm base="/price-master" kit={KIT} />,
     box: labelled(en.catalogue.kitForm.quantity.replace('{name}', 'Pipe')),
     save: en.catalogue.kitForm.submit,
-    says: en.catalogue.kitForm.quantityWrong,
+    says: WITH_POINT,
     takes: ['1,200.5', { components: [{ itemId: 'i', qty: '1200.5' }] }],
   },
   'how much a bought unit holds': {
     form: <ItemForm base="/price-master" item={ITEM} />,
     box: () => boxOf('item-purchase-factor'),
     save: en.catalogue.itemForm.submit,
-    says: en.catalogue.itemForm.factorWrong,
+    says: WITH_POINT,
     takes: ['1,000', { purchaseUnitFactor: '1000' }],
   },
   'the flow of a curve': {
@@ -197,21 +200,21 @@ const BOXES: Record<string, Box> = {
       `${en.catalogue.curveForm.point.replace('{number}', '1')}: ${en.catalogue.curveForm.flow}`,
     ),
     save: en.catalogue.curveForm.submit,
-    says: en.catalogue.curveForm.pointWrong,
+    says: WITH_POINT,
     takes: ['1,200', { points: [{ flowLph: '1200', headM: '90.00' }, ITEM.curve[1]] }],
   },
   'the limit of a dealer': {
     form: credit('terms'),
     box: () => boxOf('dealer-credit-limit'),
     save: en.dealerCredit.terms.submit,
-    says: en.dealerCredit.terms.limitInvalid,
+    says: WITH_POINT,
     takes: ['2,00,000', { creditLimit: '200000.00', creditDays: null }],
   },
   'the days of a dealer': {
     form: credit('terms'),
     box: () => boxOf('dealer-credit-days'),
     save: en.dealerCredit.terms.submit,
-    says: en.dealerCredit.terms.daysInvalid,
+    says: en.common.number.noCommas,
     takes: ['1,000', { creditDays: 1000 }],
   },
   'what a dealer owes': {
@@ -219,7 +222,7 @@ const BOXES: Record<string, Box> = {
     box: () => boxOf('dealer-outstanding-amount'),
     save: en.dealerCredit.outstanding.submit,
     others: { 'dealer-outstanding-as-of': '24-12-2026' },
-    says: en.dealerCredit.outstanding.amountInvalid,
+    says: WITH_POINT,
     takes: ['45,000', { outstanding: '45000.00' }],
   },
   'the load on the bill': {
@@ -233,7 +236,7 @@ const BOXES: Record<string, Box> = {
     form: (
       <AnswerForm
         project={project}
-        gate={{ id: 'g', gate: 'feasibility' }}
+        gate={{ id: 'g', gate: 'feasibility', submittedAt: '2026-12-20T05:00:00Z' }}
         own={false}
         load="1200.00"
         papers={{ missing: '', href: '/projects' }}
@@ -252,7 +255,7 @@ const BOXES: Record<string, Box> = {
     box: () => boxOf('cost-quantity'),
     save: en.projects.costs.saveCharge,
     others: { 'cost-rate': '850' },
-    says: en.projects.costs.quantityWrong,
+    says: WITH_POINT,
     takes: ['1,200', { quantity: '1200', rate: '850.00' }],
   },
   'the rate of a charge': {
@@ -260,7 +263,7 @@ const BOXES: Record<string, Box> = {
     box: () => boxOf('cost-rate'),
     save: en.projects.costs.saveCharge,
     others: { 'cost-quantity': '2.5' },
-    says: en.projects.costs.rateWrong,
+    says: WITH_POINT,
     takes: ['1,250.50', { quantity: '2.5', rate: '1250.50' }],
   },
 };

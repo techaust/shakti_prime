@@ -1,6 +1,6 @@
 {
-  "id": "edf60e24-651f-4041-8c4c-754dd21d4e15",
-  "prevId": "65d1b3fe-cabc-4f1d-ac65-ceb712642bdd",
+  "id": "d3123c02-2b4c-4467-8d5c-4a84d74a698f",
+  "prevId": "e5d576d5-fc71-4886-8fbe-c081adcdddc2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1923,18 +1923,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "thread_id": {
-          "name": "thread_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provider_call_id": {
-          "name": "provider_call_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1988,38 +1976,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_runs_thread_idx": {
-          "name": "agent_runs_thread_idx",
-          "columns": [
-            {
-              "expression": "thread_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_runs\".\"thread_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_runs_provider_call_idx": {
-          "name": "agent_runs_provider_call_idx",
-          "columns": [
-            {
-              "expression": "provider_call_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"agent_runs\".\"provider_call_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -26255,7 +26211,7 @@
         },
         "privacy_request_items_choice_check": {
           "name": "privacy_request_items_choice_check",
-          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep', 'theirs', 'not_theirs')"
+          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
         },
         "privacy_request_items_why_check": {
           "name": "privacy_request_items_why_check",
@@ -29262,12 +29218,6 @@
         "call_id": {
           "name": "call_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erased_at": {
-          "name": "erased_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -48678,6 +48628,33 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_threads_entity_latest_idx": {
+          "name": "whatsapp_threads_entity_latest_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

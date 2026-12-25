@@ -7,7 +7,6 @@ import { leadsHeaderActions } from '../../../../components/leads/header-actions'
 import { LeadsViewSwitch } from '../../../../components/leads/view-switch';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
-import { PageMessages } from '../../../../i18n/client-messages';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
 import { boardChoice, statesFor } from '../../../../screens/lead-board';
@@ -30,10 +29,11 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 export default async function LeadsBoardPage({ searchParams }: { searchParams: SearchParams }) {
   const { principal, access, can } = await screenAccess(navRequires('leads'));
   const t = await getTranslations('leads');
+  const words = await getTranslations('leadBoard');
   const params = await searchParams;
   const header = {
     title: t('title'),
-    description: t('board.intro'),
+    description: words('intro'),
     actions: <LeadsViewSwitch current="board" />,
     ...(await leadsHeaderActions(principal.permissions)),
   };
@@ -67,25 +67,23 @@ export default async function LeadsBoardPage({ searchParams }: { searchParams: S
   return (
     <Page {...header}>
       {pipeline === undefined || board === undefined ? (
-        <EmptyState message={t('board.noPipelines')} />
+        <EmptyState message={words('noPipelines')} />
       ) : board.ok ? (
-        <PageMessages page="/leads/board">
-          <LeadBoardScreen
-            // A new company, pipeline or filter is a new board: its state starts afresh.
-            key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
-            initial={board.data}
-            stages={pipeline.stages}
-            pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
-            pipelineKey={pipeline.key}
-            companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
-            entityId={choice.entityId}
-            show={choice.show}
-            can={{
-              write: can('crm.lead.write', 'own'),
-              assign: can('crm.lead.assign', 'own'),
-            }}
-          />
-        </PageMessages>
+        <LeadBoardScreen
+          // A new company, pipeline or filter is a new board: its state starts afresh.
+          key={`${String(choice.entityId)}:${pipeline.key}:${choice.show}`}
+          initial={board.data}
+          stages={pipeline.stages}
+          pipelines={choice.pipelines.map((p) => ({ key: p.key, name: p.name }))}
+          pipelineKey={pipeline.key}
+          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? '' }))}
+          entityId={choice.entityId}
+          show={choice.show}
+          can={{
+            write: can('crm.lead.write', 'own'),
+            assign: can('crm.lead.assign', 'own'),
+          }}
+        />
       ) : (
         <FailureMessage failure={firstFailure(board)} />
       )}

@@ -199,6 +199,7 @@ export function useQuery<T>(form?: string) {
             field: result.field,
             count: result.count,
             name: result.name,
+            asRead: result.asRead,
             serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },

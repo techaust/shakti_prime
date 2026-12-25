@@ -119,7 +119,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'messages',
     icon: MessagesIcon,
     // The WhatsApp chats waiting for a reply that the caller may answer (messaging.send, design
-    // phase2 §6.1); listWaitingThreads keeps to the chats the caller's scope covers.
+    // phase2 §6.1); listChats keeps to the chats the caller's scope covers.
     requires: [{ key: 'messaging.send', scope: 'own' }],
   },
   {

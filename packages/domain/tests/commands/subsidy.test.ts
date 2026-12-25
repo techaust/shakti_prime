@@ -4,7 +4,7 @@ import {
   type Principal,
   type ProjectDto,
   type ScheduleSlotDto,
-  type SubsidyDetailsShown,
+  type SubsidyDetailsAsRead,
   type SubsidyFlowDto,
 } from '@shakti/contracts';
 import {
@@ -68,6 +68,7 @@ import { readProject } from '../../src/queries/projects/project-dto';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
 import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import { asShown } from '../as-shown';
 import { expectHeldToPage } from '../held-to-page';
 import { asShownNow } from '../schedule-shown';
 
@@ -260,15 +261,11 @@ async function fileSurvey(order: Order): Promise<void> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(
-    principal,
-    async (context) =>
-      (await runCommand(
-        command,
-        { context, audit, outbox },
-        await asShownNow(command, input),
-      )) as T,
-  );
+  return asShown(principal, command, input).then((sent) =>
+    asPrincipal(principal, async (context) =>
+      runCommand(command, { context, audit, outbox }, await asShownNow(command, sent)),
+    ),
+  ) as Promise<T>;
 }
 
 async function failure(
@@ -278,7 +275,7 @@ async function failure(
 ): Promise<{
   code?: string | undefined;
   reason?: unknown;
-  changed?: unknown;
+  asRead?: unknown;
   stage?: string | undefined;
 }> {
   const error: unknown = await run(principal, command, input).then(
@@ -286,11 +283,11 @@ async function failure(
     (e: unknown) => e,
   );
   const e = error as
-    { code?: string; details?: { reason?: unknown; changed?: unknown } } | undefined;
+    { code?: string; details?: { reason?: unknown; asRead?: unknown } } | undefined;
   return {
     code: e?.code,
     reason: e?.details?.reason,
-    changed: e?.details?.changed,
+    asRead: e?.details?.asRead,
     stage: failureOf(error)?.stage,
   };
 }
@@ -306,8 +303,12 @@ async function drafted(order: Order): Promise<string> {
 }
 
 /** What the details' form is opened on: the details as they stand. */
-async function openedOn(projectId: string): Promise<SubsidyDetailsShown> {
-  const f = await flowOf(manager, projectId);
+async function openedOn(projectId: string): Promise<SubsidyDetailsAsRead> {
+  return detailsOf(await flowOf(manager, projectId));
+}
+
+/** What the form of the details shows of the flow. */
+function detailsOf(f: SubsidyFlowDto): SubsidyDetailsAsRead {
   return {
     portalApplicationNo: f.portalApplicationNo,
     consumerNo: f.consumerNo,
@@ -442,7 +443,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       projectId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
-      shown: { ownerId: null, assigneeIds: [] },
     });
   });
 
@@ -460,7 +460,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
     await run(engineer, updateSubsidyApplication, {
       ...ref(),
       ...APPLICATION,
-      shown: await openedOn(projectId),
     });
     const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref());
     expect(flow).toMatchObject({
@@ -548,7 +547,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...ref(),
         ...APPLICATION,
         sanctionedLoadKw: '4',
-        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_under_review' });
     // A return opens it again; the gate then goes with the load recorded.
@@ -557,7 +555,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...ref(),
       ...APPLICATION,
       sanctionedLoadKw: '4',
-      shown: await openedOn(projectId),
     });
     // No portal date after today in India.
     expect(
@@ -566,7 +563,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...APPLICATION,
         sanctionedLoadKw: '5.5',
         registeredOn: '2099-04-02',
-        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_in_future' });
     await run(manager, updateSubsidyApplication, {
@@ -574,7 +570,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...APPLICATION,
       sanctionedLoadKw: '5.5',
       registeredOn: '2026-04-02',
-      shown: await openedOn(projectId),
     });
     await run(manager, resubmitSubsidyGate, feasibility);
     expect(
@@ -582,7 +577,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...ref(),
         ...APPLICATION,
         sanctionedLoadKw: '50',
-        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ reason: 'sanctioned_load_under_review' });
     flow = await run<SubsidyFlowDto>(gm, approveSubsidyGate, feasibility);
@@ -594,7 +588,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
           ...ref(),
           ...APPLICATION,
           sanctionedLoadKw: load,
-          shown: await openedOn(projectId),
         }),
       ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_locked' });
     }
@@ -604,7 +597,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...APPLICATION,
       sanctionedLoadKw: '5.50',
       feasibilityApprovedOn: '2026-04-20',
-      shown: await openedOn(projectId),
     });
     expect(flow).toMatchObject({ sanctionedLoadKw: '5.50', feasibilityApprovedOn: '2026-04-20' });
     // The load increase was decided at the survey.
@@ -614,7 +606,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...APPLICATION,
         sanctionedLoadKw: '5.50',
         loadEnhancementRequired: true,
-        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ reason: 'subsidy_load_decided' });
   });
@@ -722,7 +713,6 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       await failure(manager, updateSubsidyApplication, {
         ...ref(),
         ...APPLICATION,
-        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ reason: 'subsidy_flow_closed' });
     const moves = (await eventsOf(projectId)).filter((t) => t.startsWith('projects.subsidy.'));
@@ -782,7 +772,6 @@ describe('the day the papers went in, and the answer in one change', () => {
     await run(manager, updateSubsidyApplication, {
       ...ref(),
       ...APPLICATION,
-      shown: await openedOn(projectId),
     });
     await run(manager, completeSubsidySurvey, ref());
   });
@@ -889,7 +878,6 @@ describe('the day the papers went in, and the answer in one change', () => {
     await run(manager, updateSubsidyApplication, {
       ...here,
       ...APPLICATION,
-      shown: await openedOn(id),
     });
     await run(manager, completeSubsidySurvey, here);
     const gate = (await flowOf(manager, id)).gates.find((g) => g.gate === 'portal_registration');
@@ -899,7 +887,7 @@ describe('the day the papers went in, and the answer in one change', () => {
       ...here,
       ...APPLICATION,
       consumerNo: 'C/NEW',
-      shown: await openedOn(id),
+      seen: await openedOn(id),
     });
     // The approval starts while the save is not finished, and has to wait for it.
     const met = await meets(save, () =>
@@ -913,48 +901,70 @@ describe('the day the papers went in, and the answer in one change', () => {
     });
   });
 
-  it('refuses details whose form shows something else by now, with who changed what', async () => {
-    const shown = await openedOn(projectId);
-    await run(gm, updateSubsidyApplication, {
-      ...ref(),
-      ...shown,
-      consumerNo: 'C/99',
-      discom: 'AVVNL',
-      shown,
-    });
-    const late = await failure(manager, updateSubsidyApplication, {
-      ...ref(),
-      ...shown,
-      portalApplicationNo: 'NP-77',
-      shown,
-    });
-    expect(late).toMatchObject({
-      code: 'conflict',
-      reason: 'subsidy_details_changed',
-      changed: {
-        by: ['subsidy general_manager'],
-        self: false,
-        things: [
-          { how: 'changed', field: 'consumerNo' },
-          { how: 'changed', field: 'discom' },
-        ],
+  it('puts back no detail another person saved since, and says which, by whom and how it is now', async () => {
+    const change = { by: gm, command: updateSubsidyApplication };
+    const others = { consumerNo: 'C/99', discom: 'AVVNL' };
+    const start = await openedOn(projectId);
+    const record = () =>
+      asMigrator(
+        (m) => m`select a.*, (select count(*)::int from outbox_events e
+                                where e.aggregate_id = a.project_id::text) as events
+                   from subsidy_applications a where a.project_id = ${projectId}`,
+      );
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async ({ tx }) => detailsOf(await readSubsidyFlow(tx, E, projectId)),
+      first: { ...change, input: { ...ref(), ...start, ...others, seen: start } },
+      second: async () => {
+        const now = await openedOn(projectId);
+        return { ...change, input: { ...ref(), ...now, inspectedOn: '2026-04-02', seen: now } };
       },
+      press: (shown) =>
+        run<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+          ...ref(),
+          ...shown,
+          portalApplicationNo: 'NP-77',
+          seen: shown,
+        }),
+      record,
     });
+    expect(seen).toEqual(start);
+    expect(told).toMatchObject({
+      changed: ['consumerNo', 'discom'],
+      by: { kind: 'person', name: 'subsidy general_manager' },
+      now: others,
+    });
+    expect(answer).toMatchObject({ ...others, portalApplicationNo: 'NP-77' });
     // The person's own save on another page is said to be theirs.
     expect(
-      await failure(gm, updateSubsidyApplication, { ...ref(), ...shown, shown }),
-    ).toMatchObject({ changed: { by: [], self: true } });
+      await failure(manager, updateSubsidyApplication, { ...ref(), ...start, seen: start }),
+    ).toMatchObject({ reason: 'changed_since_read' });
     const now = await openedOn(projectId);
-    expect(now).toEqual({ ...shown, consumerNo: 'C/99', discom: 'AVVNL' });
-    // Opened again it saves; the same load written another way is no change.
+    expect(
+      await failure(manager, updateSubsidyApplication, {
+        ...ref(),
+        ...now,
+        seen: { ...now, portalApplicationNo: null },
+      }),
+    ).toMatchObject({ asRead: { changed: ['portalApplicationNo'], by: { kind: 'self' } } });
+    // The same load written another way is no change.
     await run(manager, updateSubsidyApplication, {
       ...ref(),
-      ...now,
-      consumerNo: APPLICATION.consumerNo,
-      discom: APPLICATION.discom,
-      shown: { ...now, sanctionedLoadKw: now.sanctionedLoadKw === null ? null : '5' },
+      ...start,
+      seen: { ...now, sanctionedLoadKw: now.sanctionedLoadKw === null ? null : '5' },
     });
-    expect((await flowOf(manager, projectId)).consumerNo).toBe(APPLICATION.consumerNo);
+    expect(await openedOn(projectId)).toEqual(start);
+  });
+
+  it('tells who may not write the project nothing of its details', async () => {
+    const stale = { ...(await openedOn(projectId)), consumerNo: 'C/0' };
+    const press = { ...ref(), ...stale, seen: stale };
+    const elsewhere = principalFor('project_manager', [1]);
+    for (const who of [strangerEngineer, elsewhere]) {
+      const refused = await failure(who, updateSubsidyApplication, press);
+      expect(refused.code).toMatch(/^(forbidden|not_found)$/);
+      expect(refused.asRead).toBeUndefined();
+    }
   });
 
   it('a feasibility answer carries the load the gate was sent with, and no other', async () => {
@@ -966,7 +976,6 @@ describe('the day the papers went in, and the answer in one change', () => {
       ...APPLICATION,
       registeredOn,
       sanctionedLoadKw: '5',
-      shown: await openedOn(projectId),
     });
     await run(manager, submitSubsidyGate, feasibility);
     expect(
@@ -1007,7 +1016,6 @@ describe('the last mends of the details and the answers (the check of the fix ro
       ...here,
       ...APPLICATION,
       sanctionedLoadKw: load,
-      shown: await openedOn(id),
     });
     await run(manager, completeSubsidySurvey, here);
     const gateId = async (gate: 'portal_registration' | 'feasibility') => ({
@@ -1036,18 +1044,18 @@ describe('the last mends of the details and the answers (the check of the fix ro
       ...here,
       ...now,
       consumerNo: LONG,
-      shown: now,
+      seen: now,
     });
     expect(saved).toMatchObject({ consumerNo: LONG, registeredOn: '2023-12-01' });
     // The form opened on such a number is held against it whole, so it saves again.
     const again = await openedOn(id);
-    await run(manager, updateSubsidyApplication, { ...here, ...again, shown: again });
+    await run(manager, updateSubsidyApplication, { ...here, ...again, seen: again });
     expect(
       await failure(manager, updateSubsidyApplication, {
         ...here,
         ...again,
         registeredOn: '2023-12-02',
-        shown: again,
+        seen: again,
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
   });
@@ -1059,7 +1067,7 @@ describe('the last mends of the details and the answers (the check of the fix ro
       ...here,
       ...now,
       registeredOn: '2026-03-31',
-      shown: now,
+      seen: now,
     });
     expect(refused).toMatchObject({
       code: 'validation_failed',
@@ -1069,7 +1077,7 @@ describe('the last mends of the details and the answers (the check of the fix ro
       ...here,
       ...now,
       registeredOn: '2026-04-01',
-      shown: now,
+      seen: now,
     });
     expect(saved.registeredOn).toBe('2026-04-01');
   });
@@ -1083,7 +1091,7 @@ describe('the last mends of the details and the answers (the check of the fix ro
     };
     const now = await openedOn(id);
     expect(
-      await failure(approver, updateSubsidyApplication, { ...here, ...now, shown: now }),
+      await failure(approver, updateSubsidyApplication, { ...here, ...now, seen: now }),
     ).toMatchObject({ code: 'forbidden' });
     // Only the day of the approval being recorded, and only with it: never by itself.
     for (const change of [
@@ -1121,7 +1129,7 @@ describe('the last mends of the details and the answers (the check of the fix ro
           ...first.here,
           ...opened,
           sanctionedLoadKw: null,
-          shown: opened,
+          seen: opened,
         }),
       ),
     ).toMatchObject({ waited: true, refused: 'sanctioned_load_under_review' });
@@ -1133,7 +1141,7 @@ describe('the last mends of the details and the answers (the check of the fix ro
       ...second.here,
       ...now,
       sanctionedLoadKw: '7',
-      shown: now,
+      seen: now,
     });
     const met = await meets(saving, () =>
       run<SubsidyFlowDto>(manager, submitSubsidyGate, second.feasibility),
@@ -1152,14 +1160,13 @@ describe('papers sent again since they were read (AGENTS.md §5)', () => {
       projectId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
-      shown: { ownerId: null, assigneeIds: [] },
     });
     await fileSurvey(order);
     await run(engineer, updateSubsidyApplication, {
       entityId: E,
       projectId,
       ...APPLICATION,
-      shown: await openedOn(projectId),
+      seen: await openedOn(projectId),
     });
     await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
     const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
@@ -1200,7 +1207,6 @@ describe('the load increase and cancellation', () => {
       ...ref,
       ...APPLICATION,
       loadEnhancementRequired: true,
-      shown: await openedOn(projectId),
     });
     expect(await failure(manager, completeSubsidySurvey, ref)).toMatchObject({
       code: 'conflict',
@@ -1262,12 +1268,7 @@ describe('every subsidy command is refused without its grant, and for another co
     const cases: [AnyCommand, unknown, Principal, Principal][] = [
       // [command, input, a role without its grant, a role holding it]
       [openSubsidy, ref, engineer, manager],
-      [
-        updateSubsidyApplication,
-        { ...ref, ...APPLICATION, shown: await openedOn(projectId) },
-        accounts,
-        manager,
-      ],
+      [updateSubsidyApplication, { ...ref, ...APPLICATION }, accounts, manager],
       [enhanceSubsidyLoad, ref, accounts, manager],
       [completeSubsidySurvey, ref, accounts, manager],
       [sanctionSubsidyLoad, ref, accounts, manager],

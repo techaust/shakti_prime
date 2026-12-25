@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CallerPresenceSchema } from '../commands/crm/handover';
 import { SizingKindSchema } from '../crm/sizing';
 import { OpportunityStateSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
@@ -112,3 +113,17 @@ export const LeadAssigneeDto = z
   .object({ id: IdSchema, name: z.string(), teamId: IdSchema.nullable() })
   .strict();
 export type LeadAssigneeDto = z.infer<typeof LeadAssigneeDto>;
+
+/**
+ * The same person as Give to someone else shows them, to choose by who is there and what each
+ * already has. It does not say that a person is full: the handover alone judges that, over every
+ * lead of the person in the company, where a team lead sees the leads of the team.
+ */
+export const LeadPersonDto = LeadAssigneeDto.extend({
+  presence: CallerPresenceSchema,
+  /** The open leads they look after, of those the reader can see. */
+  openLeads: z.number().int().min(0),
+  /** The most open leads they take from the handover; null where no limit is set. */
+  maxOpen: z.number().int().min(1).nullable(),
+}).strict();
+export type LeadPersonDto = z.infer<typeof LeadPersonDto>;

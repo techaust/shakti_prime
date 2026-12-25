@@ -50,8 +50,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
+        'loadCallingTeam companyRead',
         'searchCallLeads companyRead',
       ],
+      'apps/web/src/actions/converting.ts': ['loadConvertingTeam companyRead'],
       'apps/web/src/actions/crm.ts': [
         'listCustomers companyRead',
         'listLeads read',
@@ -62,7 +64,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listDuplicates companyRead',
       ],
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
-      'apps/web/src/actions/messaging.ts': ['waitingPage companyRead'],
+      'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
       'apps/web/src/actions/orders.ts': ['listOrders read'],
       'apps/web/src/actions/quotes.ts': ['listQuotes read'],
@@ -90,6 +92,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
+      'apps/web/src/actions/leads-page.ts': ['leadPage loadLeadPage'],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
         'mergeCustomers companyRead',
@@ -152,8 +155,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always with a company: every page names it. Without one the screen would be wrong for a team lead, so no page may leave it out. The two workspaces read one’s own leads without one, and refuse a team lead of several companies another person’s (`checkMember()`).',
     calls: {
-      'apps/web/src/actions/calling.ts': ['listCallQueue listCallQueue'],
-      'apps/web/src/actions/converting.ts': ['loadConvertingBoard loadConvertingBoard'],
+      'apps/web/src/actions/calling.ts': ['queuePage listCallQueue'],
+      'apps/web/src/actions/converting.ts': ['board loadConvertingBoard'],
       'apps/web/src/actions/crm.ts': [
         'listBoardLeads listBoardLeads',
         'listBoardStageLeads listBoardStageLeads',

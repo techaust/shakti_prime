@@ -17,8 +17,6 @@ const STILL_IN_ONE_LUMP = [
   'admin/agents/runs/[id]/page.tsx',
   'admin/agents/runs/page.tsx',
   'admin/agents/shadow/page.tsx',
-  'calling/page.tsx',
-  'converting/page.tsx',
   'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',
   'inventory/surplus/page.tsx',

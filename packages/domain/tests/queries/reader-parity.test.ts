@@ -178,6 +178,7 @@ import {
   listTeamQueuesAcross,
   loadCallLead,
 } from '../../src/queries/calls/call-queue';
+import { loadCallingTeamAcross, countUnownedLeads } from '../../src/queries/calls/calling-team';
 import {
   listCustomers,
   listCustomersAcross,
@@ -198,6 +199,10 @@ import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
+import { loadConvertingTeamAcross } from '../../src/queries/crm/converting-team';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
+import { listLeadPeople } from '../../src/queries/crm/lead-people';
+import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
@@ -534,8 +539,6 @@ import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
-  listWaitingThreads,
-  listWaitingThreadsAcross,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -751,6 +754,18 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
+  // A lead's own page: the newest lead the caller sees, and one that is not there.
+  loadLeadPage: async (ctx) => {
+    const { items } = await listLeads(ctx, { limit: 1 });
+    const [lead] = items;
+    return loadLeadPage(
+      ctx,
+      { entityId: lead?.entityId ?? 1, opportunityId: lead?.id ?? NO_CLAIM },
+      QUOTES_AT,
+    );
+  },
+  loadConvertingTeamAcross: (ctx) =>
+    loadConvertingTeamAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
@@ -937,6 +952,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
+  loadCallingTeamAcross: (ctx) =>
+    loadCallingTeamAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
+  countUnownedLeads: (ctx) => countUnownedLeads(ctx),
   listOrderView: (ctx) =>
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
   listQuoteLeads: (ctx) =>
@@ -1070,9 +1088,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
   // WhatsApp (W1): /messages, a customer's chats, one chat, Integration Health's counts and the
   // messaging worker's facts (the platform's definer).
-  listWaitingThreads: (ctx) => listWaitingThreads(ctx, { limit: 25 }),
-  listWaitingThreadsAcross: (ctx) =>
-    listWaitingThreadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 25 }),
+  listLeadPeople: (ctx) => listLeadPeople(ctx, { entityId: ctx.entityIds[0] ?? 1 }),
+  // Every chat, with how many wait: the widest of the list's three views.
+  listChatsAcross: (ctx) =>
+    listChatsAcross(ctx.principal, (_, read) => read(ctx), { view: 'all' }, new Date(NOW)),
   listAccountThreads: (ctx) => listAccountThreads(ctx, { entityId: 1, accountId: newId() }),
   readWhatsAppThread: (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId: newId() }),
   readWhatsAppCounts: (ctx) => readWhatsAppCounts(ctx),
@@ -1387,6 +1406,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J2: an order's loan gates, as app.order_loan_gate() answers them.
   orderLoanGate: (ctx) => orderLoanGate(ctx, newId()),
   latestSizing: (ctx) => latestSizing(ctx, { entityId: 1, opportunityId: newId() }),
+  // The calls set for later today, the other view of a caller's queue.
+  listCallQueueLater: (ctx) => listCallQueue(ctx, { limit: 20, view: 'later' }, new Date(NOW)),
   // The open leads by stage and by person, and which of the newest a quote can be made for.
   openLeadsByStage: (ctx) =>
     openLeadsByStage(ctx, { pipelineIds: PIPELINE_SEED.map((p) => p.id), states: ['open', 'won'] }),

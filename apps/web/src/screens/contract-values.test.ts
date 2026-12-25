@@ -119,6 +119,7 @@ import {
   WhatsAppMessageDirectionSchema,
   WhatsAppMessageKindSchema,
   WhatsAppMessageStatusSchema,
+  ChatViewSchema,
   WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
   WhatsAppTemplateHeaderSchema,
@@ -339,6 +340,7 @@ import {
   WHATSAPP_BUTTON_KINDS,
   HIDDEN_AMOUNT_MARK,
   WHATSAPP_MESSAGE_STATUSES,
+  CHAT_VIEWS,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_TEMPLATE_PURPOSES,
@@ -688,6 +690,7 @@ describe('the contract values copied for the browser', () => {
     expect(CLICK_TO_DIAL_FLAG).toBe(contractClickToDialFlag);
     expect(WHATSAPP_MESSAGE_KINDS).toEqual(WhatsAppMessageKindSchema.options);
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
+    expect(CHAT_VIEWS).toEqual(ChatViewSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);

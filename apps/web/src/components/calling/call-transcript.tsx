@@ -49,7 +49,7 @@ export function CallTranscript({
     transcript.state === 'failed' && !asked ? transcript.failure : undefined;
   return (
     <span className="flex flex-col gap-1">
-      <span role="status" className="text-sm">
+      <span role="status" className="text-body">
         {failure === undefined ? t('requested') : t(`failed.${failure}`)}
       </span>
       {transcript.state === 'failed' && transcript.canRetry && !asked ? (

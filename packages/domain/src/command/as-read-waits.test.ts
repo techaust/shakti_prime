@@ -14,19 +14,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.contact.update': "A customer's person: Edit",
     'crm.site.upsert': "A customer's site: Edit",
   },
-  'feat/vs-leads': {
-    'crm.opportunity.assign': 'A lead: Give to',
-    'crm.opportunity.stage.move': 'A lead: Move to a stage',
-    'messaging.message.send': 'A chat: Send',
-    'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-projects': {
-    'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
-    'documents.request.create': "A customer's papers: Ask for",
-  },
-  'feat/vs-settings-work': {
-    'crm.commission_rule.set': 'Settings, work: Commission',
-  },
   'feat/vs-settings-systems': {
     'tally.connector.rotate': "Settings, systems: Tally's key",
     'privacy.contact.set': 'Settings, systems: The privacy contact',
@@ -38,11 +25,7 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 /** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
-  'crm.opportunity.stage.move': 'the result of a call, which moves its lead on',
-  'crm.opportunity.assign': "an assistant's draft that a person approves, and a voice command",
-  'documents.request.create': "an assistant's draft that a person approves",
   'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
-  'messaging.message.send': 'an approved template of the Caller Co-pilot',
 };
 
 type Shape = Readonly<Record<string, z.ZodType | undefined>>;

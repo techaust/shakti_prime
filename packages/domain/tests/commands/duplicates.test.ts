@@ -36,6 +36,7 @@ import {
   listAccountDuplicates,
   listDuplicates,
 } from '../../src/queries/crm/duplicates';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // Duplicates (PRD CRM-03, docs/03-roadmap-appendix/phase1.md §7.4): the cards lead creation and the nightly
 // search record, repeat enquiries attached to the open lead, and the customer and lead merges, with
@@ -469,7 +470,7 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       entityId: 1,
       opportunityId: merged.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      dueAt: callBackIn(24),
     });
     const done = await run<{
       id: string;
@@ -1463,7 +1464,7 @@ describe('a write about a known customer and a merge of it never cross', () => {
         entityId: 1,
         opportunityId: target.leadId,
         kind: 'callback',
-        dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+        dueAt: callBackIn(24),
       }),
     );
     expect(refused).toMatchObject(reason('account_missing'));

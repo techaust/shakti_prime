@@ -665,7 +665,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const { items } = ok(await listLeads({ limit: 50 }));
     expect(items.map((l) => l.id)).toEqual([...made].reverse());
     // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
-    await expectCustomersOpen(items.map((l) => ({ ...l, accountId: l.account.id })));
+    await expectCustomersOpen(items);
     const boards: string[] = [];
     for (const entityId of [1, 2]) {
       const board = await listBoardLeads({
@@ -1276,7 +1276,8 @@ describe('command and query actions answer a result, never a thrown error (revie
       const saveAll = async () => {
         const answers = [];
         for (const { itemId, price, key } of typed) {
-          answers.push(await setPrice({ priceListId: list, itemId, price }, key));
+          const seen = { state: 'draft', price: null } as const;
+          answers.push(await setPrice({ priceListId: list, itemId, price, seen }, key));
         }
         return answers;
       };
@@ -1338,7 +1339,12 @@ describe('command and query actions answer a result, never a thrown error (revie
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.id, price: '100.00' }),
+          setPrice({
+            priceListId: list.id,
+            itemId: item.id,
+            price: '100.00',
+            seen: { state: page.list.state, price: item.price },
+          }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }

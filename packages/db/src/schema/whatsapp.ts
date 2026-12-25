@@ -114,6 +114,15 @@ export const whatsappThreads = pgTable(
     index('whatsapp_threads_waiting_idx')
       .on(t.lastInboundAt.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.needsReply}`),
+    // `/messages`, answered today and every chat: a company's chats by when the customer last wrote,
+    // or when the chat began for one they have not written in (`listChatsAcross()`). Read backwards, so a
+    // page stops at its last row. Written as `case`: Postgres does not take `coalesce()` for safe
+    // under row-level security, and would ask its bound of each row instead of the index.
+    index('whatsapp_threads_entity_latest_idx').on(
+      t.entityId,
+      sql`(case when ${t.lastInboundAt} is null then ${t.createdAt} else ${t.lastInboundAt} end)`,
+      t.id,
+    ),
     index('whatsapp_threads_assignee_idx')
       .on(t.assigneeId, t.lastInboundAt.desc(), t.id.desc())
       .where(sql`${t.needsReply}`),

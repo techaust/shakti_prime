@@ -254,6 +254,7 @@ export {
   listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
+export { loadCallingTeamAcross, countUnownedLeads } from './queries/calls/calling-team';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
 export { setPrice } from './commands/pricing/set-price';
 export {
@@ -730,6 +731,10 @@ export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
+export { loadConvertingTeamAcross } from './queries/crm/converting-team';
+export { listLeadPeople } from './queries/crm/lead-people';
+export { loadCustomerHolder } from './queries/crm/customer-holder';
+export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
@@ -933,7 +938,7 @@ export type {
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
 export { quoteReadiness } from './sales/ready-to-quote';
-export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
+export type { QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -1354,16 +1359,14 @@ export {
   readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
+export { listChatsAcross } from './queries/messaging/chats';
 export {
   listAccountThreads,
-  listWaitingThreads,
-  listWaitingThreadsAcross,
   activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
   threadMessagesSql,
-  waitingThreadsSql,
   whatsappChannelEntity,
   whatsappTemplateEntities,
   type SendFactsRow,

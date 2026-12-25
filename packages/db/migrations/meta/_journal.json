@@ -3583,14 +3583,21 @@
       "idx": 511,
       "version": "7",
       "when": 1798188486754,
-      "tag": "0511_fu_erase_assistants",
+      "tag": "0511_vs_leads_chats_index",
       "breakpoints": true
     },
     {
       "idx": 512,
       "version": "7",
       "when": 1798188487754,
-      "tag": "0512_fu_erase_assistants_rls",
+      "tag": "0512_fu_erase_assistants",
+      "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1798188488754,
+      "tag": "0513_fu_erase_assistants_rls",
       "breakpoints": true
     }
   ]

@@ -3,6 +3,7 @@ import {
   DomainError,
   ListQuoteLeadsInput,
   QUOTE_LEADS_SHOWN,
+  type QuoteGap,
   QuoteLeadRowDto,
   QuoteLeadsDto,
   type Principal,
@@ -12,7 +13,6 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { checkPerson } from '../../command/run-command';
-import type { QuoteGap } from '../../sales/ready-to-quote';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { parseQueryInput } from '../parse-input';
 import { customerMatches, uuidList } from './customer-matches';
