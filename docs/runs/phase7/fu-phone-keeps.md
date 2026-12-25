@@ -187,18 +187,65 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 
 ## Review
 
-### 25-12-2026, seat 2: the review (lane 1014), in progress
-Read at `83bc09bcf`. The app's own engine, drafts, capture and uploader run on a real SQLite file (WatermelonDB's own SQLite adapter over Node's SQLite), against the real sync and file routes on Postgres 54332.
+### 25-12-2026, seat 2: the review (lane 1014)
+Reviewed at `83bc09bcf` by the slice's reviewer.
 
-First results, to be ranked at the end:
-- **A signature can stop everything the phone sends, for good.** The phone is full for the one write after the signature's command is kept (`jobs/job-actions.ts`, `recordSignature()`); the page says to try again; the second Accept makes a second command with the same signature id, which the office answers "not now" for ever, and nothing made after a "not now" is sent.
-- A photo's file stays in the app's folder for good when its row could not be kept, or when the app is closed between the office's yes and the file's removal.
-- **The real office does not answer a claim's first refusal as the tests' office does.** Off the job, or a receipt it cannot use: `conflict` / `record_removed`, so My claims says only "This change was not accepted." and To check says "This is no longer on your list". A receipt on another claim: `conflict` / `state_changed`, and the claim is not in My claims at all; the only way out loses its spends.
-- **A claim can be written over at the office with no question,** when the phone is full for the one write that sets the two versions side by side and has room again before the next sync.
-- **A photo the office dropped after 60 days:** the check-in and a claim's first sending are told "This is no longer on your list, so your change was not made", not to take the photo again (the same cause as above). The signature, the checklist and the survey say it.
-- **What is typed while a refused claim opens again can go:** `openAgain()` puts back what it read a moment before (2 of 24 tries lost a digit).
-- **The random play, seeds 1 to 60** (840 steps, 58 closings, 87 full writes, 402 pieces of work, two people on one phone): nothing twice, nothing lost once the phone said that it was kept, nothing under another person.
-- **Another person signing in** after the app was closed at each step (186 cases): nothing sent, shown or kept under them.
-- **The seven mends, each taken out:** a test goes red for every one.
-- **The store of `main`'s app, opened by this one** after a closing or a full write at each step (273 cases): it opens and goes on; the signature's fault is `main`'s too. **The sweep's rules, each taken out of the database:** 13 of 15 turn a test red. Seeds 1001 to 1120: nothing twice, lost or another's.
+**Verdict: not ready to merge.** Three findings block it (H1 to H3), each with a small fix. H2 and most of H3 are on `main` too; they stand here because this slice promises the opposite and changes the same code. The files sweep and the emptied remarks are sound.
 
+**How it was tried.** The app's own engine, drafts, claims, check-in, signature and uploader ran on a real SQLite file (WatermelonDB's own SQLite adapter, over Node's SQLite), against the real pull, push and file routes on Postgres 54332. Each transaction of the store, each step on a file and each call was cut in turn. WatermelonDB's `write()` is only a queue: every batch and every local value is a transaction of its own (`native/shared/Database-batch.cpp`, `adapters/sqlite/index.js`), so an app can be closed inside one.
+
+#### Blocks the merge
+
+| | Where | What is wrong, and the case that shows it | Fix |
+|---|---|---|---|
+| **H1** confirmed | `packages/domain/src/sync/conflicts.ts:185` and `sync/collections.ts:409, 514`; `apps/field/src/capture/claims.ts:282, 429`; `screens/conflicts-screen.tsx:377` | **The real office does not refuse a claim as the tests' office does.** A first sending off the job, or with a receipt it cannot use, comes back as `conflict` / `record_removed`: My claims says only "This change was not accepted." and To check "This is no longer on your list, so your change was not made." A receipt that is on another claim comes back as `state_changed`: **the claim is not in My claims at all**, and To check offers only to take it off, under "The claim at the office stays as it is", where the office has none. So the lead's added point fails in the very case it names. The check-in is the same: once the office has dropped its photo, nothing says to take it again, as point 6 promises. `claim-again.test.ts:57` answers `rejected`, which this office never gives to these | Name these reasons in the commands' `refusals` (the check-in's and the claim's), and let a named one come before `record_removed`. Take the phone's cases from what the real push answers, with a test of it in `apps/web/tests` |
+| **H2** confirmed, on `main` too | `apps/field/src/jobs/job-actions.ts:295-321`; `packages/domain/src/commands/projects/handover-sign.ts:45` | **A signature can stop everything the phone sends, for good.** `recordSignature()` keeps the command, then the signature's row, then the note that the job is signed, each a write of its own. Full at either of the last two, the page says "free some space, then try again", though the signature goes. Accept again makes a second command with the same signature id: the office answers `concurrent_change` each time, and a push ends at a "not now". Twelve hours and 12 syncs later it still waited, alone in every push. If the first had not gone yet, the second lands in To check as `photo_missing` instead: both use one file name. Closed between the same writes, the signature is sent and the job still asks for one | Keep the command and the row in one batch, and let the note's failure pass. A second Accept with an id already kept is done, not made again. At the office, the same id by the same person answers what is recorded, and the primary key gets a reason of its own |
+| **H3** confirmed; the wrong writing over is on `main` too, the third case is this slice's | `apps/field/src/sync/engine.ts:726` (`holdCrossedClaims()`), `:1233-1303` (`resolve()`) | **When the phone is full at a write, the row in memory keeps the change the store refused**, since WatermelonDB does not undo it. (a) Full at the one write that sets two versions of a claim side by side, with room again after: the next sync sends the person's, and the website's spend is gone with **no question**. (b) Full at the press of a choice: the page says to try again, but the choice is gone ("This change was not accepted.") and nothing of the claim is sent until the app is closed. (c) After "theirs" failed so, the row in memory holds the office's spends in place of the person's (`sends`), and "mine", sent then by the engine, sent the office's; the screen itself offers no choice by then | Put the rows back as they were when a batch of `prepareUpdate` fails, in one helper for every such batch. Test on the adapter's `batch`, not on `database.write` |
+
+#### Does not block
+
+| | Where | What, and the fix |
+|---|---|---|
+| **M1** confirmed; one line, do it now | `capture/claims.ts:533` | What is typed while a refused claim opens again can go: `openAgain()` writes back what it read a moment before. 2 of 24 tries turned `1240` back into `124`. Merge with the draft as it is then: `(now) => withTyped(again, now)` |
+| **M2** confirmed, on `main` too | `sync/engine.ts:1093, 1147`; `uploads/uploader.ts:250` | A photo's file stays in the app's folder for good, selfies and signatures among them: the copy made and its row refused by a full phone (each try leaves one more), or the app closed between the office's yes and the file's removal. No sign-out, no 30 days and no upload takes it. At the start, remove the files of the folder that no row waits to send |
+| **L1** | `jobs/survey-answers.ts:117` | An answer emptied in the older app, which said "The office keeps the remarks it has", stays in the draft; after the update it is sent as emptied, with its old time. No phone has the app yet |
+| **L2** | `capture/closed-app.test.ts:56` | "A write inside another is part of it: it is done with it, or not at all" is not so on the phone, which is why the test does not see H2 |
+| **L3** | tests | No test goes red without: the refusal opened as a claim is sent (`claims.ts:603`); the emptied answer in `leftUnsaved()` (`draft-kinds.ts:147`); the second look at a file once it is held, and the cut-off of `app.unused_files_gone()` (0478) |
+| **L4** | `queries/field/feature-flags.ts:44`, by `GET /me` | The flag `files.legal_hold` is answered to every person's phone with the others: a hold is told to all. No screen switches it, so an Executive cannot without help |
+| **L5** | `packages/domain/src/workshop-defaults.ts:1015` | "for the lead to confirm": the lead has |
+| **L6** | `sync/engine.ts:474` | A photo taken off the phone leaves its row there for good, with its time and place |
+
+**The two gaps the report names.** A photo kept and the app closed before what names it: light, a few milliseconds, and nothing said that it was kept. It is the same for a receipt and a checklist's or survey's photo, not only the selfie. A receipt over 60 days that nothing names: light for the two versions of a claim, but it also takes the receipt of **a claim still being filled on the phone after 60 days**, whose own copy went when it landed; the person hears of it only as they send it. That is for the lead to weigh.
+
+#### The walk
+
+| Walk | Cases | Outcome |
+|---|---|---|
+| Each step of a check-in, a signature, a claim, a checklist and a survey, closed before or after it, one or three full writes, full then closed, no signal, the answer lost | 182 + 188 + 249 + 179 + 201 = 999 | Nothing twice. Nothing lost once the phone said that it was kept. But H2, M2 and the known gap |
+| A refused claim put right, given up, a change given up; two versions, mine and theirs | 163 + 74 + 66 + 169 + 169 = 641 | H3. Given up is never sent |
+| Closed at each step, another person signs in and syncs, then the first again | 186 | Nothing sent, shown or kept under the other |
+| `main`'s app cut at each step, this app opens its store | 273 | It opens and goes on. The store's version is 5 in both, so no migration runs |
+| Random orders, two people on one phone, seeds 1 to 60 and 1001 to 1120 | 180 seeds: 2,520 steps, 178 closings, 276 full writes, 1,237 pieces of work | Nothing twice, lost or another's. A signature was never given a full write here, since H2 would hide the rest |
+| Sign-out, then 31 days | 1 | Records go at once, drafts and their photos after 30 days; unsent work stays, as documented |
+
+What was found was compared before anything was pressed again. Three runs were not counted at first: one hung in my own harness, one was cut at 25 minutes, and seeds 1 to 60 looked at the wrong job for the checklist and the survey. Each was put right and run whole; the counts are of those. One survey line (seed 1081, and two of the 999) is my harness taking a photo after a refused save, where the screen stops.
+
+**The seven mends:** with the line of each taken out, a test goes red. Of 22 lines taken out of the app, 19 turn one red; of 15 rules of the sweep taken out of the database, 13.
+
+#### Checked and found right
+- **The sweep.** No path deletes a file that a record names, or one within the 60 days by the database's clock. The record and the pass wait for each other. The hold stops both steps. One company at a time; the definers are the worker's alone, `search_path` empty, the parts no role's. All 27 foreign keys to `files` have an index. The ids of the 40 newest photos stood in no text or JSON column but the trails, the events and the kept answers.
+- **The remarks.** Emptied, merged by time in both orders, an older app's save untouched.
+- The decimal comma, the counted time (8), the photo that lands during a sync, the loop after a busy one.
+- **The sentences**, but those of H1 and H2. **The pictures** at `afda2fa72`: nothing cut, out of line or overlapping, at two widths, three sizes of text, light and dark.
+- **The suites:** field app 765 in 61; `unnamed-files`, `enum-sync` and `phase4-sweep` 102; the domain's three files 35; the web's two 28. All pass.
+
+#### Not checked
+- **Only a real phone can prove:** that Android closing the app keeps what SQLite had committed; which writes fail on a phone truly full, and whether a photo copied then is whole; an upload cut in the middle; the counted time through a real sleep; real fixes.
+- Not run: the journeys (no sign-in here). I read the titles of `field-jobs`, `expenses`, `attendance` and `project-handover`: they run the website, and none meets a refused claim, a dropped photo or a full phone. Not run again: the whole security suite, build, lint, typecheck and the volume plans; the report's results stand.
+
+#### For the prep
+- `main` has its own 0477 and 0478 (`fu_erase_own`): these two move.
+- `fix/fu-phone-empty` holds this branch and changes `engine.ts`, `drafts.ts`, `draft-kinds.ts`, `job-actions.ts`, `photo-files.ts` and `uploader.ts`: the fixes of H2, H3 and M2 meet it.
+- The database on 54332 holds the walks' people: a fresh one before the next suite.
+
+**Worth keeping as tests** (not in the branch): `phone.ts`, `scenes.ts`, `walk.test.ts`, `claims.test.ts`, `random.test.ts` and the stand-in `better-sqlite3.js` in `/tmp/claude-0/s/424172721086/scratchpad/fu-phone-keeps-review/field/`, with the office beside them in `web/zz-review-office.test.ts`. The store on real SQLite would have shown H2 and H3 by itself.
