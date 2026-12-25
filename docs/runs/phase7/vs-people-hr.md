@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay, and personal details of staff |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built on seat 6, lane 900, Opus 5.6 at high |
-| State | built; the whole security suite is still to pass on an empty database |
-| Next step | the review |
+| State | built, reviewed and its fix round done; GitHub's suites and journeys have not run on the last commit |
+| Next step | the prep: GitHub's run, the pictures, the pull request |
 
 ## Brief
 Points 18, 19 and 20 of [vs-people](vs-people.md), cut off as its brief allows. That file is the brief: its points 18 to 20, *Beside the drawing*, the shared rules of [visual-build](visual-build.md) with the ten points of 10/10, the lead's answers, and the report's *What points 18 to 20 need*. The reads 14 to 17 stand with their tests; build the pages on them.
@@ -159,7 +159,7 @@ Every number counted a second time from the raw tables, and they hold; what the 
 The three fixes of `feat/vs-people` come in with its last mends (`report: vs-people last mends`), and 1 is looked at again on them. `report: vs-people-hr fixes`.
 
 ### 24-12-2026, seat 6 (lane 1034): the fix round
-Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands on `feat/vs-people` at `fc671f34f`, its last mends, Money and `main` with the shared helper of #491 included; nothing later of that branch is taken in.
+Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands on `feat/vs-people` at `344b9ccf1`, as pull request #492 has it, with `main` at #491.
 
 | # | The mend | The test |
 |---|---|---|
@@ -193,9 +193,7 @@ Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands o
 - On a phone the tables are the kit's new rows: the figure a person looks for stands at the right (present days, earned, days of leave, where somebody is today), what says itself has no label.
 - Migration `hr4_sheet_leave_asked` stands after `main`'s last (0477); the function's body is `main`'s only version of it and the one kind more. `renumber-migrations.mjs` took `fu_leave_cancel` for this slice's, since `main` holds it under other numbers, and wrote it twice; that was undone, and `main`'s folder is whole as it is there.
 
-**Checks so far, on the merged code:** typecheck of `web`, `@shakti/domain` and `@shakti/db`, `format:check`, `copy-lint`, `db:docs`, `machines:docs`, `pnpm db:generate` (no change), `pnpm build` and `js-budget` (155 pages within their limits, none raised) passed. `pnpm lint` found one fault in this slice's new test, mended. `pnpm test`: all passed but one of `web` (3,925 passed), `sizing.test.tsx`, which is `feat/vs-people`'s at `fc671f34f` and is mended there since. `check-doc-links.py`: one, in `fu-label-files.md`, not this slice's.
-
-**A fresh database is needed for the rest:** `pnpm test:security` in full, then the journeys `hr`, `incentives`, `salary-sheet`, `who-sees-pay` and `help` in light, dark and phone. The database of 54332 holds this slice's migrations under their times before the merge, so it would skip `main`'s newer ones.
+The checks, the pictures and the scores are in this round's last entry, of 25-12-2026, below.
 
 ### 25-12-2026, the lead: GitHub in place of the fresh database
 
@@ -209,6 +207,56 @@ Run `51668694971`: db and web passed whole. **Two are this branch's:**
 2. `tests/queries/record-place.test.ts`, "customer: each role finds what row security shows it, in its company alone": for the Executive it expects false and gets true. Say whether a row of this branch's tests is left in the other company, or whether it falls on `main` too.
 
 The sizing's time and `finance.expense.claim.reject` are mended on `feat/vs-people` (e9aa6914b, 0ab2e60c0), which also holds Money's last points since: take it in once more at the end (f9514c23c). The journeys failed on pictures alone, but for the second tries that follow from them.
+
+### 25-12-2026, seat 6 (lane 1034): the end of the fix round
+Stands on `feat/vs-people` at `344b9ccf1` (it brings no migration; `pnpm db:generate` reports no change). The code is that of `a4b74573f`.
+
+**The two faults of GitHub's run**
+1. **`salary-sheets.test.ts` was this slice's, in the test alone.** The case worked out its days while the file was being read; since the merge with `feat/vs-people` the year is chosen in the file's set-up, which runs later. The days are now worked out in the case's own set-up.
+2. **`record-place.test.ts` is no row of this branch, and can fall on `main` too.** The fixture makes its customers in one transaction, so all of them have the same `created_at`, and one of them is shared by companies 1 and 2 (ADR 0008). The test took "the newest" of company 2, which among equals is any of them. Read here from the fixture alone, with no other test run: three customers of company 2 at `23:21:40.415487`, two of company 2 alone (the Executive of company 1 does not find them) and the shared one (found, rightly). The page's code is right. The test now asks for a record that is in that one company alone, for every kind. The file is not this slice's, and is on `main` with the same fault: until this merges, a red run there with that name is this.
+
+**A third, found here:** the new case of `packages/db/tests/security/salary-sheets.test.ts` (leave asked for, told by the person alone) had never run. It failed on its first run: it asked as an Accounts person who is not on record, whom the function refuses. It now asks as people on record, the refused ones too, so that they are refused for their role and company.
+
+**One change of a page, from the look:** on a phone the earlier months of Salary sheets had a button as wide as the page under each; the state now stands under the month and Open beside them, half the height.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| `db`: `salary-sheets`, `grants` | `99b73ffac` | 19 passed; `grants` passed in the run before, whose one failure was the third fault above |
+| `domain`: `salary-sheets` and `record-place` in one run | `98710fa90` | 62 passed |
+| `domain`: `employee-form`, `hr` (commands and queries), `leave-withdrawal`, `leave-reads`, `staff`, `incentive-payees` | `98710fa90` | 119 passed |
+| `domain`: `several-company-reads`, `reader-parity` | `a4b74573f` | 19 passed |
+| Typecheck of `web`, `@shakti/domain`, `@shakti/db`; `format:check`; `copy-lint` | `99b73ffac` | passed |
+| `pnpm lint`, whole | `99b73ffac` | passed |
+| Unit tests | `99b73ffac` | `web` 3,949 passed, 1 skipped; `domain` 4,577 passed. `sizing.test.tsx` holds with `e9aa6914b` |
+| `pnpm build`, `js-budget` | `a4b74573f` | 155 pages within their limits, none raised |
+| Lint, Prettier and the unit tests of `components/hr` and `src/app` | `a4b74573f` | passed |
+| `db:docs`, `machines:docs` | `a4b74573f` | nothing changed |
+| Journeys `hr`, `incentives`, `salary-sheet`, `who-sees-pay`, dark | `99b73ffac` | 37 passed, 3 skipped, the sign-ins included; pictures not compared |
+| Journeys `hr`, `incentives`, `salary-sheet`, phone | `a4b74573f` | 39 passed, the same |
+| `check-doc-links.py` | `a4b74573f` | one bad path, in `fu-label-files.md`, not this slice's |
+
+**Not run:** the whole suites and all journeys on this commit, which are GitHub's. Its run `51668694971` was of `c9042f2ad`, and **no journey ran in dark there**: both dark jobs were stopped in their *Build* step at its limit of 8 minutes. The light journeys of these pages were last run here before the merge with `main`, and on GitHub in that run, where they failed on pictures alone. Finding 6's test was not run against the old code, and the refusal of finding 2 is held by the journey alone.
+
+**Pictures the prep must make,** in light, dark and phone. Every one was looked at here in at least one of the three; none is committed.
+- `hr.spec`: `person-new` (new), `hr-people`, `person-leave-cut-short`, `leave-approve-dialog`, `leave-asked-by-approver`.
+- `incentives.spec`: `incentive-month-hr` (new), `incentive-statement-hr`, `incentive-statement-own`.
+- `salary-sheet.spec`: `salary-sheet-months`, `salary-sheet-check-person`, `salary-sheet-make-dialog`, `salary-sheet-versions`.
+- Made on an empty database: the question before the sheet counts the people and what is open, so rows left by a suite change it.
+
+**Scores again, by the builder**
+
+| Screen | Review | Now | What keeps it from 10 |
+|---|---|---|---|
+| Staff | 8.5 | 9 | no choice of manager or shift (left out, with the reason above) |
+| A person | 7 | 8.5 | "See the days" opens the team's month; leaving still acts at once until `fix/fu-person-leaves` merges |
+| Add and change a person | 8 | 9 | the phone number is shown as `+91…` without its spaces in the box |
+| Incentives and a statement | 8 | 9 | on a phone the figures stand one under another before the list |
+| Salary sheets, the list | 8.5 | 9 | on a phone the state of the latest month stands apart from its count |
+| A month's sheet | 7 | 9 | many lines for each person on a phone |
+
+**For others:** `fix/fu-person-leaves` must send `seen` in the two places of `person-leaves.test.ts` where it calls `hr.employee.update`, whichever of the two merges second. The dark jobs' *Build* limit is the lead's to look at.
 
 ## Review
 
