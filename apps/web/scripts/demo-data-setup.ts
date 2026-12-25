@@ -290,14 +290,13 @@ export async function removeDemoSetup(
     }
   }
   const { shifts } = await r.read('demoData.shifts', (ctx) => listShifts(ctx, {}));
-  for (const { archivedAt, updatedAt, ...shift } of shifts) {
-    if (shift.name !== setup.shift || shift.entityId !== entityId || archivedAt !== null) continue;
+  for (const { updatedAt, ...shift } of shifts) {
+    if (shift.name !== setup.shift || shift.entityId !== entityId || shift.archived) continue;
     await r.run(setShift, { ...shift, archived: true, expectedUpdatedAt: updatedAt });
   }
   const { leaveTypes } = await r.read('demoData.leave', (ctx) => listLeaveTypes(ctx, {}));
-  for (const { archivedAt, updatedAt, ...kind } of leaveTypes) {
-    if (kind.name !== setup.leave.name || kind.entityId !== entityId || archivedAt !== null)
-      continue;
+  for (const { updatedAt, ...kind } of leaveTypes) {
+    if (kind.name !== setup.leave.name || kind.entityId !== entityId || kind.archived) continue;
     await r.run(setLeaveType, { ...kind, archived: true, expectedUpdatedAt: updatedAt });
   }
 }

@@ -11,18 +11,26 @@ import {
 import {
   executeCommand,
   executeQuery,
+  getItem,
   inviteUser,
   listCustomers,
+  listEmployees,
+  listHubs,
   listItems,
   listKitPrices,
   listKits,
+  listLeaveTypes,
   listPriceLists,
   listPrices,
+  listShifts,
+  listStockBalances,
   listTeamOptions,
   listUsers,
+  listVendors,
   loadAccount360,
   memoryKeyValue,
   memoryMailer,
+  readTaxSettings,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { firstExecutive } from '../src/auth/operator-principal';
@@ -216,6 +224,55 @@ describe('the demo data loader', () => {
     }
   });
 
+  it('brings what the first quote, purchase and day at work need, on its own records alone', async () => {
+    const { setup } = set;
+    const { items } = await read((ctx) => listItems(ctx, { q: set.codePrefix, limit: 200 }));
+    const own = new Map(
+      items.filter((i) => i.sku.startsWith(set.codePrefix)).map((i) => [i.sku, i] as const),
+    );
+    const id = (code: string) => own.get(`${set.codePrefix}${code}`)?.id ?? '';
+
+    // A made-up rate stands on each demo item and on no HSN code, which real items share.
+    const { rates } = await read((ctx) => readTaxSettings(ctx));
+    const made = rates.filter((rate) => rate.sourceRef === setup.taxSource);
+    expect(made.every((rate) => rate.hsn === null && rate.itemId !== null)).toBe(true);
+    const mine = made.filter((rate) => [...own.values()].some((i) => i.id === rate.itemId));
+    expect(mine.map((rate) => rate.ratePct)).toEqual(Array.from({ length: 9 }, () => '10.00'));
+
+    for (const pump of ['PUMP-3HP', 'PUMP-5HP', 'PUMP-7.5HP']) {
+      const { curve } = await read((ctx) => getItem(ctx, { itemId: id(pump) }));
+      expect(curve).toHaveLength(4);
+    }
+
+    const { hubs } = await read((ctx) => listHubs(ctx, {}));
+    const hub = hubs.find((h) => h.code === setup.hub.code);
+    expect(hub?.name).toMatch(/\(demo\)$/);
+    expect(hub?.bins.map((b) => b.kind).sort()).toEqual(['dispatch', 'receiving', 'storage']);
+    const stock = await read(
+      (ctx) => listStockBalances(ctx, { entityId: 1, hubId: hub?.id ?? '', limit: 100 }),
+      [1],
+    );
+    expect(
+      stock.items.map((b) => [b.sku.replace(set.codePrefix, ''), b.free, b.isSerialTracked]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['PUMP-3HP', '3.000', false],
+        ['MOD-540', '24.000', false],
+        ['PUMP-5HP', '2.000', true],
+      ]),
+    );
+
+    for (const vendor of setup.vendors) {
+      const page = await read((ctx) => listVendors(ctx, { q: vendor.name }));
+      expect(page.items).toMatchObject([{ name: vendor.name, itemCount: vendor.items.length }]);
+    }
+
+    // Everybody of the company but the Executive, with a shift and their days.
+    const staff = await read((ctx) => listEmployees(ctx, { q: RUN, limit: 200 }), [1]);
+    expect(staff.items).toHaveLength(10);
+    expect(staff.items.every((e) => e.signsIn && e.shiftName === setup.shift)).toBe(true);
+  });
+
   it('puts the team lead and the callers in one team, and nobody else, also when loaded before', async () => {
     const team = async () => {
       const options = await read((ctx) => listTeamOptions(ctx));
@@ -265,7 +322,8 @@ describe('the demo data loader', () => {
     );
     const given = await loadDemoData({ ...deps, assign: true });
     expect(given.waiting).toEqual([]);
-    expect(given.writes).toBe(3);
+    // The three leads, and the Lead Converter who then takes qualified ones.
+    expect(given.writes).toBe(4);
     const users = await demoUsers();
     const ownerOf = (role: string) => users.find((u) => u.entityRoles[0]?.roleKey === role)?.id;
     for (const [index, role] of [
@@ -328,8 +386,27 @@ describe('the demo data loader', () => {
 
     // People: every demo account is switched off and its cached access dropped.
     const users = await demoUsers();
-    expect(users.map((u) => u.status)).toEqual(users.map(() => 'suspended'));
+    // Whoever was on the staff list has left; the Executive reviewer never was on it.
+    expect(users.map((u) => u.status)).toEqual(
+      users.map((u) => (u.entityRoles[0]?.roleKey === 'executive' ? 'suspended' : 'offboarded')),
+    );
     expect(new Set(forgotten)).toEqual(new Set(users.map((u) => u.id)));
+  });
+
+  it('takes the hub, the vendors and the staff off with the rest', async () => {
+    const { setup } = set;
+    const { hubs } = await read((ctx) => listHubs(ctx, {}));
+    expect(hubs.filter((h) => h.code === setup.hub.code)).toEqual([]);
+    for (const { name } of setup.vendors) {
+      expect((await read((ctx) => listVendors(ctx, { q: name }))).items).toEqual([]);
+    }
+    const staff = await read((ctx) => listEmployees(ctx, { q: RUN, limit: 200 }), [1]);
+    // Today is their last day, so they stand on the list until it is over.
+    expect(staff.items.every((e) => e.leftOn !== null)).toBe(true);
+    const { shifts } = await read((ctx) => listShifts(ctx, {}));
+    expect(shifts.filter((x) => x.name === setup.shift)).toEqual([]);
+    const { leaveTypes } = await read((ctx) => listLeaveTypes(ctx, {}));
+    expect(leaveTypes.filter((x) => x.name === setup.leave.name)).toEqual([]);
   });
 
   it('keeps the customers, marked as demo data: no command archives a customer', async () => {
