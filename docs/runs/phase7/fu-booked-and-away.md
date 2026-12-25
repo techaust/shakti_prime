@@ -200,13 +200,29 @@ Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de
 
 **Pictures that change, for the prep:** the schedule's day and week, the clash form and one visit; leave to decide, one request, my leave and its form; my claims, a claim, its editor and Finance's claim; the staff form, a salary sheet's month, *Change roles*, *Mark as left*, and a project with its people. The journey takes none.
 
-**Checks so far, each through the lock**
-- Whole unit tests at `5c61c420d`: web 5264 passed and 1 skipped, domain 4879, contracts 403. After it only the step's row, the folded list and seeds changed, whose folders were run again (151 passed).
-- `test:security` on the used database at `5f4f4673f`: db passed, 131 files. I ended it in the domain part, since its result would not count; it is still to be run whole.
-- Typecheck of db, domain, contracts and web clean; `copy-lint` clean; lint of each folder edited clean, the whole repository's still to be run.
-- Build and `js-budget` at `5c61c420d`: every page within its budget (199 pages).
-- Journeys on the used database: `booked-and-away` passed in light, dark and phone, before the last join. Fourteen specs in light: 4 cases failed, 2 for the seeds above (`project-visits` passes since), 1 for the rows the suites leave in a used database (`salary-sheet`), and `schedule`, whose drag began under eighteen such rows and has not passed yet.
+**Where it stands**
 
-**Still to do, on an empty database:** the security suite whole, the build, the seed, these journeys in light, dark and phone, and the whole lint.
+*Done:* points 1 to 6 with W38 and W47, their tests, documents and seeds; everything is pushed. The slice stands on `join/two` `d0cdab2de`.
+
+*Checks, each with the commit it ran on:*
+
+| Check | Commit | Result |
+|---|---|---|
+| Unit tests of web, domain, contracts, whole | `5c61c420d` | 5264 passed and 1 skipped; 4879; 403. The folders changed since (project, schedule, copy) were run again: 151 passed |
+| `test:security`, whole, on an empty database | `83b271ff6` | db 4080 passed (131 files); domain 5040 passed, 1 failed; web 1126 passed, 3 skipped, 3 failed |
+| `commands/leave-withdrawal.test.ts`, the domain failure | `445fb307d` | 37 passed. The slice's: the test put a Store Manager in a crew, who by the approved table goes on no visit; it now takes a Project Manager |
+| `apps/web/tests/typed-commas.test.ts`, the 3 web failures ("a price") | `83b271ff6` | Not the slice's: the tree's at `d0cdab2de`, where a price must be sent with what its page showed and this test did not. Mended on `join/two` by `bed1f27f3`; it passes here once that is taken in |
+| Build, and `js-budget` | `445fb307d` | built; all 199 pages within their budget, no limit raised |
+| Whole `pnpm lint` | `445fb307d` | 1 error, `commands/subsidy.test.ts`, the tree's; mended with the very lines `join/two` has at `bed1f27f3` |
+| `copy-lint` | `445fb307d` | clean |
+| Prettier over the slice's files | `445fb307d` | 5 files to format, since formatted |
+| Journey `booked-and-away` in light, dark, phone, on a used database | before the last join of `join/two` | passed |
+| Fourteen journeys in light, on a used database | `5c61c420d` | 91 passed, 4 failed: `project-visits` 2 (the seeds; passes since), `salary-sheet` 1 (put down to rows the suites leave), `schedule` 1 (its drag, under eighteen leftover visits; the list now folds after three) |
+
+*Open:* the seed and the journeys on an empty database in light, dark and phone, `schedule` and `salary-sheet` above all, which have not passed yet.
+
+*Next step, for somebody new to the slice:* with an empty database on the slot's port and the build of this commit (`pnpm build`), run `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --project=light` over `admin`, `booked-and-away`, `error-words`, `expenses`, `hr`, `job-costs`, `my-work`, `orders-without-prices`, `person-leaves`, `project-visits`, `projects`, `salary-sheet`, `schedule`, `settings-people` and `who-sees-pay`, then `booked-and-away`, `schedule` and `project-visits` in the dark and phone projects. Mend what fails, then the review.
+
+*For the lead, the join to come:* `join/two` is at `bed1f27f3`, with `feat/vs-leads` in it, and is not taken in. It takes migration number 0511, so the slice's one migration moves to the next number after it. It conflicts in `en.json`, `as-read-list.test.ts`, the migrations' journal and snapshot, and the two generated documents in `docs/data`.
 
 ## Review

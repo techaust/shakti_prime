@@ -108,7 +108,10 @@ export async function readRoleChange(ctx: AdminContext, rawInput: unknown): Prom
   );
   const closed = await companiesClosedTo(ctx, before, input.entityRoles);
   const standing = await readPersonStanding(ctx, { userId: input.userId });
-  const lost = <T extends { entityId: number }>(rows: T[] | null, keeps: (role: string) => boolean) =>
+  const lost = <T extends { entityId: number }>(
+    rows: T[] | null,
+    keeps: (role: string) => boolean,
+  ) =>
     rows?.filter((row) => {
       const company = changed.find((one) => one.entityId === row.entityId);
       return company !== undefined && (company.has === null || !keeps(company.has));

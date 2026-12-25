@@ -2008,7 +2008,10 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       requestCount requests shift shiftId
       startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
-  HrChoicesDto: { slice: 'HR1', fields: words('claims decidesInPlace hrSignIns id leave managers name people shifts') },
+  HrChoicesDto: {
+    slice: 'HR1',
+    fields: words('claims decidesInPlace hrSignIns id leave managers name people shifts'),
+  },
   LeaveScreenDto: {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack count days

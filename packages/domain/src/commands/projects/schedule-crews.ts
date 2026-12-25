@@ -12,13 +12,7 @@ import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
-import {
-  assessVisit,
-  auditClashes,
-  lockCrews,
-  lockPeople,
-  overrideFor,
-} from './schedule-shared';
+import { assessVisit, auditClashes, lockCrews, lockPeople, overrideFor } from './schedule-shared';
 import { assignVisitPeople } from './schedule-slots';
 import { leaveMeeting, peopleNotGoing } from '../../projects/can-come';
 import { emitVisitPeopleChanged } from '../../projects/visit-people';

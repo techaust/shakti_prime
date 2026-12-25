@@ -952,10 +952,7 @@ export async function scheduleVisit(
   const conflicts =
     slot.state === 'cancelled'
       ? []
-      : await nameConflictProjects(ctx.tx, [
-          ...offTheProject(asIs, found, without.has),
-          ...found,
-        ]);
+      : await nameConflictProjects(ctx.tx, [...offTheProject(asIs, found, without.has), ...found]);
   const free =
     // Another time does not help a visit whose person can go at none: it is given to somebody else.
     movable &&

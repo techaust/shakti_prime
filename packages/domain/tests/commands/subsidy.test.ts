@@ -262,10 +262,16 @@ async function fileSurvey(order: Order): Promise<void> {
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asShown(principal, command, input).then((sent) =>
-    asPrincipal(principal, async (context) =>
-      runCommand(command, { context, audit, outbox }, await asShownNow(command, sent)),
+    asPrincipal(
+      principal,
+      async (context) =>
+        (await runCommand(
+          command,
+          { context, audit, outbox },
+          await asShownNow(command, sent),
+        )) as T,
     ),
-  ) as Promise<T>;
+  );
 }
 
 async function failure(
