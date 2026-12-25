@@ -1,6 +1,5 @@
-import { RecordSkeleton } from '@shakti/ui/skeletons';
-import { useTranslations } from 'next-intl';
+import { ScreenSkeleton } from '../../../../../components/screens/screen';
 
 export default function Loading() {
-  return <RecordSkeleton label={useTranslations('projects.page')('loadingProject')} />;
+  return <ScreenSkeleton />;
 }

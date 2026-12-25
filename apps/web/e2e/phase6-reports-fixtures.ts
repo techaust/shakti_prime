@@ -19,5 +19,4 @@ export const PHASE6_REPORTS = {
   customers: ['Bhanwar Lal Jat', 'Sita Ram Gurjar'],
   items: { pump: 'Solar pump set 5 HP', cable: 'Pump cable 4 sq mm' },
   crew: 'Chomu survey crew',
-  projectNo: 'G6J/PRJ/0001',
 } as const;

@@ -1,16 +1,12 @@
 import {
   DomainError,
-  hasGrant,
   newId,
   ProjectSegmentSchema,
   QcInspectionDto,
   QcInspectionStateSchema,
   RejectQcInput,
-  SignedOffQcDto,
   SignoffQcInput,
   SubmitQcInput,
-  type DocumentRequirementKey,
-  type QcStepNeed,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
@@ -20,12 +16,10 @@ import { UNUSABLE_UPLOAD_STATUSES } from '../../files/own-upload';
 import { answersFillChecklist, photoIdsOf, repeatedPhoto } from '../../projects/qc-answers';
 import { readMilestones } from '../../queries/projects/project-dto';
 import { newestChecklist, toInspectionDto } from '../../queries/projects/qc-read';
-import { stageMissingDocuments } from '../../queries/projects/subsidy';
 import { transition } from '../../state-machines/define-machine';
 import { qcInspectionMachine } from '../../state-machines/machines/qc-inspection';
 import { requireEntity } from '../crm/opportunity-shared';
-import { completeMilestone } from './move-project';
-import { lockProject, personActor, type ProjectRow } from './project-shared';
+import { lockProject, personActor } from './project-shared';
 
 /**
  * A project's quality checks (docs/03-roadmap-appendix/phase4.md §7.3, the QC step of PRD PRJ-02),
@@ -252,57 +246,17 @@ async function decide(
   return after;
 }
 
-/**
- * The check's project locked before the check itself, as `projects.qc.submit` locks them, for a
- * sign-off that also closes the step; undefined when the caller may not write the project.
- */
-async function lockForClosing(
-  ctx: CommandContext,
-  input: { entityId: number; inspectionId: string },
-): Promise<ProjectRow | undefined> {
-  const { projectId } = await readInspection(ctx, input.entityId, input.inspectionId);
-  if (!hasGrant(ctx.principal.permissions, 'projects.write', 'own')) return undefined;
-  const p = schema.projects;
-  const [row] = await ctx.tx
-    .select()
-    .from(p)
-    .where(and(eq(p.id, projectId), eq(p.entityId, input.entityId)))
-    .limit(1)
-    .for('update');
-  return row;
-}
-
-/** What still keeps the signed-off check's step open, or null when it can be marked done. */
-async function stepNeeds(
-  ctx: CommandContext,
-  project: ProjectRow | undefined,
-  milestoneId: string,
-): Promise<{ key: string | null; needs: QcStepNeed | null; papers: DocumentRequirementKey[] }> {
-  if (project === undefined) return { key: null, needs: 'permission', papers: [] };
-  if (project.state !== 'active') return { key: null, needs: 'project', papers: [] };
-  const step = (await readMilestones(ctx.tx, project.id)).find((m) => m.state === 'open');
-  if (step?.id !== milestoneId) return { key: null, needs: 'earlier_step', papers: [] };
-  const papers = await stageMissingDocuments(ctx.tx, project.id, step.key);
-  return { key: step.key, needs: papers.length > 0 ? 'papers' : null, papers };
-}
-
-/**
- * `projects.qc.signoff`: a waiting inspection signed off by someone who did not submit it. Asked to
- * (`closeStep`), it also marks the step done in the same change, by the step's own command and with
- * its own audit row, when the step is the project's first open one, its papers are filed and the
- * person may write the project; otherwise it signs off alone and says what the step still needs.
- */
+/** `projects.qc.signoff`: a waiting inspection signed off by someone who did not submit it. */
 export const signoffQc = defineCommand({
   name: 'projects.qc.signoff',
   permission: 'projects.qc.signoff',
   minScope: 'entity',
   peopleOnly: true,
   input: SignoffQcInput,
-  output: SignedOffQcDto,
+  output: QcInspectionDto,
   auditFields: [...QC_AUDIT_FIELDS],
   constraintReasons: { qc_inspections_signer_check: 'qc_signer_is_submitter' },
   async handler(ctx, input) {
-    const project = input.closeStep === true ? await lockForClosing(ctx, input) : undefined;
     const row = await decide(ctx, input, 'signoff');
     ctx.emit({
       type: 'projects.qc.signed_off',
@@ -311,24 +265,7 @@ export const signoffQc = defineCommand({
       aggregateId: row.id,
       payload: { projectId: row.projectId, milestoneId: row.milestoneId },
     });
-    const inspection = await toInspectionDto(ctx.tx, row);
-    if (input.closeStep !== true) {
-      return { ...inspection, stepClosed: false, stepNeeds: null, missingPapers: [] };
-    }
-    const step = await stepNeeds(ctx, project, row.milestoneId);
-    if (step.needs === null) {
-      await ctx.run(completeMilestone, {
-        entityId: row.entityId,
-        projectId: row.projectId,
-        milestoneKey: step.key,
-      });
-    }
-    return {
-      ...inspection,
-      stepClosed: step.needs === null,
-      stepNeeds: step.needs,
-      missingPapers: step.papers,
-    };
+    return toInspectionDto(ctx.tx, row);
   },
 });
 

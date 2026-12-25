@@ -51,6 +51,7 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.open_subsidy_flow(uuid,uuid)': REFUSED,
   'app.order_dispatch_active(uuid)': REFUSED,
   'app.record_knowledge_transcript(uuid,text)': 'P0002',
+  'app.require_price_reader()': REFUSED,
   'app.reset_two_factor(uuid)': REFUSED,
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,

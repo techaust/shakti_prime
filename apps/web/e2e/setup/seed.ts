@@ -65,6 +65,7 @@ import { ensureIncentiveJourneys } from './incentives';
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
 import { ensureOrderJourneys } from './orders';
+import { ensureDealerCreditJourneys } from './dealer-credit';
 import { archiveAddedPartners, resetPipelineStages } from './pipelines';
 import { ensureQuoteJourneys } from './quotes';
 // U1 vendors and supplier quotes.
@@ -1079,6 +1080,7 @@ const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
 const orders = await ensureOrderJourneys(ids.executive ?? '');
+await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
 progress('the finance journeys');

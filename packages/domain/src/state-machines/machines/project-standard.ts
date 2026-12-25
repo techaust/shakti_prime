@@ -45,11 +45,8 @@ export const STANDARD_MILESTONES = [
 ] as const;
 
 const nextMilestone: G = {
-  description: 'the milestone is the next open one in checklist order, not one already done',
+  description: 'the milestone is the next open one in checklist order',
   check: (record, { params }) => {
-    if (record.milestones.some((m) => m.done && m.code === params.milestoneCode)) {
-      return { code: 'conflict', reason: 'milestone_already_done' };
-    }
     const next = record.milestones.find((m) => !m.done);
     return next !== undefined && next.code === params.milestoneCode
       ? undefined

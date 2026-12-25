@@ -382,13 +382,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: PapersIcon,
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
-  // J11: the PM Surya Ghar installations' maintenance contracts, a view of Projects now: the search
-  // finds it by its own words, and its address leads there.
+  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
   {
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: ProjectsIcon,
+    icon: PapersIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {

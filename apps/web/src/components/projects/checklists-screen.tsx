@@ -15,7 +15,7 @@ import { publishChecklist } from '../../actions/project-qc';
 import { CHECKLIST_ITEM_KINDS, CHECKLIST_ITEMS_MAX_WEB } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { boundFromTyped } from '../../screens/project-qc';
-import { stepKeyFrom } from '../../screens/step-key';
+import { stepKeyFrom } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';

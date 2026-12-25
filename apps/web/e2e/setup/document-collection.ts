@@ -43,9 +43,6 @@ export async function ensureDocumentCollectionJourneys(people: {
       await tx`delete from document_intakes where project_id in (${projects})`;
       await tx`delete from document_requests where project_id in (${projects})`;
       await tx`delete from documents where account_id::text like ${like}`;
-      await tx`set local session_replication_role = replica`;
-      await tx`delete from project_milestones where project_id in (${projects})`;
-      await tx`set local session_replication_role = origin`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
       await tx`alter table whatsapp_messages disable trigger whatsapp_messages_guard`;
@@ -108,10 +105,6 @@ export async function ensureDocumentCollectionJourneys(people: {
           values (${project}, ${e}, ${journey.projectNo}, '2026-27', ${order}, ${account},
                   'residential_rooftop', 'none', 'standard', ${people.projectManager},
                   ${people.projectManager}, ${SEEDED_AT}, ${SEEDED_AT})`;
-        // At its survey, whose papers the ask named.
-        await tx`insert into project_milestones (id, entity_id, project_id, position, key, title) values
-          (${n(9)}, ${e}, ${project}, 1, 'survey', null),
-          (${n(10)}, ${e}, ${project}, 2, 'handover', null)`;
         await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
                    contact_phone_id, last_inbound_at, created_by)
           values (${thread}, ${e}, ${channel.id}, ${journey.phone.slice(1)}, ${account}, ${phone},
