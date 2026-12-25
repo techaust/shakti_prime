@@ -26,7 +26,9 @@ export type SalesOrderEvent =
   | 'reopen'
   | 'cancel'
   | 'return'
-  | 'return_all';
+  | 'return_all'
+  | 'return_credited'
+  | 'close_returned';
 
 export interface SalesOrderRecord {
   state: SalesOrderMachineState | null;
@@ -45,6 +47,11 @@ export interface SalesOrderRecord {
   hasActiveDispatch: boolean;
   /** A Tally sales voucher is linked to the order. */
   voucherLinked: boolean;
+  /**
+   * All its goods came back, were credited and were never invoiced, so no sale is to come
+   * (`app.order_goods_gone()`).
+   */
+  goodsGone?: boolean;
   /** What remains to be paid on the order. */
   balanceDue: Money;
 }
@@ -107,10 +114,18 @@ const voucherUnlinked: G = {
     record.voucherLinked ? { code: 'conflict', reason: 'order_voucher_linked' } : undefined,
 };
 
-const notSettled: G = {
-  description: 'payments are no longer settled, or no Tally sales voucher is linked any more',
+const goodsGone: G = {
+  description:
+    'every piece came back, was credited and was never invoiced, so no Tally sales voucher is to come (`app.order_goods_gone()`)',
   check: (record) =>
-    toPaise(record.balanceDue) !== 0n || !record.voucherLinked
+    record.goodsGone === true ? undefined : { code: 'conflict', reason: 'order_voucher_missing' },
+};
+
+const notSettled: G = {
+  description:
+    'payments are no longer settled, or no Tally sales voucher is linked any more though goods stay to be invoiced',
+  check: (record) =>
+    toPaise(record.balanceDue) !== 0n || (!record.voucherLinked && record.goodsGone !== true)
       ? undefined
       : { code: 'conflict', reason: 'order_still_settled' },
 };
@@ -242,22 +257,31 @@ export const salesOrderMachine = defineMachine<
       note: 'Driven by the dispatch machine when the last line is delivered.',
     },
     {
-      from: ['partially_dispatched', 'dispatched'],
+      from: ['confirmed', 'partially_dispatched', 'dispatched', 'invoiced', 'closed'],
       event: 'return',
       to: 'partially_dispatched',
       permission: null,
       system: true,
       proposed: true,
-      note: 'R2: a customer return is received and something delivered stays with the customer; the returned quantity is back on order.',
+      note: 'R2: a customer return is received and something delivered stays with the customer; what is sent again is back on order. Also from an order invoiced or closed, whose next delivery invoices it again.',
     },
     {
-      from: ['partially_dispatched', 'dispatched'],
+      from: ['confirmed', 'partially_dispatched', 'dispatched', 'invoiced', 'closed'],
       event: 'return_all',
       to: 'confirmed',
       permission: null,
       system: true,
       proposed: true,
-      note: 'R2: a customer return is received and nothing delivered stays with the customer; the order may then be cancelled (BLUEPRINT §16), with no reservation restored to it.',
+      note: 'R2: a customer return is received, some of it is sent again and nothing delivered stays with the customer; the order may then be cancelled (BLUEPRINT §16), with no reservation restored to it.',
+    },
+    {
+      from: ['confirmed', 'partially_dispatched', 'dispatched'],
+      event: 'return_credited',
+      to: 'dispatched',
+      permission: null,
+      system: true,
+      proposed: true,
+      note: 'What came back is credited and nothing is left to send (`app.order_line_left()`), so the order is complete without it. An order invoiced or closed keeps its state.',
     },
     {
       from: ['dispatched'],
@@ -276,6 +300,16 @@ export const salesOrderMachine = defineMachine<
       system: true,
       guard: paymentsSettled,
       note: 'The platform closes an invoiced order as its last payment is reconciled (TC3).',
+    },
+    {
+      from: ['dispatched'],
+      event: 'close_returned',
+      to: 'closed',
+      permission: null,
+      system: true,
+      guard: allOf(goodsGone, paymentsSettled),
+      note: 'Accounts said that the goods, all credited, were never invoiced: the order is over without a sale.',
+      proposed: true,
     },
     {
       from: ['invoiced'],

@@ -58,7 +58,8 @@ export async function readLineAvailability(
                  qty_free::numeric(12, 3)::text as "free",
                  qty_reserved::numeric(12, 3)::text as "reserved",
                  qty_backordered::numeric(12, 3)::text as "backordered",
-                 qty_dispatched::numeric(12, 3)::text as "dispatched"
+                 qty_dispatched::numeric(12, 3)::text as "dispatched",
+                 qty_ended::numeric(12, 3)::text as "ended"
             from app.line_availability(${input.kind}, ${input.id}::uuid)`,
     );
     return LineAvailabilityDto.parse({ withCounts: true, lines: rows });
@@ -102,7 +103,8 @@ export async function previewLineAvailability(
       sql`select null::uuid as "lineId", line_position as "position", status,
                  expected_on::text as "expectedOn",
                  qty_free::numeric(12, 3)::text as "free",
-                 null::text as "reserved", null::text as "backordered", null::text as "dispatched"
+                 null::text as "reserved", null::text as "backordered", null::text as "dispatched",
+                 null::text as "ended"
             from app.preview_availability(${input.entityId}::smallint, ${lines}::jsonb)`,
     );
     return LineAvailabilityDto.parse({ withCounts: true, lines: rows });

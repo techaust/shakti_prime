@@ -388,7 +388,15 @@ export async function searchReconOrders(ctx: Ctx, raw: unknown): Promise<ReconOr
     with orders as materialized (
       select so.id, so.so_no, so.account_id, so.confirmed_at
         from sales_orders so
-       where ${linkableOrder(input.entityId)}),
+       where ${linkableOrder(input.entityId)}
+       ${
+         input.creditNote
+           ? sql`union
+      select so.id, so.so_no, so.account_id, so.confirmed_at
+        from order_credit_notes_due d join sales_orders so on so.id = d.sales_order_id
+       where d.entity_id = ${input.entityId}`
+           : sql``
+       }),
     customers as (
       select a.id from accounts a
        where a.id in (select o.account_id from orders o) and a.name ilike ${pattern}),
@@ -431,6 +439,21 @@ async function ordersNear(ctx: Ctx, entityId: number, amount: string) {
   return orders.map((o) => ({ ...o, difference: differences.get(o.orderId) }));
 }
 
+/** The orders a credit note is still to be written for, whose sum is nearest to it first. */
+async function notesNear(ctx: Ctx, entityId: number, amount: string): Promise<ReconOrderDto[]> {
+  const found = (await ctx.tx.execute(sql`
+    select d.sales_order_id as "orderId",
+           min(abs(d.amount - ${amount}::numeric))::numeric(14, 2)::text as difference
+      from order_credit_notes_due d
+     where d.entity_id = ${entityId}
+     group by d.sales_order_id
+     order by min(abs(d.amount - ${amount}::numeric)), min(d.since), d.sales_order_id
+     limit ${RECON_NEAR_ORDERS_MAX}`)) as unknown as Required<OrderRow>[];
+  const differences = new Map(found.map((f) => [f.orderId, f.difference]));
+  const orders = await reconOrders(ctx, found);
+  return orders.map((o) => ({ ...o, difference: differences.get(o.orderId) }));
+}
+
 /**
  * Find the order: one waiting voucher of a company as the queue shows it, with the orders that owe
  * nearest to its sum (none for a purchase, which is never linked, or for one gone from Tally). A
@@ -454,6 +477,13 @@ export async function readReconVoucher(ctx: Ctx, raw: unknown): Promise<ReconVou
     near:
       voucher.restricted || voucher.state !== 'unlinked'
         ? []
-        : await ordersNear(ctx, input.entityId, voucher.amount),
+        : [
+            ...(voucher.type === 'credit_note'
+              ? await notesNear(ctx, input.entityId, voucher.amount)
+              : []),
+            ...(await ordersNear(ctx, input.entityId, voucher.amount)),
+          ]
+            .filter((o, i, all) => all.findIndex((x) => x.orderId === o.orderId) === i)
+            .slice(0, RECON_NEAR_ORDERS_MAX),
   });
 }

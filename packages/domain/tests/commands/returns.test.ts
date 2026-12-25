@@ -76,7 +76,7 @@ import {
 import { stockFixture } from '../stock/stock-fixture';
 import { executeCommand, executeQuery } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
-import { returnSeen, returnShown } from '../fixtures/seen';
+import { returnReceived, returnSeen, returnShown } from '../fixtures/seen';
 
 afterAll(closeDb);
 
@@ -443,7 +443,7 @@ describe('customer returns (point 4)', () => {
     const received = await run<ReturnChangedDto>(
       w.manager,
       receiveReturn,
-      await returnSeen(w.manager, E, returnId),
+      await returnReceived(w.manager, E, returnId),
     );
     expect(received).toMatchObject({ state: 'received', orderState: 'partially_dispatched' });
     expect(await orderState(orderId)).toBe('partially_dispatched');
@@ -556,7 +556,7 @@ describe('customer returns (point 4)', () => {
       reason: 'The site was given up',
       lines: [{ sourceLineId: line?.id, serialNos: units }],
     });
-    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, made.returnId));
+    await run(w.manager, receiveReturn, await returnReceived(w.manager, E, made.returnId));
     const [returned] = await returnLines(made.returnId);
     await run(w.manager, disposeReturn, {
       entityId: E,
@@ -627,7 +627,7 @@ describe('customer returns (point 4)', () => {
     await setQuarantineKind('storage');
     try {
       await expect(
-        run(w.manager, receiveReturn, await returnSeen(w.manager, E, keptId)),
+        run(w.manager, receiveReturn, await returnReceived(w.manager, E, keptId)),
       ).rejects.toMatchObject({ details: { reason: 'return_quarantine_bin_missing' } });
     } finally {
       await setQuarantineKind('quarantine');
@@ -672,7 +672,7 @@ describe('cancellation after dispatch (BLUEPRINT §16)', () => {
     const received = await run<ReturnChangedDto>(
       w.manager,
       receiveReturn,
-      await returnSeen(w.manager, E, made.returnId),
+      await returnReceived(w.manager, E, made.returnId),
     );
     expect(received.orderState).toBe('confirmed');
     expect(await orderState(orderId)).toBe('confirmed');
@@ -1030,7 +1030,7 @@ describe('one bound on what comes back from a customer (review fix 1)', () => {
     const received = await run<ReturnChangedDto>(
       w.manager,
       receiveReturn,
-      await returnSeen(w.manager, E, draft.returnId),
+      await returnReceived(w.manager, E, draft.returnId),
     );
     expect(received).toMatchObject({ state: 'received', orderState: 'partially_dispatched' });
     const fromOrder = (await lotsOf(item)).filter((l) => l.sourceKind === 'order');
@@ -1114,7 +1114,7 @@ describe('a leftover that went out with a dispatch comes back as leftover stock 
     const received = await run<ReturnChangedDto>(
       w.manager,
       receiveReturn,
-      await returnSeen(w.manager, E, first.returnId),
+      await returnReceived(w.manager, E, first.returnId),
     );
     expect(received.state).toBe('received');
     expect(
@@ -1156,7 +1156,7 @@ describe('a leftover that went out with a dispatch comes back as leftover stock 
     const closed = await run<ReturnChangedDto>(
       w.manager,
       receiveReturn,
-      await returnSeen(w.manager, E, second.returnId),
+      await returnReceived(w.manager, E, second.returnId),
     );
     expect(closed).toMatchObject({ state: 'closed', orderState: 'confirmed' });
     expect((await costsOf('stock_return', second.returnId)).map((c) => [c.reason, c.cost])).toEqual(
@@ -1504,7 +1504,7 @@ describe('a draft return and another write, on two connections', () => {
       createReturn,
       customerDraft(first.dispatchId, firstLine?.id, [twice]),
     );
-    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, back.returnId));
+    await run(w.manager, receiveReturn, await returnReceived(w.manager, E, back.returnId));
     const [line] = await returnLines(back.returnId);
     await run(w.manager, disposeReturn, {
       entityId: E,

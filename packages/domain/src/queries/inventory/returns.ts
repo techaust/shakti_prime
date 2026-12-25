@@ -150,7 +150,7 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
     select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName",
            i.is_serial_tracked as tracked, l.qty::text as qty, b.code as "binCode",
            l.qty_to_storage::text as "qtyToStorage", l.qty_to_surplus::text as "qtyToSurplus",
-           l.qty_scrapped::text as "qtyScrapped",
+           l.qty_scrapped::text as "qtyScrapped", l.answer,
            coalesce((select json_agg(json_build_object('serialNo', s.serial_no,
                                                        'decision', rs.decision)
                                      order by s.serial_no)

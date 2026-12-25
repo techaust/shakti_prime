@@ -247,6 +247,16 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // order whose invoice came first is invoiced as they arrive, and closed when it is paid.
   'inventory.dispatch.readied': { ordering: 'every', handle: orderMoved },
   'inventory.dispatch.delivered': { ordering: 'every', handle: orderMoved },
+  // A return: what is credited is asked for no longer, and what is sent again is invoiced again as it
+  // arrives. An answer put right may free stock for another order, or ask for it again.
+  'inventory.return.received': { ordering: 'every', handle: orderMoved },
+  'inventory.return.answered': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await orderMoved(event, ctx);
+      await handleFillEvent(event, ctx);
+    },
+  },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {

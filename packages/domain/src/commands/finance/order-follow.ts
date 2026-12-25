@@ -68,6 +68,11 @@ const Order = z.object({
   confirmedOn: z.string().nullable(),
   readyOn: z.string().nullable(),
   installedOn: z.string().nullable(),
+  /** The most a credit note may be on it; what of its receipts it keeps; whether its goods all went back. */
+  noteRoom: MoneyText,
+  paidKept: MoneyText,
+  goodsGone: z.boolean(),
+  neverInvoiced: MoneyText,
   sales: z.array(z.object({ linkId: z.string(), date: z.string(), amount: MoneyText })),
   commission: z.object({ id: z.string(), state: z.string(), released: z.boolean() }).nullable(),
 });
@@ -117,13 +122,18 @@ function orderRecord(order: FollowedOrder, state: SalesOrderMachineState): Sales
     creditRelease: null,
     hasActiveDispatch: false,
     voucherLinked: order.sales.length > 0,
+    goodsGone: order.goodsGone,
     balanceDue: moneyFromPaise(owedBy(order)),
   };
 }
 
 /** Moves the order as its deliveries, vouchers and payments now say, each move by its machine. */
 async function moveOrder(ctx: CommandContext, order: FollowedOrder, actor: Actor) {
-  const facts = { salesLinked: order.sales.length > 0, owed: owedBy(order) };
+  const facts = {
+    salesLinked: order.sales.length > 0,
+    owed: owedBy(order),
+    goodsGone: order.goodsGone,
+  };
   const moves = orderMoves(order.state, facts);
   for (const move of moves) {
     transition(salesOrderMachine, orderRecord(order, move.from), move.event, {
@@ -209,7 +219,10 @@ async function followPayments(
   if (order.state === 'draft' || order.state === 'cancelled') return 0;
   const changed = followMilestones(
     order.milestones,
-    order,
+    {
+      ...order,
+      grandTotal: moneyFromPaise(toPaise(order.grandTotal) - toPaise(order.neverInvoiced)),
+    },
     await loanOf(ctx, order),
     istCalendarDate(ctx.now),
     newId,
@@ -250,7 +263,8 @@ export async function settleOrder(
   ctx: CommandContext,
   orderId: string,
   actor: Actor,
-  voucherId: string,
+  /** The record it was matched with, or not; null when no record moved. */
+  voucherId: string | null,
   link: { receipt: boolean; released: boolean } | null,
 ): Promise<PaidInFull | null> {
   const order = await readFollowedOrder(ctx, orderId);
@@ -269,6 +283,7 @@ export async function settleOrder(
   }
   await followPayments(ctx, { ...order, state }, actor);
   return link?.receipt === true &&
+    voucherId !== null &&
     order.state !== 'cancelled' &&
     order.milestones.length > 0 &&
     owedBy(order) === 0n
@@ -281,7 +296,7 @@ export async function settleOrder(
  * money level with its goods. An order whose invoice came before its last delivery is invoiced, and
  * closed when nothing is owed; each payment whose day has come falls due, also one paid in part
  * before it; each invoice of an order on credit asks for its own share on its own day. Run when a
- * dispatch is made ready or delivered, when a customer loan moves, and every morning for the orders
+ * dispatch is made ready or delivered, when goods come back, when a customer loan moves, and every morning for the orders
  * whose day has come (`app.orders_to_follow()`), as `system:workers` with the platform-only
  * `finance.milestones.process`. The order is locked first. Asked again it changes nothing and leaves
  * no audit row; an order not confirmed yet, or cancelled, is left as it is.

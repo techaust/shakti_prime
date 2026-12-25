@@ -18,4 +18,5 @@ export * from './job-costs';
 export * from './tally-work';
 // What was paid on a cancelled order, or beyond what an order owed.
 export * from './give-back';
+export * from './goods-credited';
 export * from './what-changed';

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { toPaise } from '../money/paise';
 import {
   chooseMatch,
   fitsBalance,
   orderMoves,
   owedOn,
+  shareNote,
   shareReceipt,
   spreadPayment,
   takeBack,
+  takeOff,
   type MilestoneFacts,
   type ReconcileCandidate,
 } from './reconcile';
@@ -23,6 +26,7 @@ const candidate = (over: Partial<ReconcileCandidate> = {}): ReconcileCandidate =
   state: 'confirmed',
   planned: true,
   owed: '10000.00',
+  noteRoom: '10000.00',
   ...over,
 });
 
@@ -108,9 +112,17 @@ describe('chooseMatch (question 5 (a))', () => {
     expect(fits({ state: 'cancelled', owed: '0.00' })).toBe(true);
     expect(fits({ state: 'cancelled', method: 'gstin' })).toBe(false);
     // A credit note is no money to give back.
-    expect(
-      chooseMatch({ type: 'credit_note', amount: '12000.00', usable: true }, [candidate()]).matched,
-    ).toBe(false);
+    const note = (over: Partial<ReconcileCandidate>, amount = '12000.00') =>
+      chooseMatch({ type: 'credit_note', amount, usable: true }, [candidate(over)]).matched;
+    expect(note({})).toBe(false);
+    // But where its goods were credited, up to what is left of the order, also after it closed.
+    expect(note({ noteRoom: '12000.00' })).toBe(true);
+    expect(note({ noteRoom: '12000.00' }, '12000.01')).toBe(false);
+    expect(note({ noteRoom: '12000.00', method: 'gstin' })).toBe(false);
+    expect(note({ state: 'closed', owed: '0.00', noteRoom: '12000.00' })).toBe(true);
+    expect(note({ state: 'closed', owed: '0.00', noteRoom: '0.00' })).toBe(false);
+    expect(note({ state: 'cancelled', owed: '0.00', noteRoom: '12000.00' })).toBe(true);
+    expect(note({ state: 'cancelled', owed: '0.00', noteRoom: '0.00' })).toBe(false);
   });
 
   it('links a sale whatever the order owes', () => {
@@ -119,7 +131,9 @@ describe('chooseMatch (question 5 (a))', () => {
         candidate({ owed: '0.00' }),
       ]).matched,
     ).toBe(true);
-    expect(fitsBalance('sales', '1.00', { planned: false, owed: '0.00' }, true)).toEqual({
+    expect(
+      fitsBalance('sales', '1.00', { planned: false, owed: '0.00', noteRoom: '0.00' }, true),
+    ).toEqual({
       fits: true,
     });
   });
@@ -145,18 +159,85 @@ const milestones = (): MilestoneFacts[] => [ADVANCE, BALANCE];
 
 describe('shareReceipt', () => {
   it.each([
-    ['receipt', '7000.00', 'confirmed', 1_000_000n, '7000.00', '0.00'],
-    ['receipt', '10000.00', 'confirmed', 1_000_000n, '10000.00', '0.00'],
-    ['receipt', '10000.01', 'confirmed', 1_000_000n, '10000.00', '0.01'],
-    ['receipt', '500.00', 'cancelled', 1_000_000n, '0.00', '500.00'],
-    ['receipt', '500.00', 'confirmed', 0n, '0.00', '500.00'],
-    ['receipt', '500.00', 'closed', 0n, '0.00', '500.00'],
-    ['sales', '500.00', 'confirmed', 100n, '0.00', '0.00'],
-    ['credit_note', '500.00', 'confirmed', 100n, '500.00', '0.00'],
+    ['7000.00', 'confirmed', 1_000_000n, '7000.00', '0.00'],
+    ['10000.00', 'confirmed', 1_000_000n, '10000.00', '0.00'],
+    ['10000.01', 'confirmed', 1_000_000n, '10000.00', '0.01'],
+    ['500.00', 'cancelled', 1_000_000n, '0.00', '500.00'],
+    ['500.00', 'confirmed', 0n, '0.00', '500.00'],
+    ['500.00', 'closed', 0n, '0.00', '500.00'],
+  ] as const)('of %s on an order %s that owes %s paise', (amount, state, owed, applied, over) => {
+    expect(shareReceipt({ amount }, { state, owed })).toEqual({ applied, over });
+  });
+});
+
+describe('shareNote', () => {
+  it.each([
+    // [note, state, owed in paise, what the customer had paid, what it takes off, what is owed back]
+    ['4000.00', 'dispatched', 500_000n, '0.00', '4000.00', '0.00'],
+    ['4000.00', 'invoiced', 100_000n, '9000.00', '1000.00', '3000.00'],
+    ['4000.00', 'closed', 0n, '10000.00', '0.00', '4000.00'],
+    // Part of it was waived before the goods came back: that was never paid, so it is not owed back.
+    ['4000.00', 'closed', 0n, '1500.00', '0.00', '1500.00'],
+    // A cancelled order owes back what it was paid already, whatever its credit note says.
+    ['4000.00', 'cancelled', 0n, '10000.00', '0.00', '0.00'],
   ] as const)(
-    'of a %s of %s on an order %s that owes %s paise',
-    (type, amount, state, owed, applied, over) => {
-      expect(shareReceipt({ type, amount }, { state, owed })).toEqual({ applied, over });
+    'of %s on an order %s that owes %s paise, paid %s',
+    (amount, state, owed, paidKept, applied, creditOver) => {
+      expect(shareNote(amount, { state, owed, noteRoom: '4000.00', paidKept })).toEqual({
+        applied,
+        creditOver,
+      });
+    },
+  );
+
+  it('refuses more than the order has room for', () => {
+    expect(() =>
+      shareNote('4000.01', {
+        state: 'invoiced',
+        owed: 100_000n,
+        noteRoom: '4000.00',
+        paidKept: '9000.00',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'conflict' }) as Error);
+  });
+});
+
+describe('takeOff: goods that came back and were never invoiced', () => {
+  it('lowers what no invoice asks for first, from the last payment, and cancels one with nothing left', () => {
+    const invoiced = { ...BALANCE, id: 'inv', seq: 3, splitFrom: 'm2', invoicedOn: '2026-12-01' };
+    expect(takeOff([ADVANCE, BALANCE, invoiced], '6000.00', '0.00')).toEqual({
+      rows: [
+        { id: 'm2', amount: '5000.00', from: 'pending', event: 'cancel', to: 'cancelled' },
+        { id: 'm1', amount: '4000.00', from: 'due', event: null, to: 'due' },
+      ],
+      over: '0.00',
+    });
+  });
+
+  it('gives back what was paid of the goods, and never more than was paid', () => {
+    const paid: MilestoneFacts = { ...ADVANCE, state: 'paid', paidAmount: '5000.00' };
+    const part: MilestoneFacts = { ...BALANCE, state: 'part_paid', paidAmount: '2000.00' };
+    expect(takeOff([paid, part], '6000.00', '7000.00')).toEqual({
+      rows: [{ id: 'm2', amount: '2000.00', from: 'part_paid', event: 'pay', to: 'paid' }],
+      over: '3000.00',
+    });
+    expect(takeOff([{ ...ADVANCE, state: 'waived' }], '5000.00', '0.00')).toEqual({
+      rows: [],
+      over: '0.00',
+    });
+  });
+
+  it.each(['0.01', '4999.99', '5000.00', '9999.99', '10000.00'])(
+    'takes %s off and gives it back, to the paisa',
+    (amount) => {
+      const { rows, over } = takeOff(milestones(), amount, '10000.00');
+      const left = rows.reduce(
+        (sum, r) => sum + (r.to === 'cancelled' ? 0n : toPaise(r.amount)),
+        milestones()
+          .filter((m) => !rows.some((r) => r.id === m.id))
+          .reduce((sum, m) => sum + toPaise(m.amount), 0n),
+      );
+      expect(1_000_000n - left + toPaise(over)).toBe(toPaise(amount));
     },
   );
 });

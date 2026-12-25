@@ -10,12 +10,13 @@ import { sql } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { parseQueryInput } from '../parse-input';
 import { moneyToGiveBack } from './give-back';
+import { creditNotesDue } from './goods-credited';
 import { namesRecord, requireQueue } from './reconciliation';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
- * Tally work's tabs (docs/runs/phase7/vs-money.md point 8): what each of its four screens holds for
+ * Tally work's tabs (docs/runs/phase7/vs-money.md point 8): what each of its five screens holds for
  * one company, counted as its own list reads it, under the caller's own policies. A matched record
  * is counted by its state alone: only linking gives it that state, and unlinking takes it away; what
  * another order took of what it left over is a match more. With
@@ -56,6 +57,11 @@ export async function readTallyWorkCounts(
                ? sql`(select count(*)::int ${moneyToGiveBack(input.entityId, input.q)})`
                : sql`0`
            } as "toGiveBack",
+           ${
+             hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity')
+               ? sql`(select count(*)::int ${creditNotesDue(input.entityId, input.q)})`
+               : sql`0`
+           } as "creditNotes",
            (select count(*)::int from tally_vouchers v
              where v.entity_id = ${input.entityId} and v.state = 'linked'
                    ${namesRecord(sql`v`, input.q)})

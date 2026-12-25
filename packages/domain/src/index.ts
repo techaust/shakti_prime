@@ -403,6 +403,7 @@ export {
 } from './queries/inventory/dispatch';
 // R2 returns and the surplus pool
 export {
+  answerReturn,
   cancelReturn,
   createReturn,
   disposeReturn,
@@ -1703,6 +1704,7 @@ export {
   linkRest,
   linkVoucher,
   reconcileVouchers,
+  neverInvoicedGoods,
   settleOrderMoney,
   unlinkVoucher,
   unsettleOrderMoney,
@@ -1752,6 +1754,12 @@ export {
   readOrderMoney,
   readReceiptRest,
 } from './queries/finance/give-back';
+export {
+  countCreditNotesDue,
+  creditNotesDueQuery,
+  listCreditNotesDue,
+  readOrderGoodsCredited,
+} from './queries/finance/goods-credited';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {

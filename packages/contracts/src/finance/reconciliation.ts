@@ -233,7 +233,12 @@ export type ReadReconVoucherInput = z.input<typeof ReadReconVoucherInput>;
 
 /** The company's orders of a customer, or with an order's or a proforma's number, holding `q`. */
 export const SearchReconOrdersInput = z
-  .object({ entityId: EntityIdSchema, q: SearchTextSchema })
+  .object({
+    entityId: EntityIdSchema,
+    q: SearchTextSchema,
+    /** For a credit note: the orders closed or cancelled that one is still to be written for, too. */
+    creditNote: z.boolean().default(false),
+  })
   .strict();
 export type SearchReconOrdersInput = z.input<typeof SearchReconOrdersInput>;
 

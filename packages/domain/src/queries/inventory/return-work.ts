@@ -268,7 +268,7 @@ function deliveriesQuery(input: SourceInput, companies: readonly number[]): SQL 
     select d.id as "sourceId", d.entity_id as "entityId", d.dispatch_no::text as "sourceNo",
            d.sales_order_id as "orderId", null as "orderNo", null as "vendorName",
            w.name as "hubName", d.delivered_at as at, n."firstItem", n.lines, f."nothingLeft",
-           so.state in ('partially_dispatched', 'dispatched') as "orderTakesReturn",
+           so.state in ('partially_dispatched', 'dispatched', 'invoiced', 'closed') as "orderTakesReturn",
            ${microsecondText(sql`d.delivered_at`)} as "sortKey"
       from found d
       join warehouses w on w.id = d.from_warehouse_id

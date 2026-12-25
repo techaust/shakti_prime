@@ -254,6 +254,7 @@ import {
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
 // R2 returns and the surplus pool
 import {
+  answerReturn,
   cancelReturn,
   createReturn,
   disposeReturn,
@@ -410,6 +411,7 @@ import {
   linkRest,
   linkVoucher,
   reconcileVouchers,
+  neverInvoicedGoods,
   settleOrderMoney,
   unlinkVoucher,
   unsettleOrderMoney,
@@ -695,6 +697,7 @@ export const commands = Object.freeze({
   [createReturn.name]: createReturn,
   [updateReturn.name]: updateReturn,
   [receiveReturn.name]: receiveReturn,
+  [answerReturn.name]: answerReturn,
   [disposeReturn.name]: disposeReturn,
   [sendReturn.name]: sendReturn,
   [cancelReturn.name]: cancelReturn,
@@ -910,6 +913,7 @@ export const commands = Object.freeze({
   [reconcileVouchers.name]: reconcileVouchers,
   [linkVoucher.name]: linkVoucher,
   [linkRest.name]: linkRest,
+  [neverInvoicedGoods.name]: neverInvoicedGoods,
   [settleOrderMoney.name]: settleOrderMoney,
   [unsettleOrderMoney.name]: unsettleOrderMoney,
   [unlinkVoucher.name]: unlinkVoucher,

@@ -3697,6 +3697,20 @@
       "when": 1798210000591,
       "tag": "0527_fu_goods_money_dealer_days_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1798211623429,
+      "tag": "0528_fu_goods_money_returns",
+      "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1798211659291,
+      "tag": "0529_fu_goods_money_returns_rls",
+      "breakpoints": true
     }
   ]
 }

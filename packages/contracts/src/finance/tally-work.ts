@@ -36,6 +36,8 @@ export const TallyWorkCountsDto = z
       .nullable(),
     /** Orders with money to give back (`listMoneyToGiveBack`). */
     toGiveBack: z.number().int().min(0),
+    /** Credit notes still to write (`listCreditNotesDue`). */
+    creditNotes: z.number().int().min(0),
     /** Records matched to an order (`listLinkedVouchers`). */
     matched: z.number().int().min(0),
   })

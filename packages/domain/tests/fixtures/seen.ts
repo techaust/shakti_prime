@@ -1,7 +1,7 @@
 // What a person was shown of a purchase order, a delivery, a stock count or a return, which its
 // approval, its post or its step names (docs/03-roadmap-appendix/phase3.md §7.2, §7.3), read as the
 // person who sends it.
-import type { Principal } from '@shakti/contracts';
+import type { Principal, ReturnAnswer } from '@shakti/contracts';
 import { asMigrator, asPrincipal, principalFor } from '@shakti/db/testing';
 import { getStockCountReview } from '../../src/queries/inventory/counts';
 import { readReturnSheet } from '../../src/queries/inventory/returns';
@@ -56,7 +56,23 @@ export const returnShown =
     };
   };
 
-/** The input of `inventory.return.receive` and `.send` for the return as `reader` reads it now. */
+/** The input of `inventory.return.receive`: every line answered the same, sent again if not told. */
+export async function returnReceived(
+  reader: Principal,
+  entityId: number,
+  returnId: string,
+  answer: ReturnAnswer = 'again',
+) {
+  const { lines } = await asPrincipal(reader, (ctx) =>
+    readReturnSheet(ctx, { entityId, returnId }),
+  );
+  return {
+    ...(await returnSeen(reader, entityId, returnId)),
+    answers: lines.map((l) => ({ lineId: l.id, answer })),
+  };
+}
+
+/** The input of `inventory.return.send` for the return as `reader` reads it now. */
 export async function returnSeen(reader: Principal, entityId: number, returnId: string) {
   const { lines } = await asPrincipal(reader, returnShown(entityId, returnId));
   return { entityId, returnId, seen: { lines } };

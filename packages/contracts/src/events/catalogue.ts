@@ -549,9 +549,10 @@ const eventCatalogue = {
   // R2 returns and the surplus pool: ids and quantities only, never a cost or a rate.
   'inventory.return.received': {
     meaning:
-      "A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order.",
+      "A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell, and what is sent again is back on order while what is credited is ended.",
     emittedBy: ['inventory.return.receive'],
-    subscribed: false,
+    // fu-goods-and-money: the order's money follows what is left of it.
+    subscribed: true,
     payload: z
       .object({
         returnId: IdSchema,
@@ -559,6 +560,15 @@ const eventCatalogue = {
         salesOrderId: IdSchema,
         qty: StockQtySchema,
       })
+      .strict(),
+  },
+  'inventory.return.answered': {
+    meaning:
+      "What becomes of a received return's line was put right: its goods are credited after all, or sent again after all; the order's money follows, and the item's free stock goes to its backorders.",
+    emittedBy: ['inventory.return.answer'],
+    subscribed: true,
+    payload: z
+      .object({ returnId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema, qty: StockQtySchema })
       .strict(),
   },
   'inventory.return.closed': {

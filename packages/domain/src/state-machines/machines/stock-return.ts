@@ -90,7 +90,7 @@ export const stockReturnMachine = defineMachine<
       to: 'draft',
       permission: null,
       permissionByInput: BY_KIND,
-      note: 'A customer return from a delivered delivery or collection of a partly or wholly dispatched order, up to what each line left with the customer; a supplier return from a posted receipt whose purchase order is not closed, up to what each line brought in. Numbered per company from 1 with no gaps.',
+      note: 'A customer return from a delivered delivery or collection of an order partly or wholly dispatched, invoiced or closed, up to what each line left with the customer; a supplier return from a posted receipt whose purchase order is not closed, up to what each line brought in. Numbered per company from 1 with no gaps.',
       proposed: true,
     },
     {
@@ -119,7 +119,7 @@ export const stockReturnMachine = defineMachine<
         {
           key: 'order_return',
           description:
-            "the order's delivered quantity falls; the quantity is back on order, queued now; the sales order's `return` or `return_all` fires",
+            "the order's delivered quantity falls; each line is answered: sent again, so it is back on order, queued now, or credited, which ends that part of the order (`reservation_needs.qty_ended`) and tells Accounts to write a credit note; the sales order's `return`, `return_all` or `return_credited` fires, or none where an invoiced order's goods are credited",
         },
       ],
       proposed: true,

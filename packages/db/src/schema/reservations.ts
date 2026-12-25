@@ -50,6 +50,8 @@ export const reservationNeeds = pgTable(
       .references(() => items.id),
     qtyNeeded: quantity('qty_needed').notNull(),
     qtyBackordered: quantity('qty_backordered').notNull(),
+    /** What came back and was credited: the order wants it no more, so it waits and is held no more. */
+    qtyEnded: quantity('qty_ended').notNull().default('0'),
     queuedAt: timestamp('queued_at', { withTimezone: true }).notNull(),
     /**
      * When a lapse or a release by hand put the need back on order; null for a need queued at
@@ -71,6 +73,10 @@ export const reservationNeeds = pgTable(
     check(
       'reservation_needs_backordered_check',
       sql`${t.qtyBackordered} >= 0 and ${t.qtyBackordered} <= ${t.qtyNeeded}`,
+    ),
+    check(
+      'reservation_needs_ended_check',
+      sql`${t.qtyEnded} >= 0 and ${t.qtyEnded} + ${t.qtyBackordered} <= ${t.qtyNeeded}`,
     ),
     index('reservation_needs_order_idx').on(t.salesOrderId),
     // The backorder queue of an item in a company, oldest first.

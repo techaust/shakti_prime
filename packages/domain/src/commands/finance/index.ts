@@ -11,6 +11,7 @@ export { settleCancelledOrder } from './order-followups';
 export { followOrder } from './order-follow';
 // TC3 reconciliation
 export { linkRest, linkVoucher, reconcileVouchers, unlinkVoucher } from './reconciliation';
+export { neverInvoicedGoods } from './goods-credited';
 export { settleOrderMoney, unsettleOrderMoney } from './give-back';
 // FN4 stock valuation reconciliation.
 export { recordStockValuation, reviseStockValuation } from './stock-valuation';

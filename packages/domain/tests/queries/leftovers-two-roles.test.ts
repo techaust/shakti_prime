@@ -19,7 +19,7 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 import { person, read, type TwoRoles } from '../stock/two-roles';
-import { returnSeen } from '../fixtures/seen';
+import { returnReceived } from '../fixtures/seen';
 
 // Leftover stock and the goods of a return for a person who counts stock in one company and has
 // another role in the next (vs-returns). A request over both carries only the rights held in each,
@@ -63,7 +63,7 @@ async function bringBack(e: number): Promise<void> {
     reason: 'The wrong size was sent',
     lines: [{ sourceLineId: line?.id, serialNos: [serialNo] }],
   });
-  await run(w.manager, receiveReturn, await returnSeen(w.manager, e, made.returnId));
+  await run(w.manager, receiveReturn, await returnReceived(w.manager, e, made.returnId));
 }
 
 beforeAll(async () => {

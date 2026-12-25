@@ -25,7 +25,9 @@ import { defineCommand } from '../../command/define-command';
 import { translateDatabaseError } from '../../command/run-command';
 import {
   chooseMatch,
+  shareNote,
   shareReceipt,
+  takesLateNote,
   TAKES_NOTHING_MORE,
   OPEN_ORDER_STATES,
   spreadPayment,
@@ -42,7 +44,7 @@ import { paymentMilestoneMachine } from '../../state-machines/machines/payment-m
 import { tallyVoucherMachine } from '../../state-machines/machines/tally-voucher';
 import { principalNames } from '../../queries/finance/expense-approval';
 import { requireEntity } from '../crm/opportunity-shared';
-import { owedBy, readFollowedOrder, settleOrder } from './order-follow';
+import { owedBy, readFollowedOrder, settleOrder, type FollowedOrder } from './order-follow';
 
 // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1, questions 4 (a) and 5 (a)). The
 // platform links each Tally sale, receipt and credit note to its order on a unique match, as
@@ -95,6 +97,7 @@ const Candidates = z.array(
     state: z.string(),
     planned: z.boolean(),
     owed: MoneyText,
+    noteRoom: MoneyText,
   }),
 );
 
@@ -147,11 +150,28 @@ interface LinkTarget {
   method: ReconciliationMethod;
 }
 
+/** What a record pays of its order, and what of it is owed back: of a receipt, of a credit note. */
+function shareOf(
+  voucher: VoucherFacts,
+  order: FollowedOrder,
+): { applied: Money; over: Money; creditOver: Money } {
+  const facts = { ...order, owed: owedBy(order) };
+  switch (voucher.type) {
+    case 'sales':
+      return { applied: '0.00', over: '0.00', creditOver: '0.00' };
+    case 'receipt':
+      return { ...shareReceipt(voucher, facts), creditOver: '0.00' };
+    case 'credit_note':
+      return { ...shareNote(voucher.amount, facts), over: '0.00' };
+  }
+}
+
 /**
  * Links a voucher to its order and applies it: a receipt pays the order's open milestones in order,
  * a credit note from the last (each through the milestone machine), a sale pays nothing; then the
  * order moves as its vouchers now say. A receipt that is more than the order owes pays what is owed
- * and the rest is owed back; one that names an order cancelled, closed or paid whole is owed back whole. `actor` is the
+ * and the rest is owed back; one that names an order cancelled, closed or paid whole is owed back whole.
+ * A credit note for goods that came back takes off what is owed, and what was paid of them is owed back. `actor` is the
  * platform, which the machines give these effects to. Answers the link's id and what it paid.
  */
 async function applyLink(
@@ -171,8 +191,9 @@ async function applyLink(
   // It names an order that takes no more money: all of it is owed back.
   const late =
     TAKES_NOTHING_MORE.includes(order.state) &&
-    voucher.type === 'receipt' &&
-    target.method === 'buyer_order_no';
+    ((voucher.type === 'receipt' && target.method === 'buyer_order_no') ||
+      // A credit note for goods that came back, or for a cancelled order's sale.
+      (voucher.type === 'credit_note' && takesLateNote(voucher.amount, order)));
   if (!OPEN_ORDER_STATES.includes(order.state) && !late) {
     throw new DomainError('conflict', `order ${target.orderId} is not open`, {
       reason: 'reconciliation_order_not_open',
@@ -184,9 +205,9 @@ async function applyLink(
       changed: { what: 'order', owed: moneyFromPaise(owedBy(order)) } satisfies MoneyChangeDto,
     });
   }
-  const { applied, over } = shareReceipt(voucher, { state: order.state, owed: owedBy(order) });
+  const { applied, over, creditOver } = shareOf(voucher, order);
   // A receipt found by its customer's GSTIN alone may be for something else, so none of it is left over.
-  if (target.method === 'gstin' && over !== '0.00') {
+  if (target.method === 'gstin' && (over !== '0.00' || creditOver !== '0.00')) {
     throw new DomainError('conflict', 'the amount is more than the order still owes', {
       reason: 'reconciliation_over_balance',
     });
@@ -198,7 +219,7 @@ async function applyLink(
     });
   }
   const changes =
-    voucher.type === 'sales' || (voucher.type === 'receipt' && applied === '0.00')
+    voucher.type === 'sales' || applied === '0.00'
       ? []
       : spreadPayment(order.milestones, applied, voucher.type === 'receipt' ? 'first' : 'last');
   checkChanges(changes, actor, ctx.now);
@@ -214,6 +235,7 @@ async function applyLink(
       method: target.method,
       applied,
       over,
+      creditOver,
       payments: changes.map((c) => ({ id: newId(), milestoneId: c.milestoneId, amount: c.amount })),
       milestones: changes.map((c) => ({ id: c.milestoneId, state: c.to })),
     })}::jsonb) as v`,
@@ -230,7 +252,7 @@ async function applyLink(
       refType: target.refType,
       refId: target.refId,
       applied,
-      leftOver: over,
+      leftOver: over === '0.00' ? creditOver : over,
     },
   });
   auditChanges(ctx, voucher.entityId, changes);
@@ -239,7 +261,7 @@ async function applyLink(
     receipt: voucher.type === 'receipt' && applied !== '0.00',
     released: released === 'released',
   });
-  return { linkId, applied, over, paid };
+  return { linkId, applied, over: over === '0.00' ? creditOver : over, paid };
 }
 
 /** One match to undo: the voucher's own, or what another order took of what it left over. */
@@ -641,7 +663,8 @@ function linkDto(
 /**
  * `finance.recon.link` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts link a voucher waiting
  * in the review queue to an order, one of its proformas or its project. The order must be open, and a
- * credit note at or below what it still owes (`reconciliation_over_balance`); of a receipt that is
+ * credit note at or below what it still owes (`reconciliation_over_balance`), or what is left of its
+ * total where goods came back and were credited; of a receipt that is
  * more, the order takes what it owes and the rest is owed back. Both are compared, under their locks, with what the person was
  * shown (`shown`): a record matched already, gone from Tally or changed there since, or an order
  * that owes another sum by now, is not linked. Audited; people only.

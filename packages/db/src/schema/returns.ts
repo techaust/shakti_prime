@@ -133,7 +133,8 @@ export const stockReturns = pgTable(
  * hub's quarantine bin once a customer return is received; for a supplier return of an untracked
  * item, the bin it leaves from (a tracked item's serials name their own). A customer line is then
  * decided in parts: to a storage bin, to leftover stock, or written off, together never above
- * `qty`.
+ * `qty`. `answer` says, once it is received, whether the customer is sent the goods again or is
+ * credited for them, which ends that part of the order.
  */
 export const stockReturnLines = pgTable(
   'stock_return_lines',
@@ -154,6 +155,7 @@ export const stockReturnLines = pgTable(
     qtyToStorage: quantity('qty_to_storage').notNull().default('0'),
     qtyToSurplus: quantity('qty_to_surplus').notNull().default('0'),
     qtyScrapped: quantity('qty_scrapped').notNull().default('0'),
+    answer: text('answer'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -184,6 +186,10 @@ export const stockReturnLines = pgTable(
           and ${t.qtyToStorage} + ${t.qtyToSurplus} + ${t.qtyScrapped} <= ${t.qty}
           and (${t.dispatchLineId} is not null
                or ${t.qtyToStorage} + ${t.qtyToSurplus} + ${t.qtyScrapped} = 0)`,
+    ),
+    check(
+      'stock_return_lines_answer_check',
+      sql`${t.answer} is null or (${t.answer} in ('again', 'credited') and ${t.dispatchLineId} is not null)`,
     ),
     index('stock_return_lines_dispatch_line_idx').on(t.dispatchLineId),
     index('stock_return_lines_receipt_line_idx').on(t.goodsReceiptLineId),

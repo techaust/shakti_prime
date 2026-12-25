@@ -1,19 +1,22 @@
 import {
+  AnswerReturnInput,
   CancelReturnInput,
   CreateReturnInput,
   DisposeReturnInput,
   DomainError,
   newId,
   ReceiveReturnInput,
+  ReturnAnswerAsRead,
   ReturnAsRead,
   ReturnChangedDto,
+  ReturnAnswerSchema,
   ReturnLinesAsRead,
   SendReturnInput,
   UpdateReturnInput,
   type ReturnState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
@@ -195,15 +198,19 @@ export const updateReturn = defineCommand({
   },
 });
 
+/** How the definers say an order moved: the machine's event, null when it keeps its state. */
+type OrderReturned = 'return' | 'return_all' | 'return_credited' | null;
+
 /**
- * The order's `return` or `return_all`, fired by the platform on a received return from the state
- * the definer moved the order from. Neither transition has a guard.
+ * The order's `return`, `return_all` or `return_credited`, fired by the platform on a received return
+ * or its answer from the state the definer moved the order from. No transition of them has a guard.
  */
 function returnOrder(
   from: string,
-  event: 'return' | 'return_all',
+  event: OrderReturned,
   now: Date,
-): 'partially_dispatched' | 'confirmed' {
+): ReturnChangedDto['orderState'] {
+  if (event === null) return null;
   const result = transition(
     salesOrderMachine,
     salesOrderRecordOf(
@@ -220,7 +227,9 @@ function returnOrder(
     event,
     { actor: { kind: 'system', job: 'inventory.return.receive' }, now, params: {} },
   );
-  return result.to === 'confirmed' ? 'confirmed' : 'partially_dispatched';
+  return result.to === 'confirmed' || result.to === 'dispatched'
+    ? result.to
+    : 'partially_dispatched';
 }
 
 interface Totals {
@@ -251,8 +260,9 @@ async function closedTotals(
  * `inventory.return.receive`: a customer's goods back, each part at the cost rule it left under:
  * what left at a cost into the hub's quarantine bin at the cost its issue left with, what left as
  * leftover stock back into the hub's surplus bin at zero (decided at once, so a return that is all
- * leftover stock closes); the order's delivered quantity falls, the quantity is back on order and
- * the order moves back. The page sends the lines it showed (`seen`). `inventory.stock.adjust`, and `inventory.warranty.write` for the ledger's
+ * leftover stock closes). Each line is answered: its goods are sent again, so they are back on order and
+ * the order moves back, or they are credited, which ends that part of the order; Accounts are then told
+ * to write a credit note. The page sends the lines it showed (`seen`). `inventory.stock.adjust`, and `inventory.warranty.write` for the ledger's
  * `return_customer`.
  */
 export const receiveReturn = defineCommand({
@@ -263,7 +273,7 @@ export const receiveReturn = defineCommand({
   peopleOnly: true,
   input: ReceiveReturnInput,
   output: ReturnChangedDto,
-  auditFields: ['returnState', 'orderState', 'stockReason', 'quantity', 'serialNo'],
+  auditFields: ['returnState', 'orderState', 'returnAnswer', 'stockReason', 'quantity', 'serialNo'],
   unmaskedFields: [
     // The serials a page showed, matched whole against the ones in stock; one may be twelve digits.
     'seen.lines.serialNos',
@@ -283,10 +293,13 @@ export const receiveReturn = defineCommand({
         leftoverQty: string;
         closed: boolean;
         orderId: string;
-        orderEvent: 'return' | 'return_all';
+        orderEvent: OrderReturned;
         orderFrom: string;
       };
-    }>(ctx.tx, sql`select app.stock_return_receive(${r.id}::uuid) as result`);
+    }>(
+      ctx.tx,
+      sql`select app.stock_return_receive(${r.id}::uuid, ${JSON.stringify(input.answers)}::jsonb) as result`,
+    );
     const result = row?.result;
     if (!result || r.dispatchId === null) {
       throw new DomainError('internal', 'the return answered nothing');
@@ -302,13 +315,23 @@ export const receiveReturn = defineCommand({
       : received.to;
     const orderState = returnOrder(result.orderFrom, result.orderEvent, ctx.now);
     await auditMoves(ctx, r.entityId, result.movementIds);
-    ctx.audit({
-      aggregateType: 'sales_order',
-      aggregateId: result.orderId,
-      entityId: r.entityId,
-      before: { orderState: result.orderFrom },
-      after: { orderState },
-    });
+    if (orderState !== null) {
+      ctx.audit({
+        aggregateType: 'sales_order',
+        aggregateId: result.orderId,
+        entityId: r.entityId,
+        before: { orderState: result.orderFrom },
+        after: { orderState },
+      });
+    }
+    for (const line of input.answers) {
+      ctx.audit({
+        aggregateType: 'stock_return_line',
+        aggregateId: line.lineId,
+        entityId: r.entityId,
+        after: { returnAnswer: line.answer },
+      });
+    }
     ctx.audit({
       aggregateType: 'stock_return',
       aggregateId: r.id,
@@ -347,6 +370,98 @@ export const receiveReturn = defineCommand({
       });
     }
     await emitDispatchMoves(ctx, r.entityId, result.movementIds);
+    return changed(ctx, r, orderState);
+  },
+});
+
+/**
+ * `inventory.return.answer`: what becomes of a received line put right while nothing rests on it: goods
+ * to be sent again are credited after all, their hold freed, until a dispatch has picked them; credited
+ * ones are sent again until a credit note is written for them or Accounts said that they were never
+ * invoiced. The order is locked, so a dispatch made in the same moment waits and finds what is left.
+ * The page sends the answer it showed (`seen`).
+ */
+export const answerReturn = defineCommand({
+  name: 'inventory.return.answer',
+  permission: 'inventory.stock.adjust',
+  minScope: 'entity',
+  alsoRequires: [{ permission: 'inventory.warranty.write', minScope: 'entity' }],
+  peopleOnly: true,
+  input: AnswerReturnInput,
+  output: ReturnChangedDto,
+  auditFields: ['orderState', 'returnAnswer', 'quantity'],
+  async handler(ctx, input) {
+    const r = await readReturn(ctx, input.entityId, input.returnId);
+    await ctx.tx.execute(
+      sql`select pg_advisory_xact_lock(
+            pg_catalog.hashtextextended('stock-return:' || ${r.id}::text, 0))`,
+    );
+    const row = schema.stockReturnLines;
+    const rows = await ctx.tx
+      .select()
+      .from(row)
+      .where(and(eq(row.id, input.lineId), eq(row.returnId, r.id)))
+      .limit(1);
+    const [line] = rows;
+    if (line === undefined) {
+      throw new DomainError('not_found', 'the line is not on the return', {
+        reason: 'return_line_invalid',
+      });
+    }
+    if (line.answer === null) {
+      throw new DomainError('conflict', 'the return is not received', {
+        reason: 'stock_return_transition_not_allowed',
+      });
+    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { answer: ReturnAnswerSchema.parse(line.answer) },
+      dto: ReturnAnswerAsRead,
+      by: lastChangeOf(rows),
+    });
+    const [answered] = await returnCall<{
+      result: {
+        orderId: string;
+        orderEvent: OrderReturned;
+        orderFrom: string;
+        itemId: string;
+        qty: string;
+      };
+    }>(
+      ctx.tx,
+      sql`select app.stock_return_answer(${r.id}::uuid, ${input.lineId}::uuid, ${input.answer}) as result`,
+    );
+    const result = answered?.result;
+    if (!result) throw new DomainError('internal', 'the answer answered nothing');
+    const orderState = returnOrder(result.orderFrom, result.orderEvent, ctx.now);
+    if (orderState !== null && orderState !== result.orderFrom) {
+      ctx.audit({
+        aggregateType: 'sales_order',
+        aggregateId: result.orderId,
+        entityId: r.entityId,
+        before: { orderState: result.orderFrom },
+        after: { orderState },
+      });
+    }
+    ctx.audit({
+      aggregateType: 'stock_return_line',
+      aggregateId: input.lineId,
+      entityId: r.entityId,
+      before: { returnAnswer: input.seen.answer },
+      after: { returnAnswer: input.answer, quantity: Number(result.qty) },
+    });
+    ctx.emit({
+      type: 'inventory.return.answered',
+      entityId: r.entityId,
+      aggregateType: 'stock_return',
+      aggregateId: r.id,
+      payload: {
+        returnId: r.id,
+        salesOrderId: result.orderId,
+        itemId: result.itemId,
+        qty: result.qty,
+      },
+    });
     return changed(ctx, r, orderState);
   },
 });

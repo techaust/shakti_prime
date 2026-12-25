@@ -26,6 +26,14 @@ export const RETURN_DECISIONS = ['storage', 'surplus', 'scrapped'] as const;
 export const ReturnDecisionSchema = z.enum(RETURN_DECISIONS);
 export type ReturnDecision = z.infer<typeof ReturnDecisionSchema>;
 
+/**
+ * What becomes of goods a customer sent back: they are sent again, or credited, which ends that part of
+ * the order (docs/runs/phase7/fu-goods-and-money.md, point 3).
+ */
+export const RETURN_ANSWERS = ['again', 'credited'] as const;
+export const ReturnAnswerSchema = z.enum(RETURN_ANSWERS);
+export type ReturnAnswer = z.infer<typeof ReturnAnswerSchema>;
+
 /** The states of a lot of leftover stock. */
 export const SURPLUS_STATES = ['available', 'held', 'reused', 'scrapped'] as const;
 export const SurplusStateSchema = z.enum(SURPLUS_STATES);
@@ -43,7 +51,6 @@ export const RETURN_REFUSALS = [
   'return_dispatch_invalid',
   'return_receipt_invalid',
   'return_order_state',
-  'return_order_invoiced',
   'return_order_closed',
   'return_line_invalid',
   'return_serial_invalid',
@@ -53,6 +60,8 @@ export const RETURN_REFUSALS = [
   'return_quarantine_bin_missing',
   'return_dispose_exceeds',
   'return_note_required',
+  'return_answer_dispatched',
+  'return_answer_noted',
   'surplus_bin_missing',
   'surplus_source_invalid',
   'surplus_line_invalid',
@@ -163,15 +172,39 @@ export const UpdateReturnInput = z
   .strict();
 export type UpdateReturnInput = z.input<typeof UpdateReturnInput>;
 
-/** A customer return received into the hub's quarantine bin. */
+/** A customer return received into the hub's quarantine bin, with what becomes of each line. */
 export const ReceiveReturnInput = z
   .object({
     entityId: EntityIdSchema,
     returnId: IdSchema,
+    answers: z
+      .array(z.object({ lineId: IdSchema, answer: ReturnAnswerSchema }).strict())
+      .min(1)
+      .max(200)
+      .refine((list) => new Set(list.map((l) => l.lineId)).size === list.length, {
+        error: 'each line once',
+      }),
     seen: ReturnLinesAsRead.strict(),
   })
   .strict();
 export type ReceiveReturnInput = z.input<typeof ReceiveReturnInput>;
+
+/** What a received line's goods were to become, as its page said. */
+export const ReturnAnswerAsRead = z.object({ answer: ReturnAnswerSchema });
+export type ReturnAnswerAsRead = z.infer<typeof ReturnAnswerAsRead>;
+
+/** The answer of a received line put right, while no dispatch and no credit note rests on it. */
+export const AnswerReturnInput = z
+  .object({
+    entityId: EntityIdSchema,
+    returnId: IdSchema,
+    lineId: IdSchema,
+    answer: ReturnAnswerSchema,
+    seen: ReturnAnswerAsRead.strict(),
+  })
+  .strict()
+  .refine((v) => v.answer !== v.seen.answer, { error: 'another answer' });
+export type AnswerReturnInput = z.input<typeof AnswerReturnInput>;
 
 /** A supplier return sent; above the e-way bill threshold with its vehicle and e-way bill. */
 export const SendReturnInput = z
@@ -230,7 +263,7 @@ export const ReturnChangedDto = z
     kind: ReturnKindSchema,
     state: ReturnStateSchema,
     /** The sales order's state after a received return moved it; null when it did not change. */
-    orderState: z.enum(['partially_dispatched', 'confirmed']).nullable(),
+    orderState: z.enum(['partially_dispatched', 'confirmed', 'dispatched']).nullable(),
   })
   .strict();
 export type ReturnChangedDto = z.infer<typeof ReturnChangedDto>;
@@ -344,6 +377,8 @@ export const ReturnLineDto = z
     qtyToStorage: StockQtySchema,
     qtyToSurplus: StockQtySchema,
     qtyScrapped: StockQtySchema,
+    /** Once a customer's goods are received: sent again, or credited. */
+    answer: ReturnAnswerSchema.nullable(),
     serials: z.array(
       z.object({ serialNo: z.string(), decision: ReturnDecisionSchema.nullable() }).strict(),
     ),

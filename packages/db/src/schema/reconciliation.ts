@@ -17,8 +17,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts';
 import { entities } from './entities';
+import { actorsRequired, timestamps } from './columns';
 import { paymentMilestones } from './finance';
 import { principals } from './principals';
+import { stockReturns } from './returns';
 import { salesOrders } from './sales-orders';
 import { tallyVouchers } from './tally';
 
@@ -60,6 +62,11 @@ export const reconciliationLinks = pgTable(
      */
     over: money('over').notNull().default('0'),
     /**
+     * What a credit note takes off goods already paid for: more than the order owes, so it is owed back
+     * (`order_money_back`). Only for an order whose goods came back and were credited.
+     */
+    creditOver: money('credit_over').notNull().default('0'),
+    /**
      * For a match of what another match left over to one more order of the same customer: that match.
      * It pays its order and takes as much off what is owed back of the first.
      */
@@ -89,6 +96,9 @@ export const reconciliationLinks = pgTable(
     index('reconciliation_links_over_idx')
       .on(t.entityId, t.salesOrderId)
       .where(sql`${t.over} > 0`),
+    index('reconciliation_links_credit_over_idx')
+      .on(t.entityId, t.salesOrderId)
+      .where(sql`${t.creditOver} > 0`),
     index('reconciliation_links_part_of_idx')
       .on(t.partOfId)
       .where(sql`${t.partOfId} is not null`),
@@ -117,6 +127,11 @@ export const reconciliationLinks = pgTable(
       sql`${t.over} >= 0
        and (${t.over} = 0 or (${t.reversesId} is null and ${t.partOfId} is null))
        and (${t.partOfId} is null or (${t.reversesId} is null and ${t.applied} > 0))`,
+    ),
+    check(
+      'reconciliation_links_credit_over_check',
+      sql`${t.creditOver} >= 0
+       and (${t.creditOver} = 0 or (${t.over} = 0 and ${t.reversesId} is null and ${t.partOfId} is null))`,
     ),
     check('reconciliation_links_alter_id_check', sql`${t.voucherAlterId} >= 0`),
   ],
@@ -234,5 +249,63 @@ export const orderMoneySettlements = pgTable(
       sql`${t.amount} <> 0 and (${t.reversesId} is null) = (${t.amount} > 0)`,
     ),
     check('order_money_settlements_note_check', sql`length(btrim(${t.note})) between 3 and 300`),
+  ],
+);
+
+/**
+ * A customer's goods that came back and were credited (docs/runs/phase7/fu-goods-and-money.md, point
+ * 3), one row a return: what they were sold for, GST included, as their dispatch was valued. Accounts
+ * write a credit note for them in Tally, or say that they were never invoiced, which takes their value
+ * off what the order pays; `over` is what of it the customer had paid already, which is owed back. No
+ * cost is kept here. Written only by the return definers and `app.order_goods_never_invoiced()`; read
+ * with `finance.read` over the order.
+ */
+export const orderGoodsCredited = pgTable(
+  'order_goods_credited',
+  {
+    id: uuid('id').primaryKey(),
+    entityId: smallint('entity_id')
+      .notNull()
+      .references(() => entities.id),
+    salesOrderId: uuid('sales_order_id').notNull(),
+    returnId: uuid('return_id').notNull(),
+    amount: money('amount').notNull(),
+    neverInvoicedAt: timestamp('never_invoiced_at', { withTimezone: true }),
+    neverInvoicedBy: uuid('never_invoiced_by').references(() => principals.id),
+    /** Why there is nothing to correct in Tally, in the words of the person who said so. */
+    note: text('note'),
+    over: money('over').notNull().default('0'),
+    ...timestamps,
+    ...actorsRequired,
+  },
+  (t) => [
+    foreignKey({
+      name: 'order_goods_credited_order_entity_fk',
+      columns: [t.salesOrderId, t.entityId],
+      foreignColumns: [salesOrders.id, salesOrders.entityId],
+    }),
+    foreignKey({
+      name: 'order_goods_credited_return_entity_fk',
+      columns: [t.returnId, t.entityId],
+      foreignColumns: [stockReturns.id, stockReturns.entityId],
+    }),
+    unique('order_goods_credited_return_unique').on(t.returnId),
+    index('order_goods_credited_order_idx').on(t.salesOrderId, t.createdAt),
+    // What still waits for a credit note, or for the word that none is needed.
+    index('order_goods_credited_waiting_idx')
+      .on(t.entityId, t.createdAt)
+      .where(sql`${t.neverInvoicedAt} is null`),
+    check('order_goods_credited_amount_check', sql`${t.amount} >= 0`),
+    check(
+      'order_goods_credited_over_check',
+      sql`${t.over} >= 0 and ${t.over} <= ${t.amount}
+       and (${t.over} = 0 or ${t.neverInvoicedAt} is not null)`,
+    ),
+    check(
+      'order_goods_credited_never_invoiced_check',
+      sql`(${t.neverInvoicedAt} is null) = (${t.neverInvoicedBy} is null)
+       and (${t.neverInvoicedAt} is null) = (${t.note} is null)
+       and (${t.note} is null or length(btrim(${t.note})) between 3 and 300)`,
+    ),
   ],
 );

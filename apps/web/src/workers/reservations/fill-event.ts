@@ -10,7 +10,7 @@ function idsOf(value: unknown): string[] {
  * The items whose free stock an event may have changed: those stock moved into a bin of
  * (`inventory.stock.moved`; the fill takes only storage bins' free stock, so a move into any bin
  * is enough to ask), or the item of a hold that ended (`inventory.reservation.released`,
- * `.moved`, `.lapsed`).
+ * `.moved`, `.lapsed`) or of a return whose answer was put right (`inventory.return.answered`).
  */
 export function freedItemsOf(event: DeliveredEvent): string[] {
   const p = event.payload;
@@ -27,6 +27,7 @@ export function freedItemsOf(event: DeliveredEvent): string[] {
         ),
       ];
     }
+    case 'inventory.return.answered':
     case 'inventory.reservation.released':
     case 'inventory.reservation.moved':
       return typeof p.itemId === 'string' ? [p.itemId] : [];

@@ -35,6 +35,7 @@ export interface MatchedSale {
 /** The moments the order has reached (`app.recon_order()`), each a day in India. */
 export interface OrderFacts {
   state: SalesOrderMachineState;
+  /** What the order is worth, less the goods that came back and were never invoiced. */
   grandTotal: Money;
   confirmedOn: string | null;
   /** The day its first dispatch still standing got its challan. */
@@ -93,7 +94,11 @@ function shareOne(
   }
   const base = group.find((m) => m.splitFrom === null);
   if (base === undefined) return group;
-  const whole = total(group, 'amount');
+  // One cancelled on a live order was for goods that came back and were never invoiced.
+  const whole = total(
+    group.filter((m) => m.state !== 'cancelled'),
+    'amount',
+  );
   const ordered = toPaise(order.grandTotal);
   const ofInvoice = (linkId: string) => group.filter((m) => m.invoiceLinkId === linkId);
   const waits = (m: FollowedMilestone) => m.invoiceLinkId === null && LIVE.includes(m.state);

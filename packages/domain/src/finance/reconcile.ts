@@ -44,6 +44,8 @@ export interface ReconcileCandidate {
   planned: boolean;
   /** What the order still owes (`app.recon_order_balance()`). */
   owed: Money;
+  /** The most a credit note may be on it (`app.order_note_room()`). */
+  noteRoom: Money;
 }
 
 /** Why the platform leaves a voucher in the review queue. */
@@ -61,39 +63,120 @@ export type MatchOutcome =
 /**
  * Whether a receipt or credit note of this amount fits what the order still owes. A receipt that is
  * more than an order owes fits all the same where the order is known to be its own (`named`): it
- * pays what is owed, which may be nothing, and the rest is owed back (`shareReceipt()`).
+ * pays what is owed, which may be nothing, and the rest is owed back (`shareReceipt()`). So does a
+ * credit note where goods came back and were credited, up to what is left of the order's total.
  */
 export function fitsBalance(
   type: ReconciledVoucherType,
   amount: Money,
-  order: { planned: boolean; owed: Money },
+  order: { planned: boolean; owed: Money; noteRoom: Money },
   named: boolean,
 ): { fits: true } | { fits: false; why: 'not_planned' | 'over_balance' } {
   if (type === 'sales') return { fits: true };
   if (!order.planned) return { fits: false, why: 'not_planned' };
   if (toPaise(amount) <= toPaise(order.owed)) return { fits: true };
-  return type === 'receipt' && named ? { fits: true } : { fits: false, why: 'over_balance' };
+  const more = type === 'receipt' || toPaise(amount) <= toPaise(order.noteRoom);
+  return named && more ? { fits: true } : { fits: false, why: 'over_balance' };
 }
 
 /**
  * What a receipt pays of its order and what it leaves over, which add up to it always. An order
- * cancelled before the receipt came takes nothing of it. A credit note brings no money, so nothing
- * is left over of one: more than the order owes is `spreadPayment()`'s to refuse.
+ * cancelled before the receipt came takes nothing of it. A credit note brings no money (`shareNote()`).
  */
 export function shareReceipt(
-  voucher: { type: ReconciledVoucherType; amount: Money },
+  voucher: { amount: Money },
   order: { state: string; owed: bigint },
 ): { applied: Money; over: Money } {
-  if (voucher.type === 'sales') return { applied: '0.00', over: '0.00' };
   const amount = toPaise(voucher.amount);
-  if (voucher.type !== 'receipt') return { applied: voucher.amount, over: '0.00' };
   const owed = order.state === 'cancelled' ? 0n : order.owed;
   if (amount <= owed) return { applied: voucher.amount, over: '0.00' };
   return { applied: moneyFromPaise(owed), over: moneyFromPaise(amount - owed) };
 }
 
+/**
+ * What a credit note takes off what its order owes, and what of it the customer had paid already, which
+ * is owed back. More than that pays for nothing: it was waived before. A cancelled order owes nothing,
+ * and all it was paid is owed back without the note. A note larger than its order has room for
+ * (`noteRoom`) is refused.
+ */
+export function shareNote(
+  amount: Money,
+  order: { state: string; owed: bigint; noteRoom: Money; paidKept: Money },
+): { applied: Money; creditOver: Money } {
+  const sum = toPaise(amount);
+  if (sum > toPaise(order.noteRoom)) {
+    throw new DomainError('conflict', 'the credit note is more than its order has room for', {
+      reason: 'reconciliation_over_balance',
+    });
+  }
+  if (order.state === 'cancelled') return { applied: '0.00', creditOver: '0.00' };
+  const applied = sum < order.owed ? sum : order.owed;
+  const paid = toPaise(order.paidKept);
+  const rest = sum - applied;
+  return {
+    applied: moneyFromPaise(applied),
+    creditOver: moneyFromPaise(rest < paid ? rest : paid),
+  };
+}
+
+/** One payment as taking goods off its order leaves it. */
+export interface LoweredMilestone {
+  id: string;
+  amount: Money;
+  from: PaymentMilestoneMachineState;
+  /** The machine's event, or null when it stays as it is, only smaller. */
+  event: Extract<PaymentMilestoneEvent, 'pay' | 'cancel'> | null;
+  to: PaymentMilestoneMachineState;
+}
+
+/**
+ * Goods that came back and were never invoiced, taken off what their order still pays: from what no
+ * invoice asks for, then from the rest, the last payment first. A payment none of which is left is
+ * cancelled, or paid where the customer had paid some of it. What the customer had paid of the goods is
+ * owed back (`over`).
+ */
+export function takeOff(
+  milestones: readonly MilestoneFacts[],
+  amount: Money,
+  paidKept: Money,
+): { rows: LoweredMilestone[]; over: Money } {
+  let left = toPaise(amount);
+  const rows: LoweredMilestone[] = [];
+  const open = inPayingOrder(milestones, 'last').filter((m) => OPEN.includes(m.state));
+  const asked = (m: MilestoneFacts) => (m.invoicedOn == null ? 0 : 1);
+  for (const m of open.sort((a, b) => asked(a) - asked(b))) {
+    const owed = toPaise(m.amount) - toPaise(m.paidAmount);
+    if (left === 0n || owed <= 0n) continue;
+    const take = left < owed ? left : owed;
+    left -= take;
+    const none = take === owed;
+    const event = !none ? null : toPaise(m.paidAmount) === 0n ? 'cancel' : 'pay';
+    rows.push({
+      id: m.id,
+      amount: event === 'cancel' ? m.amount : moneyFromPaise(toPaise(m.amount) - take),
+      from: m.state,
+      event,
+      to: event === 'cancel' ? 'cancelled' : event === 'pay' ? 'paid' : m.state,
+    });
+  }
+  const paid = toPaise(paidKept);
+  return { rows, over: moneyFromPaise(left < paid ? left : paid) };
+}
+
 /** The states of an order that no receipt pays any more: one that names it is owed back whole. */
 export const TAKES_NOTHING_MORE: readonly string[] = ['cancelled', 'closed'];
+
+/** Whether a cancelled or closed order still has room for a credit note of this sum. */
+export function takesLateNote(
+  amount: Money,
+  order: Pick<ReconcileCandidate, 'state' | 'noteRoom'>,
+): boolean {
+  return (
+    TAKES_NOTHING_MORE.includes(order.state) &&
+    toPaise(amount) > 0n &&
+    toPaise(amount) <= toPaise(order.noteRoom)
+  );
+}
 
 /** The one order a step's candidates name, or how many distinct orders they name. */
 function oneOrder(candidates: readonly ReconcileCandidate[]): ReconcileCandidate | number {
@@ -116,7 +199,9 @@ function oneOrder(candidates: readonly ReconcileCandidate[]): ReconcileCandidate
  * to send a party's phone, which Tally's voucher does not carry.) The order must still be open, and
  * a receipt or credit note must be at or below what it still owes. A receipt that names its order by
  * the number may be more, and may come after the order was cancelled, or paid and closed: what the
- * order has no use for is owed back (the owner's answer of 25-12-2026). Anything else waits for Accounts.
+ * order has no use for is owed back (the owner's answer of 25-12-2026). A credit note that names an
+ * order whose goods were credited, or a cancelled one that still has a sale, may come as late (point 3 of
+ * docs/runs/phase7/fu-goods-and-money.md). Anything else waits for Accounts.
  */
 export function chooseMatch(
   voucher: { type: ReconciledVoucherType; amount: Money; usable: boolean },
@@ -131,6 +216,9 @@ export function chooseMatch(
   }
   const named = picked.method === 'buyer_order_no';
   if (voucher.type === 'receipt' && named && TAKES_NOTHING_MORE.includes(picked.state)) {
+    return { matched: true, candidate: picked };
+  }
+  if (voucher.type === 'credit_note' && named && takesLateNote(voucher.amount, picked)) {
     return { matched: true, candidate: picked };
   }
   if (!OPEN_ORDER_STATES.includes(picked.state as SalesOrderMachineState)) {
@@ -276,11 +364,12 @@ export function takeBack(milestone: MilestoneFacts, amount: Money): MilestoneCha
  * How an order moves once its vouchers changed (the sales-order machine's events, in order): a
  * closed order whose payment or sales voucher was undone opens again; an invoiced one whose last
  * sales voucher went back to dispatched; a dispatched one with a sales voucher is invoiced; an
- * invoiced one with nothing left to pay closes.
+ * invoiced one with nothing left to pay closes. One whose goods all came back, were credited and were
+ * never invoiced (`goodsGone`) waits for no sale, and closes once nothing is owed.
  */
 export function orderMoves(
   state: SalesOrderMachineState,
-  facts: { salesLinked: boolean; owed: bigint },
+  facts: { salesLinked: boolean; owed: bigint; goodsGone?: boolean },
 ): { event: SalesOrderEvent; from: SalesOrderMachineState; to: SalesOrderMachineState }[] {
   const moves: {
     event: SalesOrderEvent;
@@ -292,9 +381,13 @@ export function orderMoves(
     moves.push({ event, from: at, to });
     at = to;
   };
-  if (at === 'closed' && (facts.owed !== 0n || !facts.salesLinked)) move('reopen', 'invoiced');
+  const over = !facts.salesLinked && facts.goodsGone === true;
+  if (at === 'closed' && (facts.owed !== 0n || (!facts.salesLinked && !over))) {
+    move('reopen', 'invoiced');
+  }
   if (at === 'invoiced' && !facts.salesLinked) move('uninvoice', 'dispatched');
   if (at === 'dispatched' && facts.salesLinked) move('invoice', 'invoiced');
   if (at === 'invoiced' && facts.owed === 0n) move('close', 'closed');
+  if (at === 'dispatched' && over && facts.owed === 0n) move('close_returned', 'closed');
   return moves;
 }
