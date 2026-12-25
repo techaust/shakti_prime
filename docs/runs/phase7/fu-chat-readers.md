@@ -169,3 +169,7 @@ What passes on the old rule too, and why it is there:
 ### 25-12-2026, seat 5 (lane 1135): the matrix and the cost
 
 *Being written.* The matrix is run: 607 chats, the 11 roles in one company and all 121 pairs of roles in two, with one company chosen, the other and both, on both connections, for the chat, its messages, its files and the times offered in it: no answer differs from the rule, nor from the old rule with the old policy put back.
+
+Also run, each answered as the rule says: a lead given to another, lost, its customer joined into another and separated, a lead put away, a case in hand, the customer erased (by the app's own commands); a role changed and taken away while a request is open (the open one keeps its answer, the next has the new one); the six agents with and without a chat bound, the workers, the connector; twelve kinds of missing or half settings; the read of the times for every role. 822 tests of the assistants, the workers and the messages pass.
+
+First finding, to be written out: with All companies chosen, a person with two roles loses chats that the one company alone still gives them, and is told that only people who work with the customer's leads can read them.
