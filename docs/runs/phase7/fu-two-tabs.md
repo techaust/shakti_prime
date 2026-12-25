@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026 |
-| State | built, early check approved, the frame's part done; the three suites and the journeys with their pictures passed but for two pictures that are newer on `main` |
+| State | built, reviewed, and the fix round of 25-12-2026 done: findings 1 to 8 mended, `main` taken in up to #492 (f89d5d880) |
 | Next step | seat 14 checks the fix round (the entry of 25-12-2026, seat 11) |
 
 ## Brief
@@ -289,7 +289,7 @@ Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
 
 **How 1 behaves.** An ordinary press of a link never waits and loads nothing again, for a person of two companies and for one of one (`InViewOnly` is not even drawn for the latter); a journey looks at every frame of three presses and a Back. A tab that heard nothing, a line 2.5 seconds slow, a question that got no answer until the signal was back, and Back and Forward afterwards: the second company's lead never stood under the first one's name. The page that waits is a grey block, for as long as the tab takes to load.
 
-**Tests that fail without the mend.** 14 mends taken out one at a time, each noticed by a unit test: seven of 1, one of 2, one of 4, one of 5, one of 6, three of 7. For 1 also in the browser: on a build that shows every page, two of its three journeys fail (the old name stays over the other company's page). The first form of those journeys proved nothing, since the person they used sees no lead of the second company; they are an Executive's now and look for a lead that is there.
+**Tests that fail without the mend.** 14 mends taken out one at a time on e1d9f833e, each noticed by a unit test: seven of 1, one of 2, one of 4, one of 5, one of 6, three of 7. For 1 also in the browser, on 34c3181d4: on a build that shows every page, two of its three journeys fail (the old name stays over the other company's page). The first form of those journeys proved nothing, since the person they used sees no lead of the second company; they are an Executive's now and look for a lead that is there.
 
 **The provider.** Without `CompaniesInViewProvider` round the whole frame a source test fails (`drawn-for.test.ts`), and every page of a person of several companies now waits, so no journey of theirs passes. The same test finds a page that does not say which companies it was drawn for: it named four that came with #492. The guard's own list named one place of #492 that takes the companies from the request: the count of what confirming a Tally check would do. It only reads, for a check of the company the form names, and stands in the list with that reason. `bare-keys.test.ts` finds a screen that sends a key without the companies, and an action that drops them.
 
@@ -319,7 +319,43 @@ First load, gzip, kB; `main` is f89d5d880, built here the same way.
 - **A dial, an opening and a download keep no key:** `unkeyedOptions()` takes the companies and leaves the key out, as those actions had it.
 - `openDocument` and the like take what the screen sends as a last argument; a caller that leaves it out works as before.
 
+#### Checks
+The code last changed in 22b10d4dc. After it only a test changed: two lines of the guard's list, in 4c3954655. "Final" is that code with that line (3ccf7c481 and 012bbfd97 hold the same).
+
+| Check | On | Result |
+|---|---|---|
+| The full security suite, one unbroken run on the new, empty 54336 | final, 3ccf7c481 | db 3,986 passed (124 files), domain 4,457 (226), web 1,064 passed and 3 skipped (86) |
+| Typecheck, all workspaces | final | passed |
+| Lint, the whole repository | 22b10d4dc | clean; the folder of the changed test again on the final code |
+| `format:check`, `copy-lint`, `db:generate`, `db:docs`, `machines:docs` | final | clean, nothing to change |
+| Unit tests, all workspaces | 9fb37d11a, the code of 22b10d4dc | web 4,130 passed and 1 skipped, domain 4,590, contracts 392, db 249, tokens 219, ui 276, tally-connector 151 and 1 skipped, voice-agent 72, voice 51, copy-lint 20 |
+| Build and `js-budget` | 22b10d4dc | passed, all 153 pages in their limits |
+| Journeys of 42 specs, computer, light, no second try | 516bc5aa5, the final code | 336 passed, 12 skipped |
+| The same, phone | d7e4def78, the final code | 338 passed, 10 skipped |
+| The same, computer, dark | d7e4def78, the final code | 332 passed, 14 skipped, 2 failed: the feedback's daily limit, below |
+| `two-tabs` (17 journeys), dark, on the new, empty 54331 | final, 012bbfd97 | all passed |
+| Document links | final | one bad link, in `fu-label-files.md`, `main`'s own |
+
+The 42 specs are the slice's own and those of the screens the merge and the mends touch. Every `passed` of the journeys holds the 28 sign-ins.
+
+**The two failures in the dark project.** Both wait for "Your feedback was sent", and the page said "You've sent as much feedback as you can today": the Executive may send ten messages a day, the slice's journeys send two a run, and it was the sixth run of the day on that database. In CI each job has a database of its own and sends two, or four when both are tried again, so the journeys stay as they are.
+
+**What the runs before the last one found.** The first whole suite failed at the guard's list (above). Later runs on the same, used database failed once in `fail-closed` (it counts every agent there is), `leave-withdrawal` and `inbox-rights`; all three pass in the unbroken run on the empty one, so they are what a run before had left.
+
+**Pictures.** No Linux baseline is expected to change, and none was made or compared: no page looks different as it opens. `main`'s newer pictures came with the merge.
+
+**Not checked.** The other journeys; a browser other than Chromium; a real phone; the two branches, this one and `feat/vs-shell-panels`, built together. Finding 1 was tried with a tab that hears nothing, a slow line, a question without an answer, Back and Forward, not with work in hand at the moment the other page comes: that case is a unit test only.
+
 #### For the lead
+- **`main` has moved on** (#496, e9314a9c3) and is not taken in: seat 14 looks at this round first, and the join is a lane of its own. It clashes in nine places:
+  - `en.json`: both sides' keys.
+  - `use-leave-guard.tsx`: keep `noSignal()` from `leaving.ts`, not the hook, or every guarded form carries the notice again.
+  - `user-dialogs.tsx`: `MoveLeadsForm` and its two neighbours are in `move-leads.tsx` now; a change of `main`'s to them goes there.
+  - `qc-panel.tsx`, gone on `main`: whatever takes its photos uses `useSendFile()`.
+  - `users.ts` of the contracts: `rolesRead` stays.
+  - `docs/data/data-dictionary.md`, `docs/data/erd.md`: made again.
+  - the snapshot of 0479 and the journal: the migration moves after `main`'s last.
+  - Pages new on `main` are named by `drawn-for.test.ts`, bare keys by `bare-keys.test.ts`, places that take the companies from the request by the guard's list.
 - **A branch that draws its own header in a client screen** no longer builds with `Page`, which now reads the session: it takes `PageLayout` from `page-layout.tsx`, and its page stands `<DrawnFor>` round the screen. A page test draws through `screens/render-page`, which gives the frame.
 - **`useHeld()`** has no screen yet. The first one to use it must send the companies with its press; `bare-keys.test.ts` says so in its list.
 - `planCall` (how a call would go out) writes a check of the number as the platform, for the company it names. It is a read to the person and sends no companies.
@@ -327,6 +363,9 @@ First load, gzip, kB; `main` is f89d5d880, built here the same way.
 #### Limits
 - A tab that hears nothing (it slept, or an old browser) still shows the other company's answers in its search, its notices and the bell's count until it comes back to the front: the ruling is about the page.
 - A line that dies without the browser noticing is asked again at the next page or when the tab comes back to the front, not by itself.
+
+#### Skills
+Loaded: none; the round adds no table, no command and no screen.
 
 ## Review
 
