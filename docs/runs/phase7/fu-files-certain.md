@@ -151,3 +151,8 @@ A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are at
 - A deletion that timed out may still be carried out by S3 a moment later. The row is not held then, so in that moment another run's sheet could lose its bytes; the next opening or delivery would show it. S3 offers no way to take a deletion back.
 
 ## Review
+
+### 25-12-2026, seat 5 (lane 1160): the moments and the data
+*Under way; the verdict comes first here when it is done. What is proved so far:*
+
+**1. High, ran it: after an erasure a quote's paper still names the erased customer, `ready` and on the quote** (`packages/domain/src/files/row-first.ts`, `storedAs()`; `apps/web/src/workers/pdf/render-job.ts`, `recordedWith`). The first try stores its bytes and the process dies (or its record fails and the store refuses the deletion). The customer is erased: the row is `pending` and no quote names it, so the erasure does not take it. The queue delivers the job again: it reads the erasure's mark as it is now, prints a paper with no name, and `put` keeps the bytes that lie there; `storedAs()` hands those to the record, with the new mark. Seen with the real worker, a real quote and a real erasure, both ways: row `ready`, `quotes.pdf_file_id` set, the bytes hold the old name. Smallest fix: keep the mark of the first reservation in the `pending` row, refuse the record when it is not the mark of now, and take the mark away with the bytes in `files.file.drop_bytes`.
