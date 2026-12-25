@@ -108,6 +108,76 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 3. **4, 5, 6** as proposed: they are small, and each says something untrue.
 4. **7** is the whole app's. `feat/vs-sales` brings the cure for a lost answer (`record-watch`, `use-press`); the rest of the forms follow it in a slice of its own, not here.
 
+### 25-12-2026, seat 17, in the cloud: joined with `join/two`, both reviews' findings mended
+
+**`join/two` was taken in at `187def5d7`, by one merge commit, `85588e27c`.** No other branch was merged but this one's own reviews.
+
+**What was compared at the join**
+- `en.json` by its keys: 13 of ours added, none lost. `order-form.tsx` is ours. `queries/home/goods.ts`, `form-error.tsx`, `failure.tsx` and `form.tsx` stand in one copy, `join/two`'s. `vendor-queries.ts` holds both sides' reads; documents 05 and 07 both sides' lines; the data dictionary is made again. The list of commands holds both sides, and `procurement.reorder_rule.set` left `WAITS`.
+- `shown-now.ts` falls through to `join/two`'s `schedule-shown.ts`. **`fix/fu-seen-areas` is not in `join/two`, so its `as-shown.ts` comes second and keeps one.**
+- The migration `0495` is `0511` now, and `0512` is new. None of `0495` to `0510` there writes `app.po_lines_replace()` or `app.reorder_draft_po()`, or changes a check of `po_lines`, `po_line_rates`, `purchase_orders` or `vendor_quotes`. The lockfile is unchanged.
+- One clash that no conflict showed: a GSTIN left out of a vendor's save stays (`procurement/vendors.ts` there), while this form compared with the page as it opened. A GSTIN typed back over a colleague's was dropped. Mended: it compares with what was last told.
+- Two misses of `join/two` itself: `command-inputs.ts` had no `seen` for `knowledge.playbook.edit` and `knowledge.transcript.correct`, which failed 19 cases of `agent-refusals.test.ts`. Mended here.
+
+**The lead's own points**
+- *Set a reorder level* sends `seen: {reorderLevel, reorderQty}`, required, held under a lock that also covers a first level, which has no row. Two people in both orders, and a journey.
+- A quote's rate of three or four decimals is said to the paisa (`rupeesOfRate()`), as in Stock. To know: the other purchasing pages say the third and fourth decimal (`formatRate()`), so one rate can read `₹41.35` here and `₹41.3456` there.
+
+**Seat 11's findings**
+
+| # | Answer |
+|---|---|
+| 1, high | **Mended.** `seen` holds the pack of each line and how each item is bought now (`packs`), for a new order too. An item bought in another pack since is told ("10 metres at ₹68.00", now "… Now bought in sets, 6 in each"), its boxes are empty again and say what stood in them; nothing typed for one pack is saved for another. The same when the pack moved before the form was opened. A kept rate and a vendor's quote count only in their own pack. The trail names the items (`poPacksChanged`) |
+| 1, the other places | **The receipt holds:** it counts by the order line's own pack. **A vendor's quote did not:** it kept no pack, so each old quote changed its meaning with the item. `0512` keeps it, the form is held to it, the vendor's page and the comparison say when a quote is for another pack, and such a quote is never the lowest, nor offered on an order. **The reorder draft had a small gap** between two statements: it is written in the pack its shortfall was worked out in |
+| 2 | Mended: the day's box is made anew each time it follows |
+| 3 | Mended: the same matching goes on without a question |
+| 4 | Mended: a question closed after a refusal reads the page again, for an order and an import |
+| 5 | Mended: an order that can no longer be changed or cancelled says that, and asks for no press |
+| 6 | Mended: the line says what its rate was, and to enter it again |
+| 7 | Not here, as ruled |
+| 8, high | **Mended:** the number of rows that may already be on the list is part of what the question showed (`suggested`) |
+| 9 | Mended: a number alone is no longer the same person; it takes the email address or the role too |
+| 10 | Mended: told that this vendor has the mark, the form takes it from nobody |
+| 11 | Mended: a PAN that is not the one inside the GSTIN is asked about, never dropped |
+| 12 | Mended: the hub the draft was moved to is offered |
+| 13 | Mended: the keyboard goes to the new page's own button, or to the page |
+| 14 | Mended: a check with another count, and one with other likenesses, each with the same matching. The hub's guard was a second one for a case that cannot come about any more, and is gone |
+| Cancelling holds the order's place only | **For the lead**, as the review says; left as it is |
+
+**Seat 2's findings**
+
+| # | Answer |
+|---|---|
+| 1, high | **Mended in the definer:** a kept rate whose amount has no room is left out, so no quantity is refused where a rate stands. Four drafts, with no rate, `0.0001`, `1000.01` and `9999999999.9999`, give one same answer and one same trail |
+| 2 | Mended: `poRatesUnseen` stands on every change of lines by somebody who may not read rates, whether a rate stood or not; `poRatesKept` is gone |
+| 3 | Mended: `poPacksChanged` in the trail, and beside the line for who reads rates |
+| 4 | Mended: a reader's kept rate goes with its pack |
+| 5 | Mended: who entered a kept rate stays |
+| 6 | No change needed, as the review says |
+| 7 | Mended: quantities, factors and rates come whole through the masker, for orders and quotes |
+
+**The new tests were seen to fail before.** `buying-seen.test.ts` has 76 cases: without the check 28 fail, without the lock 4, with the definers as they were 2 (one more case failed each time and is not counted, as it was itself wrong then and is mended since; and the reorder draft's own in the database's suite). Then 29 mends were taken out one at a time, 9 in the commands and 20 in the web app: each failed a test. One was missed at first because the planted fault changed nothing; planted properly, it is noticed.
+
+**`EXPLAIN (ANALYZE)`** as `app_reader`, 5,000 items, 400 vendors, 80,000 quotes: the comparison's first page 4.4 ms, 2,364 buffers, each item by `vendor_quotes_item_idx`; one item's rates 0.1 ms, 19 buffers, by the same index (all 16 quotes of that item had ended, so it answered none). No index is new.
+
+**Decisions I took**
+- Quotes recorded before `0512` take the pack the catalogue has on the day it runs, which is what each of them says until now. `updated_at` stays. Tried on a copy with two older quotes.
+- No lock on the item: who writes orders may not lock a catalogue row. An order and a change of the pack at once: the order is what its page said, whoever is first (proved in both orders).
+- `suggested` is a number, not a mark over the rows: the notice can say it. Two checks with the same number of other likenesses are not told apart.
+- An empty hub (the draft's own was no longer in use) follows a colleague who gives another.
+- The load seed reads the number through `suggestedRows()` in `commit-job.ts`, so CI's list of its files needs no change.
+- No journey changes a pack: it would have to add an item, which the catalogue's pictures would show. It was walked once by a script instead, at 1280 and 400 px: a new order, a draft, a draft opened after, a quote, the vendor's page and the comparison, with no accessibility finding.
+
+**Skills:** none loaded this round; `add-command` in the round before.
+
+**Where it stands**
+- **Built:** all of it. Code, tests, migrations `0511` and `0512` and the documents are on `17d8730e1`; every finding above has its answer. Both reviews stand on the branch.
+- **Checked on `33078e8ca`:** the typecheck of all twelve, one unbroken `pnpm lint`, `format:check`, `copy-lint`: exit 0. Unit tests, all workspaces: exit 0 (domain 4,875, web 5,207 and 1 skipped, contracts 403, ui 309, db 259, tokens 218, tally connector 151 and 1 skipped, voice agent 72, voice 51, copy-lint 20). `db:generate`: no change.
+- **Checked on `17d8730e1`,** which changes three web files after it: web's typecheck, the 1,669 tests and the lint of the areas touched; the build and `js-budget`, every page inside, no limit raised (a draft 187.0 of 188 kB, a new order 186.8 of 188).
+- **Checked on copies of a database, on the code before the last three commits:** the suites this slice touches, in db, domain and web, all passed in the end.
+- **Missing:** the whole `pnpm test:security` on `postgres`, which is still empty and has never been migrated (it waits for the lock); the journeys of the area in three projects, with `procurement`, `purchase-orders` (receiving) and `home` each on a database of its own; taking the slot's own databases away (`sbtpl`, `jb1`).
+- **Next step for whoever takes it up:** run `bash tools/integration/heavy.sh pnpm test:security` before anything else touches `postgres`; then `pnpm build` and the journeys on fresh databases; then this paragraph and the last commit, `report: fu-seen-buying joined`.
+
 ## Review
 
 ### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa`
