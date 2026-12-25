@@ -22,8 +22,7 @@ import { workInHand } from '../screens/work-in-hand';
 import { firstMoment } from './first-moment';
 
 /** The one company in view, or null for several. */
-const oneOf = (companies: readonly number[]): InView =>
-  companies.length === 1 ? (companies[0] ?? null) : null;
+const oneOf = (companies: string): InView => (companies.includes(',') ? null : Number(companies));
 
 /**
  * Follows the company the tabs of this browser share (`other-tab-question.tsx`). `shown` is the one

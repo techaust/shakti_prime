@@ -14,13 +14,13 @@ export function lookIfChanged(error: string): void {
   if (error === 'company_changed') lookAgain();
 }
 
-let others: readonly number[] | undefined;
+let others: string | undefined;
 
-/** The companies the page on the screen was drawn for, while the frame names others. */
-export const drawnForOthers = (): readonly number[] | undefined => others;
+/** The companies the page on the screen was drawn for, with commas, while the frame names others. */
+export const drawnForOthers = (): string | undefined => others;
 
 /** Notes them and has the tab look; the function it answers says the page is gone or right again. */
-export function pageOfOthers(companies: readonly number[]): () => void {
+export function pageOfOthers(companies: string): () => void {
   others = companies;
   lookAgain();
   return () => {

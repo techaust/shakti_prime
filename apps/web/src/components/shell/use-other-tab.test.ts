@@ -242,7 +242,7 @@ describe('a page that came for another company than the frame’s', () => {
     // The link that brought it was pressed only now.
     window.dispatchEvent(new Event('pointerdown'));
     await tab.act(() => {
-      done = pageOfOthers([2]);
+      done = pageOfOthers('2');
     });
     expect(tab.opened).toEqual(['/leads?stage=new']);
     expect(browser.looks).toBe(0);
@@ -252,7 +252,7 @@ describe('a page that came for another company than the frame’s', () => {
   it('is opened again also when it was here before the tab could follow', async () => {
     const before = await openTab(1);
     await before.leave();
-    done = pageOfOthers([1, 2]);
+    done = pageOfOthers('1,2');
     const tab = await mountHook(useOtherTab, { shown: 1 });
     expect(tab.visited[0]).toBe('again');
     await tab.leave();
@@ -263,7 +263,7 @@ describe('a page that came for another company than the frame’s', () => {
     Object.assign(window, { navigator: { onLine: false } });
     browser.signedIn = false;
     await tab.act(() => {
-      done = pageOfOthers([2]);
+      done = pageOfOthers('2');
     });
     expect(tab.opened).toEqual([]);
     browser.signedIn = true;
@@ -281,7 +281,7 @@ describe('a page that came for another company than the frame’s', () => {
     browser.cookie = 2;
     let right: (() => void) | undefined;
     await tab.act(() => {
-      right = pageOfOthers([2]);
+      right = pageOfOthers('2');
     });
     expect(tab.opened).toEqual([]);
     expect(tab.current()).toMatchObject({ mine: 1, theirs: { company: 2 } });

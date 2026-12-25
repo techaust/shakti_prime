@@ -13,5 +13,5 @@ import { InViewOnly } from '../screens/in-view-only';
 export async function DrawnFor({ children }: { children: ReactNode }) {
   const session = await currentSession();
   if (!session?.principal || session.access.entities.length < 2) return children;
-  return <InViewOnly companies={session.principal.entityIds}>{children}</InViewOnly>;
+  return <InViewOnly companies={session.principal.entityIds.join()}>{children}</InViewOnly>;
 }

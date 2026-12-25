@@ -17,24 +17,22 @@ export function InViewOnly({
   companies,
   children,
 }: {
-  companies: readonly number[];
+  /** The companies the page was drawn for: their ids with commas. */
+  companies: string;
   children: ReactNode;
 }) {
-  const drawnFor = companies.join();
-  const same = useCompaniesInView().join() === drawnFor;
+  const same = String(useCompaniesInView()) === companies;
   const [shown, setShown] = useState(same);
   if (same && !shown) setShown(true);
-  useEffect(
-    () => (same ? undefined : pageOfOthers(drawnFor.split(',').map(Number))),
-    [same, drawnFor],
-  );
+  useEffect(() => (same ? undefined : pageOfOthers(companies)), [same, companies]);
   return (
     <>
       {same ? null : (
-        <div aria-busy data-company-wait className="flex flex-col gap-6">
-          <div className="bg-surface-3 h-8 w-48 animate-pulse rounded-sm motion-reduce:animate-none" />
-          <div className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none" />
-        </div>
+        <div
+          aria-busy
+          data-company-wait
+          className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none"
+        />
       )}
       <div className={same ? 'contents' : 'hidden'}>{shown ? children : null}</div>
     </>

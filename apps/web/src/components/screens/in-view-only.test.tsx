@@ -13,7 +13,7 @@ afterEach(() => {
 const page = (frame: number[], drawnFor: number[]) =>
   renderToStaticMarkup(
     <CompaniesInViewProvider companies={frame}>
-      <InViewOnly companies={drawnFor}>
+      <InViewOnly companies={drawnFor.join()}>
         <h1>Customers</h1>
       </InViewOnly>
     </CompaniesInViewProvider>,
@@ -42,7 +42,7 @@ describe('a page inside the frame', () => {
 
   it('tells the tab, and is only hidden when it was here already', async () => {
     // Outside the frame no company is in view, which stands for the frame's own here.
-    const tab = await mountHook(InViewOnly, { companies: [] as number[], children: 'Page' });
+    const tab = await mountHook(InViewOnly, { companies: '', children: 'Page' });
     const [waits, box] = [0, 1].map(
       (at) => () =>
         (tab.current() as ReactElement<{ children: ReactNode[] }>).props.children[
@@ -57,13 +57,13 @@ describe('a page inside the frame', () => {
     window.addEventListener('shakti:company-look', () => {
       told += 1;
     });
-    await tab.render({ companies: [2, 3], children: 'Page' });
+    await tab.render({ companies: '2,3', children: 'Page' });
     expect(isValidElement(waits?.())).toBe(true);
     expect(box?.()?.props).toEqual({ className: 'hidden', children: 'Page' });
-    expect(drawnForOthers()).toEqual([2, 3]);
+    expect(drawnForOthers()).toBe('2,3');
     expect(told).toBeGreaterThan(0);
 
-    await tab.render({ companies: [], children: 'Page' });
+    await tab.render({ companies: '', children: 'Page' });
     expect(waits?.()).toBeNull();
     expect(box?.()?.props.className).toBe('contents');
     expect(drawnForOthers()).toBeUndefined();
