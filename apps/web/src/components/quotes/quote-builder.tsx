@@ -29,7 +29,7 @@ import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { Day } from '../sales-lists/day';
 import { useSayEarlier } from '../sales-builder/use-say-earlier';
 import { usePress } from '../screens/use-press';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { SizingSummary } from './sizing-summary';
 
 /**
@@ -138,9 +138,9 @@ export function QuoteBuilder({
     return page === undefined ? (
       stopped
     ) : (
-      <Page {...page} width="detail">
+      <PageLayout {...page} width="detail">
         {stopped}
-      </Page>
+      </PageLayout>
     );
   }
 

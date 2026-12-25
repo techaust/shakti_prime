@@ -1,5 +1,6 @@
 import { pressOutcome } from '../../actions/press';
 import { answerLost, settle } from './settle';
+import { lookAgain } from './opened-for';
 import { leaveIfSignedOut } from './use-command';
 
 /** What became of a press whose answer never arrived, or that nobody can say so now. */
@@ -32,6 +33,8 @@ export async function lookUp<T>(key: string): Promise<Outcome<T>> {
       }
     } else if (!answerLost(asked)) {
       leaveIfSignedOut(asked.error);
+      // Another tab's company may be why the press cannot be seen from here.
+      lookAgain();
       break;
     }
   }

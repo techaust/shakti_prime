@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { PageCompany } from '../../screens/company-page';
 import { CompanyTabs } from '../companies/company-tabs';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { onDemand } from '../companies/on-demand';
 
 /** The dialog of one lender loads on first use. */
@@ -41,7 +41,7 @@ export function LendersScreen({
   const addButton = useRef<HTMLButtonElement>(null);
   const names = useFocusTargets<string>();
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -119,6 +119,6 @@ export function LendersScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }

@@ -25,7 +25,7 @@ import { dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { FormDialog } from './dispatch-actions';
@@ -251,6 +251,7 @@ export function DeliverDialog({
 }: DialogProps & { limit: UploadLimitView }) {
   const t = useTranslations('dispatch.actions');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const deliver = useCommand(deliverDispatch);
   const [photo, setPhoto] = useState<string | undefined>();

@@ -34,7 +34,7 @@ import { StandingSection } from '../leaving/standing';
 import { useLeftWords } from '../leaving/use-left-words';
 import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { PageMore } from '../shell/page-more';
 import { PERSON_STATUS_TONE } from './people-table';
 import { PersonPhones } from './person-phones';
@@ -238,7 +238,7 @@ export function PersonScreen({
   ];
 
   return (
-    <Page
+    <PageLayout
       title={user.id === selfId ? t('you', { name }) : name}
       description={p('subtitle', { roles: rolesText, leads })}
       back={{ href: '/admin/users', label: p('back') }}
@@ -481,7 +481,7 @@ export function PersonScreen({
           </DialogContent>
         ) : null}
       </Dialog>
-    </Page>
+    </PageLayout>
   );
 }
 

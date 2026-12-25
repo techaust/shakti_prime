@@ -26,8 +26,14 @@ import { useEarly } from '../assistants/early';
 import { RelatedPages, type RelatedPage } from '../assistants/related-pages';
 import { DateTime, momentValues } from '../date-time';
 import { ErrorFact, FailureMessage } from '../screens/failure';
-import { signInAfter, useCommand, useQuery, type CommandFailure } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { useOpenedFor } from '../screens/opened-for';
+import {
+  leaveIfSignedOut,
+  useCommand,
+  useQuery,
+  type CommandFailure,
+} from '../screens/use-command';
+import { PageLayout } from '../shell/page-layout';
 import { AskBox } from './ask-box';
 import { askQuestion, type AskAnswer } from './ask-question';
 
@@ -185,7 +191,6 @@ export function AskScreen({
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 
@@ -331,7 +336,7 @@ export function AskScreen({
     );
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={
         earlier ? (
@@ -509,7 +514,7 @@ export function AskScreen({
           onDelete={deleteOpen}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

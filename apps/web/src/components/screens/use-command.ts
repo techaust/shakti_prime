@@ -65,11 +65,13 @@ export function formKeyFor(
 }
 
 /**
- * Leaves for sign-in when the answer says the person's sign-in has ended (`signInAfter()`). The way
+ * What the page does by itself about a refused answer. It looks which company is in view when another
+ * tab changed it meanwhile (`lookIfChanged()`), and leaves for sign-in when the answer says the person's sign-in has ended (`signInAfter()`). The way
  * back is worked out by code fetched at that moment, as every page with a form would carry it; if
  * it does not come, the person signs in without one.
  */
 export function leaveIfSignedOut(error: string): void {
+  lookIfChanged(error);
   if (error !== 'unauthorized') return;
   void import('./sign-in-after')
     .then(
@@ -123,12 +125,21 @@ export function sentWith(key: string, openedFor: readonly number[]): SentWith | 
 
 /**
  * `sentWith()` for a write that a screen sends without `useCommand()` (an upload, the opening of a
- * paper): a key of its own each time, and the companies the screen was opened for.
+ * paper): a key of its own each time, or the one a screen of many presses keeps for each, and the
+ * companies the screen was opened for.
  */
-export function useSentWith(): () => SentWith | string {
+export function useSentWith(): (key?: string) => SentWith | string {
   const openedFor = useOpenedFor();
-  return useCallback(() => sentWith(crypto.randomUUID(), openedFor), [openedFor]);
+  return useCallback((key) => sentWith(key ?? crypto.randomUUID(), openedFor), [openedFor]);
 }
+
+/** The key of what `sentWith()` made, for what looks for a press by it. */
+export const keyOf = (sent: unknown): string =>
+  typeof sent === 'object' && sent !== null && 'key' in sent
+    ? String(sent.key)
+    : typeof sent === 'string'
+      ? sent
+      : crypto.randomUUID();
 
 /**
  * Runs a command action from a form or a confirmation (docs/06-api.md §1): one idempotency key per
@@ -187,7 +198,6 @@ export function useCommand<T, I = unknown>(
           sent.current = undefined;
         }
         leaveIfSignedOut(result.error);
-        lookIfChanged(result.error);
         const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
         onFailed?.(failure);
@@ -224,7 +234,6 @@ export function useQuery<T>(form?: string) {
           return;
         }
         leaveIfSignedOut(result.error);
-        lookIfChanged(result.error);
         setFailed((previous) => ({
           form,
           failure: {

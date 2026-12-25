@@ -22,7 +22,7 @@ import {
 import { reconciliationCsv } from '../../screens/import-reconciliation';
 import { FailureMessage } from '../screens/failure';
 import { saveFile } from '../screens/save-file';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { Progress } from './adding-step';
 import { hasCorrections, useCorrectionsDownload } from './download-corrections';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
@@ -45,7 +45,7 @@ export function DiscardedStep({ job, company }: StepProps) {
   const t = useTranslations('imports');
   const line = useJobLine();
   return (
-    <Page
+    <PageLayout
       title={t('done.discardedTitle')}
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: t('back') }}
@@ -54,7 +54,7 @@ export function DiscardedStep({ job, company }: StepProps) {
     >
       <p className="max-w-form">{t('done.discardedIntro')}</p>
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -67,7 +67,7 @@ export function LeftStep({ job, kind, company, may }: StepProps) {
   const line = useJobLine();
   const partly = isPartlyAdded(job);
   return (
-    <Page
+    <PageLayout
       title={t('privacy.purgedTitle')}
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: t('back') }}
@@ -88,7 +88,7 @@ export function LeftStep({ job, kind, company, may }: StepProps) {
           : t('privacy.purgedIntro')}
       </p>
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -181,7 +181,7 @@ export function AddedStep(props: EndProps & { seeAdded: Route | undefined }) {
   const left = job.invalidRows + job.skippedRows;
   const count = { kind, count: job.committedRows, shown: formatCount(job.committedRows) };
   return (
-    <Page
+    <PageLayout
       title={
         job.committedRows === 0
           ? t('nothing')
@@ -230,7 +230,7 @@ export function AddedStep(props: EndProps & { seeAdded: Route | undefined }) {
       <WhyLeft job={job} reconciliation={reconciliation} />
       <EndRows {...props} />
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -242,7 +242,7 @@ export function TakenBackStep(props: EndProps) {
   const line = useJobLine();
   const downloads = useDownloads(props);
   return (
-    <Page
+    <PageLayout
       title={t('rolledBackTitle')}
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: imports('back') }}
@@ -274,7 +274,7 @@ export function TakenBackStep(props: EndProps) {
       </Figures>
       <EndRows {...props} />
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -289,7 +289,7 @@ export function StoppedStep({ batchSize, ...props }: EndProps & { batchSize: num
   const { done, total } = commitProgress(job);
   const range = failedBatchRange(job.failedBatch ?? 1, batchSize);
   return (
-    <Page
+    <PageLayout
       title={t('failed.title')}
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: t('back') }}
@@ -334,6 +334,6 @@ export function StoppedStep({ batchSize, ...props }: EndProps & { batchSize: num
           returnFocusTo={() => [button.current]}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

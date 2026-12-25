@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 import { countShiftPeople, listShifts, setShift } from '../../actions/hr';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { companyName, useWeekdayText, type CompanyOption } from './hr-text';
 import { useBackToPlace, useFormAddress, useSettingRows } from './setting-lists';
 import {
@@ -168,7 +168,7 @@ export function ShiftsScreen({
 
   const without = people?.withoutShift ?? 0;
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -294,6 +294,6 @@ export function ShiftsScreen({
           ? t('takeOut.notCounted')
           : t('takeOut.detail', { count: counted });
       })}
-    </Page>
+    </PageLayout>
   );
 }

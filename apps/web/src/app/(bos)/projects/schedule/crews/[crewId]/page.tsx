@@ -6,6 +6,7 @@ import { listProjectPeople } from '../../../../../../actions/projects';
 import { listCrews } from '../../../../../../actions/schedule';
 import { ReadFailed } from '../../../../../../components/projects/read-failed';
 import { CrewForm } from '../../../../../../components/schedule/crew-form';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenTitle, screenAccess } from '../../../../../../screens/access';
@@ -63,13 +64,15 @@ export default async function CrewPage({
     );
   }
   return (
-    <CrewForm
-      entityId={entityId}
-      crew={crew}
-      people={people.data.people
-        .filter((person) => person.standing === 'goes')
-        .map(({ id, name }) => ({ id, name }))}
-      back={back}
-    />
+    <DrawnFor>
+      <CrewForm
+        entityId={entityId}
+        crew={crew}
+        people={people.data.people
+          .filter((person) => person.standing === 'goes')
+          .map(({ id, name }) => ({ id, name }))}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

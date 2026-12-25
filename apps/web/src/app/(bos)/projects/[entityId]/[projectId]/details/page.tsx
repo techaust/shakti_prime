@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { getSubsidyFlow } from '../../../../../../actions/subsidy';
 import { DetailsForm } from '../../../../../../components/projects/details-form';
 import { FormUnavailable } from '../../../../../../components/projects/form-unavailable';
@@ -40,6 +41,12 @@ export default async function DetailsPage({ params, searchParams }: Props) {
     return <FormUnavailable title={t('title')} back={back} why={flow ? 'ended' : 'noApprovals'} />;
   }
   return (
-    <DetailsForm project={{ entityId: ids.entityId, id: ids.projectId }} flow={flow} back={back} />
+    <DrawnFor>
+      <DetailsForm
+        project={{ entityId: ids.entityId, id: ids.projectId }}
+        flow={flow}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

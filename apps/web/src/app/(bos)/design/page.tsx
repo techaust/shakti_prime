@@ -27,6 +27,7 @@ import { menuIconsHref } from '../../../components/shell/menu-icons';
 import { shellNav } from '../../../components/shell/nav-entries';
 import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { PageMore } from '../../../components/shell/page-more';
 import { screenAccess, screenTitle } from '../../../screens/access';
@@ -115,7 +116,12 @@ export default async function DesignPage({
       </PageTab>
     </PageTabs>
   );
-  if (shown === 'form') return <FormPreview tabs={tabs} />;
+  if (shown === 'form')
+    return (
+      <DrawnFor>
+        <FormPreview tabs={tabs} />
+      </DrawnFor>
+    );
   if (shown === 'rows') {
     // With everything a page's header can hold, but the tabs of its own.
     return (

@@ -17,6 +17,7 @@ import { PrintButton } from '../../../../../components/agents/print-button';
 import { PrintSheet } from '../../../../../components/agents/print-sheet';
 import { CompanyBox, type CompanyChoice } from '../../../../../components/integrations/company-box';
 import { FailedRead } from '../../../../../components/integrations/failed-read';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page, type PageProps } from '../../../../../components/shell/page';
 import { aiProvider } from '../../../../../integrations/ai';
 import { navRequires } from '../../../../../nav';
@@ -205,15 +206,17 @@ export default async function AssistantPage({ params, searchParams }: Props) {
   const canSignOff = can('agents.promotion.signoff', 'all');
   if (canSetAutonomy && savable) {
     return (
-      <AssistantForm
-        {...header}
-        key={`${agent} ${String(company)}`}
-        setting={setting}
-        settings={settings.data}
-        company={companyName}
-        before={before}
-        canSignOff={canSignOff}
-      />
+      <DrawnFor>
+        <AssistantForm
+          {...header}
+          key={`${agent} ${String(company)}`}
+          setting={setting}
+          settings={settings.data}
+          company={companyName}
+          before={before}
+          canSignOff={canSignOff}
+        />
+      </DrawnFor>
     );
   }
   return (

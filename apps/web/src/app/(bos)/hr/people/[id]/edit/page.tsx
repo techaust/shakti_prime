@@ -5,6 +5,7 @@ import { getEmployee } from '../../../../../../actions/hr';
 import { PersonForm } from '../../../../../../components/hr/employee-form';
 import { readPersonChoices } from '../../../../../../components/hr/person-choices';
 import { ReadFailed } from '../../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -58,14 +59,16 @@ export default async function EditPersonPage({
   }
   const { employee, shift, managerName } = read.data;
   return (
-    <PersonForm
-      employee={employee}
-      saved={{ shiftName: shift?.name ?? null, managerName }}
-      companies={[]}
-      first={employee.entityId}
-      choices={choices.data}
-      place={personFormPlace(query.for)}
-      signIn={oneParam(query['sign-in'])}
-    />
+    <DrawnFor>
+      <PersonForm
+        employee={employee}
+        saved={{ shiftName: shift?.name ?? null, managerName }}
+        companies={[]}
+        first={employee.entityId}
+        choices={choices.data}
+        place={personFormPlace(query.for)}
+        signIn={oneParam(query['sign-in'])}
+      />
+    </DrawnFor>
   );
 }

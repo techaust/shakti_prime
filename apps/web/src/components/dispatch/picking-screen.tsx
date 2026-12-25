@@ -18,7 +18,7 @@ import { SaveFailure } from '../screens/save-failure';
 import { settle } from '../screens/settle';
 import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { TaskButton } from './dispatch-tasks';
 
 /** A line of the dispatch as it is picked. */
@@ -167,7 +167,7 @@ export function PickingScreen({
   }));
   if (line === undefined) {
     return (
-      <Page
+      <PageLayout
         width="form"
         back={back}
         title={t('allPicked')}
@@ -177,7 +177,7 @@ export function PickingScreen({
         {progress}
         <WorkLines title={t('whatYouPicked')} lines={picked} />
         {children}
-      </Page>
+      </PageLayout>
     );
   }
 
@@ -190,7 +190,7 @@ export function PickingScreen({
     disabled: line.tracked && codes.length === 0,
   };
   return (
-    <Page
+    <PageLayout
       width="form"
       back={back}
       title={t('heading', { number: done.length + 1, count: lines.length })}
@@ -314,6 +314,6 @@ export function PickingScreen({
           }}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

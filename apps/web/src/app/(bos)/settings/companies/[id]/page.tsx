@@ -8,6 +8,7 @@ import { listEntities, loadCompanyNumbers } from '../../../../../actions/org';
 import { CompanyDetailsForm } from '../../../../../components/companies/company-forms';
 import { CompanyScreen } from '../../../../../components/companies/company-screen';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -80,14 +81,16 @@ async function WholeCompany({ company }: { company: EntityDto }) {
   const current = (purpose: 'entity_logo' | 'letterhead') =>
     files.find((f) => f.purpose === purpose);
   return (
-    <CompanyScreen
-      company={company}
-      missing={missingPaperDetails(company)}
-      branding={{ entity_logo: current('entity_logo'), letterhead: current('letterhead') }}
-      brandingFailure={firstFailure(branding)}
-      limits={brandingLimits()}
-      numbers={numbers.ok ? numbers.data : undefined}
-      numbersFailure={firstFailure(numbers)}
-    />
+    <DrawnFor>
+      <CompanyScreen
+        company={company}
+        missing={missingPaperDetails(company)}
+        branding={{ entity_logo: current('entity_logo'), letterhead: current('letterhead') }}
+        brandingFailure={firstFailure(branding)}
+        limits={brandingLimits()}
+        numbers={numbers.ok ? numbers.data : undefined}
+        numbersFailure={firstFailure(numbers)}
+      />
+    </DrawnFor>
   );
 }

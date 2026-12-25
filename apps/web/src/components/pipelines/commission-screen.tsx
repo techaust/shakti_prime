@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
 import { formatDate, formatRupees } from '../../screens/format';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 
 /** The form of a new rule, fetched when it is first opened. */
 const CommissionDialog = dynamic(
@@ -55,7 +55,7 @@ export function CommissionScreen({
     ) : null;
 
   return (
-    <Page
+    <PageLayout
       title={t('referrals')}
       description={t('commissionIntro')}
       width="detail"
@@ -127,6 +127,6 @@ export function CommissionScreen({
           }}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

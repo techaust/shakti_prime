@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { listDocumentRequirements } from '../../../../../actions/documents';
 import { PaperForm } from '../../../../../components/documents/paper-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -43,15 +44,17 @@ export default async function NewPaperPage({
   }
   const asked = oneParam(search.step);
   return (
-    <PaperForm
-      key={`${String(entityId)}-${flow}`}
-      entityId={entityId}
-      company={company}
-      flow={flow}
-      papers={papers.data}
-      paper={undefined}
-      firstStep={isStepOf(flow, asked) ? asked : DOCUMENT_STEP_KEYS[flow][0]}
-      back={back}
-    />
+    <DrawnFor>
+      <PaperForm
+        key={`${String(entityId)}-${flow}`}
+        entityId={entityId}
+        company={company}
+        flow={flow}
+        papers={papers.data}
+        paper={undefined}
+        firstStep={isStepOf(flow, asked) ? asked : DOCUMENT_STEP_KEYS[flow][0]}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

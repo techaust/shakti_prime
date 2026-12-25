@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { NewClaimForm } from '../../../../../components/inventory/new-claim-form';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -31,5 +32,9 @@ export default async function NewClaimPage() {
   );
   if (Object.keys(companies).length === 0) notFound();
   const t = await getTranslations('warranty');
-  return <NewClaimForm companies={companies} back={{ href: CLAIMS_PATH, label: t('title') }} />;
+  return (
+    <DrawnFor>
+      <NewClaimForm companies={companies} back={{ href: CLAIMS_PATH, label: t('title') }} />
+    </DrawnFor>
+  );
 }

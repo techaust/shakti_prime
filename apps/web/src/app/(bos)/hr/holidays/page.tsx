@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { listHolidays } from '../../../../actions/hr';
 import { HolidaysScreen, HolidayYears } from '../../../../components/hr/holidays-screen';
 import { ReadFailed } from '../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../screens/access';
@@ -51,14 +52,16 @@ export default async function HolidaysPage({
     );
   }
   return (
-    <HolidaysScreen
-      key={year}
-      initial={list.data}
-      year={year}
-      now={now.toISOString()}
-      companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
-      coversGroup={coversGroup}
-      canChooseAll={canChooseAllCompanies(screen)}
-    />
+    <DrawnFor>
+      <HolidaysScreen
+        key={year}
+        initial={list.data}
+        year={year}
+        now={now.toISOString()}
+        companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
+        coversGroup={coversGroup}
+        canChooseAll={canChooseAllCompanies(screen)}
+      />
+    </DrawnFor>
   );
 }

@@ -6,6 +6,7 @@ import { listIngestSources } from '../../../../../actions/lead-sources';
 import { SourceForm } from '../../../../../components/lead-sources/source-form';
 import { WebsiteKeys } from '../../../../../components/lead-sources/website-keys';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -51,23 +52,25 @@ export default async function LeadSourcePage({
   const source = sources.find((s) => s.id === id && s.archivedAt === null);
   if (source === undefined) notFound();
   return (
-    <SourceForm
-      // Leads that had waited may bring the form's questions: its boxes are drawn anew with them.
-      key={`${source.id} ${source.lastQuestions.map((q) => q.key).join(' ')}`}
-      entityId={entityId}
-      company={company.name}
-      source={source}
-      state={sourceState(source, keys)}
-      lines={await leadSourceLines(options.data.pipelines, company)}
-      back={back}
-    >
-      {source.provider === 'website' ? (
-        <WebsiteKeys
-          entityId={entityId}
-          siteId={source.id}
-          keys={keys.filter((k) => k.sourceId === source.id)}
-        />
-      ) : null}
-    </SourceForm>
+    <DrawnFor>
+      <SourceForm
+        // Leads that had waited may bring the form's questions: its boxes are drawn anew with them.
+        key={`${source.id} ${source.lastQuestions.map((q) => q.key).join(' ')}`}
+        entityId={entityId}
+        company={company.name}
+        source={source}
+        state={sourceState(source, keys)}
+        lines={await leadSourceLines(options.data.pipelines, company)}
+        back={back}
+      >
+        {source.provider === 'website' ? (
+          <WebsiteKeys
+            entityId={entityId}
+            siteId={source.id}
+            keys={keys.filter((k) => k.sourceId === source.id)}
+          />
+        ) : null}
+      </SourceForm>
+    </DrawnFor>
   );
 }

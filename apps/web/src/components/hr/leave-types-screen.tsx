@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { listLeaveTypes, setLeaveType } from '../../actions/hr';
 import { FailureMessage } from '../screens/failure';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { companyName, type CompanyOption } from './hr-text';
 import { useBackToPlace, useFormAddress, useSettingRows } from './setting-lists';
 import {
@@ -126,7 +126,7 @@ export function LeaveTypesScreen({
   const showing = onlyNotInUse && notInUse.length > 0;
   const rows = showing ? notInUse : list.rows.filter((type) => !type.archived);
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={
         <>
@@ -226,6 +226,6 @@ export function LeaveTypesScreen({
         ) : null}
       </div>
       {use.question(list.rows, rows, () => t('takeOutDetail'))}
-    </Page>
+    </PageLayout>
   );
 }

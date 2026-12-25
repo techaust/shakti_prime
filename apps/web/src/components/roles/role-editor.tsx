@@ -25,7 +25,7 @@ import {
 } from '../../screens/roles';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { onDemand } from '../companies/on-demand';
 
 /** The question before a save, fetched when the Executive first saves rather than with the page. */
@@ -165,9 +165,9 @@ export function RoleEditor({
 
   if (!initial.groupScope) {
     return (
-      <Page {...page} width="form">
+      <PageLayout {...page} width="form">
         {body}
-      </Page>
+      </PageLayout>
     );
   }
   const nothing = changed.length === 0 || undefined;

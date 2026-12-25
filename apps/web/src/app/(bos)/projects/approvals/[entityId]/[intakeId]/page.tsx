@@ -9,6 +9,7 @@ import { cache } from 'react';
 import { loadPaperToCheck } from '../../../../../../actions/approvals';
 import { PaperForm } from '../../../../../../components/approvals/paper-form';
 import { ReadFailed } from '../../../../../../components/projects/read-failed';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -85,22 +86,24 @@ export default async function PaperPage(props: Props) {
   }
   const paper = read.data;
   return (
-    <PaperForm
-      // The next paper starts its form afresh.
-      key={paper.intakeId}
-      paper={paper}
-      name={await visitName(paper)}
-      description={t('about', {
-        left: paper.left,
-        own: paper.senderIsCustomer ? 'yes' : 'no',
-        date: formatDate(paper.receivedAt),
-        time: formatTime(paper.receivedAt),
-      })}
-      sure={
-        paper.confidence !== null &&
-        paper.confidence >= WORKSHOP_DEFAULTS.documents.classifyThreshold
-      }
-      filters={filters}
-    />
+    <DrawnFor>
+      <PaperForm
+        // The next paper starts its form afresh.
+        key={paper.intakeId}
+        paper={paper}
+        name={await visitName(paper)}
+        description={t('about', {
+          left: paper.left,
+          own: paper.senderIsCustomer ? 'yes' : 'no',
+          date: formatDate(paper.receivedAt),
+          time: formatTime(paper.receivedAt),
+        })}
+        sure={
+          paper.confidence !== null &&
+          paper.confidence >= WORKSHOP_DEFAULTS.documents.classifyThreshold
+        }
+        filters={filters}
+      />
+    </DrawnFor>
   );
 }

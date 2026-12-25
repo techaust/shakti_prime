@@ -7,6 +7,7 @@ import { readReturnSource } from '../../../../../actions/returns';
 import { SourceClosed, SourceFinder } from '../../../../../components/returns/source-finder';
 import { SourceForm } from '../../../../../components/returns/source-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -101,5 +102,9 @@ export default async function NewReturnPage({
       />
     );
   }
-  return <SourceForm source={source} purpose={purpose} back={back} />;
+  return (
+    <DrawnFor>
+      <SourceForm source={source} purpose={purpose} back={back} />
+    </DrawnFor>
+  );
 }

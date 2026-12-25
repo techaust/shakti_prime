@@ -8,6 +8,7 @@ import { ReadFailed } from '../../../../../../../components/projects/read-failed
 import { CustomerBeside } from '../../../../../../../components/schedule/customer-beside';
 import { VisitForm } from '../../../../../../../components/schedule/visit-form';
 import { StepWords } from '../../../../../../../components/schedule/visit-parts';
+import { DrawnFor } from '../../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../../components/shell/page';
 import { customerHref } from '../../../../../../../screens/customers';
 import { formatDate } from '../../../../../../../screens/format';
@@ -101,41 +102,43 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
     droppedOn: place?.who,
   });
   return (
-    <VisitForm
-      key={`${place?.who ?? ''}:${place?.at ?? ''}`}
-      target={{ mode: 'move', ...project, slotId, visit: plannedAsRead(visit) }}
-      title={t('moveTitle')}
-      description={
-        <StepWords
-          step={visit}
-          name={name}
-          now={{
-            day: formatDate(visit.startsAt),
-            from: istTime(visit.startsAt),
-            to: istTime(visit.endsAt),
-            who,
-          }}
-        />
-      }
-      back={back}
-      plan={offered.offers(plan.who) ? plan : { ...plan, who: '' }}
-      clashes={check?.ok === true ? check.data.conflicts : []}
-      free={free.data.suggestions}
-      holidays={free.data.holidays}
-      today={today}
-      assignees={offered.assignees}
-      names={offered.names}
-      beside={
-        <CustomerBeside
-          view={view.data}
-          contact={contact.ok ? contact.data : undefined}
-          customer={
-            projectRights(principal.id, can, view.data.project).readsCustomers
-              ? customerHref(view.data.project.accountId, entityId)
-              : undefined
-          }
-        />
-      }
-    />
+    <DrawnFor>
+      <VisitForm
+        key={`${place?.who ?? ''}:${place?.at ?? ''}`}
+        target={{ mode: 'move', ...project, slotId, visit: plannedAsRead(visit) }}
+        title={t('moveTitle')}
+        description={
+          <StepWords
+            step={visit}
+            name={name}
+            now={{
+              day: formatDate(visit.startsAt),
+              from: istTime(visit.startsAt),
+              to: istTime(visit.endsAt),
+              who,
+            }}
+          />
+        }
+        back={back}
+        plan={offered.offers(plan.who) ? plan : { ...plan, who: '' }}
+        clashes={check?.ok === true ? check.data.conflicts : []}
+        free={free.data.suggestions}
+        holidays={free.data.holidays}
+        today={today}
+        assignees={offered.assignees}
+        names={offered.names}
+        beside={
+          <CustomerBeside
+            view={view.data}
+            contact={contact.ok ? contact.data : undefined}
+            customer={
+              projectRights(principal.id, can, view.data.project).readsCustomers
+                ? customerHref(view.data.project.accountId, entityId)
+                : undefined
+            }
+          />
+        }
+      />
+    </DrawnFor>
   );
 }

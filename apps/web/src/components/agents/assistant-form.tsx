@@ -27,7 +27,7 @@ import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import type { PageProps } from '../shell/page';
+import type { PageProps } from '../shell/page-layout';
 import { LevelBox, LimitNote, WorkList } from './assistant-work';
 
 /** The boxes of the page: the limit, the assistant's own level (`all`), and one for each kind. */

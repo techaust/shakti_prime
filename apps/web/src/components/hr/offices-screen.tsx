@@ -11,7 +11,7 @@ import { officesHref } from '../../screens/attendance';
 import { placeOnMap } from '../../screens/office-place';
 import type { CompanyInView } from '../../screens/setting-company';
 import { FailureMessage } from '../screens/failure';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { useBackToPlace, useFormAddress, useSettingRows } from './setting-lists';
 import {
   CompanyTabs,
@@ -141,7 +141,7 @@ export function OfficesScreen({
   const rows = showing ? notInUse : inUse;
   const none = notInUse.length === 0;
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -221,6 +221,6 @@ export function OfficesScreen({
         (site) =>
           `${t('takeOut.intro', { name: site.name, company: company.name })} ${t('takeOut.effect')}`,
       )}
-    </Page>
+    </PageLayout>
   );
 }

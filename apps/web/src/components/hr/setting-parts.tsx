@@ -26,7 +26,7 @@ import type { CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { CompanyInView } from '../../screens/setting-company';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import type { CompanyOption } from './hr-text';
 import { morePlace } from './setting-lists';
 
@@ -430,7 +430,7 @@ export function FormComing({
   const t = useTranslations('hr.settings');
   const common = useTranslations('common');
   return (
-    <Page title={title} back={back} tabs={<></>} width="form">
+    <PageLayout title={title} back={back} tabs={<></>} width="form">
       {failed ? (
         <FailedState
           title={t('formFailed')}
@@ -441,6 +441,6 @@ export function FormComing({
       ) : (
         <FormSkeleton label={t('formLoading')} />
       )}
-    </Page>
+    </PageLayout>
   );
 }

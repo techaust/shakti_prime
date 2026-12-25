@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { loadDuplicatePair } from '../../../../../actions/duplicates';
 import { PairScreen } from '../../../../../components/duplicates/pair-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -37,13 +38,15 @@ export default async function PairPage({
   if (!pair.ok && ['duplicate_missing', 'forbidden'].includes(pair.error)) redirect(PAIRS_HREF);
   if (pair.ok) {
     return (
-      <PairScreen
-        // Each pair is a fresh screen, so the choice of one never stands on the next.
-        key={pair.data.pair.id}
-        initial={pair.data}
-        companies={companyNames(access)}
-        maySwitch={access.entities.length > principal.entityIds.length}
-      />
+      <DrawnFor>
+        <PairScreen
+          // Each pair is a fresh screen, so the choice of one never stands on the next.
+          key={pair.data.pair.id}
+          initial={pair.data}
+          companies={companyNames(access)}
+          maySwitch={access.entities.length > principal.entityIds.length}
+        />
+      </DrawnFor>
     );
   }
   const t = await getTranslations('pairs');

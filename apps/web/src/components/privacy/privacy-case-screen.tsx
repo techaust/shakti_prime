@@ -19,7 +19,7 @@ import {
   privacyCaseWait,
   privacyListHref,
 } from '../../screens/privacy';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { useReadAgain } from '../integrations/use-read-again';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';

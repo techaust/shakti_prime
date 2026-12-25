@@ -19,7 +19,7 @@ import type { DraftLine } from '../sales-builder/draft-lines';
 import { useSayEarlier } from '../sales-builder/use-say-earlier';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { usePress } from '../screens/use-press';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { UnconfirmedOrders } from './unconfirmed-orders';
 
 /**
@@ -60,7 +60,7 @@ export function OrderBuilder({
   });
   if (builder.tierName === null || builder.priceListId === null) {
     return (
-      <Page {...page} width="detail">
+      <PageLayout {...page} width="detail">
         <ListMissing
           what={builder.tierName === null ? 'tier' : 'list'}
           setsLists={setsLists}
@@ -72,7 +72,7 @@ export function OrderBuilder({
             <Link href={page.back.href}>{t('chooseAnother')}</Link>
           </Button>
         </p>
-      </Page>
+      </PageLayout>
     );
   }
   return (

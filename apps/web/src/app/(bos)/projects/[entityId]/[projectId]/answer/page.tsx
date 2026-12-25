@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { getSubsidyFlow } from '../../../../../../actions/subsidy';
 import { AnswerForm } from '../../../../../../components/projects/answer-form';
 import { FormUnavailable } from '../../../../../../components/projects/form-unavailable';
@@ -44,18 +45,20 @@ export default async function AnswerPage({ params, searchParams }: Props) {
   }
   const docs = await getTranslations('documents.requirement');
   return (
-    <AnswerForm
-      project={{ entityId: ids.entityId, id: ids.projectId }}
-      gate={{ id: gate.id, gate: gate.gate, submittedAt: gate.submittedAt }}
-      own={gate.submittedBy === principal.id}
-      load={subsidy.data.flow?.sanctionedLoadKw ?? null}
-      papers={{
-        missing: gate.missingDocuments.map((key) => docs(key)).join(', '),
-        href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
-      }}
-      sent={await gateSent(gate, subsidy.data.people)}
-      today={istToday(new Date())}
-      back={back}
-    />
+    <DrawnFor>
+      <AnswerForm
+        project={{ entityId: ids.entityId, id: ids.projectId }}
+        gate={{ id: gate.id, gate: gate.gate, submittedAt: gate.submittedAt }}
+        own={gate.submittedBy === principal.id}
+        load={subsidy.data.flow?.sanctionedLoadKw ?? null}
+        papers={{
+          missing: gate.missingDocuments.map((key) => docs(key)).join(', '),
+          href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
+        }}
+        sent={await gateSent(gate, subsidy.data.people)}
+        today={istToday(new Date())}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

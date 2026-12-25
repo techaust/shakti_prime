@@ -10,6 +10,7 @@ import { DispatchTasks } from '../../../../../../components/dispatch/dispatch-ta
 import { PickingScreen } from '../../../../../../components/dispatch/picking-screen';
 import { LeftoverStock } from '../../../../../../components/returns/leftover-stock';
 import { ReadFailed } from '../../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -102,35 +103,37 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
       photoLimit={{ contentTypes: photo?.contentTypes ?? [], maxBytes: photo?.maxBytes ?? 0 }}
       start={undefined}
     >
-      <PickingScreen
-        entityId={entityId}
-        dispatchId={dispatch.id}
-        customer={
-          dispatch.kind === 'transfer'
-            ? t('toHub', { hub: dispatch.toHubName ?? '' })
-            : (dispatch.customerName ?? dispatch.soNo ?? t('orderHidden'))
-        }
-        about={t('picking.about', {
-          number: String(dispatch.dispatchNo),
-          hub: dispatch.fromHubName,
-        })}
-        lines={lines}
-      >
-        {suggestions?.ok === true ? (
-          <LeftoverStock
-            entityId={entityId}
-            dispatchId={dispatch.id}
-            lines={dispatch.lines.map((line) => ({
-              id: line.id,
-              itemId: line.itemId,
-              itemName: line.itemName,
-              open: Number(line.qty) - Number(line.qtyPicked),
-            }))}
-            suggestions={suggestions.data}
-            canUse
-          />
-        ) : null}
-      </PickingScreen>
+      <DrawnFor>
+        <PickingScreen
+          entityId={entityId}
+          dispatchId={dispatch.id}
+          customer={
+            dispatch.kind === 'transfer'
+              ? t('toHub', { hub: dispatch.toHubName ?? '' })
+              : (dispatch.customerName ?? dispatch.soNo ?? t('orderHidden'))
+          }
+          about={t('picking.about', {
+            number: String(dispatch.dispatchNo),
+            hub: dispatch.fromHubName,
+          })}
+          lines={lines}
+        >
+          {suggestions?.ok === true ? (
+            <LeftoverStock
+              entityId={entityId}
+              dispatchId={dispatch.id}
+              lines={dispatch.lines.map((line) => ({
+                id: line.id,
+                itemId: line.itemId,
+                itemName: line.itemName,
+                open: Number(line.qty) - Number(line.qtyPicked),
+              }))}
+              suggestions={suggestions.data}
+              canUse
+            />
+          ) : null}
+        </PickingScreen>
+      </DrawnFor>
     </DispatchTasks>
   );
 }

@@ -15,7 +15,7 @@ import { useSayError } from '../../i18n/use-error-words';
 import { CHECK_POLL_MS, CHECK_POLL_TRIES } from '../../screens/integrations';
 import { FailureMessage } from '../screens/failure';
 import { answerLost, settle } from '../screens/settle';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useSentWith } from '../screens/use-command';
 import { useReadAgain } from './use-read-again';
 
 /** Reads the page anew, so its answer is of now. */
@@ -53,7 +53,7 @@ function EachAgain({
   done,
 }: {
   ids: readonly string[];
-  act: (id: string, key: string) => Promise<ActionResult<unknown>>;
+  act: (id: string, sentWith: unknown) => Promise<ActionResult<unknown>>;
   label?: string;
   /** The page's main button: the first thing to do. */
   first: boolean;
@@ -62,12 +62,13 @@ function EachAgain({
 }) {
   const router = useRouter();
   const keys = useRef(new Map<string, string>());
+  const sentWith = useSentWith();
   const each = useCommand(async (all: readonly string[]): Promise<ActionResult<null>> => {
     let refused: ActionResult<null> | undefined;
     for (const id of all) {
       const key = keys.current.get(id) ?? crypto.randomUUID();
       keys.current.set(id, key);
-      const result = await settle(() => act(id, key));
+      const result = await settle(() => act(id, sentWith(key)));
       if (!result.ok) refused ??= result;
     }
     return refused ?? { ok: true, data: null };
@@ -141,8 +142,8 @@ export function SendHeldAgain({ ids, first }: { ids: readonly string[]; first: b
 }
 
 /** Sends one update through the system and waits until it lands, or for as long as the page asks. */
-async function timeOne(key: string) {
-  const started = await settle(() => runDeliveryCheck({}, key));
+async function timeOne(sentWith: unknown) {
+  const started = await settle(() => runDeliveryCheck({}, sentWith));
   if (!started.ok) return started;
   let check = started.data;
   for (let i = 0; i < CHECK_POLL_TRIES && check.state === 'waiting'; i += 1) {
@@ -161,6 +162,7 @@ export function ConnectionsMore() {
   const shell = useTranslations('shell');
   const router = useRouter();
   const sayError = useSayError();
+  const sentWith = useSentWith();
   const [pending, startTransition] = useTransition();
   return (
     <MoreMenu
@@ -175,7 +177,7 @@ export function ConnectionsMore() {
           onSelect: () => {
             toast(t('timing'));
             startTransition(async () => {
-              const result = await timeOne(crypto.randomUUID());
+              const result = await timeOne(sentWith());
               if (!result.ok) {
                 toast.error(sayError(result.error, result.reference));
                 if (answerLost(result)) return;
@@ -191,7 +193,7 @@ export function ConnectionsMore() {
           label: t('checkFiles'),
           onSelect: () => {
             startTransition(async () => {
-              const result = await settle(() => recheckFiles({}, crypto.randomUUID()));
+              const result = await settle(() => recheckFiles({}, sentWith()));
               if (result.ok) toast.success(files('done', { count: result.data.requeued }));
               else toast.error(sayError(result.error, result.reference));
             });

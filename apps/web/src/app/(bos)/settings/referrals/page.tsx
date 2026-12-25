@@ -10,6 +10,7 @@ import { PartnersScreen } from '../../../../components/pipelines/partners-screen
 import { ReadFailed } from '../../../../components/settings-work/read-failed';
 import { SettingTabs } from '../../../../components/settings-work/setting-tabs';
 import { SharedNote } from '../../../../components/settings-work/shared-note';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../screens/access';
@@ -63,28 +64,32 @@ export default async function ReferralsPage({
     const [rules, coded] = await Promise.all([listCommissionRules(), listCodedReferralPartners()]);
     if (!rules.ok || !coded.ok) return failed(firstFailure(rules, coded));
     return (
-      <CommissionScreen
-        rules={rules.data.rules}
-        coded={coded.data}
-        note={
-          rules.data.coversAll ? undefined : (
-            <SharedNote canChooseAll={canChooseAllCompanies(screen)} />
-          )
-        }
-        tabs={tabs}
-      />
+      <DrawnFor>
+        <CommissionScreen
+          rules={rules.data.rules}
+          coded={coded.data}
+          note={
+            rules.data.coversAll ? undefined : (
+              <SharedNote canChooseAll={canChooseAllCompanies(screen)} />
+            )
+          }
+          tabs={tabs}
+        />
+      </DrawnFor>
     );
   }
   const partners = await listReferralPartners({ cursor: null });
   if (!partners.ok) return failed(firstFailure(partners));
   return (
-    <PartnersScreen
-      key={screen.principal.entityIds.join()}
-      companies={companiesInView(screen)}
-      initial={partners.data.partners}
-      initialCursor={partners.data.nextCursor}
-      mayAdd={screen.can('crm.account.write', 'own')}
-      tabs={tabs}
-    />
+    <DrawnFor>
+      <PartnersScreen
+        key={screen.principal.entityIds.join()}
+        companies={companiesInView(screen)}
+        initial={partners.data.partners}
+        initialCursor={partners.data.nextCursor}
+        mayAdd={screen.can('crm.account.write', 'own')}
+        tabs={tabs}
+      />
+    </DrawnFor>
   );
 }

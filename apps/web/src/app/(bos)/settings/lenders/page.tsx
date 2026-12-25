@@ -4,6 +4,7 @@ import { listLenders } from '../../../../actions/loans';
 import { CompanyTabs } from '../../../../components/companies/company-tabs';
 import { ReadFailed } from '../../../../components/companies/read-failed';
 import { LendersScreen } from '../../../../components/loans/lenders-screen';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -51,11 +52,13 @@ export default async function LendersPage({
     );
   }
   return (
-    <LendersScreen
-      key={company.id}
-      company={company}
-      companies={companies}
-      lenders={lenders.data}
-    />
+    <DrawnFor>
+      <LendersScreen
+        key={company.id}
+        company={company}
+        companies={companies}
+        lenders={lenders.data}
+      />
+    </DrawnFor>
   );
 }

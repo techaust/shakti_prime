@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { OrderForm } from '../../../../../components/procurement/order-form';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -43,20 +44,22 @@ export default async function NewPurchaseOrderPage({
     orderFormVendor(addressId(query.vendor)),
   ]);
   return (
-    <OrderForm
-      title={t('createTitle')}
-      description={
-        writable.length === 1 && company !== undefined
-          ? t('createIntro', { company: company.name })
-          : undefined
-      }
-      back={{ href: PURCHASES_PATH, label: work('title') }}
-      entityId={entityId}
-      companies={writable.length > 1 ? writable : undefined}
-      sheet={sheet?.vendor.isActive === true ? sheet : undefined}
-      itemId={addressId(query.item)}
-      hubs={hubs}
-      canRate={company?.canRate ?? false}
-    />
+    <DrawnFor>
+      <OrderForm
+        title={t('createTitle')}
+        description={
+          writable.length === 1 && company !== undefined
+            ? t('createIntro', { company: company.name })
+            : undefined
+        }
+        back={{ href: PURCHASES_PATH, label: work('title') }}
+        entityId={entityId}
+        companies={writable.length > 1 ? writable : undefined}
+        sheet={sheet?.vendor.isActive === true ? sheet : undefined}
+        itemId={addressId(query.item)}
+        hubs={hubs}
+        canRate={company?.canRate ?? false}
+      />
+    </DrawnFor>
   );
 }

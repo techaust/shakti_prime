@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 import { getRoleGrants } from '../../../../../actions/admin';
 import { RoleEditor } from '../../../../../components/roles/role-editor';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { navRequires } from '../../../../../nav';
@@ -54,21 +55,23 @@ export default async function RolePage({ params }: { params: Promise<{ roleKey: 
   const t = await getTranslations('adminRoles');
   const { customisedAt } = page.data.role;
   return (
-    <RoleEditor
-      initial={page.data}
-      holdsRole={access.entities.some((e) => e.roleKey === roleKey)}
-      badge={
-        customisedAt === null ? undefined : (
-          <StatusBadge>{t('customised', { date: formatDate(customisedAt) })}</StatusBadge>
-        )
-      }
-      notice={
-        page.data.groupScope ? undefined : (
-          <div role="note">
-            <NoticeBand tone="plain" title={t('groupScopeNotice')} />
-          </div>
-        )
-      }
-    />
+    <DrawnFor>
+      <RoleEditor
+        initial={page.data}
+        holdsRole={access.entities.some((e) => e.roleKey === roleKey)}
+        badge={
+          customisedAt === null ? undefined : (
+            <StatusBadge>{t('customised', { date: formatDate(customisedAt) })}</StatusBadge>
+          )
+        }
+        notice={
+          page.data.groupScope ? undefined : (
+            <div role="note">
+              <NoticeBand tone="plain" title={t('groupScopeNotice')} />
+            </div>
+          )
+        }
+      />
+    </DrawnFor>
   );
 }

@@ -36,7 +36,7 @@ export function OrderWithoutPricesScreen({
   const t = useTranslations('orders');
   const clear = stillSending(order.state) && order.waits.length === 0;
   return (
-    <PageLayout
+    <Page
       width="detail"
       back={{ href: '/orders', label: t('list.title') }}
       title={order.customerName}

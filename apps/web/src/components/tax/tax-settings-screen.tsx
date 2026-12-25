@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatDate } from '../../screens/format';
 import type { TaxView } from '../../screens/tax';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { onDemand } from '../companies/on-demand';
 import { RowsByForce } from './rows-by-force';
 
@@ -199,7 +199,7 @@ export function TaxSettingsScreen({
     },
   };
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -311,6 +311,6 @@ export function TaxSettingsScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }

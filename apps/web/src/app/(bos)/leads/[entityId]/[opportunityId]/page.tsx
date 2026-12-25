@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { loadLeadPage } from '../../../../../actions/leads-page';
 import { LeadPageScreen } from '../../../../../components/leads/lead-page-screen';
 import { PartFailure } from '../../../../../components/calling/signal';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -52,13 +53,15 @@ export default async function LeadPage({
   if (!lead.ok && ['lead_missing', 'forbidden'].includes(lead.error)) notFound();
   if (lead.ok) {
     return (
-      <LeadPageScreen
-        // A fresh screen for each lead, so another one opens with its own state.
-        key={lead.data.opportunityId}
-        initial={lead.data}
-        initialTab={typeof tab === 'string' && isOneOf(LEAD_PAGE_TABS, tab) ? tab : 'size'}
-        company={companyNames(access)[lead.data.entityId] ?? ''}
-      />
+      <DrawnFor>
+        <LeadPageScreen
+          // A fresh screen for each lead, so another one opens with its own state.
+          key={lead.data.opportunityId}
+          initial={lead.data}
+          initialTab={typeof tab === 'string' && isOneOf(LEAD_PAGE_TABS, tab) ? tab : 'size'}
+          company={companyNames(access)[lead.data.entityId] ?? ''}
+        />
+      </DrawnFor>
     );
   }
   const t = await getTranslations('leadPage');

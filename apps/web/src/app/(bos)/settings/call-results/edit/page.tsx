@@ -5,6 +5,7 @@ import { OutcomesForm } from '../../../../../components/pipelines/outcomes-form'
 import { FreshForm } from '../../../../../components/settings-work/fresh-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
 import { SharedNote } from '../../../../../components/settings-work/shared-note';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -53,16 +54,18 @@ export default async function CallResultsEditPage({
   };
   return (
     <FreshForm>
-      <OutcomesForm
-        key={back}
-        scope={{ entityId, segment }}
-        whose={t(
-          `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
-          values,
-        )}
-        initial={read.data.dispositions}
-        back={back}
-      />
+      <DrawnFor>
+        <OutcomesForm
+          key={back}
+          scope={{ entityId, segment }}
+          whose={t(
+            `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
+            values,
+          )}
+          initial={read.data.dispositions}
+          back={back}
+        />
+      </DrawnFor>
     </FreshForm>
   );
 }

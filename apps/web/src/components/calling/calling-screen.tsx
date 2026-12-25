@@ -27,7 +27,7 @@ import { isPageKey } from '../../screens/page-key';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import type { PageBack } from '../shell/page-header-parts';
 import { callableOf } from './callable-lead';
 import { useLoadedAhead } from './loaded-ahead';
@@ -319,7 +319,11 @@ export function CallingScreen({
               }}
             />
             {lead === null ? (
-              <Page title={nav('calling')} {...(back === undefined ? {} : { back })} tabs={<></>}>
+              <PageLayout
+                title={nav('calling')}
+                {...(back === undefined ? {} : { back })}
+                tabs={<></>}
+              >
                 {failure !== undefined ? null : (
                   <CallsDone
                     later={counts.later}
@@ -332,9 +336,9 @@ export function CallingScreen({
                     }
                   />
                 )}
-              </Page>
+              </PageLayout>
             ) : (
-              <Page
+              <PageLayout
                 {...(back === undefined ? {} : { back })}
                 title={
                   <span ref={headingRef} tabIndex={-1} className="outline-none">
@@ -381,7 +385,7 @@ export function CallingScreen({
                     onAdded={reread}
                   />
                 </div>
-              </Page>
+              </PageLayout>
             )}
           </div>
         </div>

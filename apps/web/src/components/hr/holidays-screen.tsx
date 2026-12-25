@@ -17,7 +17,7 @@ import { holidayOrder } from '../../screens/holidays';
 import { istToday } from '../../screens/ist';
 import { useCommand } from '../screens/use-command';
 import { ListFilters } from '../shell/list-filters';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { daysOffLeft } from './holiday-days';
 import { companyName, type CompanyOption } from './hr-text';
 import {
@@ -254,7 +254,7 @@ export function HolidaysScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -350,6 +350,6 @@ export function HolidaysScreen({
         returnFocusTo={question.returnFocusTo}
         failed={common('openFailed')}
       />
-    </Page>
+    </PageLayout>
   );
 }

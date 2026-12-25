@@ -11,6 +11,7 @@ import { listRulesFromFile } from '../../../../../actions/playbook';
 import { readHolding } from '../../../../../components/knowledge/parts';
 import { KnowledgeFileScreen } from '../../../../../components/knowledge/knowledge-file-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -78,30 +79,32 @@ export default async function KnowledgeFilePage({
   const canWrite = can('knowledge.vault.write', 'all');
   return (
     <PageErrorSentences keys={[vault.errorReason, archived ? 'knowledge_file_archived' : null]}>
-      <KnowledgeFileScreen
-        key={vault.id}
-        initial={vault}
-        text={text.ok ? text.data : none}
-        textFailure={firstFailure(text)}
-        company={vault.entityId === null ? undefined : names[vault.entityId]}
-        {...(canWrite
-          ? {
-              keeper: {
-                // A file of the whole group is changed in a request for every company (ADR 0016).
-                entityId: vault.entityId ?? principal.entityIds[0] ?? 0,
-                waitingStaleSeconds: KNOWLEDGE_WAITING_STALE_SECONDS,
-              },
-            }
-          : {})}
-        {...(rules === undefined
-          ? {}
-          : rules.ok
-            ? { rules: rules.data }
-            : { rulesFailure: firstFailure(rules) })}
-        part={part}
-        find={find}
-        audio={{ ...(played?.ok === true ? { url: played.data.url } : {}), archived }}
-      />
+      <DrawnFor>
+        <KnowledgeFileScreen
+          key={vault.id}
+          initial={vault}
+          text={text.ok ? text.data : none}
+          textFailure={firstFailure(text)}
+          company={vault.entityId === null ? undefined : names[vault.entityId]}
+          {...(canWrite
+            ? {
+                keeper: {
+                  // A file of the whole group is changed in a request for every company (ADR 0016).
+                  entityId: vault.entityId ?? principal.entityIds[0] ?? 0,
+                  waitingStaleSeconds: KNOWLEDGE_WAITING_STALE_SECONDS,
+                },
+              }
+            : {})}
+          {...(rules === undefined
+            ? {}
+            : rules.ok
+              ? { rules: rules.data }
+              : { rulesFailure: firstFailure(rules) })}
+          part={part}
+          find={find}
+          audio={{ ...(played?.ok === true ? { url: played.data.url } : {}), archived }}
+        />
+      </DrawnFor>
     </PageErrorSentences>
   );
 }

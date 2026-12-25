@@ -26,8 +26,11 @@ import {
   type TalkMode,
 } from '../../screens/talk';
 import { FailureMessage } from '../screens/failure';
-import { signInAfter, type CommandFailure } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { keepTab } from '../screens/typed-fields';
+import { useOpenedFor } from '../screens/opened-for';
+import { openedForHeader } from '../../opened-for';
+import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
+import { PageLayout } from '../shell/page-layout';
 import type { Live } from './live-talk';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
 
@@ -99,6 +102,7 @@ export function VoiceScreen({
   openFailure?: CommandFailure | undefined;
 }) {
   const t = useTranslations('voice');
+  const openedFor = useOpenedFor();
   const [mode, setMode] = useState<TalkMode>('ask');
   const [record, setRecord] = useState<'yes' | 'no' | undefined>();
   const [starting, setStarting] = useState(false);
@@ -139,6 +143,10 @@ export function VoiceScreen({
     void fetchTyped();
   }, []);
 
+  // A company changed in another tab does not cut a talk off: the person is asked first.
+  const talking = starting || live !== undefined;
+  useEffect(() => (talking ? keepTab() : undefined), [talking]);
+
   const here = useRef(false);
   useEffect(() => {
     here.current = true;
@@ -167,7 +175,6 @@ export function VoiceScreen({
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 
@@ -402,7 +409,7 @@ export function VoiceScreen({
   const today = t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) });
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={live !== undefined ? <TalkState live={live} /> : t(ended ? 'ended.title' : 'title')}
       description={
@@ -511,7 +518,7 @@ export function VoiceScreen({
           <Typed reader={reader} />
         )}
       </div>
-    </Page>
+    </PageLayout>
   );
 }
 

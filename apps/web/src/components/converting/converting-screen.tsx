@@ -36,7 +36,7 @@ import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-action
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import type { PageBack } from '../shell/page-header-parts';
 
 /** The rows of the list; their code comes beside the page's own. */
@@ -410,15 +410,15 @@ export function ConvertingScreen({
             />
             <PartFailure failure={failure} onRetry={reread} />
             {lead === null ? (
-              <Page
+              <PageLayout
                 title={nav('converting')}
                 {...(back === undefined ? {} : { back })}
                 tabs={<></>}
               >
                 {failure !== undefined ? null : <NoneOpen hasLeads={board.leads.length > 0} />}
-              </Page>
+              </PageLayout>
             ) : (
-              <Page
+              <PageLayout
                 {...(back === undefined ? {} : { back })}
                 title={
                   <span ref={headingRef} tabIndex={-1} className="outline-none">
@@ -465,7 +465,7 @@ export function ConvertingScreen({
                     onChanged={changed}
                   />
                 </div>
-              </Page>
+              </PageLayout>
             )}
           </div>
         </div>

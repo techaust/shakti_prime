@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { loadWhatsAppTemplateSettings } from '../../../../../actions/whatsapp-templates';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { MessageForm } from '../../../../../components/whatsapp-templates/message-form';
 import { navRequires } from '../../../../../nav';
@@ -45,10 +46,12 @@ export default async function MessagePage({
   const { templates, fits } = settings.data;
   const fitting = new Set(fits.filter((f) => f.milestone === message).map((f) => f.templateId));
   return (
-    <MessageForm
-      company={company}
-      current={companyMessage(settings.data, company.id, message)}
-      templates={templates.filter((t) => t.entityId === company.id && fitting.has(t.id))}
-    />
+    <DrawnFor>
+      <MessageForm
+        company={company}
+        current={companyMessage(settings.data, company.id, message)}
+        templates={templates.filter((t) => t.entityId === company.id && fitting.has(t.id))}
+      />
+    </DrawnFor>
   );
 }

@@ -59,6 +59,7 @@ import { OrderTabs } from '../../../../../components/orders/order-tabs';
 import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { ListFailed } from '../../../../../components/sales-lists/list-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -227,46 +228,48 @@ export default async function OrderPage({
   });
   const open = openOrderView(query, views);
   return (
-    <OrderScreen
-      // One screen for as long as the order is open: it follows each reading, and says what moved.
-      key={orderId}
-      initial={data}
-      company={company}
-      wait={waits.ok && waits.data.known ? waits.data.wait : undefined}
-      credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
-      recordsPayments={reach.recordsPayments}
-      sendsGoods={reach.sendsGoods}
-      openView={open}
-      startsLoan={startsLoan && open !== 'payments'}
-      project={project}
-      tabs={<OrderTabs {...ref} views={views} open={open} counts={countsOf(data, sizes)} />}
-      aside={
-        <OrderAside
-          order={data}
-          contact={answered<OrderContactDto>(contact) ?? null}
-          paid={answered<OrderPaidDto>(paid)}
-          credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
-        />
-      }
-    >
-      <LoanLink {...ref} />
-      {open === 'dispatch' ? (
-        <DispatchView order={ref} state={data.state} lines={data.lines} reach={reach} />
-      ) : open === 'payments' ? (
-        <PaymentsView order={ref} reach={reach} />
-      ) : open === 'papers' ? (
-        <PapersView order={ref} />
-      ) : open === 'history' ? (
-        <HistoryView read={orderHistory(ref)} />
-      ) : (
-        <ItemsView
-          order={ref}
-          state={data.state}
-          reach={reach}
-          draw={(availability) => <Lines order={data} availability={availability} />}
-        />
-      )}
-    </OrderScreen>
+    <DrawnFor>
+      <OrderScreen
+        // One screen for as long as the order is open: it follows each reading, and says what moved.
+        key={orderId}
+        initial={data}
+        company={company}
+        wait={waits.ok && waits.data.known ? waits.data.wait : undefined}
+        credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
+        recordsPayments={reach.recordsPayments}
+        sendsGoods={reach.sendsGoods}
+        openView={open}
+        startsLoan={startsLoan && open !== 'payments'}
+        project={project}
+        tabs={<OrderTabs {...ref} views={views} open={open} counts={countsOf(data, sizes)} />}
+        aside={
+          <OrderAside
+            order={data}
+            contact={answered<OrderContactDto>(contact) ?? null}
+            paid={answered<OrderPaidDto>(paid)}
+            credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
+          />
+        }
+      >
+        <LoanLink {...ref} />
+        {open === 'dispatch' ? (
+          <DispatchView order={ref} state={data.state} lines={data.lines} reach={reach} />
+        ) : open === 'payments' ? (
+          <PaymentsView order={ref} reach={reach} />
+        ) : open === 'papers' ? (
+          <PapersView order={ref} />
+        ) : open === 'history' ? (
+          <HistoryView read={orderHistory(ref)} />
+        ) : (
+          <ItemsView
+            order={ref}
+            state={data.state}
+            reach={reach}
+            draw={(availability) => <Lines order={data} availability={availability} />}
+          />
+        )}
+      </OrderScreen>
+    </DrawnFor>
   );
 }
 

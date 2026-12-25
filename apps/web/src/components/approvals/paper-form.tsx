@@ -32,7 +32,7 @@ import { useStepName } from '../projects/use-step-name';
 import { usePageForm } from '../schedule/use-page-form';
 import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useSentWith } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 
 /** The choice of a kind that is not offered by itself. */
@@ -77,9 +77,10 @@ export function PaperForm({
   const [missing, setMissing] = useState(false);
   const file = useCommand(fileWaitingDocument);
   const { fieldError, formFailure } = useFieldFailure(file.failure, ['kind', 'requirementKey']);
+  const sentWith = useSentWith();
   const sign = useCallback(
-    (id: string) => openWaitingDocument({ entityId, intakeId: id }),
-    [entityId],
+    (id: string) => openWaitingDocument({ entityId, intakeId: id }, sentWith()),
+    [entityId, sentWith],
   );
 
   const others = kindsFor(paper).filter((kind) => !choices.some((one) => one.kind === kind));

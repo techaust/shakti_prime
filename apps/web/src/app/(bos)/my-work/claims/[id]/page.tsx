@@ -62,19 +62,21 @@ export default async function MyClaimPage({ params }: { params: Promise<{ id: st
   const names = companyNames(screen.access);
   if (mine.state === 'draft') {
     return (
-      <ClaimEditor
-        key={mine.id}
-        editing={{
-          id: mine.id,
-          entityId: mine.entityId,
-          known: true,
-          lines: mine.lines.map((l) => editLine(l)),
-        }}
-        savedAt={mine.updatedAt}
-        screen={{ projects, claimedProjects }}
-        companies={companies.map((c) => ({ id: c, name: names[c] ?? '' }))}
-        receiptLimit={receiptLimit()}
-      />
+      <DrawnFor>
+        <ClaimEditor
+          key={mine.id}
+          editing={{
+            id: mine.id,
+            entityId: mine.entityId,
+            known: true,
+            lines: mine.lines.map((l) => editLine(l)),
+          }}
+          savedAt={mine.updatedAt}
+          screen={{ projects, claimedProjects }}
+          companies={companies.map((c) => ({ id: c, name: names[c] ?? '' }))}
+          receiptLimit={receiptLimit()}
+        />
+      </DrawnFor>
     );
   }
   const read = await readExpenseClaim({ id, entityId: mine.entityId });

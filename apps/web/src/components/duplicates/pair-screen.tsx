@@ -20,7 +20,7 @@ import { addedFirst, movesNamed, openLeadOf, pairHref, PAIRS_HREF } from '../../
 import { SignalPlace } from '../calling/signal-place';
 import { useFailureSentence } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { usePairFacts, useReasonWords } from './pair-words';
 
 const listed = new Intl.ListFormat('en-IN');
@@ -143,7 +143,7 @@ export function PairScreen({
   const sides = ['first', 'second'] as const;
   const title = t(customers ? 'titleCustomer' : 'titleLead');
   return (
-    <Page
+    <PageLayout
       width="detail"
       back={{ href: PAIRS_HREF, label: t('back') }}
       title={title}
@@ -320,6 +320,6 @@ export function PairScreen({
         onConfirm={confirm}
         failed={common('openFailed')}
       />
-    </Page>
+    </PageLayout>
   );
 }

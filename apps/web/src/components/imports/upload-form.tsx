@@ -26,7 +26,7 @@ import { saveFile } from '../screens/save-file';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import type { PageProps } from '../shell/page';
+import type { PageProps } from '../shell/page-layout';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 
 const FORM = 'import-file-form';

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { readVoiceCommands, readVoiceToday } from '../../../actions/voice';
 import { FailureMessage } from '../../../components/screens/failure';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { VoiceScreen } from '../../../components/voice/voice-screen';
 import { liveKitConfig } from '../../../integrations/voice/livekit';
@@ -45,16 +46,18 @@ export default async function VoicePage() {
     );
   }
   return (
-    <VoiceScreen
-      setUp={setUp}
-      stopped={today.data.stopped}
-      canAsk={navRequires('ask').every((g) => can(g.key, g.scope))}
-      minutesLeft={today.data.minutesLeft}
-      sessionMaxMinutes={today.data.sessionMaxMinutes}
-      companies={companies}
-      reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
-      openCommands={open.ok ? open.data : []}
-      openFailure={firstFailure(open)}
-    />
+    <DrawnFor>
+      <VoiceScreen
+        setUp={setUp}
+        stopped={today.data.stopped}
+        canAsk={navRequires('ask').every((g) => can(g.key, g.scope))}
+        minutesLeft={today.data.minutesLeft}
+        sessionMaxMinutes={today.data.sessionMaxMinutes}
+        companies={companies}
+        reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
+        openCommands={open.ok ? open.data : []}
+        openFailure={firstFailure(open)}
+      />
+    </DrawnFor>
   );
 }

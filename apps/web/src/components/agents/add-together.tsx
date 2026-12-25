@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { approveSuggestion, editSuggestion } from '../../actions/agents';
 import type { CallsOfOne, InboxPress } from '../../screens/inbox';
 import { momentValues } from '../date-time';
-import type { HeldAction } from '../screens/held-action';
+import { useOpenedFor } from '../screens/opened-for';
+import { heldWith, type HeldAction } from '../screens/use-held';
 import { settle } from '../screens/settle';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
 import { useInboxWords } from './inbox-words';
@@ -39,12 +40,14 @@ export function AddTogether({
 }) {
   const t = useTranslations('agentInbox.together');
   const words = useInboxWords();
+  const openedFor = useOpenedFor();
   const [pending, setPending] = useState(false);
   // As they were when the question opened, whatever the list does meanwhile.
   const [presses] = useState<HeldAction<InboxPress>[]>(() =>
     calls.items.map((item) => ({
       input: pressOf(item),
       key: crypto.randomUUID(),
+      openedFor,
       pressedAt: new Date(),
     })),
   );
@@ -60,8 +63,8 @@ export function AddTogether({
       const ref = { entityId, itemId };
       const result = await settle(() =>
         changes === undefined
-          ? approveSuggestion(ref, press.key)
-          : editSuggestion({ ...ref, changes }, press.key),
+          ? approveSuggestion(ref, heldWith(press))
+          : editSuggestion({ ...ref, changes }, heldWith(press)),
       );
       if (result.ok) added.push(itemId);
       else {

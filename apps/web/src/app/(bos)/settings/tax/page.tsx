@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { readTaxSettings } from '../../../../actions/tax';
 import { ReadFailed } from '../../../../components/companies/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { TaxSettingsScreen } from '../../../../components/tax/tax-settings-screen';
 import { navRequires } from '../../../../nav';
@@ -38,11 +39,13 @@ export default async function TaxSettingsPage({
     );
   }
   return (
-    <TaxSettingsScreen
-      settings={settings.data}
-      view={view}
-      today={istToday(new Date())}
-      canChooseAll={canChooseAllCompanies(screen)}
-    />
+    <DrawnFor>
+      <TaxSettingsScreen
+        settings={settings.data}
+        view={view}
+        today={istToday(new Date())}
+        canChooseAll={canChooseAllCompanies(screen)}
+      />
+    </DrawnFor>
   );
 }

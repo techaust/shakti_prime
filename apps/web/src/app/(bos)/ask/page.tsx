@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { listAskConversations, readAskConversation } from '../../../actions/ask';
 import { AskScreen } from '../../../components/ask/ask-screen';
 import { FailureMessage } from '../../../components/screens/failure';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -43,16 +44,18 @@ export default async function AskPage({
     );
   }
   return (
-    <AskScreen
-      initial={page.data}
-      asked={asked}
-      initialOpen={open?.ok === true ? open.data : undefined}
-      initialFailure={open === undefined ? undefined : firstFailure(open)}
-      companyNames={companyNames(access)}
-      brought={broughtQuestion(params, ASK_QUESTION_MAX)}
-      start={startQuestions(can)}
-      reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
-      related={relatedPages(can, 'ask')}
-    />
+    <DrawnFor>
+      <AskScreen
+        initial={page.data}
+        asked={asked}
+        initialOpen={open?.ok === true ? open.data : undefined}
+        initialFailure={open === undefined ? undefined : firstFailure(open)}
+        companyNames={companyNames(access)}
+        brought={broughtQuestion(params, ASK_QUESTION_MAX)}
+        start={startQuestions(can)}
+        reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
+        related={relatedPages(can, 'ask')}
+      />
+    </DrawnFor>
   );
 }

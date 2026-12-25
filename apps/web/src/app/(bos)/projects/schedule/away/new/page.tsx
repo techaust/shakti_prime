@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { listProjectPeople } from '../../../../../../actions/projects';
 import { ReadFailed } from '../../../../../../components/projects/read-failed';
 import { AwayForm } from '../../../../../../components/schedule/away-form';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenTitle, screenAccess } from '../../../../../../screens/access';
@@ -40,13 +41,15 @@ export default async function RecordAwayPage({
     );
   }
   return (
-    <AwayForm
-      entityId={entityId}
-      people={people.data.people
-        .filter((person) => person.standing === 'goes')
-        .map(({ id, name }) => ({ id, name }))}
-      today={today}
-      back={back}
-    />
+    <DrawnFor>
+      <AwayForm
+        entityId={entityId}
+        people={people.data.people
+          .filter((person) => person.standing === 'goes')
+          .map(({ id, name }) => ({ id, name }))}
+        today={today}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

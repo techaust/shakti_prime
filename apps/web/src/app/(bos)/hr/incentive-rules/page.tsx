@@ -9,6 +9,7 @@ import {
   type RulesOfRole,
 } from '../../../../components/hr/incentive-rules-screen';
 import { ReadFailed } from '../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -62,15 +63,17 @@ export default async function IncentiveRulesPage({
   const month = incentiveMonthAt(new Date());
   const months = monthsToChoose(month);
   return (
-    <IncentiveRulesScreen
-      key={company.id}
-      company={company}
-      companies={companies}
-      roles={rolesOf(rules.data.rules, month, roleName)}
-      effects={ruleEffects(rules.data.rules, months)}
-      months={months}
-      opensTargets={navRequires('targets').some(({ key, scope }) => screen.can(key, scope))}
-    />
+    <DrawnFor>
+      <IncentiveRulesScreen
+        key={company.id}
+        company={company}
+        companies={companies}
+        roles={rolesOf(rules.data.rules, month, roleName)}
+        effects={ruleEffects(rules.data.rules, months)}
+        months={months}
+        opensTargets={navRequires('targets').some(({ key, scope }) => screen.can(key, scope))}
+      />
+    </DrawnFor>
   );
 }
 

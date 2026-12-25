@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
 import { ReadAgainLater } from '../../../../../../components/procurement/read-again-later';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -69,22 +70,27 @@ export default async function EditPurchaseOrderPage({
   ]);
   const rates = new Map(hasRates(order) ? order.lines.map((l) => [l.id, l.unitRate]) : []);
   return (
-    <OrderForm
-      title={t('editHeading', { number: order.poNo })}
-      description={t('editIntro', { company: entity?.entityName ?? '', vendor: order.vendorName })}
-      back={{ href: purchaseHref(order.id), label: order.poNo }}
-      entityId={order.entityId}
-      sheet={sheet}
-      hubs={hubs}
-      canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
-      draft={{
-        id: order.id,
-        vendor: { id: order.vendorId, name: order.vendorName },
-        hubId: order.deliverToWarehouseId,
-        expectedAt: order.expectedAt,
-        notes: order.notes,
-        lines: order.lines.map((line) => savedLine(line, rates.get(line.id))),
-      }}
-    />
+    <DrawnFor>
+      <OrderForm
+        title={t('editHeading', { number: order.poNo })}
+        description={t('editIntro', {
+          company: entity?.entityName ?? '',
+          vendor: order.vendorName,
+        })}
+        back={{ href: purchaseHref(order.id), label: order.poNo }}
+        entityId={order.entityId}
+        sheet={sheet}
+        hubs={hubs}
+        canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
+        draft={{
+          id: order.id,
+          vendor: { id: order.vendorId, name: order.vendorName },
+          hubId: order.deliverToWarehouseId,
+          expectedAt: order.expectedAt,
+          notes: order.notes,
+          lines: order.lines.map((line) => savedLine(line, rates.get(line.id))),
+        }}
+      />
+    </DrawnFor>
   );
 }

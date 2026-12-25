@@ -17,7 +17,7 @@ import type { PageCompany } from '../../screens/company-page';
 import { SEGMENTS } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
 import { CompanyTabs } from '../companies/company-tabs';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { RowsTable } from './rows-table';
 
 /**
@@ -45,7 +45,7 @@ export function PaymentTermsScreen({
   const here = (entityId: number) =>
     `/settings/payment-terms?company=${String(entityId)}&line=${line}` as const;
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('description')}
       width="detail"
@@ -96,7 +96,7 @@ export function PaymentTermsScreen({
           </div>
         </Fold>
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

@@ -15,7 +15,7 @@ import { isPartlyAdded, rowParts, type RowView } from '../../screens/import-wiza
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { hasCorrections, useCorrectionsDownload } from './download-corrections';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { LookOnly, PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
@@ -30,7 +30,7 @@ export function CheckRowsStep({ job, kind, company, may }: StepProps) {
   const { run, pending, failure } = useCommand(previewImportJob);
   const { refresh, pending: reading } = useReadAgain();
   return (
-    <Page
+    <PageLayout
       title={t('check.title', { kind })}
       description={t('check.nothingYet', { about: line(job, company) })}
       back={{ href: IMPORTS_PATH, label: t('back') }}
@@ -61,7 +61,7 @@ export function CheckRowsStep({ job, kind, company, may }: StepProps) {
       <FailureMessage failure={failure} />
       <p>{t('check.mapped')}</p>
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -70,7 +70,7 @@ export function WaitingStep({ job, kind, company, may }: StepProps) {
   const t = useTranslations('imports');
   const line = useJobLine();
   return (
-    <Page
+    <PageLayout
       title={t('check.title', { kind })}
       description={t('check.nothingYet', { about: line(job, company) })}
       back={{ href: IMPORTS_PATH, label: t('back') }}
@@ -79,7 +79,7 @@ export function WaitingStep({ job, kind, company, may }: StepProps) {
       <ImportSteps state={job.state === 'mapped' ? 'mapped' : 'uploaded'} />
       <LookOnly may={may} />
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }
 
@@ -115,7 +115,7 @@ export function CheckStep({
     </Button>
   );
   return (
-    <Page
+    <PageLayout
       title={t('check.title', { kind })}
       description={
         partly ? line(job, company) : t('check.nothingYet', { about: line(job, company) })
@@ -184,7 +184,7 @@ export function CheckStep({
           returnFocusTo={() => [button.current]}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }
 

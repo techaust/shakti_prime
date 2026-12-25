@@ -5,6 +5,7 @@ import { listProjectTemplates } from '../../../../../actions/projects';
 import { StepsForm } from '../../../../../components/projects/steps-form';
 import { FreshForm } from '../../../../../components/settings-work/fresh-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -53,19 +54,21 @@ export default async function ProjectStepsEditPage({
   const current = templates.data.segments.find((s) => s.segment === segment)?.current ?? null;
   return (
     <FreshForm>
-      <StepsForm
-        key={`${String(entityId)}-${segment}`}
-        entityId={entityId}
-        company={company}
-        segment={segment}
-        title={title}
-        steps={
-          current?.steps ?? standard.map(({ key, name }) => ({ key, title: name, requires: [] }))
-        }
-        standard={standard}
-        version={current?.version ?? 0}
-        back={back}
-      />
+      <DrawnFor>
+        <StepsForm
+          key={`${String(entityId)}-${segment}`}
+          entityId={entityId}
+          company={company}
+          segment={segment}
+          title={title}
+          steps={
+            current?.steps ?? standard.map(({ key, name }) => ({ key, title: name, requires: [] }))
+          }
+          standard={standard}
+          version={current?.version ?? 0}
+          back={back}
+        />
+      </DrawnFor>
     </FreshForm>
   );
 }

@@ -7,6 +7,7 @@ import { loadLeadPage } from '../../../actions/leads-page';
 import { ConvertingScreen } from '../../../components/converting/converting-screen';
 import { ConvertersTable } from '../../../components/converting/team-table';
 import { PartFailure } from '../../../components/calling/signal';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -92,21 +93,23 @@ export default async function ConvertingPage({
     members?.ok === true ? members.data.people.find((m) => m.userId === ownerId)?.name : undefined;
   const company = entityId === undefined || !several ? undefined : companies[entityId];
   return (
-    <ConvertingScreen
-      key={member === undefined ? 'mine' : `${member.callerId}-${String(entityId)}`}
-      initialBoard={board.data}
-      initialLead={lead?.ok === true ? lead.data : null}
-      companies={companies}
-      severalCompanies={several}
-      {...(ownerId === undefined ? {} : { ownerId })}
-      {...(ownerName === undefined
-        ? {}
-        : {
-            ownerName:
-              company === undefined ? ownerName : t('viewingIn', { name: ownerName, company }),
-          })}
-      {...(entityId === undefined ? {} : { entityId })}
-      {...(back === undefined ? {} : { back })}
-    />
+    <DrawnFor>
+      <ConvertingScreen
+        key={member === undefined ? 'mine' : `${member.callerId}-${String(entityId)}`}
+        initialBoard={board.data}
+        initialLead={lead?.ok === true ? lead.data : null}
+        companies={companies}
+        severalCompanies={several}
+        {...(ownerId === undefined ? {} : { ownerId })}
+        {...(ownerName === undefined
+          ? {}
+          : {
+              ownerName:
+                company === undefined ? ownerName : t('viewingIn', { name: ownerName, company }),
+            })}
+        {...(entityId === undefined ? {} : { entityId })}
+        {...(back === undefined ? {} : { back })}
+      />
+    </DrawnFor>
   );
 }

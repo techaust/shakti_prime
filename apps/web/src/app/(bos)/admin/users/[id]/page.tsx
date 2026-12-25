@@ -11,6 +11,7 @@ import { currentSignInId } from '../../../../../auth/current-principal';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { PersonScreen } from '../../../../../components/users/person-screen';
 import { RolesForm } from '../../../../../components/users/person-forms';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -87,18 +88,20 @@ export default async function PersonPage({
     handsOver(user, leftSignIn) ? readPersonStanding({ userId: user.id }) : undefined,
   ]);
   return (
-    <PersonScreen
-      person={person.data}
-      selfId={principal.id}
-      companies={companies}
-      teamOptions={teams.data}
-      sessions={part(sessions)}
-      currentSessionId={await currentSignInId()}
-      phones={phones === undefined ? undefined : part(phones)}
-      standing={standing === undefined ? undefined : part(standing)}
-      links={standingLinks(visibleNav(principal.permissions), user.id)}
-      now={new Date().toISOString()}
-      canOpenRoles={can('admin.roles.write', 'all')}
-    />
+    <DrawnFor>
+      <PersonScreen
+        person={person.data}
+        selfId={principal.id}
+        companies={companies}
+        teamOptions={teams.data}
+        sessions={part(sessions)}
+        currentSessionId={await currentSignInId()}
+        phones={phones === undefined ? undefined : part(phones)}
+        standing={standing === undefined ? undefined : part(standing)}
+        links={standingLinks(visibleNav(principal.permissions), user.id)}
+        now={new Date().toISOString()}
+        canOpenRoles={can('admin.roles.write', 'all')}
+      />
+    </DrawnFor>
   );
 }

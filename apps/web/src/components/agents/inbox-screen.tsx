@@ -51,7 +51,7 @@ import { FailureMessage } from '../screens/failure';
 import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-words';
 import { answerLost } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
-import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
+import { heldWith, HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
 import {
@@ -103,16 +103,17 @@ function useSamePress() {
 }
 
 /** Sends one press by the action that exists for it. */
-function send({ input, key }: HeldAction<InboxPress>) {
-  const { entityId, itemId, decision, changes } = input;
+function send(press: HeldAction<InboxPress>) {
+  const { entityId, itemId, decision, changes } = press.input;
+  const beside = heldWith(press);
   const ref = { entityId, itemId };
   if (decision === 'approve') {
     return changes === undefined
-      ? approveSuggestion(ref, key)
-      : editSuggestion({ ...ref, changes }, key);
+      ? approveSuggestion(ref, beside)
+      : editSuggestion({ ...ref, changes }, beside);
   }
-  if (decision === 'reject') return rejectSuggestion(ref, key);
-  return decision === 'dismiss' ? dismissSuggestion(ref, key) : completeRoutedWork(ref, key);
+  if (decision === 'reject') return rejectSuggestion(ref, beside);
+  return decision === 'dismiss' ? dismissSuggestion(ref, beside) : completeRoutedWork(ref, beside);
 }
 
 /** An answer that did not go through, with the press it was. */

@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { getPrivacyIncident } from '../../../../../../actions/privacy';
 import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incident-screen';
 import { FailedRead } from '../../../../../../components/integrations/failed-read';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../../screens/access';

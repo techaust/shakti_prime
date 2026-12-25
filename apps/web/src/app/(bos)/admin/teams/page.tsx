@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { loadTeams } from '../../../../actions/teams';
 import { CompanyTabs } from '../../../../components/companies/company-tabs';
 import { ReadFailed } from '../../../../components/companies/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { TeamsScreen } from '../../../../components/teams/teams-screen';
 import { navRequires } from '../../../../nav';
@@ -31,7 +32,9 @@ export default async function TeamsPage({
   const teams = await loadTeams();
   if (teams.ok) {
     return (
-      <TeamsScreen key={company.id} data={teams.data} company={company} companies={companies} />
+      <DrawnFor>
+        <TeamsScreen key={company.id} data={teams.data} company={company} companies={companies} />
+      </DrawnFor>
     );
   }
   const t = await getTranslations('teams');

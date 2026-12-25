@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatCount, formatDateTime } from '../../screens/format';
 import { privacyIncidentsHref } from '../../screens/privacy';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { ToldWhen } from './told-when';
 import { usePrivacyDialogs } from './use-privacy-dialogs';
 
@@ -94,7 +94,7 @@ export function PrivacyIncidentScreen({
   }
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       back={{ href: privacyIncidentsHref(incident.entityId), label: t('back') }}
       title={t('pageTitle')}
@@ -250,6 +250,6 @@ export function PrivacyIncidentScreen({
           onSaved={saved}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

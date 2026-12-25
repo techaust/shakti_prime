@@ -16,7 +16,7 @@ import { addressLine } from '../../screens/companies';
 import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { PageMore } from '../shell/page-more';
 import type { BrandingPurpose, UploadLimitView } from './branding-dialog';
 import { PapersBadge } from './companies-table';
@@ -110,7 +110,7 @@ export function CompanyScreen({
   const first = missing[0];
 
   return (
-    <Page
+    <PageLayout
       title={company.legalName}
       back={{ href: '/settings/companies', label: t('backTo') }}
       badge={<PapersBadge missing={missing} />}
@@ -257,6 +257,6 @@ export function CompanyScreen({
           onClose={close}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

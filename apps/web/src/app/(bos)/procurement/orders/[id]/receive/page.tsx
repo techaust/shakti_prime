@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getReceiveGoods } from '../../../../../../actions/purchase-orders';
 import { ReceiveScreen } from '../../../../../../components/procurement/receive-screen';
 import { ReadAgain } from '../../../../../../components/procurement/read-again';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -55,5 +56,9 @@ export default async function ReceiveGoodsPage({ params }: { params: Promise<{ i
   if (!hasGrant(grants, 'procurement.grn.write', 'entity')) notFound();
   // One that is not sent yet, or waits for nothing more, says so on its own page.
   if (order.state !== 'sent' && order.state !== 'partially_received') redirect(purchaseHref(id));
-  return <ReceiveScreen data={result.data} />;
+  return (
+    <DrawnFor>
+      <ReceiveScreen data={result.data} />
+    </DrawnFor>
+  );
 }

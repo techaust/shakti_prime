@@ -20,7 +20,7 @@ import { submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { numberAnswer, withoutProblem } from '../../screens/project-qc';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -55,6 +55,7 @@ export function CheckForm({
   const t = useTranslations('projects.qc');
   const limits = useLimits();
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const project = useTranslations('projects');
   const router = useRouter();

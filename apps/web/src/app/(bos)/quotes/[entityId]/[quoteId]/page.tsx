@@ -7,6 +7,7 @@ import { getQuote } from '../../../../../actions/quotes';
 import { getLineAvailability } from '../../../../../actions/reservations';
 import { QuoteScreen } from '../../../../../components/quotes/quote-screen';
 import { ListFailed } from '../../../../../components/sales-lists/list-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -75,26 +76,31 @@ export default async function QuotePage({ params }: { params: Promise<Params> })
   const print = await getTranslations('print');
   const stateKey = `states.${placeOfSupplyState}` as 'states.08';
   return (
-    <QuoteScreen
-      // A fresh screen for each quote, so a re-quote opens with its own state.
-      key={quote.data.id}
-      initial={quote.data}
-      availability={availability.ok ? availability.data : undefined}
-      company={companyNames(access)[entityId] ?? ''}
-      // For a caller who may record an acceptance once the quote is sent, whatever it is now.
-      {...(can('sales.quote.send', 'own') && can('sales.order.create', 'own')
-        ? { acceptLimit: signedCopyLimit() }
-        : {})}
-      placeOfSupply={
-        print.has(stateKey)
-          ? print('quote.placeOfSupplyState', { state: print(stateKey), code: placeOfSupplyState })
-          : placeOfSupplyState
-      }
-      chatHref={
-        chat === undefined
-          ? undefined
-          : (`/messages?company=${String(entityId)}&thread=${chat}` as Route)
-      }
-    />
+    <DrawnFor>
+      <QuoteScreen
+        // A fresh screen for each quote, so a re-quote opens with its own state.
+        key={quote.data.id}
+        initial={quote.data}
+        availability={availability.ok ? availability.data : undefined}
+        company={companyNames(access)[entityId] ?? ''}
+        // For a caller who may record an acceptance once the quote is sent, whatever it is now.
+        {...(can('sales.quote.send', 'own') && can('sales.order.create', 'own')
+          ? { acceptLimit: signedCopyLimit() }
+          : {})}
+        placeOfSupply={
+          print.has(stateKey)
+            ? print('quote.placeOfSupplyState', {
+                state: print(stateKey),
+                code: placeOfSupplyState,
+              })
+            : placeOfSupplyState
+        }
+        chatHref={
+          chat === undefined
+            ? undefined
+            : (`/messages?company=${String(entityId)}&thread=${chat}` as Route)
+        }
+      />
+    </DrawnFor>
   );
 }

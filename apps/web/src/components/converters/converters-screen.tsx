@@ -27,7 +27,7 @@ import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { saveCallerProfile } from '../../actions/handover';
-import { MoveLeadsForm, useMoveLeadsNotice } from '../users/move-leads';
+import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { CUSTOMER_LANGUAGES, SEGMENTS } from '../../screens/contract-values';
 import { askFirst } from '../leads/ask-first';
 import { useFormGuard } from '../leads/use-form-guard';

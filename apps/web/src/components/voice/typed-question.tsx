@@ -7,7 +7,7 @@ import { useState, type SyntheticEvent } from 'react';
 import type { SourceReader } from '../../screens/ask';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
-import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
+import { useOpenedFor } from '../screens/opened-for';
 import { useEarly } from '../assistants/early';
 import { FailureMessage } from '../screens/failure';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
@@ -39,7 +39,6 @@ export function TypedQuestion({ reader }: { reader: SourceReader }) {
 
   function fail(error: string) {
     leaveIfSignedOut(error);
-    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

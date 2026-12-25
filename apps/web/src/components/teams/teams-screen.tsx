@@ -23,7 +23,7 @@ import { useRef, useState } from 'react';
 import type { PageCompany } from '../../screens/company-page';
 import { personHref } from '../../screens/user-roles';
 import { CompanyTabs } from '../companies/company-tabs';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { useMoveLeadsNotice } from '../users/move-leads';
 import { ArchiveTeamQuestion, NewTeamDialog, RenameTeamDialog } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';

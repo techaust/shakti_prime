@@ -21,7 +21,7 @@ import { useReadAgain } from '../calling/use-read-again';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 import { leavePage } from '../shell/leave-page';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { askFirst } from './ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
 import { LeadBody } from './lead-body';
@@ -170,15 +170,15 @@ export function LeadPageScreen({
   );
   if (gone) {
     return (
-      <Page width="detail" back={toLeads} title={lead.customerName} tabs={<></>}>
+      <PageLayout width="detail" back={toLeads} title={lead.customerName} tabs={<></>}>
         {lastCall}
         <HandedOn />
-      </Page>
+      </PageLayout>
     );
   }
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       back={toLeads}
       title={lead.customerName}
@@ -227,6 +227,6 @@ export function LeadPageScreen({
         />
       </SignalPlace>
       {questions.dialog}
-    </Page>
+    </PageLayout>
   );
 }

@@ -27,7 +27,7 @@ import { useFieldFailure } from '../../screens/failure';
 import { SaveFailure } from '../../screens/save-failure';
 import { useCommaWords } from '../../screens/use-comma-words';
 import { usePartOnPress } from '../../screens/use-part-on-press';
-import { Page } from '../../shell/page';
+import { PageLayout } from '../../shell/page-layout';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountMore } from './count-more';
 import { CountFailure } from './count-tasks';
@@ -200,7 +200,7 @@ export function CountingScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       width="form"
       back={{ href: '/inventory/counts', label: list('title') }}
       title={count.hubName}
@@ -365,7 +365,7 @@ export function CountingScreen({
           onClose={question.close}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

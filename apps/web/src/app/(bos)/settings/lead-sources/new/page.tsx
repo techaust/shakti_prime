@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { leadFormOptions } from '../../../../../actions/crm';
 import { SourceForm } from '../../../../../components/lead-sources/source-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -39,14 +40,16 @@ export default async function NewLeadSourcePage({
     );
   }
   return (
-    <SourceForm
-      key={company.entityId}
-      entityId={company.entityId}
-      company={company.name}
-      source={undefined}
-      state={undefined}
-      lines={await leadSourceLines(options.data.pipelines, company)}
-      back={back}
-    />
+    <DrawnFor>
+      <SourceForm
+        key={company.entityId}
+        entityId={company.entityId}
+        company={company.name}
+        source={undefined}
+        state={undefined}
+        lines={await leadSourceLines(options.data.pipelines, company)}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

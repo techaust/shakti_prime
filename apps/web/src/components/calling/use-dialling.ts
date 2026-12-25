@@ -9,7 +9,7 @@ import type {
 import { useCallback, useEffect, useState } from 'react';
 import { dialCall, dialReadiness, providerCallStatus } from '../../actions/dialling';
 import { answerLost, settle } from '../screens/settle';
-import { useQuery } from '../screens/use-command';
+import { useQuery, useSentWith } from '../screens/use-command';
 import type { CallableLead } from './callable-lead';
 
 /** What the workspace keeps of a call placed from the screen, for the call's log. */
@@ -161,6 +161,7 @@ export function useDialling(
   const customerName = lead?.customerName ?? '';
   const phoneLast4 = lead?.phoneLast4 ?? undefined;
   const ready = useQuery<DialReadinessDto>();
+  const sentWith = useSentWith();
   const dial = useQuery<DialOutcomeDto>(opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
   const [held, setHeld] = useState<HeldCalls>({});
@@ -298,7 +299,7 @@ export function useDialling(
     setPlacing(opportunityId);
     dial.load(
       async () => {
-        const answer = await settle(() => dialCall({ entityId, opportunityId, seen }));
+        const answer = await settle(() => dialCall({ entityId, opportunityId, seen }, sentWith()));
         setPlacing(undefined);
         if (!answer.ok && answer.asRead !== undefined) readAgain();
         return answer;
@@ -328,6 +329,7 @@ export function useDialling(
     customerName,
     numberShown,
     readAgain,
+    sentWith,
   ]);
 
   return {

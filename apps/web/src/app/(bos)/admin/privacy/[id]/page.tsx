@@ -17,6 +17,7 @@ import {
 } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailedRead } from '../../../../../components/integrations/failed-read';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -88,28 +89,30 @@ export default async function PrivacyCasePage({
       : undefined;
   const companies = companyNames(access);
   return (
-    <PrivacyCaseScreen
-      request={data}
-      facts={<CaseFacts request={data} />}
-      before={before}
-      waits={<ErasureWaits request={data} before={before} companies={companies} />}
-      told={
-        leftOut !== undefined ? (
-          leftOut.ok ? (
-            <CopyChats request={data} chats={leftOut.data.chats} companies={companies} />
-          ) : (
-            <FailedRead failure={firstFailure(leftOut)} />
-          )
-        ) : data.erasure !== null ? (
-          <ErasureAfter request={data} askDays={WORKSHOP_DEFAULTS.retention.askDays} />
-        ) : before !== undefined ? (
-          <ErasureBefore request={data} before={before} companies={companies} />
-        ) : null
-      }
-      companies={companies}
-      askDays={WORKSHOP_DEFAULTS.retention.askDays}
-      canWrite={canWrite}
-      today={istToday(new Date())}
-    />
+    <DrawnFor>
+      <PrivacyCaseScreen
+        request={data}
+        facts={<CaseFacts request={data} />}
+        before={before}
+        waits={<ErasureWaits request={data} before={before} companies={companies} />}
+        told={
+          leftOut !== undefined ? (
+            leftOut.ok ? (
+              <CopyChats request={data} chats={leftOut.data.chats} companies={companies} />
+            ) : (
+              <FailedRead failure={firstFailure(leftOut)} />
+            )
+          ) : data.erasure !== null ? (
+            <ErasureAfter request={data} askDays={WORKSHOP_DEFAULTS.retention.askDays} />
+          ) : before !== undefined ? (
+            <ErasureBefore request={data} before={before} companies={companies} />
+          ) : null
+        }
+        companies={companies}
+        askDays={WORKSHOP_DEFAULTS.retention.askDays}
+        canWrite={canWrite}
+        today={istToday(new Date())}
+      />
+    </DrawnFor>
   );
 }

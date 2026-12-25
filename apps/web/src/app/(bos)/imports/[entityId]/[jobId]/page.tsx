@@ -36,6 +36,7 @@ import {
 import { MatchStep } from '../../../../../components/imports/match-step';
 import { SentBackMemory } from '../../../../../components/imports/sent-back';
 import { ReadAgain } from '../../../../../components/procurement/read-again';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -122,9 +123,18 @@ async function jobStep(
   const { key, ...props } = step;
 
   if (job.state === 'uploaded' || job.state === 'mapped' || job.state === 'previewed') {
-    if (job.purgedAt !== null) return <LeftStep key={key} {...props} />;
+    if (job.purgedAt !== null)
+      return (
+        <DrawnFor>
+          <LeftStep key={key} {...props} />
+        </DrawnFor>
+      );
     if (props.may !== 'yes' && job.state !== 'previewed') {
-      return <WaitingStep key={key} {...props} />;
+      return (
+        <DrawnFor>
+          <WaitingStep key={key} {...props} />
+        </DrawnFor>
+      );
     }
     // Only who may change the matching goes back to it, while nothing is added.
     const rematch =
@@ -140,23 +150,40 @@ async function jobStep(
         return failure === undefined ? <MissingImport /> : <Unread failure={failure} />;
       }
       return (
-        <MatchStep
-          key={`columns-${key}`}
-          {...props}
-          templates={templates.data}
-          firstRow={top.data.rows[0]?.raw ?? {}}
-          pipelines={pipelinesFor(options.data.pipelines, job.entityId).map((p) => ({
-            key: p.key,
-            name: p.name,
-          }))}
-          sources={options.data.sources}
-        />
+        <DrawnFor>
+          <MatchStep
+            key={`columns-${key}`}
+            {...props}
+            templates={templates.data}
+            firstRow={top.data.rows[0]?.raw ?? {}}
+            pipelines={pipelinesFor(options.data.pipelines, job.entityId).map((p) => ({
+              key: p.key,
+              name: p.name,
+            }))}
+            sources={options.data.sources}
+          />
+        </DrawnFor>
       );
     }
-    if (job.state === 'mapped') return <CheckRowsStep key={key} {...props} />;
+    if (job.state === 'mapped')
+      return (
+        <DrawnFor>
+          <CheckRowsStep key={key} {...props} />
+        </DrawnFor>
+      );
   }
-  if (job.state === 'committing') return <AddingStep key={key} {...props} />;
-  if (job.state === 'discarded') return <DiscardedStep key={key} {...props} />;
+  if (job.state === 'committing')
+    return (
+      <DrawnFor>
+        <AddingStep key={key} {...props} />
+      </DrawnFor>
+    );
+  if (job.state === 'discarded')
+    return (
+      <DrawnFor>
+        <DiscardedStep key={key} {...props} />
+      </DrawnFor>
+    );
 
   const read = await checkedRows(job, addressValue(query.rows));
   if (!read.ok) {
@@ -167,19 +194,33 @@ async function jobStep(
   const checked = { ...props, reconciliation, rows };
   switch (job.state) {
     case 'previewed':
-      return <CheckStep key={key} {...checked} view={view ?? 'valid'} />;
+      return (
+        <DrawnFor>
+          <CheckStep key={key} {...checked} view={view ?? 'valid'} />
+        </DrawnFor>
+      );
     case 'rolled_back':
-      return <TakenBackStep key={key} {...checked} view={view} />;
+      return (
+        <DrawnFor>
+          <TakenBackStep key={key} {...checked} view={view} />
+        </DrawnFor>
+      );
     case 'failed':
-      return <StoppedStep key={key} {...checked} view={view} batchSize={IMPORT_LIMITS.batchSize} />;
+      return (
+        <DrawnFor>
+          <StoppedStep key={key} {...checked} view={view} batchSize={IMPORT_LIMITS.batchSize} />
+        </DrawnFor>
+      );
     default:
       return (
-        <AddedStep
-          key={key}
-          {...checked}
-          view={view}
-          seeAdded={addedScreen(kind, job.entityId, can)}
-        />
+        <DrawnFor>
+          <AddedStep
+            key={key}
+            {...checked}
+            view={view}
+            seeAdded={addedScreen(kind, job.entityId, can)}
+          />
+        </DrawnFor>
       );
   }
 }

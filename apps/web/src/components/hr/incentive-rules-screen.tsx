@@ -25,7 +25,7 @@ import {
 import type { CompanyInView } from '../../screens/setting-company';
 import { useCommand } from '../screens/use-command';
 import { FailureMessage } from '../screens/failure';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { RuleInWords } from './incentive-rule-words';
 import { CompanyTabs } from './setting-parts';
 
@@ -144,7 +144,7 @@ export function IncentiveRulesScreen({
     </Button>
   );
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       width="detail"
@@ -274,7 +274,7 @@ export function IncentiveRulesScreen({
         }
         failed={common('openFailed')}
       />
-    </Page>
+    </PageLayout>
   );
 }
 

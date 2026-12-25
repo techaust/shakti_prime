@@ -19,7 +19,7 @@ import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { CopyBox } from './copy-box';
 import { RetireOldKey } from './tally-asks';
 
@@ -117,7 +117,7 @@ export function ComputerSetup({
   const { connector, key } = made;
   const { nextKeyHint } = connector;
   return (
-    <Page
+    <PageLayout
       title={
         nextKeyHint === null
           ? t('titleFor', { name: connector.name })
@@ -165,7 +165,7 @@ export function ComputerSetup({
         )}
       </ol>
       {guard.question}
-    </Page>
+    </PageLayout>
   );
 }
 

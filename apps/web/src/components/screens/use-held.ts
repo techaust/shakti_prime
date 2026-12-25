@@ -9,9 +9,11 @@ import {
   type HoldPage,
   type HoldView,
 } from './held-action';
+import { useOpenedFor } from './opened-for';
 import { heldPresses } from './unsaved';
+import { leaveIfSignedOut } from './use-command';
 
-export { HOLD_MS, type HeldAction, type HoldOptions } from './held-action';
+export { heldWith, HOLD_MS, type HeldAction, type HoldOptions } from './held-action';
 
 /** What the page holds and what it can do about it. */
 export interface Hold<I> extends HoldView<I> {
@@ -65,9 +67,8 @@ export const browserPage: HoldPage = {
       heldPresses.delete(presses);
     };
   },
-  pathname: () => window.location.pathname,
-  goTo: (address) => {
-    window.location.assign(address);
+  signIn: () => {
+    leaveIfSignedOut('unauthorized');
   },
 };
 
@@ -110,8 +111,10 @@ export function pausePropsOf(hold: {
  * at once and Undo is gone. A page that holds a press has no such link, or opens it in a new window.
  */
 export function useHeld<I, T>(options: HoldOptions<I, T>): Hold<I> {
+  const openedFor = useOpenedFor();
   const [{ logic, pauseProps }] = useState(() => {
-    const made = createHold(options, browserClock, browserPage, () => crypto.randomUUID());
+    const newKey = () => crypto.randomUUID();
+    const made = createHold(options, browserClock, browserPage, newKey, openedFor);
     return { logic: made, pauseProps: pausePropsOf(made) };
   });
   const view = useSyncExternalStore(logic.subscribe, logic.view, logic.view);

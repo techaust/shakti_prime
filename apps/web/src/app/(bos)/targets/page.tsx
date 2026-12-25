@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { targetsGrid } from '../../../actions/targets';
 import { ReportOf } from '../../../components/reports/report-parts';
 import { ViewLink } from '../../../components/reports/view-link';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { ChangedLately } from '../../../components/targets/changed-lately';
 import { NobodyHere } from '../../../components/targets/nobody-here';
@@ -75,27 +76,29 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
     );
   }
   return (
-    <TargetsGrid
-      // Another company or period is another grid, with nothing typed in it.
-      key={`${String(entityId)}/${period}/${answer.data.startsOn}`}
-      data={answer.data}
-      chosen={chosen}
-      companies={companies}
-      days={await targetDays(answer.data, names[entityId] ?? '')}
-      tabs={tabs}
-      bars={await targetBars(answer.data)}
-      nobody={
-        <NobodyHere
-          why={
-            hasGrant(here, 'admin.users.write', 'all')
-              ? 'make_team'
-              : hasGrant(here, 'sales.targets.write', 'entity')
-                ? 'ask_executive'
-                : 'not_in_team'
-          }
-        />
-      }
-      changedLately={<ChangedLately history={answer.data.history} />}
-    />
+    <DrawnFor>
+      <TargetsGrid
+        // Another company or period is another grid, with nothing typed in it.
+        key={`${String(entityId)}/${period}/${answer.data.startsOn}`}
+        data={answer.data}
+        chosen={chosen}
+        companies={companies}
+        days={await targetDays(answer.data, names[entityId] ?? '')}
+        tabs={tabs}
+        bars={await targetBars(answer.data)}
+        nobody={
+          <NobodyHere
+            why={
+              hasGrant(here, 'admin.users.write', 'all')
+                ? 'make_team'
+                : hasGrant(here, 'sales.targets.write', 'entity')
+                  ? 'ask_executive'
+                  : 'not_in_team'
+            }
+          />
+        }
+        changedLately={<ChangedLately history={answer.data.history} />}
+      />
+    </DrawnFor>
   );
 }

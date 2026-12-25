@@ -29,7 +29,7 @@ import {
   type TargetChange,
 } from '../../screens/target-edits';
 import { settle } from '../screens/settle';
-import { leaveIfSignedOut } from '../screens/use-command';
+import { leaveIfSignedOut, useSentWith } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { TargetBars } from './target-bars';
@@ -79,6 +79,7 @@ export function TargetsGrid({
   const [asked, setAsked] = useState<Asked>();
   const [saving, startSaving] = useTransition();
   const keys = useRef(new Map<string, string>());
+  const sentWith = useSentWith();
   /** The boxes typed in since Save was pressed: its answers are about what was sent, not these. */
   const typedSince = useRef(new Set<string>());
   /** The box to put the cursor in once it is drawn as refused. */
@@ -144,7 +145,7 @@ export function TargetsGrid({
               // Nought is how a target is taken away.
               value: value ?? 0,
             },
-            key,
+            sentWith(key),
           ),
         );
         if (answer.ok) {

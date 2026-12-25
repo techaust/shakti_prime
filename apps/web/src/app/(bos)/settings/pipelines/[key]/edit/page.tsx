@@ -5,6 +5,7 @@ import { pipelinesToChange } from '../../../../../../actions/crm-settings';
 import { PipelineForm } from '../../../../../../components/pipelines/pipeline-form';
 import { ReadFailed } from '../../../../../../components/settings-work/read-failed';
 import { SharedNote } from '../../../../../../components/settings-work/shared-note';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import {
@@ -68,18 +69,20 @@ export default async function PipelineEditPage({ params }: { params: Promise<{ k
     );
   }
   return (
-    <PipelineForm
-      key={view.pipeline.id}
-      initial={view}
-      label={label}
-      who={
-        entityId === null
-          ? t('sharedBy')
-          : t('ownBy', { company: names[entityId] ?? String(entityId) })
-      }
-      leads={leads}
-      openLeads={openLeads}
-      back={back}
-    />
+    <DrawnFor>
+      <PipelineForm
+        key={view.pipeline.id}
+        initial={view}
+        label={label}
+        who={
+          entityId === null
+            ? t('sharedBy')
+            : t('ownBy', { company: names[entityId] ?? String(entityId) })
+        }
+        leads={leads}
+        openLeads={openLeads}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

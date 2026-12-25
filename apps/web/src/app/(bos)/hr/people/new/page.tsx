@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { PersonForm } from '../../../../../components/hr/employee-form';
 import { readPersonChoices } from '../../../../../components/hr/person-choices';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -47,11 +48,13 @@ export default async function NewPersonPage({
     );
   }
   return (
-    <PersonForm
-      companies={requestCompanies(screen.principal, screen.access)}
-      first={entityId}
-      choices={choices.data}
-      signIn={oneParam(query['sign-in'])}
-    />
+    <DrawnFor>
+      <PersonForm
+        companies={requestCompanies(screen.principal, screen.access)}
+        first={entityId}
+        choices={choices.data}
+        signIn={oneParam(query['sign-in'])}
+      />
+    </DrawnFor>
   );
 }

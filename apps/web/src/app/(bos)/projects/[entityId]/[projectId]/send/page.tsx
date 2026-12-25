@@ -7,6 +7,7 @@ import { getSubsidyFlow } from '../../../../../../actions/subsidy';
 import { FormUnavailable } from '../../../../../../components/projects/form-unavailable';
 import { GatePack } from '../../../../../../components/projects/gate-pack';
 import { SendForm } from '../../../../../../components/projects/send-form';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { istToday } from '../../../../../../screens/ist';
 import {
@@ -62,34 +63,36 @@ export default async function SendPage({ params, searchParams }: Props) {
     const gates = await getTranslations('subsidy.gates');
     const missing = new Set(gate.missingDocuments);
     return (
-      <SendForm
-        project={project}
-        gate={{
-          id: gate.id,
-          gate: gate.gate,
-          state: gate.state,
-          rejectionReason: gate.rejectionReason,
-        }}
-        papers={{
-          list: subsidy.data.requirements
-            .filter((need) => need.stepKey === gate.gate)
-            .map(({ requirementKey: key }) => ({
-              key,
-              name: docs(key),
-              filed: !missing.has(key),
-            })),
-          href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
-        }}
-        enterLoad={
-          gate.gate === 'feasibility' && flow.sanctionedLoadKw === null
-            ? projectFormHref(ids.entityId, ids.projectId, 'details', from)
-            : undefined
-        }
-        connection={connection}
-        subtitle={t('subtitle', { gate: gates(gate.gate), name })}
-        today={istToday(new Date())}
-        back={back}
-      />
+      <DrawnFor>
+        <SendForm
+          project={project}
+          gate={{
+            id: gate.id,
+            gate: gate.gate,
+            state: gate.state,
+            rejectionReason: gate.rejectionReason,
+          }}
+          papers={{
+            list: subsidy.data.requirements
+              .filter((need) => need.stepKey === gate.gate)
+              .map(({ requirementKey: key }) => ({
+                key,
+                name: docs(key),
+                filed: !missing.has(key),
+              })),
+            href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
+          }}
+          enterLoad={
+            gate.gate === 'feasibility' && flow.sanctionedLoadKw === null
+              ? projectFormHref(ids.entityId, ids.projectId, 'details', from)
+              : undefined
+          }
+          connection={connection}
+          subtitle={t('subtitle', { gate: gates(gate.gate), name })}
+          today={istToday(new Date())}
+          back={back}
+        />
+      </DrawnFor>
     );
   }
   const sent = flow.gates.filter((g) => g.state !== 'pending' || g.history.length > 0);

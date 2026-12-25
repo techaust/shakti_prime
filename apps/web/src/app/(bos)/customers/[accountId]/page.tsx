@@ -37,6 +37,7 @@ import {
 import { ErasureWaitsLine } from '../../../../components/privacy/erasure-waits-line';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureLater } from '../../../../components/screens/failure-later';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -106,35 +107,37 @@ export default async function CustomerPage({
   const view: CustomerPageView = wanted === 'papers' && !papers ? 'open' : wanted;
   const companies = companyNames(access);
   return (
-    <CustomerScreen
-      header={header.data}
-      view={view}
-      companies={companies}
-      showCompany={principal.entityIds.length > 1}
-      rights={{
-        papers,
-        claim: hasGrant(principal.permissions, 'inventory.warranty.write', 'entity'),
-        newLead: can('crm.lead.write', 'own') && can('crm.account.write', 'own'),
-      }}
-      proofLimit={header.data.canEdit ? limitOf('consent_evidence') : undefined}
-      notice={header.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
-    >
-      {view === 'open' ? (
-        <Open header={header.data} mayCompare={can('crm.lead.merge', 'team')} />
-      ) : view === 'orders' ? (
-        <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
-      ) : view === 'papers' ? (
-        <Papers
-          header={header.data}
-          readsProjects={can('projects.read', 'own')}
-          mayAsk={can('projects.write', 'own')}
-        />
-      ) : view === 'people' ? (
-        <People header={header.data} companies={companies} />
-      ) : (
-        <History header={header.data} query={query} />
-      )}
-    </CustomerScreen>
+    <DrawnFor>
+      <CustomerScreen
+        header={header.data}
+        view={view}
+        companies={companies}
+        showCompany={principal.entityIds.length > 1}
+        rights={{
+          papers,
+          claim: hasGrant(principal.permissions, 'inventory.warranty.write', 'entity'),
+          newLead: can('crm.lead.write', 'own') && can('crm.account.write', 'own'),
+        }}
+        proofLimit={header.data.canEdit ? limitOf('consent_evidence') : undefined}
+        notice={header.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
+      >
+        {view === 'open' ? (
+          <Open header={header.data} mayCompare={can('crm.lead.merge', 'team')} />
+        ) : view === 'orders' ? (
+          <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
+        ) : view === 'papers' ? (
+          <Papers
+            header={header.data}
+            readsProjects={can('projects.read', 'own')}
+            mayAsk={can('projects.write', 'own')}
+          />
+        ) : view === 'people' ? (
+          <People header={header.data} companies={companies} />
+        ) : (
+          <History header={header.data} query={query} />
+        )}
+      </CustomerScreen>
+    </DrawnFor>
   );
 }
 

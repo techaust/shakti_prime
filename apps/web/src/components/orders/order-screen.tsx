@@ -18,7 +18,7 @@ import { FailureMessage } from '../screens/failure';
 import { RecordColumns } from '../screens/record-columns';
 import { RecordNotice, RecordWatch, useRecord, useRecordCommand } from '../screens/record-watch';
 import { useFollowing } from '../screens/use-following';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { PageMore } from '../shell/page-more';
 import type { OrderQuestion } from './order-questions';
 import { OrderStanding } from './order-standing';
@@ -248,6 +248,6 @@ function OrderPage({
           }}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { watchFields } from './typed-fields';
+import { keepTab, watchFields } from './typed-fields';
 import { unsavedParts } from './unsaved';
-import { keepTab, workInHand } from './work-in-hand';
+import { workInHand } from './work-in-hand';
 
 /** A field as far as this reads it: what it is, what it holds, and what it stands in. */
 class FakeField extends EventTarget {

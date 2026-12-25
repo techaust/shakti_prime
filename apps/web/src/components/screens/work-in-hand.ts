@@ -1,5 +1,5 @@
-import { fields, heldBy, type Held } from './typed-fields';
-import { unsavedParts } from './unsaved';
+import { fields, heldBy, kept, type Held } from './typed-fields';
+import { heldPresses, unsavedParts } from './unsaved';
 
 /**
  * Whether something on the page would be lost if the page were loaded again now, asked when another
@@ -12,11 +12,13 @@ import { unsavedParts } from './unsaved';
  *  - a field that holds something else than when the person came to it, also where the form no
  *    longer shows it (an earlier step), but not a search or a filter the page's address holds, as
  *    the page opens with it again;
+ *  - a press that waits its ten seconds or has no answer yet (`useHeld()`);
  *  - what a screen holds that is in no field, as a live talk is (`keepTab()`).
  */
 export function workInHand(): boolean {
   return (
     [...unsavedParts].some((part) => !part.givenUp) ||
+    heldPresses.size > 0 ||
     kept.size > 0 ||
     document.querySelector(`${DIALOG}, [data-holds-file]`) !== null ||
     [...fields].some(([field, before]) => field instanceof Element && changed(field, before))
@@ -44,15 +46,3 @@ function changed(field: Element, before: Held | undefined): boolean {
 
 /** A tick set by its label counts, whichever way it went. */
 const isTicked = (field: Element) => field.matches('[type="checkbox"], [type="radio"]');
-
-/** What a screen holds that is in no field. */
-const kept = new Set<object>();
-
-/** Keeps the tab from being loaded again until the function it answers is called. */
-export function keepTab(): () => void {
-  const part = {};
-  kept.add(part);
-  return () => {
-    kept.delete(part);
-  };
-}

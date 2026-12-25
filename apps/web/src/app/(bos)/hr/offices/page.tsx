@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { listAttendanceSites } from '../../../../actions/attendance';
 import { OfficesScreen, OfficeTabs } from '../../../../components/hr/offices-screen';
 import { ReadFailed } from '../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -47,12 +48,14 @@ export default async function OfficesPage({
     );
   }
   return (
-    <OfficesScreen
-      key={company.id}
-      company={company}
-      companies={companies}
-      sites={sites.data.sites}
-      defaultRadius={WORKSHOP_DEFAULTS.attendance.geofenceMetres}
-    />
+    <DrawnFor>
+      <OfficesScreen
+        key={company.id}
+        company={company}
+        companies={companies}
+        sites={sites.data.sites}
+        defaultRadius={WORKSHOP_DEFAULTS.attendance.geofenceMetres}
+      />
+    </DrawnFor>
   );
 }

@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { tallyComputers } from '../../../../../../actions/tally-computers';
 import { FailedRead } from '../../../../../../components/integrations/failed-read';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { ComputerSetup } from '../../../../../../components/tally/computer-setup';
 import { navRequires } from '../../../../../../nav';
@@ -44,12 +45,21 @@ export default async function ComputerSetupPage({
       </Page>
     );
   }
-  if (asked === undefined) return <ComputerSetup />;
+  if (asked === undefined)
+    return (
+      <DrawnFor>
+        <ComputerSetup />
+      </DrawnFor>
+    );
   const found = read.data.computers.find(
     (c) => c.connector.id === asked && c.connector.revokedAt === null,
   );
   // Stopped meanwhile, or an address from elsewhere: the page of the computers says how it stands.
   if (found === undefined) redirect('/admin/integrations/tally');
   const { id, name, keyHint, nextKeyHint } = found.connector;
-  return <ComputerSetup computer={{ id, name, keyHint, nextKeyHint }} />;
+  return (
+    <DrawnFor>
+      <ComputerSetup computer={{ id, name, keyHint, nextKeyHint }} />
+    </DrawnFor>
+  );
 }

@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { listReferralPartners } from '../../actions/crm-settings';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { PartnersTable } from './partners-table';
 
 /** The dialogs, fetched when one is first opened. */
@@ -86,7 +86,7 @@ export function PartnersScreen({
   }
 
   return (
-    <Page
+    <PageLayout
       title={t('referrals')}
       description={t('referralsIntro')}
       width="detail"
@@ -154,7 +154,7 @@ export function PartnersScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

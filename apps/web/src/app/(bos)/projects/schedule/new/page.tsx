@@ -20,6 +20,7 @@ import { ProjectFinder } from '../../../../../components/schedule/project-finder
 import { VisitForm } from '../../../../../components/schedule/visit-form';
 import { StepWords } from '../../../../../components/schedule/visit-parts';
 import { WaitingList } from '../../../../../components/schedule/waiting-list';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenTitle, screenAccess } from '../../../../../screens/access';
@@ -146,59 +147,61 @@ export default async function BookVisitPage({
     droppedOn: place?.who,
   });
   return (
-    <VisitForm
-      // Another project or another time dropped on starts the form afresh.
-      key={`${projectId}:${place?.who ?? ''}:${place?.at ?? ''}`}
-      target={{
-        mode: 'book',
-        ...ref,
-        ...step,
-        visits: ofStep.data.visits.map(({ id, startsAt, engineerId, crewId }) => ({
-          id,
-          startsAt,
-          engineerId,
-          crewId,
-        })),
-      }}
-      title={t('bookTitle')}
-      description={<StepWords step={next} name={name} />}
-      back={back}
-      plan={plan === undefined || offered.offers(plan.who) ? plan : { ...plan, who: '' }}
-      clashes={check?.ok === true ? check.data.conflicts : []}
-      free={free.data.suggestions}
-      holidays={free.data.holidays}
-      today={today}
-      assignees={offered.assignees}
-      names={offered.names}
-      notice={
-        booked === undefined ? undefined : (
-          <NoticeBand
-            tone="plain"
-            title={t('alreadyTitle')}
-            detail={t('already', {
-              day: formatDate(booked.startsAt),
-              time: istTime(booked.startsAt),
-              who: booked.who ?? schedule('someone'),
-            })}
-            action={
-              <Button asChild variant="secondary">
-                <Link href={visitHref(entityId, booked.id)}>{t('seeVisit')}</Link>
-              </Button>
+    <DrawnFor>
+      <VisitForm
+        // Another project or another time dropped on starts the form afresh.
+        key={`${projectId}:${place?.who ?? ''}:${place?.at ?? ''}`}
+        target={{
+          mode: 'book',
+          ...ref,
+          ...step,
+          visits: ofStep.data.visits.map(({ id, startsAt, engineerId, crewId }) => ({
+            id,
+            startsAt,
+            engineerId,
+            crewId,
+          })),
+        }}
+        title={t('bookTitle')}
+        description={<StepWords step={next} name={name} />}
+        back={back}
+        plan={plan === undefined || offered.offers(plan.who) ? plan : { ...plan, who: '' }}
+        clashes={check?.ok === true ? check.data.conflicts : []}
+        free={free.data.suggestions}
+        holidays={free.data.holidays}
+        today={today}
+        assignees={offered.assignees}
+        names={offered.names}
+        notice={
+          booked === undefined ? undefined : (
+            <NoticeBand
+              tone="plain"
+              title={t('alreadyTitle')}
+              detail={t('already', {
+                day: formatDate(booked.startsAt),
+                time: istTime(booked.startsAt),
+                who: booked.who ?? schedule('someone'),
+              })}
+              action={
+                <Button asChild variant="secondary">
+                  <Link href={visitHref(entityId, booked.id)}>{t('seeVisit')}</Link>
+                </Button>
+              }
+            />
+          )
+        }
+        beside={
+          <CustomerBeside
+            view={view.data}
+            contact={contact.ok ? contact.data : undefined}
+            customer={
+              projectRights(principal.id, can, view.data.project).readsCustomers
+                ? customerHref(view.data.project.accountId, entityId)
+                : undefined
             }
           />
-        )
-      }
-      beside={
-        <CustomerBeside
-          view={view.data}
-          contact={contact.ok ? contact.data : undefined}
-          customer={
-            projectRights(principal.id, can, view.data.project).readsCustomers
-              ? customerHref(view.data.project.accountId, entityId)
-              : undefined
-          }
-        />
-      }
-    />
+        }
+      />
+    </DrawnFor>
   );
 }

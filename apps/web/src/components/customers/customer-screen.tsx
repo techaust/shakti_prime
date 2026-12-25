@@ -21,7 +21,7 @@ import { SignalPlace } from '../calling/signal-place';
 import { usePart } from '../screens/use-part';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { PageMore } from '../shell/page-more';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import type { CustomerQuestion } from './customer-question';
 import { useWorkWords } from './work-badge';
 
@@ -278,7 +278,7 @@ export function CustomerScreen({
     t(one === 'orders' && !header.readsLeads ? 'view.ordersOnly' : `view.${one}`);
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       back={{ href: '/customers', label: nav('customers') }}
       title={name}
@@ -360,6 +360,6 @@ export function CustomerScreen({
           onChanged={asks.changed}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }

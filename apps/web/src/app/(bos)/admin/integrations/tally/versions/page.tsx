@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listTallyReleases } from '../../../../../../actions/tally-releases';
 import { FailedRead } from '../../../../../../components/integrations/failed-read';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { ReleaseList } from '../../../../../../components/tally/release-list';
 import { TallyReleases } from '../../../../../../components/tally/tally-releases';
@@ -32,7 +33,12 @@ export default async function TallyVersionsPage() {
       name: 'requestCoversAllCompanies',
     }),
   ]);
-  if (releases.ok && coversGroup) return <TallyReleases releases={releases.data} />;
+  if (releases.ok && coversGroup)
+    return (
+      <DrawnFor>
+        <TallyReleases releases={releases.data} />
+      </DrawnFor>
+    );
   return (
     <Page
       title={t('heading')}

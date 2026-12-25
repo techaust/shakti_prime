@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { countShiftPeople, listShifts } from '../../../../actions/hr';
 import { ShiftsScreen } from '../../../../components/hr/shifts-screen';
 import { ReadFailed } from '../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../screens/access';
@@ -42,18 +43,20 @@ export default async function ShiftsPage() {
   }
   const day = WORKSHOP_DEFAULTS.hr;
   return (
-    <ShiftsScreen
-      initial={list.data}
-      people={people.ok ? people.data : undefined}
-      companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
-      coversGroup={coversGroup}
-      canChooseAll={canChooseAllCompanies(screen)}
-      start={{
-        startTime: day.workdayStart,
-        endTime: day.workdayEnd,
-        lunchMinutes: day.lunchMinutes,
-        graceMinutes: day.graceMinutes,
-      }}
-    />
+    <DrawnFor>
+      <ShiftsScreen
+        initial={list.data}
+        people={people.ok ? people.data : undefined}
+        companies={settingCompanies(principal, access, coversGroup, t('wholeGroup'))}
+        coversGroup={coversGroup}
+        canChooseAll={canChooseAllCompanies(screen)}
+        start={{
+          startTime: day.workdayStart,
+          endTime: day.workdayEnd,
+          lunchMinutes: day.lunchMinutes,
+          graceMinutes: day.graceMinutes,
+        }}
+      />
+    </DrawnFor>
   );
 }

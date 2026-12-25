@@ -1,6 +1,7 @@
 import { STAFF_ROLE_KEYS } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { loadProjectStaff } from '../../../../../../actions/project-board';
 import { FormUnavailable } from '../../../../../../components/projects/form-unavailable';
 import { PeopleForm } from '../../../../../../components/projects/people-form';
@@ -42,13 +43,15 @@ export default async function PeoplePage({ params, searchParams }: Props) {
   const { owner, people } = staff.data.now;
   const onIt = new Set([owner?.id, ...people.map((person) => person.id)]);
   return (
-    <PeopleForm
-      project={{ entityId: ids.entityId, id: ids.projectId }}
-      staff={staff.data}
-      chosen={view.people.filter((person) => onIt.has(person.id))}
-      roles={Object.fromEntries(STAFF_ROLE_KEYS.map((key) => [key, roles(key)]))}
-      name={name}
-      back={back}
-    />
+    <DrawnFor>
+      <PeopleForm
+        project={{ entityId: ids.entityId, id: ids.projectId }}
+        staff={staff.data}
+        chosen={view.people.filter((person) => onIt.has(person.id))}
+        roles={Object.fromEntries(STAFF_ROLE_KEYS.map((key) => [key, roles(key)]))}
+        name={name}
+        back={back}
+      />
+    </DrawnFor>
   );
 }

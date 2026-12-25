@@ -5,6 +5,7 @@ import { CompanyTabs } from '../../../../components/companies/company-tabs';
 import { ReadFailed } from '../../../../components/companies/read-failed';
 import { PaymentTermsScreen } from '../../../../components/finance/payment-terms-screen';
 import { TermsEditor } from '../../../../components/finance/terms-form';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -66,12 +67,14 @@ export default async function PaymentTermsPage({
     );
   }
   return (
-    <PaymentTermsScreen
-      key={company.id}
-      company={company}
-      companies={companies}
-      terms={terms.data}
-      initialLine={line}
-    />
+    <DrawnFor>
+      <PaymentTermsScreen
+        key={company.id}
+        company={company}
+        companies={companies}
+        terms={terms.data}
+        initialLine={line}
+      />
+    </DrawnFor>
   );
 }

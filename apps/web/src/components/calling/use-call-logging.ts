@@ -9,7 +9,7 @@ import type { CallableLead } from './callable-lead';
 import type { DialledCall } from './use-dialling';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { settle } from '../screens/settle';
-import { useHeld, type HeldAction } from '../screens/use-held';
+import { heldWith, useHeld, type HeldAction } from '../screens/use-held';
 
 /** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
 export interface PlacedCall {
@@ -193,7 +193,7 @@ export function useCallLogging(
   );
 
   const hold = useHeld<HeldCall, LogCallResultDto>({
-    send: (press) => logCall(heldInput(press), press.key),
+    send: (press) => logCall(heldInput(press), heldWith(press)),
     onSent: ({ input }, result) => {
       const { entityId, opportunityId, accountId, customerName } = input;
       settled(opportunityId);

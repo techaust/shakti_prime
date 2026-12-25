@@ -1,7 +1,7 @@
 import type { ActionResult } from '../../actions/result';
 import { settle } from './settle';
-import { signInAfter } from './sign-in-after';
-import type { CommandFailure } from './use-command';
+import { lookIfChanged } from './opened-for';
+import { sentWith, type CommandFailure } from './use-command';
 
 /** How long a press is kept on the page before it is sent. */
 export const HOLD_MS = 10_000;
@@ -10,14 +10,19 @@ export const HOLD_MS = 10_000;
 export const LEAVE_WAIT_MS = 10_000;
 
 /**
- * One press: what it was for, the key it is sent with, and when the person pressed. The key goes
- * with `input` alone, so the time stays out of `input`: a screen reads it from `pressedAt`.
+ * One press: what it was for, the key it is sent with, the companies the screen was opened for,
+ * and when the person pressed. The key goes with `input` alone, so the time stays out of `input`: a
+ * screen reads it from `pressedAt`. An action takes the key and the companies as `heldWith()`.
  */
 export interface HeldAction<I> {
   input: I;
   key: string;
+  openedFor: readonly number[];
   pressedAt: Date;
 }
+
+/** What an action takes beside the details of a held press. */
+export const heldWith = ({ key, openedFor }: HeldAction<unknown>) => sentWith(key, openedFor);
 
 export interface HoldOptions<I, T> {
   /**
@@ -68,9 +73,8 @@ export interface HoldPage {
     closing: () => boolean;
     leaving: (leave: () => void) => void;
   }) => () => void;
-  /** The page's address, for the way back after signing in. */
-  pathname: () => string;
-  goTo: (address: string) => void;
+  /** Goes to sign-in, and back to this page afterwards. */
+  signIn: () => void;
 }
 
 /** What keeps the clock still: each has to go before it runs again. */
@@ -113,13 +117,15 @@ export function createHold<I, T>(
   clock: HoldClock,
   page: HoldPage,
   newKey: () => string,
+  /** The companies the screen was opened for (`useOpenedFor()`); a press keeps them with its key. */
+  openedFor: readonly number[] = [],
 ) {
   let options = first;
   let view: HoldView<I> = { held: null, sending: [], endsAt: null, leaving: false };
   let gone = false;
   let failures = 0;
-  /** Where an ended sign-in sends the person, once every press on its way has its answer. */
-  let signIn: string | undefined;
+  /** The sign-in has ended: the person signs in once every press on its way has its answer. */
+  let signIn = false;
   /** What was left of the ten seconds when the clock last stood still or started. */
   let left = HOLD_MS;
   const paused = new Set<PausedBy>();
@@ -208,21 +214,21 @@ export function createHold<I, T>(
       if (wayOut !== undefined) refused.push(action);
       const { error, reference, field } = result;
       options.onRefused(action, { error, reference, field, attempt: failures }, { gone });
-      signIn ??= signInAfter(error, page.pathname());
+      lookIfChanged(error);
+      signIn ||= error === 'unauthorized';
       // The press still held is refused too: the screen is told of it before the page goes.
-      if (signIn !== undefined) sendHeld();
+      if (signIn) sendHeld();
     }
     if (view.sending.length > 0) return;
-    if (signIn === undefined) {
+    if (!signIn) {
       endWait();
       return;
     }
-    const address = signIn;
-    signIn = undefined;
+    signIn = false;
     // Signed out already: there is nothing left to leave.
     stopWaiting?.();
     wayOut = undefined;
-    page.goTo(address);
+    page.signIn();
   }
 
   return {
@@ -267,8 +273,8 @@ export function createHold<I, T>(
       for (const by of resting) paused.add(by);
       left = HOLD_MS;
       const action: HeldAction<I> = same
-        ? { input, key: again.key, pressedAt: again.pressedAt }
-        : { input, key: newKey(), pressedAt: new Date(clock.now()) };
+        ? { ...again, input }
+        : { input, key: newKey(), openedFor, pressedAt: new Date(clock.now()) };
       change({ held: action, endsAt: resting.length > 0 ? null : runClock() });
       // Nobody can see the notice, or the person is on the way out already.
       if (gone || view.leaving || page.hidden()) sendHeld();

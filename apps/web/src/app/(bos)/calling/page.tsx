@@ -7,6 +7,7 @@ import { loadLeadPage } from '../../../actions/leads-page';
 import { CallingScreen } from '../../../components/calling/calling-screen';
 import { TeamQueues } from '../../../components/calling/team-queues';
 import { PartFailure } from '../../../components/calling/signal';
+import { DrawnFor } from '../../../components/shell/drawn-for';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -96,20 +97,22 @@ export default async function CallingPage({
   const company =
     member?.entityId === undefined || !several ? undefined : companies[member.entityId];
   return (
-    <CallingScreen
-      key={member === undefined ? 'mine' : `${member.callerId}-${String(member.entityId)}`}
-      initialQueue={queue.data}
-      initialLead={lead?.ok === true ? lead.data : null}
-      companies={companies}
-      severalCompanies={several}
-      {...(member === undefined ? {} : { member })}
-      {...(callerName === undefined
-        ? {}
-        : {
-            callerName:
-              company === undefined ? callerName : t('viewingIn', { name: callerName, company }),
-          })}
-      {...(back === undefined ? {} : { back })}
-    />
+    <DrawnFor>
+      <CallingScreen
+        key={member === undefined ? 'mine' : `${member.callerId}-${String(member.entityId)}`}
+        initialQueue={queue.data}
+        initialLead={lead?.ok === true ? lead.data : null}
+        companies={companies}
+        severalCompanies={several}
+        {...(member === undefined ? {} : { member })}
+        {...(callerName === undefined
+          ? {}
+          : {
+              callerName:
+                company === undefined ? callerName : t('viewingIn', { name: callerName, company }),
+            })}
+        {...(back === undefined ? {} : { back })}
+      />
+    </DrawnFor>
   );
 }

@@ -30,7 +30,7 @@ import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { askBeforeLeaving } from '../screens/unsaved';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { FileText } from './file-text';
 import { CORRECT_FORM } from './parts';
 
@@ -223,7 +223,7 @@ export function KnowledgeFileScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       title={file.title}
       width="detail"
       back={{
@@ -346,7 +346,7 @@ export function KnowledgeFileScreen({
           }}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 
   function factsOf(of: KnowledgeFileFactsDto) {

@@ -1,6 +1,8 @@
 import { DrawnFor } from './drawn-for';
 import { PageLayout, type PageProps } from './page-layout';
 
+export type { PageProps, PageWidth } from './page-layout';
+
 /**
  * A screen inside the app shell. Its header is the one place for the way back, the title with its
  * state, a line under it, and what the page does: one main action, at most one other, and the rest

@@ -11,7 +11,7 @@ import { commitProgress, isStalled } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { checkProgress } from './progress-check';
@@ -107,7 +107,7 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
   }, [job.entityId, job.id, job.committedRows, added, round]);
 
   return (
-    <Page
+    <PageLayout
       title={t('title', { kind, count: job.validRows, shown: formatCount(job.validRows) })}
       description={line(job, company)}
       back={{ href: IMPORTS_PATH, label: imports('back') }}
@@ -158,6 +158,6 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
       <Progress job={current} />
       <p className="text-text-muted">{t('intro')}</p>
       <PrivacyNotes job={job} />
-    </Page>
+    </PageLayout>
   );
 }

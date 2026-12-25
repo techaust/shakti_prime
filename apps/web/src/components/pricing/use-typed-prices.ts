@@ -16,7 +16,7 @@ import { useSayError } from '../../i18n/use-error-words';
 import { formatRupees } from '../../screens/format';
 import { readTypedPrice } from '../../screens/typed-price';
 import { mayBeSaved, settle } from '../screens/settle';
-import { leaveIfSignedOut } from '../screens/use-command';
+import { leaveIfSignedOut, useSentWith } from '../screens/use-command';
 
 /** One box of the list, from the first letter typed in it until it is put back. */
 export interface TypedBox {
@@ -73,6 +73,7 @@ export function useTypedPrices({
   onNoLongerDraft: () => void;
 }) {
   const sayError = useSayError();
+  const sentWith = useSentWith();
   const t = useTranslations('priceMaster.sheet');
   const [boxes, setBoxes] = useState<Readonly<Record<string, TypedBox>>>({});
   /** The rows a price was typed on, as they stand now. */
@@ -218,7 +219,9 @@ export function useTypedPrices({
       // Unknown from the moment it leaves until its answer is here.
       unknown.current.set(row.id, { price, key, seen });
       const target = row.kind === 'item' ? { itemId: row.id } : { kitId: row.id };
-      const answer = await settle(() => setPrice({ priceListId, ...target, price, seen }, key));
+      const answer = await settle(() =>
+        setPrice({ priceListId, ...target, price, seen }, sentWith(key)),
+      );
       if (!answer.ok) leaveIfSignedOut(answer.error);
       const lost = !answer.ok && mayBeSaved(answer);
       if (!lost) unknown.current.delete(row.id);

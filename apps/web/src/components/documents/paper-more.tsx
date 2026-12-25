@@ -13,7 +13,7 @@ import { useTransition, type ComponentProps } from 'react';
 import { setDocumentRequirement } from '../../actions/documents';
 import { useSayError } from '../../i18n/use-error-words';
 import { settle } from '../screens/settle';
-import { leaveIfSignedOut } from '../screens/use-command';
+import { leaveIfSignedOut, useSentWith } from '../screens/use-command';
 import { useChangedWords } from '../settings-work/changed-words';
 
 /**
@@ -41,6 +41,7 @@ export function PaperMore({
     docs(`requirement.${field as DocumentRequirementKey}`),
   );
   const sayError = useSayError();
+  const sentWith = useSentWith();
   const router = useRouter();
   const [pending, start] = useTransition();
 
@@ -53,7 +54,7 @@ export function PaperMore({
       const answer = await settle(() =>
         setDocumentRequirement(
           { mode: 'move', entityId, flow, stepKey, requirementKey, opened, by },
-          crypto.randomUUID(),
+          sentWith(),
         ),
       );
       if (answer.ok) toast.success(t('moved', { requirement: name }));

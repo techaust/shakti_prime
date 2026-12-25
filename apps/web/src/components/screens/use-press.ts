@@ -5,7 +5,8 @@ import type { ActionResult } from '../../actions/result';
 import { usePerson } from './person';
 import { keepPress, keptPress, lookUp, type Kept, type Outcome } from './press-outcome';
 import { answerLost, settle } from './settle';
-import { useCommand, type CommandFailure } from './use-command';
+import { useOpenedFor } from './opened-for';
+import { keyOf, sentWith, useCommand, type CommandFailure } from './use-command';
 
 /**
  * What a press goes on to do. `earlier` says that it opened what an earlier press had made in place
@@ -30,6 +31,8 @@ export type Landed<T> = (data: T, earlier: boolean) => void;
  * it, and tells `onEarlier` of what it made. After "nothing was saved" the next press is sent under
  * that same key, since the server takes a key once: should the lost press land late after all, no
  * second document is made, and the page opens the one there is (`earlier`).
+ *
+ * Whatever key a press takes, the companies the page was opened for go with it, as with any other.
  */
 export function usePress<T, I = unknown>(
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>,
@@ -45,6 +48,7 @@ export function usePress<T, I = unknown>(
   } = {},
 ) {
   const person = usePerson();
+  const openedFor = useOpenedFor();
   const name = place === undefined || person === undefined ? undefined : `${person}:${place}`;
   /** The key of the press nobody knows the end of. */
   const doubted = useRef<string | undefined>(undefined);
@@ -76,11 +80,11 @@ export function usePress<T, I = unknown>(
 
   const send = useCallback(
     async (input: I | undefined, fresh?: unknown): Promise<ActionResult<T>> => {
-      const key = doubted.current ?? (keptPress(name) ?? own.current)?.key ?? String(fresh);
+      const key = doubted.current ?? (keptPress(name) ?? own.current)?.key ?? keyOf(fresh);
       wasEarlier.current = false;
       if (doubted.current === undefined) {
         keep({ key, told: false });
-        const result = await settle(() => action(input as I, key));
+        const result = await settle(() => action(input as I, sentWith(key, openedFor)));
         // The key is used already: an earlier press landed after all, and is what is asked for.
         const landed = !result.ok && result.error === 'idempotency_mismatch';
         if (result.ok || (!answerLost(result) && !landed)) {
@@ -96,7 +100,7 @@ export function usePress<T, I = unknown>(
         error: outcome.state === 'none' ? 'answer_not_saved' : 'answer_unknown',
       };
     },
-    [action, keep, name, settled],
+    [action, keep, name, openedFor, settled],
   );
 
   const { run: sendIt, forget, pending, failure } = useCommand<T, I | undefined>(send);
