@@ -1,7 +1,6 @@
 'use client';
 
 import type {
-  ItemVendorDto,
   PurchaseOrderRefDto,
   VendorDto,
   VendorQuoteDto,
@@ -26,6 +25,7 @@ import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
 import {
   changedLines,
+  itemLine,
   lineBox,
   lineProblems,
   linesToSend,
@@ -52,18 +52,12 @@ export type VendorSheet = VendorSheetDto | VendorSheetWithQuotesDto;
 const FORM = 'purchase-order-form';
 const quotesOf = (sheet: VendorSheet | undefined): readonly VendorQuoteDto[] =>
   sheet !== undefined && 'quotes' in sheet ? sheet.quotes : [];
-const lineOf = (item: ItemVendorDto): DraftLine => ({
-  itemId: item.itemId,
-  name: item.itemName,
-  sku: item.sku,
-  unit: item.unit,
-  qty: '',
-});
 
 // What a new order starts with, and the items once a vendor is known, come when they are needed.
 // `lazy` alone, since Next.js's `dynamic` weighs more here than the smaller parts it would fetch.
 const OrderStart = lazy(() => import('./order-start').then((m) => ({ default: m.OrderStart })));
-const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.OrderItems })));
+const loadLines = () => import('./order-lines');
+const OrderItems = lazy(() => loadLines().then((m) => ({ default: m.OrderItems })));
 
 /**
  * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the vendor
@@ -121,7 +115,7 @@ export function OrderForm({
 
   const wantedLine = (from: VendorSheet | undefined): DraftLine[] => {
     const item = from?.items.find((i) => i.itemId === wanted);
-    return item === undefined ? [] : [lineOf(item)];
+    return item === undefined ? [] : [itemLine(item)];
   };
   const [companyId, setCompanyId] = useState(entityId);
   const [vendor, setVendor] = useState<Pick<VendorDto, 'id' | 'name'> | undefined>(
@@ -199,14 +193,10 @@ export function OrderForm({
       : []),
     ...lines.flatMap((line) => {
       const wrong = lineProblems(line, canRate, quotesOfLine(line.itemId));
-      return [
-        ...(wrong.qty === undefined
-          ? []
-          : [{ box: lineBox('qty', line.itemId), says: t(wrong.qty) }]),
-        ...(wrong.rate === undefined
-          ? []
-          : [{ box: lineBox('rate', line.itemId), says: t(wrong.rate) }]),
-      ];
+      return (['qty', 'rate'] as const).flatMap((kind) => {
+        const says = wrong[kind];
+        return says === undefined ? [] : [{ box: lineBox(kind, line.itemId), says: t(says) }];
+      });
     }),
     ...(vendor !== undefined && lines.length === 0
       ? [{ box: 'order-add-item', says: t('linesMissing') }]
@@ -224,27 +214,13 @@ export function OrderForm({
       },
     );
   };
-  const chooseVendor = (chosen: { id: string; name: string }) => {
+  /** Another vendor, or none yet. Each supplies its own items, so the lines go with the vendor. */
+  const chooseVendor = (chosen?: { id: string; name: string }) => {
     setVendor(chosen);
-    next.current = 'order-change-vendor';
-    readVendor(chosen);
-  };
-  /** Each vendor supplies its own items, so the lines go with the vendor. */
-  const dropVendor = () => {
-    setVendor(undefined);
     setSheet(undefined);
     write({ lines: [] });
-    next.current = 'order-vendor';
-  };
-  const setLine = (itemId: string, change: Partial<DraftLine>) => {
-    setLines((now) => now.map((l) => (l.itemId === itemId ? { ...l, ...change } : l)));
-  };
-  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
-  const removeLine = (itemId: string) => {
-    const at = lines.findIndex((l) => l.itemId === itemId);
-    const near = lines[at + 1] ?? lines[at - 1];
-    next.current = near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`;
-    write({ lines: lines.filter((l) => l.itemId !== itemId) });
+    next.current = chosen === undefined ? 'order-vendor' : 'order-change-vendor';
+    if (chosen !== undefined) readVendor(chosen);
   };
 
   const save = (event: SyntheticEvent) => {
@@ -279,8 +255,7 @@ export function OrderForm({
         onFailed: (failure) => {
           if (failure.asRead !== undefined && draft !== undefined) {
             setTold(null);
-            // Fetched only now, since a draft is seldom changed by two people at once.
-            void import('./order-moved')
+            void loadLines()
               .then((part) => part.readMoved(draft, hubs, failure))
               .then(
                 (moved) => {
@@ -330,7 +305,6 @@ export function OrderForm({
               vendor={vendor}
               lines={lines.length}
               onVendor={chooseVendor}
-              onAnotherVendor={dropVendor}
               wrongIn={wrongIn}
               refused={fieldError('vendorId')}
               onShown={takeFocus}
@@ -395,12 +369,10 @@ export function OrderForm({
                 quotes={quotesOf(sheet)}
                 entityId={companyId}
                 wrongIn={wrongIn}
-                onAdd={(item) => {
-                  setLines((now) => [...now, lineOf(item)]);
-                  next.current = lineBox('qty', item.itemId);
+                onLines={(change, focusOn) => {
+                  setLines(change);
+                  next.current = focusOn;
                 }}
-                onChange={setLine}
-                onRemove={removeLine}
                 onShown={takeFocus}
               />
             </Suspense>

@@ -162,11 +162,16 @@ afterAll(async () => {
 });
 
 const linesOf = (qty: string, rate: string) => [{ itemId: f.cable, qty, rate }];
-const change = (id: string, qty: string, rate: string, by = other) =>
-  executeCommand(by, {}, updatePurchaseOrder, {
-    purchaseOrderId: id,
-    lines: linesOf(qty, rate),
-  });
+const change = async (id: string, qty: string, rate: string, by = other) =>
+  executeCommand(
+    by,
+    {},
+    updatePurchaseOrder,
+    (await asShownNow(updatePurchaseOrder, {
+      purchaseOrderId: id,
+      lines: linesOf(qty, rate),
+    })) as z.input<typeof updatePurchaseOrder.input>,
+  );
 
 async function draft(): Promise<string> {
   const order: PurchaseOrderRefDto = await executeCommand(reader, {}, createPurchaseOrder, {

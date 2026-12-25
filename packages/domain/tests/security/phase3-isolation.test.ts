@@ -831,6 +831,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   readVendor: 'getVendor’s read, on its transaction',
   readContacts: 'getVendor’s read, on its transaction',
   readItemLinks: 'getVendor’s read, on its transaction',
+  readItemVendorFacts: 'getItemVendorFacts’s read, on its transaction',
   readVendorSheet: 'getVendor’s read, on its transaction',
   readQuotes: 'getVendor’s read of the quotes, after its rate check',
 };

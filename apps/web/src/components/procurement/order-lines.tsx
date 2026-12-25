@@ -9,13 +9,24 @@ import type { ReactNode } from 'react';
 import { vendorHref } from '../../screens/buying-links';
 import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
-import { lineBox, shownRate, type DraftLine, type QuotedRate } from '../../screens/order-draft';
+import {
+  itemLine,
+  lineBox,
+  shownRate,
+  type DraftLine,
+  type QuotedRate,
+} from '../../screens/order-draft';
 import { byThePiece } from '../../screens/order-quantities';
 import { FailureMessage } from '../screens/failure';
 import { useCommaWords } from '../screens/use-comma-words';
 import type { CommandFailure } from '../screens/use-command';
 import { ItemPicker } from './item-picker';
+import type * as OrderMoved from './order-moved';
 import { useShown } from './use-shown';
+
+/** Reads again a draft that was changed meanwhile; fetched only then, since that is seldom. */
+export const readMoved: typeof OrderMoved.readMoved = async (...of) =>
+  (await import('./order-moved')).readMoved(...of);
 
 const wholeDay = (day: ReactNode) => <span className="md:whitespace-nowrap">{day}</span>;
 
@@ -41,17 +52,18 @@ export function OrderItems({
   items,
   unread,
   onReadAgain,
-  onAdd,
+  onLines,
   onShown,
   ...of
-}: LinesProps & {
+}: Omit<LinesProps, 'onChange' | 'onRemove'> & {
   vendorId: string;
   /** What the vendor supplies; none while it is read. */
   items: readonly ItemVendorDto[] | undefined;
   /** Why the vendor's items could not be read. */
   unread: CommandFailure | undefined;
   onReadAgain: () => void;
-  onAdd: (item: ItemVendorDto) => void;
+  /** Changes the lines, and names the box or button that takes the keyboard's place, if one does. */
+  onLines: (change: (now: DraftLine[]) => DraftLine[], focusOn?: string) => void;
   /** Told once the items stand, for the keyboard's place. */
   onShown: () => void;
 }) {
@@ -59,9 +71,23 @@ export function OrderItems({
   const { lines, canRate, wrongIn } = of;
   const addable = items?.filter((item) => !lines.some((line) => line.itemId === item.itemId));
   useShown(onShown);
+  const change = (itemId: string, to: Partial<DraftLine>) => {
+    onLines((now) => now.map((l) => (l.itemId === itemId ? { ...l, ...to } : l)));
+  };
+  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
+  const remove = (itemId: string) => {
+    const at = lines.findIndex((l) => l.itemId === itemId);
+    const near = lines[at + 1] ?? lines[at - 1];
+    onLines(
+      (now) => now.filter((l) => l.itemId !== itemId),
+      near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`,
+    );
+  };
   return (
     <>
-      {lines.length === 0 ? null : <OrderLines {...of} quotesRead={items !== undefined} />}
+      {lines.length === 0 ? null : (
+        <OrderLines {...of} quotesRead={items !== undefined} onChange={change} onRemove={remove} />
+      )}
       {unread !== undefined ? (
         <div className="flex flex-col items-start gap-3">
           <FailureMessage failure={unread} />
@@ -86,7 +112,13 @@ export function OrderItems({
       ) : addable.length === 0 ? (
         <p className="text-text-muted">{t('allAdded')}</p>
       ) : (
-        <ItemPicker items={addable} error={wrongIn('order-add-item')} onChoose={onAdd} />
+        <ItemPicker
+          items={addable}
+          error={wrongIn('order-add-item')}
+          onChoose={(item) => {
+            onLines((now) => [...now, itemLine(item)], lineBox('qty', item.itemId));
+          }}
+        />
       )}
       {canRate && lines.length > 0 ? <p className="text-text-muted">{t('sumsLater')}</p> : null}
     </>

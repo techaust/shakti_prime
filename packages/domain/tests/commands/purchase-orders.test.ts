@@ -1905,7 +1905,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
       runCommand(
         cancelPurchaseOrder,
         { context, audit, outbox: cancelled },
-        { purchaseOrderId: po.id, reason: 'Vendor out of stock' },
+        { purchaseOrderId: po.id, reason: 'Vendor out of stock', seen: { state: 'approved' } },
       ),
     );
     const print = (version: number) => ({

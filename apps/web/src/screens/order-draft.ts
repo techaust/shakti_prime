@@ -1,7 +1,12 @@
 // A purchase order as its form keeps it while a person writes (docs/03-roadmap-appendix/phase3.md
 // §7.2): the lines, the rate each box shows and what it sends, and what is still missing. No amount
 // and no tax is worked out here; the server does both when the draft is saved.
-import type { ItemUnit, PurchaseOrderLineInput, VendorQuoteDto } from '@shakti/contracts';
+import type {
+  ItemUnit,
+  ItemVendorDto,
+  PurchaseOrderLineInput,
+  VendorQuoteDto,
+} from '@shakti/contracts';
 import { quantityFromTyped } from './typed-quantity';
 import { rateFromTyped } from './typed-rate';
 
@@ -133,6 +138,15 @@ export function savedLine(
     savedRate: rate == null ? undefined : plainNumber(rate),
   };
 }
+
+/** A line of an item just put on, its quantity still to be typed. */
+export const itemLine = (item: ItemVendorDto): DraftLine => ({
+  itemId: item.itemId,
+  name: item.itemName,
+  sku: item.sku,
+  unit: item.unit,
+  qty: '',
+});
 
 /** A line's boxes, named by its item so that a wrong one can take the focus. */
 export const lineBox = (kind: 'qty' | 'rate', itemId: string) => `line-${kind}-${itemId}`;

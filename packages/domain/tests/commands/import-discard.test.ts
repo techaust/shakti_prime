@@ -594,6 +594,7 @@ describe('a check or an adding that runs at that moment', () => {
     second: Command<z.ZodType, z.ZodType>,
     input: unknown,
   ): Promise<unknown> {
+    const pressed = await asShownNow(first, input);
     let ready!: (pid: number) => void;
     const held = new Promise<number>((resolve) => {
       ready = resolve;
@@ -603,7 +604,7 @@ describe('a check or an adding that runs at that moment', () => {
       release = resolve;
     });
     const holder = asPrincipal(gm, async (context) => {
-      await runCommand(first, { context, audit, outbox }, input);
+      await runCommand(first, { context, audit, outbox }, pressed);
       const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
         pid: number;
       }[];
