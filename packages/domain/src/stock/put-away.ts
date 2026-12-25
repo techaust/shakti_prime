@@ -73,15 +73,17 @@ export async function receiptLinesInReceiving(
     select a.receipt_id as "receiptId", a.id as "receiptLineId", a.item_id as "itemId",
            a.bin_id as "binId", a.tracked, d.qty::numeric(12, 3)::text as qty
       from asked a
+      -- Joined once: worked out line by line, the running total is added up anew for each of them.
+      left join (select c.line_id, least(c.qty, w.qty - c.newer) as qty
+                   from counted c
+                   join wanted w on w.item_id = c.item_id and w.bin_id = c.bin_id) n
+        on n.line_id = a.id and not a.tracked
       cross join lateral (
         select case when a.tracked
                     then (select count(*)::numeric from serials s
                            where s.receipt_line_id = a.id and s.bin_id = a.bin_id
                              and s.state = 'in_stock')
-                    else (select least(c.qty, w.qty - c.newer)
-                            from counted c
-                            join wanted w on w.item_id = c.item_id and w.bin_id = c.bin_id
-                           where c.line_id = a.id) end as qty) d
+                    else n.qty end as qty) d
      where d.qty > 0
      order by a.receipt_id, a.id`)) as unknown as ReceiptLineInReceiving[];
   return rows;

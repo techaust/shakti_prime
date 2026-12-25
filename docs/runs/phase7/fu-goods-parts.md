@@ -17,12 +17,14 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 ## Report
 
-### 25-12-2026, on the lead's VM: a fresh database needed
+### 25-12-2026, on the lead's VM
 
-All four points are written and pushed as `wip`; **none is proven on Postgres yet**. The first draft of `0512` ran on this slot's database and the file was corrected afterwards, so the migrator refuses it ("edited after it ran"), as it should. With a new database on 54333 the checks go on where they stopped.
+**Two departures from the plan, for the lead**
+1. **The dispatch gate keeps its own comparison.** §6 of the plan lets `app.dispatch_gate()` ask `app.dispatch_needs_eway()`. Built so, a caller outside the company was told of the e-way bill before anything else, and an existing test of the gate failed. The gate is as it was on `main`; both compare the same `consignment_value` with the same threshold.
+2. **The count beside a company uses the rights its page is read with**, not those held in that company alone, so the number is what the page shows once opened. Nobody gets a number for a company or a list whose page they could not open there: `apps/web/tests/companies-waiting.test.ts` asks every pair of two staff roles in two companies, on all three pages, and finds none.
 
-**For lane A, point 5.** `consignmentShares()` in `packages/domain/src/stock/consignment.ts` owns the value.
-- *Mark ready* asks it through `dispatchShares()` (`commands/inventory/dispatch-consignment.ts`), which takes the order's lock before the challan's number is drawn. An event of point 2 goes after `app.dispatch_ready()`.
+**For lane A, point 5** (green: `e0f5d77ba`)
+- `consignmentShares()` in `packages/domain/src/stock/consignment.ts` owns the value. *Mark ready* asks it through `dispatchShares()` (`commands/inventory/dispatch-consignment.ts`), which takes the order's lock before the challan's number is drawn. An event of point 2 goes after `app.dispatch_ready()`.
 - Goods that come back: `returnedValue(sent, qty)` in the same file, never a sum of your own.
 - A line keeps `value`, or `kit_value` where a part of its kit had no price; never add `kit_value` up over the lines of a kit.
 
@@ -31,34 +33,74 @@ All four points are written and pushed as `wip`; **none is proven on Postgres ye
 - **7:** *Mark ready* names items and quantities (`without`, refused when it is not what is left); a scanned code chooses its own line, over a counted item or no box too; leaving with scans asks.
 - **6:** `inventory.receipt.put_away`, `listReceiptsToPutAway()`, the figure *Items to put away* and its list; *Move* starts at the bin that holds the goods.
 - **8:** `CompaniesWaiting` on Payments due, Tally work and Expense claims; `jobsOf()` leaves out an order cancelled without cost and revenue.
-- The journey `kit-in-parts.spec.ts` (six orders of sending) and its seed; not run.
-
-**What ran, and on which commit**
-
-| Check | Commit | Result |
-|---|---|---|
-| typecheck contracts, db, domain, web | `48243817f` (point 5) | passed (contracts and db on `c5f87fc5a`) |
-| `consignment.test.ts`; print and dispatch units of web | `48243817f` | 13 passed; 318 passed |
-| `dispatch.test.ts` and `returns.test.ts` on Postgres | `48243817f` | passed (71 of the run's 79) |
-| `dispatch-value.test.ts` on Postgres | `48243817f` | **8 failed**: the test gave `1` where a pick takes `1.000`. Mended, not run again |
-| five security files of db | `48243817f` | 586 passed, **14 failed**, two causes, below. Mended, not run again |
-| units of contracts, domain, web, db | `e98036151`, with the tests and the registry mended in `7e1f3d837` | 403; 4,875 and 1 failed; 5,157 and 12 failed; 258 and 1 failed |
-| format:check, copy-lint | the same | passed |
-| lint of the folders | the same | **no result**: it ran out of memory; its exit code said 0. To be run folder by folder |
-
-- **The 14:** 13 were the sweep's own call, which gave ₹1.00 for a line of ₹0.00, and the new guard refused it. One was a real fault of mine: I had let `app.dispatch_gate()` ask `app.dispatch_needs_eway()`, as §6 of the plan says, and a caller outside the company was then told of the e-way bill first. An existing test holds the gate to an answer that does not hang on the caller's rights, so **the gate keeps its own comparison**. That is a departure from §6; both read one threshold and one stored value.
-- **The unit failures:** registries that lacked the new command, figure and action (mended), `docs/data` not regenerated (needs the database), one test that did not wait for the question's code (mended), and **seven of `receive-screen.test.tsx`**, a file and a screen this branch did not touch: `scrollIntoView` is missing in its jsdom. Not compared with `join/two` yet.
-
-**Not run:** the database tests of points 6, 7 and 8, the whole security suite, `db:docs`, `machines:docs`, build, js-budget, journeys, doc links, the plans of the new list, and the proof that each rule's test fails without it (a script is ready; its first run told nothing, since there was no database under it).
+- The journey `kit-in-parts.spec.ts` (six orders of sending) and its seed.
 
 **Decided here**
-- The counts beside a company use the rights its page is read with, not those held in that company alone, so that the number is what the page shows once opened.
 - Several dispatches of one kit on one day: each is judged by itself, as before. A part without a price asks by the whole kits it can belong to.
 - Goods in receiving without serial numbers are counted newest first, since the ledger keeps no pieces apart.
 - *Papers and approvals* shows every company at once already, so it has no such line.
+- Whole kits without part prices, sent one by one, can differ from the line by a paisa.
 
 **For the CA:** whether several consignments of one kit on one day count together for the e-way bill; whether the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
 
 **Pictures, new or changed (none made):** `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home` and `inventory-home-gm-view`, the money pages with a choice of company, the purchase order after a receipt.
+
+#### Where it stands
+
+**Green, and on which commit**
+
+| Check | Commit | Result |
+|---|---|---|
+| migrated from empty; `consignment.test.ts`; dispatch-value, dispatch, returns, field-jobs, dcr-loan-gates, phase3-isolation of the domain | `7f29c6b79` | 13; 137 passed |
+| seven security files of db: dispatch, phase3-isolation, grants, dcr-loan-gates, right-deciders, shared-writes, enum-sync | `032422172` | 733 passed |
+| typecheck contracts, db, domain, web | `7f29c6b79` | passed |
+| units: contracts, domain, db (with `docs/data` made anew) | `7f29c6b79` | 403; 4,876; 259 passed |
+| units of web | `7f29c6b79` | 5,161 passed, 8 failed (below) |
+| copy-lint, format:check | `7f29c6b79` | passed |
+| `companies-waiting.test.ts`, `stock-work-actions.test.ts` on Postgres | `7f29c6b79` | passed |
+| `db:generate` ("No schema changes"), `db:docs`, `machines:docs` | `7f29c6b79` | passed; `docs/data` committed in `59e683183` |
+
+**Red, and why**
+- `picking-screen.test.tsx`, "leaving the page": the question of leaving does not come up in the test. Being looked at; whether the page or the test is at fault is **not known**.
+- `put-away-explain.ts` at `7f29c6b79`: the list ran into the statement timeout with 4,000 receipts, because the running total was worked out anew for each line. Mended in `receiptLinesInReceiving()` (joined once), **not run yet**, neither the plan nor `put-away.test.ts`.
+- `inventory-home`, `line-availability`, `reader-parity` and `several-company-reads` of the domain lacked the new list, or the question of what is not picked. Mended in `59e683183`, not confirmed yet.
+- **Not this branch's.** Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`. `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`. `shared-writes.test.ts` of the domain (`agents.inbox.complete` stands in no list): **still so on `join/two`**. `inbox-reads.test.ts` ("Called Farm" reads `not_called`): this branch touches neither the test nor what it reads; the cause is not known.
+
+**Not run:** the whole `pnpm test:security`; lint (one run over every folder died of memory with exit code 0; go folder by folder with `NODE_OPTIONS=--max-old-space-size=6144`); build; js-budget; every journey; doc links; the last two rules below.
+
+**Next, in this order** (all through `bash tools/integration/heavy.sh`)
+1. `pnpm --filter web exec vitest run src/components/dispatch`, and the domain's `tests/commands/put-away.test.ts tests/queries tests/security` with `--config vitest.security.config.ts`.
+2. `pnpm test:security`, then `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` and `pnpm --filter web js-budget`.
+3. `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test kit-in-parts purchase-orders inventory-home`.
+4. `pnpm --filter @shakti/domain exec tsx tests/spike/put-away-explain.ts`, the lint, `python3 tools/integration/check-doc-links.py`.
+
+**A fresh database:** the journeys want one, as the suites leave rows behind. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
+
+**Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
+
+| Rule | What is taken out | Its test | Seen |
+|---|---|---|---|
+| a kit is shared by its prices | `consignment.ts`: price × needed becomes 1 | `consignment.test.ts` | 4 failed |
+| a part without a price counts the kit | the `!parts.every(priced)` branch | the same | 3 failed |
+| what came back is taken off | the subtraction of the returned value | the same | 2 failed |
+| the remainder goes to one part | `rest` for the greatest share | the same | 8 failed |
+| what stays behind is asked | `assertLeftAsAsked()` in `dispatch.ts` | `dispatch.test.ts`, W21 | 2 failed |
+| a code finds its own line | the lookup narrowed to the open line | `dispatch.test.ts`, W22 | 1 failed |
+| two at one receipt take turns | `lockSetting()` in `put-away.ts` | `put-away.test.ts` | 1 failed |
+| a put-away names its line | `refType` and `refId` of the movement | the same | 1 failed |
+| the quantity shown is what moves | the comparison with the shown quantity | the same | 1 failed |
+| only a shelf of the hub | the check of the chosen shelves | the same | 1 failed |
+| the newest goods are counted first | the order of the running total | the same | 1 failed |
+| a cancelled order without cost is no job | the condition in `job-costs.ts` | `jobs-over-budget.test.ts` | 2 failed |
+| a scan over no box is heard | the hand-over in `use-scanner-keys.ts` | `picking-screen.test.tsx` | 5 failed |
+| a full line still looks a code up | `othersToo` | the same | 2 failed |
+| the question sends what it named | `without` in `dispatch-dialogs.tsx` | `ready-dialog.test.tsx` | 1 failed |
+| a shelf is never guessed | the check in `put-away-form.tsx` | `put-away-form.test.tsx` | 1 failed |
+| other companies are named | `waits > 0` in `companies-waiting.tsx` | the page test of Payments due | 1 failed |
+| prices of the day of the order | `l.created_at <= so.created_at` in `app.dispatch_consignment()` | `dispatch-value.test.ts` | 2 failed |
+| the order is held while it is shared out | `app.dispatch_for_change()` in it | the same | 1 failed |
+| leaving with scans asks | the condition of `useLeaveGuard()` | `picking-screen.test.tsx` | **no proof yet**: the test fails with the rule in place too |
+| the bill is asked by the whole kit | `max(l.kit_value)` in the sum of `app.dispatch_ready()` | `dispatch-value.test.ts` | not run |
+| shares are those of what is picked | the refusal in `app.dispatch_ready()` | the same | not run |
 
 ## Review
