@@ -19,9 +19,10 @@ import { PickingScreen, type PickLine } from './picking-screen';
 
 const actions = vi.hoisted(() => ({ pickDispatch: vi.fn(), resolveDispatchScan: vi.fn() }));
 vi.mock('../../actions/dispatch', () => actions);
-const refresh = vi.hoisted(() => vi.fn());
+// One router for every drawing, as Next.js keeps it: the question of leaving hangs on it.
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/inventory/dispatch/x/pick',
 }));
 vi.mock('./dispatch-tasks', () => ({ TaskButton: () => null }));
