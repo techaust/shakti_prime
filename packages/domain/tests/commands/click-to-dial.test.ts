@@ -101,13 +101,14 @@ function run(
   input: unknown,
   now?: Date,
 ): Promise<unknown> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(
+  return asPrincipal(principal, async (context) => {
+    const done: unknown = await runCommand(
       command,
       { context, audit, outbox, ...(now === undefined ? {} : { now }) },
       await asJustRead(command.name, input),
-    ),
-  );
+    );
+    return done;
+  });
 }
 
 async function failure(

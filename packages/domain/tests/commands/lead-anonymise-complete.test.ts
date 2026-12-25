@@ -66,9 +66,11 @@ let lead: LeadDto;
 const dialled = { call: newId(), recording: newId() };
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
-  ) as Promise<T>;
+  return asPrincipal(principal, async (context) => {
+    const read = await asJustRead(command.name, input);
+    const done: unknown = await runCommand(command, { context, audit, outbox }, read);
+    return done;
+  }) as Promise<T>;
 }
 
 /** The Triage agent's answer for the lead: its pipeline, with the marker in the agent's note. */

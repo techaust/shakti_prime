@@ -51,9 +51,11 @@ export function run<T = { id: string }>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(who, async (context) =>
-    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
-  ) as Promise<T>;
+  return asPrincipal(who, async (context) => {
+    const read = await asJustRead(command.name, input);
+    const done: unknown = await runCommand(command, { context, audit, outbox }, read);
+    return done;
+  }) as Promise<T>;
 }
 
 export async function reasonOf(promise: Promise<unknown>): Promise<string | undefined> {

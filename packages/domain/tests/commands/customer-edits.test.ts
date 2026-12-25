@@ -46,9 +46,11 @@ beforeAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, async (context) =>
-    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
-  );
+  return asPrincipal(principal, async (context) => {
+    const read = await asJustRead(command.name, input);
+    const done: unknown = await runCommand(command, { context, audit, outbox }, read);
+    return done;
+  });
 }
 
 const phone = (): string => testPhone();
