@@ -578,3 +578,26 @@ Not built: no default in `workshop-defaults.ts`, nothing on the claim, in the li
 - Whether every function of the old screens is in the new ones: I did not compare them one by one. The Inventory home's figures under a count: my call to it was wrong, and I did not repeat it.
 - The baselines, Lighthouse, real phones, a screen reader, the whole security suite.
 - Findings 7 and 11 are read, not seen: I had no fair way to make a read fail on the server.
+
+### 24-12-2026, seat 9 (lane 1071), in the cloud: the check of the fixes (wip)
+
+On `a4071d455`, a new database, the real commands and queries, the production build. The first review was another seat's.
+
+**Finding 1, a product that is ours and free** (one transaction held open while the other starts, three times in each order, on two connections):
+
+| Against the end of the claim | It goes first | The claim goes first |
+|---|---|---|
+| the write-off, the return's sending, a pick, the receipt taken back | the claim waits, then is refused | the other waits, then goes on; the receipt is refused |
+| a move to another bin | the claim waits, then ends | the other waits, then goes on |
+| a draft return given up | refused: on a draft return as long as it is not given up | the same |
+| **a draft return started in the same moment** | **the claim does not wait and ends, 3 of 3** | both go on |
+
+- **Low, confirmed: a return drafted in the same moment is not seen.** `createReturn` takes no lock on the serial, so the claim ends with a product that is on its way back to its vendor. The product is then in the state the ruling refuses; a claim ended first and a return drafted after it leave the same, which is allowed. The draft should lock its serials as every movement does.
+- Straight at the table as eleven roles: another company's product, one written off, the number without the step, a claim written whole: refused, or no row reached, each time. The trigger's function runs for nobody, and `app_reader` writes nothing.
+- An order's hold names an item and a bin and never a product, so nothing can be asked of it: with one held of 28, the claim ends. Sound.
+
+**The search.** Every customer's and vendor's name of the database and signs `LIKE` reads as its own, over the six lists, as thirteen roles and agents, in one company, in the other and in both, on both pools: some 4,000 searches found exactly the rows that show the text to the same person, none more and none less. Six roles read the lists, the others are refused, by the definer too. `%`, `_`, `\` and one letter find nothing by themselves; a text over 80 signs is refused by the read.
+
+**Two roles in two companies, over leftovers and what came back:** every pair of seven roles, in three views, before and during a count of the same hub in both companies, on both pools (147 readers): what is counted is hidden from whoever counts in that company and from nobody else, but for one who counts in one company and corrects stock in the next, who is blind in both under *All companies* (vs-stock's rule). Nobody reads less than before.
+
+**The 15 days:** at 14 days the claim is *With* its vendor, at 15 *Ask … for an answer*, in the row, the band and the steps, for each of four roles; the oldest stands first; the tab is coloured for the Inventory Manager and not for a Store Manager, General Manager or Accounts, who record no answer.
