@@ -15962,6 +15962,7 @@
       "showAll": "Show all {count}",
       "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
       "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
+      "open": "See them in People",
       "listOf": "People who need a team",
       "mayListOf": "People who work without a team",
       "noTeamYet": "Add a team first, then choose it for each of them."

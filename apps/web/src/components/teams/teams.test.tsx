@@ -9,6 +9,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { peopleHref } from '../../screens/people';
 import type { RoleChoices } from '../../screens/user-roles';
 import { TeamQueues } from '../calling/team-queues';
 import { TargetsScreen } from '../targets/targets-screen';

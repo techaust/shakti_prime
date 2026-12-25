@@ -15,6 +15,7 @@ GST rates by HSN code or item, and how solar is split between goods and services
 - The first day of a new rate is the day after the last day of the one before it.
 - A rate added for a sooner day ends where one you have already added for a later day starts.
 - A rate on a quote or an order can't be taken back. Add the right one from a later day.
+- Before a rate is saved, you are asked about a first day that is in the past or more than a year away.
 - Quotes keep the rate they were made with.
 - Enter rates only as your accountant gives them.
 - Rates are the same in every company, so choose All companies at the top of the screen to change them.

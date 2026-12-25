@@ -2,7 +2,7 @@
 
 import type { AsReadChange, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
-import type { ActionResult } from '../../actions/result';
+import type { ActionResult, FieldProblem } from '../../actions/result';
 import { signInPath } from '../../session-gate';
 import { settle } from './settle';
 
@@ -13,6 +13,8 @@ export interface CommandFailure {
   sentence?: string | undefined;
   reference?: string | undefined;
   field?: string | undefined;
+  /** The other fields that are wrong too, for a form that marks them all (`useEveryFieldFailure()`). */
+  others?: readonly FieldProblem[] | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
   /** Who holds what was asked for, when the refusal named them. */
@@ -146,6 +148,7 @@ export function useCommand<T, I = unknown>(
           error: result.error,
           reference: result.reference,
           field: result.field,
+          others: result.others,
           count: result.count,
           name: result.name,
           conflicts: result.conflicts,

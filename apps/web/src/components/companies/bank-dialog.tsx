@@ -7,10 +7,11 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { readCompanyBankDetails, updateEntity } from '../../actions/org';
 import { BANK_FIELDS, bankDetailsFrom, type BankField } from '../../screens/companies';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useEveryFieldFailure } from './every-field-failure';
 import { FormDialog } from './form-dialog';
 
 /** The boxes of the form, by the part of the account each holds. */
@@ -70,7 +71,7 @@ export function BankDialog({
     },
     openAgain,
   );
-  const failures = useFieldFailure(
+  const failures = useEveryFieldFailure(
     otherFailure,
     BANK_FIELDS.map((field) => `bankDetails.${field}`),
   );

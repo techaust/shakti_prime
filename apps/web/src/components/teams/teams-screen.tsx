@@ -142,6 +142,13 @@ export function TeamsScreen({
             tone="you"
             title={t('without.heading', { count: countPeople(without) })}
             {...(live.length === 0 ? { detail: t('without.noTeamYet') } : {})}
+            action={
+              <Button variant="secondary" asChild>
+                <Link href={`/admin/users?view=needs_you&company=${String(company.id)}`}>
+                  {t('without.open')}
+                </Link>
+              </Button>
+            }
           />
           {GAPS.map((gap) => {
             const rows = without.filter((p) => p.gap === gap);

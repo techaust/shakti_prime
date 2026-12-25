@@ -219,7 +219,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
       'aria-current',
       'page',
     );
-    await expect(page.getByLabel('Company', { exact: true })).toHaveValue(/^\d+$/);
+    await expect(page).toHaveURL(/view=needs_you&company=\d+$/);
     await page.goBack();
     await without.getByRole('link', { name: run.later }).click();
     await expect(page.getByText(`${run.later} needs a team at ${COMPANY}`)).toBeVisible();

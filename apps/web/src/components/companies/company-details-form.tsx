@@ -15,11 +15,12 @@ import {
   type CompanyField,
   type DetailsStart,
 } from '../../screens/companies';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import { useEveryFieldFailure } from './every-field-failure';
 import { useFormChanges } from './form-changes';
 
 const FORM = 'company-details';
@@ -39,7 +40,7 @@ export function CompanyDetailsForm({
   const page = `/settings/companies/${String(company.id)}` as const;
   const { run, pending, failure } = useCommand(updateEntity);
   // The refusal that names the company which has the GSTIN is said with its name.
-  const { fieldError, formFailure } = useFieldFailure(
+  const { fieldError, formFailure } = useEveryFieldFailure(
     failure?.error === 'gstin_taken' && failure.name !== undefined
       ? { ...failure, sentence: t('gstinTaken', { name: failure.name }) }
       : failure,
