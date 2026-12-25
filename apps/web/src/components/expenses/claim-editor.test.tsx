@@ -431,6 +431,7 @@ describe('a claim changed on the phone while the page was open', () => {
         screen={screen}
         companies={[{ id: 1, name: 'Shakti Supreme' }]}
         receiptLimit={{ contentTypes: ['image/png'], maxBytes: 1024 }}
+        goesTo={[]}
       />,
     );
   };
