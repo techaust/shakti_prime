@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { newId, type EmployeeDto } from '@shakti/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERSON_HEADING } from '../../screens/leaving';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
@@ -28,11 +28,18 @@ const HERE: State = { active: true, leftOn: null };
 const LEAVES: State = { active: true, leftOn: '2027-01-31' };
 const LEFT: State = { active: false, leftOn: '2026-11-30' };
 
-let read: (state: State) => void = () => undefined;
 /** The person's page: its header, its band, and what the read says of their last day. */
 function Page({ first, signIn = 'open' }: { first: State; signIn?: 'open' | 'none' }) {
   const [state, setState] = useState(first);
-  read = setState;
+  useEffect(() => {
+    const read = (event: Event) => {
+      setState((event as CustomEvent<State>).detail);
+    };
+    window.addEventListener('read-again', read);
+    return () => {
+      window.removeEventListener('read-again', read);
+    };
+  }, []);
   const { active, leftOn } = state;
   return (
     <PersonLeaving active={active} leftOn={leftOn}>
@@ -112,7 +119,7 @@ async function typeDay(value: string) {
 async function readAgain(state: State) {
   expect(router.refresh).toHaveBeenCalled();
   await acted(() => {
-    read(state);
+    window.dispatchEvent(new CustomEvent('read-again', { detail: state }));
   });
   await settled();
 }
