@@ -204,7 +204,14 @@ async function watchNames(page: Page) {
 
 const viewLink = (page: Page, name: 'List' | 'Board') =>
   page.getByRole('main').getByRole('link', { name, exact: true });
-const secondLead = (page: Page) => page.getByText(/^Ramesh Choudhary \d{6}$/).first();
+const LIST = /\/leads(\?.*)?$/;
+/** The second company's lead, which `watchNames()` looks for under the first one's name. */
+const secondLead = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByText(/Ramesh Choudhary \d{6}/)
+    .filter({ visible: true })
+    .first();
 
 test.describe('a page that comes for the company of the other tab', () => {
   test.use(signedInAs('teamLead'));
@@ -215,8 +222,8 @@ test.describe('a page that comes for the company of the other tab', () => {
     const seen = await watchNames(page);
     await page.goto('/leads');
     await showCompany(page, FIRST);
-    await page.goto('/leads');
-    await hydrated(viewLink(page, 'Board'));
+    await page.goto('/leads/board');
+    await hydrated(viewLink(page, 'List'));
     await page.waitForLoadState('networkidle');
     await other.goto('/leads');
     await showCompany(other, SECOND);
@@ -226,16 +233,20 @@ test.describe('a page that comes for the company of the other tab', () => {
 
   test('is not shown under the name of the old one: the tab follows', async ({ page, context }) => {
     const seen = await behind(page, await context.newPage());
-    await viewLink(page, 'Board').click();
+    await viewLink(page, 'List').click();
     await expect(shows(page, SECOND)).toBeVisible();
-    await expect(page).toHaveURL(/\/leads\/board/);
+    await expect(page).toHaveURL(LIST);
     await expect(secondLead(page)).toBeVisible();
     expect(await seen('two names')).toBe(false);
     expect(await seen('wait')).toBe(true);
 
-    // Back, to a page this tab had read for the first company.
+    // Back, to a page this tab had read for the first company, and forward again.
     await page.goBack();
-    await expect(page).toHaveURL(/\/leads(\?.*)?$/);
+    await expect(page).toHaveURL(/\/leads\/board/);
+    await expect(viewLink(page, 'Board')).toHaveAttribute('aria-current', 'page');
+    await expect(shows(page, SECOND)).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(LIST);
     await expect(secondLead(page)).toBeVisible();
     await expect(shows(page, SECOND)).toBeVisible();
     expect(await seen('two names')).toBe(false);
@@ -247,11 +258,11 @@ test.describe('a page that comes for the company of the other tab', () => {
   }) => {
     test.slow();
     const seen = await behind(page, await context.newPage());
-    await page.route('**/leads/board**', async (route) => {
+    await page.route(/\/leads(\?|$)/, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 2_500));
       await route.continue();
     });
-    await viewLink(page, 'Board').click();
+    await viewLink(page, 'List').click();
     await expect(shows(page, SECOND)).toBeVisible({ timeout: 30_000 });
     await expect(secondLead(page)).toBeVisible();
     expect(await seen('two names')).toBe(false);
@@ -303,7 +314,7 @@ test('an ordinary press of a link waits for nothing and loads no page again', as
     });
     for (const [name, at] of [
       ['Board', /\/leads\/board/],
-      ['List', /\/leads(\?.*)?$/],
+      ['List', LIST],
       ['Board', /\/leads\/board/],
     ] as const) {
       await viewLink(page, name).click();
