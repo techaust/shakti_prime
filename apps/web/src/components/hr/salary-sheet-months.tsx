@@ -146,7 +146,8 @@ export async function EarlierMonths({
             id: 'sheet',
             header: t('sheet'),
             phoneLabel: null,
-            phonePlace: 'end',
+            // Under the month's name, so that the button stands beside the two.
+            phonePlace: 'line',
             cell: (m) =>
               m.current === null ? (
                 <StatusBadge tone="warning">{t('notMade')}</StatusBadge>
