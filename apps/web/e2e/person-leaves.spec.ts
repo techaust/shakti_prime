@@ -254,9 +254,9 @@ test.describe('HR and an Executive', () => {
     await expect(exec.getByRole('link', { name: /^Needs you/ })).not.toContainText('1');
     // Under Left they are listed, and their page says how they stand.
     await exec.goto(`/admin/users?view=left&${only}`);
-    const listed = rowOf(dataGrid(exec, 'People'), name);
-    await expect(listed).toContainText('Left');
-    await listed.getByRole('link', { name, exact: true }).click();
+    const inPeople = rowOf(dataGrid(exec, 'People'), name);
+    await expect(inPeople).toContainText('Left');
+    await inPeople.getByRole('link', { name, exact: true }).click();
     await expect(exec.getByRole('heading', { name, level: 1 })).toBeVisible();
     const stands = (word: string) => exec.getByRole('main').getByText(word, { exact: true });
     await expect(stands('Left')).toBeVisible();
@@ -283,7 +283,7 @@ test.describe('HR and an Executive', () => {
     await expect(stands('Left')).toHaveCount(0);
     await reactivate(false);
     await exec.goto(`/admin/users?view=suspended&${only}`);
-    await expect(listed).toContainText('Suspended');
+    await expect(inPeople).toContainText('Suspended');
     await exec.context().close();
     // For the journey after this one.
     await savedMessagesGone(page);
