@@ -107,7 +107,6 @@ export function ConvertersScreen({
       id: 'holds',
       header: t('columns.holds'),
       phonePlace: 'line',
-      phoneLabel: null,
       cell: (p) => {
         const open = held[p.userId];
         if (open === undefined) return '';
