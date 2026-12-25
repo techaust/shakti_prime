@@ -548,7 +548,23 @@ In a first whole run two cases of `workspaces.test.tsx` failed while another lan
 
 ### Room on Calling, 25-12-2026, seat 19 (lane 1089)
 
-In work: the three pages have their room (Calling 197,720 bytes, Converting 199,606, a customer's page 191,509; before, on `36d8685c6`: 198,911, 201,318, 192,537). The journeys and the whole-repository checks wait in the shared VM's queue.
+In work: the last build and the last whole run of the checks wait in the shared VM's queue; the numbers below are filled in from them.
+
+**What comes late, and how**
+
+| Part | Pages | How it comes |
+|---|---|---|
+| The questions under More, with "Customer asked for no more calls" now one of them (`leads/answered-question.tsx`) | Calling, Converting, a lead's page | On the press, by `usePartOnPress()` over `useDeferredPart()`; also fetched ahead 1.5 s after the page stands. More shows that it waits |
+| The entries under More: their words, their rules and their drawing (`leads/lead-more-items.tsx`, the kit's `more-items.tsx`) | the same three | With the menu's own code, by `DeferredMenu`'s `load`, which is `useDeferredPart()`; also fetched ahead |
+| The page with no lead open (`calling/calls-done.tsx`, `converting/none-open.tsx`) | Calling, Converting | Nobody presses for it: a dynamic part, fetched ahead |
+| The dialogs, the sizing panel, the lead's details and Raise a claim | a customer's page (Raise a claim on a serial's page too) | On the press, by `useDeferredPart()` |
+| The duplicate cards, the documents and the chats | a customer's page | They stand on the page, so they come as it opens, as before; with no signal each says so in its place, with Try again |
+
+Not late but no longer sent: `formatCount` and the call-back helpers have files of their own (`screens/format-count.ts`, `screens/call-details.ts`), so Converting and Calling do not carry the money and date formatting, or the form's helpers, beside them.
+
+**Nothing to save:** the key help, the call bar's end, Everything so far and the last call's line were in files of their own already, and the team's tables are drawn on the server.
+
+**With the page, as before:** the outcomes, Call, the rule whether one may call, the numbers and a call already running at opening.
 
 ## Review
 
