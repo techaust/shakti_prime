@@ -199,6 +199,14 @@ test.describe('as an Executive with a new price list', () => {
     const panel = 'Solar module 540 Wp';
     const pump = 'Solar pump set 5 HP';
     await (await hydrated(box(panel))).focus();
+    // A comma that groups no thousands is asked for again, never read as ten times the price.
+    await page.keyboard.type('12400,5');
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByText('Write 12400.5, with a point.').filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(box(panel)).toHaveValue('12400,5');
+    await box(panel).focus();
     await page.keyboard.type('12400');
     await page.keyboard.press('Enter');
     await expect(box(pump)).toBeFocused();

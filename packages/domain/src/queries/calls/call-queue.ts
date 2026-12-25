@@ -1,8 +1,8 @@
 import {
+  CallerPresenceSchema,
   CallLeadDto,
   CallQueueItemDto,
   CallQueuePageDto,
-  CustomerLanguageSchema,
   DialNumberDto,
   DialNumberInput,
   DomainError,
@@ -12,11 +12,12 @@ import {
   LoadCallLeadInput,
   OpportunityStateSchema,
   SegmentSchema,
-  StageExitFieldSchema,
   TeamQueueDto,
+  type CallerPresence,
   type CallLeadDto as CallLead,
   type CallQueuePageDto as CallQueuePage,
   type CallQueueReason,
+  type CallQueueView,
   type DialNumberDto as DialNumber,
   type PermissionKey,
   type Principal,
@@ -27,7 +28,6 @@ import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { opportunityRecord } from '../../commands/crm/opportunity-shared';
-import { exitFieldFilled } from '../../state-machines/machines/opportunity';
 import { istDayStart } from '../../numbering/financial-year';
 import { unansweredAttempts } from '../../telecom/call-schedule';
 import { withinCallingHours } from '../../telecom/dial-policy';
@@ -35,7 +35,19 @@ import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { listTimeline } from '../crm/customers';
 import { teamIn } from '../crm/list-lead-assignees';
-import { effectiveDispositions } from '../crm/pipeline-settings';
+import {
+  callsOf,
+  callTasksOf,
+  coversLead,
+  exitChecksOf,
+  leadCustomer,
+  leadFor,
+  leadOutcomes,
+  pipelineOf,
+  stageOf,
+  stagesOf,
+} from '../crm/lead-parts';
+import { currentStarts, effectiveTargetsSql } from '../sales/targets';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { callOptOutSql } from './consent';
 import { dialFacts } from './dial-plan';
@@ -49,7 +61,7 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
 const QueueCursor = z
   .object({
     asOf: z.iso.datetime(),
-    b: z.number().int().min(0).max(2),
+    b: z.number().int().min(0).max(3),
     d: z.string().regex(PG_TIME).nullable(),
     s: z.number().int(),
     c: z.string().regex(PG_TIME),
@@ -57,6 +69,7 @@ const QueueCursor = z
   })
   .strict();
 
+const DAY_MS = 86_400_000;
 /** The recent timeline rows the workspace shows of a lead. */
 const RECENT_ACTIVITY = 8;
 /** The most callers a team view lists. */
@@ -158,8 +171,11 @@ function rankedQueue(owners: SQL, entityIds: readonly number[], asOf: Date): SQL
       ) q`;
 }
 
-function reasonOf(bucket: number, state: string, lastCallAt: Date | null): CallQueueReason {
-  if (bucket === 0) return state === 'nurture' ? 'nurture_due' : 'call_due';
+/** The lead waits for a call set on it: one that is due, or one of later today (no bucket). */
+const isCall = (bucket: number | null): boolean => bucket === 0 || bucket === null;
+
+function reasonOf(bucket: number | null, state: string, lastCallAt: Date | null): CallQueueReason {
+  if (isCall(bucket)) return state === 'nurture' ? 'nurture_due' : 'call_due';
   if (bucket === 1) return 'first_call_late';
   return lastCallAt === null ? 'not_called' : 'to_call';
 }
@@ -180,45 +196,66 @@ interface QueueRow extends Record<string, unknown> {
   last_call_at: Date | string | null;
   last_attempt_no: number | null;
   last_next_action: string | null;
-  bucket: number;
+  bucket: number | null;
 }
+
+/** A row of the page beside the size of each view; the lead is null when the page is empty. */
+type QueuePageRow = { now_count: number; later_count: number } & (QueueRow | { id: null });
 
 const toDate = (v: Date | string): Date => (v instanceof Date ? v : new Date(v));
 
 /**
  * One page of a caller's queue as SQL, in the queue's order (bucket, the due call's time, score
- * highest first, age, id) after the keyset `after`. Exported so the calling spike explains the
- * very statement the queue runs.
+ * highest first, age, id) after the keyset `after`, with how many leads each view holds: the leads
+ * are ranked once, and the page and both counts are taken from that. The view `later` holds the
+ * leads kept out of the queue now whose next call falls before the end of the day in India.
+ * Exported so the calling spike explains the very statement the queue runs.
  */
 export function callQueuePageSql(
   callerId: string,
   entityIds: readonly number[],
   asOf: Date,
   limit: number,
+  view: CallQueueView = 'now',
   after?: z.output<typeof QueueCursor>,
 ): SQL {
+  const dayEnd = new Date(istDayStart(asOf).getTime() + DAY_MS).toISOString();
+  const later = sql`(r.bucket is null and r.next_call_at < ${dayEnd}::timestamptz)`;
+  const inView = view === 'now' ? sql`r.bucket is not null` : later;
   const keyset =
     after === undefined
       ? sql`true`
-      : sql`(r.bucket, coalesce(r.next_call_at, '-infinity'::timestamptz), -r.score, r.created_at, r.id)
+      : sql`(coalesce(r.bucket, 3), coalesce(r.next_call_at, '-infinity'::timestamptz), -r.score, r.created_at, r.id)
             > (${after.b}, coalesce(${after.d}::text::timestamptz, '-infinity'::timestamptz),
                ${after.s}, ${after.c}::text::timestamptz, ${after.id}::uuid)`;
   return sql`
-    select r.id, r.entity_id, r.account_id, r.score, r.created_at, r.created_at::text as created_text,
-           r.state, r.segment, r.stage_name, r.next_call_at,
-           case when r.bucket = 0 then r.next_call_at::text end as due_text,
-           r.state_changed_at, r.last_call_at, r.last_attempt_no, r.last_next_action, r.bucket
-      from (${rankedQueue(sql`o.owner_id = ${callerId}::uuid`, entityIds, asOf)}) r
-     where r.bucket is not null and ${keyset}
-     order by r.bucket, coalesce(r.next_call_at, '-infinity'::timestamptz), r.score desc,
-              r.created_at, r.id
-     limit ${limit}`;
+    with ranked as materialized (
+      ${rankedQueue(sql`o.owner_id = ${callerId}::uuid`, entityIds, asOf)}
+    )
+    select n.now_count, n.later_count, s.*
+      from (select (count(*) filter (where r.bucket is not null))::int as now_count,
+                   (count(*) filter (where ${later}))::int as later_count
+              from ranked r) n
+      left join (
+        select r.id, r.entity_id, r.account_id, r.score, r.created_at,
+               r.created_at::text as created_text, r.state, r.segment, r.stage_name, r.next_call_at,
+               r.next_call_at::text as due_text, r.state_changed_at, r.last_call_at,
+               r.last_attempt_no, r.last_next_action, r.bucket
+          from ranked r
+         where ${inView} and ${keyset}
+         order by coalesce(r.bucket, 3), coalesce(r.next_call_at, '-infinity'::timestamptz),
+                  r.score desc, r.created_at, r.id
+         limit ${limit}) s on true
+     order by coalesce(s.bucket, 3), coalesce(s.next_call_at, '-infinity'::timestamptz),
+              s.score desc, s.created_at, s.id`;
 }
 
 /**
  * A caller's queue (`/calling`, PRD TEL-01), a page at a time: due callbacks, retries and nurture
  * calls first (earliest due first), then new leads whose first call is late, then the rest, each
- * by score (highest first) and age (oldest first), keyset on that order. The page is read as of
+ * by score (highest first) and age (oldest first), keyset on that order. The view `later` lists
+ * the leads whose call is set for later today, earliest first, and each page says how many leads
+ * both views hold. The page is read as of
  * one moment (`asOf`), which the cursor carries, so a lead does not jump between pages as calls
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
  * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
@@ -238,9 +275,11 @@ export async function listCallQueue(
   const after = input.cursor === undefined ? undefined : decodeCursor(QueueCursor, input.cursor);
   const asOf = after === undefined ? now : new Date(after.asOf);
 
-  const rows = (await ctx.tx.execute(
-    callQueuePageSql(callerId, entityIds, asOf, input.limit + 1, after),
-  )) as unknown as QueueRow[];
+  const found = (await ctx.tx.execute(
+    callQueuePageSql(callerId, entityIds, asOf, input.limit + 1, input.view, after),
+  )) as unknown as QueuePageRow[];
+  const counts = { now: found[0]?.now_count ?? 0, later: found[0]?.later_count ?? 0 };
+  const rows = found.filter((r): r is QueuePageRow & QueueRow => r.id !== null);
 
   const page = rows.slice(0, input.limit);
   const details = await customersOf(
@@ -268,7 +307,9 @@ export async function listCallQueue(
           createdAt: toDate(r.created_at).toISOString(),
           reason: reasonOf(r.bucket, r.state, lastCallAt),
           dueAt:
-            r.bucket === 0 && r.next_call_at !== null ? toDate(r.next_call_at).toISOString() : null,
+            isCall(r.bucket) && r.next_call_at !== null
+              ? toDate(r.next_call_at).toISOString()
+              : null,
           attempts: unansweredAttempts(
             lastCallAt === null || r.last_attempt_no === null || r.last_next_action === null
               ? undefined
@@ -288,13 +329,14 @@ export async function listCallQueue(
       rows.length > input.limit && last !== undefined
         ? encodeCursor({
             asOf: asOf.toISOString(),
-            b: last.bucket,
+            b: last.bucket ?? 3,
             d: last.due_text,
             s: -last.score,
             c: last.created_text,
             id: last.id,
           })
         : null,
+    counts,
     asOf: asOf.toISOString(),
   });
 }
@@ -327,144 +369,64 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   return out;
 }
 
-/** The lead, its pipeline and stage, its site and its customer's owner contact, under RLS. */
-async function leadFor(ctx: Ctx, entityId: number, opportunityId: string) {
-  const o = schema.opportunities;
-  const [row] = await ctx.tx
-    .select()
-    .from(o)
-    .where(and(eq(o.id, opportunityId), eq(o.entityId, entityId), isNull(o.archivedAt)))
-    .limit(1);
-  if (!row) {
-    throw new DomainError('not_found', `opportunity ${opportunityId} is not visible`, {
-      reason: 'lead_missing',
-    });
-  }
-  return row;
-}
-
 /**
  * One lead as the workspace shows it (`/calling`): the customer and their call language (the
  * script variant, ADR 0014), the stage and what its exit rules ask, the outcomes the caller may
- * press (`effectiveDispositions`), the unanswered attempts so far, the next call set and the
- * lead's recent timeline. The phone shows only its last four digits; `dialNumber` shows it in
- * full inside calling hours.
+ * press (`effectiveDispositions`) with what each does to this lead (`outcomeEffect()`), the
+ * unanswered attempts so far, the next call set and the lead's recent timeline. The phone shows
+ * only its last four digits; `dialNumber` shows it in full inside calling hours.
  */
-export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLead> {
+export async function loadCallLead(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<CallLead> {
   const input = parseQueryInput(LoadCallLeadInput, rawInput, 'calls.lead.load');
   checkCaller(ctx);
   companies(ctx, input.entityId);
   const lead = await leadFor(ctx, input.entityId, input.opportunityId);
 
-  const pl = schema.pipelines;
-  const ps = schema.pipelineStages;
-  const [where] = await ctx.tx
-    .select({ pipelineName: pl.name, segment: pl.segment, stageName: ps.name })
-    .from(pl)
-    .innerJoin(ps, eq(ps.id, lead.stageId))
-    .where(eq(pl.id, lead.pipelineId))
-    .limit(1);
-  if (!where) throw new DomainError('internal', `lead ${lead.id} has no readable stage`);
-  const segment = SegmentSchema.parse(where.segment);
-
-  const [customer] = (await ctx.tx.execute(sql`
-    select a.name, c.name as contact_name, c.preferred_language, s.village, s.district,
-           right(p.e164, 4) as last4, ${callOptOutSql(sql`a.id`)} as withdrawn
-      from accounts a
-      left join account_contacts ac on ac.account_id = a.id and ac.role = 'owner'
-      left join contacts c on c.id = ac.contact_id
-      left join contact_phones p on p.contact_id = c.id and p.is_primary
-      left join customer_sites s on s.id = ${lead.siteId}::uuid
-     where a.id = ${lead.accountId}::uuid`)) as unknown as {
-    name: string;
-    contact_name: string | null;
-    preferred_language: string | null;
-    village: string | null;
-    district: string | null;
-    last4: string | null;
-    withdrawn: boolean;
-  }[];
-  if (!customer) {
-    throw new DomainError('not_found', `the customer of lead ${lead.id} is not visible`, {
-      reason: 'lead_missing',
-    });
-  }
-
+  // One transaction answers one statement at a time, so these run in turn.
+  const pipeline = await pipelineOf(ctx, lead);
+  const stages = await stagesOf(ctx, lead.pipelineId);
+  const customer = await leadCustomer(ctx, lead);
   const record = await opportunityRecord(ctx, lead);
-  const exitChecks = record.exitRequiredFields.flatMap((field) => {
-    const parsed = StageExitFieldSchema.safeParse(field);
-    return parsed.success
-      ? [{ field: parsed.data, met: exitFieldFilled(record.fields[field]) }]
-      : [];
+  const calls = await callsOf(ctx, lead.id);
+  const tasks = await callTasksOf(ctx, lead, now);
+  const timeline = await listTimeline(ctx, {
+    entityId: lead.entityId,
+    opportunityId: lead.id,
+    limit: RECENT_ACTIVITY,
   });
 
-  const c = schema.calls;
-  const d = schema.callDispositions;
-  const t = schema.tasks;
-  const people = [...new Set([ctx.principal.id, ...(lead.ownerId === null ? [] : [lead.ownerId])])];
-  const [outcomes, latest, nextTask, timeline] = await Promise.all([
-    effectiveDispositions(ctx, lead.entityId, segment),
-    ctx.tx
-      .select({ attemptNo: c.attemptNo, nextAction: d.nextAction, startedAt: c.startedAt })
-      .from(c)
-      .innerJoin(d, eq(d.id, c.dispositionId))
-      .where(eq(c.opportunityId, lead.id))
-      .orderBy(sql`${c.startedAt} desc`, sql`${c.id} desc`)
-      .limit(1),
-    ctx.tx
-      .select({ kind: t.kind, dueAt: t.dueAt })
-      .from(t)
-      .where(
-        and(
-          eq(t.opportunityId, lead.id),
-          eq(t.entityId, lead.entityId),
-          eq(t.state, 'open'),
-          // As in the queue: a nurture call is the next call only while the lead is in nurture.
-          inArray(t.kind, lead.state === 'nurture' ? ['callback', 'nurture'] : ['callback']),
-          inArray(t.assigneeId, people),
-        ),
-      )
-      .orderBy(asc(t.dueAt))
-      .limit(1),
-    listTimeline(ctx, {
-      entityId: lead.entityId,
-      opportunityId: lead.id,
-      limit: RECENT_ACTIVITY,
-    }),
-  ]);
-
   const state = OpportunityStateSchema.parse(lead.state);
-  const perms = ctx.principal.permissions;
-  const covers =
-    hasGrant(perms, 'calls.log', 'entity') ||
-    (hasGrant(perms, 'calls.log', 'team') &&
-      lead.teamId !== null &&
-      lead.teamId === teamIn(ctx, lead.entityId)) ||
-    (hasGrant(perms, 'calls.log', 'own') && lead.ownerId === ctx.principal.id);
-  const last = latest[0];
-  const next = nextTask[0];
   return CallLeadDto.parse({
     opportunityId: lead.id,
     entityId: lead.entityId,
     accountId: lead.accountId,
     state,
     customerName: customer.name,
-    contactName: customer.contact_name,
-    language: CustomerLanguageSchema.catch('hinglish').parse(customer.preferred_language),
-    segment,
-    pipelineName: where.pipelineName,
-    stageName: where.stageName,
+    contactName: customer.contactName,
+    language: customer.language,
+    segment: pipeline.segment,
+    pipelineName: pipeline.name,
+    stageName: stageOf(stages, lead).name,
     score: lead.score,
     village: customer.village,
     district: customer.district,
-    phoneLast4: customer.last4,
-    consentWithdrawn: customer.withdrawn,
-    canLog: covers && (state === 'open' || state === 'nurture'),
-    exitChecks,
-    dispositions: outcomes.dispositions,
-    attempts: unansweredAttempts(last, lead.stateChangedAt),
+    phoneLast4: customer.phoneLast4,
+    consentWithdrawn: customer.consentWithdrawn,
+    canLog: coversLead(ctx, 'calls.log', lead) && (state === 'open' || state === 'nurture'),
+    exitChecks: exitChecksOf(record),
+    dispositions: await leadOutcomes(
+      ctx,
+      lead,
+      { segment: pipeline.segment, stages, calls, nextFollowUpAt: tasks.nextFollowUpAt },
+      now,
+    ),
+    attempts: unansweredAttempts(calls.last ?? undefined, lead.stateChangedAt),
     maxAttempts: WORKSHOP_DEFAULTS.calling.attemptDays.length,
-    nextCall: next === undefined ? null : { kind: next.kind, dueAt: next.dueAt.toISOString() },
+    nextCall: tasks.next,
     recentActivity: timeline.items,
   });
 }
@@ -522,8 +484,9 @@ export async function dialNumber(
 }
 
 /**
- * How many leads wait in each of `ownerIds`' queues as of `asOf`, and how many of them are due
- * calls (bucket 0) and late first calls (bucket 1), by owner and company. Exported so the calling
+ * How many leads wait in each of `ownerIds`' queues as of `asOf`, how many of them are due calls
+ * (bucket 0) and late first calls (bucket 1), and since when the oldest of those two waits: from
+ * the call's time, or from the end of the first-contact limit. By owner and company. Exported so the calling
  * spike explains the very statement the team view runs.
  */
 export function teamQueueCountsSql(
@@ -535,7 +498,10 @@ export function teamQueueCountsSql(
     select r.owner_id, r.entity_id,
            count(*)::int as waiting,
            count(*) filter (where r.bucket = 0)::int as due,
-           count(*) filter (where r.bucket = 1)::int as late
+           count(*) filter (where r.bucket = 1)::int as late,
+           min(case r.bucket when 0 then r.next_call_at
+                             when 1 then r.created_at + make_interval(mins => r.sla_minutes)
+               end) as behind_since
       from (${rankedQueue(sql`o.owner_id = any(${`{${ownerIds.join(',')}}`}::uuid[])`, entityIds, asOf)}) r
      where r.bucket is not null
      group by r.owner_id, r.entity_id`;
@@ -544,7 +510,8 @@ export function teamQueueCountsSql(
 /**
  * The team lead's view (`/calling`, PRD TEL-01): every person of the caller's team who logs calls,
  * in the request's companies, with how many leads wait in their queue, how many of those are due
- * calls and late first calls, and how many calls they logged today (IST). A company-wide reader
+ * calls and late first calls and since when, how many calls they logged today (IST) of their
+ * daily target where one is set, and whether they take new leads now. A company-wide reader
  * (`calls.log` at company scope) sees every caller of the company. Needs `calls.log` at team
  * scope or wider; RLS decides which leads and calls are counted.
  */
@@ -629,7 +596,7 @@ async function teamMembers(ctx: Ctx, input: TeamQueuesInput): Promise<TeamMember
     .limit(MAX_TEAM_CALLERS);
 }
 
-/** What waits in the members' queues in some companies, and the calls they made today. */
+/** What waits in the members' queues in some companies, their calls today and whether they are there. */
 async function queueCounts(
   ctx: Ctx,
   members: readonly TeamMember[],
@@ -643,7 +610,10 @@ async function queueCounts(
     waiting: number;
     due: number;
     late: number;
+    behind_since: Date | string | null;
   }[];
+  const presences = await presencesOf(ctx, ids, entityIds);
+  const targets = await dailyCallTargets(ctx, ids, entityIds, now);
   const today = await ctx.tx
     .select({
       callerId: schema.calls.callerId,
@@ -659,7 +629,7 @@ async function queueCounts(
       ),
     )
     .groupBy(schema.calls.callerId, schema.calls.entityId);
-  return { counts, today };
+  return { counts, today, presences, targets };
 }
 
 /** The members each with their queue; a caller's queue in a company is counted in that company. */
@@ -669,9 +639,12 @@ function teamQueues(
 ): TeamQueue[] {
   const counts = parts.flatMap((p) => p.counts);
   const today = parts.flatMap((p) => p.today);
+  const presences = new Map(parts.flatMap((p) => [...p.presences]));
+  const targets = new Map(parts.flatMap((p) => [...p.targets]));
   return members.map((m) => {
     const c = counts.find((x) => x.owner_id === m.id && x.entity_id === m.entityId);
     const n = today.find((x) => x.callerId === m.id && x.entityId === m.entityId);
+    const callsToday = n?.n ?? 0;
     return TeamQueueDto.parse({
       callerId: m.id,
       callerName: m.name,
@@ -679,7 +652,56 @@ function teamQueues(
       waiting: c?.waiting ?? 0,
       due: c?.due ?? 0,
       late: c?.late ?? 0,
-      callsToday: n?.n ?? 0,
+      behindSince:
+        c === undefined || c.behind_since === null ? null : toDate(c.behind_since).toISOString(),
+      callsToday,
+      dailyTarget: targets.get(personIn(m.id, m.entityId)) ?? null,
+      // Nobody recorded it: whoever called today is not away.
+      presence: presences.get(personIn(m.id, m.entityId)) ?? (callsToday > 0 ? 'present' : 'away'),
     });
   });
+}
+
+const personIn = (userId: string, entityId: number): string => `${userId}:${String(entityId)}`;
+
+/**
+ * Who of these people takes new leads now (`caller_profiles.presence`), as the profile policy
+ * shows it to whoever gives leads out, as every reader of a team does (`app.user_is_active()` asks
+ * for `crm.lead.assign` too). A person with no row has none here, and gets no lead by handover.
+ */
+async function presencesOf(
+  ctx: Ctx,
+  userIds: readonly string[],
+  entityIds: readonly number[],
+): Promise<Map<string, CallerPresence>> {
+  const cp = schema.callerProfiles;
+  const rows = await ctx.tx
+    .select({ userId: cp.userId, entityId: cp.entityId, presence: cp.presence })
+    .from(cp)
+    .where(and(inArray(cp.userId, [...userIds]), inArray(cp.entityId, [...entityIds])));
+  return new Map(
+    rows.map((r) => [personIn(r.userId, r.entityId), CallerPresenceSchema.parse(r.presence)]),
+  );
+}
+
+/** The calls each person is asked for in a day, where a target the reader may see is in force. */
+async function dailyCallTargets(
+  ctx: Ctx,
+  userIds: readonly string[],
+  entityIds: readonly number[],
+  now: Date,
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const entityId of entityIds) {
+    const rows = (await ctx.tx.execute(
+      effectiveTargetsSql(entityId, 'caller', userIds, currentStarts(now)),
+    )) as unknown as { subject_id: string; metric: string; period: string; value: string }[];
+    for (const r of rows) {
+      // A target of 0 is "no target".
+      if (r.metric === 'calls' && r.period === 'day' && Number(r.value) > 0) {
+        out.set(personIn(r.subject_id, entityId), Number(r.value));
+      }
+    }
+  }
+  return out;
 }

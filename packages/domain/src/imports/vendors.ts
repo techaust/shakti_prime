@@ -13,6 +13,7 @@ import { setVendorContacts } from '../commands/procurement/vendor-links';
 import { createVendor, updateVendor } from '../commands/procurement/vendors';
 import { readContacts, toVendorDto } from '../queries/procurement/vendor-read';
 import type { BatchRow } from './commit-leads';
+import { numberCell } from './number-cell';
 import type { VendorUndo } from './vendor-restore';
 
 /**
@@ -47,7 +48,8 @@ const FIELD_OF_PATH: Readonly<Record<string, VendorImportField>> = {
 /** A whole number of days as a cell gives it; anything else stays text, for the check to refuse. */
 function days(value: string | undefined): number | string | undefined {
   if (value === undefined) return undefined;
-  return /^\d{1,3}$/.test(value) ? Number(value) : value;
+  const read = numberCell(value);
+  return typeof read === 'string' && /^\d{1,3}$/.test(read) ? Number(read) : value;
 }
 
 /**
@@ -68,6 +70,11 @@ export function checkVendorRow(
   const add = (error: ImportRowErrorDto) => {
     if (!errors.has(error.field)) errors.set(error.field, error);
   };
+
+  for (const field of ['paymentTermsDays', 'leadTimeDays'] as const) {
+    const read = numberCell(cell(field) ?? '');
+    if (typeof read !== 'string') add({ field, ...read });
+  }
 
   const address = {
     ...(cell('addressLine') === undefined ? {} : { line1: cell('addressLine') }),
@@ -114,6 +121,7 @@ export function checkVendorRow(
       for (const key of path) at = (at as Record<string, unknown> | undefined)?.[key];
       if (at === undefined) add({ field, code: 'required' });
       else if (field === 'personPhone') add({ field, code: 'phone_invalid' });
+      else if (field === 'gstin') add({ field, code: 'gstin_invalid' });
       else if (issue.code === 'too_big' && typeof at === 'string') add({ field, code: 'too_long' });
       else add({ field, code: 'invalid' });
     }

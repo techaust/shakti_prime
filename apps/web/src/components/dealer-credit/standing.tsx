@@ -15,7 +15,8 @@ export function StandingBadge({ dealer }: { dealer: DealerStandingRowDto }) {
 export function StandingWhy({ dealer }: { dealer: DealerStandingRowDto }) {
   const t = useTranslations('dealerCredit.why');
   const standing = standingOf(dealer);
-  const held = t('order_held', { count: dealer.heldOrders });
+  const waiting = dealer.heldOrders - dealer.readyOrders;
+  const held = t('order_held', { count: waiting });
   const why =
     standing === 'over_limit' && dealer.overBy !== null
       ? t('over_limit', { amount: formatRupees(dealer.overBy) })
@@ -33,7 +34,7 @@ export function StandingWhy({ dealer }: { dealer: DealerStandingRowDto }) {
   return (
     <span className="text-text-muted text-body-dense block font-normal">
       {why}
-      {standing !== 'order_held' && dealer.heldOrders > 0 ? `. ${held}` : ''}
+      {standing !== 'order_held' && waiting > 0 ? `. ${held}` : ''}
     </span>
   );
 }

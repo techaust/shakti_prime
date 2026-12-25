@@ -6,6 +6,7 @@ import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
 import { editablePrice } from '../../screens/typed-price';
+import { useCommaWords } from '../screens/use-comma-words';
 import type { TypedPrices } from './use-typed-prices';
 
 /** Puts the keyboard in the box under this one, of those in sight; at the last it stays. */
@@ -24,11 +25,12 @@ function toNextBox(box: HTMLInputElement): boolean {
  */
 export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: TypedPrices }) {
   const t = useTranslations('priceMaster.sheet');
+  const commaWords = useCommaWords();
   const note = useId();
   const box = prices.boxes[row.id];
   const problem =
     box?.state === 'wrong'
-      ? t('wrong')
+      ? (commaWords(box.typed) ?? t('wrong'))
       : box?.state === 'emptied'
         ? t('emptied')
         : box?.state === 'failed'

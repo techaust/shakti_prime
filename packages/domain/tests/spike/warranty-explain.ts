@@ -3,8 +3,8 @@
 // Fills the local database up to 20,000 made-up claims of company 4, one made-up customer each,
 // each claim's serial of a made-up pump (codes under `WTX-`), and one customer with 200 delivered
 // serials, written as the table owner, set-based, kept between runs; then prints
-// `EXPLAIN (ANALYZE, BUFFERS)` of every statement the claims list (all states and one state, its
-// first page and a later one), the claim sheet and the customer's serials run, under the policies
+// `EXPLAIN (ANALYZE, BUFFERS)` of every statement the claims list (with us, its first page and a
+// later one, and finished), the claim's page and the customer's products run, under the policies
 // as an Inventory Manager of company 4. Local database only (prepareDatabase refuses any other
 // host). Not part of CI; it lives under tests/ for the testing helpers.
 import type { Principal } from '@shakti/contracts';
@@ -17,11 +17,8 @@ import {
   prepareDatabase,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-} from '../../src/queries/inventory/warranty';
+import { listClaimWork, listCustomerProducts } from '../../src/queries/inventory/claim-work';
+import { getWarrantyClaim } from '../../src/queries/inventory/warranty';
 
 const CLAIMS = 20_000;
 const ENTITY = 4;
@@ -121,23 +118,26 @@ async function main(): Promise<void> {
   const manager = await createTestPrincipal('inventory_manager', [ENTITY]);
   const account = await seed(exec.id);
 
-  const first = await explained('claims list, all states, first page', manager, (ctx) =>
-    listWarrantyClaims(ctx, { entityId: ENTITY, limit: 50 }),
+  const first = await explained('claims with us, first page', manager, (ctx) =>
+    listClaimWork(ctx, { entityId: ENTITY, view: 'with_us', limit: 50 }),
   );
-  await explained('claims list, all states, second page', manager, (ctx) =>
-    listWarrantyClaims(ctx, { entityId: ENTITY, limit: 50, cursor: first.nextCursor ?? '' }),
-  );
-  await explained('claims list, rejected, first page', manager, (ctx) =>
-    listWarrantyClaims(ctx, { entityId: ENTITY, state: 'rejected', limit: 50 }),
+  const cursor = first.nextCursor;
+  if (cursor !== null) {
+    await explained('claims with us, second page', manager, (ctx) =>
+      listClaimWork(ctx, { entityId: ENTITY, view: 'with_us', limit: 50, cursor }),
+    );
+  }
+  await explained('finished claims, turned down, first page', manager, (ctx) =>
+    listClaimWork(ctx, { entityId: ENTITY, view: 'finished', state: 'rejected', limit: 50 }),
   );
   const claim = first.items[0];
   if (claim !== undefined) {
-    await explained('claim sheet', manager, (ctx) =>
+    await explained('claim page', manager, (ctx) =>
       getWarrantyClaim(ctx, { entityId: ENTITY, claimId: claim.id }),
     );
   }
-  await explained('the customer’s 200 delivered serials', manager, (ctx) =>
-    listClaimSerials(ctx, { entityId: ENTITY, accountId: account }),
+  await explained('the customer’s 200 delivered products', manager, (ctx) =>
+    listCustomerProducts(ctx, { entityId: ENTITY, accountId: account }),
   );
   await closeDb();
 }

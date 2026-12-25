@@ -14,8 +14,8 @@ The Lead Converter takes qualified leads to a quote and an order: calls, sizing,
 | 6 | Open the quote, open its document, then choose **Mark as sent**. | The document opens; the quote shows as sent. | ☐ Pass ☐ Fail |
 | 7 | Choose **Record acceptance** and upload a signed copy prepared for the test. | After the check, the quote is accepted and its order is made. | ☐ Pass ☐ Fail |
 | 8 | Open the order and choose **Confirm the order**. | The order is confirmed and the lead is marked won. | ☐ Pass ☐ Fail |
-| 9 | Open **Quotes** and open an expired quote. | It says it has expired, and offers Re-quote at today's prices. | ☐ Pass ☐ Fail |
-| 10 | Choose **Re-quote**. | A new quote is made at today's prices; the old one is kept as replaced. | ☐ Pass ☐ Fail |
+| 9 | Open **Quotes** and open one that ran out. | It says when it ran out, and offers Quote again at today's prices. | ☐ Pass ☐ Fail |
+| 10 | Choose **Quote again** and say yes. | A new quote is made at today's prices; the old one is kept as replaced. | ☐ Pass ☐ Fail |
 
 **Tested by** (role and company): ______  **Date:** ______  **Steps passed:** ___ of 10
 

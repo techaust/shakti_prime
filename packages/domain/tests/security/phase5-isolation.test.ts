@@ -146,6 +146,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'ConnectorHealth',
     run: (ctx) => tallyQ.readTallyConnectorHealth(ctx, NOW),
   },
+  readUnlinkedTallyConnectors: {
+    dto: 'UnlinkedConnector',
+    run: (ctx) => tallyQ.readUnlinkedTallyConnectors(ctx, NOW),
+  },
   readTallyConnectorAlerts: { dto: null, run: (ctx) => tallyQ.readTallyConnectorAlerts(ctx) },
   listTallyConnectors: { dto: 'TallyConnectorDto', run: (ctx) => tallyQ.listTallyConnectors(ctx) },
   listHeldTallySnapshots: {
@@ -463,6 +467,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
   readSalarySheet: {
     dto: 'SalarySheetPageDto',
     run: (ctx) => salarySheetsQ.readSalarySheet(ctx, { entityId: 1, sheetId: R.sheet }),
+  },
+  readSalarySheetStaff: {
+    dto: 'SalarySheetStaffDto',
+    run: (ctx) => salarySheetsQ.readSalarySheetStaff(ctx, { entityId: 1, month: '2098-01' }),
   },
   readSalarySheetContent: {
     dto: 'SalarySheetContentDto',

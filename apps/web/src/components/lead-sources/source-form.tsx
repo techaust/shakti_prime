@@ -43,6 +43,7 @@ import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 import { PageMore } from '../shell/page-more';
 import { UncopiedKey } from './uncopied-key';
+import { tellWaited, WaitedLeads } from './waited-leads';
 
 /** The question before a form is disconnected, fetched when it is first asked. */
 const ConfirmCommand = dynamic(
@@ -67,6 +68,7 @@ const BOXES = [
  * where its leads go, how each of its questions is matched (the questions of its newest lead come
  * first, so the map is set from what the form really asks), its consent question, and a Facebook
  * form's Page access key, which is sealed when saved and never shown again. Its keys stand under it.
+ * Leads that had waited for the form come in as it is saved, and its page says how many did.
  */
 export function SourceForm({
   entityId,
@@ -121,12 +123,15 @@ export function SourceForm({
       toast(shared('nothingToSave'));
       return;
     }
-    save.run(sourceInput(entityId, shown, form), (answer) => {
+    save.run(sourceInput(entityId, shown, form), ({ source: answer, waiting }) => {
       if (shown !== undefined) setShown(answer);
       const stored = { ...form, externalId: answer.externalId, pageToken: '' };
+      if (waiting !== null) tellWaited({ source: answer, waiting });
       saved(form, stored, t('saved', { name: answer.name }), {
-        // A website needs a key next, and what was typed since belongs to what now exists.
-        ...(source === undefined && answer.provider === 'website'
+        // A website needs a key next, and what was typed since belongs to what now exists. Where
+        // leads had waited for a form, its own page says what became of them, and asks for what
+        // still holds one up beside the questions those leads brought.
+        ...(waiting !== null || (source === undefined && answer.provider === 'website')
           ? {
               to: settingHref('/settings/lead-sources/edit', {
                 company: entityId,
@@ -135,6 +140,7 @@ export function SourceForm({
             }
           : {}),
       });
+      if (waiting !== null && source !== undefined) router.refresh();
     });
   }
 
@@ -180,6 +186,7 @@ export function SourceForm({
         )
       }
     >
+      <WaitedLeads sourceId={source?.id} />
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-8">
         <FormFailure
           failure={formFailure}

@@ -3,11 +3,16 @@ import type en from '../../messages/en.json';
 /** A top-level group of the message catalogue. */
 export type Namespace = keyof typeof en;
 
+/** A group, or one part of it (`auth.changePassword`) where a screen uses no other. */
+type GroupOrPart =
+  Namespace | { [N in Namespace]: `${N}.${keyof (typeof en)[N] & string}` }[Namespace];
+
 /**
  * The message groups the browser gets, by where the page is (AUDIT L12, WEB-1): only what the
  * client components of that part of the app translate, and each group once. A provider adds its
  * groups to the ones above it (`ClientMessages`): the root layout's go to every page, a route
- * group's to its pages, and a `(bos)` screen's own to that screen alone. Everything else (mail,
+ * group's to its pages, and a `(bos)` screen's own to that screen alone. A group most of which a
+ * screen never shows is named by its part. Everything else (mail,
  * print, the home page's server text, role names) stays on the server.
  * `client-namespaces.test.ts` follows each scope's imports and checks this list against them.
  */
@@ -18,7 +23,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -30,9 +35,12 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
+    'leadBoard',
     'leads',
     // Who left and can still sign in, above the team.
     'leaving',
@@ -48,7 +56,11 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'sizing',
+    // What runs by itself: connections, Tally and the assistants.
+    'systems',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
@@ -58,18 +70,23 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask'],
-  '/voice': ['ask', 'playbook', 'voice'],
+  '/ask': ['ask', 'knowledgePages'],
+  // The question before drafted rules nobody kept are left.
+  '/voice': ['ask', 'common', 'playbook', 'unsaved', 'voice'],
+  // Calling: the lead's band and questions, its calls and what the assistant suggests.
   '/calling': [
-    'activity',
     'agents',
     'calling',
     'common',
-    'customers',
-    'leads',
-    'pipelineSettings',
+    'customers.timeline',
+    'leadBoard',
+    'leadPage',
+    'leads.language',
+    'pipelineSettings.stageField',
     'qualification',
-    'sizing',
+    'quotes.state',
+    'signal',
+    'unsaved',
   ],
   '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes.
@@ -84,17 +101,20 @@ export const CLIENT_SCOPES = {
     'dispatch',
     'fieldPhotos',
     'files',
+    'formPage',
     'holds',
     'inventory',
     // R2: the return and leftover stock screens, and leftover stock on the dispatch screens.
     'returns',
     'scan',
+    'unsaved',
     'warranty',
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
-  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The questions on leave are asked by Money's hook, which holds the words for what changed
+  // meanwhile.
   // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',
@@ -122,22 +142,30 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',
     'common',
     'converting',
-    'customers',
+    'customers.timeline',
+    'formPage',
     'holds',
-    'leads',
+    'leadBoard',
+    'leadPage',
+    'leads.language',
     'messaging',
     'paperGaps',
     'qualification',
     'quotes',
+    'salesBuilder',
+    'signal',
     'sizing',
+    'unsaved',
   ],
   '/customers': [
+    'calling.near',
+    'calling.nearDay',
     'common',
     'customers',
     // J3: the Documents section.
@@ -151,7 +179,9 @@ export const CLIENT_SCOPES = {
     'pinLookup',
     'qualification',
     'quotes',
+    'signal',
     'sizing',
+    'unsaved',
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
@@ -172,27 +202,67 @@ export const CLIENT_SCOPES = {
     'stockValuation',
     'unsaved',
   ],
-  '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
+  '/design': ['common', 'design', 'formPage', 'leadBoard', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
   '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
-  '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
-  '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
-  '/messages': ['messaging'],
+  '/inbox': [
+    'activity',
+    'agentInbox',
+    'agents',
+    'common',
+    'customers',
+    'documents',
+    'holds',
+    'qualification',
+    'quotes',
+    // The question before words typed and not sent are left.
+    'unsaved',
+  ],
+  '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
+  // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
+  // board and the two forms add their own.
+  '/leads': ['common', 'leads'],
+  '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
+  // A lead's own page: its calls, its size and quote, and its chats.
+  '/leads/[entityId]/[opportunityId]': [
+    'agents',
+    'calling',
+    'converting',
+    'customers.timeline',
+    'formPage',
+    'holds',
+    'leadBoard',
+    'leadPage',
+    'messaging',
+    'paperGaps',
+    'qualification',
+    'quotes',
+    'signal',
+    'sizing',
+    'salesBuilder',
+    'unsaved',
+  ],
+  '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
+  '/leads/walk-in': ['leadWalkIn', 'pinLookup', 'unsaved'],
+  '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',
     'dispatch',
     'finance',
+    'formPage',
     'holds',
     'loans',
     'orders',
     'paperGaps',
     'projects',
     'quotes',
+    'salesBuilder',
+    'salesLists',
+    'unsaved',
   ],
   '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
@@ -200,6 +270,7 @@ export const CLIENT_SCOPES = {
   // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab
   // and the papers waiting for a person. F3: a photo's place and time. J10: an approval's packs for the electricity company.
   '/projects': [
+    'approvals',
     'common',
     'discomPacks',
     'documents',
@@ -214,51 +285,53 @@ export const CLIENT_SCOPES = {
     'subsidy',
     'unsaved',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
+  '/quotes': [
+    'common',
+    'files',
+    'formPage',
+    'holds',
+    'orders',
+    'paperGaps',
+    'quotes',
+    'salesBuilder',
+    'salesLists',
+    'unsaved',
+  ],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
-    // The profile page's change of password.
-    'auth',
     'activity',
+    // The profile page's change of password.
+    'auth.changePassword',
     // J6: Settings › Checklists.
     'checklists',
     'common',
     'companies',
     // J3: Settings › Papers to collect.
     'documents',
+    'fields',
     'files',
     'finance',
     // The header of a page that is one form, and what these settings' own parts say.
     'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
-    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'settingsWork',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['common', 'targets'],
+  // The question before targets typed and not saved are left.
+  '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
-} as const satisfies Record<string, readonly Namespace[]>;
+} as const satisfies Record<string, readonly GroupOrPart[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
-
-/**
- * Words of a scope that one page alone shows. Its layout leaves them out and the page adds them
- * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
- */
-export const PAGE_WORDS = {
-  '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
-  '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
-  '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
-} as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
-
-export type PageWithWords = keyof typeof PAGE_WORDS;

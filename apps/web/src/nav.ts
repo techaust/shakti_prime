@@ -119,7 +119,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'messages',
     icon: MessagesIcon,
     // The WhatsApp chats waiting for a reply that the caller may answer (messaging.send, design
-    // phase2 §6.1); listWaitingThreads keeps to the chats the caller's scope covers.
+    // phase2 §6.1); listChats keeps to the chats the caller's scope covers.
     requires: [{ key: 'messaging.send', scope: 'own' }],
   },
   {
@@ -305,7 +305,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/returns',
     label: 'inventoryReturns',
     icon: ReturnsIcon,
-    // listReturns reads a company's returns with inventory.stock.read for the company.
+    // listReturnWork reads the companies' returns with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   {
@@ -313,7 +313,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/surplus',
     label: 'inventorySurplus',
     icon: ReturnsIcon,
-    // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
+    // listLeftovers reads the companies' leftover stock with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
@@ -365,22 +365,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: VisitScheduleIcon,
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
-  // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
-  // projects.
+  // Papers customers sent, approvals of PM Surya Ghar projects and checks to sign off, for whoever
+  // writes projects; an engineer sees those of their own.
   {
-    id: 'projects-documents',
-    href: '/projects/documents',
-    label: 'projectsDocuments',
+    id: 'projects-approvals',
+    href: '/projects/approvals',
+    label: 'projectsApprovals',
     icon: PapersIcon,
     requires: [{ key: 'projects.write', scope: 'own' }],
-  },
-  // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
-  {
-    id: 'projects-subsidy',
-    href: '/projects/subsidy',
-    label: 'projectsSubsidy',
-    icon: PapersIcon,
-    requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
   // J11: the PM Surya Ghar installations' maintenance contracts, a view of Projects now: the search
   // finds it by its own words, and its address leads there.
@@ -429,7 +421,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/reports',
     label: 'reports',
     icon: ReportsIcon,
-    requires: [{ key: 'reports.read', scope: 'team' }],
+    // The stock reports are here too, and a reader of the company's stock needs no other grant.
+    requires: [],
+    anyOf: [
+      { key: 'reports.read', scope: 'team' },
+      { key: 'inventory.stock.read', scope: 'entity' },
+    ],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
   // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the
@@ -452,8 +449,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/warranty',
     label: 'inventoryWarranty',
     icon: WarrantyIcon,
-    // listWarrantyClaims reads a company's claims with inventory.stock.read for the company (or
-    // inventory.warranty.write, which every holder of the first that raises claims also holds).
+    // listClaimWork reads the companies' warranty claims with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.

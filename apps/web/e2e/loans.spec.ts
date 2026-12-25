@@ -1,13 +1,17 @@
 import type { Page } from '@playwright/test';
 import {
+  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/sales';
+import { takeOutOfUse } from './support/settings';
 import { QUOTE_JOURNEY_COMPANY, seededUsers } from './support/users';
 
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2, PRD CRM-08). The seed gives each
@@ -29,6 +33,12 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
     test.slow();
     const seed = seededUsers().loans.orders[projectName()];
     await page.goto(`/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}`);
+    // An order not confirmed yet has nothing to pay, so it has no Payments view until a loan is
+    // recorded: that starts from More.
+    const views = page.getByRole('navigation', { name: 'Views of this order' });
+    await expect(views.getByRole('link', { name: 'Payments' })).toHaveCount(0);
+    await pickMore(page, 'Record a loan');
+    await expect(views.getByRole('link', { name: 'Payments' })).toBeVisible();
     const loan = section(page, 'Loan');
     await expect(loan.getByText('No loan is recorded for this order.')).toBeVisible();
     await expect(loan.getByText('Dispatch does not wait for a loan')).toBeVisible();
@@ -93,18 +103,18 @@ test.describe('as the Executive, Settings › Lenders', () => {
     const name = `Journey lender ${projectName()} ${String(Date.now()).slice(-6)}`;
     await page.goto('/settings/lenders');
     await expect(page.getByRole('heading', { name: 'Lenders', level: 1 })).toBeVisible();
-    await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a lender' }))).click();
     const add = page.getByRole('dialog', { name: 'Add a lender' });
     await expect(add.getByLabel("Lender's name")).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'lenders-add', { element: add });
     await add.getByLabel("Lender's name").fill(name);
-    await add.getByRole('button', { name: 'Add lender' }).click();
+    await add.getByRole('button', { name: 'Add the lender' }).click();
     await expect(page.getByText('Lender added')).toBeVisible();
-    const row = page.getByRole('listitem').filter({ hasText: name });
+    const row = rowOf(dataGrid(page, 'Lenders of Shakti Supreme'), name);
     await expect(row.getByText('In use')).toBeVisible();
-    await row.getByRole('button', { name: `Switch off ${name}` }).click();
-    await expect(row.getByText('Switched off')).toBeVisible();
+    await takeOutOfUse(page, name);
+    await expect(row.getByText('Not used')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

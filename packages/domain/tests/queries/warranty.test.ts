@@ -9,19 +9,15 @@ import {
   withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from '../../src/queries/inventory/warranty';
+import { listCustomerProducts } from '../../src/queries/inventory/claim-work';
+import { getWarrantyClaim, readWarrantyClaimCosts } from '../../src/queries/inventory/warranty';
 
 afterAll(closeDb);
 
 /**
- * R3's reads (docs/03-roadmap-appendix/phase3.md §7.5): a company's claims by state, newest
- * first, one claim's sheet and the customer's delivered serials, none with a cost; a claim's costs
- * only with finance.cost.read.
+ * R3's reads (docs/03-roadmap-appendix/phase3.md §7.5): one claim's page and the customer's
+ * delivered products, none with a cost; a claim's costs only with finance.cost.read. The lists of
+ * claims are in `claim-work.test.ts` and `phase3-cursors.test.ts`.
  */
 
 const tag = testTag(8).toUpperCase();
@@ -37,7 +33,6 @@ beforeAll(async () => {
   exec = await createTestPrincipal('executive');
   await asMigrator((m) =>
     m.begin(async (tx) => {
-      // A company of its own for this file: company 4, so the lists hold only these claims.
       await tx`insert into accounts (id, type, name, created_by)
         values (${account}, 'farm', ${`Claims farm ${tag}`}, ${exec.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by)
@@ -63,27 +58,13 @@ beforeAll(async () => {
   );
 });
 
-describe('listWarrantyClaims', () => {
-  it('pages a company’s claims newest first, by state, with the count in each', async () => {
-    const manager = principalFor('inventory_manager', [4]);
-    const first = await asPrincipal(manager, (ctx) =>
-      listWarrantyClaims(ctx, { entityId: 4, limit: 2 }),
-    );
-    const mine = (ids: { id: string }[]) =>
-      ids.filter((x) => claims.includes(x.id)).map((x) => x.id);
-    expect(first.items).toHaveLength(2);
-    expect(first.nextCursor).not.toBeNull();
-    const rest = await asPrincipal(manager, (ctx) =>
-      listWarrantyClaims(ctx, { entityId: 4, limit: 100, cursor: first.nextCursor ?? '' }),
-    );
-    const order = [...mine(first.items), ...mine(rest.items)];
-    expect(order).toEqual([claims[2], claims[1], claims[0]]);
-    expect(first.counts.rma_raised).toBeGreaterThanOrEqual(1);
-    const awaiting = await asPrincipal(manager, (ctx) =>
-      listWarrantyClaims(ctx, { entityId: 4, state: 'rma_raised' }),
-    );
-    const row = awaiting.items.find((x) => x.id === claims[1]);
-    expect(row).toMatchObject({
+describe('getWarrantyClaim', () => {
+  const read = (who: Principal, claimId = claims[1] ?? '') =>
+    asPrincipal(who, (ctx) => getWarrantyClaim(ctx, { entityId: 4, claimId }));
+
+  it('reads one claim with its customer, products and vendor, and no cost, whoever reads it', async () => {
+    const claim = await read(await createTestPrincipal('inventory_manager', [4]));
+    expect(claim).toMatchObject({
       state: 'rma_raised',
       account: { id: account, name: `Claims farm ${tag}` },
       serial: { id: failed, serialNo: `CF-${tag}`, warrantyUntil: '2099-06-30' },
@@ -91,72 +72,36 @@ describe('listWarrantyClaims', () => {
       vendor: { id: vendor },
       supplierRmaRef: 'RMA-9',
     });
-    expect(awaiting.items.every((x) => x.state === 'rma_raised')).toBe(true);
-    // No cost in the list, whoever reads it.
-    const asExec = await asPrincipal(principalFor('executive', [4]), (ctx) =>
-      listWarrantyClaims(ctx, { entityId: 4 }),
-    );
+    const asExec = await read(await createTestPrincipal('executive', [4]));
     expect(withoutIds(asExec)).not.toMatch(/18500|16250|cost|credit/i);
-  });
-
-  it('pages past two claims raised within one millisecond, keeping both', async () => {
-    const [newer, older] = [newId(), newId()];
-    await asMigrator(
-      (
-        m,
-      ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by, created_at)
-        values (${newer}, 4, ${`CQ${tag}/4`}, ${account}, 'Trips the breaker', 'raised', ${exec.id}, '2001-01-01 00:00:00.000400+00'),
-               (${older}, 4, ${`CQ${tag}/5`}, ${account}, 'Trips the breaker', 'raised', ${exec.id}, '2001-01-01 00:00:00.000100+00')`,
-    );
-    const manager = principalFor('inventory_manager', [4]);
-    const seen: string[] = [];
-    let cursor: string | undefined;
-    for (let pages = 0; pages < 500; pages += 1) {
-      const page = await asPrincipal(manager, (ctx) =>
-        listWarrantyClaims(ctx, {
-          entityId: 4,
-          limit: 1,
-          ...(cursor === undefined ? {} : { cursor }),
-        }),
-      );
-      seen.push(...page.items.map((x) => x.id));
-      if (page.nextCursor === null) break;
-      cursor = page.nextCursor;
-    }
-    expect(seen.filter((id) => id === newer || id === older)).toEqual([newer, older]);
+    const gm = await createTestPrincipal('general_manager', [4]);
+    expect(await read(gm, claims[2])).toMatchObject({
+      state: 'rejected',
+      rejectedReason: 'Physical damage',
+    });
+    await expect(read(gm, newId())).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('is refused without inventory.stock.read or warranty.write, and for another company', async () => {
-    for (const roleKey of ['tele_caller_cc', 'hr_admin'] as const) {
-      await expect(
-        asPrincipal(principalFor(roleKey, [4]), (ctx) => listWarrantyClaims(ctx, { entityId: 4 })),
-      ).rejects.toMatchObject({ code: 'forbidden' });
+    for (const who of [
+      principalFor('tele_caller_cc', [4]),
+      principalFor('hr_admin', [4]),
+      principalFor('inventory_manager', [1]),
+    ]) {
+      await expect(read(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
-    await expect(
-      asPrincipal(principalFor('inventory_manager', [1]), (ctx) =>
-        listWarrantyClaims(ctx, { entityId: 4 }),
-      ),
-    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 
-describe('getWarrantyClaim and listClaimSerials', () => {
-  it('read one claim, and the customer’s delivered serials with their open claim', async () => {
-    const gm = principalFor('general_manager', [4]);
-    const claim = await asPrincipal(gm, (ctx) =>
-      getWarrantyClaim(ctx, { entityId: 4, claimId: claims[2] ?? '' }),
+describe('listCustomerProducts', () => {
+  it('names the open claim of a delivered product, and lets the other one be chosen', async () => {
+    const { products } = await asPrincipal(principalFor('inventory_manager', [4]), (ctx) =>
+      listCustomerProducts(ctx, { entityId: 4, accountId: account }),
     );
-    expect(claim).toMatchObject({ state: 'rejected', rejectedReason: 'Physical damage' });
-    await expect(
-      asPrincipal(gm, (ctx) => getWarrantyClaim(ctx, { entityId: 4, claimId: newId() })),
-    ).rejects.toMatchObject({ code: 'not_found' });
-    const { serials } = await asPrincipal(principalFor('inventory_manager', [4]), (ctx) =>
-      listClaimSerials(ctx, { entityId: 4, accountId: account }),
-    );
-    expect(serials.map((s) => [s.id, s.openClaimId])).toEqual(
+    expect(products.map((p) => [p.serialId, p.refusal, p.openClaim?.id])).toEqual(
       expect.arrayContaining([
-        [failed, claims[1]],
-        [replacement, null],
+        [failed, 'claim_open', claims[1]],
+        [replacement, null, undefined],
       ]),
     );
   });

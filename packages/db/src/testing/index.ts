@@ -24,6 +24,7 @@ export {
   seedHomeDay,
   type HomeDayData,
 } from './home-day-fixture';
+export { removeHomeWork, seedHomeWork, type HomeWorkData } from './home-work-fixture';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 // The database's own time, for a test that reads its rows back by their day.

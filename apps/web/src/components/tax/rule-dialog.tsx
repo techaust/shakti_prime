@@ -1,29 +1,16 @@
 'use client';
 
-import type { Segment } from '@shakti/contracts';
-import {
-  Button,
-  DateInput,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  Select,
-  toast,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import { DateInput, Field, Input, Select, toast, type ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { setCompositeRule } from '../../actions/tax';
 import { percentFromTyped } from '../../screens/catalogue';
 import { SEGMENTS } from '../../screens/contract-values';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FormDialog } from '../companies/form-dialog';
+import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useStartQuestion } from './use-start-question';
 
 const FIELDS = [
   'segment',
@@ -32,27 +19,30 @@ const FIELDS = [
   'goodsRatePct',
   'servicesRatePct',
   'effectiveFrom',
-  'effectiveTo',
+  'lastDay',
 ] as const;
 
 const PERCENTS = ['goodsSharePct', 'servicesSharePct', 'goodsRatePct', 'servicesRatePct'] as const;
 type PercentField = (typeof PERCENTS)[number];
-type Problem = PercentField | 'shares' | 'from' | 'to';
+type Problem = PercentField | 'shares' | 'from' | 'to' | 'order';
 
 /** Adds the goods and services split of a composite supply for a business line (`tax.composite.set`). */
 export function RuleDialog({
+  today,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
+  /** The day in India, as `YYYY-MM-DD`. */
+  today: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const t = useTranslations('taxSettings.ruleDialog');
   const activity = useTranslations('activity');
-  const common = useTranslations('common');
   const { run, pending, failure } = useCommand(setCompositeRule);
+  const { ask, question } = useStartQuestion(today, 'rule-from', run);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [problems, setProblems] = useState<ReadonlySet<Problem>>(new Set());
   const [toText, setToText] = useState('');
@@ -64,10 +54,7 @@ export function RuleDialog({
     servicesRatePct: t('servicesRate'),
   };
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const data = new FormData(e.currentTarget);
+  function submit(data: FormData) {
     const found = new Set<Problem>();
     const values: Partial<Record<PercentField, string>> = {};
     for (const f of PERCENTS) {
@@ -85,9 +72,10 @@ export function RuleDialog({
       found.add('shares');
     }
     const effectiveFrom = formText(data, 'effectiveFrom');
-    const effectiveTo = formText(data, 'effectiveTo');
+    const lastDay = formText(data, 'lastDay');
     if (effectiveFrom === '') found.add('from');
-    if (toText.trim() !== '' && effectiveTo === '') found.add('to');
+    if (toText.trim() !== '' && lastDay === '') found.add('to');
+    if (effectiveFrom !== '' && lastDay !== '' && lastDay < effectiveFrom) found.add('order');
     setProblems(found);
     if (
       found.size > 0 ||
@@ -98,15 +86,15 @@ export function RuleDialog({
     ) {
       return;
     }
-    run(
+    ask(
       {
-        segment: formText(data, 'segment') as Segment,
+        segment: formText(data, 'segment'),
         goodsSharePct,
         servicesSharePct,
         goodsRatePct,
         servicesRatePct,
         effectiveFrom,
-        ...(effectiveTo === '' ? {} : { effectiveTo }),
+        ...(lastDay === '' ? {} : { lastDay }),
       },
       () => {
         toast.success(t('done'));
@@ -122,79 +110,73 @@ export function RuleDialog({
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <FormDialog
+      title={t('title')}
+      intro={t('intro')}
+      submitLabel={t('submit')}
+      pending={pending}
+      failure={formFailure}
+      returnFocusTo={returnFocusTo}
+      onSubmit={submit}
+      onClose={onClose}
+      asks={question}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          <Field id="rule-segment" label={t('segment')} error={fieldError('segment')}>
-            <Select name="segment" defaultValue={SEGMENTS[0]}>
-              {SEGMENTS.map((s) => (
-                <option key={s} value={s}>
-                  {activity(`values.segment.${s}`)}
-                </option>
-              ))}
-            </Select>
+      <Field id="rule-segment" label={t('segment')} error={fieldError('segment')}>
+        <Select name="segment" defaultValue={SEGMENTS[0]}>
+          {SEGMENTS.map((s) => (
+            <option key={s} value={s}>
+              {activity(`values.segment.${s}`)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {PERCENTS.map((f) => (
+          <Field
+            key={f}
+            id={`rule-${f}`}
+            label={labels[f]}
+            helper={f.endsWith('SharePct') ? t('shareHelper') : undefined}
+            error={percentError(f)}
+          >
+            <Input
+              name={f}
+              inputMode="decimal"
+              maxLength={6}
+              autoComplete="off"
+              className="tabular-nums"
+            />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {PERCENTS.map((f) => (
-              <Field
-                key={f}
-                id={`rule-${f}`}
-                label={labels[f]}
-                helper={f.endsWith('SharePct') ? t('shareHelper') : undefined}
-                error={percentError(f)}
-              >
-                <Input
-                  name={f}
-                  inputMode="decimal"
-                  maxLength={6}
-                  autoComplete="off"
-                  className="tabular-nums"
-                />
-              </Field>
-            ))}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              id="rule-from"
-              label={t('from')}
-              error={problems.has('from') ? t('dateWrong') : fieldError('effectiveFrom')}
-            >
-              <DateInput name="effectiveFrom" />
-            </Field>
-            <Field
-              id="rule-to"
-              label={t('to')}
-              helper={t('toHelper')}
-              error={problems.has('to') ? t('dateWrong') : fieldError('effectiveTo')}
-            >
-              <DateInput
-                name="effectiveTo"
-                onValueChange={(_iso, text) => {
-                  setToText(text);
-                }}
-              />
-            </Field>
-          </div>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        ))}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id="rule-from"
+          label={t('from')}
+          error={problems.has('from') ? t('dateWrong') : fieldError('effectiveFrom')}
+        >
+          <DateInput name="effectiveFrom" />
+        </Field>
+        <Field
+          id="rule-to"
+          label={t('to')}
+          helper={t('toHelper')}
+          error={
+            problems.has('to')
+              ? t('dateWrong')
+              : problems.has('order')
+                ? t('lastDayTooSoon')
+                : fieldError('lastDay')
+          }
+        >
+          <DateInput
+            name="lastDay"
+            onValueChange={(_iso, text) => {
+              setToText(text);
+            }}
+          />
+        </Field>
+      </div>
+    </FormDialog>
   );
 }

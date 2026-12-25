@@ -23,6 +23,7 @@ import { readCurve, type CurveProblem } from '../../screens/catalogue';
 import { FailureMessage } from '../screens/failure';
 import { mayBeSaved } from '../screens/settle';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 
@@ -75,6 +76,10 @@ export function CurveFormDialog({
   const [rows, setRows] = useState<Row[]>(() => rowsOf(opened.curve));
   const [problem, setProblem] = useState<CurveProblem | undefined>();
   const problemId = useId();
+  const commaWords = useCommaWords();
+  const commaSaid = rows
+    .flatMap((r) => [commaWords(r.flow), commaWords(r.head)])
+    .find((said) => said !== undefined);
   const typed = (all: readonly Row[]) => JSON.stringify(all.map((r) => [r.flow, r.head]));
   const guard = useLeaveGuard(
     typed(rows) !== typed(rowsOf(seen.curve)) || (failure !== undefined && mayBeSaved(failure)),
@@ -208,7 +213,7 @@ export function CurveFormDialog({
           </div>
           {problem === undefined ? null : (
             <p id={problemId} role="alert" className="text-danger">
-              {t(problem)}
+              {(problem === 'pointWrong' ? commaSaid : undefined) ?? t(problem)}
             </p>
           )}
           {changed === undefined ? null : <ChangedFacts {...changed} />}

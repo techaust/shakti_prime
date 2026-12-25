@@ -32,6 +32,8 @@ export interface QuoteRecord {
   sizingComplete: boolean;
   /** The chosen pump runs inside its curve at the sized duty point. */
   pumpCurveInBounds: boolean;
+  /** The size was checked against a pump; false for a pump lead sized without choosing one. */
+  pumpChosen: boolean;
   /** Sanctioned-load and DCR rules are met (rooftop subsidy). */
   dcrRuleMet: boolean;
   pdfFileId: string | null;
@@ -87,7 +89,11 @@ const pumpCurve: G = {
   description: 'the pump runs inside its curve (pump segment)',
   check: (record) =>
     record.segment === 'farmer_pumps' && !record.pumpCurveInBounds
-      ? { code: 'validation_failed', reason: 'pump_curve_out_of_bounds' }
+      ? {
+          code: 'validation_failed',
+          // Of a pump nobody chose, nobody can say that it does not lift the water.
+          reason: record.pumpChosen ? 'pump_curve_out_of_bounds' : 'pump_not_chosen',
+        }
       : undefined,
 };
 

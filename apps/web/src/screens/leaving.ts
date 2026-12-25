@@ -74,7 +74,7 @@ const SCREEN_OF: Record<Exclude<StandingKind, 'openLeads'>, string> = {
 
 /**
  * The links of what stands in a person's name: each screen only where the reader's menu holds it,
- * and the open leads to the person on Team members, where *Move all leads* is.
+ * and the open leads to the person's page in People, where *Move all leads* is.
  */
 export function standingLinks(
   menu: readonly { id: string; href: Route }[],
@@ -91,25 +91,28 @@ export function standingLinks(
 }
 
 /**
- * Whether Team members lists what still stands in a person's name, to be handed over: of whoever
- * has left or is suspended. What stands in the name of somebody at work is theirs to do, and so it
- * is again once a staff list has them back.
+ * Whether their page in People lists what still stands in a person's name, to be handed over: of
+ * whoever has left or is suspended. What stands in the name of somebody at work is theirs to do, and so it
+ * is again once a staff list has them back. `leftSignIn` is how somebody who left and can still sign
+ * in is named (`PersonDto`), null for anybody else.
  */
 export function handsOver(
-  user: Pick<UserDto, 'id' | 'status' | 'left'>,
-  leftAndOpen: readonly Pick<LeftSignInDto, 'userId'>[],
+  user: Pick<UserDto, 'status' | 'left'>,
+  leftSignIn: object | null,
 ): boolean {
-  return user.left || user.status === 'suspended' || leftAndOpen.some((p) => p.userId === user.id);
+  return user.left || user.status === 'suspended' || leftSignIn !== null;
 }
 
 /** What an Executive does about somebody who left and can still sign in. */
-export type LeftStep = 'suspend' | 'roles' | 'every_company';
+export type LeftStep = 'suspend' | 'roles' | 'every_company' | 'another_executive';
 
 /**
  * Whoever still works in another company keeps their sign-in and loses the role where they left;
  * anybody else is suspended. Both reach every company they work in, so all of them must be viewed.
+ * Nobody does either to themselves: the reader who left asks another Executive.
  */
-export function leftStep(person: LeftSignInDto): LeftStep {
+export function leftStep(person: LeftSignInDto, selfId: string): LeftStep {
+  if (person.userId === selfId) return 'another_executive';
   if (!person.canChangeAccess) return 'every_company';
   return person.onStaffElsewhere ? 'roles' : 'suspend';
 }

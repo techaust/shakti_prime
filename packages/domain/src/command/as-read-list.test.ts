@@ -19,7 +19,8 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 
 /** Its press sends what the page showed, as `seen` or under another name (`shown`, `opened`). */
 const ASKS = `
-    projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
+    projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
+    projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
     pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
@@ -30,22 +31,23 @@ const ASKS = `
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
-    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set`;
+    sales.quote.create sales.order.create sales.order.cancel sales.credit.release crm.loan.reject
+    agents.inbox.approve agents.inbox.edit
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
+    knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
+    knowledge.playbook.resolve_conflict knowledge.transcript.correct
+    finance.expense.claim.update finance.expense.claim.submit
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
+
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
  * branch named builds that screen; it sends `seen`, makes it required and moves the line to ASKS.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-sales': {
-    'sales.credit.release': 'A sales order: Release the hold',
-    'sales.order.cancel': 'A sales order: Cancel',
-    'sales.quote.accept': 'A quote: Accept',
-    'sales.quote.withdraw': 'A quote: Withdraw',
-    'sales.quote.send': 'A quote: Send',
-    'crm.loan.reject': "An order's loan: Turned down",
-    'crm.account.tier.set': 'A customer: Price tier',
-  },
   'feat/vs-buying': {
     'procurement.po.update': 'A purchase order: Edit',
     'procurement.po.cancel': 'A purchase order: Cancel',
@@ -67,24 +69,10 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
   },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
-  },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
-  },
-  'fix/fu-field-server': {
-    'finance.expense.claim.update': "One's own claim: Edit",
-  },
-  'feat/vs-people-hr': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Issue',
   },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',
@@ -94,40 +82,20 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'messaging.milestone.set': 'WhatsApp: Messages sent by themselves',
     'tax.rate.set': 'Tax rates: Set',
     'tax.composite.set': 'Tax rates: Supplies taxed in parts',
-    'admin.user.invite': 'Team members: Invite',
-    'admin.user.two_factor.reset': 'A team member: Reset the second step',
-    'admin.user.suspend': 'A team member: Suspend',
+    'tax.rate.take_back': 'Tax rates: Take back, and what goes on in its place',
+    'tax.composite.take_back': 'Tax rates: Take back a split, and what goes on in its place',
+    'admin.user.invite': 'People: Invite a person',
+    'admin.user.two_factor.reset': 'A person: Reset the authenticator app',
+    'admin.user.suspend': 'A person: Suspend, but beside whoever left, which sends it',
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'feat/vs-settings-systems': {
-    'agents.config.set': 'Settings, systems: An assistant',
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
   'feat/vs-customers': {
     'crm.account.update': 'A customer: Edit',
+    'crm.account.tier.set': 'A customer: Price tier',
     'crm.contact.update': "A customer's person: Edit",
     'crm.site.upsert': "A customer's site: Edit",
-  },
-  'feat/vs-leads': {
-    'crm.opportunity.assign': 'A lead: Give to',
-    'crm.opportunity.stage.move': 'A lead: Move to a stage',
-    'messaging.message.send': 'A chat: Send',
-    'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-visits': {
-    'projects.slot.confirm': 'The schedule: Confirm a visit',
-    'projects.slot.move': 'The schedule: Move a visit',
-    'projects.slot.cancel': 'The schedule: Cancel a visit',
-    'projects.crew.save': 'The schedule: A crew',
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
@@ -142,11 +110,19 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   "an assistant's draft, which runs as the person who approves it in the Automation Inbox": `
     crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
   'another command, which runs it within its own change': `
-    projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
+    projects.slot.confirm crm.opportunity.stage.move`,
+  'a new record, which nobody has read; its input asks for `seen` of a change': `
+    projects.crew.save`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
     crm.site.upsert finance.expense.claim.update`,
+  'an assistant, which shows nobody a total: a quote a person makes is refused without one': `
+    sales.quote.create`,
+  'the Inbox, where only a suggested quote has a total to show: its command asks for it': `
+    agents.inbox.approve agents.inbox.edit`,
+  'the field app of before this release, which sends a claim without what it showed': `
+    finance.expense.claim.submit`,
 };
 
 /** Nothing a colleague does meanwhile changes what the press does, for the reason given. */
@@ -158,8 +134,7 @@ const SAFE: Readonly<Record<string, string>> = {
     inventory.bin.create inventory.count.start inventory.warranty.raise inventory.return.create
     inventory.surplus.log inventory.report.export catalogue.kit.create admin.team.create
     profile.view.save imports.job.create files.upload.begin files.upload.complete
-    files.file.recheck print.proof.request sales.quote.create sales.quote.requote
-    sales.order.create sales.dealer_outstanding.record agents.brief.request
+    files.file.recheck print.proof.request sales.quote.requote sales.dealer_outstanding.record agents.brief.request
     calls.transcript.retry knowledge.file.add knowledge.file.reindex knowledge.playbook.draft
     knowledge.playbook.draft_from_file crm.enquiry.take procurement.vendor.create
     procurement.quote.record documents.document.file tally.connector.register
@@ -205,15 +180,14 @@ const SAFE: Readonly<Record<string, string>> = {
     inventory.dispatch.pick inventory.dispatch.eway_record inventory.dispatch.depart
     inventory.dispatch.deliver inventory.return.dispose inventory.return.cancel
     inventory.surplus.reuse inventory.surplus.scrap integrations.dlq.replay
-    webhooks.event.replay sales.order.confirm agents.inbox.approve agents.inbox.edit
-    agents.inbox.reject agents.inbox.dismiss knowledge.playbook.resolve_conflict
+    webhooks.event.replay sales.order.confirm sales.quote.send sales.quote.accept
+    sales.quote.withdraw agents.inbox.reject agents.inbox.dismiss
     agents.inbox.complete procurement.quote.withdraw documents.intake.file
     documents.intake.reject procurement.po.close procurement.grn.reverse
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
-    projects.qc.reject projects.cost.reverse finance.expense.claim.submit
-    hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
+    projects.qc.reject projects.cost.reverse hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
     finance.expense.claim.manager_approve finance.expense.claim.accounts_approve
     finance.expense.claim.reject projects.slot.done privacy.request.start privacy.request.answer
     privacy.request.refuse privacy.request.export privacy.incident.notify privacy.incident.close

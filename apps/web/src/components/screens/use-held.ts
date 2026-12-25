@@ -9,6 +9,7 @@ import {
   type HoldPage,
   type HoldView,
 } from './held-action';
+import { heldPresses } from './unsaved';
 
 export { HOLD_MS, type HeldAction, type HoldOptions } from './held-action';
 
@@ -45,7 +46,7 @@ const browserClock: HoldClock = {
 /** The page of the browser. `pagehide` stands beside the change of tab: a phone may send it alone. */
 export const browserPage: HoldPage = {
   hidden: () => document.visibilityState === 'hidden',
-  watch: ({ hidden, closing }) => {
+  watch: ({ hidden, closing, leaving }) => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') hidden();
     };
@@ -55,10 +56,13 @@ export const browserPage: HoldPage = {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', hidden);
     window.addEventListener('beforeunload', onClosing);
+    const presses = { sendFirst: leaving };
+    heldPresses.add(presses);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', hidden);
       window.removeEventListener('beforeunload', onClosing);
+      heldPresses.delete(presses);
     };
   },
   pathname: () => window.location.pathname,

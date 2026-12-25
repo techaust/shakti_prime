@@ -5,10 +5,12 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  savedMessagesGone,
   snap,
   test,
 } from './support/fixtures';
-import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
+import { linesOf, WAITING } from './support/lists';
+import { moreOf, onProject, projectHref, tabsOf } from './support/projects';
 import { storageStatePath, SUBSIDY_JOURNEY } from './support/users';
 
 // A PM Surya Ghar project's approval, from the papers sent to the answer recorded
@@ -28,6 +30,9 @@ const LOAD = String(Number(J.load));
 
 const here = () => projectHref(J.entityId, J.projectIds[projectName()]);
 const opened = (page: Page) => onProject(page, NAME, J.projectNo[projectName()]);
+
+/** Who sent the papers and on what day, under the answer's title: the day moves with the run. */
+const handedIn = (page: Page) => page.getByText(/, handed in on \d{2}-\d{2}-\d{4}$/);
 
 /** A day in India as the forms take it, so many days from today. */
 function dayInIndia(days: number): string {
@@ -134,17 +139,17 @@ test.describe('as the General Manager, the approvals waiting', () => {
 
   test('list the feasibility approval, which came back with a reason', async ({ page }) => {
     const projectNo = J.projectNo[projectName()];
-    await page.goto('/projects/subsidy');
-    await expect(page.getByRole('heading', { name: 'Subsidy approvals', level: 1 })).toBeVisible();
-    const waiting = page.getByRole('table', {
-      name: 'Approvals waiting, the longest waiting first',
-    });
-    const row = waiting.getByRole('row').filter({ hasText: projectNo });
+    await page.goto(
+      `/projects/approvals?side=waiting&kind=approval&q=${encodeURIComponent(projectNo)}`,
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
+    ).toBeVisible();
+    const row = linesOf(page, WAITING).filter({ hasText: projectNo });
     await expect(row).toContainText('Feasibility');
-    await expect(row).toContainText('Waiting for approval');
     await expectNoAxeViolations(page);
 
-    await row.getByRole('link', { name: projectNo }).click();
+    await row.getByRole('link', { name: J.customer }).first().click();
     await opened(page);
     await (await hydrated(page.getByRole('link', { name: 'Record the answer' }))).click();
     await expect(page.getByRole('heading', { name: 'Record the answer', level: 1 })).toBeVisible();
@@ -158,7 +163,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await page.getByLabel('What did they say?').fill(J.returnReason);
     await expect(missing).toBeHidden();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-answer-returned', { mask: [page.getByText(/handed in on/)] });
+    await snap(page, 'project-answer-returned', { mask: [handedIn(page)] });
     await save.click();
     await expect(page.getByText('It is recorded that the papers came back.')).toBeVisible();
     await opened(page);
@@ -210,9 +215,9 @@ test.describe('as the General Manager again, the approval', () => {
     await expect(load).toBeFocused();
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'project-answer', {
-      mask: [page.getByLabel('Approved on'), page.getByText(/handed in on/)],
+      mask: [page.getByLabel('Approved on'), handedIn(page)],
     });
 
     // Leaving with something typed asks first.

@@ -4,7 +4,8 @@
 // WhatsApp chat, a third of the chats waiting for a reply, 10 messages on each chat over 20 days and
 // 2,000 on one; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies for `/messages`' first
 // page as a General Manager and as a caller, its second page, the chat's newest page and the page
-// before it, and a customer's chats (Account 360). Everything it made is removed at the end. Local
+// before it, and a customer's chats (Account 360); and the three views of the chats with the count of those waiting, for
+// a manager, a caller with 400 chats and a caller with two. Everything it made is removed at the end. Local
 // database only (prepareDatabase refuses any other host). Not part of CI.
 import { newId, type Principal } from '@shakti/contracts';
 import {
@@ -18,7 +19,8 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import { threadMessagesSql, waitingThreadsSql } from '../../src/queries/messaging/whatsapp';
+import { chatsSql, waitingCountSql } from '../../src/queries/messaging/chats';
+import { threadMessagesSql } from '../../src/queries/messaging/whatsapp';
 
 const ENTITY = 2;
 const CALLERS = 50;
@@ -43,6 +45,8 @@ async function main(): Promise<void> {
   if (!pipeline) throw new Error('pipeline seed missing');
   const team = newId();
   const callers = Array.from({ length: CALLERS }, () => newId());
+  const newcomer = newId();
+  callers.push(newcomer);
   process.stdout.write('filling…\n');
   await asMigrator(async (m) => {
     await m`insert into teams (id, entity_id, name) values (${team}, ${ENTITY}, ${`EXPLW team ${team}`})`;
@@ -80,6 +84,14 @@ async function main(): Promise<void> {
             select gen_random_uuid(), ${ENTITY}, e.thread, 'inbound', 'text', 'wamid.explw.big.' || n,
                    'EXPLW message', now() - n * interval '15 minutes'
               from explw e cross join generate_series(1, ${BIG}) n where e.i = 3`;
+    // The caller who has just joined: two of the oldest chats are theirs, one of them waiting.
+    await m`update account_entities set owner_id = ${newcomer} where account_id in
+              (select account from explw where i in (399, 799))`;
+    await m`update opportunities set owner_id = ${newcomer} where account_id in
+              (select account from explw where i in (399, 799))`;
+    // And chats we began that the customer never answered.
+    await m`update whatsapp_threads set last_inbound_at = null, needs_reply = false, window_open_until = null
+             where wa_id like '9170%' and right(wa_id, 2) = '51'`;
     await m`analyze whatsapp_threads`;
     await m`analyze whatsapp_messages`;
     await m`analyze account_entities`;
@@ -93,29 +105,25 @@ async function main(): Promise<void> {
   if (!big) throw new Error('no big thread');
   const gm = principalFor('general_manager', [ENTITY]);
   const caller = principalFor('tele_caller_cc', [ENTITY], { id: big.owner, teamId: team });
-  const ctx = (p: Principal) => ({ tx: undefined as never, principal: p, entityIds: [ENTITY] });
 
   try {
-    await explain(
-      '/messages, first page, General Manager',
-      gm,
-      waitingThreadsSql(ctx(gm), 26, ENTITY, undefined),
-    );
-    await explain(
-      '/messages, first page, caller (own scope)',
-      caller,
-      waitingThreadsSql(ctx(caller), 26, ENTITY, undefined),
-    );
-    const [second] = await asMigrator(
-      (m) => m<{ t: string; id: string }[]>`
-        select last_inbound_at::text as t, id from whatsapp_threads
-         where entity_id = ${ENTITY} and needs_reply order by last_inbound_at desc, id desc offset 24 limit 1`,
-    );
-    await explain(
-      '/messages, second page, General Manager',
-      gm,
-      waitingThreadsSql(ctx(gm), 26, ENTITY, second),
-    );
+    const recent = principalFor('tele_caller_cc', [ENTITY], { id: newcomer, teamId: newId() });
+    const now = new Date();
+    for (const [who, principal] of [
+      ['General Manager', gm],
+      ['caller of 400', caller],
+      ['caller of two', recent],
+      ['team lead', principalFor('sales_team_lead', [ENTITY], { teamId: team })],
+    ] as const) {
+      for (const view of ['waiting', 'answered', 'all'] as const) {
+        await explain(
+          `the chats, ${view}, first page, ${who}`,
+          principal,
+          chatsSql({ view, limit: 25 }, [ENTITY], now),
+        );
+      }
+      await explain(`the chats, how many wait, ${who}`, principal, waitingCountSql([ENTITY]));
+    }
     await explain(
       'the chat, newest page (2,010 messages), caller',
       caller,

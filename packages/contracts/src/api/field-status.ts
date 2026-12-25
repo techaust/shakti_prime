@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * G4 (docs/runs/phase4/g4-phase4-exit.md point 3): what waits on a phone, sent by the field app with
  * every pull as one header, so the office sees an upload the phone has not even begun
- * (`field.uploads_pending`) and Admin › Team members › Phones shows what waits on each phone. The
+ * (`field.uploads_pending`) and Admin › People › Phones shows what waits on each phone. The
  * header carries counts and an age only: `photos=3; oldest=1560; commands=12`, the photos not yet
  * with the office, the oldest one's age in minutes (absent with none), and the commands not yet
  * sent. A header the office cannot read is ignored, never refused.

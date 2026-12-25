@@ -45,6 +45,7 @@ import { bookVisit } from '../../src/commands/projects/visit-book';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { visitsToCome } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // The end of a project cancels its visits still to come (docs/runs/phase7/fu-visits-end.md point
 // 1), on real Postgres: each way a project ends, by a person or by the platform, against visits in
@@ -64,9 +65,15 @@ const workers = (): Principal => ({
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, hosted: false },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 async function person(role: 'project_manager' | 'field_engineer'): Promise<Principal> {
@@ -707,9 +714,10 @@ describe('a visit saved at the same moment as the project ends is never left beh
     const held = await heldCommand(...end);
     const met = await meets(held, () => run(manager, ...save));
     expect(met.waited).toBe(true);
-    // A visit that was there is cancelled with the project; a new one finds the project ended.
+    // A visit that was there was cancelled with its project, and that is what the person is told,
+    // whatever else of it their page no longer shows; a new one finds the project ended.
     expect(met.refused).toBe(
-      pair.existing === null ? 'slot_project_not_active' : 'schedule_slot_transition_not_allowed',
+      pair.existing === null ? 'slot_project_not_active' : 'slot_ended_with_project',
     );
     expect(await projectState(project)).toBe('cancelled');
     expect(await liveVisits(project)).toEqual([]);

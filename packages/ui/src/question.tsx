@@ -12,6 +12,8 @@ export interface QuestionReason {
   helper?: ReactNode;
   required: boolean;
   maxLength: number;
+  /** What stands in the box when the question opens: a reason typed before, which was not kept. */
+  typed?: string | undefined;
   /** Said under the box when it is needed and empty. */
   missingText: string;
 }
@@ -62,6 +64,11 @@ export interface QuestionProps {
    * has (`return-focus.ts`): the menu's button.
    */
   returnFocusTo?: ReturnFocusTo;
+  /**
+   * Where the focus goes after, before what opened the question: when that is about to go with what
+   * was done, or when the answer is a box to put right. Nowhere from here, it goes as always.
+   */
+  focusAfter?: ReturnFocusTo;
   /** The sentence for a question that could not be fetched. */
   failed: string;
 }

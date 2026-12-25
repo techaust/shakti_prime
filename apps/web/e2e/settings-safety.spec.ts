@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -6,32 +5,20 @@ import {
   projectName,
   showCompany,
   signedInAs,
-  test,
   snap,
+  test,
   tableOrCards,
   rowOf,
 } from './support/fixtures';
 import { screenReads } from './support/reads';
+import { companyTab, takeOutOfUse } from './support/settings';
 
 // Settings save what the person sees (docs/runs/phase7/fu-settings-safety.md, the audit of
 // 23-12-2026): Add never replaces a requirement, and a company's list that is still being read, or
 // whose read failed, shows and saves nothing of the company before it. A strong action and the loss
 // of unsaved changes ask first, Save always answers, and a screen opens at the company chosen at
-// the top. The Tally connector's and a website key's questions are in tally.spec.ts and
+// the top. An office computer's and a website key's questions are in tally.spec.ts and
 // lead-sources.spec.ts, an incident's buttons in privacy.spec.ts.
-
-const LOADING = 'Loading the list';
-const NOT_LOADED = 'The list is not shown because it did not load.';
-
-/** What every list says while the chosen company's own is being read. */
-function loading(page: Page) {
-  return page.getByRole('status').filter({ hasText: LOADING });
-}
-
-/** What every list says when its read failed. */
-function notLoaded(page: Page) {
-  return page.getByText(NOT_LOADED);
-}
 
 test.describe('Settings › Papers to collect, for the Executive', () => {
   test.use(signedInAs('executive'));
@@ -173,63 +160,54 @@ for (const { path, what } of [
 test.describe('the other settings kept for each company, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('Lenders: a list that does not load shows none of the lenders before', async ({ page }) => {
+  test('Lenders: one company’s lenders never stand under another’s name', async ({ page }) => {
     const name = `Safety lender ${projectName()} ${String(Date.now()).slice(-6)}`;
     const reads = await screenReads(page);
     await page.goto('/settings/lenders');
-    await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a lender' }))).click();
     const add = page.getByRole('dialog', { name: 'Add a lender' });
     await add.getByLabel("Lender's name").fill(name);
-    await add.getByRole('button', { name: 'Add lender' }).click();
-    const row = page.getByRole('listitem').filter({ hasText: name });
-    await expect(row).toBeVisible();
+    await add.getByRole('button', { name: 'Add the lender' }).click();
+    const lender = page.getByRole('button', { name: `Change ${name}` });
+    await expect(lender).toBeVisible();
 
-    const company = page.getByLabel('Company', { exact: true });
+    // While another company's page is on its way, what stands here is the company it was read for.
     const answer = reads.hold();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(row).toHaveCount(0);
-    await expect(loading(page)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add lender' })).toBeDisabled();
+    await companyTab(page, 'Shakti Motor Pumps').click();
+    await page.waitForTimeout(500);
+    if (await lender.isVisible()) {
+      await expect(companyTab(page, 'Shakti Supreme')).toHaveAttribute('aria-current', 'page');
+    }
     answer();
-    await expect(loading(page)).toHaveCount(0);
-    reads.pass();
+    await expect(companyTab(page, 'Shakti Motor Pumps')).toHaveAttribute('aria-current', 'page');
+    await expect(lender).toHaveCount(0);
 
-    await company.selectOption({ label: 'Shakti Supreme' });
-    await expect(row).toBeVisible();
+    // A read that is cut off opens the page whole, at the company asked for.
     reads.stop();
-    await company.selectOption({ label: 'RCREF' });
-    await expect(row).toHaveCount(0);
-    await expect(notLoaded(page)).toBeVisible();
-    await expect(page.getByText(/No lenders are listed for this company yet/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add lender' })).toBeDisabled();
+    await companyTab(page, 'RCREF').click();
+    await expect(companyTab(page, 'RCREF')).toHaveAttribute('aria-current', 'page');
+    await expect(lender).toHaveCount(0);
     await expectNoAxeViolations(page);
 
-    // The lender is left switched off, so no later journey is offered it.
+    // The lender is left out of use, so no later journey is offered it.
     reads.pass();
-    await company.selectOption({ label: 'Shakti Supreme' });
-    await row.getByRole('button', { name: `Switch off ${name}` }).click();
-    await expect(row.getByText('Switched off')).toBeVisible();
+    await companyTab(page, 'Shakti Supreme').click();
+    await expect(lender).toBeVisible();
+    await takeOutOfUse(page, name);
   });
 
-  test('Payment terms: nothing can be changed until the company chosen is shown', async ({
-    page,
-  }) => {
+  test('Payment terms: what is changed is the company the page shows', async ({ page }) => {
     const reads = await screenReads(page);
     await page.goto('/settings/payment-terms');
-    const company = await hydrated(page.getByLabel('Company', { exact: true }));
-    const change = page.getByRole('button', { name: 'Change terms' });
-    await expect(change).toBeVisible();
+    const change = page.getByRole('link', { name: 'Change terms' });
+    await expect(change).toHaveAttribute('href', /company=1&/);
     const answer = reads.hold();
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await expect(change).toHaveCount(0);
-    await expect(company).toHaveValue('2');
-    await expect(loading(page)).toBeVisible();
+    await companyTab(page, 'Shakti Motor Pumps').click();
+    await page.waitForTimeout(500);
+    if (await change.isVisible()) await expect(change).toHaveAttribute('href', /company=1&/);
     answer();
-    await expect(change).toBeVisible();
-    reads.stop();
-    await company.selectOption({ label: 'RCREF' });
-    await expect(notLoaded(page)).toBeVisible();
-    await expect(change).toHaveCount(0);
+    await expect(change).toHaveAttribute('href', /company=2&/);
+    await expect(companyTab(page, 'Shakti Motor Pumps')).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -319,7 +297,7 @@ test.describe('who can change what every company shares', () => {
   test.describe('as Accounts of one company', () => {
     test.use(signedInAs('accounts'));
 
-    test('Tax rates names who can change a rate, not a choice they do not have', async ({
+    test('Prices and tax names who can change a rate, not a choice they do not have', async ({
       page,
     }) => {
       await page.goto('/settings/tax');
@@ -327,67 +305,86 @@ test.describe('who can change what every company shares', () => {
       await expect(note).toContainText('an Executive');
       await expect(note).not.toContainText('choose All companies');
       await expect(page.getByRole('button', { name: /Choose a company$/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Add a rate' })).toHaveCount(0);
     });
   });
 
   test.describe('as a General Manager of one company', () => {
     test.use(signedInAs('gm'));
 
-    test('Agents names who changes the settings of the whole group', async ({ page }) => {
+    test('Assistants names the company its settings are for, and who changes them', async ({
+      page,
+    }) => {
       await page.goto('/admin/agents');
-      const level = page.getByText('These settings apply to Shakti Supreme only.');
-      await expect(level).toContainText('A person who works in every company');
-      await expect(level).not.toContainText('Choose All companies');
+      await expect(
+        page.getByText('What you see here is for Shakti Supreme only.', { exact: false }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Only an Executive changes what an assistant may do', { exact: false }),
+      ).toBeVisible();
+      await expect(page.getByText('choose All companies', { exact: false })).toHaveCount(0);
     });
   });
 
   test.describe('as an Executive of one company', () => {
     test.use(signedInAs('snapshotExecutive'));
 
-    test('Tax rates sends them to an Executive of every company, not to themselves', async ({
+    test('Prices and tax sends them to an Executive of every company, not to themselves', async ({
       page,
     }) => {
       await page.goto('/settings/tax');
       await expect(page.getByRole('note')).toContainText(
         'Someone in Accounts or an Executive can change them, if they work in every company.',
       );
-      await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Add a rate' })).toHaveCount(0);
     });
 
-    test('Tally connector says who looks after it, and offers no change to it', async ({
+    test('Tally says who looks after its computers, and offers no change to them', async ({
       page,
     }) => {
       await page.goto('/admin/integrations/tally');
-      const note = page.getByRole('note');
-      await expect(note).toContainText('Ask an Executive who works in every company');
-      await expect(note).not.toContainText('choose All companies');
-      await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Publish version' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Tally', level: 1 })).toBeVisible();
+      await expect(
+        page.getByText('Ask an Executive who works in every company', { exact: false }),
+      ).toBeVisible();
+      await expect(page.getByText('choose All companies', { exact: false })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Set up a computer' })).toHaveCount(0);
       await expectNoAxeViolations(page);
+      // Its pages say the same to whoever opens their address, and offer nothing.
+      for (const address of ['new', 'versions']) {
+        await page.goto(`/admin/integrations/tally/${address}`);
+        await expect(
+          page.getByText('Ask an Executive who works in every company', { exact: false }),
+        ).toBeVisible();
+        await expect(page.getByRole('textbox')).toHaveCount(0);
+      }
     });
   });
 
   test.describe('as an Executive of every company, narrowed to one', () => {
     test.use(signedInAs('executive'));
 
-    test('Tax rates and Tally connector say to choose All companies first', async ({ page }) => {
+    test('Prices and tax and Tally say to choose All companies first', async ({ page }) => {
       await page.goto('/settings/tax');
       await showCompany(page, 'RCREF');
       await expect(page.getByRole('note')).toContainText('choose All companies');
 
       await page.goto('/admin/integrations/tally');
-      await expect(page.getByRole('note')).toContainText('choose All companies');
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Publish version' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Make a new key' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Turn off/ })).toHaveCount(0);
+      const note = page.getByText('choose All companies at the top', { exact: false });
+      const setUp = page.getByRole('link', { name: 'Set up a computer' });
+      await expect(note).toBeVisible();
+      await expect(setUp).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^More for (?!Tally$)[^,]+$/ })).toHaveCount(0);
+      await (await hydrated(page.getByRole('button', { name: 'More for Tally' }))).click();
+      await expect(page.getByRole('menuitem', { name: 'See the versions' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Add a new version' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
 
       await showCompany(page, 'All companies');
-      await expect(page.getByRole('note')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Publish version' })).toBeVisible();
+      await expect(note).toHaveCount(0);
+      await expect(setUp).toBeVisible();
+      await (await hydrated(page.getByRole('button', { name: 'More for Tally' }))).click();
+      await expect(page.getByRole('menuitem', { name: 'Add a new version' })).toBeVisible();
     });
   });
 });
@@ -468,38 +465,48 @@ test.describe('Save always answers, for the Executive', () => {
     await expect(page).toHaveURL(/settings\/call-results\?/);
   });
 
-  test('a WhatsApp update with no template says it is not sent', async ({ page }) => {
-    await page.goto('/settings/whatsapp-templates');
-    const company = page.getByRole('region', { name: 'Shakti Motor Pumps' });
-    // Its template is approved for two values, as this update takes, and nobody has chosen one.
-    const update = company.getByLabel('Installed', { exact: true });
-    await expect(update).toHaveValue('');
-    const form = (await hydrated(update)).locator('xpath=ancestor::form[1]');
-    await form.getByLabel('Send this update to customers').uncheck();
-    await form.getByRole('button', { name: 'Save' }).click();
-    const problem = form.getByText('No template is chosen, so this update is not sent.', {
-      exact: false,
-    });
+  test('a message with no template says it is not sent', async ({ page }) => {
+    // Its template is approved for two values, as this message takes, and nobody has chosen one.
+    await page.goto('/settings/whatsapp-templates/installed?company=2');
+    await expect(page.getByRole('heading', { name: 'Installed', level: 1 })).toBeVisible();
+    const template = await hydrated(page.getByLabel('Template', { exact: true }));
+    await expect(template).toHaveValue('');
+    const sends = page.getByLabel('Send this message to customers');
+    const save = page.getByRole('button', { name: 'Save' });
+    await save.click();
+    const problem = page.getByText(
+      'Choose a template, or switch this message off. Nothing was saved.',
+    );
     await expect(problem).toBeVisible();
-    await expect(update).toHaveAttribute('aria-invalid', 'true');
-    await expect(update).toBeFocused();
+    await expect(template).toHaveAttribute('aria-invalid', 'true');
+    await expect(template).toBeFocused();
     await expectNoAxeViolations(page);
-    // Choosing one answers it.
-    await update.selectOption({ label: 'Order confirmed' });
+    await snap(page, 'whatsapp-message-error');
+    // Switching the message off answers it, since one that is off needs no template.
+    await sends.uncheck();
     await expect(problem).toHaveCount(0);
+    await sends.check();
+    await expect(problem).toBeVisible();
+    // Choosing one answers it too.
+    await template.selectOption({ label: 'Order confirmed' });
+    await expect(problem).toHaveCount(0);
+    await sends.uncheck();
+    await expect(page.getByText('2 changes not saved').filter({ visible: true })).toBeVisible();
     // Save now sends the choice with the tick as it was left. It is stopped on its way, since the
-    // other journeys count on this company's updates as the seed left them.
+    // other journeys count on this company's messages as the seed left them.
     const sent: string[] = [];
-    await page.route('**/settings/whatsapp-templates', async (route) => {
+    await page.route('**/settings/whatsapp-templates/installed**', async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
       sent.push(route.request().postData() ?? '');
       return route.abort();
     });
-    await form.getByRole('button', { name: 'Save' }).click();
+    await save.click();
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]).toMatch(/"templateId":"[0-9a-f-]{36}"/);
     expect(sent[0]).toContain('"isActive":false');
-    await expect(form.getByRole('alert')).toBeVisible();
+    // With no answer the page and what was chosen stay, and it says so.
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await expect(template).toHaveValue(/.+/);
   });
 });
 
@@ -556,7 +563,7 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
 
   test("a role's changes ask before the page is left", async ({ page }) => {
     await page.goto('/admin/roles');
-    await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
+    await page.getByRole('link', { name: 'Store Manager', exact: true }).click();
     const seeLeads = await hydrated(page.getByLabel('See leads'));
     const before = await seeLeads.inputValue();
     const other = before === 'none' ? 'own' : 'none';
@@ -565,7 +572,10 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
     await seeLeads.selectOption(other);
 
     // By a link on the page.
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await page
+      .locator('[data-form-page]')
+      .getByRole('link', { name: 'Roles', exact: true })
+      .click();
     await expect(question).toBeVisible();
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Keep editing' }).click();
@@ -595,14 +605,17 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
     await expect(seeLeads).toHaveValue(other);
 
     // Leaving goes where the person was going.
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await page
+      .locator('[data-form-page]')
+      .getByRole('link', { name: 'Roles', exact: true })
+      .click();
     await question.getByRole('button', { name: 'Leave' }).click();
     await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   });
 
   test('a role with nothing changed is left at once', async ({ page }) => {
     await page.goto('/admin/roles');
-    await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
+    await page.getByRole('link', { name: 'Store Manager', exact: true }).click();
     const seeLeads = await hydrated(page.getByLabel('See leads'));
     const before = await seeLeads.inputValue();
     await seeLeads.selectOption(before === 'none' ? 'own' : 'none');
@@ -616,25 +629,31 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
 test.describe("a role's page by keyboard, for the Executive", () => {
   test.use(signedInAs('executive'));
 
-  test("the keyboard's place is never behind the bottom bar", async ({ page }) => {
+  test("the keyboard's place is never behind the header or the bar", async ({ page }) => {
     await page.goto('/admin/roles/store_manager');
     const first = await hydrated(page.getByLabel('See leads'));
-    // With a change made the bar says more, so it is as tall as it gets.
+    // With a change made both say more, so they are as tall as they get.
     await first.selectOption((await first.inputValue()) === 'none' ? 'own' : 'none');
-    const stops = await page.locator('fieldset select, fieldset p[tabindex="0"]').count();
-    expect(stops).toBeGreaterThan(50);
-    await page.locator('fieldset select, fieldset p[tabindex="0"]').first().focus();
+    const choices = page.getByRole('main').getByRole('combobox');
+    const stops = await choices.count();
+    expect(stops).toBeGreaterThan(15);
+    await choices.first().focus();
     const hidden: string[] = [];
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let i = 1; i < stops; i += 1) {
         const covered = await page.evaluate(() => {
           const at = document.activeElement;
-          const bar = document.querySelector('.sticky.bottom-0');
-          const top = document.querySelector('header');
-          if (at === null || bar === null || at.closest('fieldset') === null) return undefined;
+          const form = document.querySelector('[data-form-page]');
+          if (at === null || form === null || at.closest('li') === null) return undefined;
           const box = at.getBoundingClientRect();
-          const under = box.bottom > bar.getBoundingClientRect().top;
-          const over = top !== null && box.top < top.getBoundingClientRect().bottom;
+          // The header stays at the top on a wide screen; on a phone the bar stands at the foot.
+          const head = form.firstElementChild;
+          const bar = form.querySelector('[data-action-bar]');
+          const stays = (el: Element | null) =>
+            el !== null && ['fixed', 'sticky'].includes(getComputedStyle(el).position);
+          const under = bar !== null && stays(bar) && box.bottom > bar.getBoundingClientRect().top;
+          const over =
+            head !== null && stays(head) && box.top < head.getBoundingClientRect().bottom;
           return under || over ? at.id || at.tagName : undefined;
         });
         if (covered !== undefined) hidden.push(`${key} ${covered}`);
@@ -668,11 +687,11 @@ test.describe('the company on the page, for the Executive', () => {
     const name = `Top lender ${projectName()} ${String(Date.now()).slice(-6)}`;
     await page.goto('/settings/lenders');
     await showCompany(page, 'RCREF');
-    await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a lender' }))).click();
     const add = page.getByRole('dialog', { name: 'Add a lender' });
     await add.getByLabel("Lender's name").fill(name);
-    await add.getByRole('button', { name: 'Add lender' }).click();
-    const row = page.getByRole('listitem').filter({ hasText: name });
+    await add.getByRole('button', { name: 'Add the lender' }).click();
+    const row = page.getByRole('button', { name: `Change ${name}` });
     await expect(row).toBeVisible();
     // The page read afresh, still at RCREF, then at another company, then at RCREF again.
     await page.reload();
@@ -681,28 +700,18 @@ test.describe('the company on the page, for the Executive', () => {
     await expect(row).toHaveCount(0);
     await showCompany(page, 'RCREF');
     await expect(row).toBeVisible();
-    // The lender is left switched off, so no later journey is offered it.
-    await (await hydrated(row.getByRole('button', { name: `Switch off ${name}` }))).click();
-    await expect(row.getByText('Switched off')).toBeVisible();
+    // The lender is left out of use, so no later journey is offered it.
+    await takeOutOfUse(page, name);
   });
 
-  test('Agent runs shows its company, and another can be chosen', async ({ page }) => {
+  test('What the assistants did shows its company, and another can be chosen', async ({ page }) => {
     await page.goto('/admin/agents/runs');
-    const companies = page.getByRole('navigation', { name: 'Company' });
-    await expect(companies.getByRole('link')).toHaveCount(4);
-    await expect(companies.getByRole('link', { name: 'Shakti Supreme' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    await companies.getByRole('link', { name: 'RCREF' }).click();
-    await expect(companies.getByRole('link', { name: 'RCREF' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    const box = await hydrated(page.getByLabel('Company', { exact: true }));
+    await expect(box.getByRole('option')).toHaveCount(4);
+    await expect(box).toHaveValue('1');
+    await box.selectOption({ label: 'RCREF' });
     await expect(page).toHaveURL(/company=4/);
-    await expect(
-      page.getByText('Each time an agent worked for RCREF', { exact: false }),
-    ).toBeVisible();
+    await expect(box).toHaveValue('4');
     await expectNoAxeViolations(page);
   });
 });

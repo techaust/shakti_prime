@@ -7,14 +7,18 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestVoicePrincipal,
+  testPhone,
   tierId,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   readOrderHistory,
+  readOrderHistoryWithoutPrices,
   readOrderPaid,
+  readOrderContact,
   readOrderPapers,
+  readOrderViewSizes,
 } from '../../src/queries/sales/order-record';
 
 // The History, paid sum and Papers of one order. The rows are inserted as they stand (their making
@@ -48,6 +52,11 @@ const removeRows = () =>
       await tx`delete from payment_milestones where sales_order_id in (${mine})`;
       await tx`delete from quotes where fy = ${FY}`;
       await tx`delete from files where key like 'order-record/%'`;
+      const people = tx`select contact_id as id from account_contacts where account_id in
+        (select account_id from sales_orders where fy = ${FY})`;
+      await tx`delete from contact_phones where contact_id in (${people})`;
+      await tx`delete from account_contacts where account_id in
+        (select account_id from sales_orders where fy = ${FY})`;
       await tx`delete from sales_orders where fy = ${FY}`;
     }),
   );
@@ -248,6 +257,48 @@ describe('an order’s history', () => {
   });
 });
 
+describe('an order’s history for whoever sends its goods', () => {
+  it('is the same, told without a reason anybody typed', async () => {
+    const manager = await createTestPrincipal('inventory_manager', [E]);
+    for (const orderId of [undefined, held, cancelled]) {
+      const full = await ask(exec, readOrderHistory, orderId);
+      const mine = await ask(manager, readOrderHistoryWithoutPrices, orderId);
+      expect(mine.events).toEqual(full.events.map((e) => ({ ...e, reason: null })));
+      expect(mine.events.length).toBeGreaterThan(1);
+    }
+  });
+
+  it('is refused to whoever sends no goods, and of another company’s order', async () => {
+    for (const role of ['store_manager', 'accounts'] as const) {
+      await expect(
+        ask(await createTestPrincipal(role, [E]), readOrderHistoryWithoutPrices),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const elsewhere = await createTestPrincipal('inventory_manager', [2]);
+    await expect(ask(elsewhere, readOrderHistoryWithoutPrices)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(ask(elsewhere, readOrderHistoryWithoutPrices, held, 2)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+
+  it('is empty of another company’s order in the database itself, whoever asks it', async () => {
+    const asked = (who: Principal) =>
+      asPrincipal(
+        who,
+        ({ tx }) =>
+          tx.execute(
+            sql`select what from app.order_history_without_prices(${full}::uuid)`,
+          ) as Promise<unknown[]>,
+      );
+    expect(await asked(await createTestPrincipal('inventory_manager', [2]))).toEqual([]);
+    expect(
+      (await asked(await createTestPrincipal('inventory_manager', [E]))).length,
+    ).toBeGreaterThan(1);
+  });
+});
+
 describe('what is paid of an order', () => {
   it('is added up by the database, and what was waived or cancelled is not still to pay', async () => {
     for (const who of [accounts, exec]) {
@@ -322,6 +373,87 @@ describe('an order’s papers', () => {
       expect(papers.map((p) => p.kind)).toEqual(['quote', 'proforma', 'proforma', 'challan']);
     }
     await set({ status: 'ready', gone: false });
+  });
+});
+
+describe('the counts beside an order’s views', () => {
+  it('are its dispatches, its planned payments and the papers the reader may open', async () => {
+    expect(await ask(exec, readOrderViewSizes)).toEqual({ dispatch: 3, payments: 6, papers: 5 });
+    expect(await ask(exec, readOrderViewSizes, held)).toEqual({
+      dispatch: 0,
+      payments: 0,
+      papers: 0,
+    });
+  });
+
+  it('name none a reader has no view of: the payments are for finance.read alone', async () => {
+    const without = {
+      ...exec,
+      permissions: exec.permissions.filter(
+        (p) => !p.key.startsWith('finance.') && !p.key.startsWith('inventory.'),
+      ),
+    };
+    expect(await ask(without, readOrderViewSizes)).toEqual({
+      dispatch: null,
+      payments: null,
+      // The quote and its signed copy: the bills and the challan are not theirs to open.
+      papers: 2,
+    });
+    for (const who of [without, lc, accounts]) {
+      const { papers } = await ask(who, readOrderPapers);
+      expect((await ask(who, readOrderViewSizes)).papers).toBe(papers.length);
+    }
+    await expect(ask(otherLc, readOrderViewSizes)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('whom to call about an order', () => {
+  const phone = `+91${testPhone()}`;
+  const people = [newId(), newId()];
+  const contact = (change: { dnd: boolean }) =>
+    asMigrator(
+      (m) =>
+        m`update contact_phones set is_dnd = ${change.dnd} where contact_id = ${people[0] ?? ''}`,
+    );
+  beforeAll(() =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const [customer] = await tx<{ id: string }[]>`
+          select account_id as id from sales_orders where id = ${full}`;
+        for (const [n, id] of people.entries()) {
+          await tx`insert into contacts (id, name, created_by)
+            values (${id}, ${n === 0 ? 'Zeenat Owner' : 'Abhay Son'}, ${lc.id})`;
+          await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+            values (${customer?.id ?? ''}, ${id}, ${n === 0 ? 'owner' : 'family'}, ${lc.id})`;
+        }
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          values (${newId()}, ${people[0] ?? ''}, ${phone}, true, ${lc.id})`;
+      }),
+    ),
+  );
+
+  it('is the owner before anyone else, with the number that may be called', async () => {
+    expect(await ask(lc, readOrderContact)).toEqual({
+      name: 'Zeenat Owner',
+      e164: phone,
+      mayCall: true,
+    });
+  });
+
+  it('offers no call to a number on the do-not-disturb list', async () => {
+    await contact({ dnd: true });
+    expect(await ask(lc, readOrderContact)).toMatchObject({ e164: phone, mayCall: false });
+    await contact({ dnd: false });
+  });
+
+  it('is nobody for someone who reads the order and not its customer', async () => {
+    const without = {
+      ...lc,
+      permissions: lc.permissions.filter((p) => p.key !== 'crm.account.read'),
+    };
+    expect(await ask(without, readOrderContact)).toBeNull();
+    await expect(ask(otherLc, readOrderContact)).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 

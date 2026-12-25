@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { approveSubsidyGate, rejectSubsidyGate } from '../../actions/subsidy';
 import { formatDateTime } from '../../screens/format';
+import { loadFromTyped } from '../../screens/subsidy';
 import { useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
@@ -25,8 +26,6 @@ import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
-
-const LOAD = /^\d{1,6}(\.\d{1,2})?$/;
 
 type Answer = 'approved' | 'returned';
 type Problem = 'day' | 'future' | 'load' | 'loadDiffers' | 'reason';
@@ -88,6 +87,7 @@ export function AnswerForm({
   // Papers sent again may have gone without a load, or be the viewer's own.
   const answer = own || loadless ? 'returned' : values.answer;
   const approved = answer === 'approved';
+  const allowed = loadFromTyped(values.load);
   const approve = useCommand(approveSubsidyGate);
   const reject = useCommand(rejectSubsidyGate);
   const { seen, changed, otherFailure } = useAsRead<SubsidyGateAsRead>(
@@ -109,8 +109,8 @@ export function AnswerForm({
     if (values.day === undefined) return 'day';
     if (values.day > today) return 'future';
     if (!asksLoad) return undefined;
-    if (!LOAD.test(values.load.trim())) return 'load';
-    return Number(values.load) !== Number(load) ? 'loadDiffers' : undefined;
+    if (allowed === undefined) return 'load';
+    return Number(allowed) !== Number(load) ? 'loadDiffers' : undefined;
   }
 
   function save() {
@@ -131,7 +131,7 @@ export function AnswerForm({
         {
           ...ref,
           answeredOn: values.day,
-          ...(asksLoad ? { sanctionedLoadKw: values.load.trim() } : {}),
+          ...(asksLoad ? { sanctionedLoadKw: allowed } : {}),
           seen,
         },
         done,

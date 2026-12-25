@@ -25,13 +25,23 @@ import {
 } from '../../src/testing/index';
 
 // The ⌘K search's candidate lookups: app.customer_search_ranked(), app.project_search_ids(),
-// app.dispatch_search_ids() and app.purchase_order_search_ids(), security definers that use the
-// trigram indexes the policies keep a plain query from using. The oracle is the policies
-// themselves: for every staff role acting in every company, as the person who owns the rows and
-// as one who owns nothing, a lookup answers exactly the rows the same person reads. The rows are
-// the role × company matrix's: one of each kind per company, its numbers under `MX<company>/`.
+// app.dispatch_search_ids() and app.purchase_order_search_ids(), the Dispatch list's own,
+// app.dispatch_find_ids(), and what a customer's name finds on Returns and leftovers,
+// app.returned_from_customer(), and on Warranty claims, app.warranty_claims_of_customer(): security
+// definers, most of which use the trigram indexes the policies keep a plain query from using. The
+// oracle is the policies themselves: for every staff role acting in every company, as the person who
+// owns the rows and as one who owns nothing, a lookup answers exactly the rows the same person reads.
+// The rows are the role × company matrix's: one of each kind per company, its numbers under
+// `MX<company>/`.
 
-type Kind = 'customers' | 'projects' | 'dispatches' | 'purchaseOrders';
+type Kind =
+  | 'customers'
+  | 'projects'
+  | 'dispatches'
+  | 'dispatchList'
+  | 'returnedFrom'
+  | 'claimsOf'
+  | 'purchaseOrders';
 
 const KINDS: Record<
   Kind,
@@ -80,6 +90,48 @@ const KINDS: Record<
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
     refusal: /a person with inventory.stock.read or inventory.dispatch.write is required/,
+  },
+  dispatchList: {
+    signature: 'app.dispatch_find_ids(text, integer, real, smallint, text[], integer)',
+    lookup: (text) => sql`app.dispatch_find_ids(${text}::text, null, null, null, null, 200)`,
+    readable: (pattern) =>
+      sql`select d.id from dispatches d join delivery_challans c on c.dispatch_id = d.id
+           where c.challan_no ilike ${pattern}`,
+    text: (e) => `MX${String(e)}/DC/`,
+    allowed: (p) =>
+      hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
+    refusal: /a person with inventory.stock.read or inventory.dispatch.write is required/,
+  },
+  returnedFrom: {
+    signature: 'app.returned_from_customer(text)',
+    lookup: (text) => sql`(select source_id as id from app.returned_from_customer(${text}::text))`,
+    // No more than the lists tell: the customer that the row of each dispatch names to this person.
+    readable: (pattern) =>
+      sql`select f.dispatch_id as id
+            from app.dispatch_order_facts(array(
+                   select dispatch_id from stock_returns where dispatch_id is not null
+                   union select source_id from surplus_pool where source_kind = 'dispatch')) f
+           where f.customer_name ilike ${pattern}`,
+    text: (e) => `matrix account ${String(e)}`,
+    allowed: (p) =>
+      hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
+    refusal: /a person with inventory.stock.read or inventory.dispatch.write is required/,
+  },
+  claimsOf: {
+    signature: 'app.warranty_claims_of_customer(text)',
+    lookup: (text) => sql`(select x as id from app.warranty_claims_of_customer(${text}::text) x)`,
+    // No more than the claims' rows tell: the customer each names to this person.
+    readable: (pattern) =>
+      sql`select w.claim_id as id
+            from app.warranty_claim_customers(array(select c.id from warranty_claims c)) w
+           where w.customer_name ilike ${pattern}`,
+    text: (e) => `matrix account ${String(e)}`,
+    allowed: (p) =>
+      hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(p.permissions, 'inventory.warranty.write', 'entity'),
+    refusal: /a person with inventory.stock.read or inventory.warranty.write is required/,
   },
   purchaseOrders: {
     signature: 'app.purchase_order_search_ids(text, integer)',
@@ -231,6 +283,7 @@ describe('the similarity a lookup sets', () => {
     for (const call of [
       sql`select count(*) from app.customer_search_ranked('matrix acount', 0.4, null, 8)`,
       sql`select count(*) from app.project_search_ids('matrix acount', 0.4, 8)`,
+      sql`select count(*) from app.dispatch_find_ids('matrix acount', null, 0.4, null, null, 8)`,
     ]) {
       const kept = await asPrincipal(who, async ({ tx }) => {
         await tx.execute(sql`select set_config('pg_trgm.word_similarity_threshold', '0.45', true)`);
@@ -242,6 +295,39 @@ describe('the similarity a lookup sets', () => {
       });
       expect(kept).toBe('0.45');
     }
+  });
+
+  it('finds the dispatches of an order by its number or its customer, in one company and state', async () => {
+    const who = { ...owner('executive', 1), entityIds: [1, 3] };
+    const find = (text: string, entity: number | null, states: string[] | null) =>
+      ids(
+        who,
+        sql`select id from app.dispatch_find_ids(${text}::text, null, 0.4, ${entity}::smallint,
+              ${states === null ? null : `{${states.join(',')}}`}::text[], 200) as id`,
+      );
+    const readable = (e: number, state: string | null) =>
+      ids(
+        who,
+        sql`select d.id from dispatches d join sales_orders so on so.id = d.sales_order_id
+              join accounts a on a.id = so.account_id
+             where a.name = ${`matrix account ${String(e)}`} and d.entity_id = ${e}
+               and (${state}::text is null or d.state = ${state})`,
+      );
+    const own = await readable(1, null);
+    expect(own.length).toBeGreaterThan(0);
+    expect(await find('matrix account 1', 1, null)).toEqual(own);
+    // Close in spelling, and never a company outside the request or beside the one named.
+    expect(await find('matrix acount 1', 1, null)).toEqual(own);
+    expect(await find('matrix account 1', 2, null)).toEqual([]);
+    const across = await find('matrix account', null, null);
+    expect(across).toEqual([...own, ...(await readable(3, null))].sort());
+    const [state] = (await asPrincipal(who, ({ tx }) =>
+      tx.execute(sql`select state from dispatches where id = ${own[0]}`),
+    )) as unknown as { state: string }[];
+    expect(await find('matrix account 1', 1, [state?.state ?? ''])).toEqual(
+      await readable(1, state?.state ?? ''),
+    );
+    expect(await find('matrix account 1', 1, [])).toEqual([]);
   });
 
   it('finds a dispatch by its own number only when asked for one', async () => {

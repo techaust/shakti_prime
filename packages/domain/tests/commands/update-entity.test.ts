@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testGstin,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -148,21 +149,68 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
     await expect(run({ gstin: '08ABCDE1234F1Z' })).rejects.toMatchObject({
       code: 'validation_failed',
     });
-    await expect(run({ gstin: '99ABCDE1234F1Z5' })).rejects.toMatchObject({
+    await expect(run({ gstin: '99ABCDE1234F1ZP' })).rejects.toMatchObject({
       code: 'validation_failed',
     });
     await expect(run({ stateCode: '39' })).rejects.toMatchObject({ code: 'validation_failed' });
     // Sent together, the two must agree; the input check refuses them before the command runs.
-    await expect(run({ gstin: '27ABCDE1234F1Z5', stateCode: '08' })).rejects.toMatchObject({
+    await expect(run({ gstin: '27ABCDE1234F1Z0', stateCode: '08' })).rejects.toMatchObject({
       code: 'validation_failed',
       details: { issues: [expect.objectContaining({ path: 'gstin' })] },
     });
     // Sent alone, the GSTIN is checked against the state code the company already has (08).
-    await expect(run({ gstin: '27ABCDE1234F1Z5' })).rejects.toMatchObject({
+    await expect(run({ gstin: '27ABCDE1234F1Z0' })).rejects.toMatchObject({
       code: 'validation_failed',
       details: { reason: 'gstin_state_mismatch' },
     });
     await expect(run({ pin: '012345' })).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('refuses one whose check character is wrong (M3), and names the company that has it (D7)', async () => {
+    await expect(run({ gstin: '08ABCDE1234F1Z5' })).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
+    });
+    const { gstin } = testGstin('08');
+    const { gstin: other } = testGstin('08');
+    const [first, second] = [3, 4];
+    const kept = await asMigrator(
+      (m) => m<{ id: number; gstin: string | null; state_code: string; legal_name: string }[]>`
+        select id, gstin, state_code, legal_name from entities where id in (3, 4) order by id`,
+    );
+    const set = async (entityId: number, value: string) =>
+      asPrincipal(await createTestPrincipal('executive', [entityId]), (context) =>
+        runCommand(
+          updateEntity,
+          { context, audit, outbox },
+          { entityId, gstin: value, stateCode: '08' },
+        ),
+      );
+    try {
+      await set(first, gstin);
+      // Asked from the second company alone, which cannot read the first.
+      await expect(set(second, gstin)).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'gstin_taken', field: 'gstin', heldBy: kept[0]?.legal_name },
+      });
+      // The company's own, saved again, is nobody else's.
+      await expect(set(first, gstin)).resolves.toMatchObject({ gstin });
+      // Both at the same moment: one company has it, and the other is refused.
+      const both = await Promise.allSettled([set(first, other), set(second, other)]);
+      expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(both.find((r) => r.status === 'rejected')?.reason).toMatchObject({
+        code: 'conflict',
+        details: { reason: 'gstin_taken' },
+      });
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update entities set gstin = null where id in (3, 4)`;
+        for (const row of kept) {
+          await m`update entities set gstin = ${row.gstin}, state_code = ${row.state_code}
+                   where id = ${row.id}`;
+        }
+      });
+    }
   });
 
   it('records the GSTIN and address, in capitals and trimmed, and audits what changed', async () => {
@@ -191,7 +239,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
           { context, audit: recorded, outbox: emitted },
           {
             entityId: 1,
-            gstin: ' 08abcde1234f1z5 ',
+            gstin: ' 08abcde1234f1z0 ',
             addressLine1: 'Plot 14, Industrial Area',
             addressLine2: null,
             city: 'Jaipur',
@@ -200,7 +248,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
         ),
       );
       expect(dto).toMatchObject({
-        gstin: '08ABCDE1234F1Z5',
+        gstin: '08ABCDE1234F1Z0',
         stateCode: before.state_code,
         addressLine1: 'Plot 14, Industrial Area',
         addressLine2: null,
@@ -219,7 +267,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
             pin: before.pin,
           },
           after: {
-            gstin: '08ABCDE1234F1Z5',
+            gstin: '08ABCDE1234F1Z0',
             addressLine1: 'Plot 14, Industrial Area',
             addressLine2: null,
             city: 'Jaipur',

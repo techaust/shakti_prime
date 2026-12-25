@@ -76,6 +76,7 @@ export function NumberStepper({
     );
   };
   return (
+    // On one line for as long as the box has room for three digits; then the plus goes below.
     <div className="flex flex-wrap items-center gap-2">
       {button(-1)}
       <UnitInput
@@ -94,7 +95,11 @@ export function NumberStepper({
           const direction = event.key === 'ArrowUp' ? 1 : -1;
           if (!atEnd(direction)) change(direction);
         }}
-        className={unit === undefined ? 'w-20 text-center tabular-nums' : 'w-14 text-center'}
+        className={
+          unit === undefined
+            ? 'max-w-20 min-w-12 grow basis-12 text-center tabular-nums'
+            : 'w-14 text-center'
+        }
       />
       {button(1)}
       <span aria-live="polite" className="sr-only">

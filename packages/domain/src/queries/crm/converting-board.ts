@@ -3,18 +3,22 @@ import {
   ConvertingBoardInput,
   CONVERTING_BOARD_LIMIT,
   DomainError,
+  hasGrant,
   OpportunityStateSchema,
   SegmentSchema,
   type ConvertingLeadDto,
   type ConvertingSizingState,
+  type QuoteGap,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { nextBestActions } from '../../crm/next-best-action';
-import { atQualified } from '../../sales/ready-to-quote';
+import { atQualified, sizeGap } from '../../sales/ready-to-quote';
+import { SIZED_KIND } from '../../sizing/quote-facts';
 import { checkMember } from '../calls/call-queue';
 import { shownQuoteState } from '../sales/quote-dto';
+import { newestSizesQuery, quoteReadinessOf } from '../sales/quote-readiness';
 import { parseQueryInput } from '../parse-input';
 import { sizesOf, stageMovesOf } from './list-board-leads';
 
@@ -28,7 +32,7 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * their team, read in one company by a team reader (`checkMember()`); RLS decides which of those
  * leads the reader sees. The leads are found first on `opportunities` alone (its owner index), and
  * the facts of that bounded set are read after: the owner's earliest open callback, the newest
- * sizing and quote, and an order held for credit.
+ * sizing and quote, whether a quote can be made now, and an order held for credit.
  * Nothing here reads a supplier rate, an item cost or a margin.
  */
 export async function loadConvertingBoard(
@@ -58,10 +62,15 @@ export async function loadConvertingBoard(
   // One transaction answers one statement at a time, so these run in turn.
   const moves = await stageMovesOf(ctx, ids);
   const sizes = await sizesOf(ctx, ids);
-  const sized = await sizedLeads(ctx, ids);
+  const { sized, gaps } = await sizeGapsOf(ctx, shown);
   const calls = await callbacksOf(ctx, ids, ownerId);
   const quotes = await quotesOf(ctx, ids, now);
   const held = await heldOrdersOf(ctx, ids);
+  const ready = await readyLeads(
+    ctx,
+    shown.flatMap((r) => (atQualified(r) && gaps.get(r.id) === null ? [r.id] : [])),
+    now,
+  );
 
   const leads = shown.map((r): ConvertingLeadDto => {
     const size = sizes.get(r.id) ?? null;
@@ -86,7 +95,9 @@ export async function loadConvertingBoard(
       nextCall: calls.get(r.id) ?? null,
       sizing,
       size,
+      sizeGap: gaps.get(r.id) ?? null,
       quote: quotes.get(r.id) ?? null,
+      quoteReady: ready.has(r.id),
       heldOrder: held.get(r.id) ?? null,
     };
   });
@@ -152,21 +163,49 @@ export function convertingLeadsQuery(ctx: Ctx, ownerId: string, entityIds: reado
     .limit(CONVERTING_BOARD_LIMIT + 1);
 }
 
-/** The leads with a sizing a person recorded, of any engine (`sizesOf` finds today's). */
-async function sizedLeads(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  return new Set((await sizedLeadsQuery(ctx, ids)).map((r) => r.id));
+/**
+ * What each lead's newest size lacks for a quote of its kind of work, and which leads have a size
+ * at all, of any kind and engine (`sizesOf` finds today's).
+ */
+export async function sizeGapsOf(
+  ctx: Ctx,
+  leads: readonly { id: string; segment: string }[],
+): Promise<{ sized: ReadonlySet<string>; gaps: ReadonlyMap<string, QuoteGap | null> }> {
+  if (leads.length === 0) return { sized: new Set(), gaps: new Map() };
+  const rows = await newestSizesQuery(
+    ctx,
+    leads.map((l) => l.id),
+  );
+  const newest = new Map(rows.map((r) => [`${r.opportunityId}:${r.kind}`, r]));
+  return {
+    sized: new Set(rows.map((r) => r.opportunityId)),
+    gaps: new Map(
+      leads.map((lead) => {
+        const segment = SegmentSchema.parse(lead.segment);
+        const kind = SIZED_KIND[segment];
+        const size = kind === undefined ? undefined : newest.get(`${lead.id}:${kind}`);
+        return [lead.id, sizeGap({ segment, size: size ?? null })];
+      }),
+    ),
+  };
 }
 
-/** The query `sizedLeads` runs, unexecuted, so the plan can be read. */
-export function sizedLeadsQuery(ctx: Ctx, ids: readonly string[]) {
-  const s = schema.sizings;
-  const p = schema.principals;
-  return ctx.tx
-    .selectDistinct({ id: s.opportunityId })
-    .from(s)
-    .innerJoin(p, and(eq(p.id, s.createdBy), eq(p.kind, 'user')))
-    .where(inArray(s.opportunityId, [...ids]));
+/**
+ * The leads a quote can be made for now, of those whose size lacks nothing; none for a person who
+ * may not make one (`quoteReadinessOf()` asks for these rights).
+ */
+async function readyLeads(
+  ctx: Ctx,
+  ids: readonly string[],
+  now: Date,
+): Promise<ReadonlySet<string>> {
+  const { permissions } = ctx.principal;
+  const mayQuote =
+    hasGrant(permissions, 'sales.quote.create', 'own') &&
+    hasGrant(permissions, 'pricing.read', 'entity');
+  if (!mayQuote || ids.length === 0) return new Set();
+  const readiness = await quoteReadinessOf(ctx, { leadIds: ids }, now);
+  return new Set([...readiness].flatMap(([id, { state }]) => (state === 'ready' ? [id] : [])));
 }
 
 /** The owner's earliest open callback on each lead, due or not, as the call queue reads it. */
@@ -247,7 +286,7 @@ export function quotesQuery(ctx: Ctx, ids: readonly string[]) {
 }
 
 /** The order of each lead that the dealer credit check holds, newest hold first. */
-async function heldOrdersOf(
+export async function heldOrdersOf(
   ctx: Ctx,
   ids: readonly string[],
 ): Promise<Map<string, NonNullable<ConvertingLeadDto['heldOrder']>>> {

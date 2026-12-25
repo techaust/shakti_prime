@@ -396,7 +396,7 @@ export function demoEmail(roleKey: StaffRoleKey, domain: string): string {
 
 /**
  * The set-password links of the demo people, made by the auth module through the same flow as
- * Admin › Team members (`requestPasswordReset`, which also withdraws a person's earlier link). The
+ * Admin › People (`requestPasswordReset`, which also withdraws a person's earlier link). The
  * message is caught here instead of mailed, so the script prints the link beside the role; no
  * password is ever made up or shown.
  */
@@ -424,7 +424,7 @@ export interface DemoDeps {
   operator: Principal;
   set: DemoSet;
   emailDomain: string;
-  /** Asks the auth module for a set-password link, as Admin › Team members does, and answers it. */
+  /** Asks the auth module for a set-password link, as Admin › People does, and answers it. */
   issueLink: (email: string) => Promise<string>;
   /** Drops a person's cached access after their status changed. */
   forget: (userId: string) => Promise<void>;
@@ -845,7 +845,7 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
   }
 
-  // One account per role, invited as Admin › Team members invites, the sales people into their team.
+  // One account per role, invited as Admin › People invites, the sales people into their team.
   const teamId = await demoTeam(r, set.team);
   const rolesOf = (person: DemoPerson) =>
     person.entityIds.map((entityId) => ({

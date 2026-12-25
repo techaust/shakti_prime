@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProjectSegment } from '@shakti/contracts';
+import type { ProjectDto, ProjectSegment } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -21,7 +21,7 @@ import { PROJECT_SEGMENTS } from '../../screens/contract-values';
 import { projectHref } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useRecord, useRecordCommand } from '../screens/record-watch';
 
 /**
  * The order page's Start project (docs/03-roadmap-appendix/phase4.md §6.1): a Project Manager or
@@ -42,7 +42,23 @@ export function StartProject({
   const common = useTranslations('common');
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const { run, pending, failure } = useCommand(createProject);
+  const { run, pending, failure } = useRecordCommand(createProject, {
+    // The page around it goes on looking for a press whose answer was lost.
+    onUnsure: () => {
+      setOpen(false);
+    },
+    place: `project:${orderId}`,
+    onEarlier: (project) => {
+      opened(project, true);
+    },
+  });
+  const known = useRecord().standing === 'known';
+
+  function opened(project: Pick<ProjectDto, 'id'>, earlier: boolean) {
+    setOpen(false);
+    toast.success(t(earlier ? 'startedEarlier' : 'started'));
+    router.push(projectHref(entityId, project.id));
+  }
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,17 +67,14 @@ export function StartProject({
     const segment = (PROJECT_SEGMENTS as readonly string[]).includes(chosen)
       ? (chosen as ProjectSegment)
       : null;
-    run({ entityId, orderId, segment }, (project) => {
-      setOpen(false);
-      toast.success(t('started'));
-      router.push(projectHref(entityId, project.id));
-    });
+    run({ entityId, orderId, segment }, opened);
   }
 
   return (
     <>
       <Button
         variant="secondary"
+        disabled={!known}
         onClick={() => {
           setOpen(true);
         }}

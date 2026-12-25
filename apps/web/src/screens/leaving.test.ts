@@ -12,6 +12,7 @@ import {
 } from './leaving';
 
 const USER = '01990000-0000-7000-8000-00000000e001';
+const READER = '01990000-0000-7000-8000-00000000e009';
 const RECORD = '01990000-0000-7000-8000-00000000e002';
 const COMPANIES = { 1: 'First', 2: 'Second', 3: 'Third' };
 
@@ -57,7 +58,7 @@ describe('what stands in the name of a person who leaves', () => {
       { id: 'hr-leave', href: '/hr/leave' as Route },
     ];
     expect(standingLinks(menu, USER)).toEqual({
-      openLeads: `/admin/users?person=${USER}`,
+      openLeads: `/admin/users/${USER}`,
       leaveToDecide: '/hr/leave',
     });
     expect(standingLinks([], USER)).toEqual({});
@@ -79,15 +80,21 @@ const left = (over: Partial<LeftSignInDto> = {}): LeftSignInDto => ({
 
 describe('what an Executive does about somebody who left', () => {
   it('suspends them, or changes their roles where another company has them at work', () => {
-    expect(leftStep(left())).toBe('suspend');
-    expect(leftStep(left({ onStaffElsewhere: true }))).toBe('roles');
+    expect(leftStep(left(), READER)).toBe('suspend');
+    expect(leftStep(left({ onStaffElsewhere: true }), READER)).toBe('roles');
   });
 
   it('views every company they work in first', () => {
-    expect(leftStep(left({ canChangeAccess: false }))).toBe('every_company');
-    expect(leftStep(left({ canChangeAccess: false, onStaffElsewhere: true }))).toBe(
+    expect(leftStep(left({ canChangeAccess: false }), READER)).toBe('every_company');
+    expect(leftStep(left({ canChangeAccess: false, onStaffElsewhere: true }), READER)).toBe(
       'every_company',
     );
+  });
+
+  it('asks another Executive where it is they who left, whatever companies are viewed', () => {
+    for (const over of [{}, { onStaffElsewhere: true }, { canChangeAccess: false }]) {
+      expect(leftStep(left(over), USER)).toBe('another_executive');
+    }
   });
 
   it('reads the day only where a record of theirs is read', () => {
@@ -102,19 +109,19 @@ describe('what an Executive does about somebody who left', () => {
   });
 });
 
-describe('whether Team members lists what stands in a name', () => {
+describe('whether their page in People lists what stands in a name', () => {
   const user = { id: USER, status: 'offboarded', left: true } as const;
 
   it('does of whoever left or is suspended, and no more once a staff list has them back', () => {
-    expect(handsOver(user, [])).toBe(true);
-    expect(handsOver({ ...user, left: false }, [])).toBe(false);
-    expect(handsOver({ ...user, status: 'suspended', left: false }, [])).toBe(true);
+    expect(handsOver(user, null)).toBe(true);
+    expect(handsOver({ ...user, left: false }, null)).toBe(false);
+    expect(handsOver({ ...user, status: 'suspended', left: false }, null)).toBe(true);
   });
 
   it('does of whoever left and can still sign in, and not of anybody at work', () => {
-    const active = { id: USER, status: 'active', left: false } as const;
-    expect(handsOver(active, [{ userId: USER }])).toBe(true);
-    expect(handsOver(active, [{ userId: RECORD }])).toBe(false);
+    const active = { status: 'active', left: false } as const;
+    expect(handsOver(active, { userId: USER })).toBe(true);
+    expect(handsOver(active, null)).toBe(false);
   });
 });
 
@@ -126,6 +133,7 @@ describe('whose sign-in the night closed', () => {
     employeeId,
     backOnStaff: false,
     stillClosed: true,
+    canChangeAccess: true,
   });
 
   it('is a line for each staff record, and one line for a person with none here', () => {

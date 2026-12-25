@@ -1,4 +1,5 @@
 import type {
+  ChatView,
   EntityChannelKind,
   MessagingRefusal,
   WhatsAppHandoffReason,
@@ -15,6 +16,9 @@ import type {
 } from '@shakti/contracts';
 
 // WhatsApp and a company's channels: the contract values browser code reads (see `contract-values.ts`).
+
+/** The parts of a company's bank account, as the activity log names them (`BANK_PARTS`). */
+export const BANK_PART_CODES = ['bank_name', 'account_number', 'ifsc', 'branch'] as const;
 
 /** A company's channels (`ENTITY_CHANNEL_KINDS`), in the order Settings › Companies lists them. */
 export const ENTITY_CHANNEL_KINDS = [
@@ -64,6 +68,8 @@ export const WHATSAPP_MESSAGE_KINDS = [
   'button',
   'system',
 ] as const satisfies readonly WhatsAppMessageKind[];
+
+export const CHAT_VIEWS = ['waiting', 'answered', 'all'] as const satisfies readonly ChatView[];
 
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',

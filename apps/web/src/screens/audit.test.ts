@@ -12,6 +12,7 @@ import en from '../../messages/en.json';
 import {
   ACTION_FILTERS,
   actionKey,
+  activityAsked,
   auditChanges,
   auditWindow,
   CONFIRM_METHODS,
@@ -23,6 +24,37 @@ import {
 } from './audit';
 import { istToday } from './ist';
 import { wordsOf } from './words';
+
+describe('what the Activity log’s address asks for', () => {
+  const now = new Date('2026-12-24T06:00:00.000Z');
+  const week = { from: '2026-12-18', to: '2026-12-24' };
+
+  it('opens on the last seven days, and keeps dates that make a window', () => {
+    expect(activityAsked({}, now).dates).toEqual(week);
+    const own = activityAsked({ from: '2026-11-01', to: '2026-11-30' }, now);
+    expect(own.dates).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(own.asked.to).toBe('2026-12-01T00:00:00+05:30');
+  });
+
+  it('falls back to the last seven days for dates that make none', () => {
+    for (const [from, to] of [
+      ['2026-12-10', '2026-12-01'],
+      ['2026-01-01', '2026-12-01'],
+      ['yesterday', '2026-12-01'],
+    ]) {
+      expect(activityAsked({ from, to }, now).dates).toEqual(week);
+    }
+    expect(activityAsked({ from: '2026-12-01' }, now).dates).toEqual(week);
+  });
+
+  it('narrows by a result and an action there are, and by nothing else', () => {
+    const asked = activityAsked({ result: 'denied', action: 'crm.lead.create' }, now).asked;
+    expect(asked).toMatchObject({ outcome: 'denied', command: 'crm.lead.create' });
+    const odd = activityAsked({ result: 'any', action: 'toString' }, now).asked;
+    expect(odd).not.toHaveProperty('outcome');
+    expect(odd).not.toHaveProperty('command');
+  });
+});
 
 describe('the Activity log window', () => {
   it('opens on the last seven days in India, today included', () => {
@@ -305,6 +337,22 @@ describe('what changed', () => {
     expect(Object.keys(values.screen).sort()).toEqual([...SavedViewScreenSchema.options].sort());
   });
 
+  it('names the parts of a bank account that changed, and never a figure (D8)', () => {
+    expect(
+      auditChanges(
+        { bankRecorded: true },
+        { bankRecorded: true, bankParts: ['ifsc', 'branch'] },
+      ).map((r) => [r.field, r.before, r.after]),
+    ).toEqual([
+      ['bankRecorded', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: true }],
+      [
+        'bankParts',
+        { kind: 'empty' },
+        { kind: 'codes', group: 'bankPart', values: ['ifsc', 'branch'] },
+      ],
+    ]);
+  });
+
   it('reads lead moves, tax rates and import runs as values, not raw data', () => {
     const lead = auditChanges(
       { state: 'open', stageId: 's1', lockedUntil: null },
@@ -330,14 +378,15 @@ describe('what changed', () => {
       hsn: '8413',
       ratePct: '12.00',
       effectiveFrom: '2026-10-01',
-      effectiveTo: null,
+      lastDay: '2027-03-31',
       closedRateId: 'r0',
     });
     expect(rate.map((r) => [r.field, r.after])).toEqual([
       ['hsn', { kind: 'text', text: '8413' }],
       ['ratePct', { kind: 'percent', value: '12.00' }],
       ['effectiveFrom', { kind: 'date', iso: '2026-10-01' }],
-      ['effectiveTo', { kind: 'empty' }],
+      // The last day itself, as it was typed: never the first day without the rate.
+      ['lastDay', { kind: 'date', iso: '2027-03-31' }],
     ]);
 
     const mapped = auditChanges(

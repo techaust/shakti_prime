@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
-import { FormError } from '../form';
+import { FormError } from '../form-error';
 import type { CommandFailure } from './use-command';
 
 /**
@@ -74,6 +74,16 @@ export function useFieldFailure(failure: CommandFailure | undefined, fields: rea
     /** The failure for the alert under the form: every failure no field of the form shows. */
     formFailure: owner === undefined ? failure : undefined,
   };
+}
+
+/**
+ * The sentence for a failure, for a place that takes words alone (a question's own alert).
+ * Undefined while there is no failure, or while its sentence is on its way.
+ */
+export function useFailureSentence(failure: CommandFailure | undefined): string | undefined {
+  const words = useErrorWords(failure?.sentence === undefined ? failure?.error : undefined);
+  if (failure === undefined) return undefined;
+  return failure.sentence ?? words(failure.error, { reference: failure.reference });
 }
 
 /**

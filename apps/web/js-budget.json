@@ -14,16 +14,32 @@
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Activity log grid and its filters. Measured 197.3 kB on 22-12-2026, plus 5 %."
     },
     "/admin/agents": {
-      "maxKb": 211,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the agents grid with its switches, autonomy choices and spending limits. Measured 200.2 kB on 22-12-2026, plus 5 %."
+      "maxKb": 194,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the assistants with what they spend, drawn on the server, and the questions that stop and start them. Measured 185.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/admin/agents/[agent]": {
+      "maxKb": 206,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one assistant's page: the form of what it may do and its daily limit, its record with the weekly chart and the lists beside it, and what it did. Measured 196.3 kB on 24-12-2026, plus 5 %."
     },
     "/admin/integrations": {
+      "maxKb": 192,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and what needs a person with its buttons, and every connection with how it stands, drawn on the server. Measured 183.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/admin/integrations/details": {
       "maxKb": 210,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Integration health grids, the delivery check and Send again. Measured 199.2 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Integration health grids with the delivery check, Send again and Process again, which stood on /admin/integrations and keep that page's limit of 22-12-2026. Measured 206.1 kB on 24-12-2026."
     },
     "/admin/integrations/tally": {
       "maxKb": 190,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Tally connectors with their key shown once, the company links and the key buttons (TC2). Measured 180.7 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the office computers that read Tally and the companies they read, drawn on the server, with what More does to each (TC2). Measured 180.7 kB on 22-12-2026, plus 5 %; 184.2 kB on 24-12-2026."
+    },
+    "/admin/integrations/tally/new": {
+      "maxKb": 200,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that names an office computer and makes its key, the steps to type it in, and the wait for its first answer. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/admin/integrations/tally/versions": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that adds a version of the Tally program and the list of versions. Measured 186.7 kB on 24-12-2026, plus 5 %."
     },
     "/admin/privacy": {
       "maxKb": 192,
@@ -56,6 +72,10 @@
     "/admin/users": {
       "maxKb": 215,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the team grid, saved views and the user dialogs. Measured 204.1 kB on 22-12-2026, plus 5 %."
+    },
+    "/admin/users/[id]": {
+      "maxKb": 220,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one person's page: what they need, their roles, their sign-ins and phones with their tables; the questions, Move all leads and the form of their roles load when first opened (vs-settings). Measured 210.1 kB on 24-12-2026, plus 5 %."
     },
     "/ask": {
       "maxKb": 190,
@@ -124,6 +144,38 @@
     "/projects/schedule": {
       "maxKb": 213,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the scheduling board's tabs, the visit, crew and time-away forms and their dialogs (J5); the board's grid with its drag layer (@dnd-kit/core) and the map (MapLibre) load only when shown. Measured 202.5 kB on 22-12-2026, plus 5 %."
+    },
+    "/projects/schedule/new": {
+      "maxKb": 210,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and Book a visit: the project finder, the free times to choose from, another time with who and when, and the check for clashes. Measured 199.1 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/schedule/[entityId]/[slotId]": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one visit with its questions (confirm, move to the free time offered, record as done, cancel); the map of the way there is a link. Measured 186.2 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/schedule/[entityId]/[slotId]/move": {
+      "maxKb": 206,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and Move a visit: the same form as booking, filled in with the visit's time. Measured 195.6 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/schedule/away/new": {
+      "maxKb": 199,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that records training or other time away. Measured 188.9 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/schedule/crews/new": {
+      "maxKb": 198,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of a new crew: its name, who leads it and its people. Measured 187.8 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/schedule/crews/[crewId]": {
+      "maxKb": 198,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of a crew, with Archive under More. Measured 187.8 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/approvals": {
+      "maxKb": 202,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and Papers and approvals: the two lists with their company, kind and search, and their more-rows button. Measured 191.5 kB on 24-12-2026, plus 5 %."
+    },
+    "/projects/approvals/[entityId]/[intakeId]": {
+      "maxKb": 203,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one paper to check: its picture, what the paper is, and Reject with its reason. Measured 192.6 kB on 24-12-2026, plus 5 %."
     },
     "/projects/cmc": {
       "maxKb": 185,
@@ -233,6 +285,10 @@
       "maxKb": 194,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the leads grid and saved views. Measured 184.5 kB on 22-12-2026, plus 5 %."
     },
+    "/leads/[entityId]/[opportunityId]": {
+      "maxKb": 205,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one lead: its header, its call and its tabs. The stages, the outcomes, the questions, sizing, the quote and the chats load beside the page. Measured 195.6 kB on 24-12-2026, plus 5 %."
+    },
     "/leads/board": {
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the board and its cards. Measured 183.6 kB on 22-12-2026, plus 5 %."
@@ -293,6 +349,10 @@
       "maxKb": 189,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the companies grid. Measured 179.9 kB on 22-12-2026, plus 5 %."
     },
+    "/settings/companies/[id]": {
+      "maxKb": 202,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one company's page: what its papers lack, its details, numbers and the switch for calling; its dialogs and the form of its details load when first opened (vs-settings). Measured 192.5 kB on 24-12-2026, plus 5 %."
+    },
     "/settings/lead-sources": {
       "maxKb": 190,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the company's forms, websites and keys with the key form; the source form with its field map loads when first opened. Measured 180.9 kB on 22-12-2026, plus 5 %."
@@ -312,6 +372,10 @@
     "/settings/whatsapp-templates": {
       "maxKb": 188,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and each company's WhatsApp templates with the form of its two customer updates. Measured 178.2 kB on 22-12-2026, plus 5 %."
+    },
+    "/settings/whatsapp-templates/[message]": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of one message: its template and whether it is sent (vs-settings). Measured 186.9 kB on 24-12-2026, plus 5 %."
     },
     "/settings/notifications": {
       "maxKb": 188,
@@ -349,29 +413,13 @@
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Agent Inbox's suggestion cards; the edit dialog loads when first opened. Measured 183.0 kB on 22-12-2026, plus 5 %."
     },
-    "/admin/agents/concierge": {
-      "maxKb": 195,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the WhatsApp Concierge's shadow report: the company and period filters with the date inputs, the drafts summary, the refusals and suggestions by kind, and the drafts grid. Measured 185.6 kB on 22-12-2026, plus 5 %."
-    },
     "/admin/agents/concierge/sample": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the WhatsApp Concierge's suggestions to review, rendered on the server: only its print button runs in the browser. Measured 174.2 kB on 22-12-2026, plus 5 %."
     },
-    "/admin/agents/copilot": {
-      "maxKb": 196,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Caller Co-pilot's shadow report: the company and period filters with the date inputs, the agreement summary, the refusals and suggestions by kind, and the call summaries grid. Measured 185.8 kB on 22-12-2026, plus 5 %."
-    },
     "/admin/agents/copilot/sample": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Caller Co-pilot's suggestions to review, rendered on the server: only its print button runs in the browser. Measured 174.2 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/sizing": {
-      "maxKb": 187,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Sizing agent's shadow report (G6): the company and period form, a plain GET with the date inputs, the agreement summary, the refusals by kind and the spend. Measured 177.9 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/orchestrator": {
-      "maxKb": 187,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Project Orchestrator's shadow report (G6): the company and period form, a plain GET with the date inputs, the agreement summary and the refusals by kind. Measured 177.9 kB on 22-12-2026, plus 5 %."
     },
     "/admin/agents/sizing/sample": {
       "maxKb": 183,
@@ -383,15 +431,11 @@
     },
     "/admin/agents/runs": {
       "maxKb": 183,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the agents' runs of one company over 30 days (G6), rendered on the server with its filters as links. Measured 174.1 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the assistants' runs of one company over 30 days (G6), drawn on the server and paged by the address, with the choices above them. Measured 174.1 kB on 22-12-2026, plus 5 %; 181.4 kB on 24-12-2026."
     },
     "/admin/agents/runs/[id]": {
       "maxKb": 183,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one run's trace (G6): each call's masked prompt and answer as stored, rendered on the server. Measured 174.1 kB on 22-12-2026, plus 5 %."
-    },
-    "/admin/agents/shadow": {
-      "maxKb": 194,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the Triage agent's shadow report: the company and period filters with the date inputs, the agreement summary and the proposals grid. Measured 184.4 kB on 22-12-2026, plus 5 %."
     },
     "/converters": {
       "maxKb": 210,
@@ -509,6 +553,10 @@
       "maxKb": 188,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the warranty claim sheet with its steps; the identify, reject and credit dialogs load when first opened (R3). Measured 178.2 kB on 22-12-2026, plus 5 %."
     },
+    "/inventory/warranty/new": {
+      "maxKb": 200,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that starts a warranty claim: the customer's search box, their products to choose from, what is wrong, and the question before unsaved words are lost (vs-returns). Measured 189.6 kB on 24-12-2026, plus 5 %."
+    },
     "/orders": {
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the orders grid with its number search and status filter. Measured 183.0 kB on 22-12-2026, plus 5 %."
@@ -586,12 +634,20 @@
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one vendor's orders, items, people and terms; its forms and questions load when first opened. Measured 184.9 kB on 24-12-2026, plus 5 %."
     },
     "/hr/people": {
-      "maxKb": 192,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the staff grid with its search and Load more; the employee form loads when first opened. Measured 182.7 kB on 22-12-2026, plus 5 %."
+      "maxKb": 191,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the staff list with its search and choice, whose Give leave dialog loads when it is opened. Measured 182.2 kB on 24-12-2026, plus 5 %."
     },
     "/hr/people/[id]": {
-      "maxKb": 210,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a person's details and their balance, leave and balance-change grids, with HR's dialogs to mark them as left and change a balance; the employee form loads when first opened. Measured 199.3 kB on 22-12-2026, plus 5 %."
+      "maxKb": 194,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one person's record, with HR's More, whose menu loads when it is reached and each question when it is asked for, and the band of a last day still to come. Measured 188.2 kB on 25-12-2026; the limit is the one it had."
+    },
+    "/hr/people/new": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form for somebody new on the staff, with what it says when it is left unsaved. Measured 187.0 kB on 24-12-2026, plus 5 %."
+    },
+    "/hr/people/[id]/edit": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of a person's details, with what it says when it is left unsaved. Measured 187.0 kB on 24-12-2026, plus 5 %."
     },
     "/hr/leave": {
       "maxKb": 193,
@@ -630,8 +686,8 @@
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one company's offices and hubs, with the companies as tabs. The form, its question and the rest under a row's More load on first use or once the list is drawn. Measured 194.0 kB on 24-12-2026, plus 5 %."
     },
     "/hr/incentives": {
-      "maxKb": 212,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the month's people and partners, a statement, HR's month confirmation and the cancel of a partner's commission (HR3). Measured 201.9 kB on 22-12-2026, plus 5 %."
+      "maxKb": 199,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a month's incentives with the choice of month, company and name, its download, and the questions that confirm the month and cancel a partner's commission. Measured 190.4 kB on 24-12-2026, plus 5 %."
     },
     "/hr/incentive-rules": {
       "maxKb": 205,
@@ -642,12 +698,12 @@
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of one incentive rule: its role, what is counted, its levels, the month it starts in, and the rule read back in words. Measured 194.4 kB on 24-12-2026, plus 5 %."
     },
     "/hr/salary-sheets": {
-      "maxKb": 191,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the company picker with the grid of months of the salary sheet for the CA, whose Make the sheet confirmation loads on first use (HR4). Measured 181.2 kB on 22-12-2026, plus 5 %."
+      "maxKb": 190,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the choice of company over the month due and the months before it. Measured 181.7 kB on 24-12-2026, plus 5 %."
     },
     "/hr/salary-sheets/[month]": {
       "maxKb": 192,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a month of the salary sheet for the CA: the check's warnings and people, the versions with their downloads and Make the file again, and the confirmation, which loads on first use (HR4). Measured 182.3 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a month of the salary sheet, with the question that makes it and the making of a file again. Measured 184.7 kB on 24-12-2026; the limit is the one it had."
     },
     "/settings/payment-terms": {
       "maxKb": 188,

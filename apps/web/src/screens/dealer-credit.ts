@@ -7,6 +7,7 @@ import type {
   DealerStandingView,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 import { DEALER_STANDING_VIEWS } from './contract-values';
 import { oneOf } from './words';
@@ -82,6 +83,12 @@ export function earlierFigures(history: DealerCreditHistoryDto): EarlierFigure[]
     ...history.terms.map((entry) => ({ kind: 'terms' as const, entry })),
     ...history.outstanding.map((entry) => ({ kind: 'dues' as const, entry })),
   ].toSorted((a, b) => b.entry.enteredAt.localeCompare(a.entry.enteredAt));
+}
+
+/** The days to pay, typed as a whole number of up to four digits, or undefined. */
+export function creditDaysFromTyped(typed: string): number | undefined {
+  const plain = withoutCommas(typed) ?? '';
+  return /^\d{1,4}$/.test(plain) ? Number(plain) : undefined;
 }
 
 /** The history answers this many of each at most. */

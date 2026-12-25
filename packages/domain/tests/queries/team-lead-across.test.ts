@@ -27,6 +27,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import {
   listCallQueue,
   listTeamQueues,
@@ -56,7 +58,7 @@ import {
   askSourceLabelsAcross,
   readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
-import { listWaitingThreads, listWaitingThreadsAcross } from '../../src/queries/messaging/whatsapp';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listNotices, listNoticesAcross } from '../../src/queries/notifications/notices';
 
 // What a team lead of two companies reads with All companies chosen (AUDIT M24): each list holds
@@ -485,6 +487,52 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     }
   });
 
+  it('the groups of the inbox and what was decided hold the teams’ items of each company', async () => {
+    const now = new Date('2026-11-20T06:00:00.000Z');
+    const at = '2026-11-18T06:00:00.123456Z';
+    const teamOf = (n: number) => f.teams[n]?.teamId ?? '';
+    const made: string[] = [];
+    await asMigrator(async (m) => {
+      for (const n of [0, 1, 2, 3]) {
+        const [entityId, lead, team] =
+          n % 2 === 0 ? [1, f.leads.A, teamOf(0)] : [2, f.leads.B, teamOf(1)];
+        const id = newId();
+        made.push(id);
+        await m`insert into inbox_items (id, entity_id, kind, subject_type, subject_id, team_id, segment, created_by, created_at, state, done_by, done_at)
+          values (${id}, ${entityId}, 'routed_work', 'opportunity', ${lead}, ${team}, 'farmer_pumps', ${f.lead.id}, ${at}::timestamptz, 'done', ${f.callers.one.id}, ${at}::timestamptz)`;
+      }
+    });
+    try {
+      const groups = async (who: Principal) =>
+        (await countInboxWaitingAcross(who, readOf(who))).groups;
+      const one = { entityId: 1, group: 'routed_work', open: 1 };
+      expect(await views(f.lead, groups)).toEqual([[one], [one], []]);
+
+      const expected = made.toSorted().reverse();
+      for (const limit of [1, 3, 50]) {
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await listInboxDecidedAcross(
+            f.lead,
+            readOf(f.lead),
+            { limit, ...(cursor === undefined ? {} : { cursor }) },
+            now,
+          );
+          ids.push(...page.items.map((i) => i.id));
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor !== undefined);
+        expect(ids, `pages of ${String(limit)}`).toEqual(expected);
+      }
+      const alone = inCompany(f.lead, 1);
+      const inOne = await listInboxDecidedAcross(alone, readOf(alone), { limit: 50 }, now);
+      expect(inOne.items.map((i) => i.id)).toEqual(expected.filter((_, n) => n % 2 === 1));
+      expect(inOne.items[0]).toMatchObject({ outcome: 'completed', edited: false, entityId: 1 });
+    } finally {
+      await asMigrator((m) => m`delete from inbox_items where id = any(${made}::uuid[])`);
+    }
+  });
+
   it('the inbox and its count hold the suggestions whose work the person does for a team', async () => {
     // An inbox of the whole company, and the work of a suggestion only for a team's leads.
     const gm = await manager();
@@ -529,7 +577,9 @@ describe('the other reads of a team lead of two companies (All companies)', () =
 
   it('the chats waiting for a reply are the teams’', async () => {
     const chats = async (who: Principal, input: object = {}) =>
-      (await listWaitingThreadsAcross(who, readOf(who), input)).items.map((t) => t.id);
+      (await listChatsAcross(who, readOf(who), { view: 'waiting', ...input })).items.map(
+        (t) => t.id,
+      );
     expect(await views(f.lead, chats)).toEqual([[f.thread], [f.thread], []]);
     expect(await chats(f.lead, { entityId: 1 })).toEqual([f.thread]);
     expect(await chats(f.lead, { entityId: 2 })).toEqual([]);
@@ -539,10 +589,19 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     expect(await chats(stranger)).toEqual([]);
     const gm = await manager();
     const { read, scopes } = reading(gm);
-    expect(await listWaitingThreadsAcross(gm, read, { limit: 50 })).toEqual(
-      await withRequestContext(gm, {}, (ctx) => listWaitingThreads(ctx, { limit: 50 })),
-    );
-    expect(scopes).toEqual([undefined]);
+    // The longest wait comes first, so the chats of the tests before stand ahead of this one: the
+    // pages are read to the end, each once for both companies.
+    const seen: string[] = [];
+    let pages = 0;
+    let cursor: string | undefined;
+    do {
+      const page = await listChatsAcross(gm, read, { view: 'waiting', limit: 50, cursor });
+      seen.push(...page.items.map((t) => t.id));
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+    } while (cursor !== undefined);
+    expect(seen).toContain(f.thread);
+    expect(scopes).toEqual(Array.from({ length: pages }, () => undefined));
   });
 
   it('each caller’s queue is counted in its company', async () => {
@@ -898,7 +957,11 @@ describe('every role but the team lead’s', () => {
     ],
     ['inbox', (w, r) => listInboxAcross(w, r, { limit: 20 }), (c) => listInbox(c, { limit: 20 })],
     ['inbox count', countInboxAcross, countInbox],
-    ['chats', (w, r) => listWaitingThreadsAcross(w, r, {}), (c) => listWaitingThreads(c, {})],
+    [
+      'chats',
+      (w, r) => listChatsAcross(w, r, { view: 'waiting' }, now),
+      (c) => listChatsAcross(c.principal, (_, read) => read(c), { view: 'waiting' }, now),
+    ],
     ['queues', (w, r) => listTeamQueuesAcross(w, r, {}, now), (c) => listTeamQueues(c, {}, now)],
     [
       'leads by words',

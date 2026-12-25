@@ -22,6 +22,8 @@ export interface ListSearch {
   param: string;
   /** What it finds, as its name and in the empty box: "Find an order". */
   label: string;
+  /** What stands in the empty box when the label is too long for it. */
+  hint?: string;
   /** The least number of letters the list's search takes. */
   least: number;
 }
@@ -55,13 +57,16 @@ const TYPING_REST_MS = 300;
 /**
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
- * of company keep what was chosen. On a phone the row slides sideways inside itself.
+ * of company keep what was chosen. On a phone the row slides sideways inside itself, and a search
+ * box takes the room there is beside it, or with `wraps` stands on lines of its own, the search over
+ * the filters.
  */
 export function ListFilters({
   label,
   search,
   filters,
   startsOver = [],
+  wraps = false,
 }: {
   /** What the row filters, for screen readers: "Find orders". */
   label: string;
@@ -72,6 +77,8 @@ export function ListFilters({
    * keeps its place there, since a list with other rows starts at its first.
    */
   startsOver?: readonly string[];
+  /** For a list of few filters: a phone shows them all, and none runs past the edge. */
+  wraps?: boolean;
 }) {
   const t = useTranslations('shell.filters');
   const router = useRouter();
@@ -127,10 +134,20 @@ export function ListFilters({
     <div role="search" aria-label={label} className="flex min-w-0 flex-col">
       <div
         ref={row}
-        className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
+        className={cn(
+          'flex min-w-0 items-center gap-2',
+          wraps
+            ? 'flex-wrap'
+            : 'max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0',
+        )}
       >
         {search === undefined ? null : (
-          <span className="relative flex w-60 max-md:w-52">
+          <span
+            className={cn(
+              'relative flex',
+              wraps ? 'w-72 max-md:w-full' : 'w-60 max-md:w-52 max-md:grow',
+            )}
+          >
             <SearchIcon
               aria-hidden
               className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -139,7 +156,7 @@ export function ListFilters({
               type="search"
               value={typed}
               aria-label={search.label}
-              placeholder={search.label}
+              placeholder={search.hint ?? search.label}
               aria-describedby={short ? note : undefined}
               onChange={(event) => {
                 setTyped(event.target.value);
@@ -162,7 +179,11 @@ export function ListFilters({
           ) : (
             <span
               key={filter.param}
-              className={cn('flex', filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52')}
+              className={cn(
+                'flex',
+                filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52',
+                wraps && 'max-md:max-w-full max-md:grow',
+              )}
             >
               <Select
                 aria-label={filter.label}

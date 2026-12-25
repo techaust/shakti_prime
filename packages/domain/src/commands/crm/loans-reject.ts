@@ -1,6 +1,12 @@
-import { CustomerLoanDto, DomainError, RejectCustomerLoanInput } from '@shakti/contracts';
+import {
+  CustomerLoanDto,
+  DomainError,
+  RejectCustomerLoanInput,
+  RejectLoanSeen,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readCustomerLoan } from '../../queries/crm/loans';
 import { transition } from '../../state-machines/define-machine';
@@ -14,7 +20,7 @@ import { LOAN_AUDIT_FIELDS, lockCustomerLoan, writeCustomerLoan } from './loans-
  * loan keeps holding back what it held (`app.order_loan_gate()` answers `pending`, reason
  * `loan_rejected`). `crm.loan.rejected` brings the notify worker, which tells the owner of the
  * order's lead, or of the customer where the order has none, so they offer another route
- * (`notify_owner`). People only.
+ * (`notify_owner`). People only, and held to the state they read (`seen`).
  */
 export const rejectCustomerLoan = defineCommand({
   name: 'crm.loan.reject',
@@ -34,6 +40,12 @@ export const rejectCustomerLoan = defineCommand({
     if (rejected.from !== 'applied' && rejected.from !== 'sanctioned') {
       throw new DomainError('internal', `reject fired from ${String(rejected.from)}`);
     }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { state },
+      dto: RejectLoanSeen,
+      by: lastChangeOf([row]),
+    });
     await writeCustomerLoan(ctx, row, {
       state: rejected.to,
       stateChangedAt: ctx.now,

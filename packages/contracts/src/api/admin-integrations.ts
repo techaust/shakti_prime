@@ -47,9 +47,47 @@ export const WebhookErrorCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/)
 export type WebhookErrorCode = z.infer<typeof WebhookErrorCodeSchema>;
 
 /**
+ * What holds a failed delivery up, from its code: `form_not_connected` (no company has connected its
+ * lead form), `form_not_matched` (its questions are not matched), `page_access` (Facebook turned the
+ * page's access down, or none is kept), or `other`, which Process again may mend by itself. One is
+ * of messages that did not fail and still reached nobody: `number_unknown`, WhatsApp messages of the
+ * last day to a number no company has here, which nothing brings back.
+ */
+export const WEBHOOK_FAILURE_CAUSES = [
+  'form_not_connected',
+  'form_not_matched',
+  'page_access',
+  'number_unknown',
+  'other',
+] as const;
+export const WebhookFailureCauseSchema = z.enum(WEBHOOK_FAILURE_CAUSES);
+export type WebhookFailureCause = z.infer<typeof WebhookFailureCauseSchema>;
+
+/** How many of a cause's failed rows an answer names for Process again, newest first. */
+export const FAILED_WEBHOOKS_AGAIN = 50;
+
+/** Every failed delivery of one provider and one cause, whatever its age (`number_unknown`: a day). */
+export const WebhookFailures = z
+  .object({
+    cause: WebhookFailureCauseSchema,
+    /** The leads in them for a lead form's own causes, the messages for the others. */
+    count: Count,
+    oldestAt: Instant,
+    /** The newest that this request may put back (`FailedWebhook.canProcessAgain`'s rule). */
+    again: z.array(IdSchema).max(FAILED_WEBHOOKS_AGAIN),
+  })
+  .strict();
+export type WebhookFailures = z.infer<typeof WebhookFailures>;
+
+/** How many of a provider's last refusals are kept with their times. */
+export const REFUSALS_KEPT = 3;
+
+/**
  * One provider's deliveries over the last 24 hours (`app.webhook_health()` and, for `refused24h`,
  * the key-value store's hourly counts of deliveries that failed their check and were never
- * stored), and what still waits: `waiting` rows are neither processed nor failed.
+ * stored), and what still waits: `waiting` rows are neither processed nor failed. With what shows
+ * whether it works at all: whether this server holds what its check needs, when a delivery last
+ * arrived and was last handled, when the last ones were refused, and every failure by its cause.
  */
 export const WebhookProviderHealth = z
   .object({
@@ -60,6 +98,21 @@ export const WebhookProviderHealth = z
     refused24h: Count,
     waiting: Count,
     oldestWaitingAt: Instant.nullable(),
+    /** The server holds this provider's secrets; without them its route turns everything away. */
+    configured: z.boolean(),
+    lastReceivedAt: Instant.nullable(),
+    /** The last one a handler took; one that no handler or no company wanted is not one. */
+    lastProcessedAt: Instant.nullable(),
+    /**
+     * Of `refused24h`, those that carried a secret or signature that is not ours. The others carried
+     * none, as any stranger's post to a public address does, and say nothing of the provider.
+     */
+    refusedWrong24h: Count,
+    /** The last refusals over a wrong secret in the past 30 days, newest first (from the store). */
+    refusedAt: z.array(Instant).max(REFUSALS_KEPT),
+    /** How many lead forms are connected; null for a provider that has none. */
+    forms: Count.nullable(),
+    failures: z.array(WebhookFailures).max(WEBHOOK_FAILURE_CAUSES.length),
   })
   .strict();
 export type WebhookProviderHealth = z.infer<typeof WebhookProviderHealth>;
@@ -85,6 +138,15 @@ export type FailedWebhook = z.infer<typeof FailedWebhook>;
 /** How many failed rows the page lists, newest first. */
 export const FAILED_WEBHOOKS_SHOWN = 50;
 
+/**
+ * A delivery whose WhatsApp messages came to a number no company has here, so nobody saw them: when
+ * it came and how many it holds. Listed while its payload is kept, 30 days.
+ */
+export const UnknownNumberWebhook = z
+  .object({ inboxId: IdSchema, receivedAt: Instant, messages: Count })
+  .strict();
+export type UnknownNumberWebhook = z.infer<typeof UnknownNumberWebhook>;
+
 /** Integration Health › Webhooks: every provider, then the failed rows newest first. */
 export const WebhookHealth = z
   .object({
@@ -93,6 +155,13 @@ export const WebhookHealth = z
       .object({
         total: Count,
         items: z.array(FailedWebhook).max(FAILED_WEBHOOKS_SHOWN),
+      })
+      .strict(),
+    /** The messages to a number of no company: how many, and the newest deliveries of them. */
+    unknownNumber: z
+      .object({
+        total: Count,
+        items: z.array(UnknownNumberWebhook).max(FAILED_WEBHOOKS_SHOWN),
       })
       .strict(),
   })
@@ -158,12 +227,26 @@ export const ConnectorHealth = z
     health: z.enum(['ok', 'late', 'silent', 'never_seen']),
     silent: z.boolean(),
     reachable: z.boolean().nullable(),
+    /** Since when Tally is closed on the computer, while `reachable` is false. */
+    unreachableSince: Instant.nullable(),
     /** Tally's last AlterID less the BOS's cursor; null until the heartbeat reports Tally's. */
     lag: Count.nullable(),
     problem: TallyCompanyProblemSchema.nullable(),
   })
   .strict();
 export type ConnectorHealth = z.infer<typeof ConnectorHealth>;
+
+/**
+ * A live connector that is linked to no company yet, so it reads nothing. Named only to a request
+ * for every company: a narrower one does not see what a connector is linked to elsewhere.
+ */
+export const UnlinkedConnector = ConnectorHealth.pick({
+  connectorId: true,
+  name: true,
+  lastHeartbeatAt: true,
+  health: true,
+}).strict();
+export type UnlinkedConnector = z.infer<typeof UnlinkedConnector>;
 
 /** Meta's quality rating and messaging limit for one company's WhatsApp number. */
 export const WhatsAppNumberHealth = z
@@ -347,9 +430,29 @@ export const DeliveryCheck = z
   .strict();
 export type DeliveryCheck = z.infer<typeof DeliveryCheck>;
 
+/**
+ * The parts of the answer kept in the key-value store, by what the page loses when the store does
+ * not answer: `messaging` (WhatsApp's quality ratings, limit and use), `refused` (the deliveries
+ * turned away at their check), `publisher_run` and `delivery_check`. A part of the database that
+ * cannot be read fails the whole answer.
+ */
+export const INTEGRATION_HEALTH_STORE_PARTS = [
+  'messaging',
+  'refused',
+  'publisher_run',
+  'delivery_check',
+] as const;
+export const IntegrationHealthStorePartSchema = z.enum(INTEGRATION_HEALTH_STORE_PARTS);
+export type IntegrationHealthStorePart = z.infer<typeof IntegrationHealthStorePartSchema>;
+
 export const IntegrationHealthResponse = z
   .object({
     generatedAt: Instant,
+    /**
+     * The parts that could not be read, whose fields here are empty or zero: never to be taken as
+     * nothing wrong.
+     */
+    unread: z.array(IntegrationHealthStorePartSchema),
     outbox: z
       .object({
         byType: z.array(OutboxTypeHealth),
@@ -366,6 +469,9 @@ export const IntegrationHealthResponse = z
       })
       .strict(),
     connectors: z.array(ConnectorHealth),
+    unlinkedConnectors: z.array(UnlinkedConnector),
+    /** Since when Talk to Shakti is stopped by a person, null while it may start. */
+    voiceStoppedAt: Instant.nullable(),
     whatsapp: z.array(WhatsAppNumberHealth),
     whatsappBudget: WhatsAppBudgetHealth,
     /** The database's scheduled jobs, each with its state and last run (audit 2026-10, DATA-3). */

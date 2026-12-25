@@ -55,8 +55,8 @@ export function leftSignInsSql(day: string, recordedBefore: string | null, limit
 
 /**
  * The people who left and can still sign in to a company of the request (`admin.users.write` at
- * group scope, as whoever may close a sign-in): what waits for the Executives on Home and Team
- * members, the longest gone first, each with the roles they still hold and where. Read from the
+ * group scope, as whoever may close a sign-in): what waits for the Executives on Home and in
+ * People, the longest gone first, each with the roles they still hold and where. Read from the
  * staff lists and the sign-ins as they stand, so a person goes from it whatever closed their
  * sign-in or took their roles away, or when they are back on the staff list, and comes back to it
  * if their sign-in is opened again.
@@ -115,16 +115,22 @@ function checkLeavingReader(ctx: QueryContext): void {
 /**
  * Whose sign-in the night closed because they left, for the Executives and HR, so a slip on the
  * staff list is seen before the person rings (`app.night_closed_sign_ins()`): for seven days, or
- * until the person is back on a list and can sign in again. Empty while the Executives are only told.
+ * until the person is back on a list and can sign in again. Each says whether the reader may open
+ * the sign-in from the companies viewed. Empty while the Executives are only told.
  */
 export async function listNightClosed(
   ctx: QueryContext,
   now: Date = new Date(),
 ): Promise<NightClosedDto[]> {
   checkLeavingReader(ctx);
+  // As the person's page and the commands ask; whoever may open no sign-in is told of no other company.
+  const mayChange = hasGrant(ctx.principal.permissions, 'admin.users.write', 'all')
+    ? sql`app.user_roles_outside_request(user_id) = '{}'`
+    : sql`false`;
   const rows = (await ctx.tx.execute(
     sql`select entity_id as "entityId", user_id as "userId", name, employee_id as "employeeId",
-               back_on_staff as "backOnStaff", still_closed as "stillClosed"
+               back_on_staff as "backOnStaff", still_closed as "stillClosed",
+               ${mayChange} as "canChangeAccess"
           from app.night_closed_sign_ins(${nightClosedSince(now)}::timestamptz)`,
   )) as unknown as Record<string, unknown>[];
   return rows.map((r) => NightClosedDto.parse({ ...r }));

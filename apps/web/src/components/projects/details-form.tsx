@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { updateSubsidyApplication } from '../../actions/subsidy';
 import { formatDate } from '../../screens/format';
+import { loadFromTyped } from '../../screens/subsidy';
 import { useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
@@ -18,7 +19,6 @@ import { toFirstWrong } from './to-first-wrong';
 import { followUntouched, useProjectForm } from './use-project-form';
 
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9/-]*$/;
-const LOAD = /^\d{1,6}(\.\d{1,2})?$/;
 const DATES = [
   'registeredOn',
   'feasibilityApprovedOn',
@@ -110,10 +110,9 @@ export function DetailsForm({
       const value = orNull(values[key]);
       if (value !== null && !REFERENCE.test(value)) bad.add(key);
     }
-    const load = orNull(values.sanctionedLoadKw);
-    if (!frozen && load !== null && (!LOAD.test(load) || Number(load) <= 0)) {
-      bad.add('sanctionedLoadKw');
-    }
+    const typedLoad = orNull(values.sanctionedLoadKw);
+    const load = typedLoad === null ? null : loadFromTyped(typedLoad);
+    if (!frozen && load === undefined) bad.add('sanctionedLoadKw');
     for (const key of DATES) if (values[key] === NOT_A_DATE) bad.add(key);
     setWrong(bad);
     if (bad.size > 0) {

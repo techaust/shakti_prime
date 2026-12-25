@@ -44,8 +44,10 @@ import { sendQuote } from '../../src/commands/sales/send-quote';
 import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
+import { previewQuote } from '../../src/queries/sales/quote-builder';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { asShown } from '../sales-shown';
 
 // The Sizing & Quote agent end to end on Postgres (AG1, docs/03-roadmap-appendix/phase6.md §5,
 // docs/runs/phase6/ag1-sizing-agent.md): a person sizes a lead, the agent reads it as itself, asks
@@ -225,9 +227,14 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T = unknown>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T = unknown>(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -681,6 +688,14 @@ describe('deciding a suggestion in the inbox', () => {
     return { lead, sizingId, item, actionId: answer?.actionId ?? null };
   }
 
+  /** The total with GST the owner reads for these lines. */
+  const totalOf = async (opportunityId: string, lines: unknown): Promise<string> => {
+    const preview = await asPrincipal(lc, (ctx) =>
+      previewQuote(ctx, { entityId: E, opportunityId, lines }),
+    );
+    return preview.totals.grandTotal;
+  };
+
   it('approved, makes a draft quote at the tier’s prices as the person, never sent', async () => {
     const { lead, sizingId, item, actionId } = await suggestion();
     expect(await run(lc, approveInboxItem, item)).toMatchObject({
@@ -702,6 +717,18 @@ describe('deciding a suggestion in the inbox', () => {
     expect((await actionOf(actionId))?.state).toBe('approved');
   });
 
+  it('approved from a card that sends its total, is refused at another and made at the same', async () => {
+    const { lead, item } = await suggestion();
+    expect(await failure(lc, approveInboxItem, { ...item, seen: { grandTotal: '1.00' } })).toEqual({
+      code: 'conflict',
+      reason: 'changed_since_read',
+    });
+    expect(await liveQuotesOf(lead.id)).toEqual([]);
+    const seen = { grandTotal: await totalOf(lead.id, PUMP_LINES) };
+    expect(await run(lc, approveInboxItem, { ...item, seen })).toMatchObject({ state: 'approved' });
+    expect(await liveQuotesOf(lead.id)).toHaveLength(1);
+  });
+
   it('refuses an approval after the lead was sized again, and quotes nothing', async () => {
     const { lead, item } = await suggestion();
     await sizePump(lead.id);
@@ -715,8 +742,19 @@ describe('deciding a suggestion in the inbox', () => {
   it('counts a change of lines in the builder as edited', async () => {
     const { lead, item, actionId } = await suggestion();
     const lines = [PUMP_LINES[0], { ...PUMP_LINES[1], qty: '35' }];
+    const changes = { lines: JSON.stringify(lines) };
+    const total = await totalOf(lead.id, lines);
+    // The builder shows a total, and an approval that sends none, or another, makes nothing.
+    expect(await failure(lc, editInboxItem, { ...item, changes })).toEqual({
+      code: 'conflict',
+      reason: 'conflict',
+    });
     expect(
-      await run(lc, editInboxItem, { ...item, changes: { lines: JSON.stringify(lines) } }),
+      await failure(lc, editInboxItem, { ...item, changes, seen: { grandTotal: '1.00' } }),
+    ).toEqual({ code: 'conflict', reason: 'changed_since_read' });
+    expect(await liveQuotesOf(lead.id)).toEqual([]);
+    expect(
+      await run(lc, editInboxItem, { ...item, changes, seen: { grandTotal: total } }),
     ).toMatchObject({ state: 'approved', edited: true });
     expect(await liveQuotesOf(lead.id)).toHaveLength(1);
     const [decided] = await asMigrator(
@@ -937,6 +975,25 @@ describe('the quote panel of a suggestion', () => {
     await sizePump(lead.id);
     await run(lc, createQuote, { entityId: E, opportunityId: lead.id, lines: PUMP_LINES });
     expect(await read(lc, itemId)).toMatchObject({ sizedAgain: true, liveQuote: true });
+  });
+
+  it('says that it is decided once somebody approved it, and is not found for a stranger still', async () => {
+    await setting({ cap: 100_000 });
+    await setting({ autonomy: 'needs_approval' });
+    const lead = await newLead('farmer_pumps');
+    const sizingId = await sizePump(lead.id);
+    const answer = await runSizing(event(lead.id, sizingId), provider([PUMP_ANSWER]).deps);
+    const itemId = answer?.inboxItemId ?? '';
+    await run(lc, rejectInboxItem, { entityId: E, itemId });
+    await expect(read(lc, itemId)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'inbox_item_transition_not_allowed' },
+    });
+    const other = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
+    const stranger = await createTestPrincipal('tele_caller_lc', [E], { id: other.id });
+    await expect(read(stranger, itemId)).rejects.toMatchObject({
+      details: { reason: 'inbox_item_missing' },
+    });
   });
 
   it('is not found for a person whose inbox the suggestion is not in, and refused to an agent', async () => {

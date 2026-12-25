@@ -1,30 +1,91 @@
 // Addresses and display rules of the warranty screens (R3, docs/03-roadmap-appendix/phase3.md
 // §7.5). Browser code: types only from the contracts.
-import type { WarrantyClaimState } from '@shakti/contracts';
-import type { StatusTone } from '@shakti/ui';
-import type { Route } from 'next';
+import type { ClaimWait, ClaimWorkView, WarrantyClaimState } from '@shakti/contracts';
 
-/** The claims of a company, in one state or all. */
-export function warrantyListHref(entityId: number, state?: WarrantyClaimState): Route {
-  const query = new URLSearchParams({ company: String(entityId) });
-  if (state !== undefined) query.set('state', state);
-  return `/inventory/warranty?${query.toString()}` as Route;
+export const CLAIMS_PATH = '/inventory/warranty';
+export const CLAIM_NEW_PATH = '/inventory/warranty/new';
+
+/** The list's tabs, by who has the next move, with the states each holds. */
+export const CLAIM_TABS = {
+  with_us: ['raised', 'serial_identified', 'replacement_issued'],
+  with_vendor: ['rma_raised'],
+  finished: ['closed', 'rejected'],
+} as const satisfies Record<ClaimWorkView, readonly WarrantyClaimState[]>;
+
+/** What the address asks the list for. */
+export interface ClaimsAsk {
+  view: ClaimWorkView;
+  /** One state of the tab, where it holds several. */
+  state?: WarrantyClaimState;
 }
 
-/** One claim's sheet. */
-export function warrantyClaimHref(entityId: number, claimId: string): Route {
-  return `/inventory/warranty/${claimId}?company=${String(entityId)}` as Route;
+const TABS = Object.keys(CLAIM_TABS) as ClaimWorkView[];
+
+/**
+ * The tab and the state of an address. One that names a state alone, as links of before do, opens
+ * the tab that holds it, with exactly the claims it named.
+ */
+export function claimsAsk(
+  view: string | string[] | undefined,
+  state: string | string[] | undefined,
+): ClaimsAsk {
+  const holds = (tab: ClaimWorkView) =>
+    (CLAIM_TABS[tab] as readonly WarrantyClaimState[]).find((each) => each === state);
+  const tab = TABS.find((each) => each === view) ?? TABS.find((each) => holds(each)) ?? 'with_us';
+  const kept = CLAIM_TABS[tab].length > 1 ? holds(tab) : undefined;
+  return kept === undefined ? { view: tab } : { view: tab, state: kept };
 }
 
-/** How each state of a claim reads as a badge. */
-export const CLAIM_STATE_TONE: Record<WarrantyClaimState, StatusTone> = {
-  raised: 'accent',
-  serial_identified: 'info',
-  replacement_issued: 'info',
-  rma_raised: 'warning',
-  closed: 'success',
-  rejected: 'neutral',
+export { warrantyClaimHref } from './warranty-claim-href';
+
+/** The tab a claim in this state stands on. */
+export function claimTab(state: WarrantyClaimState): ClaimWorkView {
+  return claimsAsk(undefined, state).view;
+}
+
+/** The questions a claim's page opens by its address, for the buttons of the list. */
+export const CLAIM_ACTS = ['find', 'replace', 'send', 'answer'] as const;
+export type ClaimAct = (typeof CLAIM_ACTS)[number];
+
+/** The step each thing a claim waits for is taken by. */
+export const ACT_OF: Record<ClaimWait, ClaimAct> = {
+  product: 'find',
+  replacement: 'replace',
+  send_to_vendor: 'send',
+  vendor_answer: 'answer',
 };
+
+/** What a person does with a company's claims, by their grants. */
+export interface ClaimRights {
+  /** Finds the product, gives the replacement and turns a claim down. */
+  works: boolean;
+  /** Sends the faulty one to the vendor. */
+  sends: boolean;
+  /** Records the vendor's answer. */
+  settles: boolean;
+}
+
+/** Whether the person takes this step. */
+export function mayAct(act: ClaimAct, rights: ClaimRights): boolean {
+  return act === 'send' ? rights.sends : act === 'answer' ? rights.settles : rights.works;
+}
+
+/** What a claim in this state waits for; undefined once it is finished. */
+export function claimWait(state: WarrantyClaimState): ClaimWait | undefined {
+  switch (state) {
+    case 'raised':
+      return 'product';
+    case 'serial_identified':
+      return 'replacement';
+    case 'replacement_issued':
+      return 'send_to_vendor';
+    case 'rma_raised':
+      return 'vendor_answer';
+    case 'closed':
+    case 'rejected':
+      return undefined;
+  }
+}
 
 /** The five steps of a claim (BLUEPRINT §8.4), each the state it reaches. */
 export const CLAIM_STEPS = [
@@ -35,26 +96,12 @@ export const CLAIM_STEPS = [
   'closed',
 ] as const satisfies readonly WarrantyClaimState[];
 
-/** A step of a claim's sheet: one of the five, or the rejection that ends a claim early. */
-export type ClaimStepKey = (typeof CLAIM_STEPS)[number] | 'rejected';
-
 /**
- * A claim's steps as its sheet lists them: each step up to the claim's state done, the one after
- * it next, the rest still to come. A rejected claim lists its raising and its rejection, both done,
- * since the later steps never come (and its state does not say whether it was identified first).
+ * The place of a claim among its steps: the one it has reached, or past the last once it is closed.
+ * One that was turned down has no steps to show.
  */
-export function claimSteps(
-  state: WarrantyClaimState,
-): { step: ClaimStepKey; status: 'done' | 'current' | 'next' }[] {
-  if (state === 'rejected') {
-    return [
-      { step: 'raised', status: 'done' },
-      { step: 'rejected', status: 'done' },
-    ];
-  }
-  const at = CLAIM_STEPS.indexOf(state);
-  return CLAIM_STEPS.map((step, index) => ({
-    step,
-    status: index <= at ? 'done' : index === at + 1 ? 'current' : 'next',
-  }));
+export function claimStep(state: WarrantyClaimState): number | undefined {
+  if (state === 'closed') return CLAIM_STEPS.length;
+  const at = CLAIM_STEPS.findIndex((step) => step === state);
+  return at === -1 ? undefined : at;
 }

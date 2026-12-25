@@ -2,8 +2,9 @@
 // DTO already carries; no screen computes a price, a tax or a total.
 
 import { formatDate, formatRupees } from '../print/format';
+import { formatCount } from './format-count';
 
-export { formatDate, formatRupees };
+export { formatCount, formatDate, formatRupees };
 
 const IST_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -27,24 +28,6 @@ export function formatDateTime(value: Date | string): string {
 export function formatPhone(e164: string): string {
   const india = /^\+91(\d{5})(\d{5})$/.exec(e164);
   return india ? `+91 ${india[1] ?? ''} ${india[2] ?? ''}` : e164;
-}
-
-/** Digits, grouped by commas or not, with up to two decimals, after a rupee sign or none. */
-const MONEY_TYPED = /^(?:₹\s*)?(\d[\d,]*)(?:\.(\d{1,2}))?$/;
-
-/**
- * What a person types into a price box (`24,750`, `₹ 24750.5`) as the two-decimal money string
- * the API carries (`24750.50`); undefined when it is not an amount. Only the spelling changes:
- * the digits are kept as typed, so no rounding happens here. A space between the digits is wrong:
- * several cells of a sheet pasted into one box come as `100 200 300`.
- */
-export function moneyFromTyped(typed: string): string | undefined {
-  const match = MONEY_TYPED.exec(typed.trim());
-  if (!match) return undefined;
-  const [, grouped = '', paise = ''] = match;
-  const whole = grouped.replaceAll(',', '');
-  if (whole.length > 12) return undefined;
-  return `${whole.replace(/^0+(?=\d)/, '')}.${paise.padEnd(2, '0')}`;
 }
 
 /** The part of a browser's description people recognise, such as `Chrome on Android`. */
@@ -87,9 +70,4 @@ export function describeDevice(userAgent: string | null): DeviceDescription {
               ? 'linux'
               : 'other';
   return { browser, system };
-}
-
-/** A count as the screens write it, grouped the Indian way (1,00,000; docs/08-design-system.md §9). */
-export function formatCount(value: number): string {
-  return new Intl.NumberFormat('en-IN').format(value);
 }

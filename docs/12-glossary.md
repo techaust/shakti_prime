@@ -58,14 +58,14 @@ The words the documents, the code and the group use, each in one or two plain se
 | Agent | An AI assistant that acts as its own principal with narrow permissions, only through commands. There are six: Intake & Triage, WhatsApp Concierge, Caller Co-pilot, Sizing & Quote, Project Orchestrator and Chief of Staff. |
 | Agent Inbox | Where an agent's suggestions and routed work wait for a person to approve, edit or reject (slice AI0). |
 | "All companies" view | The company switcher's choice that acts for every company at once. A person sees there only what every one of their roles allows (the narrowest role wins); some changes, such as GST rates, catalogue items and role permissions, are allowed only there. |
-| Autonomy levels | What an agent may do per action type: Suggest (appears in the Agent Inbox), Needs approval (runs after one tap) and Automatic (runs, then notifies). Every agent starts in shadow mode. |
+| Autonomy levels | What an agent may do per action type: Suggest (appears in the Agent Inbox), Needs approval (runs after one tap) and Automatic (runs, then notifies). Every agent starts in shadow mode. On screen the four read Practises (shadow), Suggests, Asks first and On its own. |
 | BOS | Business Operating System: Shakti Prime itself. |
 | Company, entity | One of the four selling companies: Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF. Screens say company; the code and the technical documents say entity (`entities`, `entity_id`). |
 | Consent | A customer's agreement to be contacted, per channel and purpose, with its source, time and optional proof. It is never edited, only withdrawn. |
 | Cost permissions | `finance.cost.read` (item costs, job costs, margins) and `procurement.rate.read` (supplier rates, PO values, purchase vouchers). No agent holds either. |
 | Customer, account | One record per customer for the whole group (`accounts`), with one relationship and owner in each company that deals with them (`account_entities`, ADR 0008). |
-| Integration health | The Executive's screen of messages waiting or held back between parts of the system, with Send again and the delivery check (`/admin/integrations`). |
-| Kill switch | A setting that stops an agent: one for all agents, one per agent and one per company, the most specific applying first (`agents.killswitch.set`, Admin › Agents). |
+| Integration health | What the Executive's screen *Is everything working?* answers from (`/admin/integrations`): one answer, what to do about it and every connection; *See the details* (`/admin/integrations/details`) lists the messages waiting or held back between parts of the system, with Send again and the delivery check. |
+| Kill switch | A setting that stops an agent: one for all agents, one per agent and one per company, the most specific applying first (`agents.killswitch.set`, Settings › Assistants). |
 | Knowledge Vault, Playbook | The Vault holds the files leadership uploads, tagged by sensitivity and searchable; the Playbook holds the directives drawn from them, which take effect only after an Executive approves them. |
 | Lead, opportunity | A customer's enquiry in one segment, moving through its pipeline's stages. Screens say lead; the code says opportunity (`opportunities`). "Lead" also names the Sales Team Lead role and the lead engineer ([People](#people)). |
 | MVP | Minimum viable product: the first version the group runs its daily work on, made of Phases 0 and 1. |

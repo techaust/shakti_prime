@@ -11,7 +11,9 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { numberOnPage } from './support/sales';
 import { COLLECTIONS_CUSTOMERS, seededUsers } from './support/users';
+import { openCompany } from './support/settings';
 
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04). The seed maps company
 // 1's payment-due update to a plain template, gives each project a customer with a WhatsApp chat
@@ -142,8 +144,8 @@ test.describe('as Accounts, an order’s payment reminders', () => {
     // The reminder job, run twice by the seed on its clock: one reminder, then none.
     expect(order.firstRun).toBe(1);
     expect(order.secondRun).toBe(0);
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const section = page.getByRole('region', { name: 'Payment reminders', exact: true });
     await expect(section).toBeVisible();
     const reminders = dataGrid(page, 'Payment reminders queued on WhatsApp');
@@ -164,30 +166,31 @@ test.describe('as an Executive, a company’s UPI ID', () => {
   test.use(signedInAs('executive'));
 
   test('refuses a UPI ID that is not one, and keeps the one saved', async ({ page }) => {
-    await page.goto('/settings/companies');
-    await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
     // RCREF, whose details no picture and no other journey reads; nothing is saved here.
-    await (await hydrated(page.getByRole('button', { name: /^Edit RCREF/ }))).click();
-    const dialog = page.getByRole('dialog');
-    const upi = dialog.getByLabel('UPI ID', { exact: true });
-    await expect(upi).toBeVisible();
+    await openCompany(page, 'RCREF');
+    const payments = page.getByRole('region', { name: 'Payments' });
+    await page.getByRole('link', { name: 'Edit details' }).click();
+    const upi = await hydrated(page.getByLabel('UPI ID', { exact: true }));
     await expect(
-      dialog.getByText('The UPI ID customers pay to: letters or numbers, then @ and the bank', {
+      page.getByText('The UPI ID customers pay to: letters or numbers, then @ and the bank', {
         exact: false,
       }),
     ).toBeVisible();
     const saved = await upi.inputValue();
     await upi.fill('rcref payments');
-    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(
-      dialog.getByText('Some details are missing or incorrect. Please check and try again.'),
+      page.getByText('Check the UPI ID. It is written like name@bank, with no spaces.'),
     ).toBeVisible();
     await expect(upi).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await page.reload();
-    const column = dataGrid(page, 'Companies');
-    if (saved !== '') await expect(column.getByText(saved).first()).toBeVisible();
+    // Cancel asks first, since what was typed is not saved.
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave', exact: true })
+      .click();
+    await expect(payments.getByText(saved === '' ? 'Not added' : saved)).toBeVisible();
   });
 });

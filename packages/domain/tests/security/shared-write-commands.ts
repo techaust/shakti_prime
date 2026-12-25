@@ -46,7 +46,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'admin.role.permissions.set',
       'crm.commission_rule.set',
       'tax.composite.set',
+      'tax.composite.take_back',
       'tax.rate.set',
+      'tax.rate.take_back',
     ],
   },
   {
@@ -70,6 +72,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'agents.config.set',
       'agents.killswitch.set',
       'agents.promotion.signoff',
+      'agents.settings.save',
       'crm.disposition.set',
       'crm.pipeline.save',
       'crm.pipeline.update',
@@ -113,6 +116,12 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     reason:
       'An import follows its kind: items and PIN codes need every company, the rest the company of the file.',
     commands: ['imports.job.commit_batch', 'imports.job.rollback'],
+  },
+  {
+    rule: 'company',
+    reason:
+      'A form belongs to one company: only the messages that name it are read again (`app.ingest_source_release()`), and only its company’s own go back to nobody with it (`app.ingest_source_let_go()`).',
+    commands: ['crm.source.set', 'crm.source.archive'],
   },
   {
     rule: 'company',
@@ -255,6 +264,7 @@ export const SHARED_WRITES_BESIDE: Readonly<
   },
   'agents.config.set': { company: REVERSAL },
   'agents.promotion.signoff': { company: REVERSAL },
+  'agents.settings.save': { company: REVERSAL },
   'crm.enquiry.take': { company: REVERSAL },
   'crm.lead.create': { company: REVERSAL },
   'imports.job.commit_batch': {

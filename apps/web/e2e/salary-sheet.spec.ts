@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -68,28 +68,14 @@ async function asRole(browser: Browser, role: SignedInRole): Promise<Page> {
   return context.newPage();
 }
 
-/** The value a row shows under a column: a table cell on wider screens, a card's field on a phone. */
-async function figure(grid: Locator, row: Locator, column: string): Promise<Locator> {
-  const tag = await grid.evaluate((el) => el.tagName);
-  if (tag === 'TABLE') {
-    const headers = await grid.getByRole('columnheader').allInnerTexts();
-    const index = headers.findIndex((h) => h.trim() === column);
-    expect(index, column).toBeGreaterThanOrEqual(0);
-    return row.locator('th, td').nth(index);
-  }
-  return row.locator(`dt:text-is("${column}") + dd`);
+/** The month's page for this project's company. */
+async function openMonth(page: Page): Promise<void> {
+  const j = journey();
+  await page.goto(`/hr/salary-sheets/${j.month}?company=${String(j.entityId)}`);
+  await expect(page.getByRole('heading', { name: j.label, level: 1 })).toBeVisible();
 }
 
-/** The month's page for this project's company. */
-async function openMonth(page: Page, check = false): Promise<void> {
-  const j = journey();
-  await page.goto(
-    `/hr/salary-sheets/${j.month}?company=${String(j.entityId)}${check ? '&check=1' : ''}`,
-  );
-  await expect(
-    page.getByRole('heading', { name: `Salary sheet for ${j.label}`, level: 1 }),
-  ).toBeVisible();
-}
+const people = (page: Page) => dataGrid(page, `${journey().label}, person by person`);
 
 /** Downloads `version` from the month's versions and checks its name and that it is a workbook. */
 async function downloadVersion(page: Page, version: number): Promise<void> {
@@ -113,79 +99,70 @@ test.describe('the salary sheet for the CA', () => {
   test('the HR Admin checks the month, makes the sheet and downloads it', async ({ page }) => {
     const j = journey();
     await page.goto('/hr/salary-sheets');
-    await expect(
-      page.getByRole('heading', { name: 'Salary sheet for the CA', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Salary sheets', level: 1 })).toBeVisible();
     await (
       await hydrated(page.getByLabel('Company', { exact: true }))
-    ).selectOption({
-      label: j.company,
-    });
-    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    ).selectOption({ label: j.company });
     await expect(page).toHaveURL(new RegExp(`company=${String(j.entityId)}`));
-    const months = dataGrid(page, "The company's months, newest first");
-    const monthRow = rowOf(months, j.label);
-    await expect(monthRow).toContainText('Not made yet');
-    // A month without a sheet offers to make it from the list too.
-    await expect(
-      monthRow.getByRole('button', { name: `Make the sheet for ${j.label}` }),
-    ).toBeVisible();
+    // The month due stands first, with what waits; this one is among those before it.
+    await expect(page.getByRole('link', { name: 'Check the month' })).toBeVisible();
+    const row = rowOf(dataGrid(page, 'Earlier months, the newest first'), j.label);
+    await expect(row).toContainText('Not made yet');
     await expectNoAxeViolations(page);
     // The month's row; the list's length and the month's name move with the clock.
     await snap(page, 'salary-sheet-months', {
-      element: monthRow,
-      mask: [monthRow.getByRole('link')],
+      element: row,
+      mask: [row.getByRole('link', { name: j.label, exact: true })],
     });
-    await rowOf(months, j.label).getByRole('link', { name: j.label }).click();
-    await expect(
-      page.getByRole('heading', { name: `Salary sheet for ${j.label}`, level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByText('No sheet made for this month yet.')).toBeVisible();
+    await row.getByRole('link', { name: `Open ${j.label}` }).click();
+    await expect(page.getByRole('heading', { name: j.label, level: 1 })).toBeVisible();
+    await expect(page.getByText('No sheet is made for this month yet.')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Check the month' }).click();
-    await expect(page).toHaveURL(/check=1/);
+    // What to look at first, by name, with the way to settle it.
+    const first = page.getByRole('list', { name: 'What to look at before the sheet is made' });
+    await expect(first).toContainText(`A correction ${j.person} asked for waits`);
     await expect(
-      page.getByText(/corrections? of a day (is|are) still waiting for a decision\./),
+      first.getByRole('link', { name: `Decide on the correction for ${j.person}` }),
     ).toBeVisible();
-    const people = dataGrid(page, `Each person's figures for ${j.label}`);
-    const row = rowOf(people, j.person);
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText(`Joined on ${shownDate(j.days.first)}`);
-    for (const [column, value] of [
-      ['Late', '1'],
-      ['Paid leave', '1'],
-      ['Unpaid leave', '1'],
-      ['Holidays', '1'],
-      ['Present', '1'],
-      ['Incentives', '₹1,500.00'],
-      ['Claims paid', '1'],
-      ['Amount reimbursed', '₹750.00'],
-    ] as const) {
-      await expect(await figure(people, row, column), column).toHaveText(value);
+    const person = rowOf(people(page), j.person);
+    await expect(person).toHaveCount(1);
+    for (const said of [
+      `Joined on ${shownDate(j.days.first)}`,
+      '1 late day',
+      '1 holiday',
+      '1 day of paid leave',
+      '1 day of unpaid leave',
+      '₹1,500.00',
+      '₹750.00',
+      '1 claim',
+    ]) {
+      await expect(person, said).toContainText(said);
     }
     await expectNoAxeViolations(page);
     // The person's figures; the joining day and the counts that follow the month's length (its
     // working days, Sundays and the days absent) move with the clock.
     await snap(page, 'salary-sheet-check-person', {
-      element: row,
+      element: person,
       mask: [
-        row.getByText(/^Joined on /),
-        await figure(people, row, 'Working days'),
-        await figure(people, row, 'Absent'),
-        await figure(people, row, 'Weekly days off'),
+        person.getByText(/Joined on /),
+        person.getByText(/working days/),
+        person.getByText(/absent/),
       ],
     });
 
     await (await hydrated(page.getByRole('button', { name: 'Make the sheet' }))).click();
-    const dialog = page.getByRole('dialog', { name: `Make the sheet for ${j.label}` });
-    await expect(dialog).toBeVisible();
+    const question = page.getByRole('alertdialog', { name: `Make the sheet for ${j.label}?` });
+    // Whom and what the sheet takes, and what is still open: the correction that waits.
+    await expect(question).toContainText(
+      /\d+ (person|people), ₹[\d,.]+ of incentives released and ₹[\d,.]+ of paid claims\. \d+ things? (is|are) still open\./,
+    );
     await expectNoAxeViolations(page);
     // The month's name moves with the clock.
     await snap(page, 'salary-sheet-make-dialog', {
-      element: dialog,
-      mask: [dialog.getByRole('heading')],
+      element: question,
+      mask: [question.getByRole('heading')],
     });
-    await dialog.getByRole('button', { name: 'Make the sheet' }).click();
+    await question.getByRole('button', { name: 'Make the sheet' }).click();
     await expect(page.getByText('Version 1 is made and its file is stored.')).toBeVisible();
 
     const versions = dataGrid(page, `The versions made for ${j.label}, newest first`);
@@ -212,6 +189,29 @@ test.describe('the salary sheet for the CA', () => {
     await page.context().close();
   });
 
+  test('nobody else is given the sheet, whatever its address', async ({ page, browser }) => {
+    const j = journey();
+    await openMonth(page);
+    const link = page.getByRole('link', { name: 'Download version 1' }).filter({ visible: true });
+    const file = (await link.getAttribute('href')) ?? '';
+    expect((await page.request.get(file)).status()).toBe(200);
+    // Accounts is of company 1 alone, and the team lead of companies 1 and 2.
+    for (const role of [
+      'gm',
+      'journeyManager',
+      'accounts',
+      'teamLead',
+      'teleCaller',
+      'inventoryManager',
+    ] as const) {
+      const other = await browser.newContext({ storageState: storageStatePath(role) });
+      const answer = await other.request.get(new URL(file, page.url()).href);
+      expect(answer.status(), role).toBe(404);
+      expect(await answer.text(), role).not.toContain(j.person);
+      await other.close();
+    }
+  });
+
   test('HR approves the correction, sees the person changed and makes version 2', async ({
     page,
   }) => {
@@ -228,18 +228,21 @@ test.describe('the salary sheet for the CA', () => {
     await question.getByRole('button', { name: 'Accept' }).click();
     await expect(page.getByText('Accepted. The day now counts with it.')).toBeVisible();
 
-    await openMonth(page, true);
-    const people = dataGrid(page, `Each person's figures for ${j.label}`);
-    const row = rowOf(people, j.person);
+    await openMonth(page);
+    const row = rowOf(people(page), j.person);
     await expect(row).toContainText('Changed since version 1');
-    await expect(await figure(people, row, 'Present'), 'Present').toHaveText('2');
+    await expect(page.getByText('1 person has changed since version 1')).toBeVisible();
     await expectNoAxeViolations(page);
 
     await (await hydrated(page.getByRole('button', { name: 'Make version 2' }))).click();
-    const dialog = page.getByRole('dialog', { name: `Make version 2 for ${j.label}` });
-    await dialog.getByLabel('What changed').fill(reason);
+    const make = page.getByRole('alertdialog', { name: `Make version 2 for ${j.label}?` });
+    // The CA reads why, so a word that says nothing is not enough.
+    await make.getByLabel('What changed').fill('ab');
+    await make.getByRole('button', { name: 'Make the sheet' }).click();
+    await expect(make.getByText('Write what changed in 3 to 300 characters.')).toBeVisible();
+    await make.getByLabel('What changed').fill(reason);
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Make the sheet' }).click();
+    await make.getByRole('button', { name: 'Make the sheet' }).click();
     await expect(page.getByText('Version 2 is made and its file is stored.')).toBeVisible();
     const versions = dataGrid(page, `The versions made for ${j.label}, newest first`);
     await expect(rowOf(versions, 'Version 2')).toContainText(reason);
@@ -253,8 +256,12 @@ test.describe('the salary sheet for the CA', () => {
     const j = journey();
     const day = shownDate(j.days.paidLeave);
     await page.goto('/hr/people');
-    await (await hydrated(page.getByLabel('Search by name'))).fill(j.person);
-    await rowOf(dataGrid(page, 'Staff'), j.person).getByRole('link', { name: j.person }).click();
+    await (
+      await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))
+    ).fill(j.person);
+    await rowOf(dataGrid(page, 'Everyone who works here'), j.person)
+      .getByRole('link', { name: j.person })
+      .click();
     await (await hydrated(page.getByRole('button', { name: `Cancel leave from ${day}` }))).click();
     const dialog = page.getByRole('dialog', { name: `Cancel ${j.person}'s leave` });
     // One day of leave: there is no part of it to keep.
@@ -274,23 +281,21 @@ test.describe('the salary sheet for the CA', () => {
     });
     await done.getByRole('link', { name: j.label }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/hr/salary-sheets/${j.month}\\?.*check=1`));
-    const people = dataGrid(page, `Each person's figures for ${j.label}`);
-    const row = rowOf(people, j.person);
+    await expect(page).toHaveURL(new RegExp(`/hr/salary-sheets/${j.month}`));
+    const row = rowOf(people(page), j.person);
     await expect(row).toContainText('Changed since version 2');
-    await expect(await figure(people, row, 'Paid leave'), 'Paid leave').toHaveText('0');
+    await expect(row).toContainText('1 day of unpaid leave');
+    await expect(row).not.toContainText('1 day of paid leave');
   });
 });
 
 test.describe('a Sales Lead', () => {
   test.use(signedInAs('teamLead'));
 
-  test('has no Salary sheet for the CA and is shown the not-found screen', async ({ page }) => {
+  test('has no Salary sheets and is shown the not-found screen', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Salary sheet for the CA', exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Salary sheets', exact: true })).toHaveCount(0);
     await page.goto('/hr/salary-sheets');
     await expect(notFound(page)).toBeVisible();
     await expectNoAxeViolations(page);

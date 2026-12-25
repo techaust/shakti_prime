@@ -1,6 +1,6 @@
 import { DomainError } from '@shakti/contracts';
 import { clearSignInLock } from '../commands/admin/clear-sign-in-lock';
-import { setAgentConfig, setKillSwitch } from '../commands/agents/config';
+import { saveAgentSettings, setAgentConfig, setKillSwitch } from '../commands/agents/config';
 import {
   approveInboxItem,
   completeInboxItem,
@@ -321,6 +321,8 @@ import { setContrast } from '../commands/profile/set-contrast';
 // SR1 hardening: a person's own sign-ins
 import { endOwnSession, signOutOwnPhone } from '../commands/profile/sign-ins';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
+import { takeBackCompositeRule } from '../commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../commands/tax/take-back-tax-rate';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
 // U1 vendors and supplier quotes.
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
@@ -712,6 +714,8 @@ export const commands = Object.freeze({
   [setPumpCurve.name]: setPumpCurve,
   [setTaxRate.name]: setTaxRate,
   [setCompositeRule.name]: setCompositeRule,
+  [takeBackTaxRate.name]: takeBackTaxRate,
+  [takeBackCompositeRule.name]: takeBackCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
   [createTeam.name]: createTeam,
@@ -793,6 +797,7 @@ export const commands = Object.freeze({
   [editInboxItem.name]: editInboxItem,
   [rejectInboxItem.name]: rejectInboxItem,
   [dismissInboxItem.name]: dismissInboxItem,
+  [saveAgentSettings.name]: saveAgentSettings,
   [setAgentConfig.name]: setAgentConfig,
   [setKillSwitch.name]: setKillSwitch,
   [addKnowledgeFile.name]: addKnowledgeFile,
