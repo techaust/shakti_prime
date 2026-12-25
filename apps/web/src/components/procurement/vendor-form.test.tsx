@@ -12,6 +12,7 @@ const actions = vi.hoisted(() => ({
   findVendorsNamed: vi.fn(),
   updateVendor: vi.fn(),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock('../../actions/procurement', () => actions);
 
 const id = '01990000-0000-7000-8000-000000000001';
@@ -35,7 +36,7 @@ const show = (of: VendorDto = vendor) =>
       vendor={of}
       returnFocusTo={() => []}
       onClose={() => undefined}
-      onSaved={() => undefined}
+      onDone={() => undefined}
     />,
   );
 const save = async () => {
