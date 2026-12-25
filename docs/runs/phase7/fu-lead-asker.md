@@ -915,3 +915,14 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 
 #### Verdict
 **Not ready to merge as reviewed.** P1 first, in this slice or by merging it only together with the screens that say whom to ask for; P2 before any real request for a copy, by whoever owns the page. P3 and P6 go with seat 11's 2 and 4, in the same lines. P4, P5, P7 and P8 are small and belong in the round; P9 needs a home; P10 and P11 can follow. Who is stored on a lead, and the number beside it, were right in every household I tried.
+
+### The fixes checked, data and rights (seat 11, lane 995)
+
+25-12-2026, Opus 5.6 at high, on `046140d0f` (the fix round's report `08c7e3ed7`), with `main` at `f89d5d880`. Being written; the verdict comes last.
+
+#### The bodies against `main` as it is today (by the texts, each statement)
+- `fix/fu-erase-own` is on `main` (#494). Its two migrations there, 0477 and 0478, are word for word those this branch stands on. **Finding 1 is mended:** the four functions of the erasure that this slice writes afresh hold every line of `main`'s but those the report's differences name, and there is one `privacy_shared_records()`.
+- The other functions of `main` it redefines stand on `main`'s latest too: `ensure_account_entity()` 0016, `unmerge_customers()` 0451, `ingest_lead_write()` 0457, and `whatsapp_customer_chat()`, `whatsapp_queue_milestone()` and `visit_cancel_check()` 0473. The two checks of 0481 lose no value of `main`'s and add one each (`person_set`, `person_changed`).
+- **The numbers do not clash today:** `main` ends at 0478 and this slice's are 0479 to 0482. They will once `feat/vs-leads` is on `main`: it has a 0477 of its own that has to move past 0478.
+- **A merge today** has one conflict, `tools/copy-lint/copy-lint.config.json`: both sides' button words stay.
+
