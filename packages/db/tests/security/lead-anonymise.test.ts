@@ -171,13 +171,14 @@ beforeAll(async () => {
       await tx`delete from accounts where id::text like ${like}`;
       await tx`delete from contacts where id::text like ${like}`;
       await tx`delete from files where id in (${IMPORT_FILE}, ${IMPORT_FILE_2}, ${EVIDENCE_FILE})`;
-      await tx`delete from price_lists where id = ${PRICE_LIST}`;
 
-      // The actor stays from one run to the next: the audit rows it wrote are append-only.
+      // The actor and the price list stay from one run to the next: the audit rows are append-only,
+      // and another suite's quote may stand on the list.
       await tx`insert into principals (id, kind, display_name)
                values (${ACTOR}, 'user', 'retention fixture') on conflict (id) do nothing`;
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
-               values (${PRICE_LIST}, ${tierId('retail')}, 1, 9131, '2090-01-01', now())`;
+               values (${PRICE_LIST}, ${tierId('retail')}, 1, 9131, '2090-01-01', now())
+               on conflict (id) do nothing`;
       await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
                                   sha256, status, created_by)
                values (${IMPORT_FILE}, 1, 'import', 'memory', ${`1/import/${IMPORT_FILE}.csv`},

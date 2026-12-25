@@ -8,14 +8,13 @@ import { ALL_ENTITY_IDS } from '../../seeds/entities';
 import { runSeeds } from '../../seeds/index';
 import { grantsForRole } from '../../seeds/role-permissions';
 import { roleId } from '../../seeds/roles';
-import { rawDb } from '../client';
+import { closeDb as closePools, rawDb } from '../client';
 import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
 import { inLetters, testTag } from './tag';
 
-export { closeDb } from '../client';
 export { testPhone } from './phone';
 export {
   DAY,
@@ -27,6 +26,13 @@ export {
 } from './home-day-fixture';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
+// The database's own time, for a test that reads its rows back by their day.
+export { databaseNow } from './database-now';
+// A test kept clear of a midnight or of a nightly job's minute, and of a month's first day.
+export { clearOf, INDIA_MIDNIGHT } from './clear-of';
+export { partitionsOfEarlierMonths } from './monthly-partitions';
+// Two writers at once: one transaction held open until another waits on it.
+export { holding, waitUntilBlockedBy, type Held } from './held-transaction';
 export { onFormerNumber, whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
 export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
@@ -300,6 +306,29 @@ export async function createTestVoicePrincipal(
   return { ...person, kind: 'voice_session', voiceSessionId };
 }
 
+/** The people `createTestUser()` made in this file, until `closeDb()`. */
+const testUsers: string[] = [];
+
+/**
+ * Closes the pools at the end of a file. The file's people leave their companies first, and their
+ * phones are signed out as when a person's roles are taken away; they themselves stay, since the
+ * audit trail names them. They used to keep their roles, some nine hundred a round of the suites,
+ * and a list that shows a company's first 200 people soon held none of the next run's.
+ */
+export async function closeDb(): Promise<void> {
+  const ids = testUsers.splice(0);
+  if (ids.length > 0) {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`delete from user_entity_roles where user_id = any(${ids}::uuid[])`;
+        await tx`update mobile_devices set revoked_at = now(), revoked_reason = 'role_changed'
+                  where user_id = any(${ids}::uuid[]) and revoked_at is null`;
+      }),
+    );
+  }
+  await closePools();
+}
+
 /** A staff user for identity tests: principal, `users` row and one role per entity. */
 export interface TestUser {
   id: string;
@@ -334,6 +363,7 @@ export async function createTestUser(
       }
     }),
   );
+  testUsers.push(id);
   return { id, email, entityRoles };
 }
 

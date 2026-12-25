@@ -19,7 +19,7 @@ interface ListRow {
   archivedAt: Date | null;
 }
 
-async function stateOf(priceListId: unknown) {
+async function stateOf(priceListId: unknown, now: Date) {
   const [list] = await asMigrator(
     (m) => m<ListRow[]>`
       select effective_from::text as "effectiveFrom", effective_to::text as "effectiveTo",
@@ -27,24 +27,32 @@ async function stateOf(priceListId: unknown) {
         from price_lists where id = ${String(priceListId)}`,
   );
   // One that is not there, as a page of it would have been opened.
-  return list === undefined ? 'draft' : priceListState(list, istCalendarDate(new Date()));
+  return list === undefined ? 'draft' : priceListState(list, istCalendarDate(now));
 }
 
-const page: Readonly<Record<string, (input: Input, person: Principal) => Promise<unknown>>> = {
-  'pricing.price.set': async ({ priceListId, itemId, kitId }) => {
+const page: Readonly<
+  Record<string, (input: Input, person: Principal, now: Date) => Promise<unknown>>
+> = {
+  'pricing.price.set': async ({ priceListId, itemId, kitId }, _person, now) => {
     const target = String(itemId ?? kitId);
     const [row] = await asMigrator(
       (m) => m<{ price: string }[]>`
         select price::text from price_list_items
          where price_list_id = ${String(priceListId)} and coalesce(item_id, kit_id) = ${target}`,
     );
-    return { state: await stateOf(priceListId), price: row?.price ?? null };
+    return { state: await stateOf(priceListId, now), price: row?.price ?? null };
   },
-  'pricing.list.archive': async ({ priceListId }) => ({ state: await stateOf(priceListId) }),
-  'pricing.list.approve': async ({ priceListId }, person) => {
+  'pricing.list.archive': async ({ priceListId }, _person, now) => ({
+    state: await stateOf(priceListId, now),
+  }),
+  'pricing.list.approve': async ({ priceListId }, person, now) => {
     try {
       const sheet = await asPrincipal(person, (ctx) =>
-        readPriceSheet(ctx, { priceListId: String(priceListId), view: 'not_priced', limit: 1 }),
+        readPriceSheet(
+          ctx,
+          { priceListId: String(priceListId), view: 'not_priced', limit: 1 },
+          now,
+        ),
       );
       return { notPriced: sheet.counts?.not_priced ?? 0, setByOthers: sheet.setByOthers ?? [] };
     } catch (e) {
@@ -130,8 +138,9 @@ export async function asShown(
   person: Principal,
   command: AnyCommand,
   input: unknown,
+  now = new Date(),
 ): Promise<unknown> {
   const facts = page[command.name];
   if (facts === undefined || 'seen' in (input as Input)) return input;
-  return { ...(input as Input), seen: await facts(input as Input, person) };
+  return { ...(input as Input), seen: await facts(input as Input, person, now) };
 }

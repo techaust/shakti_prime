@@ -280,10 +280,10 @@ export async function homePurchaseOrdersToApprove(
     const holds = approvalHolds(
       {
         state: 'draft',
-        vendorActive: o.vendor_active === true,
         lineCount: own.length,
         linesComplete: totals !== null,
         grandTotalPaise: totals === null ? null : toPaise(totals.grandTotal),
+        vendorActive: o.vendor_active === true,
         draftedBy: o.drafted_by,
       },
       principal,

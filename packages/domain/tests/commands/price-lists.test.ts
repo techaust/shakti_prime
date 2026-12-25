@@ -27,7 +27,9 @@ import { asShown } from '../as-shown';
 const tag = testTag(8);
 const tier = { id: newId(), code: `t_${tag}` };
 const ids = { item: newId(), kit: newId(), archivedItem: newId() };
-const today = istCalendarDate(new Date());
+/** The one moment every command here runs at, so "today" stays today past a midnight. */
+const NOW = new Date();
+const today = istCalendarDate(NOW);
 const day = (n: number) =>
   new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -68,11 +70,11 @@ function run<T = ListOut>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-  now?: Date,
+  now = NOW,
 ): Promise<T> {
-  return asShown(principal, command, input).then((shown) =>
+  return asShown(principal, command, input, now).then((shown) =>
     asPrincipal(principal, (context) =>
-      runCommand(command, { context, audit, outbox, ...(now ? { now } : {}) }, shown),
+      runCommand(command, { context, audit, outbox, now }, shown),
     ),
   ) as Promise<T>;
 }
@@ -133,7 +135,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     const first = await asPrincipal(exec, (context) =>
       runCommand(
         createPriceList,
-        { context, audit: recorded, outbox: emitted },
+        { context, audit: recorded, outbox: emitted, now: NOW },
         { tierCode: tier.code, effectiveFrom: today },
       ),
     );
@@ -201,8 +203,8 @@ describe('a tier from its first list to a scheduled second one', () => {
     const scheduled = await asPrincipal(exec, async (context) =>
       runCommand(
         approvePriceList,
-        { context, audit, outbox: approvals },
-        await asShown(exec, approvePriceList, { priceListId: second.id }),
+        { context, audit, outbox: approvals, now: NOW },
+        await asShown(exec, approvePriceList, { priceListId: second.id }, NOW),
       ),
     );
     expect(scheduled).toMatchObject({ state: 'scheduled', effectiveTo: null });
@@ -235,7 +237,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     });
 
     // 8. Price Master reads each list with its state.
-    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx));
+    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx, NOW));
     const mine = lists.filter((l) => l.tierCode === tier.code);
     expect(mine.map((l) => [l.version, l.state])).toEqual([
       [4, 'draft'],
@@ -337,7 +339,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     const withdrawn = await asPrincipal(exec, (context) =>
       runCommand(
         archivePriceList,
-        { context, audit: recorded, outbox },
+        { context, audit: recorded, outbox, now: NOW },
         { priceListId: draft.id, seen: { state: 'draft' } },
       ),
     );
@@ -358,7 +360,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     await asPrincipal(exec, (context) =>
       runCommand(
         archivePriceList,
-        { context, audit, outbox: emitted },
+        { context, audit, outbox: emitted, now: NOW },
         { priceListId: scheduled.id, seen: { state: 'scheduled' } },
       ),
     );

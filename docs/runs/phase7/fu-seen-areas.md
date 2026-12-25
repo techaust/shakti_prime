@@ -37,7 +37,9 @@ Part one gave each command `seen` and left it optional wherever the area's own s
 | `catalogue.item.update` | as part one made it | Stays optional and stands in `ALSO_WITHOUT_A_PAGE`: the import runs it. The form always sends it |
 | `projects.project.assign` | `seen { owner, people }`, each with the name the page gave them | Takes the place of `shown`. The old way drew the page afresh and lost what was typed, and gave no values |
 | `projects.subsidy.application.update` | `seen`: the nine details of the form | The same |
-| `projects.subsidy.gate.approve`, `documents.request.create` | | Wait for the review of `fix/fu-as-read-b`, which has the commands' side |
+| `projects.subsidy.gate.approve` | `seen { submittedAt }`: which sending of the papers the page showed | `seen` is required; line in `ASKS`. The command's side is part two's. Papers sent back are the state machine's to refuse, so `projects.subsidy.gate.reject` stays as it is |
+| `documents.request.create` | `seen { requirementKeys }`: every paper of the step not filed yet, not the customer's alone, since that is what the command compares | Stays optional and stands in `ALSO_WITHOUT_A_PAGE` (an assistant's draft); line in `ASKS`. The question always sends it |
+| `crm.commission_rule.set` | `seen { openRule }`: the rule still going of the partner chosen, or none | Added by the lead on 25-12-2026. `seen` is required; line in `ASKS` |
 
 Step 4 of the brief says that a price change already names its list's version and day. In the code it did not: it sent the list, the price, the reason and `draftOnly`. So nothing is asked for twice now.
 
@@ -45,21 +47,30 @@ Step 4 of the brief says that a price change already names its list's version an
 
 **On the screens.** The typed list says under its row what a colleague set meanwhile, from what to what, keeps what was typed, and the next Enter saves. Set a price and the two project forms use the shared box (`ChangedFacts`), which takes the keyboard. In the project forms a box nobody typed in shows what stands now; whom a colleague put on or took off stays so, beside the ticks made here.
 
-`packages/domain/src/command/changed-meanwhile.ts` and its contract are used by no command of this branch now. They stay, because `feat/vs-settings-work` has the same files and uses them.
+The answer to an approval is read again behind the notice, so the load, the papers and who sent them are the new ones, while the day and the load typed stay. Papers sent again without a load can only be recorded as sent back. The question before a WhatsApp message names the papers missing now, and says so when none of them is the customer's any more. The form of a commission rule says the rule still going, as it was read and as it is, for the partner chosen and no other.
+
+`packages/domain/src/command/changed-meanwhile.ts` and its contract are used by no command of the projects' people or details now. They stay: the settings use them, and the lead counts what those send under `opened` or `shown` as `seen`.
+
+### The merges
+
+- `feat/vs-areas` (cec0396fa): two conflicts, `as-read-list.test.ts` and `projects.test.ts`; both sides stand.
+- `join/two`, in place of `fix/fu-as-read-b`, as the lead asked (63d02f57e, and once more at 9dd39ff2c, which holds `fix/fu-chance-tests`): conflicts in `subsidy.test.ts` and `price-lists.test.ts` alone. One clash no conflict showed: part two's test of an approval saved the details with `shown`, which is `seen` here.
+- `as-read-waits.test.ts` still stands beside `as-read-list.test.ts` in `join/two`. The three lines of this slice are taken out of both; the rest of the file goes as its own words say, line by line with the areas.
 
 ### Files
 
 - Contracts: `commands/pricing/set-price.ts`, `commands/pricing/price-lists.ts`, `commands/sales`, `commands/catalogue`, `projects/projects.ts`, `projects/subsidy.ts`, `projects/waiting.ts`.
 - Commands and reads: `commands/pricing`, `commands/catalogue`, `commands/sales`, `commands/projects/assign-project.ts`, `project-shared.ts`, `subsidy-flow.ts`, `queries/projects/project-people.ts` (new), `project-staff.ts`; the list `command/as-read-list.test.ts`.
-- Web: `components/pricing/use-typed-prices.ts`, `set-price.tsx`, `sheet-actions.tsx`; `components/projects/use-project-form.ts`, `details-form.tsx`, `people-form.tsx` and their two pages; `changed-meanwhile.tsx` is gone; `messages/en.json`.
+- Web: `components/pricing/use-typed-prices.ts`, `set-price.tsx`, `sheet-actions.tsx`; `components/projects/use-project-form.ts`, `details-form.tsx`, `people-form.tsx` and their two pages; `changed-meanwhile.tsx` is gone; `answer-form.tsx`, `ask-papers.tsx` and where it stands; `components/pipelines/commission-dialog.tsx`; `messages/en.json`.
 - Callers that now send what stands: the demonstration data, `tools/load/seed/fixtures.ts`, three set-ups of the journeys and `apps/web/tests/actions.test.ts`.
 
 ### Tests
 
 - Two people on two connections, both orders, a refused press that writes nothing (`expectHeldToPage`): five cases of `pricing.price.set` in `as-read-prices.test.ts`; the people of a project (3 cases) in `projects.test.ts`; the details (2) in `subsidy.test.ts`. The other prices' commands have theirs from part one.
+- An approval and a commission rule have the same test from part two. An ask for papers has the press after the change from part two, and here the other order: a press that meets a paper being taken off asks for those its page showed and does not wait, as if it had come first.
 - Seen to fail without the check: `pricing.price.set` 4, the people 2, the details 1; without the turn by name, 1 (two first prices at once).
 - `tests/as-shown.ts` (new) fills `seen` as the page would show it, for the tests that are about something else.
-- Web: three new cases of the typed list, one of the single price, and the two project forms (what changed is said and takes the keyboard, what was typed stays, the next press passes).
+- Web: three new cases of the typed list, one of the single price, and the two project forms (what changed is said and takes the keyboard, what was typed stays, the next press passes); the same of the answer to an approval (2), the ask for papers (`ask-papers.test.tsx`, 2) and the commission rule (`commission-dialog.test.tsx`, 2).
 - Journeys: `price-master.spec.ts`, "as two Executives on one price list"; `subsidy.spec.ts`, "as the Project Manager while the General Manager has the same forms open". Neither takes a picture.
 
 ### Reads
