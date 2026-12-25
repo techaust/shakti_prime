@@ -420,7 +420,7 @@ describe('the receipt and reorder definers', () => {
     const line = (item: string, qty: string, factor = '1') => ({
       item_id: item,
       qty,
-      purchase_unit: 'nos',
+      purchase_unit: 'metre',
       unit_factor: factor,
     });
 

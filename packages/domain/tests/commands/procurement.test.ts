@@ -421,6 +421,7 @@ describe('procurement.quote.record / withdraw', () => {
     leadTimeDays: 5,
     validFrom: day(-1),
     validUntil: day(30),
+    seen: { unit: 'metre' as const, factor: '1.000' },
     ...over,
   });
 

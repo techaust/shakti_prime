@@ -600,7 +600,7 @@ const CALLS: Readonly<Record<string, DefinerCall>> = {
   'app.po_lines_replace(uuid,jsonb)': {
     args: () => [
       id(ADDED.draftOrder),
-      sql`${JSON.stringify([{ item_id: fixtureRows.item, qty: '3' }])}::jsonb`,
+      sql`${JSON.stringify([{ item_id: fixtureRows.item, qty: '3', purchase_unit: 'nos', unit_factor: '1' }])}::jsonb`,
     ],
   },
   'app.purchase_order_for_print(uuid,integer)': {

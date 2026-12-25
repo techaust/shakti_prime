@@ -145,7 +145,7 @@ beforeAll(async () => {
       (
         m,
       ) => m`insert into vendor_quotes (id, purchase_unit, unit_factor, entity_id, vendor_id, item_id, rate, valid_from, valid_until, recorded_by)
-        values (${newId()}, 'metre', 1, ${entityId}, ${vendor}, ${held}, ${String(100 + entityId)}, current_date, current_date + 30, ${exec.id})`,
+        values (${newId()}, 'nos', 1, ${entityId}, ${vendor}, ${held}, ${String(100 + entityId)}, current_date, current_date + 30, ${exec.id})`,
     );
     await shelfRows(entityId);
     // The hub's shelves are shared, and each company counts its own stock on them.

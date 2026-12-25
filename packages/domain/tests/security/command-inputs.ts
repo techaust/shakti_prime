@@ -808,6 +808,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     knowledgeFileId: newId(),
     transcript: 'Refused correction',
+    seen: { transcriptCorrectedAt: null },
   },
   // Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): a person's decisions.
   'sales.quote.accept': { entityId: 1, quoteId: newId(), signedFileId: newId() },

@@ -198,7 +198,11 @@ describe('procurement.po.create / update', () => {
     const recorded = memoryAuditSink();
     const emitted = memoryOutboxSink();
     const po = (await asPrincipal(manager, (context) =>
-      runCommand(createPurchaseOrder, { context, audit: recorded, outbox: emitted }, draft()),
+      runCommand(
+        createPurchaseOrder,
+        { context, audit: recorded, outbox: emitted },
+        { ...draft(), seen: { packs: [{ itemId: f.cable, unit: 'metre', factor: '1.000' }] } },
+      ),
     )) as Ref;
     expect(po).toMatchObject({ entityId: 1, state: 'draft' });
     expect(po.poNo).toMatch(/\/PO\/\d{4}-\d{2}\/\d{4}$/);
@@ -391,9 +395,12 @@ describe('what the page of a purchase order showed (AGENTS.md §5)', () => {
         deliverToWarehouseId: order.deliverToWarehouseId,
         expectedAt: order.expectedAt,
         notes: order.notes,
+        packs: order.lines.map((l) => ({ itemId: l.itemId, ...l.boughtIn })),
         lines: order.lines.map((l) => ({
           itemId: l.itemId,
           qty: l.qty,
+          purchaseUnit: l.purchaseUnit,
+          unitFactor: l.unitFactor,
           ...('unitRate' in l ? { unitRate: l.unitRate } : {}),
         })),
       };
@@ -426,7 +433,13 @@ describe('what the page of a purchase order showed (AGENTS.md §5)', () => {
         ],
       },
     });
-    expect(seen.lines[0]).toEqual({ itemId: f.cable, qty: '10.000', unitRate: '100.0000' });
+    expect(seen.lines[0]).toEqual({
+      itemId: f.cable,
+      qty: '10.000',
+      purchaseUnit: 'metre',
+      unitFactor: '1.000',
+      unitRate: '100.0000',
+    });
     const press = (shown: unknown) =>
       executeCommand(manager, {}, updatePurchaseOrder, {
         purchaseOrderId: po.id,

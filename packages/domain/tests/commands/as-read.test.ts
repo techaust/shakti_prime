@@ -180,6 +180,7 @@ async function draft(): Promise<string> {
     vendorId: vendor,
     deliverToWarehouseId: f.hub,
     lines: linesOf('10', '100'),
+    seen: { packs: [{ itemId: f.cable, unit: 'metre', factor: '1.000' }] },
   });
   return order.id;
 }
