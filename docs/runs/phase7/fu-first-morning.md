@@ -108,8 +108,9 @@ The order, the words and the rule "a line stands while its command would refuse"
 - **Done:** the code, the words, the documents and the tests above. The whole security suite on 0aff0516d and a fresh database: db 4,055 of 4,055 (130 files), domain 4,715 of 4,716, web 1,071 of 1,075 with 3 skipped. Both failures are mended and their files pass again on a fresh database, `order-views` run after `demo-data`: 14 of 14 and 8 of 8.
   - `apps/web/tests/own-presences.test.ts` did not know `notSet`; false is right there, since a store manager converts no leads.
   - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. It is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a name with a random tag such as "gopx12k" is 0.5 alike, so now and then a tag of another suite is found; that this was the case in that run is the likely reading, not proved, since its database is gone. The two customers and the search now have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag), and the exact counts stay.
-- **Not done:** the build and the page weights since the split got its own name, the journeys listed below, and the Linux screenshots, which the lead makes when the slice is integrated.
-- **Next step:** build, page weights, the seed and the listed journeys in the three projects.
+  - On 625162aa2: the web typecheck, the build and the page weights (189 pages, every one within its limit).
+- **Not done:** the journeys listed below, and the Linux screenshots, which the lead makes when the slice is integrated.
+- **Next step:** the listed journeys in the three projects.
 - **Not on GitHub:** nothing.
 
 **Linux screenshots that show a page changed here** (found by reading, not by running; each in the three projects)
