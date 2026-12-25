@@ -912,9 +912,36 @@ describe('visits', () => {
     expect(mine.next.map((m) => m.id)).toEqual([d.visits.crewTomorrow]);
     expect(mine.next[0]).toMatchObject({ who: `Home crew ${d.tag}`, name: `Home farmer ${d.tag}` });
     // A General Manager with no visit of their own has none here, though they read the company's.
+    expect(mine.moreNext).toBe(0);
     const gm = await read(d.people.general_manager, (c) => homeOwnVisits(c, NOW));
     expect(gm.lane.marks).toEqual([]);
     expect(gm.next).toEqual([]);
+  });
+});
+
+describe('an engineer’s visits beyond the ten next', () => {
+  it('are counted, so that the page can say how many more there are', async () => {
+    const ids = Array.from({ length: 12 }, () => newId());
+    const me = d.people.field_engineer.id;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [i, id] of ids.entries()) {
+          await tx`insert into schedule_slots (id, entity_id, project_id, engineer_id, starts_at, ends_at, state,
+                                               proposed_by, confirmed_at, confirmed_by, created_by)
+            values (${id}, ${E}, ${d.projects.fresh}, ${me}, ${at((i + 3) * DAY)}, ${at((i + 3) * DAY + HOUR)},
+                    'confirmed', ${me}, ${at(0)}, ${me}, ${me})`;
+        }
+      }),
+    );
+    try {
+      const mine = await read(d.people.field_engineer, (c) => homeOwnVisits(c, NOW));
+      expect(mine.next).toHaveLength(10);
+      // The twelve, and the crew's of tomorrow.
+      expect(mine.moreNext).toBe(3);
+    } finally {
+      await asMigrator((m) => m`delete from schedule_slots where id = any(${ids}::uuid[])`);
+    }
   });
 });
 

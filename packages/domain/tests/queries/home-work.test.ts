@@ -9,6 +9,7 @@ import {
 } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
+  asMigrator,
   closeDb,
   createTestPrincipal,
   DAY,
@@ -338,6 +339,67 @@ describe('goods coming in (Store Manager, Inventory Manager)', () => {
   });
 });
 
+describe('goods a payment holds (Store Manager)', () => {
+  const milestone = newId();
+  const owner = (statement: (tx: MigratorTx) => Promise<unknown>) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await statement(tx);
+      }),
+    );
+  /** What a person is told of the goods packed for the customer to collect, on Home and in the list. */
+  const told = async (who: Principal) => {
+    const waits = await read(who, (c) => homeDispatchesToCollect(c, { limit: 50 }, NOW));
+    const list = await all(who, async (c, at) =>
+      paged(
+        await listDispatchWork(
+          c,
+          { entityId: E, view: 'to_do', kind: 'ready', limit: 50, ...at },
+          NOW,
+        ),
+      ),
+    );
+    const id = d.dispatches.collect;
+    return {
+      held: waits.held,
+      reason: waits.rows.find((r) => r.id === id)?.reason,
+      holds: list.items.find((r) => r.id === id)?.holds,
+      text: JSON.stringify(waits),
+    };
+  };
+
+  it('are never told as free: whom to ask, and not what it is', async () => {
+    const store = d.people.store_manager;
+    const free = await told(store);
+    expect(free).toMatchObject({ reason: null, holds: [] });
+    await owner(
+      (
+        tx,
+      ) => tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                                                 paid_amount, due_rule, state, due_on, created_by)
+        values (${milestone}, ${E}, ${d.orders.payLate}, 9, 'part_9', 'Home day part', '4321.00', '0',
+                'before_dispatch', 'due', ${day(0)}, ${d.people.executive.id})`,
+    );
+    try {
+      const held = await told(store);
+      expect(held).toMatchObject({
+        held: (free.held ?? 0) + 1,
+        reason: 'accounts_to_clear',
+        holds: ['accounts_to_clear'],
+      });
+      expect(held.text).not.toMatch(/payment|loan|4321|"amount":"/i);
+      // Who sends the goods, and who may know of it, is told what it is.
+      for (const role of ['inventory_manager', 'accounts'] as const) {
+        expect((await told(d.people[role])).reason, role).toBe('payment_milestone_open');
+      }
+    } finally {
+      await owner((tx) => tx`delete from payment_milestones where id = ${milestone}`);
+    }
+    expect(await told(store)).toEqual(free);
+  });
+});
+
 describe('dispatches (Store Manager, Inventory Manager)', () => {
   const list = (who: Principal, kind: 'to_pick' | 'ready') =>
     all(who, async (c, at) =>
@@ -534,6 +596,23 @@ describe('the Project Manager’s day', () => {
       place: `Village ${d.tag}`,
       step: { key: 'installation' },
     });
+    // Each names the other visits it clashes with, as the board has them for that very person.
+    const todayBoard = await read(me(), (c) =>
+      scheduleBoard(c, { entityId: E, firstDay: today.day, days: 1 }),
+    );
+    for (const { person, visits } of today.lanes) {
+      for (const v of visits) {
+        const slot = todayBoard.slots.find((s) => s.id === v.id);
+        const theirs = (slot?.conflicts ?? []).filter((c) => c.personId === person.id);
+        const open = v.state === 'done' ? [] : theirs;
+        expect(v.clashes).toBe(open.length > 0);
+        expect([...v.clashesWith].sort()).toEqual(
+          [...new Set(open.flatMap((c) => c.slotId ?? []))].sort(),
+        );
+      }
+    }
+    const pair = lane?.visits.find((v) => v.id === d.visits.toCome);
+    expect(pair?.clashesWith).toEqual([w.visits.clash]);
     const other = today.lanes.find((l) => l.person.id === d.otherEngineer.id);
     expect(other?.visits.map((v) => [v.id, v.clashes])).toEqual([
       [d.visits.missed, true],
@@ -545,6 +624,11 @@ describe('the Project Manager’s day', () => {
     expect(away?.away).toEqual([{ startsAt: at(DAY - 2 * HOUR), endsAt: at(DAY + 6 * HOUR) }]);
     // The crew's visit stands in the lane of each of its people.
     expect(away?.visits.map((v) => v.id)).toContain(d.visits.crewTomorrow);
+    // Of the crew only the one who is away has the clash.
+    const crewmate = tomorrow.lanes.find((l) => l.person.id === d.people.field_engineer.id);
+    const crewVisit = (l: typeof away) => l?.visits.find((v) => v.id === d.visits.crewTomorrow);
+    expect(crewVisit(away)?.clashes).toBe(true);
+    expect(crewVisit(crewmate)).toMatchObject({ clashes: false, clashesWith: [] });
     expect(JSON.stringify(tomorrow)).not.toMatch(/private|other"|"leave|kind/i);
   });
 
@@ -666,6 +750,20 @@ describe('the Field Engineer’s job', () => {
 
 describe('Accounts', () => {
   const me = () => d.people.accounts;
+
+  it('has a month-end stock to ask for once the company had stock or a record of Tally', async () => {
+    expect(await read(me(), (c) => homeHadStock(c, NOW))).toBe(true);
+    const first = principalFor('accounts', [EMPTY]);
+    const had = (who: Principal) =>
+      withRequestContext(who, {}, (c: HomeCtx) => homeHadStock(c, NOW));
+    expect(await had(first)).toBe(false);
+    // Nothing found by one who does not read the stock is not nothing there.
+    const blind = {
+      ...first,
+      permissions: first.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+    };
+    expect(await had(blind)).toBe(true);
+  });
 
   it('records of Tally with no order: the page that matches them, a purchase without its amount', async () => {
     const mine = await walk(me(), 'tally_records_unmatched');
@@ -893,6 +991,19 @@ describe('HR', () => {
       homeRolesOf(c, { employeeIds: [d.employees.lead, d.employees.notIn, twin.employees.lead] }),
     );
     expect(roles).toEqual([{ employeeId: d.employees.lead, roleKey: 'sales_team_lead' }]);
+    // One who signs in for another company alone is no person without a sign-in.
+    const move = (entityId: number) =>
+      asMigrator(
+        (m) => m`update user_entity_roles set entity_id = ${entityId} where id = ${w.roles.lead}`,
+      );
+    await move(1);
+    try {
+      expect(await read(me(), (c) => homeRolesOf(c, { employeeIds: [d.employees.lead] }))).toEqual([
+        { employeeId: d.employees.lead, roleKey: null },
+      ]);
+    } finally {
+      await move(E);
+    }
   });
 });
 
