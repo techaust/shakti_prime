@@ -124,6 +124,10 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'outbox_events.aggregate_id': stays('an event already sent'),
   'payment_reminders.message_id': null,
   'playbook_directives.conflicts_with': null,
+  // An item names a record, or a customer by its name. A join changes neither's id, and the erasure
+  // reads again what each is and asks about what is new: a choice about a record that is no longer
+  // on the asker's customers does nothing (shared-erasure.test.ts, "a join while a request is open").
+  'privacy_request_items.record_id': stays('the record or customer a choice was made about'),
   'privacy_requests.export_requested_file_id': null,
   'proforma_lines.composite_rule_id': null,
   'proforma_lines.item_id': null,
