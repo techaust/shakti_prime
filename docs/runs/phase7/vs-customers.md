@@ -392,6 +392,15 @@ Point 7's Lighthouse was not run: CI runs it. Point 8 waits for the pictures in 
 
 Seat 5's look at the data (lane 1111) goes on beside this; its findings of medium or more join this list. Every screen is scored again at the end: none under 9.
 
+### 25-12-2026, the lead: seat 5's look at the data, ruled
+
+**Into the same round, before `report: vs-customers fixes`:** point 0; `project-visits.ts:262` and every other line of the table under part 2 that still asks the one row; N4; P1 and P2 to under 300 ms; the small points of parts 4 to 6. N3 stays: the person is told rightly and nothing is lost.
+- **N5** goes to `main` with this slice, and nothing that dials goes out before it. The rule stands in one place, by the number; say in the report which way was taken (every row written, or asked across the rows) and what a row made later with the number gets.
+- What was changed on the platform's side (`app.ingest_lead_write()`, the missed call) is named for the joins: `feat/vs-leads` and `fix/fu-lead-asker` read the same functions.
+- A person who may call sees why a number is not offered on every page that shows it: the Calling queue too, before the press.
+
+Then, when all is in: take in `origin/join/two` (it moves less from now on) as the other slices do, its last migration before yours, and name the report `report: vs-customers joined`. Of `main`'s own: *an erasure waits for an order* must stand on the new customer page (`erasureWaits`), with its test.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
@@ -498,14 +507,17 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 
 ### 25-12-2026, seat 5 (lane 1111): the data and the rights
 
+**Verdict: at `6827e5892` I found nothing in the data, the rights or the races that stops this merge: the two that mattered, a number on the do-not-disturb list that was dialled through another record (N5) and an enquiry left on a joined-away customer (N1), are mended and hold under every run that found them; what is left is the board's own test to be put right first, two reads of the Executive over 300 ms (P1, P2) and small points.**
+
 **For seat 13, before its report**
-1. **N5, high: the dial is not mended by 0479.** `app.phone_on_dnd()` mends the lists. The dial (`calls.call.dial`), the plan on the screen (`prepareDial()`) and the number shown to call by hand (`dialNumber()`) take `phone_is_dnd` and `phone_dnd_checked_at` of the one row from `app.dial_facts()`, and **ask the register again only when that row's own check is over seven days old**. Two customers with one number, one row checked clean five days ago, the other found listed yesterday: the call on the first is placed. **The mend:** either `app.record_phone_dnd()` writes the register's answer to every row that has the number, a row made later with the number takes the newest answer, and the migration levels the rows that differ today, which mends the dial, the lists and `project-visits.ts:262` at once; or `app.dial_facts()` answers the mark and the time of the newest check of any row with the number. The test: two holders, a clean older check and a listed newer one, and `dialCall` refused with `recipient_on_dnd` from both. The comments of 0479 and of `phoneOnDndSql()` say that the dial asks the register itself; they are to be put right.
-2. **N1, medium: an enquiry by a form beside a join.** `app.ingest_lead_write()` holds no customer, so its lead lands on the joined-away customer, or, beside a separation, on the one who did not ask. **The mend:** hold the customer for key share before the definer checks it, and when it was joined away or no longer has the contact, look the number up again. The test: the join held, `ingestLead` behind it, no lead on the closed customer; the same with a separation. `customer-merge-coverage.test.ts` leaves `opportunities` out of its guard by name (`r.name !== 'opportunities'`).
-3. **D3, confirmed by my own run:** the same number added to one customer at the same moment from company 1 and from company 2: neither waits and both are added; from one company the second waits and is refused.
+0. **`packages/domain/tests/queries/lead-board.test.ts` fails:** its list of what a card of the board holds ("Only what a card shows ...") lacks `callBlock`. So on `d6e5c501d` (run) and still at `6827e5892` (read).
+1. N5, N1, N2, D2, D3 and D4 are mended at `6827e5892` and tried here (part 5). `project-visits.ts:262` still reads do-not-disturb from the one row.
 
 Opus 5.6 at high, in the cloud, on the code of `1700477da`, database on 54331. I built none of this slice.
 
-**So far, on what is run below: nothing this slice made in the data or the rights stops its merge, but the number of N5 is dialled though we know it is on the do-not-disturb list, and that needs its own mend before any promotional call goes out.** The lane stopped here because seat 13's code came onto the branch (`d6e5c501d`), as its note says. **Not done:** the plans and times at 50,000 customers, D3 and D5 written up beside seat 14's, the pools asked again on a quiet database, the whole run of the rules in part 4, and seat 13's fixes, of which I only read the migration.
+Parts 1 to 4 were run on the code as it was before the fix round, part 5 and 6 on seat 13's. N1, N2 and N5 stand below as they were found.
+
+**Not checked:** 0479 by the migrator in its last form (I put its last version on my database by hand); the five suites named in part 4, the web's tests and the journeys; seat 13's work after `6827e5892`; for a separation, whether a row stands on the wrong one of the two customers, but for enquiries, missed calls and chats; a call answered, a quote made and a dispatch beside a join; the do-not-disturb register itself, which this machine does not have.
 
 #### 1. Joining and separating beside other writes
 
@@ -551,7 +563,7 @@ So D2 itself I came to by the same way, and would put it higher than medium for 
 
 **How (run).** 35 people made by the session's own functions: each of the eleven roles in company 1 alone and in companies 1 and 2, and thirteen pairs of different roles, under All companies and in each company alone. Beside a customer of their own and a colleague's, they asked 61 reads of the area on `app_user` and on `app_reader`, and the two answers were compared letter by letter: 5,063 comparisons.
 
-- **The pools:** 5,047 were the same. The 16 that differ are counts, first rows and cards of whole-company readers between which my own race runs had added customers; that is my explanation from looking at them, and it was not asked again on a quiet database.
+- **The pools: all 5,063 the same**, asked again on a quiet database with 0479 in it. In the first round 16 differed, because my own race runs added customers between the two answers.
 - **Who opens a colleague's customer:** an Executive, a General Manager, a Project Manager, Accounts and an Inventory Manager, and no other role. With two roles, only what both allow under All companies, and what the one role allows in its own company: a caller who is General Manager elsewhere opens it there alone.
 - **A loan's amount** comes empty for the Inventory Manager, and HR is refused.
 - **Null settings:** no table of the area gives a row, and `customer_search_ids`, `lead_search_ids`, `account_orders_without_prices`, `orders_without_prices`, `call_opt_out`, `contact_phone_status`, `lead_phone_status` and `dial_facts` refuse (42501).
@@ -566,8 +578,100 @@ So D2 itself I came to by the same way, and would put it higher than medium for 
 
 **How (run).** In a copy outside the branch 32 rules were taken out one at a time and the slice's tests of that read or command run (`customer-views`, `customers`, `lead-views`, `lead-board`, `duplicate-pair`, `add-contact`, and where it fits `customers-two-roles`, `duplicates`, `agent-refusals`). **Caught, 15:** a whole number in a lead's row and in Open now, Call on a board's card, an agent on either list and on the page, the pairs offered to all, the papers counted in a pair, a customer opened in a company not asked for, the companies of a team lead read as one, the cut search said, the history's words, and of the new command a colleague's number, a number already there, people only and the hold beside a join.
 
-**Not caught by those tests, 17:** `mayCall` and `mayGiveOut` in the list; the lead a call goes on, for whom calls nobody or does not cover it; a withdrawn consent as a reason; an order or a project of a hidden customer; a joined-away customer in the list and on the page; the price list's name and the right to change it; the orders with prices; the quotes; a company outside the request (two); a pair without `crm.lead.merge`; a second owner. **This is not yet a finding for each:** a test elsewhere may hold them. A run of the domain's reads with them all taken out was stopped with this lane; until then it had shown that the price list's name is held by a test of the quotes. Several have a second guard behind them (row security, the command's own check, a unique index), so this is about tests, not about a leak. The first four rules decide a button and have no such second guard on the screen.
+**The 17 not caught were then taken out together** (all but one, the leads list's company outside the request, which the request's own check refuses again) under the domain's reads, its security suites and the tests of customers, joins, quotes, orders, calls and leads, and what failed was run again on the unchanged code to tell the two apart. Held there: the price list's name, orders with prices for who sends the goods, a joined-away customer's page, and the lead a call goes on (either of its two rules is enough). Held a second time by something else, so nothing is lost without a test: quotes (row security), a company outside the request (the request's own check), a pair without `crm.lead.merge` (the card's own check), a second owner (the unique index, in the same words).
 
-#### 5. Seat 13's fixes that touch data and rights (`d6e5c501d`)
+| # | Severity | Rules that no test there holds: taken out, everything stays green | What a mistake there would show |
+|---|---|---|---|
+| T1 | low, one line each in `lead-views.test.ts` | **`mayCall` and `mayGiveOut` in a row of the leads list** (`list-lead-rows.ts`) | Call for Accounts and the Project Manager, Give out for a caller; the command still refuses |
+| T2 | low | **a withdrawn consent as the reason there is no Call** (`callBlockOf()`, `list-leads.ts`) | every list, and now the board, offers Call to who withdrew; the dial still refuses |
+| T3 | low | a joined-away customer in the customers list (`customers.ts`, `isNull(a.archivedAt)`) | the closed record beside the kept one, with a page that is not found |
+| T4 | low | an open order or project counts only with a customer the reader may open (`customer-work.ts`, `readable()`) | a count and a place in With open work for a customer the list then leaves out |
+| T5 | low | `canSetTier` (`customer-parts.ts`) | Change the price list offered to who may not; the command refuses |
 
-Read: the migration, the domain and the contracts. Tried: the two that change who sees what, and D3. **D2 in the lists: mended**, both records with the number now say that it is on the list (run). **The dial is not** (N5): on this code the promotional call from the clean record is still placed and `dialNumber()` still gives the whole number (run). **D3: mended,** the second waits and is refused (run). **D4: mended,** the page says before the press just what the join then answers, for an Executive, a General Manager, team leads of one and two companies and a pair of roles, under All companies and in one (run, 18 cases), and tells no more than the refused join did. The two new definers refuse null settings, a role without the right, a made-up phone and another company's phone (run, eleven roles). The board now reads the whole customer of each card and hands on the reason alone: no number and no digits in its contract. `project-visits.ts:262` still reads the row alone.
+Not known from this: five suites did not start here on the unchanged code either (`record-place`, `search-records`, `phase4-sweep`, `phase5-isolation`, `several-company-reads`; my used database, and a copy without the web app), and the web's tests and the journeys were not run. **For seat 13:** `lead-board.test.ts` fails on `d6e5c501d`: its list of what a card holds lacks `callBlock`.
+
+#### 5. Seat 13's fixes that touch data and rights
+
+Read: 0479, the domain and the contracts up to `6827e5892`. **0479 had grown after I had migrated, so its four functions with their revokes and grants were put on my database by hand from the file; the migration itself was not run in its last form.**
+
+- **D2, D3, D4: mended** (run). Both records with one number say it is on the list; the second of two people adding one number from two companies waits and is refused; the page says before the press just what the join then answers, for an Executive, a General Manager, team leads of one and of two companies and a pair of roles, under All companies and in one (18 cases), and tells no more than the refused join did.
+- **N5: mended** (run, by the case that found it and further). A number listed yesterday on another record is refused from the clean one, in the plan, by hand, in the list and at the dial, and so when the other record is another company's. A listing older than a clean check of the other holder no longer counts, whichever of the two has it. An old check asks the register. Of two dials at once by one caller, the second is told that a call is being placed. A listing recorded while a dial runs counts from the next dial on.
+- **N1: mended for a join** (run): the enquiry before each of its statements beside a join, behind it, and with either side rolled back, always stands on the live customer whose number it is. The same enquiry sent twice at once makes one lead; two enquiries of one number make one lead and one repeat. **A missed call (N2) is recorded in both cases now,** through the same hold; the handler that takes such a refusal as final is as it was.
+- **The rest of N1, low (N7):** an enquiry written just before a separation commits stays with the kept customer, while the person who asked goes back to the other (8 of its 12 places). It is the separation's own rule, for every lead made while the two were joined: a chat goes back with its person, a lead does not. With `fix/fu-lead-asker` a lead will know who asked, and the separation could go by that.
+- The two new questions refuse null settings, a role without the right, a made-up phone and another company's phone (run, eleven roles). The board hands on the reason alone, no number and no digits. `hold_customer()` is now open to the lead intake too and answers nothing. `project-visits.ts:262` still reads the row alone: whether a visit's customer may be rung.
+
+#### 6. Plans and times at 50,000 customers
+
+**How (run).** The slice's own filling (50,000 customers in four companies, 80 callers in eight teams), and on top of it what it lacks: 200,000 leads in all, one customer in five with a second company, one lead in three with a converter of another team while the customer stays with the caller, a chat with three in ten, 2,000 open pairs, one customer with 400 more leads and 2,000 rows of history. On `6827e5892`, `app_reader`, 20 runs a cell: **the middle / the slowest twentieth, in ms; bold is over 300.** A dash: not theirs to read.
+
+| Read | Executive, 4 | GM | Team lead | Team lead, 2 | Store | Caller | Converter | Inventory | Project | Field | Accounts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| leads open | 55 / 70 | 54 / 58 | 72 / 80 | 75 / 87 | 66 / 79 | 50 / 53 | 48 / 53 | - | 48 / 53 | - | 47 / 49 |
+| leads open, row 1,000 | 60 / 63 | 53 / 56 | 81 / 88 | 80 / 86 | 71 / 75 | 60 / 66 | 53 / 55 | - | 55 / 66 | - | 57 / 63 |
+| leads attention/to call | 198 / 206 | 115 / 119 | 75 / 78 | 80 / 90 | 64 / 79 | 66 / 71 | 54 / 56 | - | 119 / 127 | - | 115 / 117 |
+| leads closed | 35 / 36 | 32 / 34 | 46 / 48 | 49 / 52 | 41 / 47 | 41 / 43 | 3 / 3 | - | 35 / 37 | - | 36 / 37 |
+| leads by campaign (none) | 252 / 273 | 190 / 197 | 20 / 27 | 20 / 21 | 6 / 6 | 6 / 6 | 3 / 4 | - | 194 / 206 | - | 179 / 191 |
+| leads by score | 55 / 67 | 48 / 52 | 51 / 61 | 56 / 60 | 75 / 83 | 64 / 69 | 56 / 64 | - | 53 / 58 | - | 51 / 53 |
+| leads, a name | 70 / 85 | 67 / 70 | 72 / 83 | 78 / 82 | 81 / 87 | 72 / 81 | 27 / 29 | - | 56 / 66 | - | 59 / 64 |
+| leads, a word every customer has | **2354 / 2425** | **1123 / 1147** | **924 / 949** | **947 / 1018** | **496 / 509** | **482 / 486** | **1814 / 1845** | - | **1156 / 1181** | - | **1130 / 1160** |
+| leads, nothing | 21 / 21 | 20 / 25 | 20 / 21 | 20 / 21 | 20 / 22 | 20 / 22 | 20 / 21 | - | 19 / 21 | - | 19 / 20 |
+| leads, end of a number | 71 / 74 | 67 / 72 | 67 / 73 | 72 / 80 | 87 / 94 | 77 / 85 | 12 / 13 | - | 60 / 69 | - | 60 / 66 |
+| lead counts | 192 / 198 | 87 / 88 | 42 / 48 | 44 / 64 | 12 / 12 | 12 / 13 | 8 / 8 | - | 89 / 93 | - | 90 / 92 |
+| board | **314 / 337** | 249 / 265 | 231 / 250 | 257 / 286 | 12 / 13 | 12 / 13 | 62 / 68 | - | 237 / 250 | - | 234 / 254 |
+| board kinds | 23 / 30 | 13 / 19 | 11 / 15 | 12 / 14 | 8 / 10 | 8 / 11 | 6 / 6 | - | 10 / 11 | - | 11 / 14 |
+| customers all | 136 / 146 | 107 / 123 | 177 / 188 | 205 / 244 | 159 / 176 | 161 / 186 | 173 / 236 | 112 / 124 | 93 / 102 | 95 / 109 | 92 / 101 |
+| customers all, row 2000 | 139 / 157 | 124 / 139 | 185 / 206 | 195 / 232 | 178 / 191 | 170 / 189 | 156 / 176 | 121 / 128 | 106 / 113 | 133 / 143 | 114 / 134 |
+| customers dealers | 104 / 116 | 96 / 103 | 111 / 131 | 143 / 162 | 18 / 20 | 17 / 22 | 16 / 21 | 106 / 119 | 102 / 121 | 17 / 22 | 82 / 99 |
+| customers of a person | 107 / 123 | 106 / 116 | 110 / 123 | 104 / 117 | 104 / 114 | 98 / 106 | 13 / 14 | 104 / 120 | 88 / 99 | 63 / 73 | 87 / 104 |
+| customers with work | **574 / 610** | 260 / 283 | 203 / 227 | 264 / 297 | 168 / 177 | 165 / 181 | 249 / 259 | 61 / 69 | 253 / 272 | 161 / 168 | 248 / 259 |
+| customers, a name | 107 / 118 | 115 / 120 | 102 / 108 | 104 / 118 | 96 / 100 | 90 / 101 | 29 / 31 | 117 / 128 | 98 / 105 | 67 / 70 | 97 / 104 |
+| customers, a word every customer has | **411 / 434** | **364 / 390** | **385 / 403** | **381 / 389** | **353 / 370** | **339 / 353** | 258 / 272 | **346 / 355** | **335 / 348** | **283 / 301** | **338 / 385** |
+| customers, nothing | 28 / 32 | 28 / 30 | 27 / 29 | 35 / 43 | 29 / 30 | 29 / 32 | 29 / 31 | 30 / 35 | 29 / 35 | 29 / 33 | 29 / 42 |
+| customers, end of a number | 121 / 131 | 117 / 126 | 118 / 129 | 115 / 136 | 114 / 121 | 98 / 105 | 40 / 45 | 80 / 86 | 96 / 104 | 76 / 81 | 94 / 102 |
+| with work, a word every customer has | **407 / 434** | **370 / 381** | **408 / 420** | **440 / 535** | **379 / 395** | **390 / 404** | 279 / 294 | **324 / 336** | **356 / 385** | 254 / 266 | **369 / 402** |
+| customer counts | **588 / 610** | 239 / 253 | 206 / 214 | **272 / 357** | 132 / 150 | 130 / 139 | 229 / 237 | 114 / 123 | 227 / 244 | 207 / 226 | 225 / 256 |
+| customer counts, a word every customer has | **956 / 1012** | **327 / 332** | **365 / 382** | **690 / 895** | **313 / 322** | **325 / 352** | **297 / 315** | 261 / 280 | **300 / 308** | 266 / 274 | **300 / 334** |
+| pairs | 75 / 81 | 58 / 64 | 62 / 75 | 109 / 121 | - | - | - | - | - | - | - |
+| one pair | 99 / 109 | 71 / 83 | 69 / 78 | 111 / 125 | - | - | - | - | - | - | - |
+| big customer: header | 84 / 100 | 84 / 89 | 83 / 94 | 81 / 89 | 82 / 102 | 66 / 74 | - | 45 / 48 | 59 / 65 | 42 / 48 | 62 / 70 |
+| big customer: open | 102 / 113 | 101 / 110 | 98 / 106 | 97 / 101 | 97 / 112 | 84 / 93 | - | 53 / 59 | 80 / 88 | 52 / 57 | 85 / 91 |
+| big customer: people | 88 / 98 | 87 / 93 | 86 / 102 | 85 / 95 | 86 / 90 | 85 / 92 | - | 74 / 81 | 77 / 79 | 74 / 76 | 78 / 84 |
+| big customer: history words | 17 / 17 | 17 / 18 | 17 / 17 | 17 / 18 | 17 / 19 | 17 / 19 | 13 / 14 | 13 / 14 | 18 / 20 | 13 / 14 | 19 / 22 |
+| leads, a surname of 1 in 10 | 254 / 272 | 159 / 171 | 153 / 167 | 162 / 190 | 113 / 123 | 101 / 106 | 110 / 116 | - | 136 / 140 | - | 138 / 143 |
+| customers, a surname of 1 in 10 | 158 / 164 | 132 / 143 | 164 / 165 | 181 / 198 | 173 / 188 | 173 / 192 | 175 / 184 | 151 / 161 | 137 / 155 | 99 / 106 | 142 / 150 |
+| customer counts, a surname of 1 in 10 | 174 / 189 | 117 / 122 | 146 / 154 | 206 / 235 | 119 / 132 | 121 / 135 | 123 / 129 | 57 / 68 | 97 / 103 | 76 / 79 | 95 / 106 |
+
+**Over 300 ms, for seat 13**
+
+| # | Severity | Read | Where the time goes | Before this slice |
+|---|---|---|---|---|
+| P1 | medium | **The Executive's counts of the customers' views, 588 ms** (its report said 247) | three counts one after the other: every relationship (300), the open work (240), the pairs. My first run said 1,167; that was with 15,000 pairs my own test runs had left, so do not work from that number | new with this slice |
+| P2 | medium | **The Executive's With open work, 574 ms** (its report said 207; the others 160 to 265) | the statement that finds the page reads all 57,000 open things, sorts them on disk (3 MB) and keeps the first 51 | new with this slice |
+| P3 | low | **The board of an Executive, 314 to 327 ms** | `calledLeads()` (100) and the customers of 400 cards, now with the two questions about each number (80). The same data on `1700477da`, before the fix round: 257. The number's question costs a board some 50 to 70 ms and a list nothing that shows | **not so before:** one read for an Executive's four companies took 109 on `33582219d`; what a card waits for came with this slice |
+| P4 | low, not a likely search | **A word that every customer has:** leads 0.5 to 2.4 s, customers and their counts 0.3 to 1 s | `app.lead_search_ids()` and `app.customer_search_ids()` rank or sort all 50,000 they find to give 200. **With a surname that one customer in ten has, 5,000 of them, every search and count is under 300** (last rows) | **so before too** (run on `33582219d`, the same data as the last table): the search of leads above every screen 2,534 for an Executive, now 2,466 in the list; customers 352 to 814, now 399 to 818. New is that the leads list searches this way |
+
+**One company with most of the customers** (48,700 of them in company 1, 12 runs; no search by a rare word or a number passes 300)
+
+| Read | GM | Team lead | Team lead, 2 | Caller | Converter | Inventory |
+|---|---|---|---|---|---|---|
+| leads open | 55 / 61 | 71 / 81 | 76 / 86 | 54 / 56 | 49 / 54 | - |
+| Needs attention, To call | 170 / 193 | 90 / 128 | 94 / 100 | 66 / 69 | 55 / 60 | - |
+| lead counts | 177 / 194 | 52 / 75 | 51 / 65 | 14 / 15 | 10 / 12 | - |
+| board | **303 / 355** | 259 / 290 | **293 / 341** | 13 / 14 | 66 / 71 | - |
+| customers all | 121 / 159 | 178 / 190 | 180 / 196 | 163 / 181 | 177 / 212 | 127 / 166 |
+| customers all, row 2000 | 147 / 174 | 224 / 250 | 237 / 261 | 199 / 225 | 180 / 203 | 136 / 156 |
+| customers with work | **488 / 513** | **276 / 323** | **283 / 379** | 226 / 238 | **321 / 388** | 92 / 118 |
+| customer counts | **453 / 503** | 260 / **302** | **400 / 451** | 186 / 207 | 276 / **312** | 221 / 230 |
+
+So P1 and P2 reach a General Manager, a team lead and a converter once one company holds most customers. The list of all customers itself is 1.4 to 2.1 times what it was before this slice (63 to 130 then, 125 to 219 now, on this data), for what is open, the last contact and the call beside each; it stays under 300. **A mend for both:** With open work needs only the first 51, so take the longest waiting of each kind through its own index before they are put together; and count past a limit as "more than", as Closed leads are.
+
+#### 7. D1 to D6 of seat 14
+
+| # | My own way | Severity |
+|---|---|---|
+| D1 | read: the card had no reason with it. Mended; it costs the board some 60 ms (P3) | as seat 14's |
+| D2 | run. The lists were only where it showed: the call itself was placed (N5). Mended | **higher: high, for the dial** |
+| D3 | run: two companies, neither waited, both added. Mended, run | as seat 14's |
+| D4 | read, then the mended page run in 18 cases against the join | as seat 14's |
+| D5 | run on the tables: row security gives a customer's chats and their messages to an Inventory Manager for every customer, and to a Field Engineer for one they look after. The screen shows them no more, the server still answers. For `fu-chat-readers`, as the lead ruled | a question, ruled |
+| D6 | run: the whole number is in People and places for all who open a customer. As on `main`, ruled so | a question, ruled |
