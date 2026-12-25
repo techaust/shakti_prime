@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026; the fix round on seat 8, Opus 5.6 at high, 24-12-2026 |
-| State | both reviews' findings are built, on the erasure's last text; the whole suite and the journeys have not run on that text |
-| Next step | one run of the whole suite and one of the journeys, each on a fresh database; then seat 4 looks at its own points again |
+| State | the fix round is reported: both reviews' findings are built, on the erasure's last text |
+| Next step | seat 4 looks at its own points again; then `main` with `feat/vs-leads` comes in as a step of its own (the lead's word of 25-12-2026), and the prep |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -342,9 +342,13 @@ What the caller needs to know first is whom they are calling, so all of P1 to P1
 
 `report: fu-lead-asker fixes` holds both reviews. Seat 4 looks at its own points again.
 
-### 24-12-2026, seat 8, the fix round, a draft: the code stands, its last runs wait
+### 25-12-2026, seat 8, report: fu-lead-asker fixes
 
-Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`. **This is still the draft:** the erasure's last text is in; one run of the whole suite and one of the journeys, each on a fresh database, come after it, and the heading then changes to the finished round.
+**For the lead, first:**
+- **An ordinary shared customer is asked 6 questions at an erasure with this slice:** 2 on `main`, 5 with the erasure.
+- **Calling has 0.1 kB left** (198.9 of 199 kB), so the merge with `feat/vs-leads` looks at that page first.
+
+Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`.
 
 **What stands under this branch.** `fix/fu-erase-own` at `2fd54e9e1`, its last commit that moves SQL (a kept note keeps its row of the trail), and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
 
@@ -438,11 +442,12 @@ The failed `explain.log` was my measuring script, which asked for a function by 
 #### Checks
 | Check | On | Result |
 |---|---|---|
-| Typecheck of contracts, db, domain, web; the whole lint; copy-lint | `c951d9812` | clean |
-| Unit tests of all workspaces, not from the cache | `c951d9812` | contracts 392, db 249, domain 4,549, web 3,728 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed. the field app was not looked at |
-| Typecheck, lint of `components` and unit tests of web; `format:check`; the production build | `288c0d0ec` | clean; 3,728 passed, 1 skipped |
-| Typecheck, whole lint, copy-lint, `format:check`, `db:generate` (nothing to do), the production build, page sizes | `6aa6a9876`, with the erasure's last text | clean; every page within its limit |
-| Unit tests of all workspaces, not from the cache | `6aa6a9876` | contracts 392, db 249, domain 4,552, web 3,736 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed |
+| Typecheck of contracts, db, domain and web, whole lint, copy-lint, `format:check`, `db:generate` (nothing to do), the production build, page sizes | `6aa6a9876` | clean; every page within its limit |
+| Unit tests of all workspaces, not from the cache | `6aa6a9876` | contracts 392, db 249, domain 4,552, web 3,736 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed. The field app was not looked at |
+| The whole suite, once, on a fresh database | `738da13a5` | 3 failed, below; mended |
+| Typecheck of web, lint of `components`, web's unit tests, `format:check`, the production build, page sizes | `b5cee70b5` | clean; 3,737 passed, 1 skipped; every page within its limit |
+| `lead-person-told`, `dispatch-return-lists`, `inbox-rights` again | the text of `5270c900a` | all passed |
+| `shared-erasure`, `privacy`, `privacy-coverage`, `joined-erasure`, `asked-by-another`, `agent-refusals`, on the last text of `app.erase_privacy_subject()` | `05dfa6a8f` | 307 passed, none failed. The function was put into the used database 54332 by hand, from the migration's own text: that database holds the text of before, and a changed migration is refused there |
 
 #### The whole suite, once, on a fresh database (54332, `738da13a5`)
 db 3,999 passed (126 files); domain 3,911 passed, 3 failed (224 files); web 1,004 passed, 3 skipped (84 files). **The three failures were all this slice's; none is `main`'s own:**
@@ -480,10 +485,11 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 - It has 0.1 kB left, so the merge with `feat/vs-leads` will have to look at that page first.
 
 #### Not checked, and what it needs
-- **The whole suite has not run on the erasure's last text**, and neither has any journey. The runs below are on `82b1517bb` and `c387d7bec`, before that merge.
-- **Needs:** one fresh database for the whole suite and one, which no suite has used, for the journeys.
-- **For the prep, in the pinned image:** the pictures of Calling, the Converting board and its quote, the leads list, the send dialog, the Co-pilot panel, the call bar, the visit's details, the access case with "What is not in the copy", and the erasure's own five.
+- **The migrations as they are now have not been applied to an empty database.** 0478 and 0480 changed after the whole suite ran, each in the body of `app.erase_privacy_subject()` only. The next empty one, seat 4's or the prep's, shows it; no part of the suite but the files above ran on that body.
+- **For the prep, in the pinned image:** the pictures of Calling, the Converting board and its quote, the leads list, the send dialog, the Co-pilot panel, the call bar, the visit's details, the access case with "What is not in the copy", and the erasure's own.
+- **The merge with `feat/vs-leads`**, a step of its own.
 - Not tried by anybody: a real call or message, and a screen reader on the new question.
+- One heavy run of mine was ended by a time limit I had put around it while it held the lock, so the lock stood for 90 minutes. No later run has such a limit.
 
 #### The difference of each body
 `-` the erasure's text (0478), `+` this slice's (0480).
