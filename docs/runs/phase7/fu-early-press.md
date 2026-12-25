@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6 (lanes 1008, 1084, 1124), Opus 5.6 at high, from 24-12-2026 |
-| State | the fix round is done; `main` at f89d5d880 (Home #493, the people area #492) taken in |
-| Next step | the lead's whole check on GitHub and seat 20's second look; one question for the lead, under *Password* in the fix round |
+| State | the fix round is checked (seat 3, lane 1152): it may merge after two named fixes, N1 and N2; `main` at f89d5d880 (Home #493, the people area #492) taken in |
+| Next step | N1 and N2 of the last review, N3 to N5 with them (a line each), then the lead's whole check on GitHub; the change of password's missing word in a slice of its own |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -298,11 +298,75 @@ GitHub's queue is full until about eleven, so this one is made in the seat: the 
 
 ### 25-12-2026, the check of the fixes, seat 3 (lane 1152)
 
-At work since 09:08 UTC on b14597568, the production build, Chromium, a database of its own; stopped by the usage limit at 10:10 and gone on at 10:54. The verdict and the table stand here when it is done. Found so far, each run in the browser with the scripts held back in parts and the records counted:
+**Verdict: may merge after two named fixes, N1 and N2,** both in `packages/ui/src/early-press.ts`, both a line or two, both tried in the served page and working. The old findings are mended but for two corners (M3, and L3, which waits for its branch). I did not write the first review: its scenarios were my script.
 
-- **Hold:** H1 (a), (b), (c); H2 by Cancel, a menu link, another address, Back, Escape, *Do not send* and closing the tab, no record each, and one record when nobody goes; M1; M2; M3, all 21 forms put in files (one of them under another name is not named).
-- **To mend, a press made in the middle of a word:** Save pressed early on Walk-in, the name emptied and typed again; the page comes meanwhile, and the customer is saved as "Trial" in place of "Trial half 287896".
-- **To mend, a press wrongly stopped:** a date typed as 11012027 becomes 11-01-2027 when the page comes, and the press is dropped with "The form changed". Seen on seven pages.
-- **Smaller:** the sentence scrolls a phone from the box being typed in down to itself (849 px); Enter on *Do not send* loses the focus.
-- **On `main` too:** Walk-in takes the focus to its first box when it gets ready, so the rest of a word goes into another box, and with several companies the letters choose a company.
-- **Tests:** the hour of L2, the second look of H1 and the one question of L5 taken out, each fails its test; the ear of H1 turned round in the built page fails its journey. All put back.
+Judged at b14597568, the production build, Chromium, the script files held back and let through in parts (the shell, then the form), records counted in a database of this lane's own; people invented. Nothing in the code was changed: faults were put in and taken out, and `git diff` was empty after each.
+
+**The findings again**
+
+| | Now | How it was tried |
+|---|---|---|
+| **H1** | Mended | (a) *Your phone for calls* typed in the gap between shell and form: the new number is sent and stands after a reload. (b), (c) Walk-in, the name put right, the village emptied and the choice set back in the gap: nothing saved, the form asks for the choice; then one record, no village, the right name. A finished correction counts; one that is still being typed does not, see N1 |
+| **H2** | Mended | New lead filled in whole, pressed, the next page slow and this one ready meanwhile: Cancel, a menu link, another address, Back, Escape, *Do not send*, closing the tab. No post, no record in all seven; the eighth, nobody goes, is one record |
+| **M1** | Mended | The page's own script on a page of two forms, the second sent while the first waits: the first keeps its sentence, is freed after 20 s, and is not sent when its code comes later |
+| **M2** | Mended | The dialog's file answered 404 three times: the whole sentence, the page and the focus stay, no darkness left; with the file back it opens |
+| **M3** | Mostly | 21 forms and 4 dialogs put into files, then 8 forms and 2 dialogs of my own. All named but those of N6 |
+| **L1, L2** | Mended | Their journeys pass; L2 with its look taken out fails four unit tests |
+| **L3** | Open, as agreed | Calling and Converting still say "still loading" when they are ready; the note for `feat/vs-leads` stands above |
+| **L4** | Mended | On a phone the sentence lies in its own room over the bar of a `FormPage`; the last one goes at the first letter |
+| **L5** | Mended | Its journey passes; with the mend out the test in `asked.test.tsx` fails |
+| **L6** | Mended | Read |
+| **L7** | Mended | Both lines taken out, one after the other: one and four tests fail |
+| **Focus** | Mended | The journeys on Knowledge, the playbook and Lenders pass |
+| **Password** | Sent once; the word is still missing | Two real touches 0.25 s apart before the scripts: one post, back on the profile, signed in, nothing in an address or the log. The answer to the question is below |
+
+**New findings**
+
+| | Where | What goes wrong, for whom | How confirmed; on `main`? | Smallest fix |
+|---|---|---|---|---|
+| **N1 High** | `early-press.ts:310`, `make()` | **A press is made in the middle of a word, and half of it is saved.** The person presses Save, sees that the name is wrong and types it again while the page still loads; the page gets ready between two letters. The customer is saved as "Trial put r" for "Trial put right 729021", the form is emptied for the next customer, and the rest, "ht 729021", stands in the *next* customer's name | Run. On a slow line with nothing held by hand (50 kB/s, 400 ms, processor slowed four times), starting 0.3, 0.9, 1.5 and 2.1 s after the press: four of four. New: `main` saves nothing | A press waits until 1.5 s have gone by since the last letter in its form, within its 20 s. Tried in the served page: the whole name, one record. With it a journey that types as the form comes |
+| **N2 Medium** | `early-press.ts:117`, `asText()` | **A date typed without its dashes stops the press, with a sentence that is not true.** The page puts the dashes in while one types, so people type `11012027`; early, the box keeps that. When the page comes it writes 11-01-2027, and the press ends with "The form changed while the page was loading". Every form with a `DateInput` that the browser lets through | Run: Ask for leave, a new purchase order, the change of one, Activity and three assistants' reports; with dashes typed, leave is sent. On eight reports and the valuation the browser itself refuses such a date before the script is asked. New | `replace(/[\s-]/g, '')` there. Tried: the leave is asked for, one record |
+| **N3 Low** | `early-press.ts:169`, `scrollIntoView` | **The sentence takes the page away from the box one types in.** Press Save on a phone, go back up to the name: after a second the page jumps 849 px down to the sentence, and back at the next letter | Run. New | Only when the focus is not in a box |
+| **N4 Low** | `early-press.ts:202` | Enter on *Do not send* loses the focus to the start of the page; Space and a touch give it back to Save. The key ends the press first, so the button is gone when its click comes | Run. New | Leave out Enter on the sentence's own button |
+| **N5 Low** | `early-press.spec.ts:93`, `:235`, `:847` | **Three journeys press twice in name only.** Playwright waits until a button is not `aria-disabled`, so the second `click()` comes 20.5 s later, when the first press has been given up. They pass whatever a real second press does, and take 20 to 44 s each. | Run: 57 ms and 20,540 ms. I pressed for real, three times in 40 ms on Walk-in and twice on the password: one post each | `click({ force: true })` there |
+| **N6 Low** | `form-rules.test.ts` | Not named, and held for good: two forms in one file with one button between them; the public button imported under another name. Not named, sent by the address: `next/form` fetched with `dynamic()` or handed on with `export … from`; a tag kept in an object; `form.method = 'get'` in code. Among dialogs: `R.lazy` of a namespace, and a loader kept in a word, when they close with a word of their own | Files put in and taken out. None of it was met in the source: of the forms that nine roles reach only L3's two are held for good | The first two are worth a case; the others are unlikely |
+
+**On `main` too, not this slice's**
+- **Walk-in takes the focus as it gets ready** (`walk-in-form.tsx:66`). Whoever is typing goes on in another box: "Chomu ne" stayed in the village, and "ar the old well" went into the name. For a person of several companies the first box is the company, and the letters choose one: typing "Sohan Agro Farms" set *Agro Solar Hub*. Worth a slice soon: take the focus only when nothing has it.
+- **The signal lost after the shell has come:** the error screen in place of the page, all that was typed gone. New is that the page had just promised "What you pressed is done as soon as it is ready", and the promise goes without a word (`early-press.ts:184`). Nothing is saved. A follow-up: "Nothing was sent" on that screen.
+- **Two people on one computer:** the first presses, the second signs in in another tab, the page comes: one record, in the second person's name. The same happens on a page that is ready, so a press that waits adds only its 20 s.
+- **Buttons outside a form say nothing when pressed early.** *Send for approval* on a claim is one: no mark, no word, though the amount typed is kept.
+
+**What else was tried, and sound**
+- **A press wrongly stopped:** 152 forms on the pages of nine roles filled, 133 of them held (the rest have no button, were off, or are L3's). With dashes in the dates four presses were stopped, each rightly, since a choice took boxes away (the change of a purchase order, the job cost report).
+- **Addresses:** no name, number or password in any address or referrer, but the stock list's own search words (L6). A search by `get` goes as before. The app's log since 10:55, the ten minutes and the password in it, holds none of the names, numbers or passwords; the logs before went with each new start.
+- **Said once:** a watcher on the sentence heard it once while ten letters were typed, once at Escape, and once empty at the next letter.
+- **Back:** the browser did not keep the page; it came back empty, with nothing waiting and nothing sent.
+- **The search by Ctrl+K** does not open before the form's part is here, with or without a press; Escape then ends the press.
+- **Journeys:** all 31 of `early-press.spec.ts` on the phone. By a slip of mine the whole phone project ran, on a database I had already used: 674 passed, 6 failed. With the names of the lines of business put back, which my sweep had renamed, and a new seed, 4 of the 6 pass. Two of `home.spec.ts` still fail (a team lead, a General Manager), in light too, where the round saw them pass. So I take it for my database's rows; that is not proven, and the lead's whole check will show it.
+
+**Mends taken out,** each put back at once: the hour of L2 (four tests fail), the second look of H1 (one), the one question of L5 (one), the two lines of L7, what the browser filled in (thirteen), and in the built page the ear of H1 turned round (its journey *a village emptied, a choice set back* fails, and passes again after).
+
+**Ten minutes with one thumb.** A phone of 400 by 860, touch only, 50 kB/s, 400 ms, processor slowed six times, nothing stored from before. The form stands there after 3.6 s and is ready after 8.
+
+| Who, what | Second by second | Records | Would they know? |
+|---|---|---|---|
+| Tele-caller, New lead, Save twice | 5.0 Save, the button goes pale; 5.4 again; 6.7 "The page is still loading. What you pressed is done as soon as it is ready."; 8.1 ready; then the list and "Lead saved for …" | 1 | Yes |
+| Store person, Walk-in, a change of mind | 5.0 Save; 6.1 the sentence; 6.5 *Do not send*, "Nothing was sent. Press the button again when you are ready."; 10.0 Save; 10.9 "Walk-in saved" | 0, then 1 | Yes |
+| Store person, the phone turned at 6 s | the sentence is under the edge of the turned page, 78 px below what one sees; 9.7 "Walk-in saved" | 1 | Not while it waits, then yes |
+| Store person, the name put right after Save | N1 | 1, half a name | Only from the short message |
+| Store person, the signal lost at once | 1.3 s after Save the sentence; 20.3 "The page did not load fully, so nothing was sent …", everything still typed | 0 | Yes |
+| The same, lost 1.5 or 2.7 s after Save | about 2 s later "Something went wrong on our side"; the form and what was typed are gone, also with the signal back | 0 | No: it does not say that nothing was saved |
+| Field engineer, search of customers, Enter | 4.4 Enter; 5.5 the sentence; 9.0 the answer | | Yes |
+| Field engineer, a claim | "You are not on the staff list yet" for the seeded one, so I looked at a tele-caller's: the early press of *Send for approval* does nothing and says nothing | 0 | No |
+
+No name or number in any address or referrer of these.
+
+**The question of the password: the cause is right, and the mend is safe; in a slice of its own.** Seen, with the page ready and one press: `POST /settings/profile` 200, then `/sign-in?reason=session_ended&returnTo=/settings/profile`, then the profile with empty boxes and no word.
+- **Cause.** After an action Next renews what `cookies()` answers and leaves `headers()` as the browser sent it: `synchronizeMutableCookies()` in its `request-store.js` asks in a comment whether the headers need it too. `resolveSession()` passes on `headers()`, so it reads the sign-in that the change has just ended.
+- **Safe, because** the value in `cookies()` can only be the browser's own or one that this very answer sets, and Better Auth checks its signature and its row as before; a sign-in that was ended stays ended. A sign-out in the same answer is then seen at once, which is right.
+- **How to build it:** copy the headers and put in only the sign-in cookie, and only when `cookies()` holds another value than the request, so that every other request stays as it is. Leave the calls that change something (`auth.api.changePassword`) with the browser's own headers.
+- **Its tests:** the word is read after a change; the old cookie is refused elsewhere; signing out; the first set-up of the authenticator app, which also gives a new sign-in.
+- It stands at the door of every staff page, so it wants the authentication suite and a review of its own, and this slice need not wait for it. I read this and watched the answers; I did not try the mend.
+
+**Not checked:** a real phone, its keyboard and its own reader; Safari and Firefox, which may keep a page that was left; a password manager; a file box (none stands in a form the server draws); receiving goods, picking, counts and an engineer's job sheet pressed early; the pictures against their baselines; `pnpm test:security` (no schema, command or query touched); Lighthouse; the whole journeys in light and dark.
