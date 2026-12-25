@@ -113,14 +113,14 @@ What still fails under a moved clock is the forcing, not the test: the stock car
 
 Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values.
 
-**Rows whose order is not told, 25-12-2026** (the search the lead asked for after row 22). 112 places in the suites, the journeys and their seeds put rows in order by a time alone; rows made in one transaction have the same time. All were read, and then forced: for one whole run of each suite every query of the tests and of the product had its ties drawn by lot, and the rows of a query with no order came back to front (3,976 answers in domain).
+**Rows whose order is not told, 25-12-2026** (the search the lead asked for after row 22). A script found 112 places in the suites, the journeys and their seeds that put rows in order by a time alone, and rows made in one transaction have the same time. For the suites they were not judged by eye but forced: for one whole run of each suite every query of the tests and of the product had its ties drawn by lot, and the rows of a query with no order came back to front (3,976 answers in domain).
 | Suite | Result |
 |---|---|
 | db | 3970 passed |
 | domain | 3682 passed, those of #491 among them |
 | web | 1004 passed, 3 skipped as always |
 
-So row 22 was the only one of its kind. The two runs of `main`'s file beside it show that the forcing finds it.
+The seeds of the journeys have nine; each finds one record, made by a command of its own, by its name. So row 22 was the only one of its kind. The two runs of `main`'s file beside it show that the forcing finds it.
 
 **The rounds** on one fresh database, never emptied between, a turn of the lock for each suite; the tests are those of 41a7d4a18, later commits change this file alone:
 | Round | Suite | Commit | UTC | Result |
