@@ -26,7 +26,7 @@ describe('the room for the bar of buttons', () => {
         observe(part: Element) {
           watched.push(part);
         }
-        disconnect() {}
+        disconnect = vi.fn();
       },
     );
     await mount(

@@ -17,9 +17,9 @@ Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as
 Element.prototype.scrollIntoView = () => undefined;
 // Nor does anything change its size.
 globalThis.ResizeObserver = class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 
 let root: Root | undefined;

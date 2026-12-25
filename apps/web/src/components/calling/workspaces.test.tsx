@@ -294,9 +294,9 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = () => undefined;
   // Nor does anything change its size, which the page's bar of buttons watches.
   globalThis.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
   };
   atOnce.set('planCall', () => planNow());
   atOnce.set('listCallQueue', () => queue);
