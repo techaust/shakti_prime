@@ -112,7 +112,7 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 
 ### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa` (being written)
 
-Run: driven on the built app (port 3032, its own new database), one browser context for each person, the rows read after each press. Read: from the code alone. At 1280 px so far.
+Run: driven on the built app (port 3032, its own new database), one browser context for each person, the rows read after each press. Read: from the code alone. At 1280 and 400 px, light; the notice also at 320 px, with double text at 400 px, and dark.
 
 **Findings so far**
 
@@ -134,6 +134,8 @@ Run: driven on the built app (port 3032, its own new database), one browser cont
 10. **Low, run. A mark the colleague gave this same vendor is told twice, with a sentence that is not so** (`vendor-links-form.tsx`, `ItemLinkDialog`). The Executive adds the item to this vendor first, marked, code EX-9. Told; the tick and the code follow, and under the tick stands *B is the first choice for it now. Tick this to buy it here first instead*, though it is ticked and B has it no more. The next press is refused again (*First choice: B, now A*), and then the line says *A is the first choice for it now. Tick this to buy it here first instead* on A's own form. The third press passes. Mend: read who has the mark again when a refusal says the link itself moved, and say nothing of another vendor where this one has it.
 11. **Low, run. A PAN typed here is dropped without a word when a colleague gave a GSTIN** (`vendor-form.tsx`). The box says `ABCDE1234F` at the press, the row has `AAACR5055K`. The notice does show the PAN of now. The form drops a typed PAN beside a GSTIN in any case; here it was not the person who gave the GSTIN.
 
+12. **Low, run. A draft moved to a hub that is new since the page was opened cannot be kept there.** Told *Deliver to: Journey godown, now Review godown*; the box then says *Choose a hub*, and Review godown is not among those offered. The person can only move the order back or lose what they typed. Mend: the hubs read again with the order, or the order's own hub added to the list.
+
 **Holds, run**
 - A draft: the colleague first, the colleague while the press is on its way (also what was typed meanwhile), both at once three times, a colleague's change between two presses three times over. The boxes written in stay, the rest follow and are named, one of two at once is told, and the rows are what the page showed. A line both added keeps my quantity. A quote taken here stands over a rate typed there. No accessibility finding, nothing wider than the page, the focus on the notice.
 - The usual press asks nothing. A double click, and a lost answer pressed again, write once (rows and trail).
@@ -143,5 +145,9 @@ Run: driven on the built app (port 3032, its own new database), one browser cont
 - An item's vendors: the mark moved to a third vendor (told by both names, the code and the tick stay); two who mark at once (one mark, the other told); a mark that moved but is not taken asks nothing; a double click writes one row of the trail; the item or the vendor archived meanwhile, refused with a sentence; *Take off the list* after a code and a mark were given, and after it was taken off.
 - A vendor's people: renamed here and there, one taken off there and one added on each side, one taken off here and changed there, both at once. A vendor's details: every box followed or stayed as it should, but the PAN (11).
 - The writer without rates (the General Manager given *Purchase orders*, not the rates): neither the form nor the order's page says that a rate exists.
+- The phone (400 px): every case above again, the same answers and the same rows, no accessibility finding, nothing wider than the page. The notice on a draft and in the cancel question at 320 px, with double text, and dark: no accessibility finding, nothing cut off (`n-320.png`, `n-400x2-q.png`, `n-dark.png`).
+- The keyboard: Enter in a box saves, the notice takes the focus, a hurried second Enter writes nothing, Enter in a box again saves.
+- The writer without rates, a colleague changing the rate alone: the save passes, the colleague's rate stays, and nothing is said. A rate changed with a quantity or a line: only the quantity or the line is told. No answer to that person's browser carries a rate (every answer of the purchasing pages searched). The reader of rates is told of that writer's quantity, with the rate as it stands.
+- The Executive's order of another company: not found for the Inventory Manager of company 1. The same person on a computer and on a phone: told *by you*.
 
-**Still to come:** the phone, 320 px, dark, more of the writer without rates, the new tests with their mends taken out.
+**Still to come:** goods received while the cancel question stands, an import undone meanwhile, the new tests with their mends taken out.
