@@ -553,7 +553,7 @@ describe('the erasure', () => {
     expect(refused.code).toBe('23514');
     expect(refused.message).toMatch(/cannot be erased now/);
     const [row] = await withoutContext<{ granted: boolean }>(sql`
-      select has_function_privilege('readonly_reporter', 'app.erase_privacy_subject(smallint, uuid)', 'EXECUTE') as granted`);
+      select has_function_privilege('readonly_reporter', 'app.erase_privacy_subject(smallint, uuid, jsonb)', 'EXECUTE') as granted`);
     expect(row?.granted).toBe(false);
   });
 });

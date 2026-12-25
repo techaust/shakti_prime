@@ -188,6 +188,11 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   set_own_contrast: { rule: 'own', reason: "A person's own display setting." },
   set_own_theme: { rule: 'own', reason: "A person's own display setting." },
   voice_session_open: { rule: 'own', reason: 'A voice session of the caller, in its companies.' },
+  whatsapp_stops_arrived: {
+    rule: 'own',
+    reason:
+      'The phones and chats the request wrote itself a moment ago, whose STOP holds in every company.',
+  },
   // Customers.
   erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
@@ -241,11 +246,6 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   whatsapp_erased_word: { rule: 'platform', reason: STOPS },
   whatsapp_record_opt_in: { rule: 'platform', reason: STOPS },
   whatsapp_record_opt_out: { rule: 'platform', reason: CUSTOMER },
-  whatsapp_stops_arrived: {
-    rule: 'platform',
-    reason:
-      'The phones and chats the request wrote itself a moment ago, whose STOP holds in every company.',
-  },
 };
 
 /** A trigger that writes: the tables it may write, in the order of the alphabet, and why it may. */
@@ -279,7 +279,7 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
       'A dealer who becomes a household is one customer everywhere: no company keeps the leads as a dealer.',
   },
   whatsapp_stop_leaves: {
-    writes: ['whatsapp_stop_scope'],
+    writes: ['app.whatsapp_stop_scope'],
     reason: 'The note that the number about to go was looked at, made in the same transaction.',
   },
   drop_anonymised_agent_traces: { writes: ['agent_run_traces'], reason: ERASED },

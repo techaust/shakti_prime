@@ -84,7 +84,7 @@ describe('the list of stopped numbers', () => {
                       where has_function_privilege(r, p.oid, 'execute') order by r) as who
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
          where n.nspname = 'app'
-           and p.prosrc ~ 'whatsapp_stops|whatsapp_stopped_phones|whatsapp_stop_scope|whatsapp_stop_keys_known'
+           and p.prosrc ~ '(public|app)[.]whatsapp_(stops|stopped_phones|stop_scope|stop_keys_known)([^a-z_]|$)'
          order by 1`,
     );
     const callable = ['app_user'];

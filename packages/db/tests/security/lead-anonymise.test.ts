@@ -548,7 +548,7 @@ describe('who may reach the definers', () => {
       select has_function_privilege('app_reader',
                'app.stale_leads(smallint, integer, timestamptz, uuid, integer)', 'EXECUTE') as count,
              has_function_privilege('app_reader',
-               'app.anonymise_stale_leads(smallint, integer, uuid[], uuid[])', 'EXECUTE') as write`);
+               'app.anonymise_stale_leads(smallint, integer, uuid[], uuid[], jsonb)', 'EXECUTE') as write`);
     expect(grants[0]).toEqual({ count: true, write: false });
   });
 });
@@ -648,6 +648,7 @@ describe('the anonymisation', () => {
         joined: [],
         kept: 0,
         failed: 1,
+        unsigned: 0,
         error: 'failed with code P0001',
       });
       expect(await lastRun()).toEqual({
@@ -823,7 +824,7 @@ describe('the anonymisation', () => {
         select id, updated_at from opportunities where id = any(${all()}::uuid[]) order by id`,
     );
     const result = await run(all(), all());
-    expect(result).toEqual({ leads: [], joined: [], kept: 0, failed: 0, error: null });
+    expect(result).toEqual({ leads: [], joined: [], kept: 0, failed: 0, unsigned: 0, error: null });
     expect(await lastRun()).toEqual({ rows_affected: 0, error: null });
     const after = await asMigrator(
       (m) => m<{ id: string; updated_at: Date }[]>`

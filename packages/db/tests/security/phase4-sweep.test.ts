@@ -596,7 +596,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`now() - interval '1 day'`,
     }),
   },
-  'app.anonymise_stale_leads(smallint,integer,uuid[],uuid[])': {
+  'app.anonymise_stale_leads(smallint,integer,uuid[],uuid[],jsonb)': {
     of: 'the clean-up of old customers, which takes and holds the papers filed for them',
     control: { by: 'system:workers' },
     // No lead named: a run that finds nobody is still written down.
@@ -721,7 +721,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /a request takes the list as its one value/ },
     },
   },
-  'app.erase_privacy_subject(smallint,uuid)': {
+  'app.erase_privacy_subject(smallint,uuid,jsonb)': {
     of: 'DP1, and what an erasure left waiting for an order',
     control: {
       by: 'owner:executive',
