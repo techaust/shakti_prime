@@ -27,7 +27,32 @@ Seat 4 is silent, so seat 9 builds this. Its own findings of the join (`docs/run
 
 ### 25-12-2026, seat 9 (lane 1170), the build
 
-**Usage:** built with Opus 5.6 at high, seat 9 (lane 1170), 25-12-2026. No skill was loaded: no command, table or component library changed. No migration, package or limit changed.
+**Usage:** built with Opus 5.6 at high, seat 9 (lane 1170), 25-12-2026. Everything the brief asks is built. No skill was loaded: no command, table or component library changed. No migration, package or limit changed.
+
+**Red on this branch, with the cause of each.** The suites ran on a new database, and the same cases are red there as on the used one, so none of it is a row left behind or the hour of the day. None is of this branch: it is `join/two` as it stood when it was taken in (`cc3ed5d6d`). `join/two` has a commit since for each, read there and, but for one, not run here; this branch did not take it in again, and mended none.
+
+| Red | Cause | Came with | Mended on `join/two` by |
+|---|---|---|---|
+| `packages/db` attendance-expenses, *answers a person's open check-in to them alone*; `packages/domain` attendance-expenses, *is never another person's, nor one with no check-in* | The tests take somebody off the job with a last day in 2031. Since a last day still to come leaves a person at work (`app.on_staff()`, fu-person-leaves), they are at work until then | the meeting of the visits' tests (`a284caed2`) with fu-person-leaves | `187def5d7` |
+| handover, two (*when anybody who may gives the lead*, *when the platform hands the lead over later*); teams, one (*a lead given to them at the same moment*); teams-work, two (*when a lead is given to somebody of another team*, *seed 704660*) | **A fault of the product:** giving away a lead that was handed to somebody in the inbox is refused, "inbox_item.assign needs its permission": `closeRoutedWork()` fires the event and does not say what its command asked of the caller | `89a6e8ebb` (`feat/vs-assistants`) | `2e172a897`; handover's trail `15a9376e4` |
+| inbox-reads, *says how far the lead has come* | **A fault of the product:** a lead that was called reads as not called, since the inner question compares a call with itself | `89a6e8ebb` | `2e172a897` |
+| playbook, three (*is not approved in words nobody read*, *is not worded back by a form opened before*, *is not retired as a draft*); playbook-check, one (*sees an approval that commits*) | What a rule's page showed is asked in another form, and the tests send the old one | `89a6e8ebb` | `2e172a897` |
+| knowledge-audio, two (*replaces the transcript*, *keeps the colleague's words*) | The same of a transcript | `89a6e8ebb` | `15a9376e4` |
+| agent-refusals, 19 (the two that find the commands, each agent's two, the platform's four and the voice session's) | One cause: the list of valid inputs holds the old form of `knowledge.playbook.edit` | `89a6e8ebb` | `2e172a897` |
+| shared-writes, *stand in the list, each once* | `agents.inbox.complete` asks `assertDecidable()`, through which the scan finds a record of several companies, and stands on no list | `89a6e8ebb` | `ff269ee87`; the file is green here with that commit's two sources put in for one run |
+| `receive-screen.test.tsx`, seven of its 14, red when run alone too | The test's browser cannot scroll, and the notice of what changed scrolls to its first line since `f9f85f2e1`. With that one line out, 14 of 14 | `3c44be92c`, the merge of `fix/fu-field-server` | `187def5d7` |
+
+One more was red once: reports-margins-export, *writes no event and no notification*, which counts every event written on the database since the file began. It was green in the whole run of the morning and twice alone on the same database afterwards; the event it counted is gone, so its cause is **not known**. No command that this branch changed runs in it.
+
+**Checks, on the final code**
+- `pnpm test:security` on 54334, new and empty: `packages/db` 4,059 passed, 1 red (above). That stopped the rest, so the other two ran after it on the same database: `packages/domain` 4,866 passed, 34 red (above); `web` 1,105 passed, 3 skipped, none red. The first minutes of a run of `web` were stopped, so that `domain` came first.
+- Journeys on 54331, seeded once, retries off, pictures not compared, a project at a time: person-leaves, settings-people, hr, home, admin, roles, notifications, help, sign-ins, who-sees-pay. 79 passed on desktop light and on desktop dark with 4 skipped each, 75 on the phone with 8 skipped, none red. The 28 sign-in steps are in each count; every skip is a test of another project.
+- Unit: contracts 403, db 259, domain 4,863, ui 308, tokens 218, copy-lint 20, voice 51, voice-agent 72, tally-connector 151 (1 skipped), web 4,956 (1 skipped) and the seven red above.
+- Typecheck, the whole lint, `format:check`, copy-lint, `db:generate`, `db:docs`, `machines:docs` and the build passed and left nothing to commit. Page weights: 199 pages within their limits, none raised; `/home` 183.2 of 185, `/admin/teams` 208.6 of 210. After them only the journey's own file and this one changed; the journeys' lint and the web typecheck ran again.
+
+**Pictures.** The lead draws `person-leaves.spec.ts/mark-as-left.png` again in the three projects: its words are new. `home-left-sign-in.png` is to be compared in the Linux image: on this machine it differs by 303 pixels where 300 pass, in the edges of the same letters. This machine wrote no picture.
+
+**For the lead at the join.** `join/two` as it stands now (`d883ece27`) meets this branch in one conflict, in `en.json`, of places alone: no key was changed on both sides.
 
 **The merge.** `origin/join/two` (`cc3ed5d6d`) was taken in once, at the start (`eb09d0195`), without a conflict; `feat/vs-settings` was in it already.
 
@@ -46,7 +71,7 @@ The reads of who left and whom the night closed (`listLeftSignIns`, `listNightCl
 - Unit, `packages/domain`: three. `workshop-defaults.test.ts` and `leaving.test.ts` now hold `close`, the second with both sides of midnight in India; the generated page was made again.
 - `person-leaves.test.ts`: 27. *Set `tell` for themselves:* named from the last day on; every Executive told at once; a last day still to come told that morning; nothing closed where the Executives are only told; somebody suspended first reads Left (both settings, a case each). *Follow `close`:* the other 22, which now stand on the morning after the night had its turn. For the first three, two new tests say the same at `close`: named from the day after, and the other Executives asked that morning, once, never the person.
 - `left-sign-ins.test.ts`: two, both of `tell`, which they set themselves. The three that set `close` for themselves no longer do: they prove what stands.
-- Red with either setting, so not of this change: 33 cases in ten files of `packages/domain` (attendance-expenses, handover, knowledge-audio, playbook, playbook-check, teams, teams-work, inbox-reads, agent-refusals, shared-writes) and seven of `receive-screen.test.tsx`. They came with `join/two`; this branch touches none of what they read.
+- The other 33 of `packages/domain` and seven of `web` were red with either setting: the table above.
 - No test was taken out. Only the tests named here as of `tell` set the setting.
 
 **Done when, and how it is proved, on real Postgres with the setting as it stands**
