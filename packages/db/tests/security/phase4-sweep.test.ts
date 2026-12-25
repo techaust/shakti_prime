@@ -575,6 +575,8 @@ const CLOSED: Readonly<Record<string, string>> = {
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.order_loan_gate_now(uuid)':
+    'vs-stock: a loan’s answer, for app.order_loan_gate() and app.dispatch_waits_on_accounts(), which check their callers',
   'app.on_visit_board(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.sync_leave_unavailability(smallint,uuid[])':
@@ -912,7 +914,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
-  'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.order_loan_gate(uuid)': {
+    of: 'J2',
+    beside: 'it answers by app.order_loan_gate_now(), which reads the loan',
+  },
   'app.package_labels_due(text,timestamp with time zone,integer)': {
     of: 'the files’ hourly sweep',
     beside: 'it answers where a company’s package labels past their days are kept',

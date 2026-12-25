@@ -719,11 +719,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.discom_pack_preview(uuid)',
       // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
       'app.dispatch_dcr_problems(uuid)',
+      // The Dispatch list's search, by number, order or customer, for the page's readers.
+      'app.dispatch_find_ids(text,integer,real,smallint,text[],integer)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
       'app.dispatch_search_ids(text,integer,integer)',
+      // Whether Accounts has something to see to before a dispatch leaves, for the store: a yes
+      // or a no, never what it is.
+      'app.dispatch_waits_on_accounts(uuid)',
       // J7: what the platform's worker reads of a document taken in, between its steps.
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
@@ -899,7 +904,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
       // Manager, each checking its grant (stock-counts.test.ts).
       'app.stock_count_bins(uuid)',
-      // H3: the blind-counting policies on the stock tables (owner, question B).
+      // H3: the blind-counting policies on the stock tables (owner, question B), and in which of
+      // the request's companies the counts are blind to the caller (vs-stock).
+      'app.stock_count_blind()',
       'app.stock_count_hidden(smallint,uuid,uuid)',
       'app.stock_count_hides(smallint,uuid)',
       'app.stock_count_hub(uuid)',
