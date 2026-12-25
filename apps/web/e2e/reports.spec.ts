@@ -204,7 +204,7 @@ test.describe('as the Executive, the reports', () => {
       ).toBeVisible();
       await expect(
         page.getByText(/^These are the orders of the leads that came in during these days/),
-      ).toContainText(`worth ${value} were confirmed in these days, as Home counts them.`, {
+      ).toContainText(`worth ${value} were confirmed in these days.`, {
         timeout: 1_000,
       });
     }).toPass({ timeout: 60_000 });
@@ -224,6 +224,7 @@ test.describe('as the Executive, the reports', () => {
     for (const [address, name] of [
       [`/reports/funnel?${WEEK}`, `${LEADS}, in figures`],
       [`/reports/job-cost-variance?company=1&view=segment`, 'Jobs added up by business line'],
+      ['/reports/fulfilment?company=1&period=last_3_months', 'Time to deliver orders, in figures'],
     ] as const) {
       await page.goto(address);
       await opened(page);
@@ -231,7 +232,7 @@ test.describe('as the Executive, the reports', () => {
       await expect(list).toHaveRole('list');
       const row = list.getByRole('listitem').last();
       await row.locator('summary').click();
-      const figure = row.getByText(/^(Value of orders from these leads|Margin)$/);
+      const figure = row.getByText(/^(Value of orders from these leads|Margin|Oldest open, days)$/);
       await figure.scrollIntoViewIfNeeded();
       await expect(figure).toBeInViewport({ ratio: 1 });
       await expectNoAxeViolations(page);
@@ -251,6 +252,79 @@ test.describe('as the Executive, the reports', () => {
         return new Set([...words.getClientRects()].map((at) => Math.round(at.top))).size;
       }),
     ).toBe(1);
+  });
+
+  test('of the stock show what they are opened for at every width, and a side with more of the table says so', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'desktop-light', 'The widths are set here, whatever the project.');
+    const free = page.getByRole('columnheader', { name: 'Free', exact: true });
+    const last = page.getByRole('columnheader', { name: 'In quarantine', exact: true });
+    for (const [address, figure] of [
+      ['stock-on-hand', 'Free'],
+      ['ageing', 'Days since'],
+      ['movements?reason=opening&period=last_3_months', 'Quantity'],
+      ['backorders', 'Waiting'],
+      ['purchase-orders?period=last_3_months', 'Value received'],
+    ] as const) {
+      await page.setViewportSize({ width: 768, height: 900 });
+      await page.goto(`/reports/${address}${address.includes('?') ? '&' : '?'}company=1`);
+      const heading = page.getByRole('columnheader', { name: figure, exact: true });
+      // Orders waiting for stock may be none when this runs; the others have the seed's rows.
+      if (address === 'backorders') {
+        const none = page.getByText('No order waits for stock.');
+        await expect(heading.or(none).first()).toBeVisible();
+        if (await none.isVisible()) continue;
+      }
+      for (const width of [768, 820, 860, 900, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(heading, `${figure} at ${String(width)} px`).toBeInViewport({ ratio: 1 });
+      }
+    }
+
+    // At 820 px the last columns stand out of sight. The side says so, and each way there works.
+    await page.setViewportSize({ width: 820, height: 900 });
+    await page.goto('/reports/stock-on-hand?company=1');
+    const box = page.getByRole('region', { name: 'Stock on hand' });
+    const right = page.locator('[data-side="right"]');
+    const left = page.locator('[data-side="left"]');
+    const start = async () => {
+      await box.evaluate((el) => {
+        el.scrollLeft = 0;
+      });
+      await expect(left).toHaveCount(0);
+      await expect(right).toBeVisible();
+      await expect(last).not.toBeInViewport();
+      await expect(free).toBeInViewport({ ratio: 1 });
+    };
+    await expect(free).toBeVisible();
+    await start();
+    await expectNoAxeViolations(page);
+    // The arrow, as often as there is more; then it goes, and the other side says there is more.
+    await expect(async () => {
+      if ((await right.count()) > 0) await right.locator('button').click({ timeout: 1_000 });
+      await expect(last).toBeInViewport({ ratio: 1, timeout: 1_000 });
+      await expect(right).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(left).toBeVisible();
+    // The keyboard: the table is a stop of its own, and the arrow keys slide it.
+    await start();
+    await box.focus();
+    for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowRight');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(right).toHaveCount(0);
+    // A finger.
+    await start();
+    const at = await box.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round((at?.x ?? 0) + (at?.width ?? 0) / 2),
+      y: Math.round((at?.y ?? 0) + 60),
+      xDistance: -900,
+      gestureSourceType: 'touch',
+    });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(right).toHaveCount(0);
   });
 
   test('say beside the date what is wrong with it, and take the cursor there', async ({ page }) => {
@@ -366,10 +440,13 @@ test.describe('as the Executive, the reports', () => {
     const waiting = steps.getByRole('link', { name: /^[\d,]+ projects?$/ }).first();
     await expect(waiting).toBeVisible();
     await waiting.click();
-    await expect(page).toHaveURL(
-      /\/projects\?company=1&segment=farmer_pumps&step=\w+&state=active/,
-    );
+    await expect(page).toHaveURL(/\/projects\?company=1&segment=farmer_pumps&step=\w+$/);
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+    // The view that lists every project going on, not only those that need somebody.
+    await expect(page.getByRole('link', { name: /^Going on/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 });
 
@@ -396,7 +473,7 @@ test.describe('as a Sales Team Lead, where leads and orders come from', () => {
     await expect(
       page.getByText(/^These are the orders of the leads that came in during these days/),
     ).toBeVisible();
-    await expect(page.getByText(/as Home counts them/)).toHaveCount(0);
+    await expect(page.getByText(/confirmed in these days/)).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^See the orders confirmed/ })).toHaveCount(0);
     // Callers have no orders of their own, so there is no column of their value.
     await expect(table.getByText('Value of orders')).toHaveCount(0);

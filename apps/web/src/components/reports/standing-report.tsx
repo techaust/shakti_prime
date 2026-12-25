@@ -77,8 +77,11 @@ async function StandingReport({
 }) {
   const t = await getTranslations('reportPages');
   const words = WORDS[of];
+  // "3 of 3" under a 3 says the same thing twice.
   const share = (part: number) =>
-    t('figures.shareOf', { part: formatCount(part), all: formatCount(now.all) });
+    part === now.all
+      ? t('figures.every', { n: part })
+      : t('figures.shareOf', { part: formatCount(part), all: formatCount(now.all) });
   const inDays = (n: number) => t('figures.days', { n, nText: formatCount(n) });
   return (
     <>

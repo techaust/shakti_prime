@@ -255,8 +255,8 @@ export async function LeadsReport({
 
 /**
  * Which orders the figures count, and beside them the orders confirmed in the days, by Home's own
- * count, for whoever Home shows it to (review F3): a reader who lays the two pages side by side
- * finds both numbers here, each with its name. A count that could not be read is left out.
+ * count, for whoever reads the company's leads (review F3): an Executive, whose Home shows it, finds
+ * both numbers here, each with its name. A count that could not be read is left out.
  */
 async function OrdersConfirmed({
   confirmed: reading,

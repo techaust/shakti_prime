@@ -91,8 +91,8 @@ export async function readLeadsAndOrdersBefore(
 }
 
 /**
- * The orders confirmed in its days, as Home counts them, read beside it; null for whoever Home
- * shows no such count.
+ * The orders confirmed in its days, by Home's own count, read beside it; null for whoever does not
+ * read the company's leads.
  */
 export async function readOrdersConfirmed(
   rawInput: unknown,

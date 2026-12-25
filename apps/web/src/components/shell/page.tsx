@@ -117,13 +117,19 @@ export function PageLayout({
           )}
         >
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-            <div className="flex items-start gap-x-2.5">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div className={cn('flex items-start gap-x-2.5', form && 'flex-wrap')}>
+              <div
+                className={cn(
+                  'flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1',
+                  // The count goes under the title only where the title would have no room for a word.
+                  form && 'max-w-max grow basis-32',
+                )}
+              >
                 <h1 className="text-h1 min-w-0 tracking-[-0.018em] break-words">{title}</h1>
                 {badge}
               </div>
               {form ? (
-                // Beside the title and never under it, where its empty place would be a gap.
+                // Beside the title, and under it only with very large text: its empty place is a gap there.
                 <span role="status" className="flex h-8 shrink-0 items-center max-md:hidden">
                   {form.count ?? form.noCount}
                 </span>
@@ -141,7 +147,7 @@ export function PageLayout({
               ref={form?.barRef}
               data-action-bar
               className={cn(
-                'foot-bar:bg-surface foot-bar:border-border flex min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
+                'foot-bar:bg-surface foot-bar:border-border flex max-w-full min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
                 form && 'foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1',
                 // A button may be one that this person does not get and draws nothing: More then
                 // stands beside the title, never alone in the bar.
@@ -158,7 +164,9 @@ export function PageLayout({
                       {form.note}
                     </p>
                   ) : null}
-                  <div className="flex items-center gap-2 max-md:items-stretch">{buttons}</div>
+                  <div className="flex max-w-full items-center gap-2 max-md:items-stretch md:flex-wrap md:justify-end">
+                    {buttons}
+                  </div>
                 </>
               ) : (
                 buttons

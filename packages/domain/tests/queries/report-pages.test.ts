@@ -32,7 +32,7 @@ import {
 } from '../../src/queries/inventory/reports';
 import { readStockValuation } from '../../src/queries/inventory/stock';
 import { homeSales, homeSalesBySegment } from '../../src/queries/home/home';
-import { listProjects } from '../../src/queries/projects/list-projects';
+import { readProjectBoard } from '../../src/queries/projects/project-board';
 import {
   readAdRoi,
   readFulfilment,
@@ -497,16 +497,16 @@ describe('days for each project step (point 6)', () => {
           let cursor: string | undefined;
           do {
             const page = await as(who, (c) =>
-              listProjects(c, {
+              readProjectBoard(c, {
+                view: 'going',
                 entityId: E,
                 segment: kind,
                 step: row.key,
-                state: 'active',
                 limit: 100,
                 cursor,
               }),
             );
-            listed += page.items.length;
+            listed += page.rows.length;
             cursor = page.nextCursor ?? undefined;
           } while (cursor !== undefined);
           expect(row.waitingNow, `${role} ${kind} ${row.key}`).toBe(listed);

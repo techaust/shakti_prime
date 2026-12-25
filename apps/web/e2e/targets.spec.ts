@@ -552,6 +552,56 @@ test.describe('the snapshot company’s team lead sets targets', () => {
   });
 });
 
+test.describe('the Executive with changes to save', () => {
+  test.use(signedInAs('snapshotExecutive'));
+
+  test('has the header’s buttons and its title whole at each width, with large text too', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'desktop-light', 'The widths are set here, whatever the project.');
+    await page.goto('/targets?each=day');
+    const calls = await box(page, 'Snapshot Tracked Caller', 'Calls');
+    await calls.fill('77');
+    const save = page.getByRole('button', { name: 'Save 1 change' });
+    await expect(save).toBeVisible();
+    const title = page.getByRole('heading', { name: 'Targets', level: 1 });
+    // Each width with the size of text at which the buttons ran out of the page, or the title broke.
+    for (const [width, text] of [
+      [768, 100],
+      [768, 150],
+      [820, 200],
+      [1024, 200],
+      [1280, 200],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${String(size)}%`;
+      }, text);
+      const said = `${String(width)} px, text at ${String(text)} %`;
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const main = document.querySelector('main')?.getBoundingClientRect().right ?? 0;
+              return [...document.querySelectorAll('[data-action-bar] button')]
+                .filter((button) => button.getBoundingClientRect().right > main)
+                .map((button) => button.textContent);
+            }),
+          said,
+        )
+        .toEqual([]);
+      expect(
+        await title.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+        }),
+        said,
+      ).toBe(1);
+    }
+  });
+});
+
 test.describe('the snapshot company’s tele-caller with a target', () => {
   test.use(signedInAs('snapshotTracker'));
 

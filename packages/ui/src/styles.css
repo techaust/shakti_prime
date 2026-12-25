@@ -140,6 +140,29 @@
 @utility datagrid-head {
   @apply bg-surface-2 text-text-muted border-border text-caption sticky top-0 z-10 h-9 border-b px-3 font-medium whitespace-nowrap;
 }
+/* The side of the table where more of it stands: a shade, and an arrow on the edge beside the headings. */
+@utility datagrid-more {
+  @apply from-text/20 pointer-events-none absolute inset-y-px z-20 w-4 to-transparent;
+  &[data-side='left'] {
+    @apply left-px rounded-l-lg bg-linear-to-r;
+  }
+  &[data-side='right'] {
+    @apply right-px rounded-r-lg bg-linear-to-l;
+  }
+  & > button {
+    /* 24 px to see; a finger has 44. */
+    @apply border-border-strong bg-surface text-text hover:bg-surface-2 pointer-events-auto absolute top-1.5 grid size-6 cursor-pointer place-items-center rounded-full border before:absolute before:-inset-2.5;
+  }
+  &[data-side='left'] > button {
+    @apply -left-3;
+  }
+  &[data-side='right'] > button {
+    @apply -right-3;
+  }
+  & > button > svg {
+    @apply size-4;
+  }
+}
 @utility datagrid-sort {
   @apply hover:text-text inline-flex h-full items-center gap-1 rounded-sm font-medium;
   & > svg {

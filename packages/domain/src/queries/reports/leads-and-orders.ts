@@ -56,8 +56,7 @@ function asked(ctx: ReportCtx, raw: unknown, now: Date) {
 
 /**
  * The orders confirmed in the days themselves, by Home's own statement (`salesBySegmentSql()`), for
- * whoever Home answers: a person who reads the company's leads. Null for anyone else. Row security
- * decides the orders, as it does there. A read of its own, with the page's own input: over a year
+ * whoever reads the company's leads. Null for anyone else. Row security decides the orders. A read of its own, with the page's own input: over a year
  * it takes 40 ms, which the report beside it need not wait for.
  */
 export async function readOrdersConfirmed(

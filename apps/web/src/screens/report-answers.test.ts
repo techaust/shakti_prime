@@ -316,18 +316,24 @@ describe('the other answers', () => {
     );
   });
 
-  it('the jobs added up, and how many are in the margin with their costs alone', () => {
-    const groups = (jobs: number, noRevenueJobs: number) =>
+  it('the jobs added up, and how many the margin leaves out, and why', () => {
+    const groups = (jobs: number, noRevenueJobs: number, creditedJobs = 0) =>
       read(
         jobGroupsAnswer({
-          totals: { jobs, noRevenueJobs },
+          totals: { jobs, noRevenueJobs, creditedJobs },
         } as JobCostsAgainstBudgetDto['answer']),
       );
     expect(groups(98, 97)).toBe(
-      '*98 jobs* were confirmed in these days. 97 are not invoiced yet, so only their costs are in the margin.',
+      '*98 jobs* were confirmed in these days. 97 are not invoiced yet, so their costs are left out of the margin.',
     );
     expect(groups(1, 1)).toBe(
-      '*1 job* was confirmed in these days. 1 is not invoiced yet, so only its costs are in the margin.',
+      '*1 job* was confirmed in these days. 1 is not invoiced yet, so its costs are left out of the margin.',
+    );
+    expect(groups(8, 3, 2)).toBe(
+      '*8 jobs* were confirmed in these days. 1 is not invoiced yet, so its costs are left out of the margin. 2 were credited in full, so they are left out of the margin.',
+    );
+    expect(groups(2, 1, 1)).toBe(
+      '*2 jobs* were confirmed in these days. 1 was credited in full, so it is left out of the margin.',
     );
     expect(groups(4, 0)).toBe('*4 jobs* were confirmed in these days.');
     expect(groups(0, 0)).toBe('No orders were confirmed in these days.');

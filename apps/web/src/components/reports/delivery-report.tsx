@@ -12,6 +12,7 @@ import type { ActionResult } from '../../actions/result';
 import { formatCount } from '../../screens/format';
 import { deliveryAnswer } from '../../screens/report-answers';
 import { difference } from '../../screens/report-differences';
+import { OpenRows } from './open-rows';
 import { ReportAnswer, ReportFigures, WithEarlier } from './report-parts';
 
 const COLUMNS = ['confirmed', 'delivered', 'usual', 'slow', 'open', 'oldestOpen'] as const;
@@ -63,6 +64,7 @@ export async function DeliveryReport({
       cell: (row: FulfilmentRowDto) => FIGURES[id](row),
     })),
   ];
+  const caption = t('table.caption', { report: t('library.reports.fulfilment.name') });
   return (
     <>
       <ReportAnswer answer={deliveryAnswer(totals)} />
@@ -138,16 +140,47 @@ export async function DeliveryReport({
       )}
       {report.rows.length === 0 ? null : (
         <Section title={t('table.title')}>
-          <PlainTable
-            caption={t('table.caption', { report: t('library.reports.fulfilment.name') })}
-            columns={columns}
-            rows={report.rows}
-            rowKey={(row) => row.segment}
-            foot={{
-              label: t('table.all'),
-              values: Object.fromEntries(COLUMNS.map((id) => [id, FIGURES[id](totals)])),
-            }}
-          />
+          <div className="@container">
+            {/* On a phone the table is rows by itself; its six figures need 44rem, and between the two
+                each line is a row that opens, so that none of them is out of sight. */}
+            <div className="@max-[44rem]:@md:hidden">
+              <PlainTable
+                caption={caption}
+                columns={columns}
+                rows={report.rows}
+                rowKey={(row) => row.segment}
+                foot={{
+                  label: t('table.all'),
+                  values: Object.fromEntries(COLUMNS.map((id) => [id, FIGURES[id](totals)])),
+                }}
+              />
+            </div>
+            <div className="hidden @max-[44rem]:@md:block">
+              <OpenRows
+                label={caption}
+                rows={[
+                  ...report.rows.map((row) => ({ id: row.segment, name: lineOf(row), of: row })),
+                  { id: 'all', name: t('table.all'), of: totals },
+                ].map(({ id, name, of }) => ({
+                  id,
+                  name,
+                  under: t('table.ordersConfirmed', {
+                    n: of.orders,
+                    shown: formatCount(of.orders),
+                  }),
+                  line:
+                    of.medianDays === null
+                      ? t('table.noneDelivered')
+                      : t('table.usuallyTook', { n: of.medianDays, nText: plain(of.medianDays) }),
+                  facts: COLUMNS.map((figure) => ({
+                    id: figure,
+                    label: t(`table.columns.${figure}`),
+                    value: FIGURES[figure](of),
+                  })),
+                }))}
+              />
+            </div>
+          </div>
         </Section>
       )}
     </>

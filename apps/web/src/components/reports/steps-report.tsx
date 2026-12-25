@@ -22,13 +22,12 @@ import { ReportAnswer, ReportFigures, ReportNote, WithEarlier } from './report-p
 
 type StepsBefore = Extract<ReportBeforeDto, { report: 'project_cycle' }>;
 
-/** The projects of a kind that wait at a step now, whenever they started: the Projects list. */
+/** The projects of a kind that wait at a step now, whenever they started: Going on, of Projects. */
 const waitingHref = (entityId: number, segment: string, step: string) =>
   `/projects?${new URLSearchParams({
     company: String(entityId),
     segment,
     step,
-    state: 'active',
   }).toString()}` as Route;
 
 /**
@@ -90,7 +89,8 @@ export async function StepsReport({
       header: t('table.columns.slowOnes'),
       align: 'end',
       numeric: true,
-      cell: (row) => inTable(row.p90Days),
+      // A step only waited at says "None yet" once, under its usual days.
+      cell: (row) => (row.p90Days === null ? '–' : inTable(row.p90Days)),
     },
     {
       id: 'waitingNow',

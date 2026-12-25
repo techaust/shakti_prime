@@ -1,4 +1,5 @@
 import type {
+  JobCostGroupDto,
   JobCostRowDto,
   JobCostsAgainstBudgetDto,
   ConfirmedOrdersDto,
@@ -139,7 +140,7 @@ describe('where leads and orders come from', () => {
     );
   });
 
-  it('sets the orders confirmed in the days beside those of the leads, as Home counts them (F3)', async () => {
+  it('sets the orders confirmed in the days beside those of the leads, in words true for each reader (F3, N2)', async () => {
     const page = (
       answer: ActionResult<ConfirmedOrdersDto | null>,
       href?: Route,
@@ -159,7 +160,7 @@ describe('where leads and orders come from', () => {
     const href = '/reports/fulfilment?company=1' as Route;
     const said = await text(page(confirmed, href));
     expect(said).toContain(
-      'These are the orders of the leads that came in during these days, whenever the order was confirmed. 105 orders worth ₹98,76,543.00 were confirmed in these days, as Home counts them. See the orders confirmed in these days',
+      'These are the orders of the leads that came in during these days, whenever the order was confirmed. 105 orders worth ₹98,76,543.00 were confirmed in these days. See the orders confirmed in these days',
     );
     expect(await sent(page(confirmed, href))).toContain(`href="${href}"`);
     // Whoever may not open them reads the count without the way there.
@@ -168,9 +169,7 @@ describe('where leads and orders come from', () => {
       'For Farmer pumps, 105 orders worth ₹98,76,543.00 were confirmed in these days',
     );
     const none = { ok: true, data: { orders: 0, ordersValue: '0.00' } } as const;
-    expect(await text(page(none, href))).toContain(
-      'No order was confirmed in these days, as Home counts them. ',
-    );
+    expect(await text(page(none, href))).toContain('No order was confirmed in these days. ');
     // A team lead is told of no company's count, only which orders these are; so is anybody when
     // the count could not be read, and the report beside it stands.
     for (const untold of [
@@ -180,7 +179,7 @@ describe('where leads and orders come from', () => {
       const lead = await text(page(untold, href));
       expect(lead).toContain('These are the orders of the leads that came in during these days');
       expect(lead).toContain('Facebook adverts 252');
-      expect(lead).not.toMatch(/as Home counts them|See the orders/);
+      expect(lead).not.toMatch(/confirmed in these days|See the orders/);
     }
   });
 
@@ -261,6 +260,7 @@ const job = (name: string, over: Partial<JobCostRowDto['rollup']>): JobCostRowDt
       margin: '111000.00',
       marginShareBp: 2242,
       noRevenue: false,
+      credited: false,
       budgetIncomplete: false,
       ...over,
     },
@@ -312,8 +312,16 @@ describe('job costs against budget', () => {
     expect(page).toMatch(/Sikar order SO-Sikar ₹3,10,000\.00 ₹3,38,000\.00 No full budget/);
   });
 
-  it('added up by business line opens each line to all its figures where the table does not fit (F11)', async () => {
-    const group = {
+  it('tells a job credited in full from one not invoiced yet', async () => {
+    const report = jobs();
+    report.answer.rows = [job('Phulera', { noRevenue: true, credited: true })];
+    const page = await jobsPage(report, false);
+    expect(page).toMatch(/Phulera .*₹46,000\.00 Credited in full –/);
+    expect(page).not.toMatch(/Not yet|After the invoice/);
+  });
+
+  const lineOf = (over: Partial<JobCostGroupDto> = {}) =>
+    ({
       key: 'farmer_pumps',
       name: null,
       jobs: 12,
@@ -325,27 +333,34 @@ describe('job costs against budget', () => {
         other: '0.00',
       },
       totalCost: '384000.00',
-      budget: '400000.00',
-      variance: '-62000.00',
+      budget: '300000.00',
+      budgetedMaterial: '290000.00',
+      variance: '-10000.00',
       revenue: '495000.00',
       margin: '111000.00',
       marginShareBp: 2242,
       noRevenueJobs: 0,
+      creditedJobs: 0,
       budgetIncompleteJobs: 0,
-    };
-    const report = {
-      answer: { groupBy: 'segment', truncated: false, groups: [group], totals: group },
-      budget: null,
-    } as unknown as JobCostsAgainstBudgetDto;
-    const page = await sent(
-      <JobsReport
-        report={report}
-        onlyOver={false}
-        allRows={false}
-        allRowsHref={HREF}
-        allJobsHref={HREF}
-      />,
-    );
+      ...over,
+    }) as JobCostGroupDto;
+  const added = (group: JobCostGroupDto) => (
+    <JobsReport
+      report={
+        {
+          answer: { groupBy: 'segment', truncated: false, groups: [group], totals: group },
+          budget: null,
+        } as unknown as JobCostsAgainstBudgetDto
+      }
+      onlyOver={false}
+      allRows={false}
+      allRowsHref={HREF}
+      allJobsHref={HREF}
+    />
+  );
+
+  it('added up by business line opens each line to all its figures where the table does not fit (F11)', async () => {
+    const page = await sent(added(lineOf()));
     const rows = [...page.matchAll(/<details.*?<\/details>/gs)].map(([row]) =>
       row.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' '),
     );
@@ -354,6 +369,22 @@ describe('job costs against budget', () => {
     for (const figure of ['Other costs', '₹46,000.00', 'Invoiced', '₹4,95,000.00', 'Margin']) {
       expect(rows[0]).toContain(figure);
     }
+  });
+
+  it('added up sets the budget beside the material of the same jobs, and says when there are none', async () => {
+    // Two of the twelve jobs have no full budget: their material is in no sum beside a budget.
+    const some = await text(added(lineOf({ budgetIncompleteJobs: 2 })));
+    expect(some).toContain(
+      'Farmer pumps 12 ₹3,00,000.00 ₹2,90,000.00 -₹10,000.00 ₹46,000.00 ₹4,95,000.00 ₹1,11,000.00 (22.42%)',
+    );
+    expect(some).toContain('The budget and the material count only jobs with a full budget.');
+    const none = { budgetIncompleteJobs: 12, noRevenueJobs: 12, marginShareBp: null };
+    expect(await text(added(lineOf(none)))).toContain(
+      'Farmer pumps 12 No full budget – – ₹46,000.00 Not yet –',
+    );
+    expect(await text(added(lineOf({ ...none, creditedJobs: 12 })))).toContain(
+      'Farmer pumps 12 No full budget – – ₹46,000.00 Credited in full –',
+    );
   });
 
   it('says of how many jobs a count is, once the report stopped at its limit', async () => {
@@ -459,6 +490,8 @@ describe('days', () => {
       />,
     );
     expect(delivery).toContain('Farmer pumps 4 4 Under a day 2 1 Under a day');
+    // Where the table does not fit, a line says what it is opened for and opens to the rest (N1).
+    expect(delivery).toContain('Farmer pumps 4 orders confirmed usually under a day');
   });
 
   it('say where projects wait though none started in the days chosen (F4)', async () => {
@@ -469,7 +502,7 @@ describe('days', () => {
     expect(page).toContain(
       'No projects of this kind started in these days. 28 projects that started on other days wait at a step now.',
     );
-    expect(page).toContain('1. Survey None yet – None yet 27 projects');
+    expect(page).toContain('1. Survey None yet – – 27 projects');
   });
 });
 
@@ -494,6 +527,7 @@ describe('how long the oldest has waited', () => {
     );
     expect(loans).toContain('Applied 3 12 days');
     expect(loans).toContain('Paid out 2 –');
+    expect(loans).toContain('Waiting now 3 3 of 6');
     expect(loans).not.toMatch(/337|40 days/);
     const applications = await text(
       <SubsidiesReport
@@ -514,6 +548,29 @@ describe('how long the oldest has waited', () => {
     );
     expect(applications).toContain('3 12 days');
     expect(applications).not.toMatch(/337|40 days/);
+  });
+});
+
+describe('a figure that is the whole', () => {
+  it('says so in words, never as "3 of 3" under a 3', async () => {
+    const waiting = (loans: number) =>
+      text(
+        <LoansReport
+          report={{
+            report: 'loan_status',
+            entityId: 1,
+            from: '2026-12-01',
+            to: '2026-12-24',
+            rows: [{ state: 'applied', loans, oldestDays: 12 }],
+            loans,
+            truncated: false,
+          }}
+        />,
+      );
+    expect(await waiting(3)).toContain(
+      'Waiting now 3 All of them Paid out or turned down 0 0 of 3',
+    );
+    expect(await waiting(1)).toContain('Waiting now 1 The only one');
   });
 });
 

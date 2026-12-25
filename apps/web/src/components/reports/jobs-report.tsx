@@ -65,7 +65,7 @@ export async function JobsReport({
     );
   const margin = ({ rollup }: JobCostRowDto) =>
     rollup.noRevenue ? (
-      <span className="text-text-muted">{t('jobs.afterInvoice')}</span>
+      <span className="text-text-muted">{rollup.credited ? '–' : t('jobs.afterInvoice')}</span>
     ) : (
       <>
         {formatRupees(rollup.margin)}
@@ -81,7 +81,10 @@ export async function JobsReport({
     ['other', (job) => formatRupees(otherCosts(job.rollup))],
     [
       'invoiced',
-      (job) => (job.rollup.noRevenue ? t('jobs.notInvoiced') : formatRupees(job.rollup.revenue)),
+      ({ rollup }) =>
+        rollup.noRevenue
+          ? t(rollup.credited ? 'jobs.credited' : 'jobs.notInvoiced')
+          : formatRupees(rollup.revenue),
     ],
     ['margin', margin],
   ] as const satisfies readonly (readonly [string, (job: JobCostRowDto) => ReactNode])[];
@@ -256,14 +259,22 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
       : isOneOf(REPORT_SEGMENTS, group.key)
         ? names(`segments.${group.key}`)
         : names('jobCostVariance.noSegment');
+  // Jobs without a full budget are in none of the three budget sums, and jobs without an invoice in
+  // neither the invoiced sum nor the margin: a line made of such jobs alone says so, never ₹0.
+  const budgeted = (g: JobCostGroupDto) => g.budgetIncompleteJobs < g.jobs;
+  const invoiced = (g: JobCostGroupDto) => g.noRevenueJobs < g.jobs;
   const FIGURES = {
     jobs: (g: JobCostGroupDto) => formatCount(g.jobs),
-    budget: (g: JobCostGroupDto) => formatRupees(g.budget),
-    material: (g: JobCostGroupDto) => formatRupees(g.costs.material),
-    against: (g: JobCostGroupDto) => formatRupees(g.variance),
+    budget: (g: JobCostGroupDto) => (budgeted(g) ? formatRupees(g.budget) : t('jobs.noFullBudget')),
+    material: (g: JobCostGroupDto) => (budgeted(g) ? formatRupees(g.budgetedMaterial) : '–'),
+    against: (g: JobCostGroupDto) => (budgeted(g) ? formatRupees(g.variance) : '–'),
     other: (g: JobCostGroupDto) => formatRupees(otherCosts(g)),
-    invoiced: (g: JobCostGroupDto) => formatRupees(g.revenue),
+    invoiced: (g: JobCostGroupDto) =>
+      invoiced(g)
+        ? formatRupees(g.revenue)
+        : t(g.creditedJobs === g.jobs ? 'jobs.credited' : 'jobs.notInvoiced'),
     margin: (g: JobCostGroupDto) => {
+      if (!invoiced(g)) return '–';
       const share = marginShareText(g.marginShareBp);
       return share === null ? formatRupees(g.margin) : `${formatRupees(g.margin)} (${share})`;
     },
@@ -314,7 +325,9 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
                 id,
                 name,
                 under: t('jobs.count', { n: group.jobs, shown: formatCount(group.jobs) }),
-                line: t('jobs.marginOf', { margin: FIGURES.margin(group) }),
+                line: invoiced(group)
+                  ? t('jobs.marginOf', { margin: FIGURES.margin(group) })
+                  : t('jobs.noMargin'),
                 facts: GROUP_COLUMNS.map((column) => ({
                   id: column,
                   label: t(`jobs.columns.${column}`),
@@ -325,6 +338,7 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
           </div>
         </div>
         {byEngineer ? <ReportNote>{t('jobs.engineers')}</ReportNote> : null}
+        <ReportNote>{t('jobs.sums')}</ReportNote>
         <ReportNote>{t('jobs.revenue')}</ReportNote>
       </Section>
     </>

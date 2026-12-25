@@ -280,15 +280,17 @@ export function jobsAnswer({ answer, budget }: JobCostsAgainstBudgetDto): Said[]
 }
 
 /**
- * The jobs added up by business line or engineer: how many there are, and how many of them are in the
- * margin with their costs alone, since a margin read without that looks worse than it is.
+ * The jobs added up by business line or engineer: how many there are, and how many of them the
+ * margin leaves out, since nothing is invoiced on them yet or all of it was credited.
  */
 export function jobGroupsAnswer({ totals }: JobCostsAgainstBudgetDto['answer']): Said[] {
   if (totals.jobs === 0) return [said('noJobs')];
+  const notYet = totals.noRevenueJobs - totals.creditedJobs;
   return [
     said('jobsConfirmed', counted('jobs', totals.jobs)),
-    ...(totals.noRevenueJobs === 0
+    ...(notYet === 0 ? [] : [said('jobsNotInvoiced', counted('jobs', notYet))]),
+    ...(totals.creditedJobs === 0
       ? []
-      : [said('jobsNotInvoiced', counted('jobs', totals.noRevenueJobs))]),
+      : [said('jobsCredited', counted('jobs', totals.creditedJobs))]),
   ];
 }
