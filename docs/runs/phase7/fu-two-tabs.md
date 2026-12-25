@@ -481,26 +481,42 @@ The three suites whole; the phone and the dark theme beyond the question and the
 
 What holds so far, at `6b917488a`: ten links pressed while the person reads, a tab that hears nothing, a look without an answer, Back, Forward, reload, three tabs, a new tab: no page stood under the other's name, each waited 0.1 to 0.3 seconds. An ordinary press never waits and loads once, for a person of one company, of two and of four. With words in the help panel as the other page comes, the tab asks, and both answers end well.
 
-**How long E3 stands, and what a press on such a row does.** In an ordinary tab the list was still mixed 0.7 seconds after "Load more", and right when looked at again 4 seconds later. By the code it stands until 1.5 seconds after the last press, key or scroll, plus the reload, so a caller who goes on sorting and scrolling keeps it for as long as they do. The exact time was not measured. A press on a row of the other company opened that company's own customer, and the tab went over to that company (seen in a tab that did not hear). So the wrong name stands over the list, not over the record that is opened.
+**How long E3 stands, and what a press on such a row does.** Measured in an ordinary tab, frame by frame: after one press of "Load more" the mixed list stood for **1.3 seconds**; for a person who went on scrolling it stood **for as long as they did, 7.3 seconds** in the trial. The tab waits for a pause of 1.5 seconds, so a caller who sorts and scrolls without one keeps the other company's leads under this company's name, and a tab that did not hear keeps them until it comes to the front. **A press on such a row opens the right record under the right name:** the other company's own customer, and the tab goes over to that company (seen in an ordinary tab and in one that did not hear). So the wrong name stands over the list, not over the record that is opened.
 
-**Two more, both low, both seen:**
+**Three more, all low, all seen:**
 
 | # | Where | What | Mend |
 |---|---|---|---|
 | E4 | `screens/opened-for.tsx` (`InViewOnly`), `screens/after-page.tsx` | **The page that waits can stay.** Its way on is in the late part of the frame. When that code does not come although there is a signal, the grey block stays: 14 seconds and more in the trial, with nothing said, until the person leaves the tab and comes back. | After a few seconds without an answer `InViewOnly` loads the page itself |
 | E5 | `files/send-file.ts` (`RETRYABLE`) | **A file whose upload ends while the tab asks is lost after "Go on here".** Its last step is refused for the company, the page says "Choose that company at the top", where it already stands, and there is no "Try again". | `company_changed` into `RETRYABLE` |
+| E6 | `screens/leaving.ts` (`noSignal()`) | **No signal in a page's first moment is not said**, below. | Keep the last one unheard, and say it as the listener comes |
 
 **The findings 1 to 8 at `6b917488a`:**
 - **1** holds for pages, as above, and not for lists (E3).
 - **2** holds: an uploaded photo of a quality check has the tab ask. The import page's file on its way asks too, and is kept but for E5. A file refused for its kind, or whose upload failed, does not hold the tab. Two uploaders at once were not tried.
 - **3**: weighed here, all 153 pages inside their limits; `/calling` 198.8, an order's page 211.4, `/settings/notifications` 183.8, `/admin/teams` 207.2, `/converting` 201.2, `/converters` 203.8, as reported.
-- **4 and 5**: read, and seen for an upload alone. **6 and 8**: read. **7**: not tried again yet.
+- **4 and 5** hold: the writes and the mends, below. **6** holds but for E6. **7 and 8** hold: the mends taken out, below.
 - `asItsCommandSays()`, by reading, tells nothing of a company: its sentence names none, and it depends only on what the screen sent and what the person has in view.
 
+#### The writes that now send their companies
+**A right one passes, one from the other company is refused with the true sentence.** Tried on Postgres through the actions themselves, and in the browser.
+- **Right ones, on Postgres, with what the screen sends beside them:** "Taking new leads" and the stock report, with the company alone or both in view and opened for one or both; an upload and its end; a customer's paper, a vault file (shown and saved) and a voice note opened; a salary sheet whose file the store refused once, made again. All pass, and each opening stands in the audit trail as before.
+- **Right ones, in the browser:** the journeys of the dial with its recording, documents, the papers waiting, the vault with its recordings, the Inventory home with its report, salary sheets, the handover and the frame, without comparing pictures: 112 passed, 2 failed, neither for the company. "Has all their leads moved" does not find its person, who is past the first page of Team members after my trials on this database. "Nothing in the top bar is cut" measures the bar while the menu beside it still widens: it passed once in three, and its picture is right. The slice does not touch what it measures.
+- **From the other company:** all fifteen of `two-tabs.test.ts` answer `company_changed`, the salary sheet's file of a real version too.
+
+#### No signal before the late part has loaded
+**The page stays, and nothing is said (E6).** With the late part held back, Enter in the search box closed it and did nothing, in silence; the event had no listener, and nothing was said later either, as the part was there and the signal back. With the part loaded the sentence comes. It takes a signal lost in the first moment of a page, and nothing is lost by it.
+
+#### The mends taken out
+Each put back; a unit test or a suite on Postgres had to fail. Where the files that bear on it said nothing, all unit tests of `web` ran.
+- **The four of finding 7: all are noticed now**, each by its own case: the company a form names, the companies of a talk, the tab kept during a talk, Back with a page as it stood.
+- **Of the new ones 26 are noticed:** the page of another company drawn, not telling the tab, not opened again, not drawn again after "Go on here", looked at late; the question and the late part asked for once the signal is back; the uploader's mark and its reader; the look after a refused question, talk, upload, file and presence; the companies left out of "Taking new leads", of a paper opened, of a dial; `asItsCommandSays()`; the sentence of no signal; the provider round the frame; a page with its own header without `DrawnFor`; a company taken apart in a command.
+- **E7, low: eight are noticed by no unit test or suite.** Three stand on a journey (by its title and steps; not run without them): `DrawnFor` comparing nothing, the look after a refused save, and the page's own question before "Change this tab". **Five stand on nothing:** the look after a refused read in `useQuery()`, the look in the queue of waiting papers, the companies of a recording (`play-recording.tsx`: a call without its last argument, which neither `bare-keys` nor the types see), the search box that goes on with no signal, and `unkeyedOptions()` keeping the key it is there to leave out. The first matters most, since the mend of E3 stands on it.
+- `drawn-for.test.ts` said nothing either of a page whose `Page` was put away while its import stayed: the same gap as E1.
+
 #### Where it stands
-- **Done:** the round in the browser, the weights, E1 to E5.
-- **Not done:** the mends taken out. Two were tried, both in the uploader (its mark, and an uploaded file counting as one), and a test noticed each; the four of finding 7 and all others are open, on Postgres as well. Then, as right writes that must not be refused: the dial, the openings, the downloads, the recording, "Taking new leads", the stock report, the salary sheet's file, a voice proposal; and the no-signal event that comes before the late part.
-- **What failed last:** nothing; the run of the mends was stopped by hand, and the file it held is put back.
-- **Next step:** that run again, first the four of finding 7.
-- **Not on GitHub:** this commit, until it is joined. The worktree holds nothing else. The database 54331 holds the journeys' seed and a few rows of the trials, nothing to keep.
-- **My word so far:** not yet to `main` with the join; first E1 and E3, and the rest of this list.
+**Done.** E1 to E5 reached seat 11 early and are mended on the branch by its report's commits (`bc327be03`, `f3cbfc1ab`). I read these and ran my own search for pages and writes over them: no page is silent any more, and no write goes without its companies. **I did not try them in the browser.** Open are E6 and E7, both low, for a follow-up; of E7 a case for `useQuery()` belongs with the join.
+
+Not checked: the suites whole, the phone and the dark theme, two uploaders at once, a voice proposal as a right write, and the joined branch built.
+
+**It may go to `main` with the join,** once the join's own checks are green, `two-tabs` among its journeys, and with a case that fails when `useQuery()` no longer looks after a refused read. Nothing I found stands against it.
