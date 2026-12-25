@@ -345,7 +345,8 @@ revoke execute on function app.visits_waited_for(uuid, uuid[], timestamptz)
 
 --    app.visit_untold(project, visit): the start of a confirmed visit still to come, and who last
 --    changed it, when somebody of the customer may expect otherwise: they were last told another
---    start of it, or that nobody comes at this one. No row while no earlier word is untrue.
+--    start of it, or that nobody comes at this one, as far as anybody knows: that word counts once
+--    WhatsApp has it, a later booking only once it was sent. No row while no earlier word is untrue.
 create or replace function app.visit_untold(p_project uuid, p_visit uuid)
   returns table (starts_at timestamptz, changed_by uuid)
   language sql stable set search_path = '' as $$
@@ -356,19 +357,24 @@ create or replace function app.visit_untold(p_project uuid, p_visit uuid)
      and (exists (select 1 from app.visits_told(p_project, array[p_visit]) t
                    where t.told_at <> v.starts_at)
           or exists (
-            select 1 from (
-              select distinct on (app.whatsapp_chat_phone(s.thread_id)) s.milestone
-                from public.whatsapp_milestone_sends s
-                join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
-               where s.milestone in ('visit_booked', 'visit_reminder', 'visit_cancelled')
-                 and s.subject_kind = 'project'
-                 and s.subject_id in (select app.visit_customer_projects(p_project))
-                 and v.starts_at = any (s.visit_times)
-                 and (m.status in ('sent', 'delivered', 'read')
-                      or app.whatsapp_answer_unknown(m.status, m.send_attempted_at, m.error_code,
-                                                     m.provider_message_id))
-               order by app.whatsapp_chat_phone(s.thread_id), m.send_attempted_at desc, s.id desc) w
-             where w.milestone = 'visit_cancelled'))
+            select 1 from public.whatsapp_milestone_sends c
+              join public.whatsapp_messages cm on cm.id = c.message_id and cm.entity_id = c.entity_id
+             where c.milestone = 'visit_cancelled' and c.subject_kind = 'project'
+               and c.subject_id in (select app.visit_customer_projects(p_project))
+               and v.starts_at = any (c.visit_times)
+               and cm.send_attempted_at is not null
+               and (cm.status in ('queued', 'sent', 'delivered', 'read')
+                    or app.whatsapp_answer_unknown(cm.status, cm.send_attempted_at, cm.error_code,
+                                                   cm.provider_message_id))
+               and not exists (
+                 select 1 from public.whatsapp_milestone_sends b
+                   join public.whatsapp_messages bm on bm.id = b.message_id and bm.entity_id = b.entity_id
+                  where b.milestone in ('visit_booked', 'visit_reminder') and b.subject_kind = 'project'
+                    and b.subject_id in (select app.visit_customer_projects(p_project))
+                    and v.starts_at = any (b.visit_times)
+                    and app.whatsapp_chat_phone(b.thread_id) = app.whatsapp_chat_phone(c.thread_id)
+                    and bm.status in ('sent', 'delivered', 'read')
+                    and bm.send_attempted_at > cm.send_attempted_at)))
 $$;
 --> statement-breakpoint
 revoke execute on function app.visit_untold(uuid, uuid)
@@ -649,10 +655,11 @@ begin
     return;
   end if;
   -- Asked with the chat held: a person hears once of one act, whichever chat it was asked for, and
-  -- of two visits cancelled for one time only the first is told.
+  -- of two visits cancelled for one time only the first is told, also when nobody knows whether that
+  -- arrived: the office calls then.
   if p_milestone = 'visit_cancelled'
      and (app.visit_cancel_covered(p_subject_id, v_visits, v_asked, v_times)
-          or app.visit_times_called_off(p_subject_id, v_thread, v_times, v_visits)) then
+          or app.visit_times_called_off(p_subject_id, v_thread, v_times, v_visits, true)) then
     return query select 'already'::text, null::uuid, null::uuid;
     return;
   end if;

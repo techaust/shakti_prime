@@ -125,6 +125,20 @@ describe('a cancellation that did not go while another visit stood at its time',
     );
     expect(called.sort()).toEqual([first.id, other.id].sort());
   });
+
+  it('nor again when the event of a visit nobody was told of comes once more', async () => {
+    const project = await projectOf(await customer());
+    const told = await toldVisit(project, 3 * DAY_MS);
+    const never = await visitOf(project, told.startsAt);
+    await cancelByHand(never);
+    await deliver(await eventsOf([never]));
+    await cancelByHand(told);
+    await deliver(await eventsOf([told]));
+    await sender(undefined, { silent: 'lost' }).send((await cancellations(project))[0]?.id);
+    await deliver(await eventsOf([never]));
+    expect(await cancellations(project)).toHaveLength(1);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
 });
 
 describe('a visit that becomes another customer’s leaves its time too', () => {

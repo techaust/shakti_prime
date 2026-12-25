@@ -1,6 +1,12 @@
 import { newId, type WhatsAppMilestone } from '@shakti/contracts';
 import { asMigrator, createTestUser, onFormerNumber } from '@shakti/db/testing';
-import { executeQuery, listNotices, moveSlot, visitTimeWords } from '@shakti/domain';
+import {
+  claimWhatsAppMessage,
+  executeQuery,
+  listNotices,
+  moveSlot,
+  visitTimeWords,
+} from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import { sweepWaitingMessages } from '../src/workers/messaging/sweep-waiting';
 import { pushMessageOf } from '../src/workers/notify/deliver-notices';
@@ -34,6 +40,7 @@ import {
   toldVisit,
   prepareVisitMessages,
   visitOf,
+  workers,
   writes,
   type Customer,
   type Project,
@@ -412,6 +419,23 @@ describe('a visit booked again for a time the customer heard nobody comes at', (
     await sender(undefined, { refuses: true }).send(await tellAgain(project, again));
     expect(await timeNotTold(project)).toEqual([manager.id]);
   });
+
+  it('also while WhatsApp has the word that nobody comes and has not answered', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    const messageId = (await cancellations(project))[0]?.id ?? '';
+    expect(await run(workers(), claimWhatsAppMessage, { entityId: E, messageId })).toMatchObject({
+      claimed: true,
+    });
+    await stops(c.threadId);
+    const again = await visitOf(project, first.startsAt, 'proposed');
+    await confirmVisit(again);
+    await tellAgain(project, again);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+  });
 });
 
 describe('a move WhatsApp did not answer for', () => {
@@ -495,6 +519,20 @@ describe('a message a worker took and never answered for', () => {
     expect(worker.sent).toEqual([]);
     expect(await cancellations(project)).toHaveLength(1);
     expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('has the office call too when it books a time they heard nobody comes at', async () => {
+    const project = await projectOf(await customer());
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    await sender().send((await cancellations(project))[0]?.id);
+    const again = await visitOf(project, first.startsAt, 'proposed');
+    await confirmVisit(again);
+    await takenAgo(project, await tellAgain(project, again), 65);
+    await sweep();
+    await sweep();
+    expect(await timeNotTold(project)).toEqual([manager.id]);
   });
 
   it('counts as one the customer may have read, before and after it is settled', async () => {
