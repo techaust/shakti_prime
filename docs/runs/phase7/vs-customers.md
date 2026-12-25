@@ -495,3 +495,11 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 **No critical and no high finding: nothing in the data, the rights or the writes that I tried stops the merge** (seat 5 looks at data and rights again, in its own section). **One fix round first:** R1, since CI would stop on it; then S1, S2, D1 and S4, which are small and are what "nothing lost" and the caller's job promise. S9 is the kit's. D2, D3, D4, S5 to S8 can follow. D5, D6 and S3 are the lead's to decide.
 
 **Not checked:** the security suite whole, `documents.spec.ts` and the reading model, the journeys in dark and on the phone, the plans at 50,000 rows (read, not run), Lighthouse, the pictures in Linux, a real phone or screen reader, high contrast, a Field Engineer's and a Store Manager's own customers (they had none here), and pairs of leads on their page.
+
+### 25-12-2026, seat 5 (lane 1111): the data and the rights
+
+Opus 5.6 at high, in the cloud, on the code of `1700477da`, database on 54331. I built none of this slice. In work; the verdict comes first here once every part is in.
+
+#### 1. Joining and separating beside other writes
+
+**How (run, not read).** 27 commands of a customer's work (a person, a place, a note, a consent given and withdrawn, an enquiry, a known customer's new lead, a task, a lead given out, lost or put off, a call logged, a missed call, a chat's first and next message, a message sent, a quote accepted, an order confirmed and cancelled, a loan recorded and sanctioned, a payment matched, a proforma, a paper sent and filed, a claim, a project given out, an erasure), each on two customers with a row in every table. The command is stopped before **every one of its statements** in turn while a join of its customer starts in a second transaction; then the join is held and the command comes behind it; then either side rolls back; and all of it again with a separation. After each, every table that names a customer is read for rows left on the one joined away and for rows parted from what they belong to.
