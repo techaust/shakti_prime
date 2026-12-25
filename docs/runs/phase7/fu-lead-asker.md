@@ -1023,8 +1023,16 @@ Each fault is planted alone in the function on the database, or in the code, the
 | What was asked on another customer's lead is not looked for | yes, `asked-by-another` |
 | The copy keeps the answers of a form (consumer number, bill) | yes, `asked-by-another` |
 | The copy keeps the sizings made since | **no**, 143 green with `shared-erasure` |
+| An order made since somebody else asked is told by the lead's person as before | **no**, 143 green |
+| What was kept before stays kept though it is chosen to go | yes, `shared-erasure` |
+| The chat by the newest message again | yes, `lead-person-told` |
+| Messages on their way are not stopped | yes, `set-lead-person` |
+| A quote just sent is not stopped | yes, `whatsapp-quotes` |
+| `app.set_lead_person()` for whoever does not work the lead | yes, `phase4-sweep` |
+| `app.privacy_copy_left_out()` without its check of the right | **no** in the two suites of this slice and `phase4-sweep`; the read before it refuses by itself |
+| The older audit rows of walk-ins are left | yes, `asked-by-another` |
 
-The rest wait for the machine's lock.
+So three mends have no test, all low: a case each for a sizing and an order made after a stranger's enquiry, and the definer called past its read. **Not run, eight:** the copy with the quotes, the tasks or the calls made since; a kept note deleted; a kept lead still naming the person erased; the walk-in's audit row with the name again; a copy by lead of a customer with several people; "Who asked?" read by an assistant. The last three have cases of their own by name.
 
 #### Not checked
 - No journey, screen or picture: seat 4's part. No signed delivery from Meta, Google, WhatsApp or a website: the commands behind them were run.
@@ -1032,4 +1040,4 @@ The rest wait for the machine's lock.
 - The slice merged with `main` or with `feat/vs-leads`: compared by the texts alone.
 
 #### Verdict
-**Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the missing test can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
+**Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the three missing tests can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
