@@ -84,6 +84,13 @@ async function show(props: Partial<ComponentProps<typeof NewLeadForm>> = {}) {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Nothing has a size in jsdom.
+  vi.stubGlobal(
+    'ResizeObserver',
+    vi.fn(function observer() {
+      return { observe: vi.fn(), disconnect: vi.fn() };
+    }),
+  );
   server.takeEnquiry.mockReset();
   server.checks.gone = false;
   host = document.createElement('div');

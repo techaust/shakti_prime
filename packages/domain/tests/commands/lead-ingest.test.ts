@@ -39,11 +39,13 @@ import {
 } from '../../src/commands/crm/ingest-sources';
 import { setLeadQualification } from '../../src/commands/crm/lead-qualification';
 import { listUnownedIngestLeads } from '../../src/queries/crm/ingest-sources';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-stage';
 import { updateStage } from '../../src/commands/crm/pipeline-settings';
 import { newIngestKey } from '../../src/crm/ingest-key';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
+import { behind } from '../fixtures/behind';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2, PRD CRM-01
 // and CRM-02): the platform makes or attaches a lead from an integration through the
@@ -374,6 +376,69 @@ describe('crm.lead.ingest', () => {
          where subject_id = ${out.leadId}`,
     );
     expect(item).toEqual({ kind: 'routed_work', assignee: colleague.id, subject: out.leadId });
+  });
+
+  it('puts an enquiry that comes while its customer is joined or separated on the one with the number', async () => {
+    await onlyPresent(callerA.id);
+    const customer = async (name: string) => {
+      const phone = testPhone();
+      const made = await run<{ account: { id: string } }>(callerA, createLead, {
+        entityId: ENTITY,
+        pipelineKey: 'farmer_pumps',
+        contact: { name, phone },
+        account: { type: 'farm' },
+      });
+      return { phone, accountId: made.account.id };
+    };
+    const [kept, away] = [await customer('Kailash Saini'), await customer('Kailash S')];
+    const enquiry = () =>
+      run<LeadIngestResultDto>(
+        workers(),
+        ingestLead,
+        lead({
+          pipelineKey: 'residential_rooftop',
+          contact: { name: 'Kailash S', phone: away.phone },
+        }),
+      );
+    const during = (command: AnyCommand, input: unknown) => {
+      let answer: unknown;
+      return behind(
+        (held) =>
+          asPrincipal(gm, async (context) => {
+            answer = await runCommand(command, { context, audit, outbox }, input);
+            await held();
+          }),
+        enquiry,
+      ).then((second) => ({ second, answer }));
+    };
+    const joined = await during(mergeCustomers, {
+      entityId: ENTITY,
+      keptAccountId: kept.accountId,
+      mergedAccountId: away.accountId,
+    });
+    expect(joined.second).toMatchObject({
+      status: 'fulfilled',
+      value: { outcome: 'created', accountId: kept.accountId },
+    });
+    // Closed again, so the next enquiry makes a lead of its own.
+    await asMigrator(
+      (m) => m`update opportunities set state = 'lost' where account_id = ${kept.accountId}
+                  and pipeline_id = ${ROOFTOP.id}`,
+    );
+    const apart = await during(unmergeCustomers, {
+      entityId: ENTITY,
+      mergeId: (joined.answer as { id: string }).id,
+    });
+    expect(apart.second).toMatchObject({
+      status: 'fulfilled',
+      value: { outcome: 'created', accountId: away.accountId },
+    });
+    const [closed] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from opportunities o join accounts a on a.id = o.account_id
+         where a.archived_at is not null and o.account_id in (${kept.accountId}, ${away.accountId})`,
+    );
+    expect(closed?.n).toBe(0);
   });
 
   it('gives the lead to the Sales Team Lead as routed work when no caller is present', async () => {

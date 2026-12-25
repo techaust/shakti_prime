@@ -16,6 +16,7 @@ import { addContact } from '../../src/commands/crm/add-contact';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
+import { behind } from '../fixtures/behind';
 
 // crm.contact.add: a second person of a customer, by who may change the customer (ADR 0008).
 
@@ -207,44 +208,21 @@ describe('crm.contact.add', () => {
       role: 'family',
       phone,
     });
-    let letGo = () => {};
-    const gate = new Promise<void>((open) => {
-      letGo = open;
-    });
-    let added = () => {};
-    const firstAdded = new Promise<void>((done) => {
-      added = done;
-    });
-    // The first has added the person and has not finished when the second begins.
-    const first = asPrincipal(here, async (context) => {
-      await runCommand(addContact, { context, audit, outbox }, person('Sunil', 1));
-      added();
-      await gate;
-    });
-    await firstAdded;
-    let settled = false;
-    const second = asPrincipal(there, (context) =>
-      runCommand(addContact, { context, audit, outbox }, person('Sunil C', 2)),
-    ).then(
-      () => 'added',
-      (error: unknown) => error,
+    const second = await behind(
+      (held) =>
+        asPrincipal(here, async (context) => {
+          await runCommand(addContact, { context, audit, outbox }, person('Sunil', 1));
+          await held();
+        }),
+      () =>
+        asPrincipal(there, (context) =>
+          runCommand(addContact, { context, audit, outbox }, person('Sunil C', 2)),
+        ),
     );
-    void second.then(() => {
-      settled = true;
+    expect(second).toMatchObject({
+      status: 'rejected',
+      reason: reason('phone_already_on_customer'),
     });
-    // The second is let on once it waits for the first, or has finished without waiting.
-    const waits = async () => {
-      const rows = await asMigrator(
-        (m) => m`select 1 from pg_locks l join pg_stat_activity a using (pid)
-                  where l.locktype = 'advisory' and not l.granted
-                    and a.datname = current_database()`,
-      );
-      return rows.length > 0;
-    };
-    await expect.poll(async () => settled || (await waits()), { timeout: 10_000 }).toBe(true);
-    letGo();
-    await first;
-    expect(await second).toMatchObject(reason('phone_already_on_customer'));
     expect((await peopleOf(k.accountId)).filter((p) => p.e164 === `+91${phone}`)).toHaveLength(1);
   });
 

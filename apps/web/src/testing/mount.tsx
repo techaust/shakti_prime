@@ -15,6 +15,12 @@ import en from '../../messages/en.json';
 Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList;
 // Nor does it scroll.
 Element.prototype.scrollIntoView = () => undefined;
+// Nor does anything change its size.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 let root: Root | undefined;
 

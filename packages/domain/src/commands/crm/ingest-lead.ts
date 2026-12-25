@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { pickCaller, type CallerCandidate } from '../../crm/handover';
+import { holdCustomer } from '../../crm/hold-customer';
 import { emitLeadCreated } from '../../crm/lead-events';
 import { loadScoreRules, scoreChanged, writeRefreshedScores } from '../../crm/lead-scoring';
 import { scoreLead } from '../../crm/score';
@@ -207,6 +208,25 @@ async function chooseOwner(
 }
 
 /**
+ * The customer the number belongs to, held until the lead is written (`holdCustomer`). A join or a
+ * separation that ran meanwhile gave the number to another customer, so it is looked up again behind
+ * the hold until the one found is the one held: the lead stands with whoever has the number now, never
+ * on a customer that was joined away.
+ */
+async function customerHeld(
+  ctx: CommandContext,
+  find: () => Promise<CustomerRow | undefined>,
+): Promise<CustomerRow | undefined> {
+  let held: string | undefined;
+  for (;;) {
+    const found = await find();
+    if (found === undefined || found.account_id === held) return found;
+    await holdCustomer(ctx, found.account_id);
+    held = found.account_id;
+  }
+}
+
+/**
  * Scores a new lead with its company's rules (CRM-06), as a lead typed in is scored, through the
  * platform's scoring definer (`app.write_lead_scores()`, `crm.score.refresh`): the platform cannot
  * write a lead's columns itself. Answers the score, or undefined when no rule changes the base.
@@ -335,12 +355,15 @@ export const ingestLead = defineCommand({
     // and then finds this one's customer.
     await lockNewNumber(ctx.tx, phone, input.entityId);
     const since = new Date(ctx.now.getTime() - REPEAT_ENQUIRY_DAYS * DAY_MS).toISOString();
-    const [customer] = (await ctx.tx.execute(
-      sql`select account_id, contact_id, contact_phone_id, holder_id, holder_works, lead_id,
-                 lead_owner_id, lead_state, language
-            from app.ingest_customer(${input.entityId}::smallint, ${phone}::text,
-                                     ${pipeline.segment}::text, ${since}::timestamptz)`,
-    )) as unknown as CustomerRow[];
+    const customer = await customerHeld(ctx, async () => {
+      const [found] = (await ctx.tx.execute(
+        sql`select account_id, contact_id, contact_phone_id, holder_id, holder_works, lead_id,
+                   lead_owner_id, lead_state, language
+              from app.ingest_customer(${input.entityId}::smallint, ${phone}::text,
+                                       ${pipeline.segment}::text, ${since}::timestamptz)`,
+      )) as unknown as CustomerRow[];
+      return found;
+    });
 
     const language =
       customer?.language != null

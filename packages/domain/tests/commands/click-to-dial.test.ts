@@ -412,6 +412,19 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
       reason: 'dial_refused',
       refusals: ['recipient_on_dnd'],
     });
+    // A number found on the list on another record, though this one's own check is fresh and clean.
+    const [clean, listed] = [await leadOf(), await leadOf()];
+    await asMigrator(
+      (m) => m`update contact_phones set e164 = ${clean.e164} where id = ${listed.phoneId}`,
+    );
+    await checked(clean, false, new Date(NOON.getTime() - 5 * DAY));
+    await checked(listed, true, new Date(NOON.getTime() - DAY));
+    for (const lead of [clean, listed]) {
+      expect(await failure(dial(lead, deps(port)))).toMatchObject({
+        reason: 'dial_refused',
+        refusals: ['recipient_on_dnd'],
+      });
+    }
     // A promotional call whose DND state cannot be had: the register does not answer.
     const unknown = await leadOf();
     const at = nextMinute();
