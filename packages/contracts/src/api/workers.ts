@@ -252,6 +252,33 @@ export const ProjectRemindersWorkerResponse = z
 export type ProjectRemindersWorkerResponse = z.infer<typeof ProjectRemindersWorkerResponse>;
 
 /**
+ * The morning look for payments whose day has come (`finance.order.follow`,
+ * docs/runs/phase7/fu-goods-and-money.md), called by the QStash schedule
+ * `payments-due-<environment>` with an empty body an hour before the reminders: every company in
+ * turn, each order something may have come due on followed in its own transaction as
+ * `system:workers`. A run out of time hands the rest to a fresh call the same day with the company
+ * and the order it reached (`afterId`) and the day it belongs to (`runDate`).
+ */
+export const PaymentsDueWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    afterId: IdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
+    error: 'an order to start after belongs to a company',
+    path: ['afterId'],
+  });
+export type PaymentsDueWorkerBody = z.infer<typeof PaymentsDueWorkerBody>;
+
+/** What one look did: orders it changed, payments that fell due, orders it could not follow. */
+export const PaymentsDueWorkerResponse = z
+  .object({ changed: Count, fellDue: Count, failed: Count, done: z.boolean() })
+  .strict();
+export type PaymentsDueWorkerResponse = z.infer<typeof PaymentsDueWorkerResponse>;
+
+/**
  * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the
  * QStash schedule `payment-reminders-<environment>` with an empty body: every company in turn,
  * each milestone due a reminder queued in its own transaction as `system:workers`. A run out of

@@ -503,10 +503,10 @@ const eventCatalogue = {
   },
   'inventory.dispatch.delivered': {
     meaning:
-      "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
+      "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched, and its money follows: one invoiced while the goods were on the road is invoiced, and closed when it is paid.",
     // F3: the engineer's arrival from the app, the same event.
     emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         dispatchId: IdSchema,

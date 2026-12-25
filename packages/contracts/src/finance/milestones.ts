@@ -276,6 +276,15 @@ export const FollowOrderOutcome = z
   .strict();
 export type FollowOrderOutcome = z.infer<typeof FollowOrderOutcome>;
 
+/** The most orders the morning look takes at a time. */
+export const ORDERS_TO_FOLLOW_PAGE = 100;
+
+/** The orders of a company the platform follows this morning, after one of them. */
+export const OrdersToFollowInput = z
+  .object({ entityId: EntityIdSchema, afterId: IdSchema.nullable() })
+  .strict();
+export type OrdersToFollowInput = z.input<typeof OrdersToFollowInput>;
+
 /** The order page's Payments tab: one order of a company. */
 export const OrderPaymentsInput = z
   .object({ entityId: EntityIdSchema, orderId: IdSchema })

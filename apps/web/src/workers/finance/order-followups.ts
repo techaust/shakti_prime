@@ -20,12 +20,15 @@ export async function handleOrderCancelledFinance(
 }
 
 /**
- * A customer loan's move (J2's `crm.loan.sanctioned`, `crm.loan.disbursed` and
- * `crm.loan.gates_released`, whose payload names `salesOrderId`): the order's waiting payments
- * whose loan no longer holds them fall due (finding 4). Subscribed in `EVENT_WORKERS`, one line
- * each.
+ * A step of an order that its money follows (`finance.order.follow`), of an event whose payload names
+ * `salesOrderId`: a dispatch made ready or delivered (`inventory.dispatch.readied`,
+ * `inventory.dispatch.delivered`), or its customer's loan moved (J2's `crm.loan.sanctioned`,
+ * `crm.loan.disbursed` and `crm.loan.gates_released`). A payment before dispatch falls due as the
+ * goods stand ready, one its loan held as the loan lets it go, and an order whose invoice came while
+ * the goods were on the road is invoiced as they arrive. A transfer between hubs has no order. A
+ * repeated delivery changes nothing.
  */
-export async function handleOrderLoanMoved(
+export async function handleOrderMoved(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
 ): Promise<void> {

@@ -243,6 +243,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       if (message[0].status === 'rejected') throw message[0].reason;
     },
   },
+  // fu-goods-and-money: an order whose invoice came first is invoiced, and closed when it is paid.
+  'inventory.dispatch.delivered': { ordering: 'every', handle: orderMoved },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
@@ -423,9 +425,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // AG3: the morning briefing is ready.
   'agents.briefing.recorded': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
-  'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
-  'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
-  'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  'crm.loan.sanctioned': { ordering: 'every', handle: orderMoved },
+  'crm.loan.disbursed': { ordering: 'every', handle: orderMoved },
+  'crm.loan.gates_released': { ordering: 'every', handle: orderMoved },
   // DP1: the export of a person's records for their access request. The file's id makes a repeat
   // harmless: a file already recorded is not built again.
   'privacy.export.requested': { ordering: 'every', handle: privacyExport },
@@ -526,10 +528,10 @@ async function tallyVouchers(event: DeliveredEvent, ctx: EventHandlerContext): P
   await handleTallyVouchers(event, ctx);
 }
 
-/** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
-async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
-  const { handleOrderLoanMoved } = await import('../finance/order-followups');
-  await handleOrderLoanMoved(event, ctx);
+/** A step of an order's goods or of its customer's loan: its money follows (`finance.order.follow`). */
+async function orderMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleOrderMoved } = await import('../finance/order-followups');
+  await handleOrderMoved(event, ctx);
 }
 
 /** The backorder fill after an event that brought or freed stock. */

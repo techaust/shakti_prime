@@ -75,14 +75,20 @@ $$;
 revoke execute on function app.order_ready_on(uuid)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
--- The step that puts the goods up: `install` of a standard project, `installation` of a subsidy's.
+-- The step `install` of a standard project; of a subsidy's, whose steps keep no day of their own, the
+-- day its application reached the stage it stands at past the installation.
 create function app.order_installed_on(p_order uuid) returns date
   language sql stable security definer set search_path = '' as $$
-  select min((s.done_at at time zone 'Asia/Kolkata')::date)
+  select min((x.at at time zone 'Asia/Kolkata')::date)
     from public.projects p
-    join public.project_milestones s on s.project_id = p.id and s.entity_id = p.entity_id
+    cross join lateral (
+      select s.done_at as at from public.project_milestones s
+       where s.project_id = p.id and s.key = 'install' and s.state = 'done'
+      union all
+      select a.state_changed_at from public.subsidy_applications a
+       where a.project_id = p.id
+         and a.state in ('qc', 'net_metering', 'dbt_tracking', 'completed')) x
    where p.sales_order_id = p_order and p.state <> 'cancelled'
-     and s.key in ('install', 'installation') and s.state = 'done'
 $$;
 --> statement-breakpoint
 revoke execute on function app.order_installed_on(uuid)

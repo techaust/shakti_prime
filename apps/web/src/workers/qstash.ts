@@ -35,6 +35,9 @@ export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
 /** Where the daily schedule calls the payment reminders (FN3, docs/03-roadmap-appendix/phase5.md §7.2). */
 export const PAYMENT_REMINDERS_PATH = '/api/v1/workers/finance/reminders';
 
+/** Where the schedule calls the morning look for payments whose day has come, before the reminders. */
+export const PAYMENTS_DUE_PATH = '/api/v1/workers/finance/payments-due';
+
 /** J9: where the daily schedule calls the visit reminders (docs/03-roadmap-appendix/phase4.md §8.2). */
 export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
 
