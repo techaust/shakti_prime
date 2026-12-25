@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 25-12-2026 07:41 UTC
+updated: 25-12-2026 09:27 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1122
@@ -18,14 +18,6 @@ run_file: docs/runs/phase7/fu-two-tabs.md
 wait_for: report: fu-two-tabs fixes
 done_when: review: fu-two-tabs check
 note: Your findings by the ways you found them, and the four mends no test noticed.
-
-lane: 1104
-role: review
-branch: feat/vs-settings
-run_file: docs/runs/phase7/vs-settings.md
-wait_for: report: vs-settings joined
-done_when: review: vs-settings join
-note: The join alone, against the lead's list: you know the leaving side. Every act of the old Team members on the new pages, by an Executive of one company and of all, and by HR.
 
 lane: 1138
 role: review
