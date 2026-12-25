@@ -115,7 +115,7 @@ function OrderMoved({
     const said = rate === '' ? qty : t('movedLine', { qty, rate: formatRate(storedRate(rate)) });
     if (before !== undefined) return t('movedPack', { line: said, pack: packWords(of) });
     // Six in a set or twelve: the unit alone would not tell them apart.
-    return other !== null && other.unit === unit && !samePack(other, of)
+    return other?.unit === unit && !samePack(other, of)
       ? t('movedOf', { line: said, pack: packWords(of) })
       : said;
   };

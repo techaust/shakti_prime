@@ -25,13 +25,15 @@ interface SentBack {
   sentBack: boolean;
   /** Told what each adding, or each matching, ended with. */
   note: (sentBack: boolean) => void;
-  /** Set as a question that was refused closes, whose button goes with the page as it was. */
-  leftBehind: RefObject<boolean>;
+  /** A question that was refused closes, whose button goes with the page as it was. */
+  leave: () => void;
+  leftBehind: Readonly<RefObject<boolean>>;
 }
 
 const SentBackContext = createContext<SentBack>({
   sentBack: false,
   note: () => undefined,
+  leave: () => undefined,
   leftBehind: { current: false },
 });
 
@@ -45,7 +47,12 @@ const SentBackContext = createContext<SentBack>({
 export function SentBackMemory({ children }: { children: ReactNode }) {
   const [sentBack, note] = useState(false);
   const leftBehind = useRef(false);
-  const value = useMemo(() => ({ sentBack, note, leftBehind }), [sentBack]);
+  const value = useMemo(() => {
+    const leave = () => {
+      leftBehind.current = true;
+    };
+    return { sentBack, note, leave, leftBehind };
+  }, [sentBack]);
   useEffect(() => {
     if (leftBehind.current && document.activeElement === document.body) {
       document.getElementById('main-content')?.focus();

@@ -6,6 +6,9 @@ import { commands } from './registry';
 
 /** A valid Aadhaar number (its Verhoeff check digit is 4). */
 const AADHAAR = '234567890124';
+/** The same twelve digits as a quantity and as a rate, with their decimals. */
+const QTY_12 = '234567890.124';
+const RATE_12 = '23456789.0124';
 /** 91 and a mobile number whose twelve digits are a valid Aadhaar number too. */
 const MOBILE_91 = '919876543216';
 /** A SHA-256 in hexadecimal with a valid Aadhaar number among its digits. */
@@ -207,6 +210,22 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
   'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
   'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },
+  // A quantity of nine digits and three decimals, and a rate of eight and four, are twelve digits:
+  // masked, they would not be the ones the page showed.
+  'procurement.po.create': {
+    'lines.qty': QTY_12,
+    'lines.rate': RATE_12,
+    'seen.packs.factor': QTY_12,
+  },
+  'procurement.po.update': {
+    'lines.qty': QTY_12,
+    'lines.rate': RATE_12,
+    'seen.packs.factor': QTY_12,
+    'seen.lines.qty': QTY_12,
+    'seen.lines.unitFactor': QTY_12,
+    'seen.lines.unitRate': RATE_12,
+  },
+  'procurement.quote.record': { rate: RATE_12, moq: QTY_12, 'seen.factor': QTY_12 },
 };
 
 /** What a person might type into a text field: never valid in a field left whole. */

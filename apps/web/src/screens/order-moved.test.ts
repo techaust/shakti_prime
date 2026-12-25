@@ -1,6 +1,6 @@
 import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { shownRate } from './order-draft';
+import { shownRate, type DraftLine } from './order-draft';
 import {
   followed,
   movedLines,
@@ -56,6 +56,8 @@ const boxesOf = (draft: SavedDraft): DraftBoxes => ({
   lines: draft.lines,
 });
 const was = savedDraft(order());
+/** What the rate's box of a line shows; the word where there is no line. */
+const rateOf = (of: DraftLine | undefined) => (of === undefined ? 'no line' : shownRate(of));
 const qtys = (boxes: DraftBoxes) => boxes.lines.map((l) => [l.itemId, l.qty]);
 
 describe('savedDraft', () => {
@@ -86,7 +88,7 @@ describe('savedDraft', () => {
       qty: '',
       before: { ...piece, qty: '10', rate: '68.5' },
     });
-    expect(shownRate(first!)).toBe('');
+    expect(rateOf(first)).toBe('');
   });
 });
 
@@ -183,7 +185,7 @@ describe('followed', () => {
     const now = savedDraft(order({ lines: [line('b', '4.000')] }));
     const kept = followed(mine, was, now).lines.find((l) => l.itemId === 'a');
     expect(kept).toMatchObject({ ...piece, qty: '15', before: { rate: '68.5' } });
-    expect(shownRate(kept!)).toBe('');
+    expect(rateOf(kept)).toBe('');
   });
 
   it('carries no quantity and no rate into another pack, whoever wrote it', () => {
@@ -197,9 +199,9 @@ describe('followed', () => {
     for (const boxes of [mine, boxesOf(was)]) {
       const [a, b] = followed(boxes, was, inSets).lines;
       expect(a).toMatchObject({ ...set, qty: '' });
-      expect(shownRate(a!)).toBe('');
+      expect(rateOf(a)).toBe('');
       expect(b).toMatchObject({ ...set, qty: boxes === mine ? '' : '3' });
-      expect(shownRate(b!)).toBe('');
+      expect(rateOf(b)).toBe('');
     }
   });
 
@@ -213,7 +215,7 @@ describe('followed', () => {
     expect(last).toMatchObject(told);
     expect(last?.typedRate).toBeUndefined();
     // So on a new order, whose other lines stay.
-    const [b, d] = repacked([mine.lines[1]!, added], packs);
+    const [b, d] = repacked([...mine.lines.slice(1, 2), added], packs);
     expect(b).toEqual(mine.lines[1]);
     expect(d).toEqual(last);
   });

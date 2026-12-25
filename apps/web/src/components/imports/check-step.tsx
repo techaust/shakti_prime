@@ -234,7 +234,7 @@ function AddQuestion({
   const { run, pending, failure } = useCommand(commitImportJob);
   const { refresh, pending: reading } = useReadAgain();
   const added = useAdded(job, refresh);
-  const { leftBehind } = useSentBack();
+  const { leave } = useSentBack();
   const [opened] = useState<ImportCheckAsRead>(() => ({
     readyRows: job.validRows - job.committedRows,
     mapping: job.mapping,
@@ -284,7 +284,7 @@ function AddQuestion({
         onClose();
         if (failure === undefined) return;
         // The rows behind the question are those of before what refused it.
-        leftBehind.current = true;
+        leave();
         refresh();
       }}
       title={t('title', count)}

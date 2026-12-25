@@ -150,14 +150,7 @@ async function entityCode(ctx: CommandContext, entityId: number): Promise<string
 
 // A quantity or a rate may be twelve digits that read as an Aadhaar number; masked, it would be
 // another number than the page showed.
-const UNMASKED_LINES = [
-  'lines.qty',
-  'lines.rate',
-  'seen.lines.qty',
-  'seen.lines.unitFactor',
-  'seen.lines.unitRate',
-  'seen.packs.factor',
-] as const;
+const UNMASKED = ['lines.qty', 'lines.rate', 'seen.packs.factor'] as const;
 
 /**
  * `procurement.po.create`: a draft purchase order, numbered from the company's series. The form
@@ -179,7 +172,7 @@ export const createPurchaseOrder = defineCommand({
     expectedAt: input.expectedAt ?? null,
     lines: input.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
   }),
-  unmaskedFields: UNMASKED_LINES,
+  unmaskedFields: UNMASKED,
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     if (!ctx.entityIds.includes(input.entityId)) {
@@ -290,7 +283,7 @@ export const updatePurchaseOrder = defineCommand({
     expectedAt: input.expectedAt,
     lines: input.lines?.map((l) => ({ itemId: l.itemId, qty: l.qty })),
   }),
-  unmaskedFields: UNMASKED_LINES,
+  unmaskedFields: [...UNMASKED, 'seen.lines.qty', 'seen.lines.unitFactor', 'seen.lines.unitRate'],
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     assertRatesAllowed(ctx, input.lines ?? []);

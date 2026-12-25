@@ -818,10 +818,8 @@ describe('the pack an item is bought in', () => {
     const id = await draftOf(await vendor('draft in sets'));
     const seen = await read(mine, orderPage(id));
     const stood = await everything([id]);
-    const lines = [
-      { itemId: f.cable, qty: '10' },
-      { itemId: meter, qty: '2' },
-    ];
+    const other = { itemId: meter, qty: '2' };
+    const lines = [{ itemId: f.cable, qty: '10' }, other];
     const save = (who: Principal, held: unknown, of = lines) =>
       press(who, updatePurchaseOrder, {
         purchaseOrderId: id,
@@ -840,7 +838,7 @@ describe('the pack an item is bought in', () => {
       expect(await everything([id])).toEqual(stood);
 
       // Written in the pack of now, the line loses the rate it had for the other one.
-      await save(mine, told.now, [{ itemId: f.cable, qty: '2' }, lines[1]!]);
+      await save(mine, told.now, [{ itemId: f.cable, qty: '2' }, other]);
       expect(await linesOf(id)).toEqual([
         { item: f.cable, qty: '2.000', unit: 'set', factor: '6.000', rate: null },
         { item: meter, qty: '2.000', unit: 'nos', factor: '100.000', rate: '900.5000' },

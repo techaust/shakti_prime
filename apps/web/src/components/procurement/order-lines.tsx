@@ -243,11 +243,9 @@ function OrderLines({
                       {wasRate}
                       {t.rich('quoteEnded', { until: formatDate(ended), date: wholeDay })}
                     </>
-                  ) : wasRate !== null ? (
-                    wasRate
-                  ) : rate === '' && quotesRead ? (
-                    t('noQuote')
-                  ) : undefined
+                  ) : (
+                    (wasRate ?? (rate === '' && quotesRead ? t('noQuote') : undefined))
+                  )
                 }
                 actions={<span className="text-text-muted">{each(line.unit)}</span>}
               >
