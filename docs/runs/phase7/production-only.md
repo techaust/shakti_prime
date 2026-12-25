@@ -800,10 +800,10 @@ The clean start refuses while a legal hold is on for any company or the group (t
 
 ### 25-12-2026, seat 12 (lane 1137): the second round of mends
 
-Opus 5.6 at high, in the cloud. No hosted service was called, and no checks file is changed. The code is that of `79779a576`. **All of N1 to N9 and R1 to R9 is mended,** with the legal hold and the scope pack for the outside security test.
+Opus 5.6 at high, in the cloud. No hosted service was called, and no checks file is changed. The code is that of `ea3557ee6`. **All of N1 to N9 and R1 to R9 is mended,** with the legal hold and the scope pack for the outside security test.
 
 #### For the lead first
-1. **SUITE PLEASE** on `79779a576`. The clean start's own files are run (below), the full suite is not.
+1. **SUITE PLEASE** on `ea3557ee6`. The clean start's own files are run (below), the full suite is not.
 2. **A project restored from a copy lacks the live screens' rules** ([DATABASE §10](../../05-database.md#10-backups-and-recovery), *A restored project becomes production*). The copy does not hold the schema `bos_realtime`, and its record of migrations says that the one that makes it has run. Readiness does not notice. That section is part two's: it needs a step that runs the text of `…_sr1_realtime_policies.sql` again. The test of the backup's schemas could not see it and now names it.
 3. **The way back may end before the first Executive.** The runbook closes it with step 13. I read the list of the schedules but did not run them on an empty database: one of the night's jobs may write a record itself, and then `back` refuses. So the runbook says to do steps 12 and 13 one after the other.
 4. **One point stands otherwise than the ruling's words.** The migrations are looked at with the tables already held, right before the emptying, and not as its last statement: by then their own table is emptied. Nobody can change it in between. The strangers are looked at last, as ruled.
@@ -851,8 +851,8 @@ A test fails when a migration asks for something of Supabase's that the rehearsa
 | The rehearsal on 54336 with PostgreSQL 17.6's own tools | 8 passed, none skipped |
 | The checks of this round taken out one at a time | 42 of 43 noticed. The 43rd did nothing (a line end JavaScript already takes) and is gone |
 | The refusals whose code changed, taken out one at a time | 25 of 25 noticed |
-| Unit tests of `@shakti/db`; `one-environment` in `web` | waiting for the lock |
-| Lint, typecheck, format | waiting for the lock |
+| Unit tests of `@shakti/db`; `one-environment` and `release-workflows` in `web` | 305 passed (305); 52 passed (52) |
+| Lint, typecheck, format | the whole repository clean; 12 of 12; clean |
 | Document links | two bad, neither of this round: `fu-label-files.md`, and the lead's note of 15:50 |
 
 **The whole way once more, by hand,** on 54336's own database `postgres`, with the real scheduler, Supabase's real schemas, PostgreSQL 17.6's own tools and rows in 196 tables, texts of tabs, `\.` and a false `COPY` line and a time at `infinity` among them:
@@ -865,12 +865,11 @@ A test fails when a migration asks for something of Supabase's that the rehearsa
 Windows itself, PowerShell and the AWS command line: a stand-in writes as PostgreSQL's source says Windows does. `realtime` of a real project: stand-ins. The schedules on an empty database (point 3). Journeys: no screen is changed.
 
 #### Where it stands
-- **Done and pushed:** all code, tests, the runbook and the scope pack of the round. The code is that of `79779a576`; every commit after it changes this file alone.
-- **Ran on `79779a576`:** the rehearsal with PostgreSQL 17's tools (8 passed), the whole way by hand, the checks taken out one at a time.
-- **Ran on `a91144ad3` or just before it, not yet again on the tip:** the clean start's seven files on 54332, the unit tests of `@shakti/db`, its typecheck and lint.
-- **Left, in this order:** (1) lint, typecheck, format, the unit tests and the seven files on the tip; (2) the full suite, by the seat session.
+- **Done and pushed:** all code, tests, the runbook and the scope pack of the round, on `ea3557ee6`. Every commit after it changes this file alone.
+- **On which commit the checks ran:** all of the table on `79779a576`; `ea3557ee6` differs from it, in code, by one test file as Prettier writes it, and nothing else.
+- **Left, in this order:** (1) the full suite on `ea3557ee6`, by the seat session; (2) seats 18 and 14 look once more, each at its own; (3) part two, with point 2 of "For the lead first".
 - **Seen and not mended:** points 2 and 3 of "For the lead first".
-- **How to go on:** in a fresh checkout nothing is missing but these runs. `packages/db/tests/security/clean-start*` runs on any throwaway database; the rehearsal's two tests with a real copy need the folder of the PostgreSQL 17 tools in `PG_TOOLS`.
+- **How to go on:** nothing is missing from the branch. `packages/db/tests/security/clean-start*` runs on any throwaway database; the rehearsal's two tests with a real copy need the folder of the PostgreSQL 17 tools in `PG_TOOLS`.
 
 ## Review
 
