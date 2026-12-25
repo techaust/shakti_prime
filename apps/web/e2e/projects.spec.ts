@@ -236,6 +236,7 @@ test.describe('as the Executive, Settings › Project steps', () => {
     await expect(page.getByText('Give every step a name.')).toBeVisible();
     await expect(step(6)).toBeFocused();
     await step(6).fill('Motor, panel and earthing checked by a second engineer before handover');
+    await expect(page.getByText('Give every step a name.')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'project-steps-edit');
     await page.getByRole('button', { name: 'Use these steps' }).click();

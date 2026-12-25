@@ -23,6 +23,7 @@ import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { PageLink } from '../settings-work/page-link';
 import { useFocusNext } from '../settings-work/use-focus-next';
+import { stillWrong } from '../settings-work/still-wrong';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -60,7 +61,8 @@ export function OutcomesForm({
   });
   const focusNext = useFocusNext();
   const save = useCommand(setDispositions);
-  const [problems, setProblems] = useState(NONE);
+  const [said, setSaid] = useState(NONE);
+  const problems = stillWrong(said, outcomeProblems(form));
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
   const { fieldError, formFailure } = useFieldFailure(
     save.failure,
@@ -80,7 +82,7 @@ export function OutcomesForm({
       return;
     }
     const found = outcomeProblems(form);
-    setProblems(found);
+    setSaid(found);
     const [first] = found;
     if (first !== undefined) {
       focusNext(place(first[0], first[1] === 'keyTwice' ? 'key' : 'label'));

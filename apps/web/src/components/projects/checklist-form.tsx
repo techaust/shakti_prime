@@ -24,6 +24,7 @@ import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
 import { PageLink } from '../settings-work/page-link';
 import { useFocusNext } from '../settings-work/use-focus-next';
+import { stillWrong } from '../settings-work/still-wrong';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -71,7 +72,8 @@ export function ChecklistForm({
   });
   const focusNext = useFocusNext();
   const save = useCommand(publishChecklist);
-  const [problems, setProblems] = useState(NONE);
+  const [said, setSaid] = useState(NONE);
+  const problems = stillWrong(said, itemProblems(form));
   const [asking, setAsking] = useState(false);
   const newRows = useRef(0);
   const full = form.length >= CHECKLIST_ITEMS_MAX_WEB;
@@ -108,7 +110,7 @@ export function ChecklistForm({
       return;
     }
     const found = itemProblems(form);
-    setProblems(found);
+    setSaid(found);
     const [first] = found;
     if (first !== undefined) {
       const [rowId, problem] = first;

@@ -33,6 +33,7 @@ import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
 import { PageLink } from '../settings-work/page-link';
 import { useFocusNext } from '../settings-work/use-focus-next';
+import { stillWrong } from '../settings-work/still-wrong';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 import { useQueueWords } from './queue-words';
@@ -86,7 +87,8 @@ export function PipelineForm({
   });
   const focusNext = useFocusNext();
   const save = useCommand(savePipeline);
-  const [problems, setProblems] = useState(NONE);
+  const [said, setSaid] = useState(NONE);
+  const problems = stillWrong(said, pipelineProblems(form));
   /** The row of each place of the list that was sent, for a refusal about one of them. */
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
   const places = sentRows.map((_, i) => `stages.${String(i)}`);
@@ -143,7 +145,7 @@ export function PipelineForm({
       return;
     }
     const found = pipelineProblems(form);
-    setProblems(found);
+    setSaid(found);
     const [first] = found.keys();
     if (first !== undefined) {
       focusNext(isBox(first) ? boxId(first) : rowPlace('stage', first, 'box'));

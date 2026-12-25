@@ -154,7 +154,9 @@ export function StepsForm({
               label={t('stepName', { number: index + 1 })}
               className="[&>label]:sr-only"
               error={
-                unnamed.has(row.rowId) ? <span role="alert">{t('nameMissing')}</span> : undefined
+                unnamed.has(row.rowId) && row.name.trim() === '' ? (
+                  <span role="alert">{t('nameMissing')}</span>
+                ) : undefined
               }
             >
               <NameBox
