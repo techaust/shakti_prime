@@ -361,9 +361,11 @@ begin
   if v_actor is null or not app.has_perm('documents.classify:entity') then
     raise exception 'documents.classify is required' using errcode = '42501';
   end if;
+  -- The copy's row is held by now, while the store was asked, and an erasure takes the two the other
+  -- way round: so this never waits for the document, and the next delivery tries again.
   select * into v_intake from public.document_intakes i
    where i.id = p_intake and i.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
-   for update;
+   for update nowait;
   if v_intake.id is null or v_intake.state <> 'scanning' then
     raise exception 'the document moved meanwhile' using errcode = '40001';
   end if;

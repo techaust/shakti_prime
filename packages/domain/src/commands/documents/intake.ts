@@ -23,6 +23,7 @@ import {
 } from '../../state-machines/machines/document-filing';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { ScanResult } from '../files/shared';
+import { reservedBytesStored } from '../files/stored-bytes';
 
 /*
  * J7 (docs/03-roadmap-appendix/phase4.md §7.5 point 2): a customer's WhatsApp file on a chat with
@@ -284,13 +285,15 @@ export const maskDocumentIntake = defineCommand({
       params: {},
     });
     const s = input.stored;
+    // Before the document is held, which a slow store must not keep from whoever files it.
+    const stored = await reservedBytesStored(ctx, { ...s, fileId: input.fileId });
     const rows = (await ctx.tx.execute(
       sql`select app.document_intake_masked(${facts.id}::uuid, ${input.fileId}::uuid, ${s.bucket},
                                              ${s.key}, ${s.contentType}, ${s.size}::int,
                                              ${s.sha256}) as sensitive`,
     )) as unknown as { sensitive: boolean }[];
     const sensitive = rows[0]?.sensitive === true;
-    await assertBytesStored(ctx, s);
+    if (!stored) await assertBytesStored(ctx, s);
     ctx.audit({
       aggregateType: 'document_intake',
       aggregateId: facts.id,

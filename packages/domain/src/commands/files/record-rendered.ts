@@ -7,7 +7,7 @@ import { assertBytesStored, StoredBytesOther } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
 import { attachQuotePdf } from '../sales/attach-quote-pdf';
 import { scanResultOf, toFileDto, writeFile, type FileRow } from './shared';
-import { reserveAgain } from './stored-bytes';
+import { assertNotBeingDeleted, reserveAgain } from './stored-bytes';
 
 /**
  * `files.document.record` (ADR 0009, docs/03-roadmap-appendix/phase1.md §6.4): the render worker records a PDF
@@ -77,6 +77,8 @@ export const recordRenderedFile = defineCommand({
         after,
       });
       if (!waits) {
+        // The store first, while the file's row alone is held: then the customer and the quote.
+        await assertBytesStored(ctx, row);
         if (input.quoteId !== undefined) {
           await ctx.run(attachQuotePdf, {
             entityId: input.entityId,
@@ -84,7 +86,6 @@ export const recordRenderedFile = defineCommand({
             fileId: row.id,
           });
         }
-        await assertBytesStored(ctx, row);
       }
       return toFileDto(row);
     };
@@ -127,8 +128,15 @@ export const recordRenderedFile = defineCommand({
       }
       return row;
     };
-    const existing = await read();
+    let existing = await read();
     if (waits) {
+      if (existing.status === 'ready' && existing.deletedAt === null) {
+        // Recorded, and its bytes gone since (a deletion the store carried out late): made again.
+        const store = ctx.fileStore;
+        if (store?.bucket === existing.bucket && (await store.head(key)) === undefined) {
+          existing = await writeFile(ctx, existing, { status: 'pending', scanResult });
+        }
+      }
       const again = input.purpose !== 'package_label_sheet';
       const reservation = await reserveAgain(ctx, existing, again, input.erasureSeen);
       const file = toFileDto(await read());
@@ -141,6 +149,7 @@ export const recordRenderedFile = defineCommand({
         reason: 'file_upload_mismatch',
       });
     }
+    assertNotBeingDeleted(ctx, existing);
     // Bytes made before an erasure this try has seen: they go, and it stores its own.
     if (scanResultOf(existing).erasureSeen !== input.erasureSeen) throw new StoredBytesOther(key);
     const { size, sha256 } = input;

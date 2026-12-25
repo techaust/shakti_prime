@@ -574,6 +574,14 @@ describe('a sheet of package labels whose bytes and record part', () => {
     if (job.target.kind !== 'labels') throw new Error('a sheet');
     return job.target.sheetId;
   };
+  /** A process that is gone marks nothing either. */
+  const unmarked = (id: string) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+        await tx`update files set delete_refused_since = null where id = ${id}`;
+      }),
+    );
   /** A render whose process dies once the store has the bytes, before the record. */
   const cut = async () => {
     const job = sheetJob('package', [f.packageA]);
@@ -588,6 +596,7 @@ describe('a sheet of package labels whose bytes and record part', () => {
       renderPdfJob(job, { ...renderDeps(worker, newId()), store: dying, logger: silent }),
     ).rejects.toThrow('the process died');
     const id = sheetIdOf(job);
+    await unmarked(id);
     expect(await store().get(keyOf(id, 'package_label_sheet'))).toBeDefined();
     expect(await fileRow(id)).toMatchObject({ status: 'pending' });
     return { job, id };

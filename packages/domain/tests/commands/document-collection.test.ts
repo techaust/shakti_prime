@@ -507,6 +507,81 @@ describe('a customer’s WhatsApp document', () => {
     await setTrial(false);
   });
 
+  it('is held for nobody while the store is asked for its copy, and waits for no erasure after', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const taken = await run<DocumentIntakeReceived>(workers(), receiveDocumentIntake, {
+      entityId: E,
+      fileId: await mediaOn(customer.threadId ?? ''),
+    });
+    const intakeId = taken.intakeId ?? '';
+    await run(workers(), scanDocumentIntake, { entityId: E, intakeId });
+    const copyId = newId();
+    const input = {
+      entityId: E,
+      intakeId,
+      fileId: copyId,
+      stored: {
+        bucket: 'test',
+        key: `${E}/customer_document/${copyId}.jpg`,
+        contentType: 'image/jpeg',
+        size: 10,
+        sha256: SHA,
+      },
+    };
+    await run(workers(), reserveIntakeCopy, input);
+    /** Records the copy while `during` runs, from when the store is asked until it answers. */
+    const mask = async (during: () => Promise<void>) => {
+      const held = storeHolding(input);
+      return asPrincipal(workers(), (context) =>
+        runCommand(
+          maskDocumentIntake,
+          {
+            context,
+            audit,
+            outbox,
+            hosted: false,
+            fileStore: {
+              ...held,
+              head: async (key) => {
+                await during();
+                return held.head(key);
+              },
+            },
+          },
+          input,
+        ),
+      );
+    };
+    // An erasure that holds the document and wants its copy's row next: the record gives way at once.
+    let erased: Promise<unknown> = Promise.resolve();
+    const holding = await refusal(
+      mask(async () => {
+        await new Promise<void>((documentHeld) => {
+          erased = asMigrator((m) =>
+            m.begin(async (tx) => {
+              await tx`select 1 from document_intakes where id = ${intakeId} for update`;
+              documentHeld();
+              await tx`select 1 from files where id = ${copyId} for update`;
+            }),
+          );
+        });
+      }),
+    );
+    expect(holding.stage).toBe('handler');
+    await erased;
+    // Somebody else changes the document meanwhile, and does not wait.
+    await mask(() =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local lock_timeout = '300ms'`;
+          await tx`select 1 from document_intakes where id = ${intakeId} for update`;
+        }),
+      ),
+    );
+    expect(await intake(intakeId)).toMatchObject({ state: 'masked', masked_file_id: copyId });
+  });
+
   it('is filed by the platform when the answer is sure, from the customer, outside the trial', async () => {
     const customer = await customerProject();
     const request = await askSurvey(customer);

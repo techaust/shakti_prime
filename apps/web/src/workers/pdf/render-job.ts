@@ -12,6 +12,7 @@ import {
   executeCommand,
   executeQuery,
   getStoredFile,
+  markMayStillGo,
   recordRenderedFile,
   sha256Hex,
   storeRowFirst,
@@ -68,7 +69,8 @@ export interface RenderOutcome {
  * does the job of a sheet the sweep refused because its bytes were never recorded within a day,
  * while any other paper refused so is printed again: its id may be worked out from its record, and
  * nobody could ever open that record's paper otherwise. A file deleted while it waited (an erasure)
- * is done for good.
+ * is done for good. A recorded paper whose bytes are not in the store any more is no paper: the job
+ * prints it again, under the same file.
  */
 async function recorded(
   deps: RenderDeps,
@@ -88,6 +90,7 @@ async function recorded(
   }
   if (file?.status !== 'ready') return undefined;
   const bytes = await deps.store.get(file.key);
+  if (bytes === undefined && file.deletedAt === null) return undefined;
   const pages = bytes === undefined ? 1 : pageCount(bytes);
   return { outcome: { fileId, pages, bytes: file.size }, retired: false };
 }
@@ -317,9 +320,10 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
         { entityId: job.entityId, fileId },
         options,
       ),
-    dropFailed: (error) => {
+    dropFailed: async (error) => {
       // Its `pending` row stands, by which the hourly files sweep finds it a day later.
       log.log('warn', 'print.unrecorded_kept', { requestId: deps.requestId, fileId, error });
+      await markMayStillGo(deps.principal, scope, { entityId: job.entityId, fileId }, log);
     },
   });
   if (result.outcome === 'refused') {

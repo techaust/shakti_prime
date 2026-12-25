@@ -15,6 +15,7 @@ import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { assertBytesStored } from '../../files/row-first';
 import { writeFile } from '../files/shared';
 import { assertEntityInScope } from '../imports/shared';
+import { assertNotBeingDeleted } from '../files/stored-bytes';
 
 /** The content type of an export, a ZIP archive. */
 export const PRIVACY_EXPORT_CONTENT_TYPE = EXPORT_CONTENT_TYPE;
@@ -118,6 +119,7 @@ export const recordPrivacyExport = defineCommand({
       });
     } else if (existing.status === 'pending') {
       // The row reserved before the bytes (`files.file.reserve`).
+      assertNotBeingDeleted(ctx, existing);
       await writeFile(ctx, existing, {
         status: 'ready',
         size: input.size,

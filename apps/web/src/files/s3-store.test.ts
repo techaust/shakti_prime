@@ -169,6 +169,24 @@ describe('the S3 file store', () => {
     ]);
   });
 
+  it('removes the versions a first answer left out: it goes on while the store cuts its list', async () => {
+    s3.on(ListObjectVersionsCommand).resolves({
+      IsTruncated: true,
+      NextKeyMarker: '1/a.png',
+      NextVersionIdMarker: 'v2',
+      Versions: [{ Key: '1/a.png', VersionId: 'v2' }],
+    });
+    s3.on(ListObjectVersionsCommand, { KeyMarker: '1/a.png', VersionIdMarker: 'v2' }).resolves({
+      Versions: [{ Key: '1/a.png', VersionId: 'v1' }],
+    });
+    s3.on(DeleteObjectsCommand).resolves({});
+    await store.delete('1/a.png');
+    const deleted = s3
+      .commandCalls(DeleteObjectsCommand)
+      .flatMap((call) => call.args[0].input.Delete?.Objects ?? []);
+    expect(deleted.map((v) => v.VersionId)).toEqual(['v2', 'v1']);
+  });
+
   it('says so when a version could not be removed', async () => {
     s3.on(ListObjectVersionsCommand).resolves({ Versions: [{ Key: '1/a.png', VersionId: 'v1' }] });
     s3.on(DeleteObjectsCommand).resolves({ Errors: [{ Key: '1/a.png', Code: 'AccessDenied' }] });

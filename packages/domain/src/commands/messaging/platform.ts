@@ -557,6 +557,7 @@ export const attachWhatsAppMedia = defineCommand({
       existing.entityId !== input.entityId ||
       existing.purpose !== 'whatsapp_media' ||
       existing.key !== input.key ||
+      existing.status === 'rejected' ||
       existing.deletedAt !== null
     ) {
       throw new DomainError('conflict', `file ${input.fileId} is another file`, {
@@ -564,6 +565,8 @@ export const attachWhatsAppMedia = defineCommand({
       });
     }
     const starts = existing === undefined || existing.status === 'pending';
+    // Before the chat and the message are held, which a slow store must not keep from others.
+    if (starts) await assertBytesStored(ctx, input);
     const rows = (await ctx.tx.execute(
       sql`select app.whatsapp_attach_media(${input.messageId}::uuid, ${input.fileId}::uuid) as attached`,
     )) as unknown as { attached: boolean }[];
@@ -574,7 +577,7 @@ export const attachWhatsAppMedia = defineCommand({
       });
     }
     if (starts) {
-      // The row reserved before the bytes goes to its checks, once the store is found to hold them.
+      // The row reserved before the bytes goes to its checks.
       if (existing !== undefined) {
         await writeFile(ctx, existing, {
           status: 'scanning',
@@ -583,7 +586,6 @@ export const attachWhatsAppMedia = defineCommand({
           scanResult: input.sticker ? { sticker: true } : {},
         });
       }
-      await assertBytesStored(ctx, input);
       ctx.emit({
         type: 'files.file.uploaded',
         entityId: input.entityId,

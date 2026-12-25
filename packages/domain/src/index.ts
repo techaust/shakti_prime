@@ -1023,6 +1023,7 @@ export {
   storeRowFirst,
 } from './files/row-first';
 export type { RowFirst, RowFirstOutcome } from './files/row-first';
+export { markMayStillGo } from './files/may-still-go';
 export { namedKeys, pagesFolder, storedKeysOf, type KeyedFile } from './files/stored-keys';
 export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';

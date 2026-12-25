@@ -2,6 +2,7 @@ import {
   DomainError,
   DropFileBytesDto,
   DropFileBytesInput,
+  FILES_WITH_OWN_SWEEP,
   RecordRefusedFilesInput,
   RefusedFilesRecordedDto,
   ReserveFileDto,
@@ -14,6 +15,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { EXTENSIONS } from '../../files/limits';
+import { assertBytesStored } from '../../files/row-first';
 import { namedKeys, storedKeysOf } from '../../files/stored-keys';
 import { assertEntityInScope } from '../imports/shared';
 import { scanResultOf, type FileRow } from './shared';
@@ -24,11 +26,46 @@ import { scanResultOf, type FileRow } from './shared';
  * file and its checks, and these have neither.
  */
 
+/** Refused files with a sweep of their own: a replaced one, and a photo no record used in time. */
+const OWN_SWEEP: ReadonlySet<string | undefined> = new Set(FILES_WITH_OWN_SWEEP);
+
 /** Whether the row holds no bytes for good or for use: waiting for them, refused or deleted. */
 export function holdsNoBytes(row: Pick<FileRow, 'status' | 'deletedAt' | 'scanResult'>): boolean {
   if (row.deletedAt !== null || row.status === 'pending') return true;
-  // A replaced file is the sweep of replaced files' own (`files.document.record_deleted`).
-  return row.status === 'rejected' && scanResultOf(row).rejectReason !== 'file_replaced';
+  return row.status === 'rejected' && !OWN_SWEEP.has(scanResultOf(row).rejectReason);
+}
+
+/** How long the store may still carry out a deletion it did not answer in time. */
+const STILL_DELETING_MS = 60_000;
+
+/**
+ * Refuses to go on with a file the store did not answer a deletion of just now: it may still carry
+ * it out, over bytes stored since. The next delivery comes after that.
+ */
+export function assertNotBeingDeleted(ctx: CommandContext, row: FileRow): void {
+  if (
+    row.deleteRefusedSince !== null &&
+    ctx.now.getTime() - row.deleteRefusedSince.getTime() < STILL_DELETING_MS
+  ) {
+    throw new DomainError('integration_unavailable', `file ${row.id} may still be deleted`);
+  }
+}
+
+/**
+ * Holds the reserved row of a file whose record needs other rows too, and asks the store for its
+ * bytes before any of those is held: a customer, a chat or a call must not wait for a slow store.
+ * Answers false where no row was reserved; the command then asks after it wrote one.
+ */
+export async function reservedBytesStored(
+  ctx: CommandContext,
+  file: { fileId: string; bucket: string; key: string; size: number; sha256: string },
+): Promise<boolean> {
+  const f = schema.files;
+  const [row] = await ctx.tx.select().from(f).where(eq(f.id, file.fileId)).limit(1).for('update');
+  if (row?.status !== 'pending') return false;
+  assertNotBeingDeleted(ctx, row);
+  await assertBytesStored(ctx, file);
+  return true;
 }
 
 /** A row the sweep of abandoned uploads refused because its bytes were never recorded. */
@@ -55,6 +92,7 @@ export async function reserveAgain(
 ): Promise<FileReservation> {
   if (existing.deletedAt !== null) return existing.status === 'ready' ? 'recorded' : 'refused';
   if (existing.status === 'pending' || (again && isAbandoned(existing))) {
+    assertNotBeingDeleted(ctx, existing);
     const f = schema.files;
     await ctx.tx
       .update(f)
@@ -63,6 +101,8 @@ export async function reserveAgain(
         scanResult: sql`jsonb_strip_nulls(jsonb_build_object('erasureSeen', ${erasureSeen ?? null}::text))
                         || (coalesce(${f.scanResult}, '{}'::jsonb) - 'rejectReason')
                         || jsonb_build_object('reservedAt', now())`,
+        // Whatever the store refused to delete before, the file is on its way again.
+        deleteRefusedSince: null,
         updatedBy: ctx.principal.id,
       })
       .where(eq(f.id, existing.id));
@@ -177,13 +217,41 @@ export const reserveFile = defineCommand({
   },
 });
 
+/** The longest a deletion holds its row: less than the ten seconds anybody waits for one. */
+const DROP_WITHIN_MS = 8_000;
+
+/** Runs calls of the store one after the other, and ends them all once `ms` have gone by. */
+function holdingFor(ms: number): <T>(call: () => Promise<T>) => Promise<T> {
+  const until = performance.now() + ms;
+  return async (call) => {
+    let timer: NodeJS.Timeout | undefined;
+    const over = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => {
+          reject(new DomainError('integration_unavailable', 'the store took too long to delete'));
+        },
+        Math.max(until - performance.now(), 0),
+      );
+    });
+    try {
+      if (performance.now() >= until) return await over;
+      return await Promise.race([call(), over]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 /**
  * `files.file.drop_bytes`: deletes the bytes stored for a file whose row does not hold them, while
  * the row is held. A run whose record failed, the sweep of abandoned uploads and the retry of a
  * deletion the store refused all come through here, so none deletes bytes another run is just
  * recording: that run waits for the row, then finds the bytes gone and stores them again.
+ * - The row is held for `DROP_WITHIN_MS` at most, whatever the store does, so nobody who wants it
+ *   (an erasure of its customer) is refused for waiting; what is left goes the next time.
  * - A row that holds its bytes keeps them; an upload its checked copy replaced goes all the same.
- * - `forGood` also refuses a `pending` file, for an id no later try uses.
+ * - `forGood` also refuses a `pending` file, for an id no later try uses, and marks it: an upload
+ *   that lands after its limit is found by the mark, and goes with the next hour's sweep.
  * - `checkedCopy` is of an upload in its checks: the copy an earlier delivery stored and never
  *   recorded goes, so this one can store its own, and the upload stays.
  * The store's refusal fails the command, and nothing is recorded of a deletion that was not made.
@@ -216,7 +284,10 @@ export const dropFileBytes = defineCommand({
     if (input.checkedCopy) {
       const checking = row.status === 'scanned' || row.status === 'not_scanned';
       if (!checking || row.deletedAt !== null) return { fileId: input.fileId, dropped: false };
-      for (const key of namedKeys(file)) if (key !== row.key) await store.delete(key);
+      const within = holdingFor(DROP_WITHIN_MS);
+      for (const key of namedKeys(file)) {
+        if (key !== row.key) await within(() => store.delete(key));
+      }
       return { fileId: input.fileId, dropped: true };
     }
     const none = holdsNoBytes(row);
@@ -224,8 +295,9 @@ export const dropFileBytes = defineCommand({
     if (!none && (row.status !== 'ready' || file.originalKey === undefined)) {
       return { fileId: input.fileId, dropped: false };
     }
-    for (const key of await storedKeysOf(store, file)) {
-      if (none || key !== row.key) await store.delete(key);
+    const within = holdingFor(DROP_WITHIN_MS);
+    for (const key of await within(() => storedKeysOf(store, file))) {
+      if (none || key !== row.key) await within(() => store.delete(key));
     }
     const refuse = input.forGood && row.status === 'pending' && row.deletedAt === null;
     const marked = none && scanResultOf(row).erasureSeen !== undefined;
@@ -233,7 +305,7 @@ export const dropFileBytes = defineCommand({
       await ctx.tx
         .update(f)
         .set({
-          deleteRefusedSince: null,
+          deleteRefusedSince: refuse ? sql`now()` : null,
           updatedBy: ctx.principal.id,
           ...(marked ? { scanResult: sql`${f.scanResult} - 'erasureSeen'` } : {}),
           ...(refuse
@@ -279,6 +351,7 @@ export const recordRefusedFiles = defineCommand({
           eq(f.entityId, input.entityId),
           inArray(f.id, input.fileIds),
           isNull(f.deleteRefusedSince),
+          ...(input.waiting ? [eq(f.status, 'pending')] : []),
         ),
       )
       .returning({ id: f.id });

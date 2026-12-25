@@ -60,13 +60,14 @@ export interface RowFirst<T> {
    * Has the bytes under the key deleted (`files.file.drop_bytes`), unless the row holds them:
    * - `again`: they are another try's, and this one goes on to store its own;
    * - otherwise nothing could be recorded. What it throws then is passed to `dropFailed` and goes
-   *   no further.
+   *   no further. The store may still carry that deletion out, so a file whose key a later try uses
+   *   again is marked there (`files.file.record_refused`), and that try waits a minute.
    * Left out where the caller may not delete, and what it stores says the same on every try: what
    * another try stored is recorded as it is, and after a failure the row stays `pending`, and the
    * hourly files sweep takes both a day later.
    */
   drop?: (again: boolean) => Promise<unknown>;
-  dropFailed?: (error: unknown) => void;
+  dropFailed?: (error: unknown) => void | Promise<void>;
 }
 
 export type RowFirstOutcome<T> =
@@ -99,7 +100,7 @@ export async function storeRowFirst<T>(file: RowFirst<T>): Promise<RowFirstOutco
     try {
       await file.drop?.(false);
     } catch (error) {
-      file.dropFailed?.(error);
+      await file.dropFailed?.(error);
     }
   };
   for (let attempt = 1; ; attempt += 1) {

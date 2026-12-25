@@ -191,6 +191,13 @@ describe('the privacy export worker', () => {
     expect(unzip(store.objects.get(key)?.bytes ?? new Uint8Array()).has('Phone numbers.csv')).toBe(
       true,
     );
+    // A process that is gone marks nothing either.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+        await tx`update files set delete_refused_since = null where id = ${again}`;
+      }),
+    );
     // What the platform holds of them changes before the queue delivers it again.
     await asMigrator((m) => m`delete from contact_phones where contact_id = ${person}`);
     expect(await buildPrivacyExportJob(event(again, asked), deps())).toMatchObject({

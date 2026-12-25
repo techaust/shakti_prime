@@ -159,6 +159,53 @@ function gate(): { open: () => void; opened: Promise<void> } {
   return { open, opened };
 }
 
+/** A minute goes by, in which the store may still carry out a deletion it did not answer. */
+const aMinuteLater = (id: string) =>
+  asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+      await tx`update files set delete_refused_since = now() - interval '61 seconds'
+                where id = ${id} and delete_refused_since is not null`;
+    }),
+  );
+
+describe('a paper the store lost', () => {
+  it('is printed again by the next delivery, though its row stood ready', async () => {
+    const store = memoryFileStore();
+    const { job, id, key } = sheet();
+    await renderPdfJob(job, depsOf(store));
+    const first = await rowOf(id);
+    expect(first).toMatchObject({ status: 'ready' });
+    // A deletion that was ended at its limit, and that the store carried out all the same.
+    await store.delete(key);
+    await renderPdfJob(job, depsOf(store));
+    expect(await rowOf(id)).toMatchObject({ status: 'ready' });
+    expect((await rowOf(id))?.sha256).not.toBe(first?.sha256);
+    await expectWhole(store, id, key, 'printed again');
+  });
+
+  it('waits a minute after a deletion the store did not answer, for it may still come', async () => {
+    const store = memoryFileStore();
+    const { job, id, key } = sheet();
+    const silentStore: FileStore = {
+      ...store,
+      delete: () => Promise.reject(new Error('no answer')),
+    };
+    await expect(renderPdfJob(job, depsOf(silentStore, { recordFails: true }))).rejects.toThrow(
+      'the record failed',
+    );
+    await expect(renderPdfJob(job, depsOf(store))).rejects.toMatchObject({
+      code: 'integration_unavailable',
+    });
+    expect(await rowOf(id)).toMatchObject({ status: 'pending' });
+    await store.delete(key);
+    await aMinuteLater(id);
+    await renderPdfJob(job, depsOf(store));
+    expect(await rowOf(id)).toMatchObject({ status: 'ready' });
+    await expectWhole(store, id, key, 'a minute later');
+  });
+});
+
 describe('two runs of one print job beside each other', () => {
   it('leave the second’s sheet whole when the first drops its bytes just before the second’s record', async () => {
     const store = memoryFileStore();
@@ -252,7 +299,8 @@ describe('two runs of one print job beside each other', () => {
       const note = `seed ${String(seed)}, round ${String(round)}`;
       await expectWhole(store, id, key, note);
       // The queue delivers it once more, and then the sheet stands.
-      await renderPdfJob(job, depsOf(slow));
+      await aMinuteLater(id);
+      await renderPdfJob(job, depsOf(store));
       expect(await rowOf(id), note).toMatchObject({ status: 'ready' });
       await expectWhole(store, id, key, note);
       ready += 1;

@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { assertBytesStored } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
+import { reservedBytesStored } from '../files/stored-bytes';
 
 // What the platform records of a provider call (docs/03-roadmap-appendix/phase2.md §6.3): its
 // status as the provider reports it, its recording copied into the file store, and the
@@ -171,6 +172,7 @@ export const attachCallRecording = defineCommand({
       });
     }
     const name = callRecordingName(input.contentType);
+    const stored = await reservedBytesStored(ctx, input);
     const rows = (await ctx.tx.execute(sql`
       select outcome, file_id
         from app.attach_call_recording(${input.entityId}::smallint, ${input.providerCallId}::uuid,
@@ -187,7 +189,7 @@ export const attachCallRecording = defineCommand({
       throw new DomainError('internal', 'the recording attach answered no outcome');
     }
     if (outcome === 'attached') {
-      await assertBytesStored(ctx, input);
+      if (!stored) await assertBytesStored(ctx, input);
       ctx.audit({
         aggregateType: 'file',
         aggregateId: input.fileId,

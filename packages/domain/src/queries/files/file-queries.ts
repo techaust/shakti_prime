@@ -1,4 +1,5 @@
 import {
+  FILES_WITH_OWN_SWEEP,
   RefusedFilesDto,
   RetiredFileDueDto,
   type FileDto,
@@ -244,7 +245,10 @@ export async function refusedLeftOvers(
           eq(f.status, 'pending'),
           and(
             eq(f.status, 'rejected'),
-            sql`${f.scanResult} ->> 'rejectReason' is distinct from 'file_replaced'`,
+            sql`coalesce(${f.scanResult} ->> 'rejectReason', '') not in (${sql.join(
+              FILES_WITH_OWN_SWEEP.map((reason) => sql`${reason}`),
+              sql`, `,
+            )})`,
           ),
           and(
             eq(f.status, 'ready'),

@@ -12,6 +12,7 @@ import {
   dropFileBytes,
   executeCommand,
   executeQuery,
+  markMayStillGo,
   providerCallForReport,
   recordProviderCall,
   reserveFile,
@@ -204,12 +205,13 @@ export function exotelStatusHandler(deps: ExotelStatusDeps = defaultDeps) {
           options,
         ),
       drop: () => drop(false),
-      dropFailed: (error) => {
+      dropFailed: async (error) => {
         logger.log('warn', 'calls.recording_not_dropped', {
           requestId,
           providerCallId: ref,
           error,
         });
+        await markMayStillGo(workers, scope, { entityId, fileId }, logger);
       },
     });
     const outcome = kept.outcome === 'stored' ? kept.recorded.outcome : kept.outcome;

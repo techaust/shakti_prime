@@ -64,6 +64,12 @@ export const ReserveFileDto = z
 export type ReserveFileDto = z.infer<typeof ReserveFileDto>;
 
 /**
+ * The refusals whose files a sweep of their own deletes, and nothing else may: a replaced proof page
+ * or guide, and a photo no record used in time.
+ */
+export const FILES_WITH_OWN_SWEEP = ['file_replaced', 'file_unused'] as const;
+
+/**
  * `files.file.drop_bytes`: the bytes stored for a file whose row does not hold them (still
  * `pending`, refused, or deleted) are deleted while the row is held, so no other run can record
  * them in between. `forGood` also refuses a pending file, whose id no later try uses again.
@@ -96,6 +102,8 @@ export const RecordRefusedFilesInput = z
   .object({
     entityId: EntityIdSchema,
     fileIds: z.array(IdSchema).min(1).max(REFUSED_FILES_LIMIT),
+    /** Only while the file waits for its bytes: one recorded meanwhile has nothing due. */
+    waiting: z.boolean().default(false),
   })
   .strict();
 export type RecordRefusedFilesInput = z.infer<typeof RecordRefusedFilesInput>;

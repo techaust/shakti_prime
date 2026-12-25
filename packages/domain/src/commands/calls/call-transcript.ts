@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { assertBytesStored } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
+import { reservedBytesStored } from '../files/stored-bytes';
 
 /**
  * `calls.transcript.attach` (docs/03-roadmap-appendix/phase2.md §7.3, the platform's
@@ -37,6 +38,7 @@ export const attachCallTranscript = defineCommand({
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     checkKey(input);
+    const stored = await reservedBytesStored(ctx, input);
     const rows = (await ctx.tx.execute(sql`
       select outcome, file_id
         from app.attach_call_transcript(${input.entityId}::smallint, ${input.providerCallId}::uuid,
@@ -52,7 +54,7 @@ export const attachCallTranscript = defineCommand({
       throw new DomainError('internal', 'the transcript attach answered no outcome');
     }
     if (outcome === 'attached') {
-      await assertBytesStored(ctx, input);
+      if (!stored) await assertBytesStored(ctx, input);
       ctx.audit({
         aggregateType: 'file',
         aggregateId: input.fileId,

@@ -5,6 +5,7 @@ import {
   executeCommand,
   executeQuery,
   getStoredFile,
+  markMayStillGo,
   PRIVACY_EXPORT_CONTENT_TYPE,
   privacyExportKey,
   privacyExportRecords,
@@ -163,9 +164,10 @@ export async function buildPrivacyExportJob(
         options,
       ),
     drop: () => executeCommand(deps.principal, scope, dropFileBytes, { entityId, fileId }, options),
-    dropFailed: (error) => {
+    dropFailed: async (error) => {
       // Its `pending` row stands, by which the hourly files sweep finds it a day later.
       log.log('warn', 'privacy.export.not_dropped', { requestId: deps.requestId, fileId, error });
+      await markMayStillGo(deps.principal, scope, { entityId, fileId }, log);
     },
   });
   if (result.outcome !== 'stored') return { outcome: 'already', fileId };

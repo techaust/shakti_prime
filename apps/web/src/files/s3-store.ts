@@ -152,12 +152,25 @@ export function s3FileStore(config: S3StoreConfig): FileStore {
   const Bucket = config.bucket;
   /** The versions of exactly this key, the deletion marks among them. */
   const versionsOf = async (key: string, abortSignal: AbortSignal) => {
-    const listed = await client.send(new ListObjectVersionsCommand({ Bucket, Prefix: key }), {
-      abortSignal,
-    });
-    return [...(listed.Versions ?? []), ...(listed.DeleteMarkers ?? [])]
-      .filter((v) => v.Key === key && v.VersionId !== undefined)
-      .map((v) => ({ Key: key, VersionId: v.VersionId }));
+    const versions: { Key: string; VersionId: string | undefined }[] = [];
+    // The store may cut its list anywhere; the key's own versions come before any longer key's.
+    for (let after: { KeyMarker?: string; VersionIdMarker?: string } = {}; ;) {
+      const listed = await client.send(
+        new ListObjectVersionsCommand({ Bucket, Prefix: key, ...after }),
+        { abortSignal },
+      );
+      for (const v of [...(listed.Versions ?? []), ...(listed.DeleteMarkers ?? [])]) {
+        if (v.Key === key && v.VersionId !== undefined) {
+          versions.push({ Key: key, VersionId: v.VersionId });
+        }
+      }
+      const { IsTruncated, NextKeyMarker, NextVersionIdMarker } = listed;
+      if (IsTruncated !== true || NextKeyMarker !== key) return versions;
+      after = {
+        KeyMarker: NextKeyMarker,
+        ...(NextVersionIdMarker === undefined ? {} : { VersionIdMarker: NextVersionIdMarker }),
+      };
+    }
   };
   /**
    * Whether an error says that nothing is under the key. The app may list versions and not objects
@@ -297,12 +310,16 @@ export function s3FileStore(config: S3StoreConfig): FileStore {
       await within('deletion', limits.deleteMs, async (abortSignal) => {
         const versions = await versionsOf(key, abortSignal);
         if (versions.length === 0) return;
-        const out = await client.send(
-          new DeleteObjectsCommand({ Bucket, Delete: { Objects: versions, Quiet: true } }),
-          { abortSignal },
-        );
-        if ((out.Errors ?? []).length > 0) {
-          throw new Error(`the store kept ${String(out.Errors?.length)} versions of the object`);
+        // One call takes at most 1,000.
+        for (let from = 0; from < versions.length; from += LIST_PAGE_MAX) {
+          const Objects = versions.slice(from, from + LIST_PAGE_MAX);
+          const out = await client.send(
+            new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }),
+            { abortSignal },
+          );
+          if ((out.Errors ?? []).length > 0) {
+            throw new Error(`the store kept ${String(out.Errors?.length)} versions of the object`);
+          }
         }
       });
     },

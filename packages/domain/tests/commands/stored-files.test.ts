@@ -174,6 +174,102 @@ async function sweep(store: FileStore): Promise<void> {
 
 const bucketOf = () => `stored-${testTag(10).toLowerCase()}`;
 
+/** A photo recorded as sent on WhatsApp, with the row of the file that is still to be stored. */
+async function sentPhoto(store: FileStore) {
+  const chat = await whatsappCustomer(E);
+  const channel = await whatsappChannel(E);
+  const sent = await run<{ messageId: string }>(worker, recordInboundWhatsApp, {
+    phoneNumberId: channel.phoneNumberId,
+    waId: chat.waId,
+    providerMessageId: `wamid.${newId()}`,
+    kind: 'media',
+    body: null,
+    buttonPayload: null,
+    handledBy: 'people',
+    sentAt: new Date().toISOString(),
+  });
+  const fileId = newId();
+  const file = {
+    entityId: E,
+    fileId,
+    bucket: store.bucket,
+    key: uploadKey(E, 'whatsapp_media', fileId, 'image/jpeg'),
+    contentType: 'image/jpeg',
+    size: PDF.length,
+    sha256: sha256Hex(PDF),
+  };
+  await run(worker, reserveFile, { ...file, purpose: 'whatsapp_media', name: 'photo.jpg' });
+  return { chat, messageId: sent.messageId, file };
+}
+
+interface Customer {
+  account: string;
+  person: string;
+  phone: string;
+  lead: string;
+}
+async function customer(): Promise<Customer> {
+  const c = { account: newId(), person: newId(), phone: newId(), lead: newId() };
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${c.account}, 'farm', ${`Certain farm ${tag}`}, ${exec.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, created_by)
+        values (${newId()}, ${c.account}, ${E}, ${exec.id})`;
+      await tx`insert into contacts (id, name, created_by)
+        values (${c.person}, ${`Certain person ${tag}`}, ${exec.id})`;
+      await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+        values (${c.account}, ${c.person}, 'owner', ${exec.id})`;
+      await tx`insert into contact_phones (id, contact_id, e164, created_by)
+        values (${c.phone}, ${c.person}, ${`+91${testPhone()}`}, ${exec.id})`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
+        values (${c.lead}, ${E}, ${c.account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`;
+    }),
+  );
+  return c;
+}
+
+async function quoteOf(c: Customer): Promise<string> {
+  const quote = newId();
+  await asMigrator(
+    (m) => m`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+               price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state, subtotal,
+               cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+      values (${quote}, ${E}, ${`SF${tag}/Q/${quote.slice(-6)}`}, '2098-99', ${c.lead}, ${c.account},
+              ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra', now() + interval '15 days',
+              'draft', 1000, 90, 90, 0, 180, 0, 1180, ${exec.id})`,
+  );
+  return quote;
+}
+async function callOf(c: Customer): Promise<string> {
+  const call = newId();
+  await asMigrator(
+    (m) => m`insert into provider_calls (id, entity_id, opportunity_id, contact_phone_id, caller_id,
+               direction, series, purpose, status, started_at, ended_at, duration_s)
+      values (${call}, ${E}, ${c.lead}, ${c.phone}, ${exec.id}, 'outbound', '160', 'service',
+              'completed', now() - interval '5 minutes', now() - interval '1 minute', 240)`,
+  );
+  return call;
+}
+const attach = (store: FileStore, call: string) => {
+  const file = recordingOf(store, call);
+  return run<{ outcome: string }>(
+    worker,
+    attachCallRecording,
+    {
+      entityId: E,
+      providerCallId: call,
+      fileId: call,
+      bucket: file.bucket,
+      key: file.key,
+      contentType: 'audio/mpeg',
+      size: file.size,
+      sha256: file.sha256,
+    },
+    store,
+  );
+};
+
 describe('files.file.reserve', () => {
   it('writes the row before any byte, once, for the worker alone and in its own company', async () => {
     const store = memoryFileStore(bucketOf());
@@ -298,6 +394,29 @@ describe('files.file.drop_bytes', () => {
     }
     expect(await store.get(kept.key)).toBeDefined();
     expect(await row(kept.fileId)).toMatchObject({ status: 'ready' });
+  });
+
+  it('leaves alone what has a sweep of its own: a replaced file, and a photo no record used', async () => {
+    const store = memoryFileStore(bucketOf());
+    for (const reason of ['file_replaced', 'file_unused']) {
+      const file = recordingOf(store);
+      await run(worker, reserveFile, file);
+      await store.put(file.key, PDF, 'audio/mpeg');
+      await asOwner(
+        (
+          tx,
+        ) => tx`update files set status = 'rejected', delete_refused_since = now() - interval '1 day',
+                      scan_result = ${JSON.stringify({ rejectReason: reason })}::text::jsonb
+                    where id = ${file.fileId}`,
+      );
+      await sweep(store);
+      const { entityId, fileId } = file;
+      expect(await run(worker, dropFileBytes, { entityId, fileId }, store), reason).toEqual({
+        fileId,
+        dropped: false,
+      });
+      expect(store.objects.has(file.key), reason).toBe(true);
+    }
   });
 
   it('is the worker’s, of the file’s company and the store that holds it', async () => {
@@ -434,33 +553,6 @@ describe('a process that dies on the way (storeRowFirst)', () => {
 });
 
 describe('an erasure that comes between two steps wins', () => {
-  interface Customer {
-    account: string;
-    person: string;
-    phone: string;
-    lead: string;
-  }
-  async function customer(): Promise<Customer> {
-    const c = { account: newId(), person: newId(), phone: newId(), lead: newId() };
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`insert into accounts (id, type, name, created_by)
-          values (${c.account}, 'farm', ${`Certain farm ${tag}`}, ${exec.id})`;
-        await tx`insert into account_entities (id, account_id, entity_id, created_by)
-          values (${newId()}, ${c.account}, ${E}, ${exec.id})`;
-        await tx`insert into contacts (id, name, created_by)
-          values (${c.person}, ${`Certain person ${tag}`}, ${exec.id})`;
-        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
-          values (${c.account}, ${c.person}, 'owner', ${exec.id})`;
-        await tx`insert into contact_phones (id, contact_id, e164, created_by)
-          values (${c.phone}, ${c.person}, ${`+91${testPhone()}`}, ${exec.id})`;
-        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
-          values (${c.lead}, ${E}, ${c.account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`;
-      }),
-    );
-    return c;
-  }
-
   interface Subject {
     kind: string;
     id: string;
@@ -514,18 +606,6 @@ describe('an erasure that comes between two steps wins', () => {
     return id;
   }
 
-  async function quoteOf(c: Customer): Promise<string> {
-    const quote = newId();
-    await asMigrator(
-      (m) => m`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
-                 price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state, subtotal,
-                 cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${E}, ${`SF${tag}/Q/${quote.slice(-6)}`}, '2098-99', ${c.lead}, ${c.account},
-                ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra', now() + interval '15 days',
-                'draft', 1000, 90, 90, 0, 180, 0, 1180, ${exec.id})`,
-    );
-    return quote;
-  }
   const pdfOf = async (quote: string) => {
     const [found] = await asMigrator(
       (m) => m<{ file: string | null }[]>`
@@ -719,37 +799,6 @@ describe('an erasure that comes between two steps wins', () => {
     expect(await pdfOf(quote)).toBeNull();
   });
 
-  async function callOf(c: Customer): Promise<string> {
-    const call = newId();
-    await asMigrator(
-      (
-        m,
-      ) => m`insert into provider_calls (id, entity_id, opportunity_id, contact_phone_id, caller_id,
-                 direction, series, purpose, status, started_at, ended_at, duration_s)
-        values (${call}, ${E}, ${c.lead}, ${c.phone}, ${exec.id}, 'outbound', '160', 'service',
-                'completed', now() - interval '5 minutes', now() - interval '1 minute', 240)`,
-    );
-    return call;
-  }
-  const attach = (store: FileStore, call: string) => {
-    const file = recordingOf(store, call);
-    return run<{ outcome: string }>(
-      worker,
-      attachCallRecording,
-      {
-        entityId: E,
-        providerCallId: call,
-        fileId: call,
-        bucket: file.bucket,
-        key: file.key,
-        contentType: 'audio/mpeg',
-        size: file.size,
-        sha256: file.sha256,
-      },
-      store,
-    );
-  };
-
   it('over a call’s recording, of the lead or of the person alone', async () => {
     const store = memoryFileStore(bucketOf());
     for (const [who, subject] of [
@@ -785,37 +834,14 @@ describe('an erasure that comes between two steps wins', () => {
 
   it('over a file the person sent on WhatsApp', async () => {
     const store = memoryFileStore(bucketOf());
-    const chat = await whatsappCustomer(E);
-    const channel = await whatsappChannel(E);
-    // A photo recorded as sent, its file still to be fetched.
-    const sent = await run<{ messageId: string }>(worker, recordInboundWhatsApp, {
-      phoneNumberId: channel.phoneNumberId,
-      waId: chat.waId,
-      providerMessageId: `wamid.${newId()}`,
-      kind: 'media',
-      body: null,
-      buttonPayload: null,
-      handledBy: 'people',
-      sentAt: new Date().toISOString(),
-    });
-    const fileId = newId();
-    const key = uploadKey(E, 'whatsapp_media', fileId, 'image/jpeg');
-    const file = {
-      entityId: E,
-      fileId,
-      bucket: store.bucket,
-      key,
-      contentType: 'image/jpeg',
-      size: PDF.length,
-      sha256: sha256Hex(PDF),
-    };
-    await run(worker, reserveFile, { ...file, purpose: 'whatsapp_media', name: 'photo.jpg' });
+    const { chat, messageId, file } = await sentPhoto(store);
+    const { fileId, key } = file;
     await store.put(key, PDF, 'image/jpeg');
     const under = await erasing({ kind: 'contact', id: chat.contactId });
     const attaching = run(
       worker,
       attachWhatsAppMedia,
-      { ...file, messageId: sent.messageId, sticker: false },
+      { ...file, messageId, sticker: false },
       store,
     ).catch((error: unknown) => error);
     await new Promise((done) => setTimeout(done, 200));
@@ -829,6 +855,21 @@ describe('an erasure that comes between two steps wins', () => {
     await run(worker, dropFileBytes, { entityId: E, fileId, forGood: true }, store);
     expect(store.objects.size).toBe(0);
     expect(await row(fileId)).toMatchObject({ status: 'rejected' });
+  });
+
+  it('nor is a file whose row was refused meanwhile given to its message', async () => {
+    const store = memoryFileStore(bucketOf());
+    const { messageId, file } = await sentPhoto(store);
+    await store.put(file.key, PDF, 'image/jpeg');
+    await run(worker, dropFileBytes, { entityId: E, fileId: file.fileId, forGood: true }, store);
+    await expect(
+      run(worker, attachWhatsAppMedia, { ...file, messageId, sticker: false }, store),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'file_upload_mismatch' } });
+    const [message] = await asMigrator(
+      (m) => m<{ file: string | null }[]>`
+        select file_id as file from whatsapp_messages where id = ${messageId}`,
+    );
+    expect(message?.file).toBeNull();
   });
 
   it('over a copy of the customer’s paper that waits for its bytes: the erasure takes the row', async () => {
@@ -852,6 +893,180 @@ describe('an erasure that comes between two steps wins', () => {
     await run(worker, dropFileBytes, { entityId: E, fileId, forGood: true }, store);
     expect(store.objects.size).toBe(0);
   });
+});
+
+describe('while the store is asked for the bytes, a write that needs the customer goes through', () => {
+  /** The store answers a question after a moment, and says when it is asked. */
+  function slowStore() {
+    const store = memoryFileStore(bucketOf());
+    let ask: () => void = () => undefined;
+    const asked = new Promise<void>((done) => {
+      ask = done;
+    });
+    const slow: FileStore = {
+      ...store,
+      head: async (key) => {
+        ask();
+        await new Promise((done) => setTimeout(done, 900));
+        return store.head(key);
+      },
+    };
+    return { store, slow, asked };
+  }
+  /** Each of these rows can be changed at once by somebody else. */
+  const free = (rows: readonly (readonly [table: string, id: string])[]) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local lock_timeout = '300ms'`;
+        for (const [table, id] of rows) {
+          await tx`select 1 from ${tx(table)} where id = ${id} for update`;
+        }
+      }),
+    );
+
+  it('of a quote’s paper: the customer and the quote', async () => {
+    const { store, slow, asked } = slowStore();
+    const c = await customer();
+    const quote = await quoteOf(c);
+    const fileId = newId();
+    const file = {
+      ...paperOf(store, fileId),
+      purpose: 'quote_pdf',
+      key: uploadKey(E, 'quote_pdf', fileId, 'application/pdf'),
+      quoteId: quote,
+      erasureSeen: await executeQuery(worker, { entityIds: [E] }, (ctx) =>
+        quoteErasureMark(ctx, E, quote),
+      ),
+    };
+    await run(worker, recordRenderedFile, { ...file, awaitingBytes: true }, store);
+    await store.put(file.key, PDF, 'application/pdf');
+    const recording = run(worker, recordRenderedFile, file, slow);
+    await asked;
+    await free([
+      ['accounts', c.account],
+      ['quotes', quote],
+      ['opportunities', c.lead],
+    ]);
+    expect(await recording).toMatchObject({ status: 'ready' });
+  });
+
+  it('of a call’s recording: the customer, the person and the call', async () => {
+    const { store, slow, asked } = slowStore();
+    const c = await customer();
+    const call = await callOf(c);
+    const file = recordingOf(store, call);
+    await run(worker, reserveFile, file);
+    await store.put(file.key, PDF, 'audio/mpeg');
+    const attaching = attach(slow, call);
+    await asked;
+    await free([
+      ['accounts', c.account],
+      ['contacts', c.person],
+      ['provider_calls', call],
+    ]);
+    expect((await attaching).outcome).toBe('attached');
+  });
+
+  it('of a file sent on WhatsApp: the chat and its message', async () => {
+    const { store, slow, asked } = slowStore();
+    const { messageId, file } = await sentPhoto(store);
+    await store.put(file.key, PDF, 'image/jpeg');
+    const attaching = run<{ attached: boolean }>(
+      worker,
+      attachWhatsAppMedia,
+      { ...file, messageId, sticker: false },
+      slow,
+    );
+    await asked;
+    const [message] = await asMigrator(
+      (m) => m<{ thread: string }[]>`
+        select thread_id as thread from whatsapp_messages where id = ${messageId}`,
+    );
+    await free([
+      ['whatsapp_threads', message?.thread ?? ''],
+      ['whatsapp_messages', messageId],
+    ]);
+    expect((await attaching).attached).toBe(true);
+  });
+});
+
+describe('a deletion that the store may still carry out', () => {
+  it('that comes after its row was refused for good finds the late bytes the next hour', async () => {
+    const store = memoryFileStore(bucketOf());
+    const { file } = await sentPhoto(store);
+    const { entityId, fileId } = file;
+    // The upload was ended at its limit, and the store finishes it after the row was refused.
+    await run(worker, dropFileBytes, { entityId, fileId, forGood: true }, store);
+    await store.put(file.key, PDF, 'image/jpeg');
+    expect(await row(fileId)).toMatchObject({ status: 'rejected', marked: true });
+    await sweep(store);
+    expect(store.objects.size).toBe(0);
+    expect(await row(fileId)).toMatchObject({ status: 'rejected', marked: false });
+  });
+
+  it('holds the next try for a minute, and then goes with it: a paper that is well is marked no more', async () => {
+    const store = memoryFileStore(bucketOf());
+    const file = paperOf(store, newId());
+    const waiting = { ...file, awaitingBytes: true };
+    await run(worker, recordRenderedFile, waiting, store);
+    await store.put(file.key, PDF, 'application/pdf');
+    await run(worker, recordRefusedFiles, { entityId: E, fileIds: [file.fileId] });
+    for (const input of [waiting, file]) {
+      await expect(run(worker, recordRenderedFile, input, store)).rejects.toMatchObject({
+        code: 'integration_unavailable',
+      });
+    }
+    expect(await row(file.fileId)).toMatchObject({ status: 'pending', marked: true });
+    await asOwner(
+      (tx) => tx`update files set delete_refused_since = now() - interval '61 seconds'
+                  where id = ${file.fileId}`,
+    );
+    await run(worker, recordRenderedFile, waiting, store);
+    expect(await run(worker, recordRenderedFile, file, store)).toMatchObject({ status: 'ready' });
+    expect(await row(file.fileId)).toMatchObject({ status: 'ready', marked: false });
+  });
+
+  it('is begun by no one after eight seconds in all, so whoever wants the row gets it', async () => {
+    const store = memoryFileStore(bucketOf());
+    const file = {
+      ...recordingOf(store),
+      purpose: 'whatsapp_media',
+      contentType: 'application/pdf',
+    };
+    const key = uploadKey(E, 'whatsapp_media', file.fileId, 'application/pdf');
+    await run(worker, reserveFile, { ...file, key });
+    const stem = key.replace('.pdf', '-checked');
+    for (let page = 1; page <= 12; page += 1) {
+      await store.put(`${stem}/p${String(page).padStart(4, '0')}.jpg`, PDF, 'image/jpeg');
+    }
+    let begun = 0;
+    const slow: FileStore = {
+      ...store,
+      delete: async (k) => {
+        begun += 1;
+        await new Promise((done) => setTimeout(done, 3_500));
+        await store.delete(k);
+      },
+    };
+    const started = Date.now();
+    const dropping = run(worker, dropFileBytes, { entityId: E, fileId: file.fileId }, slow).catch(
+      (error: unknown) => error,
+    );
+    await new Promise((done) => setTimeout(done, 200));
+    // As an erasure takes it: it would be refused after ten seconds.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local lock_timeout = '10s'`;
+        await tx`select 1 from files where id = ${file.fileId} for update`;
+      }),
+    );
+    expect(Date.now() - started).toBeLessThan(9_500);
+    expect(await dropping).toMatchObject({ code: 'integration_unavailable' });
+    expect(begun).toBeLessThanOrEqual(3);
+    // What is left goes the next time.
+    await run(worker, dropFileBytes, { entityId: E, fileId: file.fileId }, store);
+    expect(store.objects.size).toBe(0);
+  }, 30_000);
 });
 
 describe('a file the store will not delete', () => {
