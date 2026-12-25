@@ -14,6 +14,7 @@ import { defineCommand } from '../../command/define-command';
 import { followMilestones, type FollowedMilestone } from '../../finance/follow-order';
 import type { OrderLoan } from '../../finance/plan-milestones';
 import { orderMoves, owedOn } from '../../finance/reconcile';
+import type { PaidInFull } from '../../finance/order-paid';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { transition, type Actor } from '../../state-machines/define-machine';
@@ -118,13 +119,6 @@ function orderRecord(order: FollowedOrder, state: SalesOrderMachineState): Sales
     voucherLinked: order.sales.length > 0,
     balanceDue: moneyFromPaise(owedBy(order)),
   };
-}
-
-/** An order a receipt left owing nothing, for `finance.order.paid`. */
-export interface PaidInFull {
-  orderId: string;
-  entityId: number;
-  voucherId: string;
 }
 
 /** Moves the order as its deliveries, vouchers and payments now say, each move by its machine. */

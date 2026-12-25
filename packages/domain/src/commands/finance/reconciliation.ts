@@ -34,13 +34,14 @@ import {
 } from '../../finance/reconcile';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 // HR3
+import { emitOrderPaid, type PaidInFull } from '../../finance/order-paid';
 import { emitOrdersUnpaid, noteOrderUnpaid } from '../../finance/order-unpaid';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { paymentMilestoneMachine } from '../../state-machines/machines/payment-milestone';
 import { tallyVoucherMachine } from '../../state-machines/machines/tally-voucher';
 import { principalNames } from '../../queries/finance/expense-approval';
 import { requireEntity } from '../crm/opportunity-shared';
-import { owedBy, readFollowedOrder, settleOrder, type PaidInFull } from './order-follow';
+import { owedBy, readFollowedOrder, settleOrder } from './order-follow';
 
 // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1, questions 4 (a) and 5 (a)). The
 // platform links each Tally sale, receipt and credit note to its order on a unique match, as
@@ -326,18 +327,6 @@ async function undoLink(
   );
 }
 
-/** Tells who waits for it that a receipt left an order owing nothing. */
-function emitPaid(ctx: CommandContext, paid: PaidInFull | null): void {
-  if (paid === null) return;
-  ctx.emit({
-    type: 'finance.order.paid',
-    entityId: paid.entityId,
-    aggregateType: 'sales_order',
-    aggregateId: paid.orderId,
-    payload: { voucherId: paid.voucherId },
-  });
-}
-
 /** The audit keys the reconciliation commands record. */
 const RECON_AUDIT_FIELDS = [
   'state',
@@ -515,7 +504,7 @@ export const reconcileVouchers = defineCommand({
         continue;
       }
       const done = await reconcileReceived(ctx, actor, voucher);
-      emitPaid(ctx, done.paid);
+      emitOrderPaid(ctx, done.paid);
       if (done.undone) outcome.undone += 1;
       if (done.linked) outcome.linked += 1;
       else outcome.queued += 1;
@@ -720,7 +709,7 @@ export const linkVoucher = defineCommand({
       target,
       input.shown.owed,
     );
-    emitPaid(ctx, paid);
+    emitOrderPaid(ctx, paid);
     return linkDto(voucher, { linkId, target, applied, over });
   },
 });
@@ -870,7 +859,7 @@ export const linkRest = defineCommand({
       after: { matchedBy: 'manual', orderId: order.orderId, applied },
     });
     auditChanges(ctx, voucher.entityId, changes);
-    emitPaid(
+    emitOrderPaid(
       ctx,
       await settleOrder(ctx, order.orderId, LINK_EFFECTS, voucher.id, {
         receipt: true,

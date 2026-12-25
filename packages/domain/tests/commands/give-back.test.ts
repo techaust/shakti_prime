@@ -7,6 +7,7 @@ import {
 import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AnyCommand } from '../../src/command/define-command';
 import { settleOrderMoney, unsettleOrderMoney } from '../../src/commands/finance/give-back';
 import { settleCancelledOrder } from '../../src/commands/finance/order-followups';
 import {
@@ -403,6 +404,47 @@ describe('what is left over pays another open order of the same customer', () =>
     expect(await refusal(press(w.accounts, linkRest, { ...input, linkId: newId() }))).toBe(
       'reconciliation_link_changed',
     );
+  });
+});
+
+describe('who may', () => {
+  it('nobody without the right to payments, and nobody for another company than their own', async () => {
+    const o = await confirmed(w, '20000.00', { steps: HALVES });
+    const other = await confirmed(w, '20000.00', { steps: HALVES });
+    const r = await tally(w, 'receipt', '25000.00', o);
+    await settle(o, '1000.00', '5000.00');
+    const [settled] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from order_money_settlements where sales_order_id = ${o.id}`,
+    );
+    const presses: [AnyCommand, Record<string, unknown>][] = [
+      [
+        settleOrderMoney,
+        { orderId: o.id, amount: '1.00', note: 'Sent to the bank', seen: { owed: '4000.00' } },
+      ],
+      [unsettleOrderMoney, { settlementId: settled?.id, note: 'By mistake' }],
+      [
+        linkRest,
+        {
+          voucherId: r.id,
+          linkId: await matchOf(r.id),
+          orderId: other.id,
+          seen: { left: '4000.00', owed: '20000.00' },
+        },
+      ],
+    ];
+    const elsewhere = await createTestPrincipal('accounts', [1]);
+    for (const [command, input] of presses) {
+      for (const who of [w.manager, w.gm, elsewhere]) {
+        await expect(press(who, command, { ...input, entityId: E })).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+      }
+      // Asked in their own company, the record is not there.
+      await expect(press(elsewhere, command, { ...input, entityId: 1 })).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    }
   });
 });
 

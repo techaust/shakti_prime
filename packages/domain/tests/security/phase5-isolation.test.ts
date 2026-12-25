@@ -502,6 +502,8 @@ const NOT_QUERIES = [
   'reminderStepsLiteral',
   'reconQueueQuery',
   'linkedVouchersQuery',
+  'moneyToGiveBack',
+  'moneyToGiveBackQuery',
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',

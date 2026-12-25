@@ -410,12 +410,11 @@ import {
   searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
-  listMoneyToGiveBack,
-  readOrderMoney,
-  readOrdersToFollow,
   listReconQueue,
   readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
+import { listMoneyToGiveBack, readOrderMoney } from '../../src/queries/finance/give-back';
+import { readOrdersToFollow } from '../../src/queries/finance/orders-to-follow';
 // HR3 incentives
 import {
   listIncentiveMonth,

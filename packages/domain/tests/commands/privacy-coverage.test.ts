@@ -46,7 +46,8 @@ afterAll(closeDb);
  * Tables the register keeps under a record that the answer counts by another table's rows: the
  * customer by its record, a delivery's challan and e-way bill with it, a subsidy application's
  * gates, history and packs with it, an identity paper with its document, a payment received
- * through its milestone (assumption 7) and a quote's versions with the quote.
+ * through its milestone (assumption 7), what was settled of it with it, and a quote's versions with
+ * the quote.
  */
 const NOT_COUNTED = new Set<string>([
   'account_contacts',
@@ -58,6 +59,7 @@ const NOT_COUNTED = new Set<string>([
   'discom_packs',
   'identity_documents',
   'payments',
+  'order_money_settlements',
   'quote_versions',
 ]);
 

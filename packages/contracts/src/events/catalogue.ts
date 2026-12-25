@@ -1805,7 +1805,7 @@ const eventCatalogue = {
   'finance.order.paid': {
     meaning:
       "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
-    emittedBy: ['finance.recon.match', 'finance.recon.link'],
+    emittedBy: ['finance.recon.match', 'finance.recon.link', 'finance.recon.link_rest'],
     // HR3: the platform releases the order's incentives confirmed by its payment.
     subscribed: true,
     payload: z.object({ voucherId: IdSchema }).strict(),

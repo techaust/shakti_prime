@@ -1126,7 +1126,8 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
         from payment_milestones m join sales_orders so on so.id = m.sales_order_id
        where m.id = ${SWEEP_RECORDS.waitingPayment}::uuid)`,
   },
-  'app.order_money_owed(uuid)': { p_order: () => uuid(SWEEP_RECORDS.cancelledOrder) },
+  // The matrix's order with a settlement and no money behind it: a sum below nought, not nothing.
+  'app.order_money_owed(uuid)': { p_order: () => uuid(matrixId(1, 0x31)) },
   'app.order_money_settle(uuid,uuid,numeric,text)': {
     p_order: () => uuid(SWEEP_RECORDS.cancelledOrder),
     p_id: () => uuid(newId()),
@@ -1135,6 +1136,7 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
   'app.order_money_unsettle(uuid,uuid,text)': {
     p_settlement: () => uuid(matrixId(1, 0xf7)),
     p_id: () => uuid(newId()),
+    p_note: () => sql`'taken back by the sweep'::text`,
   },
   'app.orders_to_follow(smallint,uuid,integer)': { p_after: () => sql`null::uuid` },
   'app.recon_undo(jsonb)': {

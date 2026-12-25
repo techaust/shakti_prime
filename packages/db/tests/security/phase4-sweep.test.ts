@@ -349,6 +349,8 @@ describe('the sweep covers every Phase 4 table, definer and view (completeness g
  * nothing with no settings.
  */
 const VIEWS: Readonly<Record<string, { phase: number; of: string }>> = {
+  // What is owed back of an order, `security_invoker` (G5's sweep).
+  order_money_back: { phase: 5, of: 'TC3' },
   // TC3's review queue of the Tally vouchers no payment links, `security_invoker` (G5's sweep).
   unlinked_vouchers: { phase: 5, of: 'TC3' },
 };
@@ -575,6 +577,8 @@ const CLOSED: Readonly<Record<string, string>> = {
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.order_installed_on(uuid)':
+    'the day an order’s project was installed, for the definers that follow its payments, which check their callers',
   'app.order_loan_gate_now(uuid)':
     'vs-stock: a loan’s answer, for app.order_loan_gate() and app.dispatch_waits_on_accounts(), which check their callers',
   'app.on_visit_board(uuid)':

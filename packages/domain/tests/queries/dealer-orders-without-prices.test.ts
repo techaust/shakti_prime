@@ -383,6 +383,8 @@ describe('what the Inventory Manager is answered for a dealer’s order', () => 
         'payments',
         'payment_reminders',
         'reconciliation_links',
+        'order_money_settlements',
+        'order_money_back',
       ]) {
         expect({
           table,
@@ -405,7 +407,8 @@ describe('what the Inventory Manager is answered for a dealer’s order', () => 
       reminders: sql`select amount_due as a from app.payment_reminders_due(${E}::smallint, current_date, '{0}'::smallint[], null, 10)`,
       proforma: sql`select app.proforma_for_print(p.id) as a from (select ${id}::uuid as id) p`,
       status: sql`select grand_total as a from app.status_summary(${id}::uuid)`,
-      waiting: sql`select app.order_waiting_milestones(${id}::uuid) as a`,
+      toFollow: sql`select app.orders_to_follow(${E}::smallint, null, 10) as a`,
+      moneyBack: sql`select app.order_money_owed(${id}::uuid) as a`,
     };
     for (const [name, statement] of Object.entries(definers)) {
       const got = await rowsOf(w.manager, statement).then(
