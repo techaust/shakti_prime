@@ -304,6 +304,33 @@ The rest of that one case of `e2e/notifications.spec.ts` was run afterwards (nex
    - `send-message.ts`: `join/two`'s `seen`, and yours in it. `fix/fu-erase-assistants` comes near you: `app.whatsapp_claim_send()` holds the chat first, asks `wa_id is not null`, and `app.whatsapp_record_send()` keeps its digest line. Whoever comes second keeps both.
 3. A hundred lives again on the joined code, the suites on a fresh database of your slot, the journeys of the schedule, a project's visits and WhatsApp. `report: fu-told-whatsapp joined`.
 
+### 25-12-2026, seat 10 (lane 1196): the last mends and the join
+
+**Not finished.** F1 to F6 and F8 are built, each a commit of its own; the join has not begun.
+
+| | The mend | Where | Its case | Failed without it |
+|---|---|---|---|---|
+| F1 | After every booking or move, whoever heard another time or that nobody comes then, and to whom no message of it goes, has the office called. Whoever is called that way counts as told, so the next change goes to them too | `app.visit_nobody_told()` (new), `app.visit_untold()`, `app.visits_told()`, `app.visit_booked_occasion()`, `app.whatsapp_send_extras()`; `tellOfBooking()` in `milestones.ts` | `visit-left-waiting`, "told that nobody comes, and somebody does after all", three cases | two of three; the third holds that the same person is not called about for nothing |
+| F2 | A word that nobody comes at the time, gone after the notice, makes the notice old | `app.notice_visit_call_people()` | "a time the office was asked to give, and that nobody comes at after that" | yes |
+| F3 | A visit nobody was told of counts with whoever its message reaches | `app.visit_cancel_check()` | "a visit nobody was told of beside a cancellation that did not arrive" | yes |
+| F4 | A chat without a number tells of no one: not counted, not written to, not called about | `app.visits_told()`, `app.visit_nobody_told()` | "a relative who was erased since", two cases (the number removed as the erasure removes it) | yes |
+| F5 | tests only | `answers.ts` `peopleTold`; the line in `notification-panel.tsx` | "more people than one were told"; `notification-panel.test.tsx` | yes, each with its line broken |
+| F6 | The first notice names every cancelled visit of the project at that hour that the same people wait for | `app.notice_visit_call_people()` | "one word for two visits cancelled at one time", two cases. One expectation of `visit-told-again` ("with the office asked to call when the time came before anybody looked") was two calls for one hour and is one call that names both | the first; the second is a control |
+| F7 | **not built.** It needs, with the parting itself: when two joined customers are parted, each visit still to come whose project changes customer is looked at, and for each person told of it whose chat stays with the other customer the office is asked to call (a cancellation by WhatsApp would name a visit of a customer who is not theirs any more). The hourly sweep cannot find them, since it asks by the project's present customer | | | |
+| F8 | the two sentences | `docs/runbooks/incidents.md` §23 step 3 | | |
+
+Seat 4's own seeds could not be run again, since its script is deleted: F1 is shown by the cases above, and by lives of my own on the joined code, still to be made.
+
+#### Where it stands
+16:25 UTC, on this branch's own code, before the join.
+- **Done:** F1 `7f8c2211d`, F2 `995ff53fa`, F3 `da4c93948`, F4 `55f26297c`, F6 `ef3dd839f`, F5 and F8 in the two commits after it. Each was run on 54331 with `visit-left-waiting`, `visit-told-again` and `visit-cancelled` (135 cases, all passed, at `ef3dd839f`).
+- **The seven interim migrations, `0483_fu_told_mend_1` to `0489_fu_told_mend_7`,** hold the changed functions whole, one after another, because the migrator refuses an applied file that was edited. They have no snapshots and stand on no other branch. **They have to be folded before the branch goes anywhere:** put the last text of each function into `0482_fu_told_whatsapp_again_rls.sql` in place of its old one (`app.visit_nobody_told()` before `app.visits_told()`; `app.visit_untold()` takes a third value, so its `revoke` names `(uuid, uuid, uuid)`), delete the seven files and their seven journal lines, and compare every `app` function of a database made with the seven against one made with the folded file, `search_path` and grants with it.
+- **Open:** the join as the lead writes it above, one merge of `origin/join/two` at `082b53011` or later (`fix/fu-erase-assistants` is in it now); what follows it: the lives, the whole suites, unit tests, typecheck, lint, build, journeys, the table of notices and the table of functions.
+- **Not run on the mends:** the db and domain suites, `whatsapp-out-of-use`, the whole web suite, unit tests but the new one, typecheck, lint of `packages/domain`, build, journeys; `pnpm db:docs` was not run again and `docs/05-database.md` does not yet name the new function.
+- **Not on GitHub:** nothing of the code. The database of 54331 holds the seven migrations and test rows, and is not true any more after the join.
+- **Failed last:** nothing.
+- **Next step:** fold the seven migrations, compare, then merge `origin/join/two`.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high

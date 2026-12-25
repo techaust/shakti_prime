@@ -605,3 +605,21 @@ describe('one word for two visits cancelled at one time', () => {
     expect((await cancellations(project)).map((m) => m.thread_id)).toContain(son.threadId);
   });
 });
+
+describe('more people than one were told', () => {
+  it('and the notice of a message that fails later says so', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const son = await relativeOf(c);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await toldTo(project, visit, son.threadId);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    const theirs = (await cancellations(project)).find((m) => m.thread_id === c.threadId);
+    await notDelivered(c, await sender().send(theirs?.id));
+    expect((await noticeRows(project, 'visit_cancel_not_told')).map((n) => n.payload_json)).toEqual(
+      [{ visitIds: [visit.id], othersTold: 1 }],
+    );
+  });
+});
