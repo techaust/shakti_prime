@@ -7,7 +7,7 @@ import { PROJECTS, QUOTE_JOURNEY_COMPANY, type ProjectName } from './support/use
 
 const byProject = <T>(make: (n: string) => T): Record<ProjectName, T> =>
   Object.fromEntries(PROJECTS.map((p, i) => [p, make(String(i + 1))])) as Record<ProjectName, T>;
-const id = (kind: string) => (n: string) => `01990000-0000-7000-8000-0000e2d1${kind}0${n}`;
+const id = (kind: string) => (n: string) => `01990000-0000-7000-8000-0000e2d9${kind}0${n}`;
 
 export const SOLD_ORDER_JOURNEY = {
   entityId: QUOTE_JOURNEY_COMPANY.entityId,
