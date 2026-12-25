@@ -514,3 +514,24 @@ describe('a time the office was asked to give, and that nobody comes at after th
     expect(await timeNotTold(project)).toEqual([manager.id, manager.id]);
   });
 });
+
+describe('a visit nobody was told of beside a cancellation that did not arrive', () => {
+  it('is one person to the question, whom the message reaches', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    const sent = await sender().send((await cancellations(project))[0]?.id);
+    const other = await visitOf(project, first.startsAt);
+    await notDelivered(c, sent);
+    expect(await question(project, other)).toBe('queued');
+    await cancelByHand(other);
+    await deliver(await eventsOf([other]));
+    expect(await sender().send((await cancellations(project)).at(-1)?.id)).toMatchObject({
+      status: 'sent',
+    });
+    await sweep();
+    expect(await notTold(project)).toEqual([]);
+  });
+});
