@@ -26,9 +26,7 @@ function lines(changes: Emptied['changes'], photos: Emptied['photos']): string {
 
 describe('what the office reads of an emptied phone', () => {
   it('names what went, and says what the count leaves out', () => {
-    expect(lines(4, 1)).toBe(
-      `4 changes and 1 photo that had not been sent went with it. ${FORMS}`,
-    );
+    expect(lines(4, 1)).toBe(`4 changes and 1 photo that had not been sent went with it. ${FORMS}`);
     expect(lines(0, 0)).toBe(`No change or photo was waiting to be sent. ${FORMS}`);
   });
 

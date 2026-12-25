@@ -140,7 +140,7 @@ export const MobileCheckRequest = z
       })
       .strict()
       .refine(({ changes, photos }) => (changes === null) === (photos === null), {
-        message: 'counted both or neither',
+        error: 'counted both or neither',
       })
       .optional(),
   })
