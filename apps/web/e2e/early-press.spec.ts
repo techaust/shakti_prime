@@ -63,6 +63,17 @@ function sentWith(page: Page, word: string): Request[] {
   return sent;
 }
 
+/**
+ * Presses a button again and again, as an impatient person does. A held button is dimmed, and
+ * Playwright would wait for it to be free, 20 seconds and one given-up press later.
+ */
+async function pressAtOnce(button: Locator, times: number): Promise<void> {
+  await button.click();
+  const first = Date.now();
+  for (let press = 1; press < times; press += 1) await button.click({ force: true });
+  expect(Date.now() - first).toBeLessThan(10_000);
+}
+
 test.describe('a new lead on a slow line', () => {
   test.use(signedInAs('executive'));
 
@@ -90,7 +101,7 @@ test.describe('a new lead on a slow line', () => {
     await nameBox.fill(name);
     await page.getByLabel('Mobile number').fill(phone);
     await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-    for (let press = 0; press < 3; press += 1) await save.click();
+    await pressAtOnce(save, 3);
     await nameBox.press('Enter');
 
     // The page stands as it was, with everything typed, and says that the press was heard.
@@ -231,8 +242,7 @@ test.describe('a walk-in on a slow line', () => {
     await nameBox.fill(name);
     await page.getByLabel('Mobile number').fill(phone);
     await page.getByLabel('Interested in').selectOption({ label: 'Farmer Pumps' });
-    await save.click();
-    await save.click();
+    await pressAtOnce(save, 2);
     // Typed after the press, and before the page could send it.
     await page.getByLabel('Village or town').fill('Chomu');
     expect(sent).toHaveLength(0);
@@ -396,6 +406,35 @@ test.describe('a box changed while the page takes over', () => {
     for (const request of sent) expect(request.postData()).not.toContain('Chomu');
   });
 
+  test('waits for the end of the word that is typed as the form gets ready', async ({ page }) => {
+    test.slow();
+    const { name, phone } = someone();
+    const sent = sentWith(page, phone);
+    const parts = await holdScriptsInParts(page);
+    await page.goto('/leads/walk-in', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save walk-in' });
+    const nameBox = page.getByLabel('Customer name');
+    await nameBox.fill('Kamal Mina');
+    await page.getByLabel('Mobile number').fill(phone);
+    await page.getByLabel('Interested in').selectOption({ label: 'Farmer Pumps' });
+    await save.click();
+    // The name is wrong: it is typed again while the page still loads, and on as it gets ready.
+    parts.shell();
+    await hydrated(page.locator('[data-shell] header'));
+    await nameBox.press('ControlOrMeta+a');
+    await nameBox.pressSequentially(name.slice(0, 7), { delay: 100 });
+    expect(await isReady(save)).toBe(false);
+    parts.form();
+    await expect.poll(() => isReady(save)).toBe(true);
+    await nameBox.pressSequentially(name.slice(7), { delay: 200 });
+    await expect(
+      page.getByText(`Walk-in saved for ${name}. The form is ready for the next customer.`),
+    ).toBeVisible();
+    await expect(nameBox).toHaveValue('');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.postData()).toContain(name);
+  });
+
   test('by the browser before the press, without a word, goes with the rest', async ({ page }) => {
     test.slow();
     const { name, phone } = someone();
@@ -543,7 +582,12 @@ test.describe('a press that waits when the person goes elsewhere', () => {
       expect(await customersNamed(page, who.name)).toBe(0);
     });
 
-  for (const how of ['Escape', 'Do not send'] as const)
+  for (const how of [
+    'Escape',
+    'Do not send',
+    'Enter on "Do not send"',
+    'Escape from "Do not send"',
+  ])
     test(`is never made after ${how}, and the page says so`, async ({ page }) => {
       test.slow();
       const who = someone();
@@ -553,8 +597,10 @@ test.describe('a press that waits when the person goes elsewhere', () => {
       const save = await fillNewLead(page, who);
       await save.click();
       await expect(said(page)).toContainText(WAITS);
-      if (how === 'Escape') await page.keyboard.press('Escape');
-      else await doNotSend(page).click();
+      // With the keyboard alone, the focus never falls back to the start of the page.
+      if (how.includes('"')) await doNotSend(page).focus();
+      if (how === 'Do not send') await doNotSend(page).click();
+      else await page.keyboard.press(how.split(' ')[0] ?? '');
       await expect(said(page)).toHaveText(STOPPED);
       await expect(save).not.toHaveAttribute('data-pressed-early');
       await expect(save).toBeFocused();
@@ -635,6 +681,35 @@ test.describe('the script by itself', () => {
     await expect(page.getByText('waits was sent.')).toHaveCount(0);
   });
 
+  test('waits while somebody types in the box of another form', async ({ page }) => {
+    await scriptPage(
+      page,
+      `<form id="waits"><input name="name"><button>Save</button></form>
+       <form id="here"><input name="q"><button>Find</button></form>
+       <script>
+         document.getElementById('waits').addEventListener('submit', (event) => {
+           if (!window.arrived) return;
+           event.preventDefault();
+           document.body.append('Saved while the other box held "' + document.querySelector('[name=q]').value + '".');
+         });
+       </script>`,
+    );
+    await page.locator('[name="name"]').fill('Kamla');
+    const save = page.getByRole('button', { name: 'Save' });
+    await save.click();
+    const other = page.locator('[name="q"]');
+    await other.pressSequentially('Chomu ', { delay: 50 });
+    await save.evaluate((button) => {
+      (window as { arrived?: boolean }).arrived = true;
+      window.formReady?.(button);
+    });
+    await other.pressSequentially('near the old well', { delay: 150 });
+    await expect(
+      page.getByText('Saved while the other box held "Chomu near the old well".'),
+    ).toBeVisible();
+    await expect(other).toBeFocused();
+  });
+
   test("holds a form whose boxes are named like a form's own words", async ({ page }) => {
     const NAMES = [
       ...['elements', 'getAttribute', 'setAttribute', 'removeAttribute', 'closest', 'method'],
@@ -696,6 +771,29 @@ test.describe('the sentence of a press that waits', () => {
         })
         .map((el) => el.outerHTML.slice(0, 120));
     });
+
+  test('never takes the page away from the box one types in', async ({ page }) => {
+    await holdScripts(page);
+    // The form is longer than the screen, as on a small phone with its keyboard open.
+    await page.setViewportSize({ width: 400, height: 420 });
+    await page.goto('/leads/new', { waitUntil: 'commit' });
+    const nameBox = page.getByLabel('Customer name');
+    await nameBox.fill('Kamla');
+    await page.getByRole('button', { name: 'Save lead' }).click();
+    await nameBox.click();
+    const stands = () => page.evaluate(() => scrollY);
+    const before = await stands();
+    await expect(said(page)).toContainText(WAITS);
+    await page.waitForTimeout(300);
+    await expect(page.locator('[data-early-note]')).not.toBeInViewport();
+    expect(await stands()).toBe(before);
+    await expect(nameBox).toBeInViewport();
+    // Who has left the boxes is shown what became of the press.
+    await page.getByRole('button', { name: 'Save lead' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(said(page)).toHaveText(STOPPED);
+    await expect(page.locator('[data-early-note]')).toBeInViewport({ ratio: 1 });
+  });
 
   const PAGES = [
     { address: '/leads/new', box: 'input[name="name"]', pressed: true },
@@ -843,8 +941,7 @@ test.describe('the profile on a slow line', () => {
     await change.getByLabel('New password', { exact: true }).fill(next);
     await change.getByLabel('Type the new password again', { exact: true }).fill(next);
     const button = change.getByRole('button', { name: 'Change password' });
-    await button.click();
-    await button.click();
+    await pressAtOnce(button, 2);
     await expect(button).toHaveAttribute('data-pressed-early', '');
     letThrough();
 
