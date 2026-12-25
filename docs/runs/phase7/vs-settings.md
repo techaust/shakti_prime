@@ -707,6 +707,19 @@ Then lint, types, the unit tests, the suites and the journeys of the area, and `
 
 **With `main` at `7044118d4` in,** run again and passed: typecheck 12 of 12, whole lint, `format:check`, `copy-lint`, build, `js-budget` (142 pages, `/admin/teams` 209.1 of 210 kB); unit web 3,810 (1 skipped), domain 4,568, contracts 395; on Postgres the new Home's reads, `reader-parity` and `several-company-reads` (113) and web's `home-day` and `actions` (75). **Not run with it: any journey,** so that GitHub's run is the first of the journeys with the new Home; the journeys above ran before the merge.
 
+### 25-12-2026, the lead: the join with "a person who leaves"
+
+The pages, their pictures (GitHub's run 51709042093) and three journeys are in (`598aec8ab`). `fix/fu-person-leaves` goes to `main` before this branch, inside `feat/vs-areas` (`origin/feat/vs-areas`, which holds `main`, the erasure and it). It built onto the old Team members what these pages drew anew, so this is a piece of building, not a merge. Take `origin/feat/vs-areas` in; `tools/integration/renumber-migrations.mjs` moves this slice's four migrations behind its last. Then, on the new pages:
+
+- **Needs you** names whoever left and can still sign in (*Suspend*, *Change roles*, *Look at all companies*), and whose sign-in the night closed (*Put back* leads to the staff record, *Open their sign-in*), above the teams and roles that are missing; the tab's number counts them. The same facts come from `listLeftSignIns()` and `listNightClosed()`; no second read.
+- **A person's page** says *Left* only while no staff list has them (`shownStatus()`), what still stands in their name (`StandingSection`), and offers *Suspend* with what the page showed (`seen`), *Reactivate* for somebody who left with its words, *Change roles* for somebody whose sign-in is closed, and *Invite again*. `letIn` of this slice and `reactivate`, `inviteAgain` of the other: one word for one act, on both sides.
+- **The list** has the state *Left* in its tabs or filter, and is read again after an act above it.
+- `personHref()` leads to `/admin/users/<id>`: `person-leaves.spec.ts` expects the old address and follows.
+- `listUsers()` answers `left` and `needs`; `right-deciders.test.ts` keeps all four functions; every word of both in `en.json` that has no place any more goes.
+- `person-leaves.spec.ts` and `settings-people.spec.ts` run in three projects; the picture `home-left-sign-in` stays as it is.
+
+Then lint, types, the unit tests, the suites of both areas, the build and `js-budget`, and `report: vs-settings joined`. Another seat reviews the join.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
