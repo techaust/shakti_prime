@@ -17,4 +17,11 @@ The function `app.webhook_health()` is written anew once more, from its latest t
 
 ## Report
 
+### Where it stands
+- **Done:** the database's half of L and M: `WEBHOOK_NOTES` and `WEBHOOK_SET_ASIDE` in the contracts, migrations 0516 and 0517 (`app.webhook_health()` from its text in 0513), the index, the domain's read. Compared with 0513 line by line: only what is meant to change changed.
+- **Not done:** its test, the handlers' types, the page, its words and details (L, M), N, O, the documents, the take of `origin/join/two`, every check. No workspace typechecks until the page is done.
+- **Failed last:** nothing yet; no test has run.
+- **Next:** the database's test, run once against the old function, then 0517 applied.
+- **Not on GitHub:** nothing. The database on 54332 has the migrations up to 0515 and the base seed.
+
 ## Review
