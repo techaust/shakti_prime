@@ -418,3 +418,5 @@ Under way, 25-12-2026. Judged: the code of `c03e38a87`; only text and start mark
 - `git diff a7448ba43 HEAD` touches this file alone, so GitHub's run of `a7448ba43` stands for the code as it is.
 - A dry merge with `origin/main` is clean: `main` holds nothing this branch has not taken in, and its last migration is still 0478.
 - On the empty 54331, before any walk filled it: db `phase4-sweep` and `grants` 495 passed; domain, the eight files the slice touches, 278 passed; web, the five files, 175 passed.
+- **M1 and M2 hold** (*run*, my own script): the four ways of the table; then every way out of a time (cancelled, moved, its project ended, the customers parted), the other visit told and untold, with one and with two people, the events in both orders, at one moment, and with the two commands on two connections at one moment, 48 cases. Nobody waited for a visit that does not come without a message or a call. "Done" is refused before the start (`slot_not_started`).
+- Two low findings so far, with their evidence below at the end: a time notice taken for an earlier one, and a later visit of a called-off time told to the other person alone.
