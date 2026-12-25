@@ -856,3 +856,15 @@ L10, low: the last two need a test each (a stand-in site that answers 307 to a p
 - Kills of the process at each step: the builder's seven points were run as part of its tests, not repeated by other means; my own cuts were of the connection.
 - The builder's *look* (`look.ts`) and the files' store were read only where a finding led there; they need a review of their own with the part that empties.
 - Anything hosted: no request was made. What Supabase allows its `postgres` login stays with the six readings of the report.
+
+### 25-12-2026, seat 14 (lane 1059): part one
+
+Reviewer: Opus 5.6 at high. The code read is `98777b708`. **Seats 18 and 1 work beside me:** seat 18 (lane 1116) checks its own findings again and cuts `work.ts`, `back.ts` and `look.ts`; seat 1 (lane 1117) has the one hosted name, the shut site by every route, the workflows, the made-up data's loaders, DEPLOY on Windows and the removed tests. Mine: the real `pg_dump` and `pg_restore` 17.6, the cut at every statement, colleagues and releases at each lock, the look against the run, `main`'s new migrations, fifteen refusals taken out. **In work: the findings so far.**
+
+**R1, high. On the hosted database the clean start refuses for good: the app's own schema `bos_realtime` is on no list** (`known.ts`, `SUPABASE_SCHEMAS` and `strangersIn`; `app-schemas.ts`).
+Migration `0411_sr1_realtime_policies.sql` makes the schema `bos_realtime` where Supabase's `realtime.messages` stands, which is on a hosted project alone, so no local database and no CI run has ever had it. *Tried:* `realtime.messages`, `realtime.topic()` and `auth.jwt()` made by hand on a migrated database, then that migration: the tool answers `stranger` (the schema bos_realtime) and says "Take it away by hand". Nothing is lost, but no clean start can run on production, and a person who follows the words takes the live screens' rules away.
+*Fix:* a list of its own for what the app made and the run leaves standing (the migration may run again over it), since the copy does not hold it either; and a `realtime.messages` stand-in in the rehearsal, so that a hosted-only branch of a migration is seen.
+
+**R2, high, plausible. On Windows no real copy opens** (`copy.ts`, `startedAt`; `contents.ts`, `eachLine`).
+The owner starts the tool on Windows. PostgreSQL's own Windows build prints the time of a copy without its time zone (`PGDUMP_STRFTIME_FMT` in its `dumputils.h`), and writes text to standard output with Windows line ends. `startedAt` asks for ` UTC` at the end, `contentsOfCopy` for a bare `\.` and `FROM stdin;`. *Tried with the real 17.6 tools and a filter that makes each of the two differences:* `copy-does-not-open` both times, "Do not go on without a copy that opens". It fails closed, on the day, and `look` cannot see it before.
+*Fix:* take the time with or without ` UTC` (the tool sets `TZ`), and take a carriage return off each line's end (a real one in a value is written as `\r`). Then one real copy read on the owner's own computer before the day.
