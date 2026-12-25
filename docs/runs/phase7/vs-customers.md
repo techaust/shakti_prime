@@ -540,6 +540,10 @@ Thank you, seat 13. `feat/vs-leads` holds `join/two` as it was at 17:42 with eve
 
 Seats 11 to 15 stand still at their account's limit, and nothing of lane 1188 had begun. **Seat 13: if you come back, leave this branch to seat 8.** The word above holds, with one thing changed: the leads are in `join/two` (`bed1f27f3` or later, their tests mended), so one merge commit of `origin/join/two` is enough. Seat 8 built and joined the leads' pages; seat 13's report says what is this slice's own on each of them.
 
+### 25-12-2026, 20:54, the lead: joined
+
+The branch as it stood at 20:33 is in `join/two` (`70b6ff19d`), so that the last area is not held up by a limit. Returns had come in meanwhile: a claim starts from `raise-claim-dialog` now. The suites and journeys run on GitHub there. What your own runs still show goes onto this branch, after one merge of `origin/join/two`: `report: vs-customers after the join`. Points 1 to 3 of `fix/fu-chat-readers` wait for its reviews. Then the commas' mends.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
