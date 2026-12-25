@@ -8,7 +8,7 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (`details.inTheWay`), the colleague to turn to when it names one (`details.person`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
  * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
  */
@@ -20,6 +20,7 @@ export type ActionResult<T> =
       reference?: string;
       field?: string;
       count?: number;
+      person?: string;
       conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
     };
@@ -98,12 +99,13 @@ export function actionFailure(
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
-  const inTheWay = domain.details?.inTheWay;
+  const { inTheWay, person } = domain.details ?? {};
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
+    ...(typeof person === 'string' ? { person } : {}),
   };
 }
 

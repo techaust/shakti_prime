@@ -309,6 +309,7 @@ interface IncidentRecord {
   closedAt: string | Date | null;
   hasPhone: boolean;
   phoneEmptiedAt: string | Date | null;
+  phoneTakenBack: boolean;
 }
 
 const INCIDENT_SELECT = sql`
@@ -318,6 +319,10 @@ const INCIDENT_SELECT = sql`
   i.people_due_at as "peopleDueAt", i.board_notified_at as "boardNotifiedAt",
   i.people_notified_at as "peopleNotifiedAt", i.closed_at as "closedAt",
   i.mobile_device_id is not null as "hasPhone", i.phone_emptied_at as "phoneEmptiedAt",
+  -- A reader who does not see the phone's row is told nothing of the order.
+  (i.phone_emptied_at is null
+   and exists (select 1 from mobile_devices d
+                where d.id = i.mobile_device_id and d.empty_asked_at is null)) as "phoneTakenBack",
   (i.closed_at is null and i.board_notified_at is null and i.board_due_at < pg_catalog.now()) as "boardLate",
   (i.closed_at is null and i.people_notified_at is null and i.people_due_at < pg_catalog.now()) as "peopleLate",
   coalesce((select json_agg(json_build_object(
@@ -342,7 +347,7 @@ function incident(r: IncidentRecord): PrivacyIncidentDto {
     peopleLate: r.peopleLate,
     steps: r.steps.map((s) => ({ at: new Date(s.at).toISOString(), by: s.by, note: s.note })),
     closedAt: iso(r.closedAt),
-    phone: r.hasPhone ? { emptiedAt: iso(r.phoneEmptiedAt) } : null,
+    phone: r.hasPhone ? { emptiedAt: iso(r.phoneEmptiedAt), takenBack: r.phoneTakenBack } : null,
   });
 }
 

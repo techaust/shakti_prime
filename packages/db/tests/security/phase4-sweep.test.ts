@@ -788,6 +788,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       4: sql`null::uuid`,
     }),
   },
+  'app.phone_last_person(uuid)': {
+    of: 'fu-phone-empty, a phone two people used',
+    control: { by: 'owner:project_manager' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.sharedPhone) }),
+  },
+  'app.phones_emptied_with_another(uuid)': {
+    of: 'fu-phone-empty, a phone emptied with a colleague’s sign-in',
+    control: { by: 'owner:project_manager' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.engineer) }),
+  },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',

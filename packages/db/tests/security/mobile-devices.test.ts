@@ -1,7 +1,7 @@
 import { newId, STAFF_ROLE_KEYS, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import postgres from 'postgres';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { requireEnv } from '../../src/env';
 import {
   asMigrator,
@@ -576,5 +576,130 @@ describe('who is told that a phone is being emptied (app.notice_emptied_phone_pe
         tx.execute(sql`select * from app.notice_emptied_phone_people(1::smallint, ${id}::uuid)`),
       ),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
+
+// The review's findings 1 and 2: what the office is told of the other person who used a phone.
+describe('a phone two people used', () => {
+  let shared: { deviceId: string; first: string };
+  /** A sign-in on the phone some minutes after its first, still standing unless ended. */
+  async function later(
+    userId: string,
+    minutes: number,
+    at: { ended?: true; emptied?: true } = {},
+  ): Promise<string> {
+    const id = await phone(userId, shared.deviceId);
+    const ended = at.ended === true || at.emptied === true;
+    await asMigrator(async (m) => {
+      await m`update mobile_devices
+                 set signed_in_at = now() + make_interval(mins => ${minutes}),
+                     revoked_at = ${ended ? new Date() : null},
+                     revoked_reason = ${ended ? 'signed_out' : null}
+               where id = ${id}`;
+      if (at.emptied) {
+        await m`alter table mobile_devices disable trigger guard_empty`;
+        await m`update mobile_devices set empty_asked_at = now(), empty_asked_by = ${colleague.id},
+                       empty_told_at = now(), emptied_at = now() where id = ${id}`;
+        await m`alter table mobile_devices enable trigger guard_empty`;
+      }
+    });
+    return id;
+  }
+  beforeEach(async () => {
+    const deviceId = newId();
+    shared = { deviceId, first: await phone(engineer.id, deviceId) };
+    await asMigrator(
+      (m) => m`update mobile_devices set revoked_at = now(), revoked_reason = 'signed_out'
+                where id = ${shared.first}`,
+    );
+  });
+
+  /** One of the caller's own company, of two, of every company, and an Executive viewing one. */
+  const callers = async () => {
+    const user = await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
+    return {
+      one: principalFor('general_manager', [1], { id: user.id }),
+      two: principalFor('project_manager', [1, 2], { id: user.id }),
+      elsewhere: principalFor('general_manager', [2], { id: user.id }),
+      executive: principalFor('executive', [1], { id: user.id }),
+      caller: principalFor('tele_caller_cc', [1], { id: user.id }),
+      self: as(engineer, 'field_engineer', [1]),
+      admin: principalFor('executive', undefined, {
+        id: user.id,
+        permissions: principalFor('executive').permissions.filter(
+          (g) => g.key !== 'field.device.revoke',
+        ),
+      }),
+    };
+  };
+  const last = (by: Principal, id: string) =>
+    asPrincipal(by, async ({ tx }) =>
+      (
+        (await tx.execute(sql`select * from app.phone_last_person(${id}::uuid)`)) as unknown as {
+          user_id: string | null;
+        }[]
+      ).map((r) => r),
+    );
+  const emptiedWithAnother = (by: Principal, userId: string) =>
+    asPrincipal(by, async ({ tx }) =>
+      (
+        (await tx.execute(
+          sql`select t.id from app.phones_emptied_with_another(${userId}::uuid) as t(id)`,
+        )) as unknown as { id: string }[]
+      ).map((r) => r.id),
+    );
+
+  it('names whom to open to whoever reads that person’s phones, and says to others only that there is one', async () => {
+    const { one, two, elsewhere: there, executive, caller, self, admin } = await callers();
+    expect(await last(one, shared.first)).toEqual([]);
+    await later(elsewhere.id, 5);
+    // The colleague works in company 2.
+    expect(await last(one, shared.first)).toEqual([{ user_id: null }]);
+    expect(await last(two, shared.first)).toEqual([{ user_id: elsewhere.id }]);
+    expect(await last(executive, shared.first)).toEqual([{ user_id: elsewhere.id }]);
+    // Of a phone they do not read, or with no right to, nobody learns that it was used by two.
+    for (const nobody of [there, caller, self, admin]) {
+      expect(await last(nobody, shared.first)).toEqual([]);
+    }
+    // The last of several, in the caller's company.
+    await asMigrator(
+      (m) => m`update mobile_devices set revoked_at = now(), revoked_reason = 'signed_out'
+                where device_id = ${shared.deviceId} and revoked_at is null`,
+    );
+    await later(colleague.id, 9, { ended: true });
+    expect(await last(one, shared.first)).toEqual([{ user_id: colleague.id }]);
+  });
+
+  it('says to whoever reads a person’s phones which went with a colleague’s, by their ids alone', async () => {
+    const { one, two, elsewhere: there, executive, caller, self, admin } = await callers();
+    const other = await phone(engineer.id);
+    expect(await emptiedWithAnother(one, engineer.id)).toEqual([]);
+    const theirs = await later(elsewhere.id, 5, { emptied: true });
+    for (const reads of [one, two, executive]) {
+      expect(await emptiedWithAnother(reads, engineer.id)).toEqual([shared.first]);
+    }
+    for (const nobody of [there, caller, self, admin]) {
+      expect(await emptiedWithAnother(nobody, engineer.id)).toEqual([]);
+    }
+    // The phone that was ordered says so on its own line, and the person's other phone does not.
+    expect(await emptiedWithAnother(there, elsewhere.id)).toEqual([]);
+    expect([shared.first, other, theirs]).toHaveLength(3);
+  });
+
+  it('opens neither answer, nor their shared check, to a role that has no use for it', async () => {
+    const rows = await withoutContext<{ fn: string; user: boolean; reader: boolean; any: boolean }>(
+      sql`select p.proname as fn, has_function_privilege('app_user', p.oid, 'EXECUTE') as user,
+                 has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader,
+                 has_function_privilege('readonly_reporter', p.oid, 'EXECUTE') as any
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'app'
+             and p.proname in ('reads_phones_of', 'phone_last_person', 'phones_emptied_with_another')
+           order by 1`,
+    );
+    expect(rows).toEqual([
+      { fn: 'phone_last_person', user: true, reader: false, any: false },
+      { fn: 'phones_emptied_with_another', user: true, reader: true, any: false },
+      { fn: 'reads_phones_of', user: false, reader: false, any: false },
+    ]);
   });
 });

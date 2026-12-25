@@ -526,8 +526,11 @@ export const PrivacyIncidentDto = z
     peopleLate: z.boolean(),
     steps: z.array(PrivacyIncidentStepDto),
     closedAt: Instant.nullable(),
-    /** The lost phone the incident is about, and when it said it was empty; null without one. */
-    phone: z.object({ emptiedAt: Instant.nullable() }).strict().nullable(),
+    /**
+     * The lost phone the incident is about; null without one. When it said it was empty, and
+     * whether the office took the order back, as far as the reader may see that phone.
+     */
+    phone: z.object({ emptiedAt: Instant.nullable(), takenBack: z.boolean() }).strict().nullable(),
   })
   .strict();
 export type PrivacyIncidentDto = z.infer<typeof PrivacyIncidentDto>;

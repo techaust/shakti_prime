@@ -195,12 +195,15 @@ export function createTokenStore() {
     saveOwedSignOut: (owed: OwedSignOut) => saveEndedSignIn({ ...owed, told: false }),
     /** Whether a PIN has been chosen on this phone since the person signed in. */
     hasPin: async () => (await get(KEYS.pin)) !== null,
-    /** Keeps the PIN as a salted SHA-256, never as typed, and starts its wrong tries again. */
+    /**
+     * Keeps the PIN as a salted SHA-256, never as typed, and starts its wrong tries again: the
+     * count is written first, so that no PIN is ever without one (`pinTries`).
+     */
     savePin(pin: string): Promise<void> {
       const salt = hex(Crypto.getRandomBytes(16));
       const save = async () => {
+        await set(KEYS.pinTries, '0');
         await set(KEYS.pin, `v1:${salt}:${await pinDigest(salt, pin)}`);
-        await remove(KEYS.pinTries);
       };
       return underWay(save());
     },
@@ -211,11 +214,15 @@ export function createTokenStore() {
       const [, salt = '', digest = ''] = stored;
       return sameDigest(await pinDigest(salt, pin), digest);
     },
-    async pinTries(): Promise<number> {
-      const value = Number(await get(KEYS.pinTries));
-      return Number.isInteger(value) && value > 0 ? value : 0;
+    /** The wrong PINs typed since the right one, or null when a count could not be kept. */
+    async pinTries(): Promise<number | null> {
+      const kept = await get(KEYS.pinTries);
+      const value = Number(kept);
+      return kept !== null && Number.isInteger(value) && value >= 0 ? value : null;
     },
     savePinTries: (tries: number) => set(KEYS.pinTries, String(tries)),
+    /** The phone would not take a count: that there is none says so at the app's next start. */
+    forgetPinTries: () => remove(KEYS.pinTries),
     person: () =>
       parsed<StoredPerson>(KEYS.person, ({ name, email }) =>
         typeof name === 'string' && typeof email === 'string' ? { name, email } : null,

@@ -140,7 +140,14 @@ describe('field.device.empty', () => {
     expect(after).toMatchObject({ revoked_reason: 'revoked', revoked_by: gm.id, asked_by: gm.id });
     const at = after?.asked_at?.toISOString();
     expect(after?.revoked_at?.toISOString()).toBe(at);
-    expect(answer).toEqual({ id, userId: engineer.id, revokedAt: at, emptyAskedAt: at });
+    expect(answer).toEqual({
+      id,
+      userId: engineer.id,
+      revokedAt: at,
+      emptyAskedAt: at,
+      // A General Manager keeps no register: the Executives are told instead.
+      mayRecord: false,
+    });
     expect(await auditRows(id)).toEqual([
       {
         command: 'field.device.empty',
@@ -215,7 +222,9 @@ describe('field.device.empty', () => {
     await expect(withdraw(gm, done)).rejects.toMatchObject(emptied);
 
     const first = await createTestMobileDevice(engineer.id);
-    const next = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const next = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }], {
+      name: 'Nitin Later',
+    });
     const theirs = await createTestMobileDevice(next.id);
     await signedOut(first, 'signed_out');
     await asMigrator(
@@ -223,12 +232,49 @@ describe('field.device.empty', () => {
                       device_id = (select device_id from mobile_devices where id = ${first})
                 where id = ${theirs}`,
     );
+    // Whose phones to open is said by name, to a manager who has that person on their list.
     await expect(empty(gm, first)).rejects.toMatchObject({
-      details: { reason: 'phone_used_by_another' },
+      code: 'conflict',
+      details: { reason: 'phone_used_by_another', person: 'Nitin Later' },
     });
     expect((await row(first))?.asked_at).toBeNull();
     // From the Phones of the person who has it now.
     expect(await empty(gm, theirs)).toMatchObject({ userId: next.id });
+    // Emptied with that sign-in, the first person's line has nothing left to order.
+    await told(theirs);
+    await asMigrator((m) => m`update mobile_devices set emptied_at = now() where id = ${theirs}`);
+    await expect(empty(gm, first)).rejects.toMatchObject(emptied);
+  });
+
+  it('says that somebody of another company used the phone last, and not who, to a manager of one', async () => {
+    const first = await createTestMobileDevice(engineer.id);
+    const next = await createTestUser([{ entityId: 2, roleKey: 'field_engineer' }], {
+      name: 'Farida Elsewhere',
+    });
+    const theirs = await createTestMobileDevice(next.id);
+    await signedOut(first, 'signed_out');
+    await asMigrator(
+      (m) => m`update mobile_devices set signed_in_at = now() + interval '1 second',
+                      device_id = (select device_id from mobile_devices where id = ${first})
+                where id = ${theirs}`,
+    );
+    const refusal: unknown = await empty(gm, first).catch((e: unknown) => e);
+    expect(refusal).toMatchObject({
+      code: 'conflict',
+      details: { reason: 'phone_used_elsewhere' },
+    });
+    expect(JSON.stringify([refusal, (refusal as Error).message])).not.toMatch(
+      new RegExp(`Farida|${next.id}`),
+    );
+    // Whoever works for both companies, or an Executive, reads the name.
+    const both = await createTestPrincipal('project_manager', [1, 2]);
+    const exec = await createTestPrincipal('executive', [1]);
+    for (const caller of [both, exec]) {
+      await expect(empty(caller, first)).rejects.toMatchObject({
+        details: { reason: 'phone_used_by_another', person: 'Farida Elsewhere' },
+      });
+    }
+    expect(await empty(both, theirs)).toMatchObject({ userId: next.id });
   });
 });
 

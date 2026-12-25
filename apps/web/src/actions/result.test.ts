@@ -18,6 +18,20 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the colleague to turn to, when the refusal does', () => {
+    const refusal = (person: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'used', { reason: 'phone_used_by_another', person }),
+      );
+    expect(refusal('Nitin Later')).toEqual({
+      ok: false,
+      error: 'phone_used_by_another',
+      person: 'Nitin Later',
+    });
+    expect(refusal({ id: 7 })).toEqual({ ok: false, error: 'phone_used_by_another' });
+  });
+
   it('name the catalogue reason an input schema gives its problem, never any other message', () => {
     const invalid = (message: string) =>
       new DomainError('validation_failed', 'invalid input', {

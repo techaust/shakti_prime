@@ -54,6 +54,11 @@ export const EmptyMobileDeviceDto = z
     /** When the phone was signed out: with the order, or before it by whoever did. */
     revokedAt: z.iso.datetime(),
     emptyAskedAt: z.iso.datetime(),
+    /**
+     * Whoever gave it may enter the loss in the register of privacy incidents (`privacy.write`);
+     * for anyone else the people who may are told.
+     */
+    mayRecord: z.boolean(),
   })
   .strict();
 export type EmptyMobileDeviceDto = z.infer<typeof EmptyMobileDeviceDto>;
@@ -124,6 +129,11 @@ export const MobileDeviceDto = z
       })
       .strict()
       .nullable(),
+    /**
+     * fu-phone-empty: the phone said it was empty under the sign-in of a colleague who used it
+     * after this person, whose work went with it. That alone is told: not whose, where or when.
+     */
+    emptiedWithColleague: z.boolean(),
   })
   .strict();
 export type MobileDeviceDto = z.infer<typeof MobileDeviceDto>;

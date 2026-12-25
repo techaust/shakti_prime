@@ -15,6 +15,8 @@ export interface CommandFailure {
   field?: string | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
+  /** The colleague to turn to, when the refusal named one. */
+  person?: string | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
   conflicts?: ScheduleConflictDto[] | undefined;
   /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
@@ -145,6 +147,7 @@ export function useCommand<T, I = unknown>(
           reference: result.reference,
           field: result.field,
           count: result.count,
+          person: result.person,
           conflicts: result.conflicts,
           asRead: result.asRead,
           attempt: (attempts.current += 1),

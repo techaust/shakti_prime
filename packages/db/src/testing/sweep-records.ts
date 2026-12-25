@@ -24,6 +24,9 @@ export const SWEEP_RECORDS = {
   engineerRole: at(0x0a),
   /** The engineer's lost phone, which the matrix's owner had emptied: not reached yet. */
   lostPhone: at(0x0b),
+  /** A phone the engineer used before the sweep's person, under whose sign-in it was emptied. */
+  sharedPhone: at(0x0c),
+  sharedPhoneLater: at(0x0d),
   /** Their customer, and its chat. */
   account: at(0x04),
   accountLink: at(0x05),
@@ -162,6 +165,16 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.lostPhone}, ${R.engineer}, ${R.lostPhone}, 'matrix lost phone', '1.0.0',
           ${'f'.repeat(64)}, ${R.lostPhone}, now() + interval '30 days', now(), now(), 'revoked',
           ${owner}, now(), ${owner})`;
+      await tx`insert into mobile_devices (id, user_id, device_id, name, app_version, refresh_token_hash,
+          refresh_family_id, refresh_expires_at, signed_in_at, revoked_at, revoked_reason,
+          empty_asked_at, empty_asked_by, empty_told_at, emptied_at)
+        values (${R.sharedPhone}, ${R.engineer}, ${R.sharedPhone}, 'matrix shared phone', '1.0.0',
+            ${'c'.repeat(64)}, ${R.sharedPhone}, now() + interval '30 days',
+            now() - interval '2 hours', now() - interval '1 hour', 'signed_out', null, null, null,
+            null),
+          (${R.sharedPhoneLater}, ${R.person}, ${R.sharedPhone}, 'matrix shared phone', '1.0.0',
+            ${'d'.repeat(64)}, ${R.sharedPhoneLater}, now() + interval '30 days',
+            now() - interval '1 hour', now(), 'revoked', now(), ${owner}, now(), now())`;
       await tx`insert into accounts (id, type, name, created_by)
         values (${R.account}, 'farm', 'matrix sweep account', ${owner})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)

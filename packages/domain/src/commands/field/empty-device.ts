@@ -7,7 +7,7 @@ import {
   WithdrawMobileDeviceEmptyInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 
@@ -69,6 +69,35 @@ async function writePhone(
   if (rows.length !== 1) throw new DomainError('internal', 'the phone was not written');
 }
 
+/**
+ * Refuses an order on a phone that a colleague signed in on since: their work is the newest on it,
+ * so it is given from their Phones. Their name is said to a caller who has them on that page; to
+ * any other, only that it was somebody of another company. The guard trigger holds the rule for a
+ * sign-in at this very moment, which then says only that there was one.
+ */
+async function assertLastPerson(ctx: CommandContext, id: string, userId: string): Promise<void> {
+  const [gone] = (await ctx.tx.execute(
+    sql`select 1 from app.phones_emptied_with_another(${userId}::uuid) as t(id)
+         where t.id = ${id}::uuid`,
+  )) as unknown as unknown[];
+  if (gone !== undefined) {
+    throw new DomainError('conflict', 'the phone was emptied with a colleague’s sign-in', {
+      reason: 'phone_emptied',
+    });
+  }
+  const [last] = (await ctx.tx.execute(sql`
+    select t.user_id as "userId",
+           (select p.display_name from principals p where p.id = t.user_id) as person
+      from app.phone_last_person(${id}::uuid) t`)) as unknown as
+    { userId: string | null; person: string | null }[] | [];
+  if (last === undefined) return;
+  throw new DomainError('conflict', 'someone else has signed in on the phone since', {
+    ...(last.person === null
+      ? { reason: 'phone_used_elsewhere' }
+      : { reason: 'phone_used_by_another', person: last.person }),
+  });
+}
+
 /** The companies of the request the phone's person works in, which row security shows no wider. */
 async function companiesOf(ctx: CommandContext, userId: string): Promise<number[]> {
   const r = schema.userEntityRoles;
@@ -110,7 +139,9 @@ export const emptyMobileDevice = defineCommand({
         reason: 'phone_empty_asked',
       });
     }
+    await assertLastPerson(ctx, input.id, phone.userId);
     const signsOut = phone.revokedAt === null;
+    const mayRecord = hasGrant(ctx.principal.permissions, 'privacy.write', 'entity');
     await writePhone(ctx, input.id, {
       ...(signsOut
         ? { revokedAt: ctx.now, revokedReason: 'revoked', revokedBy: ctx.principal.id }
@@ -137,7 +168,7 @@ export const emptyMobileDevice = defineCommand({
         waitingReportedAt: phone.reportedAt,
       },
     });
-    if (!hasGrant(ctx.principal.permissions, 'privacy.write', 'entity')) {
+    if (!mayRecord) {
       for (const entityId of await companiesOf(ctx, phone.userId)) {
         ctx.emit({
           type: 'field.device.empty_asked',
@@ -153,6 +184,7 @@ export const emptyMobileDevice = defineCommand({
       userId: phone.userId,
       revokedAt: (phone.revokedAt ?? ctx.now).toISOString(),
       emptyAskedAt: ctx.now.toISOString(),
+      mayRecord,
     };
   },
 });

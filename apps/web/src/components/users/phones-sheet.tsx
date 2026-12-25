@@ -1,6 +1,11 @@
 'use client';
 
-import type { MobileDeviceDto, MobileDeviceListDto, UserDto } from '@shakti/contracts';
+import type {
+  EmptyMobileDeviceDto,
+  MobileDeviceDto,
+  MobileDeviceListDto,
+  UserDto,
+} from '@shakti/contracts';
 import {
   Button,
   EmptyState,
@@ -80,6 +85,8 @@ export function PhonesSheet({ user }: { user: Pick<UserDto, 'id' | 'displayName'
                 // What the phone has said meanwhile, as the office has it.
                 read();
               }}
+              // Refused, this list is older than the office's: a colleague, or the phone, was first.
+              onRefused={read}
             />
           ))}
         </ul>
@@ -88,14 +95,20 @@ export function PhonesSheet({ user }: { user: Pick<UserDto, 'id' | 'displayName'
   );
 }
 
+/** The sheet is narrow: with large text a button's words go on two lines, inside their card. */
+const WRAPS =
+  'h-auto min-h-8 max-w-full shrink py-1 whitespace-normal max-md:h-auto max-md:min-h-control-phone';
+
 function PhoneItem({
   phone,
   person,
   onChanged,
+  onRefused,
 }: {
   phone: MobileDeviceDto;
   person: string;
   onChanged: (phone: MobileDeviceDto) => void;
+  onRefused: () => void;
 }) {
   const t = useTranslations('users.phones');
   // One key per shown phone: pressing Sign out twice signs it out once.
@@ -109,6 +122,7 @@ function PhoneItem({
   const name = phone.name ?? t('phone');
   const live = phone.revokedAt === null;
   const { empty } = phone;
+  const refused = { onFailed: onRefused };
 
   return (
     <li
@@ -132,6 +146,7 @@ function PhoneItem({
         )}
         {phone.revokedReason === null ? null : <p>{t(`reason.${phone.revokedReason}`)}</p>}
         <EmptyLines empty={phone.empty} />
+        {phone.emptiedWithColleague ? <p>{t('emptiedWithColleague')}</p> : null}
       </div>
       {empty === null ? null : empty.mayRecord ? (
         <p className="text-sm">
@@ -153,22 +168,28 @@ function PhoneItem({
             variant="secondary"
             size="sm"
             pending={signOut.pending}
+            className={WRAPS}
             aria-label={t('signOutLabel', { phone: name })}
             onClick={() => {
-              signOut.run({ id: phone.id }, (result) => {
-                onChanged({ ...phone, revokedAt: result.revokedAt, revokedReason: 'revoked' });
-                toast.success(t('done'));
-              });
+              signOut.run(
+                { id: phone.id },
+                (result) => {
+                  onChanged({ ...phone, revokedAt: result.revokedAt, revokedReason: 'revoked' });
+                  toast.success(t('done'));
+                },
+                refused,
+              );
             }}
           >
             {t('signOut')}
           </Button>
         ) : null}
-        {empty === null ? (
+        {phone.emptiedWithColleague ? null : empty === null ? (
           <Button
             ref={emptyButton}
             variant="secondary"
             size="sm"
+            className={WRAPS}
             aria-label={t(live ? 'signOutAndEmptyLabel' : 'emptyLabel', { phone: name })}
             onClick={() => {
               setAsking(true);
@@ -181,13 +202,18 @@ function PhoneItem({
             variant="secondary"
             size="sm"
             pending={withdraw.pending}
+            className={WRAPS}
             aria-label={t('keepLabel', { phone: name })}
             onClick={() => {
-              withdraw.run({ id: phone.id }, () => {
-                setExecutivesTold(false);
-                onChanged({ ...phone, empty: null });
-                toast.success(t('keepDone'));
-              });
+              withdraw.run(
+                { id: phone.id },
+                () => {
+                  setExecutivesTold(false);
+                  onChanged({ ...phone, empty: null });
+                  toast.success(t('keepDone'));
+                },
+                refused,
+              );
             }}
           >
             {t('keep')}
@@ -201,9 +227,10 @@ function PhoneItem({
         open={asking}
         onOpenChange={setAsking}
         returnFocusTo={() => [emptyButton.current, line.current]}
+        onRefused={onRefused}
         onOrdered={(order) => {
           setAsking(false);
-          setExecutivesTold(true);
+          setExecutivesTold(!order.mayRecord);
           onChanged({
             ...phone,
             revokedAt: order.revokedAt,
@@ -212,7 +239,7 @@ function PhoneItem({
               askedAt: order.emptyAskedAt,
               toldAt: null,
               emptied: null,
-              mayRecord: false,
+              mayRecord: order.mayRecord,
             },
           });
           toast.success(t('emptyDone'));
@@ -226,6 +253,7 @@ function PhoneItem({
 function PhoneBadge({ phone }: { phone: MobileDeviceDto }) {
   const t = useTranslations('users.phones');
   if (phone.revokedAt === null) return <StatusBadge tone="success">{t('signedIn')}</StatusBadge>;
+  if (phone.emptiedWithColleague) return <StatusBadge tone="neutral">{t('emptied')}</StatusBadge>;
   if (phone.empty === null) return <StatusBadge tone="neutral">{t('signedOut')}</StatusBadge>;
   if (phone.empty.emptied === null) {
     return <StatusBadge tone="warning">{t('toEmpty')}</StatusBadge>;
@@ -278,6 +306,7 @@ function EmptyQuestion({
   onOpenChange,
   returnFocusTo,
   onOrdered,
+  onRefused,
 }: {
   phone: MobileDeviceDto;
   name: string;
@@ -285,7 +314,8 @@ function EmptyQuestion({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocusTo: () => (HTMLElement | null)[];
-  onOrdered: (order: { revokedAt: string; emptyAskedAt: string }) => void;
+  onOrdered: (order: EmptyMobileDeviceDto) => void;
+  onRefused: () => void;
 }) {
   const t = useTranslations('users.phones');
   const { run, pending, failure } = useCommand(emptyMobileDevice);
@@ -323,10 +353,12 @@ function EmptyQuestion({
       error={
         failure === undefined
           ? undefined
-          : (failure.sentence ?? words(failure.error, { reference: failure.reference }))
+          : failure.person !== undefined
+            ? t('usedBy', { name: failure.person })
+            : (failure.sentence ?? words(failure.error, { reference: failure.reference }))
       }
       onConfirm={() => {
-        run({ id: phone.id, confirm: true }, onOrdered);
+        run({ id: phone.id, confirm: true }, onOrdered, { onFailed: onRefused });
       }}
       returnFocusTo={returnFocusTo}
       failed={t('askFailed')}
@@ -360,18 +392,24 @@ function SyncLines({ phone }: { phone: MobileDeviceDto }) {
       {/* An emptied phone's own count stands in its place. */}
       {waiting === null || phone.empty?.emptied != null ? null : (
         <p>
-          {waiting.oldestPhotoAt === null
-            ? t('waiting', {
+          {phone.emptiedWithColleague
+            ? t('waitedLast', {
                 time: formatDateTime(waiting.reportedAt),
                 changes: waiting.changes,
                 photos: waiting.photos,
               })
-            : t('waitingOldest', {
-                time: formatDateTime(waiting.reportedAt),
-                changes: waiting.changes,
-                photos: waiting.photos,
-                oldest: formatDateTime(waiting.oldestPhotoAt),
-              })}
+            : waiting.oldestPhotoAt === null
+              ? t('waiting', {
+                  time: formatDateTime(waiting.reportedAt),
+                  changes: waiting.changes,
+                  photos: waiting.photos,
+                })
+              : t('waitingOldest', {
+                  time: formatDateTime(waiting.reportedAt),
+                  changes: waiting.changes,
+                  photos: waiting.photos,
+                  oldest: formatDateTime(waiting.oldestPhotoAt),
+                })}
         </p>
       )}
     </>

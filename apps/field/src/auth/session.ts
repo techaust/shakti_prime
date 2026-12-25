@@ -208,6 +208,8 @@ export function createSession(
   let signingOut: Promise<void> = Promise.resolve();
   /** The person's name and id on their way into the store; a sign-out empties it after them. */
   let keepingPerson: Promise<unknown> = Promise.resolve();
+  /** The wrong PINs since the right one that this run of the app knows of; none before the first. */
+  let wrongPins: number | undefined;
   /** An ended sign-in the phone's store refused to keep, for as long as the app is open. */
   let unwritten: EndedSignIn | undefined;
   /** The ended sign-in on its way into the store; the next sign-in takes it out after that. */
@@ -301,6 +303,43 @@ export function createSession(
       unwritten = ended;
     }
   }
+
+  /**
+   * Tries an ended sign-in once more that the store refused: signing out has made room. Without it a
+   * phone closed later has nothing to ask the office with. It stays in memory until it is kept.
+   */
+  async function keepEndedAgain(): Promise<void> {
+    const ended = unwritten;
+    if (ended === undefined) return;
+    const keeping = store.saveEndedSignIn(ended);
+    keepingEnded = keeping.catch(() => undefined);
+    try {
+      await keeping;
+      if (unwritten === ended) unwritten = undefined;
+    } catch {
+      // Still no room: the next look tries again.
+    }
+  }
+
+  /**
+   * The wrong PINs typed so far: the higher of what the phone kept and what this run counted. A
+   * phone with a PIN and no count refused one before the app was closed, so nobody knows how many
+   * there were: the next wrong PIN is then the last.
+   */
+  async function triesSoFar(): Promise<number> {
+    const kept = await store.pinTries();
+    return Math.max(kept ?? (wrongPins === undefined ? PIN_TRIES - 1 : 0), wrongPins ?? 0);
+  }
+
+  /** Keeps the count, or at the least that there is one; false when the phone takes neither. */
+  const keepTries = (tries: number): Promise<boolean> =>
+    store
+      .savePinTries(tries)
+      .catch(() => store.forgetPinTries())
+      .then(
+        () => true,
+        () => false,
+      );
 
   /** The sign-in that ended here last, or null once someone has signed in. */
   const endedSignIn = async (): Promise<EndedSignIn | null> =>
@@ -482,6 +521,7 @@ export function createSession(
    * or nobody has signed in on since it was emptied, has nothing to ask with.
    */
   async function ask(): Promise<LoopOutcome> {
+    if (unwritten !== undefined) await keepEndedAgain();
     const begun = await begunEmptying();
     if (begun?.empty === false && !(await emptyHere(begun))) return { kind: 'offline' };
     const told = await tellEmptied();
@@ -872,6 +912,7 @@ export function createSession(
     async choosePin(pin: string): Promise<void> {
       if (leaving) return;
       await store.savePin(pin);
+      wrongPins = 0;
       await opened();
     },
 
@@ -881,19 +922,20 @@ export function createSession(
       if (leaving) return undefined;
       const at = signIn;
       const matches = await store.pinMatches(pin);
-      const tries = matches ? 0 : (await store.pinTries()) + 1;
+      const tries = matches ? 0 : (await triesSoFar()) + 1;
       // The same, begun as it was read.
       if (signIn !== at) return undefined;
+      // Counted here first: a full phone gives nobody more tries, nor keeps its person out.
+      wrongPins = tries;
       if (matches) {
-        await store.savePinTries(0);
+        await store.savePinTries(0).catch(() => undefined);
         await opened();
         return undefined;
       }
-      if (tries >= PIN_TRIES) {
+      if (tries >= PIN_TRIES || !(await keepTries(tries))) {
         await signOutHere('unlock.tooManyTries');
         return { triesLeft: 0 };
       }
-      await store.savePinTries(tries);
       return { triesLeft: PIN_TRIES - tries };
     },
 

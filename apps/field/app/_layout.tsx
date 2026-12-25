@@ -99,6 +99,12 @@ function UpdateFirst({ minimum }: { minimum: string | undefined }) {
   return <UpdateScreen minimum={minimum} database={phoneDatabase()} />;
 }
 
+/** Asks the office on a screen that has no question of its own. */
+function AsksOffice() {
+  useOfficeCheck();
+  return null;
+}
+
 /**
  * The app once open, and (SR1-M1) the authenticator code asked again over it: the tabs stay where
  * they were beneath the code screen, hidden from the screen reader, and the sync loop goes on, so
@@ -124,6 +130,8 @@ function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | '
       )}
       {codeDue ? (
         <View className="absolute inset-0 bg-surface">
+          {/* Over an open app the sync still hears the office; before that nothing else would. */}
+          {opened === null ? <AsksOffice /> : null}
           <CodeAgainScreen />
         </View>
       ) : null}

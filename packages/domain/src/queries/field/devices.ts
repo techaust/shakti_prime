@@ -5,7 +5,7 @@ import {
   MobileDeviceRevokeReasonSchema,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 
@@ -53,6 +53,12 @@ export async function listMobileDevices(
     .where(eq(d.userId, input.userId))
     .orderBy(desc(d.signedInAt), desc(d.id))
     .limit(50);
+  // The installation's id is no request role's to read: a narrow definer says which of them were
+  // emptied under a colleague's sign-in, and nothing else of it.
+  const gone = (await ctx.tx.execute(
+    sql`select t.id from app.phones_emptied_with_another(${input.userId}::uuid) as t(id)`,
+  )) as unknown as { id: string }[];
+  const emptiedWithColleague = new Set(gone.map(({ id }) => id));
   return MobileDeviceListDto.parse(
     rows.map(
       ({
@@ -105,6 +111,7 @@ export async function listMobileDevices(
                       },
                 mayRecord,
               },
+        emptiedWithColleague: emptiedWithColleague.has(r.id),
       }),
     ),
   );

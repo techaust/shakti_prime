@@ -333,10 +333,12 @@ export function PrivacyIncidentScreen({
           // fu-phone-empty: the one step nobody writes: the phone itself says when it is done.
           <Fact label={t('fields.phone')}>
             <span className="flex flex-wrap items-center gap-2">
-              {incident.phone.emptiedAt === null
-                ? t('phoneWaiting')
-                : t('phoneEmptied', { at: formatDateTime(incident.phone.emptiedAt) })}
-              {incident.phone.emptiedAt === null ? (
+              {incident.phone.emptiedAt !== null
+                ? t('phoneEmptied', { at: formatDateTime(incident.phone.emptiedAt) })
+                : t(incident.phone.takenBack ? 'phoneTakenBack' : 'phoneWaiting')}
+              {incident.phone.takenBack ? (
+                <StatusBadge tone="neutral">{t('phoneStopped')}</StatusBadge>
+              ) : incident.phone.emptiedAt === null ? (
                 <StatusBadge tone="warning">{t('phoneOpen')}</StatusBadge>
               ) : (
                 <StatusBadge tone="success">{t('phoneDone')}</StatusBadge>
