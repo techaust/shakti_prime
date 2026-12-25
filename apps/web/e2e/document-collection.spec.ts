@@ -7,6 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { openCustomer, openView } from './support/customers';
 import { DOCUMENT_COLLECTION_JOURNEY } from './support/users';
 
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): the Project
@@ -80,6 +81,16 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
         exact: false,
       }),
     ).toBeVisible();
+
+    // The customer's own Papers say the same, with no button for a second time today.
+    await openCustomer(page, journey().customer);
+    await openView(page, 'Papers');
+    const wanted = page.getByRole('region', {
+      name: new RegExp(`(is|are) missing for project ${projectNo}$`),
+    });
+    await expect(wanted.getByText(/Needed for: Survey\. Asked on /)).toBeVisible();
+    await expect(wanted.getByRole('button')).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('opens a masked copy, files one paper and rejects another', async ({ page }) => {

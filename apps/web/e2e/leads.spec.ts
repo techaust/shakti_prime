@@ -86,6 +86,7 @@ test.describe('the lead screens as a tele-caller', () => {
     await expect(page.getByLabel('Customer name')).toBeFocused();
     await expect(mobile).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
+    await snap(page, 'leads-new-wrong');
     // With the others mended, the one that is left is focused, again on a further try.
     await page.getByLabel('Customer name').fill('Mohan Lal');
     await chooseWants(page);

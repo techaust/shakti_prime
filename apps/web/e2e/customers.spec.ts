@@ -375,6 +375,15 @@ test.describe('the customers of the snapshot company', () => {
     await expect(section(page, 'What happened last').getByText('Lead added')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'customer-account', { mask: [page.getByText(/\b20\d\d\b/)] });
+    // Papers has its picture in documents.spec.ts, since this caller reads none.
+    for (const [view, picture] of [
+      ['Quotes and orders', 'customer-orders'],
+      ['People and places', 'customer-people'],
+      ['History', 'customer-history'],
+    ] as const) {
+      await openView(page, view);
+      await snap(page, picture, { mask: [page.getByText(/\b20\d\d\b/)] });
+    }
   });
 });
 

@@ -102,6 +102,10 @@ test.describe('two records that may be one, as a sales team lead', () => {
     test.slow();
     const { name } = await addTwice(page, 'Ghanshyam Sen');
     await openPair(page, name);
+    // The names and the days are this run's own.
+    await snap(page, 'duplicate-pair', {
+      mask: [page.getByText(name), page.getByText(/\b20\d\d\b/), page.getByText(/\d\d:\d\d/)],
+    });
     await (await hydrated(page.getByRole('button', { name: 'Not the same' }))).click();
     const question = page.getByRole('alertdialog', { name: 'Are these two different customers?' });
     // Cancel leaves the pair as it is.
