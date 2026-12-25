@@ -16,6 +16,7 @@ import { assertLocalDatabase } from './local-database';
 import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
+export { everyTable } from './every-table';
 export { testPhone } from './phone';
 export {
   DAY,

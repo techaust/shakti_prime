@@ -12,6 +12,7 @@ import {
   createTestMobileDevice,
   createTestUser,
   entityMatrixFixture,
+  everyTable,
   principalFor,
   removeEntityMatrixFixture,
   type EntityMatrixFixture,
@@ -465,26 +466,6 @@ describe('a form opened for company 1, whose page was drawn again with a record 
     }
   });
 });
-
-/** A mark for every table that holds a row, so that a write anywhere is seen. */
-const everyTable = () =>
-  asMigrator(async (m) => {
-    const tables = await m<{ name: string }[]>`
-      select format('%I.%I', n.nspname, c.relname) as name
-      from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where c.relkind = 'r' and n.nspname !~ '^(pg_|information_schema)'
-        and has_table_privilege(c.oid, 'select') and has_schema_privilege(n.oid, 'usage')`;
-    const marks = await Promise.all(
-      tables.map(async ({ name }) => {
-        const [row] = await m.unsafe<{ mark: string | null }[]>(
-          `select md5(string_agg(h, '' order by h)) as mark
-           from (select md5(t::text) as h from ${name} t) rows`,
-        );
-        return [name, row?.mark ?? 'empty'] as const;
-      }),
-    );
-    return Object.fromEntries(marks);
-  });
 
 /** Every command a page of the BOS sends: the reads the trail keeps, and what is of no company too. */
 const FROM_A_PAGE = Object.entries(registry).filter(
