@@ -364,6 +364,19 @@ What is left for this lane, on a new database of your slot (`fresh-db.sh`, your 
 3. Mend what the run on GitHub shows of this slice; I sort it and write it here.
 4. `report: vs-assistants joined`. No limit is raised.
 
+### 25-12-2026, 16:20, the lead: what GitHub's run showed (51766556416, on `ca380416e`); this goes before the scoring
+
+The db suite and web's passed. In the domain suites 33 of 4,863 cases fail, and one journey. All of it is where this slice meets `fu-as-read-b` and the teams:
+
+1. **A real fault: giving away a lead that an assistant handed over is refused.** `closeRoutedWork()` (`commands/crm/opportunity-shared.ts:290`) fires `assign` on the inbox item, whose permission is now resolved from the input, and passes none: "inbox_item.assign needs its permission". Closing the item is a consequence of a gift that `crm.opportunity.assign` has already allowed, so it goes by that command's requirement and refuses nobody who may give the lead. Every caller of `closeRoutedWork()`, the platform's own hand-over included. Fails in `handover.test.ts` (2), `teams-work.test.ts` (2, one with chance, seed 704660), `teams.test.ts` (1).
+2. **The Playbook's and the transcript's `seen` have a new shape,** and what sends the old one is told "sent facts of another form": `playbook.test.ts` (3), `playbook-check.test.ts`, `knowledge-audio.test.ts` (2), and `PEOPLE_ONLY_INPUTS` and `INPUTS` of `command-inputs.ts` (19 cases of `agent-refusals.test.ts`). One shape, one name for it in the contracts; look for any other sender in the code too.
+3. `shared-write-commands.ts` holds `agents.inbox.complete`, and the source no longer writes that way, or the other way round: put it where it now belongs, with its reason.
+4. `inbox-reads.test.ts:684`: a lead that was called reads "not_called". Find out which is wrong, the read or the test, before you change either.
+5. `joined-retention.test.ts`, "when the join was undone and made again": an answer has one row's fact fewer or more than the test expects. The same: say why.
+6. The journey `handover.spec.ts:144`: "Open the customer to deal with it, then mark it as done here." is not on the page. If the sentence is another now, the journey follows; if the way to finish the work is gone, mend the page.
+
+Work on this branch, take in `origin/join/two` first (403475ef1 or later). Run those files on your own database, all of the domain's suites once at the end. `report: vs-assistants suites mended`, then I join it and the scoring goes on.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
