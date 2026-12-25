@@ -18,6 +18,8 @@ interface PersonSet {
   person: string | null;
   person_before: string | null;
   not_sent: number;
+  /** The entries of the enquiries nobody could name that this answers. */
+  answers: string[] | null;
 }
 
 /** The refusals of `app.set_lead_person()` that the form can put right, as errors. */
@@ -33,7 +35,10 @@ const REFUSED = {
  * none, or a new person of the customer, through `app.set_lead_person()`, since no request role may
  * change whom a lead names. From then on that person is asked for on every screen and told of the
  * lead's quotes, orders and visits; a WhatsApp message still on its way to another number is not
- * sent, and the answer says how many were stopped. The history keeps who was named before and, as a
+ * sent, and the answer says how many were stopped. An enquiry nobody could name is answered only when
+ * the function says so (`answers`): one under this very name, or the one that made a lead which named
+ * nobody; naming the person already there, or adding a number, answers none, and what was asked stays
+ * somebody else's (`app.lead_asked()`). The history keeps who was named before and, as a
  * note in the same step, why. The audit row keeps ids only: no name, number or reason, which an
  * erasure could not find there. It replaces whom the question showed as named (`seen`) and nobody
  * else. For people only: an agent may not say who a person is.
@@ -70,7 +75,7 @@ export const setLeadPerson = defineCommand({
     const now = { askedBy: named === undefined ? null : { id: named.id, name: named.name } };
     await assertAsRead(ctx, { seen: input.seen, now, dto: LeadPersonSeenSchema, by: {} });
     const [set] = (await ctx.tx.execute(
-      sql`select outcome, person, person_before, not_sent
+      sql`select outcome, person, person_before, not_sent, to_jsonb(answers) as answers
             from app.set_lead_person(${lead.entityId}::smallint, ${lead.id}::uuid,
                    ${person.kind === 'known' ? person.contactId : null}::uuid,
                    ${person.kind === 'new' ? person.name : null}::text,
@@ -93,6 +98,8 @@ export const setLeadPerson = defineCommand({
         personBefore: set.person_before,
         ...added,
         notSent: set.not_sent,
+        // One value, as every value of an entry is; an entry without it answers nothing.
+        ...((set.answers ?? []).length === 0 ? {} : { answers: set.answers?.join(',') }),
       },
     });
     await ctx.activity({

@@ -288,7 +288,7 @@ export const privacyRequestItems = pgTable(
       .where(sql`${t.orderId} is not null`),
     check(
       'privacy_request_items_kind_check',
-      sql`${t.kind} in ('customer', 'lead', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')`,
+      sql`${t.kind} in ('customer', 'lead', 'answers', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')`,
     ),
     check('privacy_request_items_choice_check', sql`${t.choice} in ('erase', 'keep')`),
     // A row is there for a choice, for an order, or for both.

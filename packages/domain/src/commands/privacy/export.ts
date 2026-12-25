@@ -37,10 +37,21 @@ export async function privacyExportRecords(
     sql`select app.privacy_export_records(${entityId}::smallint, ${requestId}::uuid, ${fileId}::uuid) as records`,
   )) as unknown as { records: unknown }[];
   const answered = rows[0]?.records as
-    (Record<string, unknown> & { leftOut?: boolean; askedByOthers?: boolean }) | null | undefined;
+    | (Record<string, unknown> & {
+        leftOut?: boolean;
+        askedByOthers?: boolean;
+        askedOnOthers?: boolean;
+      })
+    | null
+    | undefined;
   if (answered === null || answered === undefined) return undefined;
-  const { leftOut = false, askedByOthers = false, ...records } = answered;
-  return { ...PrivacyExportRecordsSchema.parse(records), leftOut, askedByOthers };
+  const { leftOut = false, askedByOthers = false, askedOnOthers = false, ...records } = answered;
+  return {
+    ...PrivacyExportRecordsSchema.parse(records),
+    leftOut,
+    askedByOthers,
+    askedOnOthers,
+  };
 }
 
 function totalRows(counts: PrivacyExportCounts): number {

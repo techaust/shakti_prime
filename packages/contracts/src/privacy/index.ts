@@ -296,6 +296,7 @@ export const PRIVACY_KEPT_RECORDS = [
   // fu-erase-own: what may be another person's of a shared customer, kept by whoever handled the
   // request (`PRIVACY_ITEM_KINDS`), told by kind.
   'leads',
+  'answers',
   'notes',
   'tasks',
   'uploads',
@@ -325,6 +326,8 @@ export const PRIVACY_KEPT_REASONS = [
   'other_people',
   // Nothing shows whose it is, and the person handling the request chose to keep it.
   'may_be_others',
+  // An enquiry that names the person, which somebody else asked on too.
+  'others_asked',
 ] as const;
 export const PrivacyKeptReasonSchema = z.enum(PRIVACY_KEPT_REASONS);
 export type PrivacyKeptReason = z.infer<typeof PrivacyKeptReasonSchema>;

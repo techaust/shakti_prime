@@ -65,12 +65,15 @@ export function heldByColleague(): DomainError {
 
 /**
  * The timeline row of a new lead. The import batch writes the same row for each lead it makes
- * (`commitLeadBatch`), so a lead from a file reads as one typed in.
+ * (`commitLeadBatch`), so a lead from a file reads as one typed in. For a customer known before it
+ * says who asked, or that nobody could be told, as `enquiry_repeated` does: a join and its undoing
+ * may take the person off the lead, and the entry still says whose it was (`app.lead_asked()`).
  */
 export function leadCreatedActivity(
   input: Pick<CreateLeadInput, 'entityId' | 'pipelineKey' | 'sourceCode' | 'existingAccountId'>,
   opportunityId: string,
   accountId: string,
+  askerId: string | null = null,
 ): ActivityRecord {
   return {
     type: 'lead_created',
@@ -81,6 +84,11 @@ export function leadCreatedActivity(
       pipelineKey: input.pipelineKey,
       sourceCode: input.sourceCode ?? null,
       existingAccount: input.existingAccountId !== undefined,
+      ...(input.existingAccountId === undefined
+        ? {}
+        : askerId === null
+          ? { asker: 'unknown' }
+          : { contactId: askerId }),
     },
   };
 }
@@ -346,7 +354,7 @@ export const createLead = defineCommand({
       await applyLeadAttribution(ctx, { opportunityId: opportunity.id, entityId, input }),
     );
 
-    await ctx.activity(leadCreatedActivity(input, opportunity.id, account.id));
+    await ctx.activity(leadCreatedActivity(input, opportunity.id, account.id, askerId));
     if (input.consent !== undefined) {
       await ctx.activity({
         type: 'consent_recorded',

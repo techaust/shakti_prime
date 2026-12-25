@@ -343,25 +343,25 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
 }
 
 /**
- * Whether the lead's last enquiry came under a name that is nobody's of the customer (the intake's
- * `asker`), and the name: a note written in the enquiry's own step, which the erasure and the
- * retention of notes take. No longer so once somebody who works the lead has said who asked.
+ * Whether the lead's last enquiry came under a name that is nobody's of the customer
+ * (`app.lead_asked()`), and the name: a note written in the enquiry's own step, which the erasure and
+ * the retention of notes take. No longer so once somebody who works the lead has said who that was;
+ * naming the person already there says nothing of it.
  */
 async function anotherAsked(
   ctx: Ctx,
   opportunityId: string,
 ): Promise<{ name: string | null } | null> {
   const [last] = (await ctx.tx.execute(sql`
-    select e.payload_json ->> 'asker' as asker,
+    select e.how,
            (select n.body from activities n
-             where n.opportunity_id = e.opportunity_id and n.type = 'note' and n.created_at = e.created_at
+             where n.opportunity_id = e.opportunity_id and n.type = 'note' and n.created_at = e.at
                and n.payload_json ->> 'nameGiven' = 'true' limit 1) as name
-      from activities e
-     where e.opportunity_id = ${opportunityId}::uuid
-       and e.type in ('lead_created', 'enquiry_repeated', 'person_set')
-     order by e.created_at desc, e.id desc
-     limit 1`)) as unknown as { asker: string | null; name: string | null }[];
-  return last?.asker === 'other' ? { name: last.name } : null;
+      from app.lead_asked(array[${opportunityId}::uuid]) e
+     where e.how in ('asked', 'other', 'unknown', 'answered')
+     order by e.at desc, e.entry_id desc
+     limit 1`)) as unknown as { how: string; name: string | null }[];
+  return last?.how === 'other' ? { name: last.name } : null;
 }
 
 /** The lead, its pipeline and stage, its site and its customer's owner contact, under RLS. */

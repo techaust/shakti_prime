@@ -325,6 +325,9 @@ export async function attachEnquiry(
     });
   }
 
+  const [held] = (await ctx.tx.execute(
+    sql`select app.lead_facts_held(${lead.id}::uuid) as facts`,
+  )) as unknown as { facts: string }[];
   await ctx.activity({
     type: 'enquiry_repeated',
     opportunityId: lead.id,
@@ -334,6 +337,8 @@ export async function attachEnquiry(
       pipelineKey: input.pipelineKey,
       sourceCode: input.sourceCode ?? null,
       consent: input.consent !== undefined,
+      // What was answered before, so that an erasure can tell it from what is answered since.
+      factsBefore: held?.facts ?? '',
       // Else the entry says so, with the number: what it brings is not the lead's person's
       // (`app.privacy_shared_records()`).
       ...(asker === undefined

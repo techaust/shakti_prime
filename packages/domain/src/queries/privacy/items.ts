@@ -33,6 +33,8 @@ export interface PrivacyItemRow {
   owner: string | null;
   namesAsker: boolean;
   enquiry: PrivacyItemDto['enquiry'];
+  answers: PrivacyItemDto['answers'];
+  archives: boolean;
   order: PrivacyOpenOrder | null;
   choice: PrivacyItemChoice | null;
 }
@@ -45,42 +47,41 @@ const ORDER = sql`
   end`;
 
 /**
- * Who else asked on the enquiry `o`, or was named on it before: what its history says and nothing
- * more, under the caller's own policies. An enquiry nobody could name is told until somebody who
- * works it says who asked (`person_set`); its number is the one it came from, and a named person's
- * is their main one.
+ * Who else asked on the enquiry `o`, or was named on it, as its history says (`app.lead_asked()`),
+ * under the caller's own policies. An enquiry nobody could name is told until somebody who works it
+ * says who that was; its number is the one it came from, and a named person's is their main one.
+ * Whom it named before is told once, and one said to have asked while the lead names them no more,
+ * as after a join undone, by the day it was said.
  */
 const ASKED = sql`
   coalesce((
     select json_agg(json_build_object('how', w.how, 'name', w.name, 'phoneLast4', w.last4, 'at', w.at)
                     order by w.at, w.id)
-      from (select a.id, a.created_at as at, coalesce(nullif(e.name, ''), g.body) as name,
-                   case when a.type = 'person_set' then 'before' when e.id is not null then 'asked'
+      from (select a.entry_id as id, a.at, coalesce(nullif(e.name, ''), g.body) as name,
+                   case when a.how = 'before' then 'before' when e.id is not null then 'asked'
                         when g.body is not null then 'given' else 'unknown' end as how,
                    right(n.e164, 4) as last4
-              from activities a
-              left join contacts e
-                on e.id = (a.payload_json ->> case a.type when 'person_set' then 'personBefore' else 'contactId' end)::uuid
+              from app.lead_asked(array[o.id]) a
+              left join contacts e on e.id = a.person
               left join activities g
-                on g.opportunity_id = a.opportunity_id and g.type = 'note' and g.created_at = a.created_at
-               and g.payload_json ->> 'nameGiven' = 'true' and a.payload_json ? 'asker'
+                on a.how = 'other' and g.opportunity_id = a.opportunity_id and g.type = 'note'
+               and g.created_at = a.at and g.payload_json ->> 'nameGiven' = 'true'
               left join contact_phones n
-                on case when a.payload_json ? 'asker' then n.id = (a.payload_json ->> 'askedOn')::uuid
+                on case when a.person is null then n.id = a.asked_on
                         else n.contact_id = e.id and n.is_primary end
-             where a.opportunity_id = o.id
-               and case when a.type = 'person_set' then a.payload_json ->> 'personBefore' <> a.payload_json ->> 'contactId'
-                        when a.type not in ('lead_created', 'enquiry_repeated') then false
-                        when a.payload_json ? 'asker'
-                          then not exists (select 1 from activities s
-                                            where s.opportunity_id = o.id and s.type = 'person_set'
-                                              and s.created_at > a.created_at)
-                        else (a.payload_json ->> 'contactId')::uuid is distinct from o.contact_id
-                             and a.payload_json ? 'contactId' end
-             order by a.created_at, a.id limit ${PRIVACY_ASKED_SHOWN}::int) w), '[]'::json)`;
+             where case a.how when 'answered' then false when 'other' then true when 'unknown' then true
+                        else a.person is distinct from o.contact_id end
+               and (a.how not in ('named', 'asked')
+                    or not exists (select 1 from app.lead_asked(array[o.id]) b
+                                    where b.person = a.person
+                                      and (b.how = 'before'
+                                           or (b.how = 'asked' and a.how = 'named')
+                                           or (b.how = a.how and a.how = 'named' and b.at < a.at))))
+             order by a.at, a.entry_id limit ${PRIVACY_ASKED_SHOWN}::int) w), '[]'::json)`;
 
 /**
  * Records of an erasure request, named by `source` with the columns of
- * `app.privacy_erasure_items()`, each read under the caller's own row security: one they may not
+ * `app.privacy_erasure_items()` that it names, each read under the caller's own row security: one they may not
  * open has no words and says why it is `closed`.
  */
 export const privacyItemsFrom = (source: SQL) => sql`
@@ -88,14 +89,24 @@ export const privacyItemsFrom = (source: SQL) => sql`
            c.closed, r.text, r.detail,
            case when c.closed = 'uploader'
                 then (select p.display_name from principals p where p.id = x.uploaded_by) end as "uploadedBy",
-           case when x.kind = 'lead'
+           case when x.kind in ('lead', 'answers')
                 then (select p.display_name from opportunities o join principals p on p.id = o.owner_id
                        where o.id = x.record_id) end as owner,
            case when ca.id is not null then json_build_object('id', ca.id, 'name', ca.name) end as customer,
            -- A sign that the person is named is told only with the words it is in, or of a customer
            -- that is part of one the caller may open.
            coalesce(c.closed, 'joined') = 'joined' and x.names_asker as "namesAsker", x.choice,
-           case when x.kind = 'lead' and r.visible then (
+           x.archives,
+           case when x.kind = 'answers' and r.visible then (
+             select json_build_object(
+                      'consumerNo', case when 'discomConsumerNo' = any (f.since) then q.discom_consumer_no end,
+                      'monthlyBill', case when 'monthlyBillRupees' = any (f.since) then q.monthly_bill_rupees::text end,
+                      'sizings', (select count(*)::int from sizings z
+                                   where z.opportunity_id = x.record_id and z.created_at >= x.at
+                                     and z.inputs_json <> '{}'::jsonb))
+               from (select app.privacy_facts_since(x.record_id, x.at) as since) f
+               left join lead_qualifications q on q.opportunity_id = x.record_id) end as answers,
+           case when x.kind in ('lead', 'answers') and r.visible then (
              select json_build_object(
                       'theirs', x.names_asker, 'names', nullif(n.name, ''),
                       'asked', ${ASKED})
@@ -110,12 +121,13 @@ export const privacyItemsFrom = (source: SQL) => sql`
         union all
         select true, pl.name, o.state, o.account_id
           from opportunities o left join pipelines pl on pl.id = o.pipeline_id
-         where x.kind = 'lead' and o.id = x.record_id
+         where x.kind in ('lead', 'answers') and o.id = x.record_id
         union all
         select true, nullif(concat_ws(', ', s.address, s.village, s.district, s.pin), ''), s.type, s.account_id
           from customer_sites s where x.kind = 'site' and s.id = x.record_id
         union all
-        select true, n.body, null, n.account_id from activities n where x.kind = 'note' and n.id = x.record_id
+        select true, n.body, case when n.payload_json ->> 'nameGiven' = 'true' then 'name_given' end, n.account_id
+          from activities n where x.kind = 'note' and n.id = x.record_id
         union all
         select true, t.title, t.kind, t.account_id from tasks t where x.kind = 'task' and t.id = x.record_id
         union all
@@ -236,7 +248,7 @@ export async function listPrivacyLeftOut(ctx: Ctx, rawInput: unknown): Promise<P
   const rows = (await ctx.tx.execute(
     privacyItemsFrom(sql`(
       select k.*, null::text as choice, null::uuid as uploaded_by, null::uuid as joined_into,
-             null::uuid as order_id, null::text as order_no
+             null::uuid as order_id, null::text as order_no, false as archives
         from app.privacy_copy_left_out(${input.entityId}::smallint, ${input.requestId}::uuid) k)`),
   )) as unknown as PrivacyItemRow[];
   return PrivacyLeftOutDto.parse({ items: rows.map(dto) });
