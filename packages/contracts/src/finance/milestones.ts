@@ -127,9 +127,22 @@ export const MilestoneStepsSchema = z
   );
 export type MilestoneSteps = z.infer<typeof MilestoneStepsSchema>;
 
+/**
+ * The terms a company has for a segment as a page showed them; null where it published none and the
+ * named default stands. What a new version replaces, and what a plan is made from.
+ */
+export const PaymentTermsAsRead = z.object({ steps: z.array(MilestoneStepSchema).nullable() });
+export type PaymentTermsAsRead = z.infer<typeof PaymentTermsAsRead>;
+
 /** `finance.milestone_template.publish`: a new version of a company's terms for a segment. */
 export const PublishMilestoneTemplateInput = z
-  .object({ entityId: EntityIdSchema, segment: SegmentSchema, steps: MilestoneStepsSchema })
+  .object({
+    entityId: EntityIdSchema,
+    segment: SegmentSchema,
+    steps: MilestoneStepsSchema,
+    /** The terms the form opened with. */
+    seen: PaymentTermsAsRead.strict().optional(),
+  })
   .strict();
 export type PublishMilestoneTemplateInput = z.input<typeof PublishMilestoneTemplateInput>;
 
@@ -147,13 +160,27 @@ export const MilestoneTemplateDto = z
   .strict();
 export type MilestoneTemplateDto = z.infer<typeof MilestoneTemplateDto>;
 
-/** `finance.milestone.plan`: plan an order's milestones from its company's current terms. */
+/** `finance.milestone.plan_confirmed`: the platform plans a confirmed order's milestones. */
 export const PlanMilestonesInput = z
   .object({ entityId: EntityIdSchema, orderId: IdSchema })
   .strict();
 export type PlanMilestonesInput = z.input<typeof PlanMilestonesInput>;
 
+/** `finance.milestone.plan`: a person plans them, from the terms the page showed. */
+export const PlanMilestonesByHandInput = PlanMilestonesInput.extend({
+  seen: PaymentTermsAsRead.strict().optional(),
+}).strict();
+export type PlanMilestonesByHandInput = z.input<typeof PlanMilestonesByHandInput>;
+
 export const MILESTONE_WAIVE_REASON_MAX = 300;
+
+/** A milestone as the question to waive it showed it: what is waived is what is still owed. */
+export const MilestoneAsRead = z.object({
+  state: PaymentMilestoneStateSchema,
+  amount: MoneySchema,
+  paidAmount: MoneySchema,
+});
+export type MilestoneAsRead = z.infer<typeof MilestoneAsRead>;
 
 /** `finance.milestone.waive`: the Executive lets a milestone go unpaid, and says why. */
 export const WaiveMilestoneInput = z
@@ -161,6 +188,7 @@ export const WaiveMilestoneInput = z
     entityId: EntityIdSchema,
     milestoneId: IdSchema,
     reason: z.string().trim().min(1).max(MILESTONE_WAIVE_REASON_MAX),
+    seen: MilestoneAsRead.strict().optional(),
   })
   .strict();
 export type WaiveMilestoneInput = z.input<typeof WaiveMilestoneInput>;

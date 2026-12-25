@@ -3,6 +3,7 @@ import { Button, cn } from '@shakti/ui';
 import { CallIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
+import { hasGrant } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Suspense, type ComponentProps, type ReactNode } from 'react';
@@ -23,6 +24,7 @@ import {
 } from '../../../components/home/figures';
 import { HomePart } from '../../../components/home/home-part';
 import { Callers, TeamTargets } from '../../../components/home/lead';
+import { LeavingPart } from '../../../components/home/leaving-part';
 import { ListTitle, WaitingRecords } from '../../../components/home/list';
 import { OpenLeads, PeopleToday, WeekSoFar } from '../../../components/home/manager';
 import { OwnTargets } from '../../../components/home/targets';
@@ -77,6 +79,8 @@ function viewerOf({ principal, access }: Access) {
       ? homeCompanies(principal.entityIds, access.entities)
       : [],
     reach,
+    managesPeople: hasGrant(principal.permissions, 'admin.users.write', 'all'),
+    keepsStaffList: hasGrant(principal.permissions, 'hr.employee.write', 'all'),
   };
 }
 type Viewer = ReturnType<typeof viewerOf>;
@@ -411,9 +415,16 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
             </HomePart>
           }
           waits={
-            <HomePart part="waiting" rows={4}>
-              <HomeWaits sections={sections} reach={reach} primaryHere={mainButton === undefined} />
-            </HomePart>
+            <>
+              <HomePart part="waiting" rows={4}>
+                <HomeWaits
+                  sections={sections}
+                  reach={reach}
+                  primaryHere={mainButton === undefined}
+                />
+              </HomePart>
+              <WhoLeft viewer={viewer} />
+            </>
           }
           main={
             <>
@@ -445,6 +456,19 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         />
       )}
     </Page>
+  );
+}
+
+/** Who left (`LeavingPart`): nothing on most days, so no grey shape stands in its place. */
+function WhoLeft({ viewer }: { viewer: Viewer }) {
+  return (
+    <Suspense fallback={null}>
+      <LeavingPart
+        companies={viewer.companies}
+        managesPeople={viewer.managesPeople}
+        keepsStaffList={viewer.keepsStaffList}
+      />
+    </Suspense>
   );
 }
 
@@ -502,6 +526,7 @@ async function CardsHome({ access: screen }: { access: Access }) {
         </>
       }
     >
+      <WhoLeft viewer={viewer} />
       <OtherRoles viewer={viewer} level={2} />
       <section aria-labelledby="home-shortcuts" className="flex flex-col gap-3">
         <h2 id="home-shortcuts" className="text-h3">

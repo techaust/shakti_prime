@@ -1,4 +1,9 @@
-import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import {
+  AsReadChange,
+  ChangedMeanwhile,
+  DomainError,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -15,10 +20,11 @@ export interface FieldProblem {
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one, the
  * other fields that are wrong too (`others`, which a form marks with `useEveryFieldFailure()`),
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), the name of who holds what was asked for (`details.heldBy`), and, for an
- * unexpected failure, the reference the person reads to support (docs/08-design-system.md §11). A
- * visit or a crew refused for its clashes names them, as the save found them, and a press on a page
- * that is no longer true says what changed since (`assertAsRead()`).
+ * (`details.inTheWay`), the name of who holds what was asked for (`details.heldBy`), who changed a
+ * setting and what since the form was opened (`details.changed`), and, for an unexpected failure,
+ * the reference the person reads to support (docs/08-design-system.md §11). A visit or a crew
+ * refused for its clashes names them, as the save found them, and a press on a page that is no
+ * longer true says what changed since (`assertAsRead()`).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -30,6 +36,7 @@ export type ActionResult<T> =
       others?: FieldProblem[];
       count?: number;
       name?: string;
+      changed?: ChangedMeanwhile;
       conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
     };
@@ -115,6 +122,7 @@ export function actionFailure(
   const others = otherFields(problems);
   const inTheWay = domain.details?.inTheWay;
   const heldBy = domain.details?.heldBy;
+  const changed = ChangedMeanwhile.safeParse(domain.details?.changed);
   return {
     ok: false,
     error,
@@ -122,6 +130,7 @@ export function actionFailure(
     ...(others.length === 0 ? {} : { others }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
     ...(typeof heldBy === 'string' ? { name: heldBy } : {}),
+    ...(changed.success ? { changed: changed.data } : {}),
   };
 }
 

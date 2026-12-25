@@ -19,6 +19,9 @@ import { setTaxRate } from '../../src/commands/tax/set-tax-rate';
 import { takeBackCompositeRule } from '../../src/commands/tax/take-back-composite-rule';
 import { takeBackTaxRate } from '../../src/commands/tax/take-back-tax-rate';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { executeCommand } from '../../src/command/execute';
+import { expectHeldToPage } from '../held-to-page';
+import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import { resolveRate } from '../../src/tax';
 
 // Tax rows are shared by every company and the suites never clean shared tables, so each test
@@ -637,5 +640,93 @@ describe('tax.composite.set', () => {
         effectiveFrom: dates()(0),
       }),
     ).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('what the page of the tax rates showed (AGENTS.md §5)', () => {
+  let other: Principal;
+  beforeAll(async () => {
+    other = await createTestPrincipal('accounts');
+    await asMigrator(
+      (m) => m`delete from composite_supply_rules
+                where segment = ${SEGMENT} and effective_from >= ${FAR_OFF}::date`,
+    );
+  });
+
+  it('a rate a colleague set meanwhile is not ended unread', async () => {
+    const [code, day] = [hsn(), dates()];
+    const set = (ratePct: string, from: number) => ({
+      by: other,
+      command: setTaxRate,
+      input: { hsn: code, ratePct, effectiveFrom: day(from) },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: accounts,
+      page: async (ctx) => {
+        const open = (await readTaxSettings(ctx)).rates.find(
+          (r) => r.hsn === code && r.lastDay === null,
+        );
+        return { ratePct: open?.ratePct ?? null, effectiveFrom: open?.effectiveFrom ?? null };
+      },
+      first: set('12.00', 0),
+      second: set('18.00', 10),
+      press: (shown) =>
+        executeCommand(accounts, {}, setTaxRate, {
+          hsn: code,
+          ratePct: '5.00',
+          effectiveFrom: day(20),
+          seen: shown,
+        }),
+      record: () => asMigrator((m) => m`select * from tax_rates where hsn = ${code}`),
+    });
+    expect(seen).toEqual({ ratePct: null, effectiveFrom: null });
+    expect(told).toMatchObject({
+      now: { ratePct: '12.00', effectiveFrom: day(0) },
+      by: { kind: 'person' },
+    });
+    expect(answer).toMatchObject({ ratePct: '5.00', lastDay: null });
+  });
+
+  it('a split a colleague set meanwhile is not ended unread', async () => {
+    const day = dates();
+    const split = (goodsSharePct: string, servicesSharePct: string, from: number) => ({
+      segment: SEGMENT as 'dealer_wholesale',
+      goodsSharePct,
+      servicesSharePct,
+      goodsRatePct: '5.00',
+      servicesRatePct: '18.00',
+      effectiveFrom: day(from),
+    });
+    const set = (goods: string, services: string, from: number) => ({
+      by: other,
+      command: setCompositeRule,
+      input: split(goods, services, from),
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: accounts,
+      page: async (ctx) => {
+        const open = (await readTaxSettings(ctx)).compositeRules.find(
+          (r) => r.segment === SEGMENT && r.lastDay === null,
+        );
+        return {
+          goodsSharePct: open?.goodsSharePct ?? null,
+          servicesSharePct: open?.servicesSharePct ?? null,
+          goodsRatePct: open?.goodsRatePct ?? null,
+          servicesRatePct: open?.servicesRatePct ?? null,
+          effectiveFrom: open?.effectiveFrom ?? null,
+        };
+      },
+      first: set('70.00', '30.00', 0),
+      second: set('60.00', '40.00', 10),
+      press: (seen) =>
+        executeCommand(accounts, {}, setCompositeRule, { ...split('80.00', '20.00', 20), seen }),
+      record: () =>
+        asMigrator((m) => m`select * from composite_supply_rules where segment = ${SEGMENT}`),
+    });
+    expect(told).toMatchObject({
+      now: { goodsSharePct: '70.00', effectiveFrom: day(0) },
+      by: { kind: 'person' },
+    });
+    expect(answer.goodsSharePct).toBe('80.00');
   });
 });

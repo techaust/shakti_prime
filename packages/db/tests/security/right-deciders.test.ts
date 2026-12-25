@@ -41,6 +41,7 @@ const REFUSED = '42501';
 const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.attach_privacy_export(smallint,uuid,uuid,timestamp with time zone,jsonb)': '23514',
   'app.call_opt_out(uuid)': REFUSED,
+  'app.customer_erasure_waits(uuid)': REFUSED,
   'app.dial_phone_taken(text)': REFUSED,
   'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': '40001',
   'app.hold_visit_reply_project(uuid)': REFUSED,
@@ -51,9 +52,13 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.open_subsidy_flow(uuid,uuid)': REFUSED,
   'app.order_dispatch_active(uuid)': REFUSED,
   'app.record_knowledge_transcript(uuid,text)': 'P0002',
+  'app.require_price_reader()': REFUSED,
   'app.reset_two_factor(uuid)': REFUSED,
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
+  // A person of no company is every company's to change, and the probe asks for one company.
+  'app.person_has_left(uuid,date)': REFUSED,
+  'app.user_has_password(uuid)': REFUSED,
   'app.take_back_composite_rule(uuid)': REFUSED,
   'app.take_back_tax_rate(uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',

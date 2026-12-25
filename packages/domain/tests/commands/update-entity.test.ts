@@ -1,3 +1,4 @@
+import type { EntityChannelDto } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -6,12 +7,18 @@ import {
   principalFor,
   testGstin,
 } from '@shakti/db/testing';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { runCommand } from '../../src/command/run-command';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import { listEntities } from '../../src/queries/org/list-entities';
+import { executeCommand } from '../../src/command/execute';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
+import { archiveEntityChannel, setEntityChannel } from '../../src/commands/org/channels';
+import { listEntityChannels } from '../../src/queries/org/list-channels';
 
 afterAll(closeDb);
 
@@ -397,5 +404,122 @@ describe('listEntities', () => {
         'upiId',
         'website',
       ]);
+  });
+});
+
+describe('org.channel.set: what the form of a number showed (AGENTS.md §5)', () => {
+  it('a number a colleague put in its place is waited for, found and told', async () => {
+    const [mine, other] = [
+      await createTestPrincipal('executive'),
+      await createTestPrincipal('executive'),
+    ];
+    const channel = { entityId: 3, channel: 'ivr' as const };
+    const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const [one, two, three] = [`+9180${digits()}`, `+9180${digits()}`, `+9180${digits()}`];
+    const page = async (ctx: Parameters<typeof listEntityChannels>[0]) => {
+      const row = (await listEntityChannels(ctx, { entityId: 3 })).find((c) => c.channel === 'ivr');
+      return {
+        numberE164: row?.numberE164 ?? null,
+        providerRef: row?.providerRef ?? null,
+        dltHeader: row?.dltHeader ?? null,
+        verified: (row?.verifiedAt ?? null) !== null,
+      };
+    };
+    const put = (number: string) => ({
+      by: other,
+      command: setEntityChannel,
+      // A long number, as a provider's reference may be.
+      input: { ...channel, number, providerRef: '234567890124', verified: true },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: mine,
+      page,
+      first: put(one),
+      second: put(two),
+      press: (seen) =>
+        executeCommand(mine, {}, setEntityChannel, {
+          ...channel,
+          number: three,
+          verified: false,
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) =>
+            m`select * from entity_channels where entity_id = 3 and channel = 'ivr' order by id`,
+        ),
+    });
+    expect(told).toMatchObject({
+      now: { numberE164: one, providerRef: '234567890124', verified: true },
+      by: { kind: 'person' },
+    });
+    expect(answer).toMatchObject({ numberE164: three, isActive: true });
+    await executeCommand(mine, {}, archiveEntityChannel, { entityId: 3, channelId: answer.id });
+  });
+
+  it('a second number put in its place, while the press waits for the first, does not hide the number', async () => {
+    const mine = await createTestPrincipal('executive');
+    const others = [await createTestPrincipal('executive'), await createTestPrincipal('executive')];
+    const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const [zero, one, two, three] = [0, 1, 2, 3].map(() => `+9180${digits()}`);
+    const put = (number: string | undefined) => ({
+      entityId: 3,
+      channel: 'ivr' as const,
+      number: number ?? '',
+      verified: false,
+    });
+    const shown = await executeCommand(mine, {}, setEntityChannel, put(zero));
+    const first = await heldCommand(others[0] ?? mine, setEntityChannel, put(one));
+    const waitingFor = async (...pids: number[]) => {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where pg_blocking_pids(pid) && ${pids}::int[]`,
+      );
+      return row?.n;
+    };
+
+    // Somebody else has the first row locked for a moment, ahead of the press.
+    let release!: () => void;
+    const over = new Promise<void>((resolve) => (release = resolve));
+    let pid!: (is: number) => void;
+    const lockerPid = new Promise<number>((resolve) => (pid = resolve));
+    const locker = asMigrator((m) =>
+      m.begin(async (tx) => {
+        const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        pid(me?.pid ?? 0);
+        await tx`select id from entity_channels where id = ${shown.id} for update`;
+        await over;
+      }),
+    );
+    const ahead = await lockerPid;
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid)).toBe(1);
+    }, 10_000);
+    const press = toldOf(
+      executeCommand(mine, {}, setEntityChannel, {
+        ...put(three),
+        seen: { numberE164: zero ?? '', providerRef: null, dltHeader: null, verified: false },
+      }),
+    );
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid, ahead)).toBe(2);
+    }, 10_000);
+
+    await first.commit();
+    const second = await heldCommand<EntityChannelDto>(
+      others[1] ?? mine,
+      setEntityChannel,
+      put(two),
+    );
+    release();
+    await locker;
+    const met = await meets(second, () => press);
+    expect(met.other).toMatchObject({
+      changed: ['numberE164'],
+      now: { numberE164: one },
+      by: { kind: 'person' },
+    });
+    await executeCommand(mine, {}, archiveEntityChannel, { entityId: 3, channelId: met.held.id });
   });
 });

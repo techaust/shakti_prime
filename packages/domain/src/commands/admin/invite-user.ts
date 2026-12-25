@@ -1,4 +1,4 @@
-import { DomainError, InviteUserInput, newId, UserDto } from '@shakti/contracts';
+import { DomainError, InvitedUserDto, InviteUserInput, newId } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
@@ -14,8 +14,9 @@ import {
  * `admin.user.invite`: creates the principal, the `invited` user and one role per entity. The
  * server action then asks the auth module for a set-password link and mails it; the first
  * sign-in moves the user to `active`. There is no self sign-up. Inviting someone who is still
- * `invited` answers that user unchanged, so the action sends them a fresh link (AUDIT M26); their
- * roles change through `admin.user.role.set`.
+ * `invited` answers that user unchanged and says so (`alreadyInvited`), so the action sends them a
+ * fresh link (AUDIT M26) and nobody takes what they just typed for saved; their roles change through
+ * `admin.user.role.set`.
  */
 export const inviteUser = defineCommand({
   name: 'admin.user.invite',
@@ -23,7 +24,7 @@ export const inviteUser = defineCommand({
   minScope: 'all',
   peopleOnly: true,
   input: InviteUserInput,
-  output: UserDto,
+  output: InvitedUserDto,
   auditFields: ['displayName', 'email', 'phone', 'status', 'entityRoles'],
   unmaskedFields: [
     // An email address, whose name may be a number (91 and a mobile number) the mail needs whole.
@@ -41,7 +42,7 @@ export const inviteUser = defineCommand({
       await assertUserInScope(ctx, taken.id);
       // A fresh link for someone already invited: recorded, with nothing changed.
       ctx.audit({ aggregateType: 'user', aggregateId: taken.id, entityId: null });
-      return loadUserDto(ctx.tx, taken.id);
+      return { ...(await loadUserDto(ctx.tx, taken.id)), alreadyInvited: true };
     }
     if (taken) {
       throw new DomainError('conflict', 'email already belongs to a user', {
@@ -89,6 +90,6 @@ export const inviteUser = defineCommand({
         payload: { roleId: r.roleId },
       });
     }
-    return loadUserDto(ctx.tx, id);
+    return { ...(await loadUserDto(ctx.tx, id)), alreadyInvited: false };
   },
 });

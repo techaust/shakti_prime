@@ -32,6 +32,7 @@ const user = {
   displayName: 'Asha Devi',
   phone: null,
   status: 'active' as const,
+  left: false,
   theme: 'system' as const,
   twoFactorEnabled: false,
   lastLoginAt: '2026-12-21T03:42:00.000Z',

@@ -1,6 +1,6 @@
 'use client';
 
-import type { AsReadChange, ScheduleConflictDto } from '@shakti/contracts';
+import type { AsReadChange, ChangedMeanwhile, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult, FieldProblem } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -19,6 +19,8 @@ export interface CommandFailure {
   count?: number | undefined;
   /** Who holds what was asked for, when the refusal named them. */
   name?: string | undefined;
+  /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
+  changed?: ChangedMeanwhile | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
   conflicts?: ScheduleConflictDto[] | undefined;
   /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
@@ -151,6 +153,7 @@ export function useCommand<T, I = unknown>(
           others: result.others,
           count: result.count,
           name: result.name,
+          changed: result.changed,
           conflicts: result.conflicts,
           asRead: result.asRead,
           attempt: (attempts.current += 1),

@@ -203,7 +203,7 @@ export function LeaveScreen({
           {t('askTitle')}
         </h2>
         {screen.own.length === 0 ? (
-          <EmptyState message={t('noRecord')} />
+          <EmptyState message={t(screen.left ? 'hasLeft' : 'noRecord')} />
         ) : screen.leaveTypes.length === 0 ? (
           <EmptyState message={t('noLeaveTypes')} />
         ) : (

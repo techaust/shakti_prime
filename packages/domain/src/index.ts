@@ -476,7 +476,6 @@ export {
 export {
   listDocumentQueue,
   readDocumentSettings,
-  readProjectDocumentAsks,
   waitingDocumentCounts,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
@@ -721,7 +720,16 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
+export { listOrderView } from './queries/sales/order-views';
+export { listQuoteLeads } from './queries/sales/quote-leads';
+export { listQuoteView } from './queries/sales/quote-views';
+export {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from './queries/sales/quote-builder';
 export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
@@ -741,12 +749,19 @@ export {
   searchOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
-export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
   listDealerCredit,
 } from './queries/sales/dealer-credit';
+export { listDealerStandings, readDealerStanding } from './queries/sales/dealer-standings';
 export { listPriceTierOptions } from './queries/pricing/price-tiers';
 export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
@@ -795,7 +810,10 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
+export { readPriceSheet } from './queries/pricing/price-sheet';
+export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,
@@ -1422,7 +1440,13 @@ export {
   sealConnectorKey,
 } from './tally/connector-key';
 // HR1 people and leave
-export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from './commands/hr/employees';
 export {
   adjustLeave,
   approveLeave,
@@ -1437,6 +1461,7 @@ export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/h
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeLeftSignIns } from './commands/hr/close-left-sign-ins';
 export { closeIncentiveMonth } from './commands/hr/incentives-close';
 export {
   cancelOrderIncentives,
@@ -1538,6 +1563,12 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+export {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from './queries/hr/leaving';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,
@@ -1599,13 +1630,27 @@ export { publishProjectTemplate } from './commands/projects/publish-template';
 export {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
-  projectListQuery,
 } from './queries/projects/list-projects';
+// What a project waits for, and the project screens' reads across companies.
+export {
+  needsAttention,
+  projectWaiting,
+  type ProjectFacts,
+  type ProjectWait,
+  type WaitingViewer,
+} from './projects/waiting';
+export {
+  listContracts,
+  listFinishedProjects,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
+} from './queries/projects/project-board';
+export { readProjectPapers } from './queries/projects/project-papers';
+export { listProjectStaff } from './queries/projects/project-staff';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
@@ -1697,6 +1742,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -1743,6 +1789,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
+export { listPrivacyItems } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,
@@ -1816,9 +1863,7 @@ export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
 export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
 export {
   cmcNextReminderOn,
-  cmcRegisterCounts,
   getProjectHandover,
-  listCmcRegister,
   listProjectMilestoneSends,
 } from './queries/projects/handover';
 export { cmcMachine } from './state-machines/machines/cmc';

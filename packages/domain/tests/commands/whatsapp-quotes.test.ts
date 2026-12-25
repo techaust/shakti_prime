@@ -61,9 +61,16 @@ import { sendQuote } from '../../src/commands/sales/send-quote';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/answers';
-import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
+import {
+  listWhatsAppTemplateSettings,
+  readMilestoneSubject,
+  readStatusSummary,
+} from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { executeCommand } from '../../src/command/execute';
+import { expectHeldToPage } from '../held-to-page';
+import { expectUntold } from '../as-read-press';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
@@ -1413,5 +1420,93 @@ describe('the notices of a quote (§7.1)', () => {
       { userId: lc.id, type: 'whatsapp_quote_expired', subjectId: open.quote.id },
     ]);
     expect((await notify({ ...pressed, quoteId: open.quote.id })).notices).toEqual([]);
+  });
+});
+
+describe('what the forms of a template and a milestone showed (AGENTS.md §5)', () => {
+  it('a template a colleague registered again is not replaced unread, nor made anew', async () => {
+    const other = await createTestPrincipal('executive');
+    const form = {
+      entityId: E,
+      name: `s3_seen_${RUN}`,
+      label: 'As first registered',
+      category: 'utility' as const,
+      params: ['Name'],
+    };
+    const { id } = await run<WhatsAppTemplateDto>(exec, registerWhatsAppTemplate, form);
+    const again = (change: object) => ({
+      by: other,
+      command: registerWhatsAppTemplate,
+      input: { ...form, ...change },
+    });
+    const press = (
+      seen: Pick<
+        WhatsAppTemplateDto,
+        'label' | 'category' | 'params' | 'buttons' | 'header' | 'purpose'
+      >,
+      name = form.name,
+    ) =>
+      executeCommand(exec, {}, registerWhatsAppTemplate, {
+        ...form,
+        name,
+        label: 'As I would have it',
+        seen,
+      });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const shown = (await listWhatsAppTemplateSettings(ctx)).templates.find((t) => t.id === id);
+        if (shown === undefined) throw new Error('no template');
+        const { label, category, params, buttons, header, purpose } = shown;
+        return { label, category, params, buttons, header, purpose };
+      },
+      first: again({ params: ['Name', 'Total'] }),
+      second: again({ params: ['Name', 'Total'], label: 'As a colleague calls it' }),
+      press,
+      record: () => asMigrator((m) => m`select * from whatsapp_templates where id = ${id}`),
+    });
+    expect(told).toMatchObject({ changed: ['params'], by: null, at: null });
+    expect(answer).toMatchObject({ id, label: 'As I would have it' });
+    // A name nobody has registered is not made from a form about a registered one.
+    await expectUntold(press(seen, `s3_gone_${RUN}`));
+  });
+
+  it('a message stopped by a colleague is not started again unread', async () => {
+    const other = await createTestPrincipal('executive');
+    const rival = await approvedTemplate(`s3_rival_${RUN}`, ['Order', 'Total']);
+    const set = (isActive: boolean, templateId = orderTemplate.id) => ({
+      by: other,
+      command: setWhatsAppMilestone,
+      input: { entityId: E, milestone: 'order_confirmed', templateId, isActive },
+    });
+    const start = set(true);
+    await run(exec, start.command, start.input);
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const shown = (await listWhatsAppTemplateSettings(ctx)).milestones.find(
+          (m) => m.entityId === E && m.milestone === 'order_confirmed',
+        );
+        return { templateId: shown?.templateId ?? null, isActive: shown?.isActive ?? false };
+      },
+      first: set(false),
+      // Another template, so the row waited for no longer fits the one it was joined to.
+      second: set(true, rival.id),
+      press: (seen) =>
+        executeCommand(exec, {}, setWhatsAppMilestone, {
+          entityId: E,
+          milestone: 'order_confirmed',
+          templateId: orderTemplate.id,
+          isActive: true,
+          seen,
+        }),
+      record: () => asMigrator((m) => m`select * from whatsapp_milestones where entity_id = ${E}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['isActive'],
+      now: { templateId: orderTemplate.id, isActive: false },
+      by: { kind: 'person' },
+    });
+    expect(answer.isActive).toBe(true);
   });
 });

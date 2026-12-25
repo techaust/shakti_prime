@@ -1,5 +1,6 @@
 import {
   newId,
+  PRICED_SEARCH_LIMIT,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
   type QuoteDto,
@@ -11,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestVoicePrincipal,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -40,7 +42,12 @@ import {
   listQuotes,
   searchQuotes,
 } from '../../src/queries/sales/list-quotes';
-import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-builder';
+import {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { quoteValidUntil } from '../../src/state-machines/machines/quote';
 
@@ -572,6 +579,177 @@ describe('sales.quote.create (design §7.3, SAL-03, SAL-04)', () => {
       code: 'not_found',
       reason: 'lead_missing',
     });
+  });
+});
+
+describe('the quote form and its search', () => {
+  const at = (leadId: string) => ({ entityId: E, opportunityId: leadId });
+  const search = (who: Principal, leadId: string, q: string) =>
+    asPrincipal(who, (context) => searchQuoteItems(context, { ...at(leadId), q }));
+  const skus = (found: { choices: { sku: string }[] }) => found.choices.map((c) => c.sku);
+
+  /** A tier with these lists of company 2 or the group, each selling the items named, and more items. */
+  async function tierSelling(
+    lists: readonly { entityId: number | null; items: readonly string[] }[],
+  ): Promise<string> {
+    const tier = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into price_tiers (id, code, name)
+                 values (${tier}, ${`t_quote_${tier}`}, 'Quote form test tier')`;
+        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
+        for (const [n, list] of lists.entries()) {
+          const id = newId();
+          await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, approved_by, approved_at)
+                   values (${id}, ${tier}, ${list.entityId}, ${n + 1}, '2026-04-01', ${exec.id}, now())`;
+          for (const item of list.items) {
+            await tx`insert into price_list_items (id, price_list_id, item_id, price)
+                     values (${newId()}, ${id}, ${item}, ${100 + n})`;
+          }
+        }
+        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
+      }),
+    );
+    madeTiers.push(tier);
+    return tier;
+  }
+  const madeTiers: string[] = [];
+  const madeItems: string[] = [];
+  async function newItem(name: string, over: { active?: boolean; archived?: boolean } = {}) {
+    const id = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json, is_active, archived_at)
+               values (${id}, ${`QF-${id}`}, ${name}, 'other', '8479', 'nos', false, '{}'::jsonb,
+                       ${over.active ?? true}, ${over.archived === true ? new Date() : null})`,
+    );
+    madeItems.push(id);
+    return id;
+  }
+  afterAll(async () => {
+    await asMigrator(async (m) => {
+      await m`update price_lists set archived_at = now() where tier_id = any (${madeTiers}::uuid[])`;
+      await m`update price_tiers set is_active = false, archived_at = now() where id = any (${madeTiers}::uuid[])`;
+      await m`update items set is_active = false where id = any (${madeItems}::uuid[])`;
+    });
+  });
+
+  it('opens with the choices of the filled lines alone, and else as the builder does', async () => {
+    const lead = await newLead('residential_rooftop');
+    await sizeRooftop(lead.id);
+    const open = (input: object = {}) =>
+      asPrincipal(lc, (context) => loadQuoteForm(context, { ...at(lead.id), ...input }));
+    const builder = await asPrincipal(lc, (context) => loadQuoteBuilder(context, at(lead.id)));
+    expect(await open()).toEqual({ ...builder, choices: [] });
+    const filled = await open({
+      itemIds: [ids.module, ids.unpriced, newId()],
+      kitIds: [ids.kit],
+    });
+    expect(filled.choices).toEqual(
+      builder.choices.filter((c) => c.id === ids.kit || c.id === ids.module),
+    );
+  });
+
+  it('finds what is priced and on sale by a part of its name or code, the closest first', async () => {
+    const lead = await newLead('residential_rooftop');
+    expect((await search(lc, lead.id, 'QT-MOD')).choices).toEqual([
+      {
+        kind: 'item',
+        id: ids.module,
+        sku: 'QT-MODULE',
+        name: 'quote test module',
+        unit: 'nos',
+        price: '12000.00',
+      },
+    ]);
+    expect(skus(await search(lc, lead.id, 'test cab'))).toEqual(['QT-CABLE']);
+    // Kits are offered where a works contract is; an item with no price is not found.
+    expect(await search(lc, lead.id, 'quote test')).toMatchObject({ kitsOffered: true });
+    expect(skus(await search(lc, lead.id, 'quote test')).sort()).toEqual(
+      ['QT-CABLE', 'QT-DEAR', 'QT-KIT', 'QT-MODULE', 'QT-PUMP'].sort(),
+    );
+    expect(skus(await search(lc, lead.id, 'unpriced'))).toEqual([]);
+  });
+
+  it('leaves kits out of work a kit line is refused for', async () => {
+    const lead = await newLead('farmer_pumps');
+    expect(await search(lc, lead.id, 'QT-KIT')).toEqual({ choices: [], kitsOffered: false });
+    expect(skus(await search(lc, lead.id, 'QT-PUMP'))).toEqual(['QT-PUMP']);
+  });
+
+  it('shows eight at most, a code typed whole first, off sale never, wildcards as letters', async () => {
+    const many = [];
+    for (let n = 0; n < 10; n += 1) many.push(await newItem(`Search form valve ${n}`));
+    const percent = await newItem('Search form 50% bend_a');
+    const off = await newItem('Search form valve off', { active: false });
+    const gone = await newItem('Search form valve gone', { archived: true });
+    const tier = await tierSelling([{ entityId: E, items: [...many, percent, off, gone] }]);
+    const lead = await newLead('residential_rooftop', { tier });
+    const found = await search(lc, lead.id, 'form valve');
+    expect(found.choices.map((c) => c.name)).toEqual(
+      Array.from({ length: PRICED_SEARCH_LIMIT }, (_, n) => `Search form valve ${n}`),
+    );
+    const last = many.at(-1) ?? '';
+    expect((await search(lc, lead.id, `qf-${last}`)).choices.map((c) => c.id)).toEqual([last]);
+    for (const [typed, expected] of [
+      ['50%', [percent]],
+      ['d_a', [percent]],
+      ['f%m', []],
+      ['v_lve', []],
+      ['valve off', []],
+      ['valve gone', []],
+    ] as const) {
+      expect(
+        (await search(lc, lead.id, typed)).choices.map((c) => c.id),
+        typed,
+      ).toEqual(expected);
+    }
+    // A pattern's own escape character is a letter too.
+    expect((await search(lc, lead.id, 'form\\')).choices).toEqual([]);
+  });
+
+  it('sells from the company’s own list where there is one, else from the group’s', async () => {
+    const both = await tierSelling([
+      { entityId: null, items: [ids.pump] },
+      { entityId: E, items: [ids.cable] },
+      { entityId: 1, items: [ids.module] },
+    ]);
+    const own = await newLead('residential_rooftop', { tier: both });
+    expect((await search(lc, own.id, 'QT-')).choices).toMatchObject([
+      { sku: 'QT-CABLE', price: '101.00' },
+    ]);
+    const group = await newLead('residential_rooftop', {
+      tier: await tierSelling([{ entityId: null, items: [ids.pump] }]),
+    });
+    expect((await search(lc, group.id, 'QT-')).choices).toMatchObject([
+      { sku: 'QT-PUMP', price: '100.00' },
+    ]);
+    // No tier, or no list of it: nothing is sold, and the form says why.
+    for (const tier of [null, ids.bareTier]) {
+      const bare = await newLead('residential_rooftop', { tier });
+      expect((await search(lc, bare.id, 'QT-')).choices).toEqual([]);
+      const form = await asPrincipal(lc, (context) =>
+        loadQuoteForm(context, { ...at(bare.id), itemIds: [ids.pump] }),
+      );
+      expect(form).toMatchObject({ priceListId: null, choices: [] });
+    }
+  });
+
+  it('are for people who may quote that lead', async () => {
+    const lead = await newLead('residential_rooftop');
+    for (const read of [
+      (who: Principal) => search(who, lead.id, 'QT-'),
+      (who: Principal) =>
+        asPrincipal(who, (context) => loadQuoteForm(context, { ...at(lead.id), itemIds: [] })),
+    ]) {
+      await expect(read(cc)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(read(gm1)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(read(otherLc)).rejects.toMatchObject({ details: { reason: 'lead_missing' } });
+      await expect(read(await createTestVoicePrincipal('executive', [E]))).rejects.toMatchObject({
+        details: { reason: 'people_only' },
+      });
+    }
   });
 });
 

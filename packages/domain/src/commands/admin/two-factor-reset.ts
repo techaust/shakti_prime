@@ -17,6 +17,7 @@ export const resetTwoFactor = defineCommand({
   name: 'admin.user.two_factor.reset',
   permission: 'admin.users.write',
   minScope: 'all',
+  peopleOnly: true,
   input: ResetTwoFactorInput,
   output: TwoFactorResetDto,
   auditFields: ['twoFactorEnabled', 'revokedSessions'],

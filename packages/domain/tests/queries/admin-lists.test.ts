@@ -96,6 +96,7 @@ describe('listUsers', () => {
       'entityRoles',
       'id',
       'lastLoginAt',
+      'left',
       'needs',
       'phone',
       'status',

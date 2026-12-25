@@ -160,6 +160,27 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 | Vendors | 10 | none: 2,000 rows are scanned |
 | The whole statement, an Executive's full name | 67, and 24 to plan | |
 
+## Project screens at volume
+`/projects` orders its projects by what each waits for, so one statement reads the facts of every project in progress or on hold (`projectFactsQuery()`), and the rows, the tabs' counts and the lanes of By step come from it; only the page shown has its people and customers named. Measured on 24-12-2026 on a cloud development VM (4 processors) with `packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies (8,000 in progress, 500 on hold), 4,000 of them rooftops, each with a customer and a village of its own, with 30,000 steps, 23,000 visits, 8,700 checks, 25,700 papers, 7,500 asks, 1,000 papers waiting and 8,000 dispatches; the third run of each, under the policies. Measured again on the same day after the reads had gained the load, the closed steps' visits and each later step's ask, every figure stood within 10 % or 10 ms of these.
+
+| Read | Execution, ms | Whole read, ms |
+|---|---|---|
+| The facts, an Executive over four companies (8,600 projects) | 295 | 471 for Needs attention, 427 for Going on |
+| The facts, a Project Manager of one company (3,400) | 114 | 188 |
+| The facts, a Field Engineer's own (12) | 8 | 22 |
+| The facts, found by a village | 26 | 62 |
+| The facts of one project (its band) | 2 | 12 |
+| `app.projects_missing_documents()` of 8,000 projects | 38 | |
+| `app.projects_goods()` of 8,000 projects | 14 | |
+| Finished, a page of 50, four companies | 0.7, its count 0.5 | 6 |
+| Maintenance contracts, due or ended | | 18 |
+| The people of the filter | 51 | |
+| People on the project (one company) | 22 | |
+| A project's papers | 0.2 for those filed | 12 |
+| `app.project_search_ids()` by a village 10,000 resemble | 16 | |
+
+The time grows with the projects going on, about 0.05 ms each for the whole read: by estimate 200 ms is passed at some 3,000 to 4,000 of them in the companies chosen. The search of ⌘K takes what it took before the village was added to it: 13 to 25 ms for an Executive's projects in the run of `records-explain.ts` after the change.
+
 ## Not covered
 - The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.
 - Concurrent callers: every read ran alone, one after another, on one connection.

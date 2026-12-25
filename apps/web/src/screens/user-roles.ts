@@ -1,4 +1,4 @@
-import type { EntityRoleDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
+import type { EntityRoleDto, TeamOptionsDto, UserDto, UserStatus } from '@shakti/contracts';
 import type { Route } from 'next';
 
 /** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
@@ -101,9 +101,22 @@ export function personHref(userId: string): Route {
   return `/admin/users/${userId}` as Route;
 }
 
+/** The address of the form of a person's roles and teams, on their own page. */
+export function rolesHref(userId: string): Route {
+  return `${personHref(userId)}?change=roles` as Route;
+}
+
+/**
+ * How a person's sign-in stands, as People says it: Left only while no staff list has them. Back on
+ * one, their closed sign-in reads Suspended, which *Reactivate* opens.
+ */
+export function shownStatus(user: Pick<UserDto, 'status' | 'left'>): UserStatus {
+  return user.status === 'offboarded' && !user.left ? 'suspended' : user.status;
+}
+
 /** Whether what is changed for a person waits for every company to be viewed, which their page says. */
 export function needsEveryCompany(user: UserDto, selfId: string): boolean {
-  return user.id !== selfId && user.status !== 'offboarded' && !user.canChangeAccess;
+  return user.id !== selfId && !user.canChangeAccess;
 }
 
 /**
@@ -115,9 +128,11 @@ export function userActions(user: UserDto, selfId: string) {
   const gone = user.status === 'offboarded';
   const access = !self && user.canChangeAccess;
   return {
-    changeRoles: access && !gone,
+    // Of somebody whose sign-in is closed too: they come back in the roles they are to have.
+    changeRoles: access,
     suspend: access && (user.status === 'active' || user.status === 'invited'),
-    reactivate: access && user.status === 'suspended',
+    reactivate: access && (user.status === 'suspended' || gone),
+    inviteAgain: access && user.status === 'invited' && user.entityRoles.length > 0,
     resetAuthenticator: access && !gone && user.twoFactorEnabled,
     letIn: access && !gone,
     // Somebody who lost their role in a company can still own open leads there.

@@ -27,6 +27,7 @@ import {
   getVendor,
   listVendors,
 } from '../../src/queries/procurement/vendor-queries';
+import { expectHeldToPage } from '../held-to-page';
 
 const tag = testTag(6).toUpperCase();
 let seq = 0;
@@ -338,6 +339,17 @@ describe('procurement.vendor.contact.set', () => {
       [1, 'Meena Joshi', '+919829044556', null],
       [2, 'Ravi Sharma', null, 'ravi@example.com'],
     ]);
+    // Ravi keeps his id with his address, so an order's page that listed him can still send to him.
+    const [meena, ravi] = out.contacts;
+    const again = await run<typeof out>(manager, setVendorContacts, {
+      vendorId: v.id,
+      contacts: [
+        { name: 'Ravi Sharma', phone: '+919829011223', email: 'ravi@example.com' },
+        { name: 'Meena Joshi', role: 'Sales', email: 'meena@example.com' },
+      ],
+    });
+    expect(again.contacts[0]?.id).toBe(ravi?.id);
+    expect(again.contacts[1]?.id).not.toBe(meena?.id);
     const [row] = recorded.records;
     expect(row?.before).toEqual({ vendorContacts: ['Ravi Sharma'] });
     expect(row?.after).toEqual({ vendorContacts: ['Meena Joshi (Sales)', 'Ravi Sharma'] });
@@ -791,5 +803,152 @@ describe('the vendor sheet and the comparison', () => {
     const names = [...first.items, ...second.items].map((r) => r.name);
     expect(names).toEqual([...names].sort());
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
+  let other: Principal;
+  beforeAll(async () => {
+    other = await createTestPrincipal('inventory_manager');
+  });
+
+  it('a field a colleague changed is not put back by the save of another', async () => {
+    const v = await run<VendorOut>(manager, createVendor, {
+      name: vendorName('edited by two'),
+      address: { line1: 'Plot 1', city: 'Jaipur' },
+      paymentTermsDays: 30,
+    });
+    const page = async (ctx: Parameters<typeof getVendor>[0]) => {
+      const shown = (await getVendor(ctx, { vendorId: v.id })).vendor;
+      return {
+        name: shown.name,
+        gstin: shown.gstin,
+        stateCode: shown.stateCode,
+        pan: shown.pan,
+        address: shown.address,
+        paymentTermsDays: shown.paymentTermsDays,
+        leadTimeDays: shown.leadTimeDays,
+        kind: shown.kind,
+        notes: shown.notes,
+      };
+    };
+    const shown = await asPrincipal(manager, page);
+    const save = (change: object) => ({
+      by: other,
+      command: updateVendor,
+      input: { vendorId: v.id, ...shown, ...change },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page,
+      first: save({ paymentTermsDays: 45 }),
+      second: save({ paymentTermsDays: 60, address: { line1: 'Plot 2', city: 'Jaipur' } }),
+      press: (seen) =>
+        executeCommand(manager, {}, updateVendor, {
+          vendorId: v.id,
+          ...seen,
+          notes: 'Delivers on Mondays',
+          seen,
+        }),
+      record: () => asMigrator((m) => m`select * from vendors where id = ${v.id}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['paymentTermsDays'],
+      now: { paymentTermsDays: 45 },
+      by: { kind: 'person' },
+    });
+    expect(answer).toMatchObject({
+      paymentTermsDays: 60,
+      address: { line1: 'Plot 2' },
+      notes: 'Delivers on Mondays',
+    });
+    // The note and the address that the form opened with are people's own words.
+    const kept = await asMigrator(
+      (m) => m<{ withSeen: boolean }[]>`
+        select input_json ? 'seen' as "withSeen" from audit_logs
+         where command = 'procurement.vendor.update' and outcome = 'ok'
+           and actor_principal_id = ${manager.id} and input_json ->> 'vendorId' = ${v.id}`,
+    );
+    expect(kept).toEqual([{ withSeen: false }]);
+  });
+
+  it('a person a colleague added is not taken off by the save of the list', async () => {
+    const v = await run<VendorOut>(manager, createVendor, { name: vendorName('people by two') });
+    const ravi = { name: 'Ravi Sharma', role: 'Sales', phone: null, email: 'ravi@example.com' };
+    const meena = { name: 'Meena Joshi', role: null, phone: '+919829044556', email: null };
+    const people = (...contacts: object[]) => ({
+      by: other,
+      command: setVendorContacts,
+      input: { vendorId: v.id, contacts },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const { contacts } = await getVendor(ctx, { vendorId: v.id });
+        return {
+          contacts: contacts.map(({ name, role, phone, email }) => ({ name, role, phone, email })),
+        };
+      },
+      first: people(ravi),
+      second: people(meena, ravi),
+      press: (shown) =>
+        executeCommand(manager, {}, setVendorContacts, {
+          vendorId: v.id,
+          contacts: [...shown.contacts, { name: 'Anil Verma' }],
+          seen: shown,
+        }),
+      record: () => asMigrator((m) => m`select * from vendor_contacts where vendor_id = ${v.id}`),
+    });
+    expect(seen).toEqual({ contacts: [] });
+    expect(told).toMatchObject({ now: { contacts: [ravi] }, by: { kind: 'person' } });
+    expect(answer.contacts.map((c) => c.name)).toEqual([
+      'Meena Joshi',
+      'Ravi Sharma',
+      'Anil Verma',
+    ]);
+  });
+
+  it('a preferred mark another vendor took is not taken back unread', async () => {
+    const [mine, theirs] = [
+      await run<VendorOut>(manager, createVendor, { name: vendorName('preferred mine') }),
+      await run<VendorOut>(manager, createVendor, { name: vendorName('preferred theirs') }),
+    ];
+    const link = (vendorId: string, isPreferred: boolean, vendorItemCode: string) => ({
+      by: other,
+      command: setItemVendor,
+      input: { vendorId, itemId: itemB, isPreferred, vendorItemCode },
+    });
+    const start = link(mine.id, true, 'M-1');
+    await run(manager, start.command, start.input);
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const { items } = await getVendor(ctx, { vendorId: mine.id });
+        const shown = items.find((i) => i.itemId === itemB);
+        return {
+          supplies: shown !== undefined,
+          vendorItemCode: shown?.vendorItemCode ?? null,
+          isPreferred: shown?.isPreferred ?? false,
+        };
+      },
+      first: link(mine.id, true, 'M-2'),
+      // Saved on the other vendor's sheet, which takes the mark from this one.
+      second: link(theirs.id, true, 'T-1'),
+      press: (seen) =>
+        executeCommand(manager, {}, setItemVendor, {
+          vendorId: mine.id,
+          itemId: itemB,
+          vendorItemCode: 'M-3',
+          isPreferred: seen.isPreferred,
+          seen,
+        }),
+      record: () => asMigrator((m) => m`select * from item_vendors where item_id = ${itemB}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['vendorItemCode'],
+      now: { supplies: true, vendorItemCode: 'M-2', isPreferred: true },
+      by: { kind: 'person' },
+    });
+    expect(answer.link).toMatchObject({ vendorItemCode: 'M-3', isPreferred: false });
   });
 });

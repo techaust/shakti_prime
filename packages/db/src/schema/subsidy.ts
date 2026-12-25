@@ -133,6 +133,11 @@ export const subsidyGates = pgTable(
     /** The last submission: who and when. */
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     submittedBy: uuid('submitted_by').references(() => principals.id),
+    /**
+     * The day the last submission's papers were handed in, as the person sending it gives it; null
+     * where it was not given, as for every submission made before the day was asked.
+     */
+    handedInOn: date('handed_in_on'),
     /** The approval or the last rejection: who and when. */
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decidedBy: uuid('decided_by').references(() => principals.id),

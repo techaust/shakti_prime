@@ -2,15 +2,18 @@ import {
   DomainError,
   newId,
   SetTaxRateInput,
+  TaxRateAsRead,
   TaxRateDto,
   TaxRateRowSchema,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { endAfterLastDay, lastDayBefore } from '../../tax/last-day';
 import { planPeriod } from '../../tax/periods';
+import { effectiveOn } from '../../tax/resolve-rate';
 import { assertTaxGroupScope } from './group-scope';
 import { lockTaxPeriods, withLastDay } from './tax-rows';
 
@@ -22,7 +25,8 @@ import { lockTaxPeriods, withLastDay } from './tax-rows';
  * none has two (`planPeriod()`). Any other overlap is refused with `tax_rate_overlap`, which the
  * table's exclusion constraints answer too. Rates are shared by every company, so the audit rows
  * belong to no one company, and only a request acting for every company may record one
- * (`tax_group_scope`). Quotes keep the rate they were made with.
+ * (`tax_group_scope`). Quotes keep the rate they were made with. The form sends the
+ * rate it showed as the one to end (`seen`).
  */
 export const setTaxRate = defineCommand({
   name: 'tax.rate.set',
@@ -58,6 +62,15 @@ export const setTaxRate = defineCommand({
       .select()
       .from(tr)
       .where(target.hsn === null ? eq(tr.itemId, target.itemId ?? '') : eq(tr.hsn, target.hsn));
+    const current = periods.find((p) => effectiveOn(p, input.effectiveFrom));
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ratePct: current?.ratePct ?? null, effectiveFrom: current?.effectiveFrom ?? null },
+        dto: TaxRateAsRead,
+        by: lastChangeOf(current === undefined ? [] : [current]),
+      });
+    }
     const plan = planPeriod(
       periods,
       { from: input.effectiveFrom, to: endAfterLastDay(input.lastDay) },

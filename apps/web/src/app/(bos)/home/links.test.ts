@@ -158,6 +158,41 @@ const queue = (entityId: number) => ({
   callsToday: 1,
 });
 
+// Somebody whose roles go, one to suspend and one the night closed, in each company viewed.
+vi.mock('../../../actions/hr', () => ({
+  listLeftSignIns: () =>
+    Promise.resolve({
+      ok: true,
+      data: {
+        more: false,
+        people: [true, false].map((onStaffElsewhere, n) => ({
+          userId: id(60 + n),
+          name: `Somebody who left ${String(n)}`,
+          companies: held().map((e) => ({
+            entityId: e.entityId,
+            roleKey: 'field_engineer',
+            employeeId: id(e.entityId * 1000 + 61 + n),
+            leftOn: '2026-12-20',
+          })),
+          onStaffElsewhere,
+          takenOff: false,
+          canChangeAccess: true,
+        })),
+      },
+    }),
+  listNightClosed: () =>
+    Promise.resolve({
+      ok: true,
+      data: held().map((e) => ({
+        entityId: e.entityId,
+        userId: id(63),
+        name: 'Closed at night',
+        employeeId: id(e.entityId * 1000 + 63),
+        backOnStaff: false,
+        stillClosed: true,
+      })),
+    }),
+}));
 vi.mock('../../../actions/support', () => ({ testNow: () => Promise.resolve(new Date(NOW)) }));
 vi.mock('../../../actions/agents', () => ({
   // As the action does: refused without the grant in every company viewed.
@@ -530,6 +565,29 @@ describe('every address on Home answers a page', () => {
     expect(answers(`/customers/${id(ONE * 1000)}`)).toBe(false);
     expect(answers(`/customers/${id(TWO * 1000)}`)).toBe(true);
     expect(answers('/nowhere')).toBe(false);
+  });
+});
+
+describe('who left, on Home', () => {
+  it('is named to an Executive of every company viewed, with a way to each', async () => {
+    as([ONE, 'executive']);
+    const page = await html();
+    expect(page).toContain('Somebody who left 1');
+    expect(addresses(page)).toContain(`/hr/people/${id(ONE * 1000 + 63)}`);
+  });
+
+  it('is named to nobody who manages people in one company alone, nor to a General Manager', async () => {
+    as([ONE, 'executive'], [TWO, 'tele_caller_cc']);
+    expect(await html()).not.toContain('Somebody who left');
+    as([ONE, 'general_manager']);
+    expect(await html()).not.toContain('Closed at night');
+  });
+
+  it('is told to HR on the page of cards', async () => {
+    as([ONE, 'hr_admin']);
+    const page = await html();
+    expect(page).toContain('Closed at night');
+    expect(page).not.toContain('Somebody who left');
   });
 });
 

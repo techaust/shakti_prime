@@ -1,4 +1,5 @@
 import {
+  CompositeRuleAsRead,
   CompositeRuleDto,
   CompositeRuleRowSchema,
   DomainError,
@@ -7,10 +8,12 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { endAfterLastDay, lastDayBefore } from '../../tax/last-day';
 import { planPeriod } from '../../tax/periods';
+import { effectiveOn } from '../../tax/resolve-rate';
 import { assertTaxGroupScope } from './group-scope';
 import { lockTaxPeriods, withLastDay } from './tax-rows';
 
@@ -21,7 +24,8 @@ import { lockTaxPeriods, withLastDay } from './tax-rows';
  * is left without a split and none has two. Any other overlap is refused with
  * `composite_rule_overlap`.
  * Rules are shared by every company, so the audit rows belong to no one company, and only a request
- * acting for every company may record one (`tax_group_scope`).
+ * acting for every company may record one (`tax_group_scope`). The form sends the split it showed as
+ * the one to end (`seen`).
  */
 export const setCompositeRule = defineCommand({
   name: 'tax.composite.set',
@@ -48,6 +52,21 @@ export const setCompositeRule = defineCommand({
     const actor = ctx.principal.id;
     await lockTaxPeriods(ctx, input.segment);
     const periods = await ctx.tx.select().from(cr).where(eq(cr.segment, input.segment));
+    const current = periods.find((p) => effectiveOn(p, input.effectiveFrom));
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          goodsSharePct: current?.goodsSharePct ?? null,
+          servicesSharePct: current?.servicesSharePct ?? null,
+          goodsRatePct: current?.goodsRatePct ?? null,
+          servicesRatePct: current?.servicesRatePct ?? null,
+          effectiveFrom: current?.effectiveFrom ?? null,
+        },
+        dto: CompositeRuleAsRead,
+        by: lastChangeOf(current === undefined ? [] : [current]),
+      });
+    }
     const plan = planPeriod(
       periods,
       { from: input.effectiveFrom, to: endAfterLastDay(input.lastDay) },

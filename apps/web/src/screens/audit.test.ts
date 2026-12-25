@@ -124,6 +124,34 @@ describe('what changed', () => {
     ]);
   });
 
+  it('names the items of a purchase order whose quantity or rate changed, never the rate', () => {
+    expect(
+      auditChanges(
+        { poQuantities: [{ itemId: 'x', sku: 'CB-4', qty: 10 }] },
+        {
+          poQuantities: [
+            { itemId: 'x', sku: 'CB-4', qty: 60 },
+            { itemId: 'y', sku: 'PM-5', qty: 2.5 },
+          ],
+          poRatesChanged: [{ itemId: 'x', sku: 'CB-4' }],
+        },
+      ),
+    ).toEqual([
+      {
+        field: 'poQuantities',
+        label: '',
+        before: { kind: 'text', text: 'CB-4: 10' },
+        after: { kind: 'text', text: 'CB-4: 60, PM-5: 2.5' },
+      },
+      {
+        field: 'poRatesChanged',
+        label: '',
+        before: { kind: 'empty' },
+        after: { kind: 'text', text: 'CB-4' },
+      },
+    ]);
+  });
+
   it('reads roles, prices, times and a recorded consent', () => {
     const rows = auditChanges(
       {

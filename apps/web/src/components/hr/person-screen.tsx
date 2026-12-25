@@ -9,7 +9,6 @@ import type {
 import {
   Button,
   DataGrid,
-  DateInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -31,6 +30,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
+  useEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -38,11 +38,15 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
-import { adjustLeave, deactivateEmployee } from '../../actions/hr';
+import { adjustLeave } from '../../actions/hr';
 import { formatDate, formatDateTime, formatPhone } from '../../screens/format';
+import { leaveNotBack, PERSON_HEADING } from '../../screens/leaving';
+import type { LeavingFacts } from '../leaving/left-question';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { LeavesOn } from '../leaving/leaves-on';
 import { useCommand } from '../screens/use-command';
+import { useDialogPart } from '../screens/use-dialog-part';
 import {
   companyName,
   LEAVE_STATE_TONE,
@@ -52,36 +56,39 @@ import {
   type CompanyOption,
 } from './hr-text';
 
-const EmployeeFormDialog = dynamic(() =>
-  import('./employee-form').then((m) => m.EmployeeFormDialog),
-);
-
 const AskLeaveForPersonDialog = dynamic(() =>
   import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
 );
 
-// Its page's budget is small, so each question about a leave loads when it is first asked. One that
-// cannot be fetched says so, and the next press tries again.
+// Its page's budget is small, so the form and each question load when they are first asked for. One
+// that cannot be fetched says so, and the next press tries again.
+const loadForm = () => import('./employee-form').then((m) => m.EmployeeFormDialog);
+const loadLeft = () => import('../leaving/left-question').then((m) => m.LeftQuestion);
+const loadReinstate = () =>
+  import('../leaving/reinstate-question').then((m) => m.ReinstateQuestion);
 const loadTakeBack = () => import('./take-back-dialog').then((m) => m.TakeBackDialog);
 const loadCancelLeave = () => import('./cancel-leave-dialog').then((m) => m.CancelLeaveDialog);
 
-type Open = 'edit' | 'ask' | 'left' | 'balance';
+type Open = 'edit' | 'ask' | 'left' | 'balance' | 'back';
 
 /**
  * A person's page (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): their details,
  * shift and manager, each leave balance, and their newest requests and balance changes. HR edits
- * the record, records the day the person left, grants or corrects leave and asks for leave for the
- * person, who may have no sign-in of their own. A waiting request is taken back, and approved leave
+ * the record, records the day the person left or puts them back on the staff list, grants or
+ * corrects leave and asks for leave for the person, who may have no sign-in of their own. A waiting request is taken back, and approved leave
  * cancelled whole or in part, by whoever the read says may.
  */
 export function PersonScreen({
   sheet,
   companies,
   canEdit,
+  leaving,
 }: {
   sheet: EmployeeSheetDto;
   companies: readonly CompanyOption[];
   canEdit: boolean;
+  /** What HR's question before *Mark as left* says; given to whoever keeps the staff list. */
+  leaving?: LeavingFacts | undefined;
 }) {
   const t = useTranslations('hr.person');
   const hr = useTranslations('hr');
@@ -93,6 +100,9 @@ export function PersonScreen({
   const [open, setOpen] = useState<Open | undefined>();
   const [leave, setLeave] = useState<LeaveRequestRowDto | undefined>();
   const [asked, setAsked] = useState<string | undefined>();
+  const form = useDialogPart(loadForm);
+  const left = useDialogPart(loadLeft);
+  const reinstate = useDialogPart(loadReinstate);
   const takeBack = useDeferredPart(loadTakeBack);
   const cancelLeave = useDeferredPart(loadCancelLeave);
   const [TakeBackDialog, setTakeBackDialog] =
@@ -100,11 +110,24 @@ export function PersonScreen({
   const [CancelLeaveDialog, setCancelLeaveDialog] =
     useState<ComponentType<ComponentProps<Awaited<ReturnType<typeof loadCancelLeave>>>>>();
   const opener = useRef<HTMLButtonElement | null>(null);
+  const putBack = useRef<HTMLButtonElement | null>(null);
   const requestsHeading = useRef<HTMLHeadingElement | null>(null);
   /** The leave's own button goes with the leave, once the page has read itself again. */
   const actionGone = useRef(false);
+  /** The button pressed goes once the page has read itself again, as another day may have passed. */
+  const leavingChanged = useRef(false);
   const { employee, shift } = sheet;
+  useEffect(() => {
+    if (!leavingChanged.current) return;
+    leavingChanged.current = false;
+    const held = document.activeElement;
+    if (held !== null && held !== document.body) return;
+    (putBack.current ?? document.getElementById(PERSON_HEADING))?.focus();
+  }, [employee.active, employee.leftOn]);
   const editable = canEdit && employee.active;
+  const companyNames = Object.fromEntries(
+    companies.flatMap((c) => (c.id === null ? [] : [[c.id, c.name]])),
+  ) as Record<number, string>;
 
   const ask = (what: Open, button: HTMLButtonElement) => {
     opener.current = button;
@@ -116,6 +139,10 @@ export function PersonScreen({
   const saved = () => {
     setOpen(undefined);
     router.refresh();
+  };
+  const leavingSaved = () => {
+    leavingChanged.current = true;
+    saved();
   };
   const closeLeave = () => {
     setLeave(undefined);
@@ -152,7 +179,11 @@ export function PersonScreen({
       failed,
     );
   };
-  const returnFocusTo: ReturnFocusTo = () => [opener.current, requestsHeading.current];
+  const returnFocusTo: ReturnFocusTo = () => [
+    opener.current,
+    putBack.current,
+    requestsHeading.current,
+  ];
   const returnLeaveFocusTo: ReturnFocusTo = () =>
     actionGone.current ? [requestsHeading.current] : [opener.current, requestsHeading.current];
 
@@ -169,9 +200,14 @@ export function PersonScreen({
     [t('company'), companyName(companies, employee.entityId)],
     [
       t('status'),
-      <StatusBadge key="status" tone={employee.active ? 'success' : 'neutral'}>
+      <StatusBadge
+        key="status"
+        tone={!employee.active ? 'neutral' : employee.leftOn === null ? 'success' : 'warning'}
+      >
         {employee.active
-          ? hr('onStaff')
+          ? employee.leftOn === null
+            ? hr('onStaff')
+            : hr('leavesOn', { date: formatDate(employee.leftOn) })
           : t('leftOn', { date: formatDate(employee.leftOn ?? employee.joinedOn) })}
       </StatusBadge>,
     ],
@@ -272,12 +308,23 @@ export function PersonScreen({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      {editable && employee.leftOn !== null ? (
+        <LeavesOn
+          employeeId={employee.id}
+          name={employee.name}
+          leftOn={employee.leftOn}
+          onDone={leavingSaved}
+        />
+      ) : null}
       {editable ? (
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
-            onClick={(e) => {
-              ask('edit', e.currentTarget);
+            pending={form.pending}
+            onClick={({ currentTarget: button }) => {
+              form.ask(button, () => {
+                ask('edit', button);
+              });
             }}
           >
             {t('edit')}
@@ -300,11 +347,29 @@ export function PersonScreen({
           </Button>
           <Button
             variant="ghost"
-            onClick={(e) => {
-              ask('left', e.currentTarget);
+            pending={left.pending}
+            onClick={({ currentTarget: button }) => {
+              left.ask(button, () => {
+                ask('left', button);
+              });
             }}
           >
-            {t('markLeft')}
+            {t(employee.leftOn === null ? 'markLeft' : 'changeLastDay')}
+          </Button>
+        </div>
+      ) : canEdit ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={putBack}
+            variant="secondary"
+            pending={reinstate.pending}
+            onClick={({ currentTarget: button }) => {
+              reinstate.ask(button, () => {
+                ask('back', button);
+              });
+            }}
+          >
+            {t('putBack')}
           </Button>
         </div>
       ) : null}
@@ -376,8 +441,8 @@ export function PersonScreen({
           onSaved={leaveSaved}
         />
       ) : null}
-      {open === 'edit' ? (
-        <EmployeeFormDialog
+      {open === 'edit' && form.Part !== undefined ? (
+        <form.Part
           employee={employee}
           saved={{ shiftName: shift?.name ?? null, managerName: sheet.managerName }}
           companies={companies}
@@ -394,24 +459,44 @@ export function PersonScreen({
           onClose={close}
           onSaved={saved}
         />
-      ) : open === undefined ? null : (
+      ) : open === 'left' && left.Part !== undefined ? (
+        <left.Part
+          employeeId={employee.id}
+          name={employee.name}
+          leftOn={employee.leftOn}
+          facts={leaving ?? { leaving: undefined, closesItself: false, standing: undefined }}
+          companies={companyNames}
+          returnFocusTo={returnFocusTo}
+          linking={form.pending}
+          onLinkSignIn={(button) => {
+            form.ask(button, () => {
+              setOpen('edit');
+            });
+          }}
+          onClose={close}
+          onDone={leavingSaved}
+        />
+      ) : open === 'back' && reinstate.Part !== undefined ? (
+        <reinstate.Part
+          employeeId={employee.id}
+          name={employee.name}
+          leftOn={employee.leftOn}
+          leaveNotBack={
+            employee.leftOn === null ? [] : leaveNotBack(sheet.requests, employee.leftOn)
+          }
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onDone={leavingSaved}
+        />
+      ) : open !== 'balance' ? null : (
         <Frame returnFocusTo={returnFocusTo} onClose={close}>
-          {open === 'left' ? (
-            <LeftForm
-              employeeId={employee.id}
-              name={employee.name}
-              onClose={close}
-              onSaved={saved}
-            />
-          ) : (
-            <BalanceForm
-              employeeId={employee.id}
-              name={employee.name}
-              balances={sheet.balances}
-              onClose={close}
-              onSaved={saved}
-            />
-          )}
+          <BalanceForm
+            employeeId={employee.id}
+            name={employee.name}
+            balances={sheet.balances}
+            onClose={close}
+            onSaved={saved}
+          />
         </Frame>
       )}
     </div>
@@ -439,66 +524,6 @@ function Frame({
         {children}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Records the day a person left. */
-function LeftForm({
-  employeeId,
-  name,
-  onClose,
-  onSaved,
-}: {
-  employeeId: string;
-  name: string;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const t = useTranslations('hr.person.leftForm');
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(deactivateEmployee);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['leftOn']);
-  const [missing, setMissing] = useState(false);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const leftOn = formText(new FormData(e.currentTarget), 'leftOn');
-    if (leftOn === '') {
-      setMissing(true);
-      return;
-    }
-    setMissing(false);
-    run({ id: employeeId, leftOn }, () => {
-      toast.success(t('saved'));
-      onSaved();
-    });
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>{t('title', { name })}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
-      </DialogHeader>
-      <Field
-        id="employee-left-on"
-        label={t('leftOn')}
-        helper={t('dateHelper')}
-        error={missing ? t('leftOnMissing') : fieldError('leftOn')}
-      >
-        <DateInput name="leftOn" />
-      </Field>
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" variant="danger" pending={pending}>
-          {t('submit')}
-        </Button>
-      </DialogFooter>
-    </form>
   );
 }
 

@@ -134,9 +134,19 @@ describe('HR1 reads', () => {
   it('a manager who left no longer reads the people they managed', async () => {
     const before = await visible(lead, 'employees', [callerEmployee]);
     expect(before).toEqual([callerEmployee]);
+    // With a last day still to come, today included, the manager works as before.
+    for (const ahead of [0, 30]) {
+      await asMigrator(
+        (m) => m`update employees set active = false, joined_on = '2020-01-01',
+                        left_on = (now() at time zone 'Asia/Kolkata')::date + ${ahead}::int
+                  where id = ${leadEmployee}`,
+      );
+      expect(await visible(lead, 'employees', [callerEmployee])).toEqual([callerEmployee]);
+    }
     await asMigrator(
       (m) =>
-        m`update employees set active = false, left_on = '2031-01-01' where id = ${leadEmployee}`,
+        m`update employees set active = false, joined_on = '2020-01-01', left_on = '2025-01-01'
+             where id = ${leadEmployee}`,
     );
     try {
       expect(await visible(lead, 'employees', [callerEmployee])).toEqual([]);

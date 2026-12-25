@@ -4,6 +4,7 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
   type RoleKey,
+  newId,
 } from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -38,6 +39,7 @@ import {
   asPrincipalOn,
   callDefiner,
   closeDb,
+  createTestUser,
   definerShapes,
   definersNaming,
   didNothing,
@@ -239,6 +241,13 @@ let ids: {
 beforeAll(async () => {
   fx = await entityMatrixFixture();
   await addSweepRecords();
+  // Somebody who left company 1 and can still sign in: whom `app.close_left_sign_ins()` is for.
+  const gone = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+  await asMigrator(
+    (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                    created_by)
+             values (${newId()}, 1, ${gone.id}, 'Gone', '2020-04-01', false, '2020-04-30', ${gone.id})`,
+  );
   const per = (offset: number) =>
     `${fx.ownerId.slice(0, -4)}${((1 << 8) | offset).toString(16).padStart(4, '0')}`;
   const projectA = per(0x90);
@@ -555,7 +564,7 @@ const CLOSED: Readonly<Record<string, string>> = {
     'J10: a gate’s records, for the pack’s printer and its preview, which check their callers',
   'app.erase_privacy_people(smallint,uuid,uuid,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
-  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
+  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.goes_on_visits(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
@@ -697,7 +706,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     },
   },
   'app.erase_privacy_subject(smallint,uuid)': {
-    of: 'DP1',
+    of: 'DP1, and what an erasure left waiting for an order',
     control: {
       by: 'owner:executive',
       refused: { code: 'P0002', message: /privacy request .* not found/ },
@@ -725,6 +734,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The approved claim is of 1989, so this month's run would pay it; a journey may have made
     // last month's.
     args: () => ({ 1: sql`'1990-01-31'::date` }),
+  },
+  'app.close_left_sign_ins(smallint,integer)': {
+    of: 'the closing of the sign-ins of people who left, their phones included',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`1` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
@@ -918,6 +932,22 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       0: sql`${`MX1/PRJ/2098-99/000${r.project === ids.projectA ? '1' : '2'}`}::text`,
       1: sql`null::real`,
     }),
+  },
+  'app.project_changed_by(uuid,text,text[])': {
+    of: 'the project screens',
+    people: true,
+    // No change of the matrix project is recorded, so the control is refused past its checks.
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '22023', message: /unknown part of a project/ },
+    },
+    args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
+  },
+  'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
+  'app.projects_missing_documents(uuid[])': {
+    of: 'the project screens',
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',

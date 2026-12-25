@@ -39,7 +39,7 @@ import {
   type PersonFacts,
 } from './person-needs';
 import { assertPersonInRequest, personMissing } from './person-in-request';
-import { canChangeAccess, loadUserDto } from './user-dto';
+import { canChangeAccess, loadUserDto, peopleGone } from './user-dto';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -186,6 +186,11 @@ export async function listUsers(
       page.map((r) => toPersonFacts(r.user)),
       now,
     ));
+  const gone = await peopleGone(
+    ctx.tx,
+    page.map((r) => r.user),
+    now,
+  );
   const last = page.at(-1);
   return UserPageDto.parse({
     items: page.map(({ user, canChangeAccess }) =>
@@ -195,6 +200,7 @@ export async function listUsers(
         displayName: user.name,
         phone: user.phone,
         status: UserStatusSchema.parse(user.status),
+        left: gone.has(user.id),
         theme: ThemeSchema.parse(user.theme),
         twoFactorEnabled: user.twoFactorEnabled,
         lastLoginAt: user.lastLoginAt?.toISOString() ?? null,

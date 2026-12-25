@@ -261,6 +261,44 @@ describe('hr.attendance.check_in', () => {
     });
   });
 
+  it('works until the last day is over in India, and not after', async () => {
+    const lastDay = (ahead: number | null) =>
+      asMigrator(
+        (m) => m`update employees
+                    set active = ${ahead === null},
+                        left_on = (now() at time zone 'Asia/Kolkata')::date + ${ahead}::int
+                  where user_id = ${other.id} and entity_id = ${E}`,
+      );
+    const joined = await asMigrator(
+      (m) => m`update employees set joined_on = '2020-01-01'
+                where user_id = ${other.id} and entity_id = ${E} returning id`,
+    );
+    expect(joined).toHaveLength(1);
+    try {
+      for (const ahead of [30, 0]) {
+        await lastDay(ahead);
+        const selfie = await upload('attendance_selfie', other.id);
+        await expect(run(other, checkIn, checkInput(selfie))).resolves.toBeDefined();
+      }
+      await lastDay(-1);
+      const selfie = await upload('attendance_selfie', other.id);
+      expect(await failure(other, checkIn, checkInput(selfie))).toMatchObject({
+        code: 'forbidden',
+        reason: 'own_employee_missing',
+      });
+      // Nor past the command: row security asks the same.
+      const [own] = joined;
+      await expect(
+        asPrincipal(other, ({ tx }) =>
+          tx.execute(sql`insert into expense_claims (id, entity_id, employee_id, month, created_by)
+                         values (${newId()}, ${E}, ${String(own?.id)}, '2020-01-01', ${other.id})`),
+        ),
+      ).rejects.toBeDefined();
+    } finally {
+      await lastDay(null);
+    }
+  });
+
   it('needs the person’s own completed selfie', async () => {
     const theirs = await upload('attendance_selfie', other.id);
     const pending = await upload('attendance_selfie', engineer.id, 'pending');

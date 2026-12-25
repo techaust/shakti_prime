@@ -33,6 +33,8 @@ import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
 import { executeQuery } from '../../src/command/execute';
+import { executeCommand } from '../../src/command/execute';
+import { expectHeldToPage } from '../held-to-page';
 
 // The handover of qualified leads (PRD TEL-02, docs/03-roadmap-appendix/phase1.md §8.2) on real Postgres:
 // profiles, the worker's command with its callbacks, lock, customer relationship and routing to
@@ -1087,5 +1089,56 @@ describe('crm.lead.reassign_all', () => {
       toUserId: null,
     });
     expect(company.teamOnly).toBe(false);
+  });
+});
+
+describe('what the form of a caller showed (AGENTS.md §5)', () => {
+  it('a limit a colleague set is not put back; their own presence is no news', async () => {
+    const user = await createTestUser([{ entityId: CO, roleKey: 'tele_caller_lc', teamId: team }]);
+    const person = principalFor('tele_caller_lc', [CO], { id: user.id, teamId: team });
+    const save = (maxOpen: number) => ({
+      by: teamLead,
+      command: setCallerProfile,
+      input: {
+        entityId: CO,
+        userId: person.id,
+        isConverter: true,
+        maxOpen,
+        languages: ['hinglish', 'en'],
+        segments: [],
+      },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => {
+        const row = (await listCallerProfiles(ctx, { entityId: CO })).find(
+          (p) => p.userId === person.id,
+        );
+        if (row === undefined) throw new Error('not listed');
+        const { isConverter, maxOpen, languages, segments } = row;
+        return { isConverter, maxOpen, languages, segments };
+      },
+      first: save(5),
+      second: save(8),
+      ready: () => run(person, setPresence, { entityId: CO, presence: 'present' }),
+      press: (shown) =>
+        executeCommand(gm, {}, setCallerProfile, {
+          entityId: CO,
+          userId: person.id,
+          ...shown,
+          segments: ['farmer_pumps'],
+          seen: shown,
+        }),
+      record: () =>
+        asMigrator((m) => m`select * from caller_profiles where user_id = ${person.id}`),
+    });
+    expect(seen).toEqual({ isConverter: false, maxOpen: null, languages: [], segments: [] });
+    expect(told).toEqual({
+      changed: ['isConverter', 'maxOpen', 'languages'],
+      now: { isConverter: true, maxOpen: 5, languages: ['en', 'hinglish'], segments: [] },
+      by: null,
+      at: null,
+    });
+    expect(answer).toMatchObject({ maxOpen: 8, segments: ['farmer_pumps'], presence: 'present' });
   });
 });

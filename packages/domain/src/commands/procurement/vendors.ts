@@ -4,11 +4,13 @@ import {
   DomainError,
   newId,
   UpdateVendorInput,
+  VendorAsRead,
   VendorDto,
   type VendorAddress,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toVendorDto } from '../../queries/procurement/vendor-read';
@@ -148,9 +150,19 @@ export const updateVendor = defineCommand({
   input: UpdateVendorInput,
   output: VendorDto,
   auditFields: VENDOR_AUDIT_FIELDS,
+  // The note and the address are people's own words: those the form opened with stay out of the trail.
+  auditInput: (input) => ({ ...input, seen: undefined }),
   constraintReasons: { vendors_gstin_unique: 'vendor_gstin_taken' },
   async handler(ctx, input) {
     const before = await lockVendor(ctx, input.vendorId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...toVendorDto(before) },
+        dto: VendorAsRead,
+        by: lastChangeOf([before]),
+      });
+    }
     const { gstin, stateCode, pan } =
       input.gstin === undefined && before.gstin !== null ? before : input;
     const [row] = await ctx.tx

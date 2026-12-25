@@ -11,6 +11,7 @@ import {
   DomainError,
   IntegrationReplayRequest,
   type IntegrationReplayResponse,
+  type InvitedUserDto,
   InviteUserInput,
   ReactivateUserInput,
   ResetTwoFactorInput,
@@ -71,7 +72,7 @@ import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 export async function inviteUser(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<UserDto>> {
+): Promise<ActionResult<InvitedUserDto>> {
   return toResult('inviteUser', async () => {
     const principal = await signedIn();
     const input = parseInput(InviteUserInput, rawInput);
