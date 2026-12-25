@@ -15533,6 +15533,7 @@
       },
       "flags": {
         "noRevenue": "No revenue yet",
+        "cancelled": "Cancelled",
         "budgetIncomplete": "Budget incomplete",
         "credited": "Credited in full"
       }
@@ -19378,6 +19379,8 @@
   },
   "money": {
     "company": "Company",
+    "waitsElsewhere": "Also waiting in",
+    "companyWaits": "{company} {count}",
     "loadingList": "Loading the list",
     "loadingRecord": "Loading the page",
     "loadingForm": "Loading the form"

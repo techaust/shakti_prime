@@ -7,11 +7,16 @@ import {
   principalFor,
   testTag,
   tierId,
+  type MigratorTx,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { overBudget } from '../../src/finance/job-cost';
 import { toPaise } from '../../src/money/paise';
-import { listJobCosts, listJobsOverBudget } from '../../src/queries/finance/job-costs';
+import {
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from '../../src/queries/finance/job-costs';
 
 /**
  * Jobs over budget (docs/runs/phase7/vs-money.md point 11, read 10): the jobs of a period that used
@@ -39,9 +44,30 @@ interface JobSpec {
   onOrder?: string[];
   onProject?: string[];
   labour?: string;
-  state?: 'confirmed' | 'dispatched';
+  state?: 'confirmed' | 'dispatched' | 'cancelled';
+  /** A sale from Tally matched to the order, or one whose match was undone since. */
+  sale?: 'matched' | 'undone';
   day?: string;
   customer?: string;
+}
+
+/** A matched sale of the order at ₹500.00, or one whose match was undone; triggers are set aside. */
+async function sale(tx: MigratorTx, orderId: string, how: 'matched' | 'undone'): Promise<void> {
+  const [voucher, link] = [newId(), newId()];
+  await tx`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type,
+             type_name, voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json, state,
+             state_changed_at, received_at, updated_at)
+    values (${voucher}, ${E}, 'Jobs books', ${newId()}, ${voucher}, 1, 'sales', 'sales', ${`JOB/${RUN}`},
+            '2097-08-04', 500, false, false, ${tx.json({ ledgerEntries: [], inventoryEntries: [] })},
+            ${how === 'matched' ? 'linked' : 'unlinked'}, now(), now(), now())`;
+  await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+             sales_order_id, ref_type, ref_id, method, applied, created_by)
+    values (${link}, ${E}, ${voucher}, 1, ${orderId}, 'sales_order', ${orderId}, 'manual', 0, ${exec.id})`;
+  if (how === 'matched') return;
+  await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+             sales_order_id, ref_type, ref_id, applied, reverses_id, undo_reason, created_by)
+    values (${newId()}, ${E}, ${voucher}, 2, ${orderId}, 'sales_order', ${orderId}, 0, ${link}, 'unlinked',
+            ${exec.id})`;
 }
 
 async function job(key: string, spec: JobSpec): Promise<void> {
@@ -53,10 +79,11 @@ async function job(key: string, spec: JobSpec): Promise<void> {
       await tx`set local session_replication_role = replica`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
-                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+                 round_off, grand_total, confirmed_at, confirmed_by, cancel_reason, created_by)
         values (${orderId}, ${E}, ${`JOB/${RUN}/${key}`}, '2096-97', ${spec.customer ?? account}, 'farm',
                 ${tierId('retail')}, '08', 'intra', ${spec.state ?? 'confirmed'}, 1000, 0, 0, 0, 0, 0,
-                1000, ${at}, ${exec.id}, ${exec.id})`;
+                1000, ${at}, ${exec.id}, ${spec.state === 'cancelled' ? 'Synthetic' : null}, ${exec.id})`;
+      if (spec.sale !== undefined) await sale(tx, orderId, spec.sale);
       if (spec.budget !== undefined) {
         await tx`insert into job_budgets (sales_order_id, entity_id, amount, uncosted_items, taken_at)
           values (${orderId}, ${E}, ${spec.budget[0]}, ${spec.budget[1]}, ${at})`;
@@ -87,6 +114,8 @@ async function remove(): Promise<void> {
       const orders = tx`select id from sales_orders
                          where entity_id = ${E} and so_no like 'JOB/%' and confirmed_at >= '2097-01-01'`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
+      await tx`delete from reconciliation_links where sales_order_id in (${orders})`;
+      await tx`delete from tally_vouchers where entity_id = ${E} and voucher_no like 'JOB/%'`;
       await tx`delete from job_cost_entries where so_id in (${orders}) or project_id in (${projects})`;
       await tx`delete from job_budgets where sales_order_id in (${orders})`;
       await tx`delete from projects where sales_order_id in (${orders})`;
@@ -147,6 +176,13 @@ beforeAll(async () => {
     day: '2097-06-02',
     customer: elsewhere,
   });
+  // Cancelled before anything was spent or invoiced, and cancelled after a cost or a sale.
+  await job('kept', { budget: ['100.00', 0], onOrder: ['40.00'], day: '2097-08-01' });
+  await job('dropped', { day: '2097-08-03', budget: ['91000.00', 0], state: 'cancelled' });
+  await job('dropped-undone', { day: '2097-08-03', budget: ['91000.00', 0], state: 'cancelled', sale: 'undone' });
+  await job('dropped-spent', { day: '2097-08-03', budget: ['1000.00', 0], state: 'cancelled', labour: '20.00' });
+  await job('dropped-project', { day: '2097-08-03', state: 'cancelled', onProject: ['30.00'] });
+  await job('dropped-sold', { day: '2097-08-03', state: 'cancelled', sale: 'matched' });
   await job('april', { budget: ['1.00', 0], onOrder: ['900.00'], day: '2097-04-02' });
 });
 afterAll(async () => {
@@ -156,6 +192,36 @@ afterAll(async () => {
 
 const keysOf = (items: readonly { orderId: string }[]) =>
   items.map((i) => Object.keys(made).find((k) => made[k] === i.orderId) ?? i.orderId);
+
+describe('a cancelled order', () => {
+  const AUGUST = { from: '2097-08-01', to: '2097-08-31' };
+  const left = ['dropped-project', 'dropped-sold', 'dropped-spent', 'kept'];
+
+  it('is no job without a cost and a revenue, in the list, the counts and the totals alike', async () => {
+    const list = await asPrincipal(accounts, (ctx) => listJobCosts(ctx, { entityId: E, ...AUGUST }));
+    expect(keysOf(list.items).sort()).toEqual(left);
+    expect((await over(accounts, AUGUST)).jobs).toBe(left.length);
+    // The ₹91,000.00 set aside for each of the two that never began is in no total.
+    for (const by of ['company', 'segment', 'engineer'] as const) {
+      const { total } = await asPrincipal(accounts, (ctx) =>
+        readJobCostSummary(ctx, { entityId: E, ...AUGUST, by }),
+      );
+      expect({ by, jobs: total.jobs, budget: total.budget }).toEqual({
+        by,
+        jobs: left.length,
+        budget: '1100.00',
+      });
+    }
+  });
+
+  it('that cost something or was invoiced stays, by its state', async () => {
+    const list = await asPrincipal(accounts, (ctx) =>
+      listJobCosts(ctx, { entityId: E, ...AUGUST, state: 'cancelled' }),
+    );
+    expect(keysOf(list.items).sort()).toEqual(left.slice(0, 3));
+    expect(list.items.every((job) => job.state === 'cancelled')).toBe(true);
+  });
+});
 
 describe('listJobsOverBudget', () => {
   it('lists the jobs past their budget, the furthest first, and counts exactly them', async () => {

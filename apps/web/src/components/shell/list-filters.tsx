@@ -40,6 +40,8 @@ export type ListFilter = {
       options: readonly { value: string; label: string }[];
       /** The choices are people: the box keeps one width, whatever the longest name is. */
       ofPeople?: boolean;
+      /** It stands before the search box, as the company whose list it is. */
+      first?: boolean;
     }
 );
 
@@ -121,6 +123,44 @@ export function ListFilters({
     };
   }, [typed]);
 
+  const drawn = (filter: ListFilter) =>
+    filter.options === undefined ? (
+      <FilterToggle
+        key={filter.param}
+        on={chosen(filter.param) !== ''}
+        onChange={(on) => {
+          ask({ [filter.param]: on ? ON : '' });
+        }}
+      >
+        {filter.label}
+      </FilterToggle>
+    ) : (
+      <span
+        key={filter.param}
+        className={cn(
+          'flex',
+          filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52',
+          wraps && 'max-md:max-w-full max-md:grow',
+        )}
+      >
+        <Select
+          aria-label={filter.label}
+          value={chosen(filter.param)}
+          onChange={(event) => {
+            ask({ [filter.param]: event.target.value });
+          }}
+        >
+          <option value="">{filter.all}</option>
+          {filter.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </span>
+    );
+  const isFirst = (filter: ListFilter) => filter.options !== undefined && filter.first === true;
+
   const names = filters.map((filter) => filter.param);
   const row = useRef<HTMLDivElement>(null);
   const anyOn = kept !== '' || names.some((name) => chosen(name) !== '');
@@ -138,6 +178,7 @@ export function ListFilters({
             : 'max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0',
         )}
       >
+        {filters.filter(isFirst).map(drawn)}
         {search === undefined ? null : (
           <span className={cn('relative flex', wraps ? 'w-72 max-md:w-full' : 'w-60 max-md:w-52')}>
             <SearchIcon
@@ -157,43 +198,7 @@ export function ListFilters({
             />
           </span>
         )}
-        {filters.map((filter) =>
-          filter.options === undefined ? (
-            <FilterToggle
-              key={filter.param}
-              on={chosen(filter.param) !== ''}
-              onChange={(on) => {
-                ask({ [filter.param]: on ? ON : '' });
-              }}
-            >
-              {filter.label}
-            </FilterToggle>
-          ) : (
-            <span
-              key={filter.param}
-              className={cn(
-                'flex',
-                filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52',
-                wraps && 'max-md:max-w-full max-md:grow',
-              )}
-            >
-              <Select
-                aria-label={filter.label}
-                value={chosen(filter.param)}
-                onChange={(event) => {
-                  ask({ [filter.param]: event.target.value });
-                }}
-              >
-                <option value="">{filter.all}</option>
-                {filter.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </span>
-          ),
-        )}
+        {filters.filter((filter) => !isFirst(filter)).map(drawn)}
         {anyOn ? (
           <Button
             variant="ghost"

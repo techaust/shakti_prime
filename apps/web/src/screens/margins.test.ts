@@ -147,6 +147,24 @@ describe('varianceTable', () => {
     });
   });
 
+  it('says that a job was cancelled, and never that its revenue is still to come', () => {
+    const notesOf = (rollup: Partial<JobCostRowDto['rollup']>) => {
+      const rows = [
+        {
+          ...row,
+          state: 'cancelled' as const,
+          rollup: { ...row.rollup, budgetIncomplete: false, ...rollup },
+        },
+      ];
+      return varianceTable({ ...report('job'), rows }, words).rows[0]?.cells.at(-1);
+    };
+    expect(notesOf({ noRevenue: true })).toEqual({ kind: 'text', value: '!cancelled' });
+    expect(notesOf({ noRevenue: true, credited: true })).toEqual({
+      kind: 'text',
+      value: '!cancelled; !credited',
+    });
+  });
+
   it('names the groups: a business line by its words, an engineer by name, none as none', () => {
     const lines = varianceTable(report('segment'), words).rows.map((r) => r.cells[0]);
     expect(lines).toEqual([

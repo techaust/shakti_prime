@@ -209,9 +209,37 @@ describe('Payments due', () => {
     expect(await list()).not.toContain('Shakti Motor Pumps');
     as(READS, [1, 2]);
     expect(await list()).toContain('Shakti Motor Pumps');
+    due.listPaymentsDue.mockClear();
     await list({ company: '2' });
-    expect(due.listPaymentsDue).toHaveBeenLastCalledWith(expect.objectContaining({ entityId: 2 }));
+    expect(due.listPaymentsDue).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ entityId: 2 }),
+    );
     await expect(list({ company: '3' })).rejects.toThrow('not found');
+  });
+
+  it('puts the company before the search box, which a phone shows first', async () => {
+    as(READS, [1, 2]);
+    const page = await list();
+    expect(page.indexOf('aria-label="Company"')).toBeGreaterThan(0);
+    expect(page.indexOf('aria-label="Company"')).toBeLessThan(page.indexOf('type="search"'));
+  });
+
+  it('says what waits in the other companies the reader works in, and leads there', async () => {
+    const owedIn: Record<number, unknown> = { 1: ok(NOTHING), 2: ok(SOME) };
+    due.listPaymentsDue.mockImplementation(({ entityId }: { entityId: number }) => owedIn[entityId]);
+    expect(await list()).not.toContain('Also waiting in');
+    expect(due.listPaymentsDue).toHaveBeenCalledTimes(1);
+    as(READS, [1, 2]);
+    const page = await list();
+    expect(page).toContain('Nobody owes anything today');
+    expect(page).toMatch(
+      /<a [^>]*href="\/finance\/ageing\?company=2&view=all"[^>]*>Shakti Motor Pumps 2<\/a>/,
+    );
+    // From there nothing waits in the first, and a count that cannot be read is left out.
+    expect(await list({ company: '2' })).not.toContain('Also waiting in');
+    owedIn[2] = Promise.resolve({ ok: false, error: 'internal' });
+    expect(await list()).not.toContain('Also waiting in');
   });
 });
 

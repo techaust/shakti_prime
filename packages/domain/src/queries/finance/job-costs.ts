@@ -73,12 +73,33 @@ function periodOf(input: { from?: string | undefined; to?: string | undefined },
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
 }
 
-/** Orders confirmed from the start of `from` to the end of `to`, both IST days. */
-function confirmedIn(order: string, period: { from: string; to: string }): SQL {
-  const so = sql.raw(order);
-  return sql`${so}.confirmed_at >= (${period.from}::date)::timestamp at time zone 'Asia/Kolkata'
-         and ${so}.confirmed_at < ((${period.to}::date + 1))::timestamp at time zone 'Asia/Kolkata'`;
+/**
+ * The jobs of a period, for every list, count and total of them: the orders (`so`) confirmed from
+ * the start of `from` to the end of `to`, both IST days. An order cancelled before anything was
+ * spent on it or invoiced is no job (W46): its budget will never be used, so it would only swell
+ * the totals. A cancelled one with a cost or a revenue stays, with its state beside it.
+ */
+function jobsOf(period: { from: string; to: string }): SQL {
+  return sql`so.confirmed_at >= (${period.from}::date)::timestamp at time zone 'Asia/Kolkata'
+         and so.confirmed_at < ((${period.to}::date + 1))::timestamp at time zone 'Asia/Kolkata'
+         and (so.state <> 'cancelled'
+              or exists (select 1 from job_cost_entries e
+                          where e.so_id = so.id and e.entity_id = so.entity_id)
+              or exists (select 1 from projects pr
+                           join job_cost_entries e on e.project_id = pr.id and e.entity_id = pr.entity_id
+                          where pr.sales_order_id = so.id and pr.entity_id = so.entity_id)
+              or exists (select 1 from reconciliation_links l
+                           join tally_vouchers v on v.id = l.tally_voucher_id and v.entity_id = l.entity_id
+                          where l.sales_order_id = so.id and ${STANDING_REVENUE}))`;
 }
+
+/** A link (`l`) of a voucher (`v`) that is an order's revenue now: `readRevenueVouchers()`. */
+const STANDING_REVENUE = sql`l.reverses_id is null
+       and not exists (select 1 from reconciliation_links r
+                        where r.reverses_id = l.id and r.reverses_id is not null)
+       and v.type in ('sales', 'credit_note')
+       and v.state not in ('tombstoned', 'reversed')
+       and not v.is_cancelled and not v.is_optional`;
 
 const uuidArray = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
 const intArray = (ids: readonly number[]) => sql`${`{${ids.join(',')}}`}::int[]`;
@@ -136,12 +157,7 @@ async function readRevenueVouchers(
       from reconciliation_links l
       join tally_vouchers v on v.id = l.tally_voucher_id and v.entity_id = l.entity_id
      where l.sales_order_id = any(${uuidArray(orderIds)})
-       and l.reverses_id is null
-       and not exists (select 1 from reconciliation_links r
-                        where r.reverses_id = l.id and r.reverses_id is not null)
-       and v.type in ('sales', 'credit_note')
-       and v.state not in ('tombstoned', 'reversed')
-       and not v.is_cancelled and not v.is_optional
+       and ${STANDING_REVENUE}
      order by v.voucher_date, v.voucher_no, v.id`)) as unknown as RevenueRow[];
 }
 
@@ -259,7 +275,7 @@ type JobFilters = Pick<
 >;
 
 /**
- * One company's jobs (`so`) confirmed in the period, by segment, engineer and the order's state,
+ * One company's jobs (`so`) of the period (`jobsOf()`), by segment, engineer and the order's state,
  * and by part of the order's number or of its customer's name, as the viewer reads customers.
  */
 function jobFilters(input: JobFilters, period: { from: string; to: string }): SQL {
@@ -275,7 +291,7 @@ function jobFilters(input: JobFilters, period: { from: string; to: string }): SQ
   return sql.join(
     [
       sql`so.entity_id = ${input.entityId}`,
-      confirmedIn('so', period),
+      jobsOf(period),
       ...(input.state === undefined ? [] : [sql`so.state = ${input.state}`]),
       ...(pattern === undefined
         ? []
@@ -629,7 +645,7 @@ export async function readJobCostSummary(
       from sales_orders so
       left join job_budgets b on b.sales_order_id = so.id and b.entity_id = so.entity_id
       ${costsLateral('so')}
-     where so.entity_id = any(${intArray(entityIds)}) and ${confirmedIn('so', period)}`)) as unknown as SummaryRow[];
+     where so.entity_id = any(${intArray(entityIds)}) and ${jobsOf(period)}`)) as unknown as SummaryRow[];
   const ids = rows.map((r) => r.id);
   const [vouchers, engineers] = await Promise.all([
     readRevenueVouchers(ctx.tx, ids),

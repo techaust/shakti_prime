@@ -72,8 +72,8 @@ export interface VarianceWords {
   noEngineer: string;
   /** In place of a customer the viewer does not read. */
   hidden: string;
-  /** FN6's flags on a job. */
-  flag: (flag: 'noRevenue' | 'credited' | 'budgetIncomplete') => string;
+  /** FN6's flags on a job, and that its order was cancelled. */
+  flag: (flag: 'noRevenue' | 'credited' | 'cancelled' | 'budgetIncomplete') => string;
   /** The totals line's name. */
   totals: string;
 }
@@ -132,7 +132,13 @@ function columns(
 function jobCells(row: JobCostRowDto, words: VarianceWords): ReportCell[] {
   const r = row.rollup;
   const flags = [
-    ...(r.noRevenue ? [words.flag(r.credited ? 'credited' : 'noRevenue')] : []),
+    ...(row.state === 'cancelled' ? [words.flag('cancelled')] : []),
+    // No revenue is still to come for an order that was cancelled.
+    ...(r.credited
+      ? [words.flag('credited')]
+      : r.noRevenue && row.state !== 'cancelled'
+        ? [words.flag('noRevenue')]
+        : []),
     ...(r.budgetIncomplete ? [words.flag('budgetIncomplete')] : []),
   ];
   return [

@@ -11,6 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { countExpenseClaims, listExpenseClaims } from '../../../../actions/expense-approval';
+import { CompaniesWaiting } from '../../../../components/finance/companies-waiting';
 import { ExpenseClaimsList } from '../../../../components/finance/expense-claims-list';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ListPlace } from '../../../../components/finance/list-place';
@@ -68,7 +69,8 @@ export default async function ExpenseClaimsPage({
   const company = moneyCompany(screen, query.company);
   const { entityId } = company;
   const decides = can('finance.expense.approve', 'team') || can('finance.expense.verify', 'entity');
-  const place = claimsPlace(query, decides ? 'waiting' : 'approved');
+  const first = decides ? 'waiting' : 'approved';
+  const place = claimsPlace(query, first);
   const older = stateAsView(query.view);
   if (older !== undefined) redirect(expenseClaimsHref(company.param, { ...place, state: older }));
 
@@ -143,6 +145,14 @@ export default async function ExpenseClaimsPage({
             ? []
             : [{ param: 'company', label: t('filters.company'), ...company.choice }]),
         ]}
+      />
+      <CompaniesWaiting
+        company={company}
+        count={async (other) => {
+          const read = await countExpenseClaims({ entityId: other });
+          return read.ok ? read.data[SUM_OF[first]].claims : undefined;
+        }}
+        href={(param) => expenseClaimsHref(param, { tab: first })}
       />
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {claims.ok ? (

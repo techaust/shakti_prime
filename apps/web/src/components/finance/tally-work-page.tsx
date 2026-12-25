@@ -14,6 +14,7 @@ import { dailyChecksHref, monthStockHref, recordsHref } from '../../screens/tall
 import { momentValues } from '../date-time';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
+import { CompaniesWaiting } from './companies-waiting';
 
 export type TallyWorkTab = 'toMatch' | 'dailyCheck' | 'monthEndStock' | 'matched';
 
@@ -119,6 +120,25 @@ export async function TallyWorkPage({
           }
         />
       )}
+      <CompaniesWaiting
+        company={company}
+        count={async (other) => {
+          const read = await readTallyWorkCounts({ entityId: other });
+          if (!read.ok) return undefined;
+          return tab === 'dailyCheck'
+            ? read.data.heldChecks
+            : tab === 'monthEndStock'
+              ? read.data.monthsToRecord?.months
+              : read.data.toMatch;
+        }}
+        href={(other) =>
+          tab === 'dailyCheck'
+            ? dailyChecksHref(other)
+            : tab === 'monthEndStock'
+              ? monthStockHref(other)
+              : recordsHref(other)
+        }
+      />
       {children}
     </Page>
   );

@@ -192,6 +192,17 @@ describe('job costs', () => {
     expect(text).toContain('No business line');
   });
 
+  it('names a cancelled job, and never says that it is still to be billed', async () => {
+    const unbilled = { ...rollup, revenue: '0.00', marginShareBp: null, noRevenue: true };
+    costs.listJobCosts.mockReturnValue(page([{ ...job, state: 'cancelled', rollup: unbilled }]));
+    // The filter lists every status, so the row alone is read.
+    const row = (await list({ view: 'jobs' })).split('Rameshwar Lal')[1] ?? '';
+    expect(row).toContain('Cancelled');
+    expect(row).toContain('Nothing is billed now');
+    expect(row).not.toContain('Not billed yet');
+    expect(row).not.toContain('Once it is billed');
+  });
+
   it('calls a job credited in full that, never not billed yet, in its row and in the totals', async () => {
     const credited = {
       ...rollup,

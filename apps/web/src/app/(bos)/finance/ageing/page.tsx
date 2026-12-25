@@ -16,6 +16,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listPaymentsDue, readCustomerReach } from '../../../../actions/collections';
 import { readTallyWorkCounts } from '../../../../actions/reconciliation';
+import { CompaniesWaiting } from '../../../../components/finance/companies-waiting';
 import { PaymentsDueDownload } from '../../../../components/finance/payments-due-download';
 import { PaymentsDueList } from '../../../../components/finance/payments-due-list';
 import { GrowList } from '../../../../components/screens/grow-list';
@@ -192,6 +193,14 @@ export default async function PaymentsDuePage({
             ? []
             : [{ param: 'company', label: t('filters.company'), ...company.choice }]),
         ]}
+      />
+      <CompaniesWaiting
+        company={company}
+        count={async (other) => {
+          const read = await listPaymentsDue({ entityId: other, limit: 1 });
+          return read.ok ? read.data.views.all.customers : undefined;
+        }}
+        href={(param) => paymentsDueHref(param, paymentsDuePlace({ view: 'all' }))}
       />
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {data === undefined ? null : data.items.length > 0 ? (

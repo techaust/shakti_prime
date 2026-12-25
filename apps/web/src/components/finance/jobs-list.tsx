@@ -111,6 +111,9 @@ export async function JobsList({
               <span className="text-text-muted text-body-dense font-normal">
                 {job.segment === null ? t('noSegment') : lines(job.segment)}
               </span>
+              {job.state === 'cancelled' ? (
+                <span className="text-body-dense">{t('states.cancelled')}</span>
+              ) : null}
             </span>
           ),
         },
@@ -135,7 +138,13 @@ export async function JobsList({
           cell: (job) =>
             job.rollup.noRevenue ? (
               <span className="text-text-muted">
-                {t(job.rollup.credited ? 'credited' : 'notBilled')}
+                {t(
+                  job.rollup.credited
+                    ? 'credited'
+                    : job.state === 'cancelled'
+                      ? 'nothingBilled'
+                      : 'notBilled',
+                )}
               </span>
             ) : (
               formatRupees(job.rollup.revenue)
@@ -150,7 +159,13 @@ export async function JobsList({
             <Margin
               margin={job.rollup.margin}
               share={job.rollup.marginShareBp}
-              billed={job.rollup.credited ? 'credited' : job.rollup.noRevenue ? 'notYet' : 'billed'}
+              billed={
+                !job.rollup.noRevenue
+                  ? 'billed'
+                  : job.rollup.credited || job.state === 'cancelled'
+                    ? 'credited'
+                    : 'notYet'
+              }
             />
           ),
         },

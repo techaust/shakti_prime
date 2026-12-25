@@ -11,7 +11,17 @@ export interface MoneyCompany {
   /** What `?company=` holds for this company: nothing for the one that shows without being asked. */
   param: string | undefined;
   /** The choice of company for the filter row; undefined where the top bar has settled it. */
-  choice: { all: string; options: { value: string; label: string }[] } | undefined;
+  choice:
+    | { first: true; all: string; options: { value: string; label: string }[] }
+    | undefined;
+  /** The other companies the choice offers, for what waits in each (`CompaniesWaiting`). */
+  others: readonly OtherCompany[];
+}
+
+export interface OtherCompany {
+  entityId: number;
+  name: string;
+  param: string | undefined;
 }
 
 /** The company a money screen shows; the not-found screen for one the person does not work in. */
@@ -25,13 +35,19 @@ export function moneyCompany(
   if (usual === undefined || entityId === undefined || !ids.includes(entityId)) notFound();
   const names = companyNames(access);
   const nameOf = (id: number) => names[id] ?? String(id);
+  const placeOf = (id: number): OtherCompany => ({
+    entityId: id,
+    name: nameOf(id),
+    param: id === usual ? undefined : String(id),
+  });
   return {
-    entityId,
-    name: nameOf(entityId),
-    param: entityId === usual ? undefined : String(entityId),
+    ...placeOf(entityId),
+    others: ids.filter((id) => id !== entityId).map(placeOf),
     choice:
       ids.length > 1
         ? {
+            // It decides what all the rest is of, and on a phone the end of the row is out of sight.
+            first: true,
             all: nameOf(usual),
             options: ids
               .filter((id) => id !== usual)
