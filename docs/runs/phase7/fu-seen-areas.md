@@ -82,4 +82,8 @@ Step 4 of the brief says that a price change already names its list's version an
 
 CHECKS_HERE
 
+### 25-12-2026, the lead: `fix/fu-as-read-b` is in `join/two`
+
+It stands joined there since 12:16 India time, with the projects' and the settings' newer words (`submittedAt` beside the day and the load of an approval; the papers' `requirementKeys` before the customer's are picked out; `lastDay` in the commission). Take in `origin/join/two` in place of its own branch: it holds `feat/vs-areas` as it goes to `main`, purchasing, and both parts. One line more is this slice's: `crm.commission_rule.set`, whose form does not send `seen` yet (WAITS, `fix/fu-seen-areas`). What the settings already send under `opened` or `shown` counts as `seen` in the list and needs no second name.
+
 ## Review
