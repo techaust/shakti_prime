@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 /** A page with one step, in the watch every record's page has around it. */
-async function record(action: () => Promise<ActionResult<string>>) {
+async function record(action: (input: unknown, key?: unknown) => Promise<ActionResult<string>>) {
   const onUnsure = vi.fn();
   const done = vi.fn();
   const inWords = (part: ReactNode) => (
@@ -71,7 +71,9 @@ async function record(action: () => Promise<ActionResult<string>>) {
     onUnsure,
     press: () =>
       drawn(() => {
-        page.current().step.run({}, done);
+        page.current().step.run({}, (data) => {
+          done(data);
+        });
       }),
     said: () =>
       renderToStaticMarkup(inWords(page.current().notice))
@@ -161,6 +163,47 @@ describe('the page of a record after an answer that was lost', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(page.current().standing).toBe('known');
     expect(done).not.toHaveBeenCalled();
+    await page.leave();
+  });
+
+  it('has one owner of the doubt: once it was found, the next press is a press of its own', async () => {
+    pressOutcome.mockImplementation(() => lost() as never);
+    const keys: unknown[] = [];
+    const answers = [lost, () => Promise.resolve({ ok: true as const, data: 'PI-2' })];
+    const { page, press, done, lookAgain } = await record((_input, key) => {
+      keys.push(key);
+      return (answers.shift() ?? lost)();
+    });
+    await press();
+    pressOutcome.mockResolvedValue({ ok: true, data: { state: 'saved', answer: 'PI-1' } });
+    await lookAgain();
+    expect(done.mock.calls.map(([said]) => said as string)).toEqual(['PI-1']);
+    // The red line of the lost answer goes with the doubt.
+    expect(page.current().step.failure).toBeUndefined();
+    expect(page.current().step.unsure).toBe(false);
+    await press();
+    expect(done.mock.calls.map(([said]) => said as string)).toEqual(['PI-1', 'PI-2']);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+    await page.leave();
+  });
+
+  it('sends the next press anew after nothing was saved, and says only what that one did', async () => {
+    pressOutcome.mockImplementation(() => lost() as never);
+    const keys: unknown[] = [];
+    const answers = [lost, () => Promise.resolve({ ok: true as const, data: 'PI-2' })];
+    const { page, press, done, lookAgain } = await record((_input, key) => {
+      keys.push(key);
+      return (answers.shift() ?? lost)();
+    });
+    await press();
+    pressOutcome.mockResolvedValue({ ok: true, data: { state: 'none' } });
+    await lookAgain();
+    expect(page.current().step.failure).toBeUndefined();
+    await press();
+    expect(done.mock.calls.map(([said]) => said as string)).toEqual(['PI-2']);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
     await page.leave();
   });
 });

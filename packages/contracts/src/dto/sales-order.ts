@@ -308,6 +308,20 @@ export const OrderSearchHitDto = z
   .strict();
 export type OrderSearchHitDto = z.infer<typeof OrderSearchHitDto>;
 
+/** How many of the orders not confirmed yet the form names; past that it says there are more. */
+export const UNCONFIRMED_ORDERS_SHOWN = 20;
+
+/** An order of the dealer that is not confirmed yet, as the form of another one names it. */
+export const UnconfirmedOrderDto = z
+  .object({
+    id: IdSchema,
+    soNo: z.string(),
+    createdAt: z.iso.datetime(),
+    grandTotal: MoneySchema,
+  })
+  .strict();
+export type UnconfirmedOrderDto = z.infer<typeof UnconfirmedOrderDto>;
+
 /** The dealer's order form: the tier and list it would be priced from, and the priced choices. */
 export const SalesOrderBuilderDto = z
   .object({
@@ -317,6 +331,11 @@ export const SalesOrderBuilderDto = z
     tierName: z.string().nullable(),
     priceListId: IdSchema.nullable(),
     choices: z.array(QuoteChoiceDto),
+    /**
+     * The dealer's orders in this company that are not confirmed yet, made by anybody and read by
+     * the person asking, the newest first: another one is made knowing of them. Empty for an agent.
+     */
+    unconfirmed: z.object({ orders: z.array(UnconfirmedOrderDto), more: z.boolean() }).strict(),
     today: CalendarDateSchema,
   })
   .strict();

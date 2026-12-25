@@ -9242,6 +9242,12 @@
       "pricedFrom": "Prices come from the list {list}, as it stands today.",
       "create": "Make the order",
       "made": "Order {number} made.",
+      "unconfirmedTitle": "{count, plural, one {An order of this dealer is not confirmed yet} other {# orders of this dealer are not confirmed yet}}",
+      "unconfirmedMore": "More than {count} orders of this dealer are not confirmed yet",
+      "unconfirmedDetail": "Open it to see if it is the one you want to make. Making another gives them two.",
+      "unconfirmedDetailMany": "Open them to see if one is the order you want to make. Making another adds to them.",
+      "unconfirmedAll": "Show all {count}",
+      "unconfirmedOrder": "<open>{number}</open>, made <time>{day}</time>, {total} with GST",
       "chooseAnother": "Choose another dealer",
       "failedTitle": "We could not open the form",
       "failedDetail": "Nothing is lost. Check your internet connection, then try again."

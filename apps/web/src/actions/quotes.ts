@@ -94,7 +94,8 @@ export async function loadQuoteForm(rawInput: unknown): Promise<ActionResult<Quo
       principal,
       { entityIds: [input.entityId], requestId },
       (context) => loadQuoteFormQuery(context, input),
-      { name: 'loadQuoteForm' },
+      // Where quotes are written: a copy a moment behind would not name the one just made.
+      { name: 'loadQuoteForm', pool: 'app_user' },
     );
   });
 }

@@ -15,11 +15,18 @@ import {
 } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { formatDateTime } from '../../screens/format';
-import { lookUp } from './press-outcome';
-import { usePress } from './use-press';
+import type { Outcome } from './press-outcome';
+import type { CommandFailure } from './use-command';
+import { usePress, type Landed } from './use-press';
 
 /** What the page knows of its record: as it is, being read again, or not known. */
 type Standing = 'known' | 'reading' | 'unsure';
+
+/** A press in doubt: how it is looked for, which settles it, and what it goes on to do. */
+interface Doubt {
+  look: () => Promise<Outcome<unknown>>;
+  then: (data: unknown) => void;
+}
 
 interface Watch {
   standing: Standing;
@@ -28,10 +35,13 @@ interface Watch {
   readAgain: () => void;
   /** A press is made: what was said of the last one goes. */
   pressed: () => void;
-  /** It was refused, or not saved: the record is read again before anything is offered. */
-  refused: () => void;
-  /** Nobody knows whether it was saved: the page looks for it by its key, and offers nothing. */
-  lost: (key: string, then: (data: unknown) => void) => void;
+  /**
+   * It was refused, or not saved: the record is read again before anything is offered. `untold`: the
+   * page's notice says that nothing was saved, since no question is open to say it.
+   */
+  refused: (untold?: boolean) => void;
+  /** Nobody knows whether it was saved: the page looks on through the press, and offers nothing. */
+  lost: (doubt: Doubt) => void;
   alert: ReactNode;
   news: ReactNode;
 }
@@ -66,7 +76,7 @@ export function RecordWatch({
   const [looking, startLooking] = useTransition();
   const [shown, setShown] = useState<string>();
   const [notSaved, setNotSaved] = useState(false);
-  const [doubt, setDoubt] = useState<{ key: string; then: (data: unknown) => void }>();
+  const [doubt, setDoubt] = useState<Doubt>();
   const at = useRef(version);
 
   const readAgain = useCallback(() => {
@@ -80,19 +90,23 @@ export function RecordWatch({
     setShown(undefined);
     setNotSaved(false);
   }, [version]);
-  const refused = useCallback(() => {
+  const refused = useCallback(
+    (untold = false) => {
+      setShown(at.current);
+      setNotSaved(untold);
+      readAgain();
+    },
+    [readAgain],
+  );
+  const lost = useCallback((of: Doubt) => {
     setShown(at.current);
-    readAgain();
-  }, [readAgain]);
-  const lost = useCallback((key: string, then: (data: unknown) => void) => {
-    setShown(at.current);
-    setDoubt({ key, then });
+    setDoubt(of);
   }, []);
 
   function lookAgain() {
     if (doubt === undefined || looking) return;
     startLooking(async () => {
-      const outcome = await lookUp<unknown>(doubt.key);
+      const outcome = await doubt.look();
       if (outcome.state === 'unknown') return;
       setDoubt(undefined);
       if (outcome.state === 'saved') {
@@ -166,7 +180,8 @@ export function useRecord(): Pick<Watch, 'standing' | 'moved' | 'readAgain'> {
 
 /**
  * A command on the page's record: `usePress()`, whose refusals and lost answers the page's
- * `RecordWatch` hears of. `onUnsure` closes the question, since the page looks on from then. Outside
+ * `RecordWatch` hears of. `onUnsure` closes the question, since the page looks on from then, through
+ * the press itself, which is settled with it. Outside
  * a `RecordWatch` it reads the page again after a refusal and looks for its own lost press.
  */
 export function useRecordCommand<T, I = unknown>(
@@ -182,23 +197,43 @@ export function useRecordCommand<T, I = unknown>(
 ) {
   const watch = useContext(WatchContext);
   const router = useRouter();
-  const press = usePress<T, I>(action, where);
-  const run = (input: I, onDone: (data: T) => void) => {
+  const press = usePress<T, I>(action, {
+    ...where,
+    onEarlierFailed: (failure) => {
+      hear(failure, (data) => where.onEarlier?.(data), true);
+    },
+  });
+  /** What became of a press that has no answer to go on with. */
+  function hear(failure: CommandFailure, then: Landed<T>, atOpening = false) {
+    if (watch === undefined) {
+      if (failure.error !== 'answer_unknown') router.refresh();
+      return;
+    }
+    if (failure.error !== 'answer_unknown') {
+      watch.refused(atOpening && failure.error === 'answer_not_saved');
+      return;
+    }
+    watch.lost({
+      look: press.look,
+      then: (data) => {
+        then(data as T, false);
+      },
+    });
+    onUnsure?.();
+  }
+  const run = (input: I, onDone: Landed<T>) => {
     watch?.pressed();
     press.run(input, onDone, {
       onFailed: (failure) => {
-        const key = press.unsureKey();
-        if (failure.error === 'answer_unknown') {
-          if (watch === undefined || key === undefined) return;
-          watch.lost(key, onDone as (data: unknown) => void);
-          onUnsure?.();
-        } else if (watch === undefined) {
-          router.refresh();
-        } else {
-          watch.refused();
-        }
+        hear(failure, onDone);
       },
     });
   };
-  return { ...press, run, pending: press.pending || watch?.standing === 'reading' };
+  return {
+    ...press,
+    run,
+    // What nobody knows yet the page's notice says, once.
+    failure: watch !== undefined && press.unsure ? undefined : press.failure,
+    pending: press.pending || watch?.standing === 'reading',
+  };
 }

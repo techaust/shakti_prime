@@ -136,7 +136,8 @@ export async function loadOrderForm(
       principal,
       { entityIds: [input.entityId], requestId },
       (context) => loadSalesOrderFormQuery(context, input),
-      { name: 'loadOrderForm' },
+      // Where orders are written: a copy a moment behind would not name the one just made.
+      { name: 'loadOrderForm', pool: 'app_user' },
     );
   });
 }

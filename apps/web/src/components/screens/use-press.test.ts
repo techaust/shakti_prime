@@ -1,7 +1,9 @@
 import type { PressOutcomeDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
+import { createElement } from 'react';
 import { mountHook } from './mount-hook';
+import { SignedInPerson } from './person';
 
 const { pressOutcome } = vi.hoisted(() => ({
   pressOutcome: vi.fn<(input: { key: string }) => Promise<ActionResult<PressOutcomeDto>>>(),
@@ -12,6 +14,7 @@ const { usePress } = await import('./use-press');
 type Answer = ActionResult<string>;
 const lost: (input: string, key?: unknown) => Promise<Answer> = () =>
   Promise.reject(new TypeError('Failed to fetch'));
+const place = 'order:2:dealer';
 const outcome = (data: PressOutcomeDto) => Promise.resolve({ ok: true as const, data });
 
 let kept: Map<string, string>;
@@ -33,9 +36,15 @@ afterEach(() => {
 async function form(
   action: (input: string, key?: unknown) => Promise<Answer>,
   options: Parameters<typeof usePress<string, string>>[1] = {},
+  person = 'meera',
 ) {
-  const page = await mountHook(() => usePress<string, string>(action, options), undefined);
+  const page = await mountHook(
+    () => usePress<string, string>(action, options),
+    undefined,
+    (part) => createElement(SignedInPerson, { id: person }, part),
+  );
   const done = vi.fn<(data: string) => void>();
+  const earlier: boolean[] = [];
   const drawn = async (what: () => void) => {
     await page.act(what);
     // The looks after it, each a turn of its own.
@@ -44,13 +53,19 @@ async function form(
   return {
     page,
     done,
+    earlier,
     press: (input = 'order') =>
       drawn(() => {
-        page.current().run(input, done);
+        page.current().run(input, (data, opened) => {
+          done(data);
+          earlier.push(opened);
+        });
       }),
     look: () =>
       drawn(() => {
-        page.current().lookAgain(done);
+        page.current().lookAgain((data) => {
+          done(data);
+        });
       }),
   };
 }
@@ -67,7 +82,34 @@ describe('a press whose answer was lost', () => {
     await page.leave();
   });
 
-  it('says that nothing was saved only when it looked, and presses again under the same key', async () => {
+  it('says that nothing was saved only when it looked twice, and sends a document under the same key', async () => {
+    const action = vi.fn<(input: string, key?: unknown) => Promise<Answer>>(lost);
+    pressOutcome.mockImplementation(() => outcome({ state: 'none' }));
+    const { page, press, done } = await form(action, { place });
+    await press();
+    expect(pressOutcome).toHaveBeenCalledTimes(2);
+    expect(page.current().failure?.error).toBe('answer_not_saved');
+    expect(page.current().unsure).toBe(false);
+    action.mockResolvedValue({ ok: true, data: 'SO-1' });
+    await press();
+    expect(done).toHaveBeenCalledExactlyOnceWith('SO-1');
+    expect(action.mock.calls[1]?.[1]).toBe(action.mock.calls[0]?.[1]);
+    await page.leave();
+  });
+
+  it('never says so of a press that was still on its way at the first look', async () => {
+    pressOutcome
+      .mockImplementationOnce(() => outcome({ state: 'none' }))
+      .mockImplementation(() => outcome({ state: 'saved', answer: 'SO-1' }));
+    const { page, press, done, earlier } = await form(vi.fn(lost), { place });
+    await press();
+    expect(page.current().failure).toBeUndefined();
+    expect(done).toHaveBeenCalledExactlyOnceWith('SO-1');
+    expect(earlier).toEqual([false]);
+    await page.leave();
+  });
+
+  it('is spent when nothing was saved and it makes no document: the next press has its own key', async () => {
     const action = vi.fn<(input: string, key?: unknown) => Promise<Answer>>(lost);
     pressOutcome.mockImplementation(() => outcome({ state: 'none' }));
     const { page, press, done } = await form(action);
@@ -77,7 +119,7 @@ describe('a press whose answer was lost', () => {
     action.mockResolvedValue({ ok: true, data: 'SO-1' });
     await press();
     expect(done).toHaveBeenCalledExactlyOnceWith('SO-1');
-    expect(action.mock.calls[1]?.[1]).toBe(action.mock.calls[0]?.[1]);
+    expect(action.mock.calls[1]?.[1]).not.toBe(action.mock.calls[0]?.[1]);
     await page.leave();
   });
 
@@ -108,12 +150,13 @@ describe('a press whose answer was lost', () => {
     await page.leave();
   });
 
-  it('opens what its key made when another press lands under it', async () => {
+  it('opens what an earlier press made in place of its own, and tells the page so', async () => {
     const used = () => Promise.resolve<Answer>({ ok: false, error: 'idempotency_mismatch' });
     pressOutcome.mockImplementation(() => outcome({ state: 'saved', answer: 'SO-1' }));
-    const { page, press, done } = await form(vi.fn(used));
+    const { page, press, done, earlier } = await form(vi.fn(used));
     await press();
     expect(done).toHaveBeenCalledExactlyOnceWith('SO-1');
+    expect(earlier).toEqual([true]);
     await page.leave();
   });
 
@@ -130,8 +173,6 @@ describe('a press whose answer was lost', () => {
 });
 
 describe('a page loaded anew after a press whose answer was lost', () => {
-  const place = 'order:2:dealer';
-
   it('asks by the kept key and tells of what it made, sending nothing', async () => {
     pressOutcome.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
     const first = await form(vi.fn(lost), { place });
@@ -168,5 +209,25 @@ describe('a page loaded anew after a press whose answer was lost', () => {
     expect(action.mock.lastCall?.[1]).toBe(lostOnce.mock.lastCall?.[1]);
     expect(kept.size).toBe(0);
     await second.page.leave();
+  });
+
+  it('asks for nothing of the person who was signed in before', async () => {
+    pressOutcome.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+    const theirs = await form(vi.fn(lost), { place });
+    await theirs.press();
+    await theirs.page.leave();
+    expect([...kept.keys()]).toEqual([`press:meera:${place}`]);
+
+    pressOutcome.mockClear();
+    const onEarlier = vi.fn();
+    const action = vi.fn<(input: string, key?: unknown) => Promise<Answer>>(() =>
+      Promise.resolve({ ok: true, data: 'SO-3' }),
+    );
+    const mine = await form(action, { place, onEarlier }, 'ravi');
+    await mine.press();
+    expect(pressOutcome).not.toHaveBeenCalled();
+    expect(onEarlier).not.toHaveBeenCalled();
+    expect(mine.done).toHaveBeenCalledExactlyOnceWith('SO-3');
+    await mine.page.leave();
   });
 });

@@ -18,6 +18,7 @@ import { ListMissing } from '../sales-builder/list-missing';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { usePress } from '../screens/use-press';
 import { Page } from '../shell/page';
+import { UnconfirmedOrders } from './unconfirmed-orders';
 
 /**
  * A dealer's order without a quote (docs/03-roadmap-appendix/phase1.md §8.3, SAL-06), in the form a
@@ -89,6 +90,9 @@ export function OrderBuilder({
         },
       }}
       failure={make.failure}
+      before={
+        done ? null : <UnconfirmedOrders entityId={entityId} unconfirmed={builder.unconfirmed} />
+      }
       warning={(answer) => <WillBeHeld credit={answer === undefined ? credit : answer.credit} />}
       besideTotal={(answer, old) => {
         const now = answer === undefined ? credit : answer.credit;

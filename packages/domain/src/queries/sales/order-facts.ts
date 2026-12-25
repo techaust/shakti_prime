@@ -7,13 +7,14 @@ import {
   SalesOrderDraftInput,
   SalesOrderPreviewDto,
   SearchOrderItemsInput,
+  UNCONFIRMED_ORDERS_SHOWN,
   type PlaceOfSupply,
   type QuoteChoiceDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
+import { checkPermission, checkPerson, isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { priceQuote, type PricedQuote } from '../../sales/quote-pricing';
 import { transition } from '../../state-machines/define-machine';
@@ -273,6 +274,37 @@ async function dealerPricing(
   return { dealer, tier, priceListId, today };
 }
 
+/**
+ * The dealer's orders in one company that are not confirmed yet, those held for credit among them,
+ * as the caller reads them (`sales_orders_account_idx`): one made a moment ago whose answer was
+ * lost is among them, in any tab.
+ */
+async function unconfirmedOrders(
+  ctx: BuilderContext,
+  dealer: OrderDealer,
+): Promise<SalesOrderBuilderDto['unconfirmed']> {
+  if (isAgent(ctx.principal)) return { orders: [], more: false };
+  const so = schema.salesOrders;
+  const rows = await ctx.tx
+    .select({ id: so.id, soNo: so.soNo, createdAt: so.createdAt, grandTotal: so.grandTotal })
+    .from(so)
+    .where(
+      and(
+        eq(so.accountId, dealer.accountId),
+        eq(so.entityId, dealer.entityId),
+        eq(so.state, 'draft'),
+      ),
+    )
+    .orderBy(desc(so.createdAt), desc(so.id))
+    .limit(UNCONFIRMED_ORDERS_SHOWN + 1);
+  return {
+    orders: rows
+      .slice(0, UNCONFIRMED_ORDERS_SHOWN)
+      .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    more: rows.length > UNCONFIRMED_ORDERS_SHOWN,
+  };
+}
+
 /** The form's facts, with the choices `choicesOn` takes from the dealer's list. */
 async function formOf(
   ctx: BuilderContext,
@@ -288,6 +320,7 @@ async function formOf(
     tierName: tier?.name ?? null,
     priceListId,
     choices: priceListId === null ? [] : await choicesOn(priceListId),
+    unconfirmed: await unconfirmedOrders(ctx, dealer),
     today,
   });
 }
