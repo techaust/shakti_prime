@@ -29,4 +29,15 @@ Prices come only from the Price Master, the arithmetic only from the tested func
 
 ## Report
 
+### Early check, 25-12-2026, seat 15 (lane 1171)
+
+_In progress: the code of the four branches is read; the life of an order is being run on the database next._
+
+Found so far, from the code:
+- A payment "so many days after the invoice" falls due only when a voucher is matched or taken back on or after its day (`bringDue()`); the daily scan that `phase5.md:324` names was never built.
+- A payment paid in part before it fell due stays `part_paid` with no day, and *Payments due* and the reminders leave it out for good.
+- An order invoiced in Tally before its last delivery is recorded stays "Delivered": nothing marks it invoiced when the delivery comes.
+- A customer's return is refused once the order is invoiced (`return_order_invoiced`), which is when a credit note is written.
+- `feat/vs-stock`, `feat/vs-returns` and `feat/vs-sales` each redefine `app.order_dispatch_payment_gate()`.
+
 ## Review
