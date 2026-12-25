@@ -3,6 +3,7 @@ import { asMigrator, createTestUser, onFormerNumber, principalFor } from '@shakt
 import {
   cancelSlot,
   erasePrivacyRequest,
+  executeQuery,
   holdProject,
   istDay,
   listPrivacyItems,
