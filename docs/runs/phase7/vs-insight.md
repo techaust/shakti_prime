@@ -632,3 +632,12 @@ The differences from the drawing that the builder names are true, and each has i
 - The merge with today's `main`.
 
 **The slot's database** holds the made-up rows, some people of the tests and changed targets: the next journeys need a fresh one.
+
+### 25-12-2026, seat 17 (lane 1100, Opus 5.6 at high): the check after the fix round
+
+**A draft while the check runs; no verdict yet.** So far:
+
+- **The second calculation:** own rows in companies 1 and 2, five moments in Indian time, 3,642 comparisons of the team's figures on Targets, the orders confirmed and the steps somebody waits at: none differs. With three rules broken on purpose in the calculation, 1,185 differ.
+- **The days:** each choice of days and the days before it, worked out again for every day from 25-12-2025 to 30-04-2028 at five moments of it: 51,480 comparisons, none differs.
+- **The merges of `main`:** nothing of `main` or of the slice is lost, by the keys of `en.json` and by both merges' own resolutions. A trial merge with `origin/main` (`dc077ccf3`) has no conflict.
+- **One low finding, by reading:** the line under Orders says "as Home counts them" to a General Manager, a Project Manager and Accounts, whose Home does not show that count.
