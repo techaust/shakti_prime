@@ -1,15 +1,15 @@
 seat: 20
 max_agents: 2
-updated: 25-12-2026 08:35 UTC
+updated: 25-12-2026 08:57 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1146
+lane: 1149
 role: build
 branch: fix/fu-next-person
 run_file: docs/runs/phase7/fu-next-person.md
 wait_for: none
-done_when: report: fu-next-person early check
-note: You built the homes of the six work roles. First only the table of every handover, by the run file; then stop: the lead reads it and opens the build as a lane of its own.
+done_when: report: fu-next-person, the mechanism
+note: The lead has approved your table and answered the questions (the word of 25-12-2026 at the end of the report). Build cut 1's mechanism and its corrections of what is told today; the new kinds follow in a lane of their own.
 
 lane: 1009
 role: review
