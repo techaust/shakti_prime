@@ -341,6 +341,17 @@ Seats 7 and 15 review it as it stands; point 1 and what they find is one round a
 
 Then the join with `fix/fu-lead-asker` (both yours; its bodies first, this slice's lines onto them), then `origin/join/two` (the retention's two migrations stand there as 0488 and 0489: this branch's own copies fall away), then the whole checks and `report: fu-erase-assistants ready`. Seat 15 looks at R2-1, R2-2 and R2-8 once more.
 
+### 25-12-2026, 15:35, the lead: review 2's last finding
+
+**R2-9 belongs to this round (lane 1147):** one test each for the eight faults seat 15 lists; the two locks first, then the company's border. Each is seen red once with its fault put in, as seat 15 did it, and the report says so. The other rulings on R2-1 to R2-8 stand as they were; R2-6 and R2-7 are with the owner and hold nothing up.
+
+At the merge: of the retention's two migrations only the pair on `main` stays (they came with #496); this branch's own copies fall away. `fix/fu-files-certain` is built and comes before or after this one: no function in common, only the numbers.
+
+### 25-12-2026, 15:50, the lead: the owner has answered R2-6 and R2-7
+
+- **R2-6: yes.** A number that wrote STOP stays blocked after its customer is erased or cleared, kept only as a **keyed** digest that serves this one question. A plain hash of a ten-digit number is read back in seconds, so the key is a secret of the app, never in the database beside it; if one of the existing keyed digests of a number does it, use that one and say which. It holds the digest, the company or the group it was said to, and the day, nothing else; no person's screen and no agent reads it. Every way a number comes in or a message goes out asks it (an import, an enquiry, a call, a typed number, the send itself), and whoever types the number is told it may not be written to, without being told whose it was. A person who writes START, or gives consent again by the way that exists today, is taken off it. The register of what is kept (`coverage.ts`) and the privacy words name it. It belongs to this branch; if it makes the round longer than half a day, say so and it goes to a branch of its own.
+- **R2-7:** a hold stops every automatic clean-up and never an asked-for erasure. That is `fix/fu-hold-stops`, not this branch.
+
 ## Review
 
 ### Review 1, places and people (seat 7)
