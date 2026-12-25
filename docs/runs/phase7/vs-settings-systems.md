@@ -560,3 +560,7 @@ Reviewed at `db65f1376`. "Tried" means on a production build with the journeys' 
 - Read, not tried: a scheduled task that failed or was paused, a WhatsApp number rated Low, the day's WhatsApp limit, a privacy copy whose making fails, sign-off of an assistant, adding a version.
 - Mail and files: the answer speaks of neither. The lead's answer left files waiting for a follow-up; "Yes" still covers less than it seems to.
 - Two servers at once; a real phone or screen reader; the plans of the reads.
+
+### Check of the fixes (seat 16, lane 998)
+
+In progress, 25-12-2026. Tried so far on a production build and a fresh seed: findings 1, 2, 3, 4 and 6 are mended by the way they were found, with a form taken by two people for two companies at once too. New so far: leads that came while a form was connected with nothing matched stay behind for good when the form is then moved to another company, though the page says they come in "as soon as the form is saved"; a Tally computer with records set aside is still "Working" and "Up to date" in green on the Tally page.
