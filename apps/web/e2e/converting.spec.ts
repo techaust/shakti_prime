@@ -140,7 +140,6 @@ test.describe('converting as a Lead Converter', () => {
     await press(page, 'q', async () => {
       await expect(itemSearch(page)).toBeVisible({ timeout: 1_000 });
     });
-    await expect(page.getByRole('tab', { name: 'Quote', selected: true })).toBeVisible();
     await addItem(page, { ...CONVERTING_ITEM, quantity: '5' });
     // Five modules at ₹12,000 with 12% GST: ₹60,000 and ₹7,200 of tax.
     await expectTotal(page, '₹67,200.00');

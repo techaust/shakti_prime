@@ -12,6 +12,7 @@ import {
 } from './support/fixtures';
 import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
+import { findCustomer } from './support/customers';
 import { freshMobile, saveNewLead } from './support/new-lead';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
@@ -341,11 +342,8 @@ test.describe('lead sources as an Executive', () => {
       await expect(page.getByLabel('Full Name (FULL_NAME)')).toHaveValue('fullName');
       await expectNoAxeViolations(page);
       // They are leads of the company the form was connected to.
-      await page.goto('/customers');
-      const search = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
-      await search.fill(lead);
-      await search.press('Enter');
-      await expect(page.getByRole('link', { name: `${lead} Meena` }).first()).toBeVisible();
+      const customers = await findCustomer(page, lead);
+      await expect(customers.getByRole('link', { name: `${lead} Meena` }).first()).toBeVisible();
       expect(await howMany()).toBe(before);
     } finally {
       await openLeadSources(page);

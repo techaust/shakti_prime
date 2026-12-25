@@ -7,6 +7,7 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   test,
 } from './support/fixtures';
@@ -104,10 +105,10 @@ test.describe('a lead a tele-caller qualifies', () => {
     test.slow();
     await setClocks(context, callingHours('inside'));
     const name = await addLead(page, 'Banwari Lal Gurjar');
-    await page.goto('/leads');
-    // The number opens the lead at its calls.
-    const row = dataGrid(page, 'Leads').locator('tr, li').filter({ hasText: name }).first();
-    await (await hydrated(row.getByRole('button', { name: /^\+91/ }))).click();
+    // Call in the list opens the lead at its calls.
+    await page.goto(`/leads?view=open&q=${encodeURIComponent(name)}`);
+    const row = rowOf(dataGrid(page, 'Leads'), name);
+    await (await hydrated(row.getByRole('link', { name: `Call ${name}` }))).click();
     await expect(leadHeading(page, name)).toBeVisible();
     await (await hydrated(outcomeButton(page, 'Qualified'))).click();
     await saveAnyway(page);
