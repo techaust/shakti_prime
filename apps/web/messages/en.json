@@ -2029,66 +2029,6 @@
       "noShift": "No shift set",
       "empty": "No one is on the staff list yet."
     },
-    "soldOrders": {
-      "projects": {
-        "sectionTitle": "Project",
-        "empty": "Projects of orders you sold show here.",
-        "ofOrder": "Order {soNo}",
-        "open": "Open the project",
-        "step": "Step",
-        "stepOf": "{number} of {total}: {step}",
-        "notStarted": "The subsidy steps have not started yet",
-        "stepsDone": "Every step is done",
-        "waitsFor": "What it waits for",
-        "nextVisit": "Next visit",
-        "noVisit": "No visit is confirmed yet",
-        "manager": "Who runs it",
-        "nobody": "Nobody is named yet. Ask the General Manager.",
-        "waits": {
-          "held": "It is on hold. Ask whoever runs it for the reason.",
-          "subsidy_start": "Our team has to start the subsidy steps",
-          "our_papers": "Our team is working on the papers",
-          "customer_papers": "Papers from the customer",
-          "visit_to_arrange": "Our team has to fix a day for the visit",
-          "visit": "The visit, which is booked",
-          "check": "Our team's check of the work",
-          "goods": "The goods, which have not all arrived",
-          "electricity_company": "An answer from the electricity company",
-          "portal": "An answer from the subsidy portal",
-          "subsidy": "The subsidy, which is on its way to the customer",
-          "next_step": "Our team, to finish this step"
-        }
-      },
-      "warranty": {
-        "sectionTitle": "Warranty",
-        "empty": "Goods delivered on orders you sold can be claimed under warranty here.",
-        "claimsCaption": "Claims raised",
-        "noClaims": "No claim is raised yet.",
-        "raisedOn": "Raised on {date}",
-        "ofOrder": "Order {soNo}",
-        "standings": {
-          "with_stores": "With the stores",
-          "looked_at": "Looked at",
-          "replaced": "Replacement given",
-          "rejected": "Rejected"
-        },
-        "rejectedNote": "Ask the stores why before you call the customer.",
-        "raise": "Raise a claim",
-        "allWaiting": "A claim for every product is with the stores. Wait until they have looked at it before you raise another.",
-        "dialog": {
-          "title": "Raise a warranty claim",
-          "intro": "The stores are told and look at it. You see here what comes of it.",
-          "product": "Product",
-          "productOption": "{product}, delivered on {date}",
-          "productOfOrder": "{product}, order {soNo}, delivered on {date}",
-          "fault": "Fault reported",
-          "faultHelper": "What stopped working, and since when, as the customer says it.",
-          "faultInvalid": "Describe the fault in 3 to 1,000 characters.",
-          "submit": "Raise the claim",
-          "raised": "Claim {claim} raised. The stores are told."
-        }
-      }
-    },
     "orders": {
       "title": "Orders confirmed",
       "link": "Open orders",
@@ -10156,6 +10096,66 @@
     "warranty_claim_raised": {
       "title": "A warranty claim to look at",
       "body": "Whoever sold the goods raised a warranty claim for a customer. Tap to open the claim, find the product by its serial number and answer it."
+    }
+  },
+  "soldOrders": {
+    "projects": {
+      "sectionTitle": "Project",
+      "empty": "Projects of orders you sold show here.",
+      "ofOrder": "Order {soNo}",
+      "open": "Open the project",
+      "step": "Step",
+      "stepOf": "{number} of {total}: {step}",
+      "notStarted": "The subsidy steps have not started yet",
+      "stepsDone": "Every step is done",
+      "waitsFor": "What it waits for",
+      "nextVisit": "Next visit",
+      "noVisit": "No visit is confirmed yet",
+      "manager": "Who runs it",
+      "nobody": "Nobody is named yet. Ask the General Manager.",
+      "waits": {
+        "held": "It is on hold. Ask whoever runs it for the reason.",
+        "subsidy_start": "Our team has to start the subsidy steps",
+        "our_papers": "Our team is working on the papers",
+        "customer_papers": "Papers from the customer",
+        "visit_to_arrange": "Our team has to fix a day for the visit",
+        "visit": "The visit, which is booked",
+        "check": "Our team's check of the work",
+        "goods": "The goods, which have not all arrived",
+        "electricity_company": "An answer from the electricity company",
+        "portal": "An answer from the subsidy portal",
+        "subsidy": "The subsidy, which is on its way to the customer",
+        "next_step": "Our team, to finish this step"
+      }
+    },
+    "warranty": {
+      "sectionTitle": "Warranty",
+      "empty": "Goods delivered on orders you sold can be claimed under warranty here.",
+      "claimsCaption": "Claims raised",
+      "noClaims": "No claim is raised yet.",
+      "raisedOn": "Raised on {date}",
+      "ofOrder": "Order {soNo}",
+      "standings": {
+        "with_stores": "With the stores",
+        "looked_at": "Looked at",
+        "replaced": "Replacement given",
+        "rejected": "Rejected"
+      },
+      "rejectedNote": "Ask the stores why before you call the customer.",
+      "raise": "Raise a claim",
+      "allWaiting": "A claim for every product is with the stores. Wait until they have looked at it before you raise another.",
+      "dialog": {
+        "title": "Raise a warranty claim",
+        "intro": "The stores are told and look at it. You see here what comes of it.",
+        "product": "Product",
+        "productOption": "{product}, delivered on {date}",
+        "productOfOrder": "{product}, order {soNo}, delivered on {date}",
+        "fault": "Fault reported",
+        "faultHelper": "What stopped working, and since when, as the customer says it.",
+        "faultInvalid": "Describe the fault in 3 to 1,000 characters.",
+        "submit": "Raise the claim",
+        "raised": "Claim {claim} raised. The stores are told."
+      }
     }
   },
   "orders": {

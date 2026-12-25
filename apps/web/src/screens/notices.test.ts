@@ -113,7 +113,7 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         quoteId: null,
         subjectId: subject,
       }),
-    ).toBe(`/inventory/warranty/2/${subject}`);
+    ).toBe(`/inventory/warranty/${subject}?company=2`);
   });
 
   it('falls back to a screen everyone has when the record is not named', () => {

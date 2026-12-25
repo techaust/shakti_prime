@@ -54,6 +54,7 @@ import { ACROSS_CALLERS, ACROSS_COMPANIES, ACROSS_LEAD } from '../team-lead-acro
 import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
+import { ensureSoldOrderJourneys } from './sold-orders';
 import { ensureTeamLeadAcross } from './team-lead-across';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
@@ -1357,6 +1358,8 @@ for (const project of PROJECTS) {
   await setPassword(email);
 }
 await ensureConvertingJourneys(converterIds, ids.executive ?? '');
+// The orders they sold, with the projects and the goods they answer their customers for.
+await ensureSoldOrderJourneys(ids.executive ?? '', converterIds);
 
 progress('the screen-pop');
 // One tele-caller of company 1 per project, each rung by company 1's incoming calls number at her
