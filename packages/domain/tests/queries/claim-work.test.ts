@@ -399,20 +399,14 @@ describe('the search', () => {
     }
   });
 
-  it('confirms no customer to a role whose rows name none', async () => {
+  it('finds a claim by its customer for every role that reads the claims', async () => {
     const name = `Reservation farm ${worldOf(ONE).f.tag}`;
-    let hidden = 0;
     for (const role of STAFF_ROLE_KEYS) {
       const who = principalFor(role, [ONE], { id: exec.id });
       if (!opens(who)) continue;
-      const named = hasGrant(who.permissions, 'crm.account.read', 'entity');
-      hidden += named ? 0 : 1;
-      expect(await find(name, 'with_us', who), role).toEqual(
-        named ? ['unknown', 'found', 'replaced'] : [],
-      );
+      expect(await find(name, 'with_us', who), role).toEqual(['unknown', 'found', 'replaced']);
       expect(await find(noOf(2), 'with_us', who), role).toEqual(['found']);
     }
-    expect(hidden).toBeGreaterThan(0);
   });
 });
 
@@ -441,13 +435,14 @@ describe('who reads the claims', () => {
         await log(who, id('settled')),
       ];
       expect(withoutIds(answers), role).not.toMatch(/6321|7654|cost|amount|price|value/i);
-      // The customer's name follows who may read the customer.
+      // Whoever reads the claims is told whose they are, as on a return and a dispatch.
       const [row] = (answers[0] as Awaited<ReturnType<typeof all>>).items.filter(
         (r) => r.id === ids.unknown,
       );
-      expect(row?.customerName !== null, role).toBe(
-        hasGrant(who.permissions, 'crm.account.read', 'entity'),
-      );
+      expect(row, role).toMatchObject({
+        customerName: `Reservation farm ${worldOf(ONE).f.tag}`,
+        village: 'Sarangpura',
+      });
     }
   });
 

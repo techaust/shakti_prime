@@ -1,4 +1,5 @@
 import { newId, type Principal, type ReturnChangedDto } from '@shakti/contracts';
+import { adjustStock } from '../../src/commands/inventory/stock';
 import {
   asMigrator,
   asOutboxPublisher,
@@ -52,6 +53,7 @@ import {
 import { getSerial } from '../../src/queries/inventory/stock';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { heldCommand, meets } from '../held-command';
 import { balanceOf, reservationFixture, reservationsOf } from '../stock/reservation-fixture';
 import {
   averageOf,
@@ -1390,6 +1392,130 @@ describe('a serial on an open return is not logged as a leftover (fix round 2)',
     expect((await serialOf(pump, serials[0] ?? '')).state).toBe('in_stock');
     expect(await ledgerMismatches(E, pump)).toEqual([]);
     expect(await poolMismatches()).toEqual([]);
+  });
+});
+
+describe('a draft return and another write, on two connections', () => {
+  const supplierDraft = (receiptId: string, lineId: string | undefined, serialNos: string[]) => ({
+    entityId: E,
+    kind: 'supplier',
+    goodsReceiptId: receiptId,
+    reason: 'Dead on arrival',
+    lines: [{ sourceLineId: lineId, serialNos }],
+  });
+  const customerDraft = (dispatchId: string, lineId: string | undefined, serialNos: string[]) => ({
+    entityId: E,
+    kind: 'customer',
+    dispatchId,
+    reason: 'Customer sent it back',
+    lines: [{ sourceLineId: lineId, serialNos }],
+  });
+  const loss = (itemId: string, serialNos: string[]) => ({
+    entityId: E,
+    itemId,
+    binId: w.s.binA,
+    adjustment: 'damage',
+    note: 'Fell from the rack',
+    serialNos,
+  });
+  async function received(itemId: string) {
+    const serials = [serialNo(), serialNo(), serialNo()];
+    const { receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId, qty: '3', rate: '500.00', serialNos: serials },
+    ]);
+    return { serials, receiptId, lineId: receiptLines[itemId] };
+  }
+
+  it('waits for a write-off that came first and takes no product it wrote off', async () => {
+    const pump = await freshItem(w, true);
+    const { serials, receiptId, lineId } = await received(pump);
+    const lost = await heldCommand(w.manager, adjustStock, loss(pump, serials.slice(0, 1)));
+    const met = await meets(lost, () =>
+      run(w.manager, createReturn, supplierDraft(receiptId, lineId, serials)),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'return_serial_invalid' });
+    // Without it, the other two are sent back.
+    await run(w.manager, createReturn, supplierDraft(receiptId, lineId, serials.slice(1)));
+  });
+
+  it('is waited for by a write-off that comes after it', async () => {
+    const pump = await freshItem(w, true);
+    const { serials, receiptId, lineId } = await received(pump);
+    const draft = await heldCommand(
+      w.manager,
+      createReturn,
+      supplierDraft(receiptId, lineId, serials),
+    );
+    const met = await meets(draft, () =>
+      run(w.manager, adjustStock, loss(pump, serials.slice(0, 1))),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect((await serialOf(pump, serials[0] ?? '')).state).toBe('scrapped');
+  });
+
+  it('never stops for good against a write-off that names the same products the other way round', async () => {
+    const pump = await freshItem(w, true);
+    for (let i = 0; i < 6; i += 1) {
+      const { serials, receiptId, lineId } = await received(pump);
+      const [draft, lost] = await Promise.allSettled([
+        run(w.manager, createReturn, supplierDraft(receiptId, lineId, [...serials].reverse())),
+        run(w.manager, adjustStock, loss(pump, serials)),
+      ]);
+      expect(lost).toMatchObject({ status: 'fulfilled' });
+      if (draft.status === 'rejected') {
+        expect(draft.reason).toMatchObject({ details: { reason: 'return_serial_invalid' } });
+      }
+    }
+  });
+
+  it('takes no product, while it is changed, that a draft of another order took first', async () => {
+    // Delivered, back, and delivered again on a second order: both deliveries carried it.
+    const pump = await freshItem(w, true);
+    const [twice, other, third] = [serialNo(), serialNo(), serialNo()];
+    const first = await deliveredOrder(w, [
+      { itemId: pump, qty: '2', unitCost: '500', serialNos: [twice, other] },
+    ]);
+    const [firstLine] = await dispatchLinesOf(first.dispatchId);
+    const back = await run<ReturnChangedDto>(
+      w.manager,
+      createReturn,
+      customerDraft(first.dispatchId, firstLine?.id, [twice]),
+    );
+    await run(w.manager, receiveReturn, { entityId: E, returnId: back.returnId });
+    const [line] = await returnLines(back.returnId);
+    await run(w.manager, disposeReturn, {
+      entityId: E,
+      returnId: back.returnId,
+      lineId: line?.id,
+      decision: 'storage',
+      binId: w.s.binA,
+      serialNos: [twice],
+    });
+    await gain(w, w.s.binA, pump, '1', '500', [third]);
+    const { orderId } = await confirmedOrder(w, [{ itemId: pump, qty: '2', total: '1000.00' }]);
+    const second = await draftDispatch(w, orderId);
+    await completeDispatch(w, second, { [pump]: [twice, third] });
+    const [secondLine] = await dispatchLinesOf(second);
+    const changed = await run<ReturnChangedDto>(
+      w.manager,
+      createReturn,
+      customerDraft(second, secondLine?.id, [third]),
+    );
+
+    const draft = await heldCommand(
+      w.manager,
+      createReturn,
+      customerDraft(first.dispatchId, firstLine?.id, [twice]),
+    );
+    const met = await meets(draft, () =>
+      run(w.manager, updateReturn, {
+        entityId: E,
+        returnId: changed.returnId,
+        kind: 'customer',
+        lines: [{ sourceLineId: secondLine?.id, serialNos: [third, twice] }],
+      }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'return_serial_invalid' });
   });
 });
 
