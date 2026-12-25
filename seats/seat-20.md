@@ -1,15 +1,7 @@
 seat: 20
 max_agents: 2
-updated: 25-12-2026 02:24 UTC
+updated: 25-12-2026 08:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1099
-role: build
-branch: feat/vs-home-work
-run_file: docs/runs/phase7/vs-home-work.md
-wait_for: none
-done_when: report: vs-home-work done
-note: Start now. Moved here from seat 1, whose account waits for its limit; go on from what is pushed. Home is on main since 07:47: the lead's word of 25-12-2026 stands at the end of the report. The early check is approved; the screens of the six homes are open. The lead's answers stand at the end of the report.
 
 lane: 1094
 role: fix
