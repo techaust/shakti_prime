@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, hydrated, projectName, signedInAs, test } from './support/fixtures';
 import { addressesOf, holdScripts, pressAtOnce, sentWith } from './support/held-scripts';
-import { SALARY_SHEET_JOURNEY, SNAPSHOT_VENDORS, STOCK_JOURNEY } from './support/users';
+import { SALARY_SHEET_JOURNEY } from './support/salary-sheet';
+import { SNAPSHOT_VENDORS, STOCK_JOURNEY } from './support/users';
 
 // A slow line (docs/08-design-system.md §6) on one page of each area whose pages are new: a form
 // filled and pressed twice before the page's scripts have arrived goes once, by itself, when they
