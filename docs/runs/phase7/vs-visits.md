@@ -729,6 +729,10 @@ In work. **Fresh database needed** on 54331: the merge moved this slice's migrat
 
 Done so far: N1, N2, N4, N5 and N6 with their tests; the two screens (looked at after the build); the one merge commit `bd1df7ce2`; `seen` required of a move, a cancellation, a booking and a crew's change. Contracts, domain and web typecheck. Not run yet on the merged code: the suites, the unit tests, lint, the build, the journeys.
 
+### 25-12-2026, 13:20, the lead: the suites run on GitHub
+
+Every suite, each on an empty database of its own, the build, the page weights and the journeys run now on GitHub for `9b4c03fcf`. This lane goes on with what needs no database here; the lead writes what failed into this file. The seat session makes its own database fresh only for what is changed after that commit.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
