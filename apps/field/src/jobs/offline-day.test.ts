@@ -65,6 +65,7 @@ function memoryFiles(): PhotoFiles & { kept: string[]; dropped: string[]; writte
     drop(uri: string) {
       files.dropped.push(uri);
     },
+    list: () => [],
   };
   return files;
 }

@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import type { Position, TakenPhoto } from '../capture/capture';
 import type { SyncEngine } from '../sync/engine';
 import type { PhotoPurpose } from '../sync/models';
+import { whileKeeping } from '../sync/photo-folder';
 import { SYNC_TABLES } from '../sync/schema';
 import type { PhotoFiles } from './photo-files';
 import { encodeGreyPng, rasterize, type Stroke } from './png';
@@ -287,17 +288,19 @@ export async function recordSignature(
     SIGNATURE_SIZE.height,
     rasterize(args.strokes, SIGNATURE_SIZE, args.pad),
   );
-  // Each try has a file of its own: the photo of one cut short goes to the office by itself, and
-  // the file it names goes with it.
-  const uri = await files.write(png, `signature-${signatureId}-${engine.newRecordId()}.png`);
-  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
-  const local = await keepFieldPhoto(engine, {
-    purpose: 'signature',
-    entityId: args.entityId,
-    photo: { uri, contentType: 'image/png', size: png.byteLength, sha256: hex(digest) },
-    position: args.position,
-    at: args.at,
-    kept: true,
+  const local = await whileKeeping(files, async () => {
+    // Each try has a file of its own: the photo of one cut short goes to the office by itself, and
+    // the file it names goes with it.
+    const uri = await files.write(png, `signature-${signatureId}-${engine.newRecordId()}.png`);
+    const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
+    return keepFieldPhoto(engine, {
+      purpose: 'signature',
+      entityId: args.entityId,
+      photo: { uri, contentType: 'image/png', size: png.byteLength, sha256: hex(digest) },
+      position: args.position,
+      at: args.at,
+      kept: true,
+    });
   });
   const signerName = args.signerName.trim();
   await engine.enqueue(

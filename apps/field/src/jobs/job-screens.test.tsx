@@ -451,6 +451,7 @@ describe('the Signature screen', () => {
           return Promise.resolve(`file:///documents/photos/${name}`);
         },
         drop: () => undefined,
+        list: () => [],
       };
       await render(
         <SyncEngineProvider value={engine}>

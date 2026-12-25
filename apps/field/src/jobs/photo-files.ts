@@ -5,8 +5,8 @@ import { Directory, File, Paths } from 'expo-file-system';
  * `expo-file-system`, 01-12-2026). The camera writes into the app's cache, which Android may empty
  * when the phone runs low on space, so each photo is copied into the app's own documents folder
  * when it is taken (F5: and the cache's copy deleted), and that copy is deleted once the office
- * answered `complete` for it. A drawn
- * signature is written there directly. The engine takes these as an option, so its tests keep
+ * answered `complete` for it, or for a receipt once its claim is at the office too
+ * (`sync/photo-folder.ts`). A drawn signature is written there directly. The engine takes these as an option, so its tests keep
  * photos where they were taken.
  */
 export interface PhotoFiles {
@@ -16,6 +16,8 @@ export interface PhotoFiles {
   write(bytes: Uint8Array, name: string): Promise<string>;
   /** Deletes a kept copy once the office has the photo; a copy already gone is no error. */
   drop(uri: string): void;
+  /** The address of every file in the folder. */
+  list(): string[];
 }
 
 function folder(): Directory {
@@ -53,4 +55,8 @@ export const devicePhotoFiles: PhotoFiles = {
       // Already gone, or never the app's to delete: the office has the photo either way.
     }
   },
+  list: () =>
+    folder()
+      .list()
+      .flatMap((entry) => (entry instanceof File ? [entry.uri] : [])),
 };

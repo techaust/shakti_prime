@@ -21,6 +21,14 @@ import { forgetSignerNames, notSigned, noteTaken } from '../jobs/signed';
 import { readRefusedAgain } from './database';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
+import {
+  receiptsToSendAgain,
+  sendAnew,
+  takenOff,
+  TIDY_EVERY_MS,
+  tidyPhotos,
+  whileKeeping,
+} from './photo-folder';
 import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
@@ -460,10 +468,12 @@ async function emptyRecords(database: Database, at: number): Promise<void> {
   const named = await idsStillNamed(database);
   const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
   for (const photo of photos) {
-    if (photo.fileId !== null && !named.has(photo.id)) {
+    const removed = photo.lastReason === PHOTO_MISSING;
+    if (photo.fileId !== null && !removed && !named.has(photo.id)) {
       operations.push(photo.prepareDestroyPermanently());
     }
   }
+  operations.push(...(await takenOff(database, named)));
   operations.push(...(await withoutColleagues(database)));
   await database.batch(...operations);
   await forgetSignerNames(database);
@@ -556,6 +566,18 @@ export function createSyncEngine(
 
   /** `emptiedSoFar()` as this sync began, once the store was this person's. */
   let emptiedAtStart = 0;
+
+  /** When this engine last looked through the photos' folder. */
+  let tidiedAt: number | undefined;
+  /** What no photo or claim here needs any more leaves the folder; never what a sync waits for. */
+  async function tidy(): Promise<void> {
+    if (options.files === undefined) return;
+    const at = now();
+    if (await tidyPhotos(database, options.files).catch(() => false)) tidiedAt = at;
+  }
+  /** As the app starts, once a day, and when the phone's clock was put back. */
+  const tidyDue = () =>
+    tidiedAt === undefined || now() < tidiedAt || now() - tidiedAt >= TIDY_EVERY_MS;
 
   /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
   const writePulled = (work: () => Promise<void>): Promise<void> =>
@@ -816,6 +838,7 @@ export function createSyncEngine(
   ): Promise<boolean> {
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
+    const again: string[] = [];
     await database.write(async () => {
       // An engine of before a lock may have settled some of them meanwhile: those have left.
       const here = new Set(
@@ -832,7 +855,21 @@ export function createSyncEngine(
         if (result.status !== 'applied' && result.status !== 'replayed') continue;
         await noteTaken(database, row, carried.get(row.id) ?? [], { signedOut });
       }
+      // A claim's receipts that the office cleared go again, and the claim waits for them.
+      const cleared = new Map<string, PhotoModel[]>();
+      for (const result of results) {
+        const row = byKey.get(result.idempotencyKey);
+        if (row === undefined || result.status !== 'rejected') continue;
+        const { reason } = result.error;
+        const receipts = await receiptsToSendAgain(database, options.files, {
+          reason,
+          photos: CLAIM_SAVES.includes(row.name) ? row.photos : [],
+          now: now(),
+        });
+        if (receipts.length > 0) cleared.set(row.id, receipts);
+      }
       const operations: Model[] = [];
+      const renewed = new Set<string>();
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
         if (row === undefined || !here.has(row.id)) continue;
@@ -866,10 +903,23 @@ export function createSyncEngine(
           // "Not now" rather than "no": it stays, is sent with the next sync, and is no conflict.
           const later = isSyncRetryLater(result.error);
           if (later) retryLater = true;
+          const receipts = cleared.get(row.id) ?? [];
+          for (const photo of receipts.filter(({ id }) => !renewed.has(id))) {
+            renewed.add(photo.id);
+            operations.push(
+              photo.prepareUpdate((p) => {
+                const anew = { ...sendAnew(randomUUID), file_id: null, tries: 0 };
+                for (const [name, value] of Object.entries(anew)) p._setRaw(name, value);
+              }),
+            );
+          }
           operations.push(
             row.prepareUpdate((r) => {
               r._setRaw('attempts', r.attempts + 1);
-              if (!later) {
+              if (receipts.length > 0) {
+                // It names other files of the office's from now on: it is another command there.
+                r._setRaw('idempotency_key', randomUUID());
+              } else if (!later) {
                 r._setRaw('status', 'rejected');
                 r._setRaw('reason', reason);
               }
@@ -880,7 +930,9 @@ export function createSyncEngine(
       }
       await database.batch(...operations);
       await database.localStorage.set(CLOCK_OFFSET_KEY, offsetFrom(serverTime));
+      again.push(...renewed);
     });
+    for (const photoId of again) options.onPhotoKept?.(photoId);
     return retryLater;
   }
 
@@ -1093,33 +1145,45 @@ export function createSyncEngine(
     async addPhoto(photo: NewPhoto): Promise<string> {
       if (options.blocked?.() === true) throw new AppUpdateRequiredError();
       const id = uuidv7(now());
+      const { files } = options;
       // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
-      const uri =
-        options.files === undefined || photo.kept === true
-          ? photo.uri
-          : await options.files.keep(photo.uri, `${id}-${photo.name}`);
-      await database.write(async () => {
-        await photoTable.create((row) => {
-          row._raw.id = id;
-          row._setRaw('owner', owner);
-          row._setRaw('purpose', photo.purpose);
-          row._setRaw('entity_id', photo.entityId);
-          row._setRaw('uri', uri);
-          row._setRaw('name', photo.name);
-          row._setRaw('content_type', photo.contentType);
-          row._setRaw('size', photo.size);
-          row._setRaw('sha256', photo.sha256);
-          row._setRaw('sent', false);
-          row._setRaw('complete_key', randomUUID());
-          row._setRaw('taken_at', photo.takenAt);
-          if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
-          if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
-          if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
-          if (photo.placeComing === true) {
-            row._setRaw('last_reason', AWAITING_PLACE);
-            row._setRaw('next_try_at', now() + PLACE_WAIT_MS);
-          }
-        });
+      const copied = () =>
+        files === undefined || photo.kept === true
+          ? Promise.resolve(photo.uri)
+          : files.keep(photo.uri, `${id}-${photo.name}`);
+      const keepRow = (uri: string) =>
+        database.write(() =>
+          photoTable.create((row) => {
+            row._raw.id = id;
+            row._setRaw('owner', owner);
+            row._setRaw('purpose', photo.purpose);
+            row._setRaw('entity_id', photo.entityId);
+            row._setRaw('uri', uri);
+            row._setRaw('name', photo.name);
+            row._setRaw('content_type', photo.contentType);
+            row._setRaw('size', photo.size);
+            row._setRaw('sha256', photo.sha256);
+            row._setRaw('sent', false);
+            row._setRaw('complete_key', randomUUID());
+            row._setRaw('taken_at', photo.takenAt);
+            if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
+            if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
+            if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
+            if (photo.placeComing === true) {
+              row._setRaw('last_reason', AWAITING_PLACE);
+              row._setRaw('next_try_at', now() + PLACE_WAIT_MS);
+            }
+          }),
+        );
+      await whileKeeping(files, async () => {
+        const uri = await copied();
+        try {
+          await keepRow(uri);
+        } catch (error) {
+          // No row will ever send it.
+          files?.drop(uri);
+          throw error;
+        }
       });
       options.onPhotoKept?.(id);
       return id;
@@ -1188,6 +1252,7 @@ export function createSyncEngine(
         emptiedAtStart = emptiedSoFar(database);
         await settleDrafts({ database, owner, now });
         await dropOldDrafts({ database, now, files: options.files, signedIn: owner });
+        if (tidyDue()) await tidy();
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -1211,6 +1276,8 @@ export function createSyncEngine(
               return after;
             }
             pulled.changes += after.changes;
+            // The receipts of a claim that is there now have done their work.
+            await tidy();
           }
           // A photo that landed while this sync ran was told that it was busy: its command goes now,
           // not with the loop's next round. Each time round sends one not sent before, or it ends.

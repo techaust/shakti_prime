@@ -63,6 +63,7 @@ function phone(): Phone {
     drop: (uri) => {
       dropped.push(uri);
     },
+    list: () => [],
   };
   return {
     office,

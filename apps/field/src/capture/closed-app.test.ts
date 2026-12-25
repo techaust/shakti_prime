@@ -37,6 +37,7 @@ const files: PhotoFiles = {
   keep: (uri) => Promise.resolve(uri),
   write: (_bytes, name) => Promise.resolve(`file:///documents/${name}`),
   drop: () => undefined,
+  list: () => [],
 };
 
 /**

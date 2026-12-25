@@ -346,6 +346,7 @@ describe('work typed and not saved', () => {
           }),
         write: (_bytes, name) => Promise.resolve(name),
         drop: () => undefined,
+        list: () => [],
       },
     });
     const takePhoto = t('checklist.takeName', { item: 'Photo of the panel' });
@@ -516,6 +517,7 @@ describe('the app closed between keeping a change and clearing its draft', () =>
         keep: (u) => Promise.resolve(u),
         write: (_b, u) => Promise.resolve(u),
         drop: () => undefined,
+        list: () => [],
       },
       {
         entityId: ENTITY,

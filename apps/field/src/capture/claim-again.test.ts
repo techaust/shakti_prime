@@ -330,6 +330,42 @@ describe('a refused claim opened again', () => {
     });
   });
 
+  it('keeps what is typed, and what is taken out, while it opens', async () => {
+    const p = phone();
+    const [diesel, toll] = [await p.line('124', 'Diesel'), await p.line('80', 'Toll')];
+    const work = await p.typed(diesel, toll);
+    const id = work.claim?.id ?? '';
+    await sendClaim(p.engine, work);
+    p.refuse('create', 'expense_project_missing');
+    await p.engine.syncOnce();
+    // The person goes on in it from My claims, and it opens again behind them.
+    const change = (lines: (now: DraftLine[]) => DraftLine[]) => {
+      changeClaim(p.engine, work, (now) => ({
+        ...now,
+        claim: now.claim === null ? null : { ...now.claim, lines: lines([...now.claim.lines]) },
+      }));
+    };
+    const tea = { ...(await p.line('9', 'Tea')), description: 'Tea' };
+    change((now) => [...now, tea]);
+    const photos = p.database.get<PhotoModel>(SYNC_TABLES.photos);
+    const query = photos.query.bind(photos);
+    const looks = jest.spyOn(photos, 'query').mockImplementation((...args: never[]) => {
+      // As the phone looks for its receipts: one more digit, and the tea is not for this claim.
+      looks.mockRestore();
+      change((now) =>
+        now
+          .filter((l) => l.id !== tea.id)
+          .map((l) => (l.id === diesel.id ? { ...l, amount: '1240' } : l)),
+      );
+      return query(...args);
+    });
+    expect(await openRefusedClaim(p.engine, id)).toBe(true);
+    expect((await p.workOf(id))?.claim?.lines.map((l) => [l.description, l.amount])).toEqual([
+      ['Diesel', '1240'],
+      ['Toll', '80'],
+    ]);
+  });
+
   it('asks for the photo again of a receipt the phone no longer has', async () => {
     const p = phone();
     const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];

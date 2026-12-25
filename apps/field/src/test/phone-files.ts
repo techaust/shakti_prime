@@ -15,6 +15,7 @@ export function phoneFiles() {
     drop: (uri) => {
       inFolder.delete(uri);
     },
+    list: () => [...inFolder],
   };
   return {
     files,

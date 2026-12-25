@@ -493,13 +493,10 @@ async function goneFrom(engine: SyncEngine, photoIds: readonly string[]): Promis
   return new Set(photoIds.filter((id) => !here.has(id)));
 }
 
-/** What was refused of a claim, read from the phone as it is now. */
+/** What was refused of a claim, read from the phone as it is now, without what is typed of it. */
 async function readRefusal(engine: SyncEngine, id: string) {
   const sources = await readHandedOver(engine);
-  const drafts = (await keptDrafts(engine))
-    .filter((d) => d.kind === claimKind(id))
-    .map((d) => d.value as ClaimWork);
-  return refusalOf(id, { ...sources, drafts, refused: await refusedChanges(engine) });
+  return refusalOf(id, { ...sources, drafts: [], refused: await refusedChanges(engine) });
 }
 
 /**
@@ -521,16 +518,22 @@ async function openAgain(engine: SyncEngine, id: string): Promise<boolean> {
       handedOver(id, { ...(await readHandedOver(engine)), drafts: [] }) !== undefined
     );
   }
-  const gone = await goneFrom(engine, work.localPhotos);
-  const lines = work.claim.lines.map((l) =>
-    l.receiptFileId !== null && gone.has(l.receiptFileId) ? { ...l, receiptFileId: null } : l,
-  );
-  const again: ClaimWork = {
-    ...work,
-    claim: { ...work.claim, lines },
-    localPhotos: work.localPhotos.filter((photoId) => !gone.has(photoId)),
-  };
-  changeDraft<ClaimWork>(engine, formOf(id), () => again);
+  const typed = await readWork(engine, id);
+  const gone = await goneFrom(engine, [...work.localPhotos, ...(typed?.localPhotos ?? [])]);
+  // Under what is typed of it as it is by now: the person may be going on in it.
+  changeDraft<ClaimWork>(engine, formOf(id), (now) => {
+    const again = withTyped(work, now);
+    return {
+      ...again,
+      claim: again.claim && {
+        ...again.claim,
+        lines: again.claim.lines.map((l) =>
+          l.receiptFileId !== null && gone.has(l.receiptFileId) ? { ...l, receiptFileId: null } : l,
+        ),
+      },
+      localPhotos: again.localPhotos.filter((photoId) => !gone.has(photoId)),
+    };
+  });
   if (!(await draftsWritten(engine))) throw new Error('the claim was not kept');
   await engine.takeBack(id);
   return true;

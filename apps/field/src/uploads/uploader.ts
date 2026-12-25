@@ -5,6 +5,7 @@ import type { PhotoFiles } from '../jobs/photo-files';
 import { readRefusedAgain } from '../sync/database';
 import type { PhotoTransport, PhotoUpload } from '../sync/engine';
 import type { PhotoModel, PhotoPurpose } from '../sync/models';
+import { doneWithCopy, sendAnew } from '../sync/photo-folder';
 import { AWAITING_PLACE, PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
 
 /*
@@ -24,7 +25,8 @@ import { AWAITING_PLACE, PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
  *     (F4's rule), so a photo the checks refuse is never sent again and again;
  *   - a photo gone from the phone: `photo_missing`, and its command goes to To check (F4's rule).
  * The engine sends a command only once each of its photos has the office's id, so no command ever
- * names a file that did not complete. The local copy is deleted only after `complete`.
+ * names a file that did not complete. The local copy is deleted only after `complete`, and a
+ * receipt's only once its claim is at the office (`sync/photo-folder.ts`).
  */
 
 /** F3: the field photos, which carry their place and time to the office (FLD-01). */
@@ -148,15 +150,7 @@ export function createUploader(
     );
 
   /** A new file for the photo: a new presign key and `complete` key, nothing sent under it yet. */
-  const restart = (photo: PhotoModel) =>
-    keep(photo, {
-      upload_key: randomUUID(),
-      complete_key: randomUUID(),
-      upload_file_id: null,
-      expires_at: null,
-      began_at: null,
-      sent: false,
-    });
+  const restart = (photo: PhotoModel) => keep(photo, sendAnew(randomUUID));
 
   function uploadOf(photo: PhotoModel): PhotoUpload {
     return {
@@ -191,6 +185,9 @@ export function createUploader(
   /** Whether a refused file may be the sweep's: begun 12 hours ago or more, or at an unknown time. */
   const maybeSwept = (photo: PhotoModel) =>
     photo.beganAt === null || now() - photo.beganAt >= UPLOAD_MAY_BE_SWEPT_MS;
+
+  /** The person took the photo off the phone while its try was under way. */
+  const takenOff = (photo: PhotoModel) => photo.lastReason === PHOTO_MISSING;
 
   /** One photo's try, from wherever its last try stopped. */
   async function step(photo: PhotoModel): Promise<Step> {
@@ -245,10 +242,12 @@ export function createUploader(
       file_id: completed.data.fileId,
       tries: 0,
       next_try_at: null,
-      last_reason: null,
+      // Taken off by the person while it was on its way, it stays a photo that goes.
+      ...(takenOff(photo) ? {} : { last_reason: null }),
     });
-    // F3: the office has it; the copy kept in the documents folder is no longer needed.
-    options.files?.drop(photo.uri);
+    // F3: the office has it; the copy kept in the documents folder is no longer needed, but a
+    // receipt's, until its claim is there too.
+    if (doneWithCopy(photo)) options.files?.drop(photo.uri);
     return { kind: 'landed', fileId: completed.data.fileId };
   }
 
@@ -315,6 +314,7 @@ export function createUploader(
         if (options.endsSession?.(done.reason) === true) {
           return { kind: 'refused', reason: done.reason };
         }
+        if (takenOff(photo)) continue;
         failed += 1;
         const tries = photo.tries + 1;
         await keep(photo, {

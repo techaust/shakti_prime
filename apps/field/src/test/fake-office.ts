@@ -958,6 +958,12 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       if (upload?.status !== 'scanning') throw new Error('no upload being checked');
       upload.status = outcome;
     },
+    /** The pass clears a photo that no record named for 60 days: it is refused from then on. */
+    clearUnused(fileId: string) {
+      const upload = [...uploads.values()].find((u) => u.fileId === fileId);
+      if (upload === undefined || upload.status === 'pending') throw new Error('no such photo');
+      upload.status = 'rejected';
+    },
     /** F4: the next bytes sent land other than declared (a PUT cut short), so `complete` refuses. */
     spoilNextSend() {
       spoilNextSend = true;

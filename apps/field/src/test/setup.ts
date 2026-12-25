@@ -115,6 +115,10 @@ jest.mock('expo-file-system', () => {
     Directory: jest.fn(() => ({
       exists: true,
       create: jest.fn(),
+      list: () =>
+        [...files.keys()]
+          .filter((uri) => uri.startsWith('file:///documents/photos/'))
+          .map((uri) => new File(uri)),
       uri: 'file:///documents/photos',
     })),
     File,

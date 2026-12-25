@@ -33,6 +33,7 @@ jest.mock('../jobs/photo-files', () => ({
     keep: (uri: string) => mockPhone.keeping.then(() => uri),
     write: (_bytes: Uint8Array, name: string) => Promise.resolve(`file:///documents/${name}`),
     drop: () => undefined,
+    list: () => [],
   },
 }));
 jest.mock('../capture/device', () => ({
