@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
-| State | reviewed by seat 3 (lane 906), 25-12-2026: may merge after named fixes |
-| Next step | findings 1 to 5 of the review, the second review, then the prep, which writes the three notice lists again |
+| State | ready: reviewed by seat 3 (lane 906), 25-12-2026, and its eleven findings mended (lane 1122); every check passed but one line of a test's list, mended and run alone |
+| Next step | the lead's join with `main`, with the three notice lists written again, then the prep; no further review (the lead's ruling) |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -352,7 +352,9 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 
 `main` is not taken in: it is about to move a great deal, and the lead does that join with the three notice lists in hand. What seat 2 finds in `fix/fu-phone-keeps` (lane 1014) is mended there by its own lane. Then `report: fu-phone-empty ready`; no further review.
 
-### 25-12-2026, seat 14 (lane 1122): seat 3's eleven findings, mended
+### 25-12-2026, seat 14 (lane 1122): ready, seat 3's eleven findings mended
+
+**For the lead,** first of all as in the report before: `main`'s 0477 (#494) and this slice's `fu_phone_register` both write the two notice type checks and the subject check anew, and no conflict shows it. After the renumbering, its three lists must hold `erasure_ready` and `privacy_request` too. Five migrations of this slice move now, `fu_phone_shared_rls` last.
 
 Migration `fu_phone_shared_rls` (0483 here, after this slice's four): custom SQL alone, no table changed, nothing of `main`'s defined anew. `main` is not taken in, and nothing more of `fix/fu-phone-keeps`.
 
@@ -372,7 +374,10 @@ Migration `fu_phone_shared_rls` (0483 here, after this slice's four): custom SQL
 
 - **The random days** play one phone in eleven full at times, from numbers of their own; the 14 listed seeds play event for event as before this round. A new promise, that nobody is answered more wrong PINs than the rule, is broken by either half of 6 taken out (seeds 13908 and 4074, now listed). In their first long run two seeds broke it with the code whole: the model had counted a PIN typed in the instant the app was closed, which it never answered; it counts the answered ones now.
 - **Checks:** on `67ec0bc8b` typecheck 12 of 12, the whole lint, `format:check`, copy-lint, the build and `js-budget` (140 pages) pass; unit tests, none from a cache: field 818, contracts 394, ui 275, copy-lint 20, tokens 218, db 249, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,552, web 3,742 (1 skipped), none failed. The random days, seeds 1 to 120,000 and the 16 listed, pass on `8a819b03a`, which changed their model; the field app's 818 pass again whole on `ca6ba9cb6`.
-- **`pnpm test:security --continue`,** whole, on a new and empty database, on `c06b0bb66`: db 4,011 of 4,012, domain 3,801, web 1,054 passed and 3 skipped. The one failure was `grants.test.ts`, whose list of what the reader may call lacked `app.phones_emptied_with_another()`; the entry is added in `ca6ba9cb6`, where the file's 422 pass on the same database. The whole suite has not run again since: that list is all that changed.
+- **`pnpm test:security --continue`,** whole, on a new and empty database, on `c06b0bb66`: db 4,011 of 4,012, domain 3,801, web 1,054 passed and 3 skipped. The one failure was `grants.test.ts`, whose list of what the reader may call lacked `app.phones_emptied_with_another()`; the entry is added in `ca6ba9cb6`, where the file's 422 pass on the same database. The run ended with exit code 1 for that one failure, and by the seat's word it is not run again here: that list, a journey's seed and this file are all that changed since, and GitHub runs the whole for the pull request.
+- **Journeys,** on another new and empty database, all three projects, pictures not compared. `field-phones`, on `2fbbc2ea7`: 49 pass, 3 fail, the same case in each project, on its second try too. The journey was at fault, not the page: each owner's sheet held two phones of one model, their own and the one they used after a colleague. With a model for each (`a02826e93`), after the journeys' seed again: 52 pass, none on a second try. `privacy`, `admin` and `notifications`, on `2fbbc2ea7`: 83 pass, 2 skipped, none failed. On `a02826e93` the web's typecheck, the lint of `apps/web/e2e`, `packages/db/tests` and `apps/field/src`, and `format:check` pass.
+- **Looked at** in light, dark and 400 px, each also with twice the text, with a scratch spec that is not in the tree: the shared phone before and after, both refusals, two people at once, and the entry taken back. No button leaves its card; at 400 px with twice the text **Sign out and empty** stands on four lines inside it. The first passes of the scratch spec failed on its own import and on ids its script had made wrongly, and were run again.
+- **Pictures, for the prep:** as in the report before. `team-member-phones`, `hr-phones` and `phone-empty-question` were drawn again and show the same lines, and no picture is made of this round's new sentences. None is committed.
 - **A limit, named:** a phone that can neither write nor remove a value in its secure store keeps no count at all; the app then signs out at the first wrong PIN, and if even that cannot be written, nothing in the app can hold it.
 
 ## Review
