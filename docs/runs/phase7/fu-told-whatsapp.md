@@ -428,7 +428,7 @@ Judged: the code of `c03e38a87`, on 54331, through the real commands, event work
 | F2, *run* by a case made for it, in none of the lives; new with this round | **A time notice taken for an earlier one.** A stands on day 2, told. B, told day 1, is moved to day 2, its message fails, the office is asked to call. B is moved to day 3; while that message waits A is cancelled; B is moved back to day 2. Nothing is sent (`app.visit_booked_occasion()` takes the failed message for the same word) and nobody is asked again (`app.notice_visit_call_people()`, 0482, looks since its last notice only for a booking of another start) | Last word: "cancelled: day 2". B comes on day 2. The office was asked once, before that word | In that check count a cancellation too that names the start and went after the notice |
 | F3, *run*; new | **The question asks for a call that is not needed, and speaks of people who are not there.** One person: A's cancellation did not arrive, B stands at the time and was never told, and B is cancelled. `app.visit_cancel_check()` counts B's empty chat as a person beside the farmer | Question: "We gave this time to more than one person, and not all of them can be told on WhatsApp. Please call the customer." There is one, and the message then reaches him; no notice comes | Put a visit nobody was told of with the chat its message would take, before people are counted |
 | F4, *run* with the chat's number removed as the erasure removes it, not through the erasure itself; new | **An erased relative is still counted.** `app.whatsapp_chat_phone()` gives a chat without a number its own id | The son was told and is erased. The notice says "The customer and one more person knew of this visit. Make sure each of them hears": nobody can be asked for him, and nobody should be | Leave chats without a number out of the count (`visit_people`, `peopleTold`) |
-| F5, *run* | **One place of L7 has no test,** the count of a message that fails later (`packages/domain/src/queries/messaging/answers.ts`, `peopleTold`): set to 0, all 175 tests of the four web files pass. It works: three cases of mine say "one more person". The line in the notification panel has no test either (*read*) | none today | One test of each |
+| F5, *run* | **One place of L7 has no test,** the count of a message that fails later (`packages/domain/src/queries/messaging/answers.ts`, `peopleTold`): set to 0, every test of the four web files still passes. It works: three cases of mine say "one more person". The line in the notification panel has no test either (*read*) | none today | One test of each |
 | F6, *run*; seat 20's 42011 | **One hour, two calls.** Two visits of one time are cancelled, one word speaks for both and does not arrive: the call names one visit, and the hourly sweep sends the word again or asks for a second call. Lives 215397, 315359, 315365 | Called at once, and an hour later once more about the same hour. Nobody is missed | Name in the first notice every cancelled visit of that time the person waits for |
 | F7, *run*; on `main` too (*read*) | **Customers parted: whoever was told of a visit that is now the other customer's** hears nothing and nobody is asked. Life 315388 and a case of its own | The son of A waits for a team that goes to B | A follow-up, with the parting itself |
 | F8, *read* | `docs/runbooks/incidents.md:311` still says "another visit of the project" (it is any visit to the customer in the company), and does not name the notice "Call a customer about the time of a visit" | none | Two sentences |
@@ -492,7 +492,11 @@ True in every case I met, but for:
 - The two notices and their lines on more than one person: true but for F4.
 
 #### The browser
-Still to come.
+On the built app at 3031, as the Executive, at 1280 px light and dark and on the phone at 400 px, 21 looks, each with axe: no fault, nothing cut off, the page never wider than the screen.
+- The question under **Cancel visit** with `queued`, `queued_in_part`, `time_taken` and `no_chat`, and the question under **Cancel project** with `queued_in_part`. The line is a `status`, so a reader hears the answer when it comes.
+- The notification centre: both notices, each alone and with "The customer and one more person knew of this visit."
+- The notification settings: the new row "Call a customer about the time of a visit" stands last, both boxes ticked.
+- In a first run the questions found no template, because a later test run of mine had taken my choice of template away. Made again and run in one go, all 21 pass.
 
 #### The checks
 | Check | Result |
@@ -501,9 +505,9 @@ Still to come.
 | On the empty 54331, before any life | db `phase4-sweep`, `grants` 495; domain, eight files, 278; web, five files, 175: all passed |
 | Unit tests | contracts 392, db 249, domain 4,593, web 4,051 passed and 1 skipped |
 | Typecheck of the four packages | clean |
-| ESLint of the files the slice changed | still to come |
+| ESLint of the files the slice changed | clean |
 | `format:check`, `copy-lint`, `db:generate`, `db:docs` | clean; no schema change; nothing written |
-| Build, page weights | pass; 153 pages within budget |
+| Build, page weights | pass; 153 pages within budget (only text differs from `a7448ba43`) |
 | Document links | one bad path, in `fu-label-files.md`, on `main` too |
 
 #### Not checked
