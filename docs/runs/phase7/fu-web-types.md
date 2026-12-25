@@ -55,4 +55,8 @@ No split in two that was measured comes under 3.4 GB, since the tests import nea
 
 **Not checked:** the suites on a real Postgres (the database is stopped on this lane), so `home-work.test.ts` is typechecked but not run, and neither is the reader's pool; no journeys; `join/two` after `d39298468`. The lead's point 5 (the weight of three pages) is not begun.
 
+### 25-12-2026, 21:08, the lead: seven pages since the customers came in
+
+By the build of `c86718c39`: `/admin/privacy/[id]` 189.8 of 189, `/inbox` 193.3 of 193, `/leads/board` 193.1 of 193, `/leads/new` and `/leads/walk-in` 188.7 of 188, `/reports/[report]` 195.1 of 195, `/targets` 190.5 of 189. `/targets` and `/inbox` grew without a change of their own, so something shared did: that is the place to look first. No limit is raised.
+
 ## Review
