@@ -759,6 +759,13 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 
 `feat/vs-leads` is ready (`33582219d`) and goes to `main` first; this branch then takes `main` in. Seat 9 tried it: 19 files clash, among them `call-queue.ts`, `dial-plan.ts`, `customers.ts`, `next-best-action.ts`, `calling-screen.tsx`, `calling-parts.tsx`, `lead-workspace.tsx` and `leads-screen.tsx`, and both have a migration 0477 (this one moves). One thing no conflict shows: `leadCustomer()` in `queries/crm/lead-parts.ts` has to take `PERSON_TO_ASK_FOR`; write a test that fails without it. Finish the fixes first and report them; the merge is a step of its own.
 
+### 25-12-2026, seat 8, for the lead: `fix/fu-erase-own` needs two test mends before its CI run
+
+Found here on its text (`327f5eba4`); that branch is seat 20's now, so nothing was pushed to it. No product code is concerned. Both mends stand on this branch and are two lines:
+
+- `packages/domain/tests/security/command-inputs.ts`, line 402: `seen: { version: 'v1', choices: [] }` becomes `seen: { version: 'ab'.repeat(16), choices: [] }`. The mark's new schema refuses `'v1'`, so 19 cases of `agent-refusals.test.ts` fail.
+- `packages/domain/tests/commands/shared-erasure.test.ts`, "what is the asker's goes, or is told", the insert into `document_intakes`: add `review_reason` with the value `'identity_paper'` before `created_by`. Without it `phase4-sweep.test.ts` fails when it runs later on the same database.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
