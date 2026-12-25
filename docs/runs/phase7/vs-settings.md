@@ -1020,3 +1020,50 @@ None blocks the merge.
 - An account that no longer opens was tried by the command: reading, replacing and taking it away are all refused. The builder has named it; the way out is a migration.
 
 **The slot's database (54332) is used:** it holds my made-up people, rates to 2069 and leads. It needs making again before any picture or suite.
+
+### 25-12-2026, seat 9 (lane 1155): the join with "a person who leaves", on `c8efbdad8`
+
+**Not finished:** two trials on Postgres are still running. **Verdict so far: it may merge, through `join/two`.** Nothing critical, high or medium is open; four are low. Nothing the old Team members did is missing. Two buttons are offered and then refused, J1 and J2; both came with `fix/fu-person-leaves`, and the join left them.
+
+This seat built neither side. *Tried* is on a production build with invented people, and each command was also run as each viewer and undone. "One" is an Executive of RCREF alone, and an Executive of all with RCREF chosen: they were offered the same everywhere. "All" is all companies chosen. HR and the General Manager get "We couldn't find this screen" on both People pages.
+
+| Of the old Team members | Now | One | All | HR | Command agrees |
+|---|---|---|---|---|---|
+| Invite | People, *Invite a person* | the company viewed | every company | no | yes; tried by the journey |
+| Invite again | the person's band and More | only where all their companies are viewed | yes | no | yes; tried |
+| Change roles, a closed sign-in too | the person's first button | as above | yes; somebody who left was given another role and stayed *Left* | no | yes; tried |
+| Suspend somebody who left (`seen`) | Home, *Needs you*, the person's band and More | the button, or "Choose All companies" where they work elsewhere too | yes; *Change roles* first where another company has them at work | no | yes but **J2**; tried |
+| Suspend anybody else (no `seen`) | More | only where all their companies are viewed | yes | no | yes; the call carried no `seen`; tried |
+| Reactivate: left; back on the list; no password yet | More; for a sign-in the night closed also Home and *Needs you* | on the person's page only where all is viewed; **in the night's list always (J1)** | yes; no password gives *Invited* | reads "Ask an Executive to reactivate their sign-in" | yes but **J1**; tried |
+| Unlock after wrong passwords | *Let them try again* in the band, for an hour after a refusal | yes | yes | no | yes; tried. Allowed and not offered without a refusal on record, as the drawing decided |
+| Reset the second step of sign-in | More | where one is set up and all is viewed | yes | no | yes; the command tried, the question read |
+| Sign out of browsers and phones | sections of the page | shown, no *Sign out* where they work elsewhere too | yes | no | read |
+| Move all leads | the band, *Still in the name of*, More | yes, in the companies viewed | yes | no | yes; tried by the journey |
+| What stands in the name | the person's page; HR's page | tried with a team led alone; gone once a staff list has them back | as One | HR's own page; what HR may not read is not listed, as before | a read |
+| Left and can still sign in; closed at night | Home and *Needs you* | who has a role here, no other company named | everyone | Home has the second alone, with *Put back* | tried |
+| *Left*, *Suspended* in the list | the tabs, the row, the badge | tried | tried | no | tried |
+| `?person=` | leads to the page; nobody here: the list with a sentence | tried | tried | no | tried |
+| The notice's link; the push's | the person's page; People | read | read | read | read, with their unit tests |
+
+**The join's own risks**
+- One word for one act: *Reactivate* everywhere; *Let them try again* is only the lock. Sound.
+- The number is the names: 10 for One and 11 for All, counted by hand against the names. The list is read again after an act. Sound.
+- Two companies, left one: One is told to choose All companies and reads no other company's name. A person of another company alone is on no list and in no number, and their page is not found. Sound.
+- A stale page: HR put the person back while the page was open; *Suspend* was refused with "They are not on it", now "They are on it again". Sound.
+- Migrations: 0488 to 0491 are in order. They only create four functions that no other migration defines, so nothing of the other side is replaced. `main` now has a 0488 and 0489 of its own, so this branch cannot go in with these numbers; `ab19e522b` has the same four files as 0495 to 0498, in order.
+- Words: every key of the two groups has a place.
+
+**`ab19e522b` holds the join unchanged:** no line differs in the People pages, `components/users`, `components/leaving`, their screens' helpers, the admin commands and queries, `queries/hr/leaving.ts`, the two journeys, or the words under `users` and `leaving`. HR's person page asks for the menu's `my-leave` there, and the links of what stands in a name still find their screens. Nothing is lost.
+
+| # | Rank | Where | What happens | Smallest mend |
+|---|---|---|---|---|
+| J1 | Low while `signInAfterLeaving` is `tell`; medium once it is `close`. *Confirmed*, on Home and People | `closed-last-night.tsx:68`; `NightClosedDto` has no `canChangeAccess` | Somebody the night closed is back on RCREF's list and has a role in Agro Solar Hub too. From RCREF *Reactivate* is offered, then refused: "This person also works in a company you are not viewing" | Answer `canChangeAccess` with the row, and say "Choose All companies" in place of the button, as the list above it does |
+| J2 | Low, *confirmed*, on Home and People | `left-sign-ins.tsx:58` | An Executive who left reads their own name with *Suspend*, and is refused: "You can't suspend your own access". Their own page rightly offers nothing | No button on the reader's own line; "Ask another Executive" in its place |
+| J3 | Low, *confirmed* | `person-screen.tsx:443` | With `seen` taken out of the page's *Suspend*, all 3,990 of web's unit tests pass, and the journey cancels that question. A later change could suspend somebody HR has just put back | One test, or the journey presses it there on a stale page |
+| J4 | Low, *confirmed* | `admin/users/[id]/page.tsx:85` | With the page never reading what stands in the name, the same tests pass and no journey looks for that section | One test of the page |
+
+**Rules taken out, one at a time, all put back:** `handsOver()` without who can still sign in, *Send invitation again* without the company condition, the band's *Suspend* without its step: each failed a test that names it. J3 and J4 failed none.
+
+**The builder's open items:** the phone's 4 pixels: right, low (about 5 in my picture). Beyond 100 people: right, low, read only. "Invited already" said nowhere: right, low; no screen reads `alreadyInvited`. The commands that wait for `seen`: right, no finding. The two helpers: right, no finding.
+
+**Run:** `pnpm build`; `person-leaves` and `settings-people` on a desktop and a phone, pictures ignored: 45 passed, 3 skipped (phone only); my walk. **Not run:** the dark project, every other journey, the pictures against their stored ones, the whole suites, lint and types. **Left out for time:** signing out a browser or a phone by hand, the notice and the push delivered.
