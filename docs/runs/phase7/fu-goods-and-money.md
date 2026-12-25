@@ -362,7 +362,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 ### Where it stands (25-12-2026, seat 18, lane 1198; kept true with every push)
 
-**The next step, in one line:** the journeys that this slice changes, in the light theme first (54333), then the whole security suite on a fresh database (54332), then dark and phone; what of it has run is under *Checks*.
+**The next step, in one line:** read the results of the whole security suite on 54332 and of the journeys in the dark theme on 54334 (both started at 18:50 on `c789fb387`), then the phone on 54335.
 
 **Merged into this branch:** `join/two` at `b80598ef2` (by `8601a2209`), with the lead's note (`f0d5cd1fb`). `join/two` had not moved at 17:55. Not in `join/two` and not here: `fix/fu-goods-parts` (`041495935`, lane B), whose change of `app.dispatch_ready()` divides the value of a dispatch before this slice's event of it; and `fix/fu-seller-sees` (nothing here needs its `app.goods_with_customer()`).
 
@@ -389,12 +389,15 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 |---|---|
 | Typecheck of contracts, db, ui, domain and web | clean (`4647de107`) |
 | Unit tests of `packages/domain`, `db` and `contracts` | 5,018, 259 and 408 green (`9083009d2`) |
-| The web's unit tests | 6,077 green before the merge (`5d323dec5`); not run whole since |
+| The web's unit tests | 6,713 green, 1 red on `4a72e53ad`: `ask-start.test.ts` of `join/two`, which this slice does not touch (`doors.test.ts` timed out once beside the suites and is green alone) |
 | `packages/db`, the whole suite, on 54331 | on `8601a2209`: 4,125 green, 3 red, all three the privacy register asking after `stock_return_lines.answer`; named since, and that file is green (8) |
 | `packages/domain`, the whole suite, on 54331 | on `8601a2209`: 5,696 green, 4 red: three tests that did not yet say what the slice asks (the days with a release, `noteRoom`, a list longer than a page on an aged database), mended since; and the tie of "dealers over their limit" |
-| `apps/web`, the security suite, on 54331 | running |
-| The journeys, light, on 54333 | running |
-| eslint | clean on `packages/db`, `packages/domain`, the web's `components`, `i18n` and `e2e`; not whole |
+| `apps/web`, the security suite, on 54331 | 1,315 green, 1 red: the new page was not in the inventory of `phase5.ts`; named since, that file green (49) |
+| Four of `packages/domain`'s files and all of its queries, again | 1,762 green, 1 red: `claim-work.test.ts` finds by chance a made-up number twice on an aged database |
+| `pnpm build` | passes |
+| `pnpm --filter web js-budget` | one page without a budget: `/finance/reconciliation/[voucherId]/left-over`, 178.9 kB. The file is the owner's, so its line is not written here: 188 kB (its size and 5 %) |
+| The journeys, light, on 54333 (`4647de107`) | 59 green, 6 red, mended since and run again in the dark theme: a button's spoken name did not hold its words (a real fault, two more of the kind found with it), a dealer's order planned by its own days in `finance` and `reconciliation`, and `dispatch-gates`, whose rows the seed of `home-work.ts` removed |
+| eslint | clean on `packages/db`, `packages/domain`, the web's `e2e` and on every other file that the slice changes; not whole |
 | copy-lint, prettier on what was touched | clean |
 | `check-doc-links.py` | two bad links, both of `join/two` (`fu-label-files.md`, `vs-customers.md`) |
 
@@ -413,7 +416,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 No function is called row by row in the lists: `EXPLAIN (ANALYZE)` shows index scans of the matches, and the cost is the row rule of `reconciliation_links` and `payments`, which reads the company's orders once for each branch of the sum (about 25 ms each at this size). An order's own reads execute in under 1 ms; the rest is planning. Only the counts of Tally work pass 300 ms at their 95th percentile.
 
-**Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54333 is seeded for the light journeys. 54332, 54334 and 54335 are empty: the whole suite, dark and phone.
+**Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54332 has the whole suite, 54333 the light journeys, 54334 the dark ones; 54335 is empty, for the phone.
 
 **Decided here, beyond the plan:**
 - *Dealers:* they follow the published dealers' terms whatever the lead's line of business; a customer without a lead who is no dealer follows the standard terms. The release always asks for days when the dealer has none. Only a payment due before dispatch can be let go. The oldest unpaid invoice is judged by its own share.
@@ -422,6 +425,6 @@ No function is called row by row in the lists: `EXPLAIN (ANALYZE)` shows index s
 - *Credit notes* answer the returns first come, first answered: one each, or by their sum; a rupee is allowed there alone. A note may be as large as the order's total less earlier notes and never invoiced goods. What was paid of it goes to money to give back; what was waived is neither owed nor given back. A cancelled order with a sale takes its note with nothing applied, and has a line until it does.
 - *"It was never invoiced"* lowers what no invoice asks for, the last payment first, and has no undo; a later sale and its note cancel out. The dealer's room for credit leaves such goods out.
 - *A changed answer:* to credited it frees what waits, then the newest hold, and is refused once picked; back to sent again it is refused once a note or "never invoiced" rests on it.
-- *Two breaks of `join/two`* were mended on the way (`home-waiting.ts`, `home-work.test.ts`, in `f079d1ef3`). "Dealers over their limit" in `home-work.test.ts` fails on an aged database by a tie; it is not of this slice.
+- *Three breaks of `join/two`* were mended on the way: `home-waiting.ts` and `home-work.test.ts` (in `f079d1ef3`), and the seed of the six homes, `e2e/setup/home-work.ts`, which used the ids of `dispatch-gates` and removed its orders (one line, in `b4d13a33a`). "Dealers over their limit" in `home-work.test.ts` fails on an aged database by a tie; it is not of this slice.
 
 ## Review
