@@ -1,14 +1,15 @@
-import type { ConvertingLeadDto } from '@shakti/contracts';
+import type { ConvertingLeadDto, NextActionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   boardInput,
   converterHref,
   convertingShortcut,
+  groupByRule,
   groupByStage,
   leadKey,
   movedIndex,
-  panelsFor,
   sizingKindFor,
+  tabOfAction,
 } from './converting';
 
 const key = (k: string, extra: object = {}) => ({
@@ -64,6 +65,8 @@ function lead(over: Partial<ConvertingLeadDto>): ConvertingLeadDto {
     nextCall: null,
     sizing: 'none',
     size: null,
+    sizeGap: 'size_missing',
+    quoteReady: false,
     quote: null,
     heldOrder: null,
     ...over,
@@ -111,15 +114,37 @@ describe('movedIndex', () => {
   });
 });
 
-describe('panelsFor and the addresses', () => {
-  it('offers the order panel only while an order is held', () => {
-    expect(panelsFor(undefined)).toEqual(['calls', 'sizing', 'quote']);
-    expect(panelsFor({ heldOrder: null })).toEqual(['calls', 'sizing', 'quote']);
-    expect(
-      panelsFor({
-        heldOrder: { id: 'o', soNo: 'SO', heldAt: '2030-01-01T00:00:00.000Z', grandTotal: '1.00' },
-      }),
-    ).toEqual(['calls', 'sizing', 'quote', 'order']);
+describe('what to do next, in the queue', () => {
+  const action = (rule: NextActionDto['rule'], opportunityId: string): NextActionDto => ({
+    opportunityId,
+    entityId: 1,
+    customerName: 'Dhanna Ram Bairwa',
+    rule,
+    panel: 'calls',
+    at: null,
+  });
+
+  it('keeps the order of the list and puts what one rule asks for together', () => {
+    const groups = groupByRule([
+      action('callback_due', '1'),
+      action('callback_due', '2'),
+      action('quote_ready', '3'),
+      action('callback_due', '4'),
+    ]);
+    expect(groups.map((g) => [g.rule, g.actions.map((a) => a.opportunityId)])).toEqual([
+      ['callback_due', ['1', '2', '4']],
+      ['quote_ready', ['3']],
+    ]);
+    expect(groupByRule([])).toEqual([]);
+  });
+
+  it('opens the calls for a call back or a quote to ask about, else the size', () => {
+    expect(tabOfAction(action('callback_due', '1'))).toBe('calls');
+    expect(tabOfAction(action('quote_expiring', '1'))).toBe('calls');
+    for (const rule of ['order_held', 'quote_ready', 'sizing_missing'] as const) {
+      expect(tabOfAction(action(rule, '1'))).toBe('size');
+    }
+    expect(tabOfAction(undefined)).toBe('size');
   });
 
   it('names a lead by company and id, and a converter by person and company', () => {

@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  DomainError,
   HomeListInput,
   type ConvertingBoardDto,
   type HomeLaneDto,
@@ -18,6 +19,7 @@ import {
   homeCallbacks,
   homeDispatches,
   homeOrdersByDay,
+  homeOwnVisits,
   homePastDue,
   homePeople,
   homeQuotesToday,
@@ -29,7 +31,7 @@ import {
 } from '@shakti/domain';
 import { DAY_SECTIONS, type DaySection } from '../screens/home';
 import { KINDS_OF_SECTION, LINE_ONLY_KINDS, type WaitingPart } from '../screens/home-waiting';
-import { inEach, whereAllowed } from './home-support';
+import { eachWhereAllowed, inEach, whereAllowed } from './home-support';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedInIn, testNow } from './support';
 
@@ -43,18 +45,6 @@ import { parseInput, requestMeta, signedInIn, testNow } from './support';
 const inEachDay = async <T>(
   run: (section: DaySection) => Parameters<typeof inEach<T>>[1],
 ): Promise<T[]> => (await Promise.all(DAY_SECTIONS.map((s) => inEach(s, run(s))))).flat();
-
-/** One read once in each company of a section, the companies left out where it is not theirs. */
-async function eachWhereAllowed<T>(
-  section: DaySection,
-  run: (...args: [...Parameters<Parameters<typeof inEach<T>>[1]>, now: Date]) => Promise<T>,
-): Promise<T[]> {
-  const now = (await testNow()) ?? new Date();
-  return inEach(section, async (principal, scope) => {
-    const answer = await whereAllowed(() => run(principal, scope, now));
-    return answer === undefined ? [] : [answer];
-  });
-}
 
 /** Everything that waits for the person: each kind their role in a company names. */
 export async function homeWaiting(): Promise<ActionResult<WaitingPart[]>> {
@@ -107,6 +97,9 @@ export async function homeWaitingList(rawInput: unknown): Promise<ActionResult<H
   });
 }
 
+/** The sections whose day has the goods that left and those to leave. */
+const GOODS_SECTIONS: readonly DaySection[] = ['manager', 'executive', 'store', 'inventory'];
+
 /** The lanes of the person's day, and what comes next for a caller. */
 export interface HomeDayLanes {
   lanes: HomeLaneDto[];
@@ -126,7 +119,7 @@ export async function homeDayLanes(): Promise<ActionResult<HomeDayLanes>> {
           scope,
           async (context) => {
             const day: HomeDayLanes = { lanes: [], next: [], moreCallers: 0 };
-            if (section === 'caller' || section === 'converter') {
+            if (section === 'caller' || section === 'converter' || section === 'store') {
               const own = await whereAllowed(() => homeCallbacks(context, now));
               if (own !== undefined) day.lanes.push(own.lane);
               if (own !== undefined && own.next !== null) {
@@ -145,6 +138,12 @@ export async function homeDayLanes(): Promise<ActionResult<HomeDayLanes>> {
             if (section === 'manager' || section === 'executive') {
               const visits = await whereAllowed(() => homeVisits(context, now));
               if (visits !== undefined) day.lanes.push(visits.lane);
+            }
+            if (section === 'field') {
+              const own = await whereAllowed(() => homeOwnVisits(context, now));
+              if (own !== undefined) day.lanes.push(own.lane);
+            }
+            if (GOODS_SECTIONS.includes(section)) {
               const goods = await whereAllowed(() => homeDispatches(context, now));
               if (goods !== undefined) day.lanes.push(goods.left, goods.toLeave);
             }
@@ -192,15 +191,18 @@ export async function homeOrdersMonth(): Promise<ActionResult<HomeOrdersByDayDto
   );
 }
 
-/** Money past its date, per company of the Executive. */
-export async function homePastDues(): Promise<ActionResult<HomePastDueDto[]>> {
-  return toResult('homePastDues', () =>
-    eachWhereAllowed('executive', (principal, scope, now) =>
+/** Money past its date, per company of the Executive or of Accounts; any other role is refused. */
+export async function homePastDues(section: unknown): Promise<ActionResult<HomePastDueDto[]>> {
+  return toResult('homePastDues', () => {
+    if (section !== 'executive' && section !== 'accounts') {
+      throw new DomainError('validation_failed', 'invalid section');
+    }
+    return eachWhereAllowed(section, (principal, scope, now) =>
       executeQuery(principal, scope, (context) => homePastDue(context, {}, now), {
         name: 'homePastDues',
       }),
-    ),
-  );
+    );
+  });
 }
 
 /** The projects past their days, per company of the Executive. */

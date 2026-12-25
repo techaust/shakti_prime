@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { addCostLine } from '../../actions/project-qc';
 import { COST_LINE_KINDS } from '../../screens/contract-values';
-import { moneyFromTyped } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import {
   costProblemAfterEdit,
   quantityFromTyped,
@@ -15,6 +15,7 @@ import {
 } from '../../screens/project-qc';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { ActFailure } from './act-failure';
 import { toFirstWrong } from './to-first-wrong';
@@ -39,6 +40,7 @@ export function ChargeForm({
   const guard = useLeaveGuard(typed && !pending);
   const [kind, setKind] = useState<CostLineKind>('labour');
   const [problem, setProblem] = useState<CostProblem | undefined>();
+  const commas = useSentCommas();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,6 +48,7 @@ export function ChargeForm({
     const data = new FormData(e.currentTarget);
     const quantity = quantityFromTyped(formText(data, 'quantity'));
     const rate = moneyFromTyped(formText(data, 'rate'));
+    commas.keep(e.currentTarget, ['quantity', 'rate']);
     const vendorId = kind === 'contractor' ? formText(data, 'vendorId') : '';
     const note = formText(data, 'note');
     const found: CostProblem | undefined =
@@ -136,7 +139,11 @@ export function ChargeForm({
           id="cost-quantity"
           label={t('quantity')}
           helper={t('quantityHelper')}
-          error={problem === 'quantityWrong' ? t('quantityWrong') : undefined}
+          error={
+            problem === 'quantityWrong'
+              ? (commas.said('quantity') ?? t('quantityWrong'))
+              : undefined
+          }
         >
           <Input
             name="quantity"
@@ -151,7 +158,7 @@ export function ChargeForm({
           id="cost-rate"
           label={t('rate')}
           helper={t('rateHelper')}
-          error={problem === 'rateWrong' ? t('rateWrong') : undefined}
+          error={problem === 'rateWrong' ? (commas.said('rate') ?? t('rateWrong')) : undefined}
         >
           <Input
             name="rate"

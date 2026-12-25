@@ -124,6 +124,7 @@ export function AwayForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} />}
       save={
         <Button pending={record.pending} onClick={save}>
           {t('submitRecord')}
@@ -244,7 +245,6 @@ export function AwayForm({
             }}
           />
         </Field>
-        <ActFailure failure={formFailure} />
         <button type="submit" hidden />
       </form>
       {form.question}

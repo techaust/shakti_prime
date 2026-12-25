@@ -11,7 +11,8 @@ import type { IngestLeadPort, WhatsAppHandlerDeps } from './whatsapp';
  * The lead intake for a number no customer of the company holds: I1's `crm.lead.ingest`, run as
  * the platform in that one company with the message's idempotency key, so a repeated message makes
  * no second lead. A lead already made from the same message with other details (a delivery
- * processed again) is taken as done: the chat then waits unmatched for staff.
+ * processed again) is taken as done: the chat then waits unmatched for staff. So is one whose
+ * person was erased since the message came.
  */
 export const ingestThroughCommand: IngestLeadPort = async ({ input, idempotencyKey }) => {
   try {
@@ -24,7 +25,13 @@ export const ingestThroughCommand: IngestLeadPort = async ({ input, idempotencyK
     );
     return { accountId: out.accountId };
   } catch (error) {
-    if (isDomainError(error) && error.details?.reason === 'idempotency_mismatch') return null;
+    if (
+      isDomainError(error) &&
+      (error.details?.reason === 'idempotency_mismatch' ||
+        error.details?.reason === 'whatsapp_person_erased')
+    ) {
+      return null;
+    }
     throw error;
   }
 };

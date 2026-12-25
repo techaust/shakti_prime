@@ -56,6 +56,20 @@ describe('the Integration Health contracts (docs/06-api.md §3.7)', () => {
     ).toBe(false);
   });
 
+  it('names the parts that could not be read, and always says whether there are any', () => {
+    const answer = API_FIXTURES['admin.integrations'].response;
+    const { unread, ...silent } = answer as { unread: string[] };
+    expect(unread).toEqual([]);
+    expect(IntegrationHealthResponse.safeParse(silent).success).toBe(false);
+    for (const [part, taken] of [
+      ['messaging', true],
+      ['store', false],
+    ] as const) {
+      const parsed = IntegrationHealthResponse.safeParse({ ...silent, unread: [part] });
+      expect(parsed.success).toBe(taken);
+    }
+  });
+
   it('lists a dead letter whose type left the catalogue', () => {
     expect(DeadLetteredEvent.safeParse({ ...deadLetter, type: 'crm.lead.retired' }).success).toBe(
       true,

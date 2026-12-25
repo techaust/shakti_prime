@@ -38,7 +38,7 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
   },
   {
     name: 'command-palette.tsx',
-    value: 'max-h-[min(24rem,60dvh)]',
+    value: 'max-h-[min(30rem,60dvh)]',
     why: 'the result list scrolls inside the palette, never past a phone screen',
   },
   {

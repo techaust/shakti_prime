@@ -1,12 +1,18 @@
 'use server';
 
-import { PageAddressInput } from '@shakti/contracts';
-import { executeQuery, principalForEntity, recordIsHere } from '@shakti/domain';
+import { LOOKED_AFTER_KINDS, PageAddressInput, type Principal } from '@shakti/contracts';
+import {
+  executeQuery,
+  principalForEntity,
+  recordIsHere,
+  wentToColleague,
+  type UserAccess,
+} from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import { currentSession } from '../auth/current-principal';
 import { visibleNav } from '../screens/menu-access';
-import { askedRecord, opensRecord, recordAddress } from '../shell/record-place';
+import { askedRecord, opensRecord, recordAddress, type AskedRecord } from '../shell/record-place';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
 
@@ -20,16 +26,28 @@ export interface RecordElsewhere {
   back: { entityId: number; label: string; returnTo: string };
 }
 
+/** What it says of a record that is in none of them: its kind and its list, from the address alone. */
+export interface RecordNowhere {
+  title: string;
+  body: string;
+  /** The list of that kind, when the person may open it. */
+  list: { href: Route; label: string } | null;
+}
+export type RecordPlace = ({ found: true } & RecordElsewhere) | ({ found: false } & RecordNowhere);
+
 /**
  * Whether the address that showed nothing is a record of another company the person works in: they
  * changed company with it open, or followed a link while viewing another. Asked in each of their
  * companies with the role and team they hold there, under row security, and only where that role
- * opens the page; so a record they could not read anywhere is null, exactly as one that does not
- * exist. The sentences are made here, so no page carries them until they are needed.
+ * opens the page; so of a record they could not read anywhere it says exactly what it says of one
+ * that does not exist, with words made from the address alone. Null for an address that names no
+ * record, for a part of a record's page, and for a page their role does not open. Only of a customer
+ * or a quote they were told of themselves, when its lead was theirs, does it say that a colleague
+ * has it now (`wentToColleague()`). The sentences are made here, so no page carries them until they are needed.
  */
 export async function findRecordElsewhere(
   rawInput: unknown,
-): Promise<ActionResult<RecordElsewhere | null>> {
+): Promise<ActionResult<RecordPlace | null>> {
   return toResult('findRecordElsewhere', async () => {
     const principal = await signedIn();
     const { pathname, search } = parseInput(PageAddressInput, rawInput);
@@ -56,15 +74,28 @@ export async function findRecordElsewhere(
         }),
     );
     const owner = answers.find((company) => company !== undefined);
-    if (owner === undefined) return null;
     const t = await getTranslations('recordPlace');
     const nav = await getTranslations('nav');
+    const mayList = visibleNav(principal.permissions).some((i) => i.id === asked.list.screen);
+    if (owner === undefined) {
+      // A page that is not theirs to open, or a part of the record's own page: only a screen that
+      // was not found, whatever record it asks about.
+      if (!asked.whole || !opensRecord(principal.permissions, asked)) return null;
+      const theirs = await wentOn(principal, access, requestId, asked);
+      return {
+        found: false,
+        title: t(theirs ? 'withColleague' : `missing.${asked.kind}`),
+        body: t(theirs ? 'withColleagueBody' : 'missingBody'),
+        list: mayList
+          ? { href: asked.list.href, label: t('toList', { screen: nav(asked.list.label) }) }
+          : null,
+      };
+    }
     const company = owner.entityName;
     const chosen = access.entities.find((e) => e.entityId === viewed)?.entityName;
-    const listed =
-      chosen !== undefined &&
-      visibleNav(principal.permissions).some((item) => item.id === asked.list.screen);
+    const listed = chosen !== undefined && mayList;
     return {
+      found: true,
       title: t(`title.${asked.kind}`, { company }),
       body:
         chosen === undefined
@@ -80,4 +111,29 @@ export async function findRecordElsewhere(
       },
     };
   });
+}
+
+/** Whether their own notices say that the record was theirs, in any company they work in. */
+async function wentOn(
+  principal: Principal,
+  access: UserAccess,
+  requestId: string,
+  asked: AskedRecord,
+): Promise<boolean> {
+  const kind = LOOKED_AFTER_KINDS.find((k) => k === asked.kind);
+  if (kind === undefined) return false;
+  const everywhere = { ...principal, entityIds: access.entities.map((e) => e.entityId) };
+  const answers = await Promise.all(
+    access.entities.map(async ({ entityId }) => {
+      const there = principalForEntity(everywhere, access, entityId);
+      if (there === undefined) return false;
+      return executeQuery(
+        there,
+        { requestId, entityIds: [entityId] },
+        (ctx) => wentToColleague(ctx, { kind, id: asked.id }),
+        { name: 'findRecordElsewhere' },
+      );
+    }),
+  );
+  return answers.includes(true);
 }

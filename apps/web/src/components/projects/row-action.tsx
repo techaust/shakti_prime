@@ -9,7 +9,6 @@ import Link from 'next/link';
 import type { ProjectView } from '../../screens/project-list';
 import { documentQueueHref, projectFormHref, projectHref } from '../../screens/projects';
 import { bookVisitHref, visitDayHref } from '../../screens/visit-links';
-import type { WaitingWords } from './use-waiting-words';
 
 // The question and its command come beside the list, not before it is shown.
 const AskPapers = dynamic(() => import('./ask-papers').then((m) => m.AskPapers));
@@ -51,13 +50,11 @@ export function RowAction({
   row,
   name,
   from,
-  words,
 }: {
   row: ProjectBoardRowDto;
   /** The customer and village, as the line names the project. */
   name: string;
   from: ProjectView;
-  words: WaitingWords;
 }) {
   const t = useTranslations('projects.waiting.button');
   const { waiting, step } = row;
@@ -73,7 +70,7 @@ export function RowAction({
           projectId: row.id,
           stepKey: step.key,
           customer: row.customerName,
-          ...words.askWords(row),
+          missing: waiting.papers,
         }}
       />
     );

@@ -11,11 +11,19 @@ import {
   homeView,
   visibleFigures,
 } from './inventory-home';
+import en from '../../messages/en.json';
 import { INVENTORY_HOME_FIGURES } from './contract-values';
 
 describe('the Inventory home (H4)', () => {
   it('groups every figure once, in the contract’s order', () => {
     expect(FIGURE_GROUPS.flatMap((g) => g.figures)).toEqual([...INVENTORY_HOME_FIGURES]);
+  });
+
+  it('names what is marked ready by its state, since some of it cannot leave yet', () => {
+    // The figure and the filter it opens say the same, and not what a row says that may go.
+    expect(en.inventoryHome.figures.ready).toBe('Marked ready');
+    expect(en.dispatch.filters.ready).toBe(en.inventoryHome.figures.ready);
+    expect(en.dispatch.work.ready).toBe('Ready to leave');
   });
 
   it('shows each figure whose list opens for the role, and the home only to stock readers', () => {
@@ -48,20 +56,20 @@ describe('the Inventory home (H4)', () => {
   });
 
   it('opens each figure’s list in its company, filtered to exactly what it counts', () => {
-    expect(figureHref('toPick', 2)).toBe('/inventory/dispatch?company=2&view=to_pick');
-    expect(figureHref('ready', 2)).toBe('/inventory/dispatch?company=2&view=ready');
-    expect(figureHref('ewayLapsing', 2)).toBe('/inventory/dispatch?company=2&view=in_transit');
+    expect(figureHref('toPick', 2)).toBe('/inventory/dispatch?company=2&view=to_do&kind=to_pick');
+    expect(figureHref('ready', 2)).toBe('/inventory/dispatch?company=2&view=to_do&kind=ready');
+    expect(figureHref('ewayLapsing', 2)).toBe(
+      '/inventory/dispatch?company=2&view=on_the_road&kind=bill_ends',
+    );
     expect(figureHref('reorderAlerts', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=reorder_alerts',
+      '/reports/purchase-orders?company=1&view=reorder_alerts',
     );
     expect(figureHref('awaitingApproval', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=awaiting_approval',
+      '/reports/purchase-orders?company=1&view=awaiting_approval',
     );
-    expect(figureHref('overdueOrders', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=overdue',
-    );
+    expect(figureHref('overdueOrders', 1)).toBe('/reports/purchase-orders?company=1&view=overdue');
     expect(figureHref('receiptsToday', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=received_today',
+      '/reports/purchase-orders?company=1&view=received_today',
     );
     expect(figureHref('countsOpen', 1)).toBe('/inventory/counts?company=1&state=open');
     expect(figureHref('countsCounting', 1)).toBe('/inventory/counts?company=1&state=counting');
@@ -74,12 +82,12 @@ describe('the Inventory home (H4)', () => {
       '/inventory/warranty?company=3&state=replacement_issued',
     );
     expect(figureHref('supplierClaims', 3)).toBe('/inventory/warranty?company=3&state=rma_raised');
-    expect(figureHref('belowReorder', 1)).toBe(
-      '/inventory/reports/stock-on-hand?company=1&belowReorder=1',
+    expect(figureHref('belowReorder', 1)).toBe('/inventory/stock?company=1&view=low');
+    expect(figureHref('noMovement', 1)).toBe(
+      '/inventory/stock?company=1&view=items&only=no_movement',
     );
-    expect(figureHref('noMovement', 1)).toBe('/inventory/reports/ageing?company=1&noMovement=1');
     expect(figureHref('inQuarantine', 4)).toBe(
-      '/inventory/reports/stock-on-hand?company=4&binKind=quarantine',
+      '/inventory/stock?company=4&view=items&only=in_quarantine',
     );
   });
 

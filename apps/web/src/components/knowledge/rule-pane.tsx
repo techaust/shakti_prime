@@ -2,6 +2,7 @@
 
 import type {
   PlaybookCheckWait,
+  PlaybookOtherDto,
   PlaybookPeopleDto,
   PlaybookResolution,
   PlaybookReviewDto,
@@ -27,7 +28,13 @@ export type RuleAct =
   | { kind: 'approve' }
   | { kind: 'edit' }
   | { kind: 'retire' }
-  | { kind: 'settle'; checkId: string; otherTitle: string; resolution: PlaybookResolution };
+  | {
+      kind: 'settle';
+      checkId: string;
+      /** The approved rule it stands beside, as the page showed it. */
+      other: PlaybookOtherDto;
+      resolution: PlaybookResolution;
+    };
 
 /**
  * One rule of the Playbook beside the list: what it waits for at the top, the rule, the approved
@@ -186,11 +193,11 @@ function Waits({
   }
   const { check, other } = first;
   const more = waiting.length - 1;
-  const settle = (resolution: PlaybookResolution, words: string, title: string) => (
+  const settle = (resolution: PlaybookResolution, words: string, beside: PlaybookOtherDto) => (
     <Button
       variant="secondary"
       onClick={() => {
-        onAct({ kind: 'settle', checkId: check.id, otherTitle: title, resolution });
+        onAct({ kind: 'settle', checkId: check.id, other: beside, resolution });
       }}
     >
       {words}
@@ -220,8 +227,8 @@ function Waits({
           ? {
               action: (
                 <>
-                  {settle('other_retired', t('retireOther.openButton'), other.title)}
-                  {settle('not_a_conflict', t('bothHold.openButton'), other.title)}
+                  {settle('other_retired', t('retireOther.openButton'), other)}
+                  {settle('not_a_conflict', t('bothHold.openButton'), other)}
                 </>
               ),
             }
@@ -233,6 +240,8 @@ function Waits({
 /** The approved rules a draft was compared with, each with what the check said and how it ended. */
 function Beside({ review }: { review: PlaybookReviewDto }) {
   const t = useTranslations('playbook.review');
+  const kinds = useTranslations('playbook.type');
+  const follows = useTranslations('playbook.audience');
   // Before the check has run, the band at the top says so.
   if (review.directive.checkedAt === null) return null;
   return (
@@ -251,6 +260,9 @@ function Beside({ review }: { review: PlaybookReviewDto }) {
               ) : (
                 <>
                   <p className="font-medium break-words">{other.title}</p>
+                  <p className="text-text-muted text-body-dense">
+                    {`${kinds(other.type)}. ${follows(other.audience)}`}
+                  </p>
                   <Words>{other.text}</Words>
                 </>
               )}

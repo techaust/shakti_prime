@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
-import { Key } from '../calling/calling-parts';
+import { Key } from '../calling/key';
 
 const KEYS = [
   'search',
@@ -31,13 +31,15 @@ export function KeysHelp({ open, onToggle }: { open: boolean; onToggle: (open: b
       onToggle={(e) => {
         onToggle(e.currentTarget.open);
       }}
-      className="border-border bg-surface rounded-lg border p-4"
+      className="max-md:hidden pointer-coarse:hidden"
     >
-      <summary className="text-h3 cursor-pointer">{t('title')}</summary>
-      <p id={`${id}-hint`} className="text-text-muted mt-2 text-sm">
+      <summary className="text-text-muted hover:text-text text-body-dense min-h-control flex cursor-pointer items-center font-medium">
+        {t('title')}
+      </summary>
+      <p id={`${id}-hint`} className="text-text-muted text-body-dense">
         {t('hint')}
       </p>
-      <dl aria-describedby={`${id}-hint`} className="mt-3 flex flex-col gap-2 text-sm">
+      <dl aria-describedby={`${id}-hint`} className="text-body-dense mt-3 flex flex-col gap-2">
         {KEYS.map((name) => (
           <div key={name} className="flex items-center justify-between gap-3">
             <dt className="text-text-muted">{t(`what.${name}`)}</dt>

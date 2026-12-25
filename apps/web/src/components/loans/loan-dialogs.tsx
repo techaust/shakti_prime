@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import {
@@ -24,11 +25,13 @@ import {
   waiveLoanGates,
 } from '../../actions/loans';
 import { LOAN_DISPATCH_GATES } from '../../screens/contract-values';
-import { moneyFromTyped } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { lenderNameOk, LOAN_REFERENCE } from '../../screens/loans';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
+import { useAsRead } from '../screens/use-as-read';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 export type LoanDialogKind = 'create' | 'sanction' | 'disburse' | 'reject' | 'waive';
 
@@ -102,7 +105,7 @@ function Footer({
 
 function CreateForm({ view, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(createLoan);
+  const { run, pending, failure } = useRecordCommand(createLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'lenderId',
     'lenderName',
@@ -111,6 +114,7 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
     'gates',
   ]);
   const [problem, setProblem] = useState<'lender' | 'amount' | 'reference' | undefined>();
+  const commas = useSentCommas();
   const fromList = view.lenders.length > 0;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -119,6 +123,7 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
     const data = new FormData(e.currentTarget);
     const lender = formText(data, 'lender').trim();
     const amount = amountOf(formText(data, 'amount'));
+    commas.keep(e.currentTarget, ['amount']);
     const reference = formText(data, 'reference').trim();
     const dispatch = formText(data, 'dispatch');
     const wrong = (fromList ? lender === '' : !lenderNameOk(lender))
@@ -186,7 +191,11 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
         id="loan-amount"
         label={t('create.amount')}
         helper={t('create.amountHelper')}
-        error={problem === 'amount' ? t('create.amountInvalid') : fieldError('amount')}
+        error={
+          problem === 'amount'
+            ? (commas.said('amount') ?? t('create.amountInvalid'))
+            : fieldError('amount')
+        }
       >
         <Input name="amount" inputMode="decimal" autoComplete="off" maxLength={20} required />
       </Field>
@@ -220,9 +229,10 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
 
 function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(sanctionLoan);
+  const { run, pending, failure } = useRecordCommand(sanctionLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['sanctionedAmount', 'reference']);
   const [problem, setProblem] = useState<'amount' | 'reference' | undefined>();
+  const commas = useSentCommas();
   if (loan === undefined) return null;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -230,6 +240,7 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
     if (pending || loan === undefined) return;
     const data = new FormData(e.currentTarget);
     const amount = amountOf(formText(data, 'sanctionedAmount'));
+    commas.keep(e.currentTarget, ['sanctionedAmount']);
     const reference = formText(data, 'reference').trim();
     const wrong =
       amount === undefined
@@ -262,7 +273,11 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
         id="loan-sanctioned-amount"
         label={t('sanction.amount')}
         helper={t('create.amountHelper')}
-        error={problem === 'amount' ? t('create.amountInvalid') : fieldError('sanctionedAmount')}
+        error={
+          problem === 'amount'
+            ? (commas.said('sanctionedAmount') ?? t('create.amountInvalid'))
+            : fieldError('sanctionedAmount')
+        }
       >
         <Input
           name="sanctionedAmount"
@@ -294,7 +309,7 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function DisburseForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(disburseLoan);
+  const { run, pending, failure } = useRecordCommand(disburseLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reference']);
   const [problem, setProblem] = useState<'reference' | undefined>();
   if (loan === undefined) return null;
@@ -341,15 +356,22 @@ function DisburseForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(rejectLoan);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
+  const { run, pending, failure, typed } = useRecordCommand(rejectLoan, {
+    onUnsure: onClose,
+    reasonFor: `reject:${loan?.id ?? ''}`,
+  });
+  // A loan the lender sanctioned meanwhile is not turned down unread.
+  const { seen, changed, otherFailure } = useAsRead({ state: loan?.state ?? 'applied' }, failure, {
+    state: { label: t('reject.stands'), show: (state) => t(`state.${state}`) },
+  });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['reason']);
   if (loan === undefined) return null;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending || loan === undefined) return;
     const reason = formText(new FormData(e.currentTarget), 'reason').trim();
-    run({ entityId: view.entityId, loanId: loan.id, reason }, () => {
+    run({ entityId: view.entityId, loanId: loan.id, reason, seen }, () => {
       onSaved(t('reject.saved'));
     });
   }
@@ -360,8 +382,9 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
         <DialogTitle>{t('reject.title')}</DialogTitle>
         <DialogDescription>{t('reject.intro')}</DialogDescription>
       </DialogHeader>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <Field id="loan-reject-reason" label={t('reject.reason')} error={fieldError('reason')}>
-        <Textarea name="reason" maxLength={300} rows={3} required />
+        <Textarea name="reason" defaultValue={typed} maxLength={300} rows={3} required />
       </Field>
       <FailureMessage failure={formFailure} />
       <Footer pending={pending} submit={t('reject.submit')} onClose={onClose} danger />
@@ -371,7 +394,10 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function WaiveForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(waiveLoanGates);
+  const { run, pending, failure, typed } = useRecordCommand(waiveLoanGates, {
+    onUnsure: onClose,
+    reasonFor: `waive:${loan?.id ?? ''}`,
+  });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   if (loan === undefined) return null;
 
@@ -391,7 +417,7 @@ function WaiveForm({ view, loan, onClose, onSaved }: FormProps) {
         <DialogDescription>{t('waive.intro')}</DialogDescription>
       </DialogHeader>
       <Field id="loan-waive-reason" label={t('waive.reason')} error={fieldError('reason')}>
-        <Textarea name="reason" maxLength={300} rows={3} required />
+        <Textarea name="reason" defaultValue={typed} maxLength={300} rows={3} required />
       </Field>
       <FailureMessage failure={formFailure} />
       <Footer pending={pending} submit={t('waive.submit')} onClose={onClose} />

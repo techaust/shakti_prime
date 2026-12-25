@@ -4,3 +4,6 @@ export const PRESS =
 
 /** A figure that opens the list it counts; the kit's rows and facts give it its height on a phone. */
 export const LINK = 'text-accent-text underline-offset-4 hover:underline';
+
+/** A link among other words, which its colour alone does not tell apart. */
+export const LINK_IN_WORDS = 'text-accent-text underline underline-offset-4';

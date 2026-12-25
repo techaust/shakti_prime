@@ -72,6 +72,8 @@ const pair = (n: number, check: Partial<Pair['check']> = {}): Pair => ({
   other: {
     id: ID(n),
     entityId: null,
+    type: 'policy',
+    audience: 'staff',
     title: `In force ${String(n)}`,
     text: 'Within 30 minutes.',
     state: 'approved',
@@ -260,6 +262,17 @@ describe('a clash', () => {
         checkId: ID(57),
         resolution: 'not_a_conflict',
         note: 'One is for the busy season.',
+        seen: {
+          type: 'policy',
+          audience: 'staff',
+          title: 'Rule 1',
+          text: 'Words of rule 1.',
+          otherType: 'policy',
+          otherAudience: 'staff',
+          otherTitle: 'In force 7',
+          otherText: 'Within 30 minutes.',
+          otherState: 'approved',
+        },
       },
       expect.anything(),
     );

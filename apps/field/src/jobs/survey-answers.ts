@@ -1,6 +1,7 @@
 import { PumpSizingInputs, RooftopSizingInputs } from '@shakti/contracts';
 import { SURVEY_CHOICES, surveyAnswer, type SurveyDraft } from '../capture/draft-kinds';
 import { t, type MessageKey } from '../i18n';
+import { commaWords } from '../typed-number';
 import type { LocalSurvey } from './job-records';
 
 /** The fields of each kind that a survey answers before it is submitted (`SURVEY_FIELDS`). */
@@ -76,7 +77,7 @@ export function surveyProblem(field: string, text: string): string | undefined {
     return undefined;
   }
   const value = surveyAnswer(field, text);
-  if (typeof value !== 'number') return t('survey.notNumber');
+  if (typeof value !== 'number') return commaWords(text) ?? t('survey.notNumber');
   const limit = LIMITS[field];
   if (limit === undefined || limit.safeParse(value).success) return undefined;
   if (limit.maxValue !== undefined && value > limit.maxValue) {

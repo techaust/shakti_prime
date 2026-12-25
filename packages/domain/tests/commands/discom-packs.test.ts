@@ -43,6 +43,7 @@ import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-p
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
 import { loadDiscomPackPreview } from '../../src/queries/projects/paper-gaps';
 import { readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import { asShown } from '../as-shown';
 
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): the gate's `build_pack`
 // through every path. Sending a gate and sending it again each ask for one pack in the same
@@ -192,8 +193,8 @@ async function file(order: Order, requirementKey: string, kind = requirementKey)
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((sent) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, sent)),
   ) as Promise<T>;
 }
 
@@ -223,7 +224,6 @@ const APPLICATION = {
 };
 
 /** The details of a flow just opened, as their form shows them. */
-const NOTHING_YET = { ...APPLICATION, portalApplicationNo: null, consumerNo: null, discom: null };
 
 interface Flow {
   order: Order;
@@ -245,7 +245,6 @@ async function atRegistration(): Promise<Flow> {
     projectId,
     ownerId: manager.id,
     assigneeIds: [engineer.id],
-    shown: { ownerId: null, assigneeIds: [] },
   });
   for (const [requirement, kind] of [
     ['electricity_bill', 'electricity_bill'],
@@ -256,7 +255,7 @@ async function atRegistration(): Promise<Flow> {
     await file(order, requirement, kind);
   }
   const ref = { entityId: E, projectId };
-  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION, shown: NOTHING_YET });
+  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION });
   const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref);
   const gateId = flow.gates.find((g) => g.gate === 'portal_registration')?.id;
   if (flow.stage !== 'portal_registration' || gateId === undefined) throw new Error('no gate');
@@ -444,7 +443,6 @@ describe('no field typed again (PRJ-03)', () => {
       projectId,
       ...APPLICATION,
       consumerNo: '210987650000',
-      shown: APPLICATION,
     });
     await asMigrator(
       (m) =>

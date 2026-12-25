@@ -72,6 +72,64 @@ test.describe('as HR, a statement', () => {
   });
 });
 
+test.describe('as HR, the name of the page in the tab', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('stays there while the month is searched, however slowly the answer comes', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { entityId, months } = seededUsers().incentives;
+    await page.goto(
+      `/hr/incentives?company=${String(entityId)}&month=${months[projectName()].month}`,
+    );
+    await page.evaluate(() => {
+      // Each line of a page's answer by itself, as a slow line brings it.
+      const fetch = window.fetch.bind(window);
+      window.fetch = async (...asked) => {
+        const answer = await fetch(...asked);
+        const kind = answer.headers.get('content-type') ?? '';
+        if (answer.body === null || !kind.startsWith('text/x-component')) return answer;
+        const whole = new Uint8Array(await answer.arrayBuffer());
+        const lines = new ReadableStream<Uint8Array>({
+          async start(to) {
+            let from = 0;
+            while (from < whole.length) {
+              const end = whole.indexOf(10, from);
+              const next = end === -1 ? whole.length : end + 1;
+              to.enqueue(whole.slice(from, next));
+              from = next;
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            to.close();
+          },
+        });
+        const slow = new Response(lines, { status: answer.status, headers: answer.headers });
+        Object.defineProperty(slow, 'url', { value: answer.url });
+        return slow;
+      };
+      // Every name the tab has had since, as the next task of the page finds it.
+      const names: string[] = [];
+      Object.assign(window, { names });
+      new MutationObserver(() => {
+        queueMicrotask(() => {
+          names.push(document.title);
+        });
+      }).observe(document.head, { childList: true, subtree: true, characterData: true });
+    });
+    const find = await hydrated(page.getByRole('searchbox', { name: 'Find a person' }));
+    for (const words of ['Kishan Verma', 'Nobody of this name']) {
+      await find.fill(words);
+      await expect(page).toHaveURL(new RegExp(`q=${words.replaceAll(' ', '\\+')}`), {
+        timeout: 30_000,
+      });
+    }
+    const names = () => page.evaluate(() => (window as unknown as { names: string[] }).names);
+    await expect.poll(async () => (await names()).length).toBeGreaterThan(0);
+    expect([...new Set(await names())]).toEqual(['Incentives · Shakti Prime']);
+  });
+});
+
 test.describe('as HR on a phone, a month that waits', () => {
   test.use(signedInAs('hrAdmin'));
 

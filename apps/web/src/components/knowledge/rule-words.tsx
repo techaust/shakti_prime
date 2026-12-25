@@ -1,6 +1,8 @@
 import type {
   PlaybookDirectiveAsRead,
   PlaybookDirectiveDto,
+  PlaybookOtherDto,
+  PlaybookPairAsRead,
   PlaybookWordsAsRead,
 } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
@@ -21,6 +23,37 @@ export const wordsRead = (rule: PlaybookWordsAsRead): PlaybookWordsAsRead => ({
 export const stateRead = (rule: PlaybookDirectiveDto): Pick<PlaybookDirectiveAsRead, 'state'> => ({
   state: rule.state,
 });
+
+/** A draft and the approved rule beside it, as whoever settles their clash read them. */
+export const pairRead = (
+  rule: PlaybookDirectiveDto,
+  other: PlaybookOtherDto,
+): PlaybookPairAsRead => ({
+  ...wordsRead(rule),
+  otherType: other.type,
+  otherAudience: other.audience,
+  otherTitle: other.title,
+  otherText: other.text,
+  otherState: other.state,
+});
+
+/** How each fact of a pair is named and shown: the draft's own, then the approved rule's. */
+export function usePairWords(): AsReadWords<PlaybookPairAsRead> {
+  const words = useRuleWords();
+  const t = useTranslations('playbook.form');
+  const { title, text, type, audience, state } = words;
+  return {
+    title,
+    text,
+    type,
+    audience,
+    otherTitle: { ...title, label: t('otherTitle') },
+    otherText: { ...text, label: t('otherText') },
+    otherType: { ...type, label: t('otherType') },
+    otherAudience: { ...audience, label: t('otherAudience') },
+    otherState: { ...state, label: t('otherState') },
+  };
+}
 
 /** How each fact of a rule is named and shown. */
 export function useRuleWords(): AsReadWords<PlaybookDirectiveAsRead> {

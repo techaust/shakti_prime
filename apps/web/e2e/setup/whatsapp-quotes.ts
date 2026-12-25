@@ -31,6 +31,7 @@ import {
 } from '../support/users';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureSizedLead, QUOTE_JOURNEY_IDS } from './quotes';
+import { shownQuote } from './shown-total';
 
 /** The snapshot company: the seed's accepted quote alone, so its lists show the same rows each run. */
 const E = SNAPSHOT_COMPANY.entityId;
@@ -121,11 +122,16 @@ async function ensureAcceptedQuote(executive: Principal): Promise<{ id: string; 
   );
   let quote = found;
   if (quote === undefined) {
-    const made = await executeCommand(executive, scope, createQuote, {
-      entityId: E,
-      opportunityId: lead.leadId,
-      lines: [{ itemId: QUOTE_JOURNEY_IDS.module, qty: '5' }],
-    });
+    const made = await executeCommand(
+      executive,
+      scope,
+      createQuote,
+      await shownQuote(executive, {
+        entityId: E,
+        opportunityId: lead.leadId,
+        lines: [{ itemId: QUOTE_JOURNEY_IDS.module, qty: '5' }],
+      }),
+    );
     quote = { id: made.id, quote_no: made.quoteNo, state: made.state, pdf: null };
   }
   if (quote.state === 'draft') {

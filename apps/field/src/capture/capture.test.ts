@@ -96,7 +96,7 @@ describe('a draft claim', () => {
       '1234567.05',
     ]);
     // Half a rupee as some write it, or a slip: asked again, never guessed.
-    for (const typed of ['640,50', '1,2', ',500', '1,,240', '1 240']) {
+    for (const typed of ['640,50', '1,2', ',500', '1,,240', '1 240', '1,250,000', '0,75,000']) {
       expect(moneyText(typed)).toBeUndefined();
     }
   });

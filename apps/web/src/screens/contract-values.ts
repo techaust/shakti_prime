@@ -28,6 +28,7 @@ export {
   SITE_TYPES,
   CUSTOMER_LANGUAGES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   TASK_KINDS,
@@ -65,6 +66,7 @@ export {
   WHATSAPP_MESSAGE_DIRECTIONS,
   WHATSAPP_MESSAGE_KINDS,
   WHATSAPP_MESSAGE_STATUSES,
+  CHAT_VIEWS,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_STATUSES,
   WHATSAPP_TEMPLATE_PURPOSES,
@@ -81,15 +83,19 @@ export {
   CMC_RENEW_YEARS_MAX,
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
   TARGET_METRICS,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   QUOTE_ACCEPTED_VIA,
   COMMISSION_ACCRUAL_STATES,
   SUBSIDY_SCHEMES,
   QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT,
 } from './contract-values-by-area/sales';
 
 // Lead sources and incoming messages.
@@ -161,12 +167,14 @@ export {
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT,
 } from './contract-values-by-area/lists';
 
 // Items, kits and price lists.
 export {
   ITEM_CATEGORIES,
   ITEM_UNITS,
+  PIECE_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
   PRICE_SHEET_VIEWS,
@@ -210,6 +218,7 @@ export {
   STOCK_COUNT_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_LINE_STATES,
+  STOCK_ITEMS_ONLY,
 } from './contract-values-by-area/stock';
 
 // Warranty claims.
@@ -322,6 +331,9 @@ export {
 // The help panel.
 export { HELP_FEEDBACK_MAX_LENGTH } from './contract-values-by-area/help';
 
+// The notification centre.
+export { NOTICES_SHOWN_MAX } from './contract-values-by-area/notices';
+
 // Privacy rights.
 export {
   PRIVACY_REQUEST_KINDS,
@@ -382,6 +394,8 @@ export {
   QUOTE_ORDER_GROUPS,
   JOB_COST_VARIANCE_VIEWS,
   REPORT_GROUPS,
+  REPORT_PERIODS,
+  PROJECT_CYCLE_KINDS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
 } from './contract-values-by-area/reports';

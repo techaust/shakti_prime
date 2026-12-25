@@ -1,9 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { JOURNEY_SERVER_ENV } from './setup/server-env';
-import { expect, hydrated, projectName, signedInAs, test } from './support/fixtures';
+import { expect, projectName, signedInAs, test } from './support/fixtures';
 import { WHATSAPP } from './support/users';
 import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
+import { openCustomer, openView } from './support/customers';
 
 // A real webhook delivery, end to end (docs/03-roadmap-appendix/phase2.md §5.1 and §6.1): Meta's
 // recorded message, from the project's customer of messages.spec.ts to company 1's number, signed
@@ -20,11 +21,8 @@ const deliveryOf = (text: string): string => deliveryFrom(WHATSAPP.customers[pro
  */
 async function openChat(page: Page): Promise<Locator> {
   const { name, phone } = WHATSAPP.customers[projectName()];
-  await page.goto('/customers');
-  const search = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
-  await search.fill(phone.replace(/\D/g, '').slice(-4));
-  await search.press('Enter');
-  await page.getByRole('link', { name }).first().click();
+  await openCustomer(page, name, phone.replace(/\D/g, '').slice(-4));
+  await openView(page, 'History');
   const chat = page.getByRole('region', { name: 'WhatsApp' });
   await expect(chat.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
   return chat;

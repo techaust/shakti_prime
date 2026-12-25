@@ -9,6 +9,7 @@ import {
   CustomerLanguageSchema,
   OpportunityStateSchema,
   SiteTypeSchema,
+  type ActivityType,
 } from '../crm/enums';
 import { E164Schema } from '../crm/phone';
 import { SizingKindSchema } from '../crm/sizing';
@@ -17,67 +18,8 @@ import { EntityIdSchema, IdSchema } from '../ids';
 import { ConsentDto } from '../commands/crm/customer';
 import { TagDto } from '../commands/crm/tags';
 import { TaskDto } from '../commands/crm/tasks';
-import { listSortOf } from './list-sort';
 import { pageOf } from './reads';
-import { SearchTextSchema } from './search';
-
-/**
- * Customers: by name, which the `(name, id)` index serves. Other columns would need a join or an
- * index of their own to sort a large company's customers.
- */
-export const CUSTOMER_SORT_COLUMNS = ['name'] as const;
-export const CustomerSortSchema = listSortOf(CUSTOMER_SORT_COLUMNS);
-export type CustomerSort = z.infer<typeof CustomerSortSchema>;
-
-/**
- * The customers list (`/customers`): the caller's customers in the request's companies, one row
- * per customer and company, by name. `q` finds a name, a contact's name, a village or the last
- * digits of a phone.
- */
-/** A customers search looks for a name, contact or village from three characters. */
-export const CUSTOMER_SEARCH_MIN_CHARS = 3;
-
-/** The most customers one search finds; the list says when a search found more. */
-export const CUSTOMER_SEARCH_MAX = 200;
-
-export const ListCustomersInput = z
-  .object({
-    q: SearchTextSchema.min(CUSTOMER_SEARCH_MIN_CHARS).optional(),
-    cursor: z.string().max(512).optional(),
-    limit: z.number().int().min(1).max(200).default(50),
-    sort: CustomerSortSchema.optional(),
-  })
-  .strict();
-export type ListCustomersInput = z.input<typeof ListCustomersInput>;
-
-/** A customer in the list: a phone shows only its last four digits here. */
-export const CustomerRowDto = z
-  .object({
-    /** The customer's relationship with the company: one row per customer and company. */
-    id: IdSchema,
-    accountId: IdSchema,
-    entityId: EntityIdSchema,
-    name: z.string(),
-    type: AccountTypeSchema,
-    contactName: z.string().nullable(),
-    phoneLast4: z.string().length(4).nullable(),
-    village: z.string().nullable(),
-    ownerId: IdSchema.nullable(),
-    ownerName: z.string().nullable(),
-    openLeads: z.number().int().min(0),
-  })
-  .strict();
-export type CustomerRowDto = z.infer<typeof CustomerRowDto>;
-
-export const CustomerPageDto = z
-  .object({
-    items: z.array(CustomerRowDto),
-    nextCursor: z.string().nullable(),
-    /** The search found more than `CUSTOMER_SEARCH_MAX` customers; only the first are listed. */
-    truncated: z.boolean(),
-  })
-  .strict();
-export type CustomerPageDto = z.infer<typeof CustomerPageDto>;
+import { SearchTextSchema } from './search-text';
 
 /** Account 360 (`/customers/[accountId]`): the customer as one company deals with them. */
 export const LoadAccount360Input = z
@@ -91,6 +33,7 @@ export const ContactPhoneDto = z
     e164: E164Schema,
     isPrimary: z.boolean(),
     isWhatsapp: z.boolean(),
+    /** The number is on the do-not-disturb list, by whichever record says so (`app.phone_on_dnd()`). */
     isDnd: z.boolean(),
   })
   .strict();
@@ -134,6 +77,9 @@ export const CustomerLeadDto = z
     state: OpportunityStateSchema,
     ownerId: IdSchema.nullable(),
     ownerName: z.string().nullable(),
+    /** Where the lead's place is and when it came, which tell two of one kind of work apart. */
+    village: z.string().nullable(),
+    createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     tags: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
     /** The kinds whose newest sizing is outside its limits with nobody to review it, and why. */
@@ -167,12 +113,51 @@ export type ActivityDto = z.infer<typeof ActivityDto>;
 export const TimelinePageDto = pageOf(ActivityDto);
 export type TimelinePageDto = z.infer<typeof TimelinePageDto>;
 
+/**
+ * The kinds of row a customer's history is filtered by, each with the rows it holds; every type is
+ * of one kind.
+ */
+export const TIMELINE_KINDS = {
+  calls: ['call_logged'],
+  notes: ['note'],
+  tasks: ['task_created', 'task_done', 'task_rescheduled', 'task_cancelled'],
+  leads: [
+    'lead_created',
+    'enquiry_repeated',
+    'stage_moved',
+    'assigned',
+    'nurtured',
+    'reopened',
+    'won',
+    'lost',
+    'sizing_recorded',
+    'tagged',
+    'untagged',
+    'leads_merged',
+  ],
+  details: [
+    'customer_updated',
+    'site_updated',
+    'consent_recorded',
+    'consent_withdrawn',
+    'customers_merged',
+    'customer_unmerged',
+  ],
+} as const satisfies Record<string, readonly ActivityType[]>;
+export type TimelineKind = keyof typeof TIMELINE_KINDS;
+export const TimelineKindSchema = z.enum(
+  Object.keys(TIMELINE_KINDS) as [TimelineKind, ...TimelineKind[]],
+);
+
 /** A page of a customer's timeline in one company, or of one lead's, newest first. */
 export const ListTimelineInput = z
   .object({
     entityId: EntityIdSchema,
     accountId: IdSchema.optional(),
     opportunityId: IdSchema.optional(),
+    kind: TimelineKindSchema.optional(),
+    /** Words in a note, a person's name, a call's outcome or a tag. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
   })

@@ -1,6 +1,12 @@
-import { DomainError, SalesOrderDto, SalesOrderReasonInput } from '@shakti/contracts';
+import {
+  CancelSalesOrderInput,
+  CancelSalesOrderSeen,
+  DomainError,
+  SalesOrderDto,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
@@ -61,13 +67,16 @@ async function withdrawAcceptedQuote(
  * order stays won, since the opportunity machine has no move out of won, and its next confirmed
  * order earns its own commission, the cancelled one's being cancelled. A confirmed order's
  * reservations are released with the reason and nothing of it stays backordered (H2). People only.
+ *
+ * What a cancellation undoes depends on how far the order has come, so one that has moved on since
+ * the person read it (`seen`) is not cancelled, and they are told where it stands now.
  */
 export const cancelSalesOrder = defineCommand({
   name: 'sales.order.cancel',
   permission: 'sales.order.cancel',
   minScope: 'entity',
   peopleOnly: true,
-  input: SalesOrderReasonInput,
+  input: CancelSalesOrderInput,
   output: SalesOrderDto,
   auditFields: [...ORDER_AUDIT_FIELDS, 'state', 'withdrawnReason'],
   async handler(ctx, input) {
@@ -90,6 +99,12 @@ export const cancelSalesOrder = defineCommand({
     if (cancelled.from !== 'draft' && cancelled.from !== 'confirmed') {
       throw new DomainError('internal', `cancel fired from ${String(cancelled.from)}`);
     }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { state: cancelled.from },
+      dto: CancelSalesOrderSeen,
+      by: lastChangeOf([row]),
+    });
     await writeSalesOrder(ctx, row, {
       state: cancelled.to,
       stateChangedAt: ctx.now,

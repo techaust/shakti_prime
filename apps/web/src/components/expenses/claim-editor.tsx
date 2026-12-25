@@ -24,16 +24,17 @@ import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { formatDate, formatRupees, formatTime, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees, formatTime } from '../../screens/format';
 import { istDate } from '../../screens/attendance';
 import { istToday } from '../../screens/ist';
 import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { useFieldFailure } from '../screens/failure';
-import { FormFailure } from '../screens/form-failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
@@ -122,6 +123,7 @@ export function ClaimEditor({
   const [taken, setTaken] = useState(0);
   /** What the last press found missing: of each spend, and of the claim when it has none. */
   const [problems, setProblems] = useState<ReadonlyMap<string, readonly SpendProblem[]>>(new Map());
+  const commaWords = useCommaWords();
   const [noSpends, setNoSpends] = useState(false);
   const [uploading, setUploading] = useState(0);
   /** How often the claim went to another company, which lets go of every receipt. */
@@ -438,6 +440,10 @@ export function ClaimEditor({
           {t('saveDraft')}
         </Button>
       }
+      // One about a spend stands at that spend, and goes with the receipt or job it is about.
+      failure={
+        <FailureMessage failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
+      }
       save={
         <Button
           pending={pending}
@@ -496,7 +502,11 @@ export function ClaimEditor({
                 id={`${line.id}-amount`}
                 label={t('amount')}
                 helper={t('amountHelper')}
-                error={lacks(line, 'amount') ? t('problems.amount') : undefined}
+                error={
+                  lacks(line, 'amount')
+                    ? (commaWords(line.amount) ?? t('problems.amount'))
+                    : undefined
+                }
               >
                 <Input
                   inputMode="decimal"
@@ -666,8 +676,6 @@ export function ClaimEditor({
           openAgain={{ label: t('changed.apply'), onPress: takeOffice }}
         />
       )}
-      {/* One about a spend stands at that spend, and goes with the receipt or job it is about. */}
-      <FormFailure failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
       {guard.question}
     </FormPage>
   );

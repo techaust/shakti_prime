@@ -146,6 +146,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'ConnectorHealth',
     run: (ctx) => tallyQ.readTallyConnectorHealth(ctx, NOW),
   },
+  readUnlinkedTallyConnectors: {
+    dto: 'UnlinkedConnector',
+    run: (ctx) => tallyQ.readUnlinkedTallyConnectors(ctx, NOW),
+  },
   readTallyConnectorAlerts: { dto: null, run: (ctx) => tallyQ.readTallyConnectorAlerts(ctx) },
   listTallyConnectors: { dto: 'TallyConnectorDto', run: (ctx) => tallyQ.listTallyConnectors(ctx) },
   listHeldTallySnapshots: {

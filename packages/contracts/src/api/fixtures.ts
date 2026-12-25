@@ -903,6 +903,7 @@ export const API_FIXTURES: Record<
     query: { limit: '50' },
     response: {
       generatedAt: '2026-09-27T05:06:40.000Z',
+      unread: [],
       outbox: {
         byType: [
           {
@@ -937,8 +938,22 @@ export const API_FIXTURES: Record<
             processed24h: 1409,
             failed24h: 1,
             refused24h: 0,
+            refusedWrong24h: 0,
             waiting: 2,
             oldestWaitingAt: '2026-09-27T05:06:29.000Z',
+            configured: true,
+            lastReceivedAt: '2026-09-27T05:06:41.000Z',
+            lastProcessedAt: '2026-09-27T05:06:20.000Z',
+            refusedAt: [],
+            forms: null,
+            failures: [
+              {
+                cause: 'other',
+                count: 1,
+                oldestAt: '2026-09-27T03:10:00.000Z',
+                again: [IDS.event],
+              },
+            ],
           },
         ],
         failed: {
@@ -955,6 +970,7 @@ export const API_FIXTURES: Record<
             },
           ],
         },
+        unknownNumber: { total: 0, items: [] },
       },
       deadLetters: {
         total: 1,
@@ -990,10 +1006,13 @@ export const API_FIXTURES: Record<
           health: 'ok',
           silent: false,
           reachable: true,
+          unreachableSince: null,
           lag: 3,
           problem: null,
         },
       ],
+      unlinkedConnectors: [],
+      voiceStoppedAt: null,
       whatsapp: [
         {
           entityId: 1,

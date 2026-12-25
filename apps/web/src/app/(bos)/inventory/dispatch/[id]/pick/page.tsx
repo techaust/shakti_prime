@@ -1,24 +1,23 @@
-import type { DispatchSheetDto } from '@shakti/contracts';
 import { hasGrant } from '@shakti/contracts';
+import { UPLOAD_LIMITS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
-import { readDispatchSheet } from '../../../../../../actions/dispatch';
 import { listSurplusSuggestions } from '../../../../../../actions/returns';
-import type { ActionResult } from '../../../../../../actions/result';
+import { readPickBins } from '../../../../../../actions/stock-work';
+import { factsOf } from '../../../../../../components/dispatch/dispatch-words';
+import { DispatchTasks } from '../../../../../../components/dispatch/dispatch-tasks';
 import { PickingScreen } from '../../../../../../components/dispatch/picking-screen';
 import { LeftoverStock } from '../../../../../../components/returns/leftover-stock';
-import { FailureMessage } from '../../../../../../components/screens/failure';
+import { ReadFailed } from '../../../../../../components/screens/read-failed';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { dispatchHref } from '../../../../../../screens/dispatch';
-import { dispatchCompanies } from '../../companies';
 import { firstFailure } from '../../../../../../screens/result';
+import { grantsIn, readDispatchOf } from '../../read';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(
@@ -29,69 +28,109 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Picking a dispatch by scan (docs/03-roadmap-appendix/phase3.md §8.1): only a draft dispatch, for a
- * holder of `inventory.dispatch.write` in its company; any other goes back to its sheet.
+ * holder of `inventory.dispatch.write` in its company; any other goes back to its page.
  */
 export default async function PickPage({ params }: { params: Promise<{ id: string }> }) {
   const { principal, access } = await screenAccess(navRequires('inventory-dispatch'));
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
-  const t = await getTranslations('dispatch');
-  let result: ActionResult<DispatchSheetDto> | undefined;
-  for (const entityId of Object.keys(dispatchCompanies(principal, access.entities)).map(Number)) {
-    result = await readDispatchSheet({ entityId, dispatchId: id });
-    if (result.ok || result.error !== 'dispatch_missing') break;
-  }
-  if (result === undefined || (!result.ok && result.error === 'dispatch_missing')) notFound();
+  const result = await readDispatchOf(principal, access, id);
+  if (result === undefined) notFound();
+  const [t, shelf] = await Promise.all([
+    getTranslations('dispatch'),
+    getTranslations('inventory.shelf'),
+  ]);
   if (!result.ok) {
     return (
-      <Page title={t('picking.title')}>
-        <FailureMessage failure={firstFailure(result)} />
+      <Page
+        width="form"
+        title={t('picking.title')}
+        back={{ href: '/inventory/dispatch', label: t('title') }}
+      >
+        <ReadFailed
+          title={t('sheet.failed')}
+          failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
+        />
       </Page>
     );
   }
   const dispatch = result.data;
-  const grants =
-    access.entities.find((e) => e.entityId === dispatch.entityId)?.grants ?? principal.permissions;
-  if (dispatch.state !== 'draft' || !hasGrant(grants, 'inventory.dispatch.write', 'entity')) {
+  const { entityId } = dispatch;
+  if (
+    dispatch.state !== 'draft' ||
+    !hasGrant(grantsIn(principal, access, entityId), 'inventory.dispatch.write', 'entity')
+  ) {
     redirect(dispatchHref(dispatch.id));
   }
-  // R2: leftover stock of the lines' items, which a line may take in place of picked stock.
-  const suggestions =
+  const [bins, suggestions] = await Promise.all([
+    readPickBins({ entityId, dispatchId: dispatch.id }),
+    // R2: leftover stock of the lines' items, which a line may take in place of picked stock.
     dispatch.kind !== 'transfer' && dispatch.lines.length > 0
-      ? await listSurplusSuggestions({
-          entityId: dispatch.entityId,
-          itemIds: [...new Set(dispatch.lines.map((l) => l.itemId))],
+      ? listSurplusSuggestions({
+          entityId,
+          itemIds: [...new Set(dispatch.lines.map((line) => line.itemId))],
           dispatchId: dispatch.id,
         })
-      : undefined;
+      : undefined,
+  ]);
+  const binsOf = new Map(
+    (bins.ok ? bins.data.lines : []).map((line) => [
+      line.lineId,
+      // A bin a live count hides is said to be hidden, not that there is none.
+      line.bins.length === 0 && line.counted ? [shelf('counted')] : line.bins.map((b) => b.code),
+    ]),
+  );
+  const lines = dispatch.lines
+    .map((line) => ({
+      id: line.id,
+      itemName: line.itemName,
+      sku: line.sku,
+      unit: line.unit,
+      tracked: line.tracked,
+      qty: line.qty,
+      qtyPicked: line.qtyPicked,
+      bins: binsOf.get(line.id) ?? [],
+    }))
+    // In the order of the bins, so the store walks its shelves once; a line with no bin comes last.
+    .toSorted((a, b) =>
+      (a.bins[0] ?? '\uffff').localeCompare(b.bins[0] ?? '\uffff', 'en', { numeric: true }),
+    );
+  const photo = UPLOAD_LIMITS.arrival_photo;
   return (
-    <Page
-      title={t('picking.heading', { number: dispatch.dispatchNo })}
-      description={t('picking.intro')}
+    <DispatchTasks
+      dispatch={factsOf(dispatch)}
+      packageIds={[]}
+      photoLimit={{ contentTypes: photo?.contentTypes ?? [], maxBytes: photo?.maxBytes ?? 0 }}
+      start={undefined}
     >
-      {suggestions?.ok === true ? (
-        <div className="mx-auto w-full max-w-md">
+      <PickingScreen
+        entityId={entityId}
+        dispatchId={dispatch.id}
+        customer={
+          dispatch.kind === 'transfer'
+            ? t('toHub', { hub: dispatch.toHubName ?? '' })
+            : (dispatch.customerName ?? dispatch.soNo ?? t('orderHidden'))
+        }
+        about={t('picking.about', {
+          number: String(dispatch.dispatchNo),
+          hub: dispatch.fromHubName,
+        })}
+        lines={lines}
+      >
+        {suggestions?.ok === true ? (
           <LeftoverStock
-            entityId={dispatch.entityId}
+            entityId={entityId}
             dispatchId={dispatch.id}
-            lines={dispatch.lines.map((l) => ({
-              id: l.id,
-              itemId: l.itemId,
-              itemName: l.itemName,
-              open: Number(l.qty) - Number(l.qtyPicked),
+            lines={dispatch.lines.map((line) => ({
+              id: line.id,
+              itemId: line.itemId,
+              itemName: line.itemName,
+              open: Number(line.qty) - Number(line.qtyPicked),
             }))}
             suggestions={suggestions.data}
             canUse
           />
-        </div>
-      ) : null}
-      <PickingScreen
-        // R2: a fresh screen when leftover stock changes a line, so its quantity starts from what is left.
-        key={dispatch.lines.map((l) => l.qtyPicked).join(',')}
-        entityId={dispatch.entityId}
-        dispatchId={dispatch.id}
-        lines={dispatch.lines}
-      />
-    </Page>
+        ) : null}
+      </PickingScreen>
+    </DispatchTasks>
   );
 }

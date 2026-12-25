@@ -44,8 +44,8 @@ export const LATER_GROUP: FigureGroup = 'health';
 
 /**
  * The menu screen of the list each figure counts: the figure shows only where it opens. The
- * purchasing figures and stock health open the stock reports, which open with the Inventory
- * overview.
+ * purchasing figures open their stock report, which opens with the Inventory overview: no list of
+ * purchase orders shows exactly what each counts.
  */
 const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   toPick: 'inventory-dispatch',
@@ -62,9 +62,9 @@ const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   claimsSerialIdentified: 'inventory-warranty',
   claimsReplacementIssued: 'inventory-warranty',
   supplierClaims: 'inventory-warranty',
-  belowReorder: 'inventory-home',
-  noMovement: 'inventory-home',
-  inQuarantine: 'inventory-home',
+  belowReorder: 'inventory-stock',
+  noMovement: 'inventory-stock',
+  inQuarantine: 'inventory-stock',
 };
 
 /** The figures a person sees in a company, from their grants there: those whose list opens. */
@@ -104,11 +104,11 @@ export function figureHref(figure: InventoryHomeFigure, entityId: number): Route
   const company = String(entityId);
   switch (figure) {
     case 'toPick':
-      return `/inventory/dispatch?company=${company}&view=to_pick` as Route;
+      return `/inventory/dispatch?company=${company}&view=to_do&kind=to_pick` as Route;
     case 'ready':
-      return `/inventory/dispatch?company=${company}&view=ready` as Route;
+      return `/inventory/dispatch?company=${company}&view=to_do&kind=ready` as Route;
     case 'ewayLapsing':
-      return `/inventory/dispatch?company=${company}&view=in_transit` as Route;
+      return `/inventory/dispatch?company=${company}&view=on_the_road&kind=bill_ends` as Route;
     case 'reorderAlerts':
       return report(entityId, 'purchase_orders', { view: 'reorder_alerts' });
     case 'awaitingApproval':
@@ -127,11 +127,11 @@ export function figureHref(figure: InventoryHomeFigure, entityId: number): Route
     case 'supplierClaims':
       return `/inventory/warranty?company=${company}&state=${CLAIM_STATE[figure] ?? ''}` as Route;
     case 'belowReorder':
-      return report(entityId, 'stock_on_hand', { belowReorder: '1' });
+      return `/inventory/stock?company=${company}&view=low` as Route;
     case 'noMovement':
-      return report(entityId, 'ageing', { noMovement: '1' });
+      return `/inventory/stock?company=${company}&view=items&only=no_movement` as Route;
     case 'inQuarantine':
-      return report(entityId, 'stock_on_hand', { binKind: 'quarantine' });
+      return `/inventory/stock?company=${company}&view=items&only=in_quarantine` as Route;
   }
 }
 

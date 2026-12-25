@@ -4,6 +4,7 @@ import { SegmentSchema } from '../crm/enums';
 import { CustomerLoanStateSchema } from '../crm/loans';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StockValuationDto } from '../inventory/stock';
+import { ProjectSegmentSchema } from '../projects/enums';
 import { SUBSIDY_GATE_KEYS, SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
 // RP1b's reports (point 7): the job-cost variance and the incentive statements.
 import {
@@ -87,9 +88,9 @@ const PeriodAnswer = {
   truncated: z.boolean(),
 };
 
-// Funnel by source, campaign and caller.
+// Funnel by source, campaign, caller and business line.
 
-export const FUNNEL_GROUPS = ['source', 'campaign', 'caller'] as const;
+export const FUNNEL_GROUPS = ['source', 'campaign', 'caller', 'segment'] as const;
 export const FunnelGroupSchema = z.enum(FUNNEL_GROUPS);
 export type FunnelGroup = z.infer<typeof FunnelGroupSchema>;
 
@@ -111,9 +112,9 @@ export type FunnelFiguresDto = z.infer<typeof FunnelFiguresDto>;
 
 /**
  * One group of the funnel: a source (`key` its id), a campaign (`key` its name as the lead
- * carries it) or a caller (`key` the lead's owner). A null `key` is the leads with none: no
- * source, no campaign, or no owner. `name` is the source's or caller's name; a campaign's is
- * its key.
+ * carries it), a caller (`key` the lead's owner) or a business line (`key` the segment, which every
+ * lead has). A null `key` is the leads with none: no source, no campaign, or no owner. `name` is
+ * the source's or caller's name; a campaign's is its key, and a business line has none.
  */
 export const FunnelRowDto = FunnelFiguresDto.extend({
   key: z.string().nullable(),
@@ -254,14 +255,26 @@ export type FulfilmentDto = z.infer<typeof FulfilmentDto>;
 
 // Project cycle time per step.
 
-export const ProjectCycleFilters = z.object({ ...PeriodFilters }).strict();
+/**
+ * One kind of project at a time, by the flow it follows: a business line's own checklist, or PM
+ * Surya Ghar's, whose projects have stages and gates in place of steps.
+ */
+export const PROJECT_CYCLE_KINDS = [...ProjectSegmentSchema.options, 'surya_ghar'] as const;
+export const ProjectCycleKindSchema = z.enum(PROJECT_CYCLE_KINDS);
+export type ProjectCycleKind = z.infer<typeof ProjectCycleKindSchema>;
+
+export const ProjectCycleFilters = z
+  .object({ ...PeriodFilters, kind: ProjectCycleKindSchema.optional() })
+  .strict();
 export const ProjectCycleInput = ProjectCycleFilters.extend({ entityId: EntityIdSchema }).strict();
 export type ProjectCycleInput = z.input<typeof ProjectCycleInput>;
 
 /**
  * One step of the projects started in the period: how many did it, skipped it or still have it
- * open, and the median days from the step before it was done (or the project's start) to it
- * being done, skipped steps left out; null when none did it.
+ * open, and the days from the step before it was done (or the project's start) to it being done,
+ * skipped steps left out: the median, and the days nine in ten took at most; null when none did
+ * it. `waitingNow` counts the active projects whose current step it is, whenever they started: the
+ * projects list by that step (and business line) in progress.
  */
 export const ProjectCycleRowDto = z
   .object({
@@ -273,6 +286,8 @@ export const ProjectCycleRowDto = z
     skipped: count,
     open: count,
     medianDays: z.number().nullable(),
+    p90Days: z.number().nullable(),
+    waitingNow: count,
   })
   .strict();
 export type ProjectCycleRowDto = z.infer<typeof ProjectCycleRowDto>;
@@ -300,6 +315,8 @@ export const ProjectCycleDto = z
   .object({
     report: z.literal('project_cycle'),
     ...PeriodAnswer,
+    /** The kind of project read; null for every kind together. */
+    kind: ProjectCycleKindSchema.nullable(),
     /** The projects started in the period, other than cancelled ones. */
     projects: count,
     rows: z.array(ProjectCycleRowDto).max(REPORT_ROWS_MAX.project_cycle),

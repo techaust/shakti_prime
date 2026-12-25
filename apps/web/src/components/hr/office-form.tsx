@@ -5,6 +5,7 @@ import { Button, Field, Input } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { NumberStepper } from '@shakti/ui/number-stepper';
+import { numberProblem } from '@shakti/ui/number-value';
 import { RadioField } from '@shakti/ui/radio-field';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -71,7 +72,11 @@ export function OfficeForm({
   const problems = {
     'office-name': values.name.trim() === '' ? t('nameMissing') : undefined,
     'office-place': placeProblem === undefined ? undefined : t(placeProblem),
-    'office-within': values.within === null ? t('withinMissing') : undefined,
+    // The box hands over what is typed, one outside the range too.
+    'office-within':
+      values.within === null || numberProblem(values.within, { ...WITHIN, decimals: 0 })
+        ? t('withinWrong', WITHIN)
+        : undefined,
   };
   const placeSaid =
     tried || read.kind === 'link' || (left && read.kind !== 'empty' && !('lat' in read))

@@ -44,7 +44,7 @@ export function useCorrectionsDownload(job: ImportJobDto): {
   failure: CommandFailure | undefined;
 } {
   const t = useTranslations('imports.check');
-  const { problem } = useRowSentences(screenKind(job.kind));
+  const { problem } = useRowSentences(screenKind(job.kind), job.mapping);
   const { load, pending, failure } = useQuery<ImportRowDto[]>();
   return {
     pending,

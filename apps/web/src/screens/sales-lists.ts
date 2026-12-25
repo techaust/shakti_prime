@@ -27,13 +27,22 @@ export function idOf(params: AddressParams, name: string): string | undefined {
   return value !== undefined && ID.test(value) ? value : undefined;
 }
 
-/** The same list with another view open: the search and whose stay, the rest starts over. */
-export function viewHref(path: '/quotes' | '/orders', view: string, params: AddressParams): Route {
+/**
+ * The same list with another view open: the search and whose stay, and what is shown of it (`show`)
+ * where that view offers it too; the rest starts over.
+ */
+export function viewHref(
+  path: '/quotes' | '/orders',
+  view: string,
+  params: AddressParams,
+  show?: string,
+): Route {
   const next = new URLSearchParams({ view });
   for (const name of ['q', 'by']) {
     const value = one(params, name);
     if (value !== undefined) next.set(name, value);
   }
+  if (show !== undefined) next.set('show', show);
   return `${path}?${next.toString()}` as Route;
 }
 

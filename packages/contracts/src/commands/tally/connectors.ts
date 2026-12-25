@@ -88,7 +88,7 @@ export const TallyKeysAsRead = z.object({
 export type TallyKeysAsRead = z.infer<typeof TallyKeysAsRead>;
 
 export const RotateTallyConnectorRequest = z
-  .object({ connectorId: IdSchema, seen: TallyKeysAsRead.strict().optional() })
+  .object({ connectorId: IdSchema, seen: TallyKeysAsRead.strict() })
   .strict();
 export type RotateTallyConnectorRequest = z.input<typeof RotateTallyConnectorRequest>;
 
@@ -97,7 +97,7 @@ export const RotateTallyConnectorInput = z
   .object({
     connectorId: IdSchema,
     key: ConnectorKeySchema,
-    seen: TallyKeysAsRead.strict().optional(),
+    seen: TallyKeysAsRead.strict(),
   })
   .strict();
 export type RotateTallyConnectorInput = z.input<typeof RotateTallyConnectorInput>;

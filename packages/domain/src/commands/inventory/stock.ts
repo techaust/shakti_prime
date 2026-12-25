@@ -24,6 +24,7 @@ import {
 } from '../../state-machines/machines/serial';
 import { REVERSAL, TRANSFER, type StockMoveLine } from '../../stock/move';
 import { postStockMoves } from '../../stock/post';
+import { assertWholePieces } from '../../stock/whole-pieces';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { fromMilli, toMilli } from './counts-plan';
 
@@ -46,12 +47,17 @@ const STOCK_RACES = {
 
 interface ItemFacts {
   id: string;
+  unit: string;
   isSerialTracked: boolean;
 }
 
 async function itemFacts(ctx: CommandContext, itemId: string): Promise<ItemFacts> {
   const [item] = await ctx.tx
-    .select({ id: schema.items.id, isSerialTracked: schema.items.isSerialTracked })
+    .select({
+      id: schema.items.id,
+      unit: schema.items.unit,
+      isSerialTracked: schema.items.isSerialTracked,
+    })
     .from(schema.items)
     .where(eq(schema.items.id, itemId))
     .limit(1);
@@ -61,7 +67,7 @@ async function itemFacts(ctx: CommandContext, itemId: string): Promise<ItemFacts
   return item;
 }
 
-/** A quantity of an untracked item, or the serials of a tracked one, as the item needs. */
+/** A quantity of an untracked item, whole where it is counted in pieces, or a tracked one's serials. */
 function assertWhat(
   item: ItemFacts,
   input: { qty?: string | undefined; serialNos?: string[] | undefined },
@@ -76,6 +82,7 @@ function assertWhat(
       reason: 'stock_serial_untracked',
     });
   }
+  if (input.qty !== undefined) assertWholePieces(item.unit, input.qty);
 }
 
 interface SerialFacts extends SerialRecord {

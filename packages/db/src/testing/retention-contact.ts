@@ -150,6 +150,7 @@ const ENTRIES = {
     ignores: [
       'answered_at',
       'ended_at',
+      'erased_at',
       'summary_claimed_until',
       'transcript_failed_at',
       'transcript_requested_at',
@@ -224,6 +225,11 @@ const ENTRIES = {
   visit_offers: keeps(['chosen_at', 'created_at', 'ends_at', 'expires_at', 'starts_at']),
 
   // A record beside something that is asked for itself.
+  agent_runs: {
+    counts: [],
+    ignores: ['created_at'],
+    why: 'An assistant’s run over a chat or a call of theirs; the message, the call or the action it made counts.',
+  },
   agent_run_traces: {
     counts: [],
     ignores: ['created_at'],

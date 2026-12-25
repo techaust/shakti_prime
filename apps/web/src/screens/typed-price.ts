@@ -1,5 +1,5 @@
 // What a price typed on a list means, before anything is sent (docs/01-blueprint.md §8.3).
-import { moneyFromTyped } from './format';
+import { moneyFromTyped } from './typed-money';
 
 /** What to do with what was typed over a price: nothing, send it, or say what is wrong. */
 export type TypedPrice =

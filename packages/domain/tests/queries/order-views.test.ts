@@ -10,7 +10,11 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { homeCredit } from '../../src/queries/home/home';
-import { listOrderView } from '../../src/queries/sales/order-views';
+import {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from '../../src/queries/sales/order-views';
 
 // The views of /orders. The rows are inserted as they stand (their making has its own suites),
 // named by the fy they carry; the counts of a view are checked against its own list.
@@ -25,6 +29,9 @@ const HELD_AT = '2026-11-03T06:00:00.000Z';
 const CONFIRMED_AT = '2026-11-04T06:00:00.000Z';
 const READY_AT = '2026-11-05T06:00:00.000Z';
 const MADE_AT = '2026-11-02T06:00:00.000Z';
+
+/** Views read to their end, a few rows a page: on a database used before they are long. */
+const READ_TO_THE_END_MS = 120_000;
 
 interface Made {
   name: string;
@@ -152,7 +159,7 @@ beforeAll(async () => {
     teamId: other,
     state: 'draft',
     held: true,
-    customer: 'Order views Gopalaram',
+    customer: 'Zubirgopalaram',
   });
   await order({
     name: 'second',
@@ -160,7 +167,7 @@ beforeAll(async () => {
     entityId: 2,
     teamId: teams.two,
     state: 'draft',
-    customer: 'Order views Gopal Stores',
+    customer: 'Zubirgopal Stores',
   });
 });
 
@@ -222,6 +229,49 @@ describe('the views of the orders list', () => {
     expect(since('ready')).toBe(READY_AT);
   });
 
+  it('say the same on the page of one order, to whoever reads it', async () => {
+    const { rows } = await view(maker, 'all');
+    expect(rows.length).toBeGreaterThan(10);
+    for (const { id, wait, since } of rows) {
+      const own = await withRequestContext(maker, {}, (ctx) =>
+        readOrderWait(ctx, { entityId: 1, orderId: id }),
+      );
+      expect(own).toEqual({ wait, since, known: true });
+    }
+    const colleague = { entityId: 1, orderId: ids.colleague };
+    await expect(
+      withRequestContext(maker, {}, (ctx) => readOrderWait(ctx, colleague)),
+    ).rejects.toMatchObject({ details: { reason: 'order_missing' } });
+    const manager = await createTestPrincipal('inventory_manager', [1]);
+    await expect(
+      withRequestContext(manager, {}, (ctx) => readOrderWait(ctx, colleague)),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('are not known once the reader no longer reads the customer, never that nothing stops it', async () => {
+    const order = { entityId: 1, orderId: ids.loan };
+    const read = () => withRequestContext(maker, {}, (ctx) => readOrderWait(ctx, order));
+    // The customer is somebody else's, and the lead they read it by is put away.
+    const move = (owner: string, team: string, archived: string | null) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update account_entities set owner_id = ${owner}, team_id = ${team}
+                    where account_id = (select account_id from sales_orders where id = ${order.orderId ?? ''})`;
+          await tx`update opportunities set archived_at = ${archived}
+                    where id = (select opportunity_id from sales_orders where id = ${order.orderId ?? ''})`;
+        }),
+      );
+    const other = await createTestTeam(1, 'order views third team');
+    await move(lead.id, other, MADE_AT);
+    try {
+      expect(await read()).toEqual({ wait: null, since: null, known: false });
+    } finally {
+      await move(maker.id, teams.one, null);
+    }
+    expect(await read()).toMatchObject({ wait: 'loan', known: true });
+  });
+
   it('put every other order on the way, among the delivered or in all', async () => {
     const onTheWay = await view(maker, 'on_the_way');
     expect(onTheWay.names).toEqual(['left', 'moving']);
@@ -237,24 +287,32 @@ describe('the views of the orders list', () => {
     expect((await view(maker, 'all', { state: 'cancelled' })).names).toEqual(['cancelled']);
   });
 
-  it('count as many as they list, for each reader over what they read', async () => {
-    const exec = await createTestPrincipal('executive');
-    const readers: [Principal, string[], number][] = [
-      [maker, ATTENTION, 2],
-      [lead, [...ATTENTION, 'second'].sort(), 3],
-      [exec, [...ATTENTION, 'colleague', 'second'].sort(), 7],
-      [await createTestPrincipal('general_manager', [1]), [...ATTENTION, 'colleague'].sort(), 100],
-      [await createTestPrincipal('accounts', [2]), ['second'], 100],
-      [await createTestPrincipal('project_manager', [2]), ['second'], 100],
-    ];
-    for (const [who, attention, limit] of readers) {
-      expect((await view(who, 'attention', { limit })).names).toEqual(attention);
-      const { counts } = await view(who, 'all');
-      for (const name of ORDER_VIEWS) {
-        expect(counts?.[name], name).toBe((await view(who, name)).rows.length);
+  it(
+    'count as many as they list, for each reader over what they read',
+    async () => {
+      const exec = await createTestPrincipal('executive');
+      const readers: [Principal, string[], number][] = [
+        [maker, ATTENTION, 2],
+        [lead, [...ATTENTION, 'second'].sort(), 3],
+        [exec, [...ATTENTION, 'colleague', 'second'].sort(), 7],
+        [
+          await createTestPrincipal('general_manager', [1]),
+          [...ATTENTION, 'colleague'].sort(),
+          100,
+        ],
+        [await createTestPrincipal('accounts', [2]), ['second'], 100],
+        [await createTestPrincipal('project_manager', [2]), ['second'], 100],
+      ];
+      for (const [who, attention, limit] of readers) {
+        expect((await view(who, 'attention', { limit })).names).toEqual(attention);
+        const { counts } = await view(who, 'all');
+        for (const name of ORDER_VIEWS) {
+          expect(counts?.[name], name).toBe((await view(who, name)).rows.length);
+        }
       }
-    }
-  });
+    },
+    READ_TO_THE_END_MS,
+  );
 
   it('count for Held for credit what Home counts', async () => {
     const exec = await createTestPrincipal('executive');
@@ -269,6 +327,26 @@ describe('the views of the orders list', () => {
       'colleague',
       'held',
     ]);
+  });
+
+  it('count behind each tab what it opens: under the filter only where the view has it', async () => {
+    const exec = await createTestPrincipal('executive');
+    const whole = (await view(exec, 'all')).counts;
+    const held = (await view(exec, 'attention', { heldForCredit: true })).counts;
+    expect(held).toEqual({
+      attention: (await view(exec, 'attention', { heldForCredit: true })).rows.length,
+      on_the_way: whole?.on_the_way,
+      delivered: whole?.delivered,
+      all: (await view(exec, 'all', { heldForCredit: true })).rows.length,
+    });
+    expect(held?.attention).toBeLessThan(whole?.attention ?? 0);
+    expect(whole?.delivered).toBeGreaterThan(0);
+    // A state is offered on all orders alone, and one named on another view does not empty it.
+    const closed = (await view(exec, 'all', { state: 'closed' })).counts;
+    expect(closed).toEqual({ ...whole, all: closed?.all });
+    expect((await view(exec, 'delivered', { heldForCredit: true })).rows).toHaveLength(
+      whole?.delivered ?? -1,
+    );
   });
 
   it('never name the lender, the loan’s amount or its reference', async () => {
@@ -288,8 +366,8 @@ describe('the views of the orders list', () => {
     ]);
   });
 
-  it('say nothing of payments to a reader the payment gate does not answer', async () => {
-    // A store manager who owns the same customers: the gate refuses them, so the next wait shows.
+  it('say that a payment is awaited to whoever reads the order, and never how much', async () => {
+    // Neither role reads payments or sends goods; each owns the customer of the order.
     const store = await createTestPrincipal('store_manager', [1], { teamId: teams.one });
     const caller = await createTestPrincipal('tele_caller_cc', [1], { teamId: teams.one });
     for (const who of [store, caller]) {
@@ -298,26 +376,24 @@ describe('the views of the orders list', () => {
                   where account_id = (select account_id from sales_orders where id = ${ids.pays ?? ''})`,
       );
       const page = await view(who, 'attention');
-      expect(page.waits).toEqual({ pays: 'loan' });
-      expect(page.page.paymentsKnown).toBe(false);
+      expect(page.waits, who.roleKey).toEqual({ pays: 'payment' });
       expect(page.counts).toEqual({ attention: 1, on_the_way: 0, delivered: 0, all: 1 });
     }
     await asMigrator(
       (m) => m`update account_entities set owner_id = ${maker.id}
                 where account_id = (select account_id from sales_orders where id = ${ids.pays ?? ''})`,
     );
-    expect((await view(maker, 'attention')).page.paymentsKnown).toBe(true);
   });
 
   it('are searched by the customer’s name or the number, and kept to one maker', async () => {
     const exec = await createTestPrincipal('executive');
-    const named = await view(exec, 'attention', { q: 'gopal' });
+    const named = await view(exec, 'attention', { q: 'zubirgopal' });
     expect(named.names).toEqual(['colleague', 'second']);
     expect(named.counts).toEqual({ attention: 2, on_the_way: 0, delivered: 0, all: 2 });
     expect(named.page.searchCapped).toBe(false);
     expect((await view(exec, 'all', { q: 'views/so/invoiced' })).names).toEqual(['invoiced']);
     expect((await view(exec, 'all', { q: 'inv_iced' })).names).toEqual([]);
-    expect((await view(maker, 'all', { q: 'gopal' })).names).toEqual([]);
+    expect((await view(maker, 'all', { q: 'zubirgopal' })).names).toEqual([]);
     expect((await view(maker, 'all', { q: 'views/so/colleague' })).names).toEqual([]);
     expect((await view(exec, 'attention', { madeBy: maker.id })).names).toEqual(ATTENTION);
     expect((await view(lead, 'attention', { entityId: 2 })).names).toEqual(['second']);
@@ -331,6 +407,111 @@ describe('the views of the orders list', () => {
     }
     await expect(
       view(await createTestVoicePrincipal('executive', [1]), 'all'),
+    ).rejects.toMatchObject({ details: { reason: 'people_only' } });
+  });
+});
+
+describe('the views of whoever sends the goods and reads no order in full', () => {
+  let manager: Principal;
+  beforeAll(async () => {
+    manager = await createTestPrincipal('inventory_manager', [1, 2]);
+  });
+
+  /** Every page of a view without prices, as `view()` reads the full one. */
+  async function without(who: Principal, name: OrderView, options: object = {}) {
+    const read = (cursor?: string) =>
+      withRequestContext(who, {}, (ctx) =>
+        listOrderViewWithoutPrices(ctx, {
+          view: name,
+          limit: 100,
+          ...options,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+    const first = await read();
+    const rows = [...first.items];
+    let cursor = first.nextCursor;
+    while (cursor !== null) {
+      const next = await read(cursor);
+      expect(next.counts).toBeNull();
+      rows.push(...next.items);
+      cursor = next.nextCursor;
+    }
+    return { page: first, rows, counts: first.counts };
+  }
+
+  it(
+    'hold the orders an Executive’s hold, with the same wait and day, and count the same',
+    async () => {
+      const exec = await createTestPrincipal('executive', [1, 2]);
+      for (const name of ORDER_VIEWS) {
+        for (const options of [
+          { limit: 3 },
+          { entityId: 2 },
+          { q: 'zubirgopal' },
+          { q: 'views/so/invoiced' },
+          { q: 'inv_iced' },
+          { heldForCredit: true },
+          { state: 'cancelled' },
+        ]) {
+          const full = await view(exec, name, options);
+          const mine = await without(manager, name, options);
+          const label = `${name} ${JSON.stringify(options)}`;
+          expect(mine.counts, label).toEqual(full.counts);
+          expect(mine.rows, label).toEqual(
+            full.rows.map((row) =>
+              Object.fromEntries(
+                Object.entries(row).filter(([key]) => key !== 'grandTotal' && key !== 'madeByName'),
+              ),
+            ),
+          );
+          expect(mine.counts?.[name], label).toBe(mine.rows.length);
+        }
+      }
+      // The rows compared are there: this file's own, in what they wait for.
+      const { rows } = await without(manager, 'attention');
+      const waits = new Map(rows.map((r) => [r.id, r.wait]));
+      expect(waits.get(ids.pays ?? '')).toBe('payment');
+      expect(waits.get(ids.loan ?? '')).toBe('loan');
+      expect(waits.get(ids.second ?? '')).toBe('confirmation');
+    },
+    READ_TO_THE_END_MS,
+  );
+
+  it('hold no total, no maker, and nothing of a payment, a loan or why credit held it', async () => {
+    const { page } = await without(manager, 'attention');
+    expect(Object.keys(page.items[0] ?? {}).sort()).toEqual([
+      'createdAt',
+      'customerName',
+      'entityId',
+      'id',
+      'since',
+      'soNo',
+      'state',
+      'wait',
+    ]);
+    expect(JSON.stringify(page)).not.toMatch(/\d\.\d{2}(?!\d)|98765|LOAN-REF|bank|limit/);
+  });
+
+  it('keep to the person’s companies, and refuse everyone who does not send goods', async () => {
+    const one = await createTestPrincipal('inventory_manager', [1]);
+    const { rows, counts } = await without(one, 'all');
+    expect(rows.every((r) => r.entityId === 1)).toBe(true);
+    expect(rows.some((r) => r.id === ids.colleague)).toBe(true);
+    // The counts are of the person's companies too, and there are orders of another to leave out.
+    expect(counts?.all).toBe(rows.length);
+    const [other] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from sales_orders where entity_id = 2 and fy = ${FY}`,
+    );
+    expect(other?.n).toBeGreaterThan(0);
+    await expect(without(one, 'all', { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
+    for (const role of ['store_manager', 'tele_caller_lc', 'accounts', 'hr_admin'] as const) {
+      const who = await createTestPrincipal(role, [1]);
+      await expect(without(who, 'all'), role).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(
+      without(await createTestVoicePrincipal('inventory_manager', [1]), 'all'),
     ).rejects.toMatchObject({ details: { reason: 'people_only' } });
   });
 });

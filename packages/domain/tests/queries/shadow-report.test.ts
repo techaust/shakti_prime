@@ -29,6 +29,7 @@ import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 
@@ -254,6 +255,27 @@ describe('shadowReport', () => {
       ]) as unknown,
     );
     expect(summary.map((s) => s.kind)).toEqual(['pipeline', 'score', 'duplicate', 'assignee']);
+  });
+
+  it('gives the week the same agreement as the report', async () => {
+    const { summary } = await report(executive, {});
+    const total = (of: (s: (typeof summary)[number]) => number) =>
+      summary.reduce((n, s) => n + of(s), 0);
+    // The report's own two days, which may lie in two weeks.
+    const { weeks } = await asPrincipal({ ...executive, entityIds: [ENTITY] }, (context) =>
+      loadAgentWeeks(context, {
+        agent: 'agent:triage',
+        entityId: ENTITY,
+        from: dayOf(begun.getTime()),
+        to: dayOf(begun.getTime() + 86_400_000),
+      }),
+    );
+    const practice = (key: 'compared' | 'same') => weeks.reduce((n, w) => n + w.practice[key], 0);
+    expect({ compared: practice('compared'), same: practice('same') }).toEqual({
+      compared: total((s) => s.agreed + s.disagreed),
+      same: total((s) => s.agreed),
+    });
+    expect(practice('compared')).toBeGreaterThan(0);
   });
 
   it('is read by an Executive and a General Manager, in a request for the company only', async () => {

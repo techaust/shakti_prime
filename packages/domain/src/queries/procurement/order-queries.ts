@@ -97,16 +97,18 @@ export const reorderAlert: SQL = sql`(p.state = 'draft' and p.source = 'reorder'
 /** Every other draft, which waits for a person's approval. */
 export const awaitingApproval: SQL = sql`(p.state = 'draft' and not ${reorderAlert})`;
 
+/** An order that still brings goods: approved, sent or partly received (over the alias `p`). */
+export const openPurchaseOrder: SQL = sql`p.state in (${sql.join(
+  OPEN_STATES.map((st) => sql`${st}`),
+  sql`, `,
+)})`;
+
 /** `purchaseOrderOverdue()` in SQL: open, past its expected date by the workshop's days in India. */
 export function purchaseOrderOverdueSql(
   now: Date,
   days: number = WORKSHOP_DEFAULTS.procurement.overdueAfterDays,
 ): SQL {
-  const states = sql.join(
-    OPEN_STATES.map((st) => sql`${st}`),
-    sql`, `,
-  );
-  return sql`(p.state in (${states}) and p.expected_at is not null
+  return sql`(${openPurchaseOrder} and p.expected_at is not null
               and p.expected_at + ${days}::int < ${istCalendarDate(now)}::date)`;
 }
 

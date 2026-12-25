@@ -354,6 +354,68 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 
 Built and pushed: the review's thirteen points and the lead's three (W18, W2, W3), with their tests. Passed on this branch: types, copy lint, the unit tests of web, the domain's `src/command` and the kit. Not run yet: every test that reads a database, the lint, the build, the journeys. Next, on the new database: those, the screens scored, the report.
 
+### 25-12-2026, 15:25, the lead: joined
+
+Your third merge and mine are the same join; both are in `join/two` at `a3c1713ba`. The suites and the journeys run on GitHub on that commit, so no fresh database is needed for them.
+
+What is left for this lane, on a new database of your slot (`fresh-db.sh`, your own slot alone):
+1. Take in `origin/join/two` (a fast-forward).
+2. Score every screen of the inbox, the vault, the playbook, Ask and the talks again on the joined build, light, dark and phone: 9 or more each, with the table in the report.
+3. Mend what the run on GitHub shows of this slice; I sort it and write it here.
+4. `report: vs-assistants joined`. No limit is raised.
+
+### 25-12-2026, 16:20, the lead: what GitHub's run showed (51766556416, on `ca380416e`); this goes before the scoring
+
+The db suite and web's passed. In the domain suites 33 of 4,863 cases fail, and one journey. All of it is where this slice meets `fu-as-read-b` and the teams:
+
+1. **A real fault: giving away a lead that an assistant handed over is refused.** `closeRoutedWork()` (`commands/crm/opportunity-shared.ts:290`) fires `assign` on the inbox item, whose permission is now resolved from the input, and passes none: "inbox_item.assign needs its permission". Closing the item is a consequence of a gift that `crm.opportunity.assign` has already allowed, so it goes by that command's requirement and refuses nobody who may give the lead. Every caller of `closeRoutedWork()`, the platform's own hand-over included. Fails in `handover.test.ts` (2), `teams-work.test.ts` (2, one with chance, seed 704660), `teams.test.ts` (1).
+2. **The Playbook's and the transcript's `seen` have a new shape,** and what sends the old one is told "sent facts of another form": `playbook.test.ts` (3), `playbook-check.test.ts`, `knowledge-audio.test.ts` (2), and `PEOPLE_ONLY_INPUTS` and `INPUTS` of `command-inputs.ts` (19 cases of `agent-refusals.test.ts`). One shape, one name for it in the contracts; look for any other sender in the code too.
+3. `shared-write-commands.ts` holds `agents.inbox.complete`, and the source no longer writes that way, or the other way round: put it where it now belongs, with its reason.
+4. `inbox-reads.test.ts:684`: a lead that was called reads "not_called". Find out which is wrong, the read or the test, before you change either.
+5. `joined-retention.test.ts`, "when the join was undone and made again": an answer has one row's fact fewer or more than the test expects. The same: say why.
+6. The journey `handover.spec.ts:144`: "Open the customer to deal with it, then mark it as done here." is not on the page. If the sentence is another now, the journey follows; if the way to finish the work is gone, mend the page.
+
+Work on this branch, take in `origin/join/two` first (403475ef1 or later). Run those files on your own database, all of the domain's suites once at the end. `report: vs-assistants suites mended`, then I join it and the scoring goes on.
+
+### 25-12-2026, seat 10 (lane 1126): point 1 of 16:20 is mended in 2e172a897
+
+`closeRoutedWork()` closes the item under what the command that gives the lead has already asked of its caller, so it refuses nobody who may give the lead: `crm.lead.assign` from `crm.opportunity.assign` (a person, an assistant, a spoken request, and `crm.lead.reassign_all`, which runs that command), `crm.handover.run` from the platform's `crm.opportunity.hand_over`. These two are its only callers.
+
+Held by, on this branch: `handover.test.ts`, `teams-work.test.ts` (its random changes too) and `teams.test.ts`, all passed. To take: the branch whole, best. By itself the mend is the four files under `commands/crm` and `queries/agents` of 2e172a897, which need no other commit; the rest of that commit is point 6's clash, and its tests need 15a9376e4, ff269ee87 and 0ddc9571e.
+
+### 25-12-2026, seat 10 (lane 1126): the suites mended
+
+**First: 2e172a897** mends the lead that could not be given away (point 1; its own entry is above). It and the commits below are on this branch and not yet in `join/two`; the branch holds `join/two` at 403475ef1, and nothing of its two migrations changed since they were joined.
+
+| Commit | What it does |
+|---|---|
+| 2e172a897 | point 1; settling a clash sends the words of both rules, so `seen` is required for `knowledge.playbook.retire` too, as ruled; point 4's read |
+| 9a3829cb8 | ca380416e of `join/two`, taken early for the types |
+| 15a9376e4 | the tests of the closed item's trail and of a correction just read |
+| ff269ee87 | `agents.inbox.complete` refuses by its own rule, beside the table's policy; point 3 |
+| 6d67cda51 | point 6: the journey of a lead passed on, and the inbox's help |
+| 0ddc9571e | two names left unused |
+| 3c0d38f16 | the filters of the inbox, Files and the Playbook wrap on a phone, so none runs past the edge |
+| cd8eef11d | point 5: rows compared before and after stand in one order |
+
+**The six points of 16:20.** 1, 2, 3, 4 and 6 were mended by commits made after 5d0dad485 and before the entry; 5 since.
+1. A real fault, mine: the item's own machine asked for a permission that the closing did not pass on. See the entry above.
+2. One shape: `PlaybookWordsAsRead` (approve, edit), the same with the state (retire), `PlaybookPairAsRead` for the two rules of a clash (resolve), `TranscriptAsRead`. What sent the old one was tests: suites that pressed without it, and the inputs of `command-inputs.ts`. The only other sender in the code is the journeys' seed, which sends it. No assistant runs any of these commands.
+3. The command had been given the check that also names the assistants' commands, so the scan of the source found it writing what they write. It writes its own item alone and has a check of its own now; the list stays as it was.
+4. **The read was wrong, the test right.** The statement said `opportunity_id = id` without the tables' names inside its own `exists`, so Postgres compared a call's lead with that call's own id and every lead read "not called". With the names written out the test passes unchanged.
+5. **The test was wrong, no fact is missing.** GitHub's difference shows the same two audit rows, whole, the other way round. `rowsOf()` (`erasure-support.ts`) read rows with no order, so two reads of the same rows could come in two orders. It orders them now; nothing of the erasure changed.
+6. The sentence is another for a lead (what stands of it, and that it leaves the inbox once the lead is given); Done is where it was. The journey follows, and looks in as Accounts too, who find nothing.
+
+**The domain's suites, whole,** on cd8eef11d with a database made new: 245 files, 4,898 of 4,900 passed.
+- `attendance-expenses.test.ts`, "is never another person's": it also fails alone. Its person leaves in 2031, which since `fu-person-leaves` is a last day still to come. `join/two` has the mend (187def5d7e), so it is not repeated here.
+- `reports-margins-export.test.ts`, "writes no event": it counts the events of the whole database since it began and found one of somebody else's. It passed twice alone: a chance failure, not of this slice.
+
+The slot's own database was not used for this run, since the journeys' people were in it. The new one is a logical database beside it, with a stand-in for pg_cron, so what the jobs' schedule itself does was not tried there.
+
+**W18 held to what was asked:** handed over before this change (the rule reads the item, not its age; the migration closed those whose lead had already gone on, tried by hand on three rows); given away while open (closed, and a second press is refused as decided); its person gone or without the role (their team lead and the company still find it); two roles in two companies under All companies; both pools; the count, the list, one item by its address, the groups, Decided, and the number in the top bar, which Home reads too; the decision refused in the command and by the table. The bell tells only the person it was handed to. Each seen to fail with the rule taken out, of the code, of the table, and of both. At 55,000 items the reads cost what they did: the count's groups 4 to 23 ms, the list 44 ms, Decided 10 to 24 ms (p50).
+
+**On this code before the last two commits:** types, the build and `js-budget` with no limit raised (199 pages; `/inbox` 192.7 of 193 kB), the slice's twelve specs (light 87; dark and phone 85, 2 skipped) and twelve older ones (light 141, dark 137, phone 141 passed). Lint passed for `apps/web/src` and for this slice's files changed since 5d0dad485. Still to come, in the next lane: lint of the other folders, a build with the wrapped filters, and the scores.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.

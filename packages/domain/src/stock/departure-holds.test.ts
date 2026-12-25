@@ -1,4 +1,4 @@
-import { DISPATCH_HOLDS } from '@shakti/contracts';
+import { DISPATCH_GATE_HOLDS } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DispatchRecord } from '../state-machines/machines/dispatch';
 import { departureHolds } from './departure-holds';
@@ -98,7 +98,7 @@ describe('departureHolds()', () => {
       { dcrSerialsRequired: true },
     ];
     expect(cases.flatMap((c) => departureHolds({ ...FREE, ...c }, NOW))).toEqual([
-      ...DISPATCH_HOLDS,
+      ...DISPATCH_GATE_HOLDS,
     ]);
   });
 });

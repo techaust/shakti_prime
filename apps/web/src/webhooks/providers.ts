@@ -1,4 +1,5 @@
 import type { WebhookProvider } from '@shakti/contracts';
+import { webhookReceiverConfigured } from '@shakti/db/webhooks';
 import { asArray, asObject, asString, at } from '../integrations/http';
 import {
   checkExotelIncoming,
@@ -325,3 +326,8 @@ export const WEBHOOK_VERIFIERS = {
   exotel_incoming: exotelIncoming,
   livekit,
 } as const satisfies Record<WebhookProvider, unknown>;
+
+/** Whether this server can check and keep a provider's deliveries; without that its route is shut. */
+export function takesWebhooks(provider: WebhookProvider, env: WebhookEnv = process.env): boolean {
+  return WEBHOOK_VERIFIERS[provider].secrets(env) !== undefined && webhookReceiverConfigured();
+}

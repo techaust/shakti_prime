@@ -2,7 +2,6 @@
 
 import type {
   PlaybookCheckWait,
-  PlaybookDirectiveAsRead,
   PlaybookDirectiveDto,
   PlaybookPageDto,
   PlaybookPeopleDto,
@@ -41,8 +40,7 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
-import type { AskedOfRule } from './rule-question';
-import { wordsRead } from './rule-words';
+import type { AskedOfRule, RuleAnswer } from './rule-question';
 
 // The list comes first. The open rule, its questions and its form are fetched once it stands; the
 // rest loads when it is first shown.
@@ -180,20 +178,19 @@ export function PlaybookScreen({
   }
 
   /** What was asked, answered: one command, which the question waits for. */
-  function answer(what: AskedOfRule, note: string, read: PlaybookDirectiveAsRead) {
-    const { rule: about } = what;
+  function answer(about: PlaybookDirectiveDto, given: RuleAnswer) {
     const ref = { entityId: entityOf(about), directiveId: about.id };
-    if (what.kind === 'approve') {
-      approve.run({ ...ref, seen: wordsRead(read) }, () => {
+    if (given.kind === 'approve') {
+      approve.run({ ...ref, seen: given.seen }, () => {
         moved(about.id, t('approve.done'));
       });
-    } else if (what.kind === 'retire') {
-      retire.run({ ...ref, reason: note, seen: read }, () => {
+    } else if (given.kind === 'retire') {
+      retire.run({ ...ref, reason: given.reason, seen: given.seen }, () => {
         moved(about.id, t('retire.done'));
       });
     } else {
-      const { checkId, resolution } = what;
-      settle.run({ entityId: ref.entityId, checkId, resolution, note }, () => {
+      const { checkId, resolution, note, seen: read } = given;
+      settle.run({ entityId: ref.entityId, checkId, resolution, note, seen: read }, () => {
         setAsked(undefined);
         toast(t(resolution === 'not_a_conflict' ? 'bothHold.done' : 'retireOther.done'));
         router.refresh();
@@ -347,13 +344,14 @@ export function PlaybookScreen({
           failure={
             { approve: approve.failure, retire: retire.failure, settle: settle.failure }[asked.kind]
           }
-          onAnswer={(note, read) => {
-            answer(asked, note, read);
+          onAnswer={(given) => {
+            answer(asked.rule, given);
           }}
           onClose={() => {
             setAsked(undefined);
             // A colleague worded it anew: the page shows the rule as it is now.
-            if ((approve.failure ?? retire.failure)?.asRead !== undefined) router.refresh();
+            const refused = approve.failure ?? retire.failure ?? settle.failure;
+            if (refused?.asRead !== undefined) router.refresh();
           }}
         />
       )}

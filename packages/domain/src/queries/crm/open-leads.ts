@@ -1,6 +1,6 @@
 import { DomainError, type OpportunityState } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { scopeFilter } from './list-leads';
 
@@ -44,12 +44,20 @@ export async function openLeadsByStage(
   ctx: Ctx,
   input: {
     pipelineIds: readonly string[];
-    entityIds?: readonly number[];
+    entityIds?: readonly number[] | undefined;
     states?: readonly OpportunityState[];
+    /** More conditions on the leads counted: a person, or the words typed. */
+    among?: SQL | undefined;
   },
 ): Promise<StageLeads[]> {
   const entityIds = companiesOf(ctx, input.entityIds);
-  return leadsByStageQuery(ctx, input.pipelineIds, entityIds, input.states ?? ['open']);
+  return leadsByStageQuery(
+    ctx,
+    input.pipelineIds,
+    entityIds,
+    input.states ?? ['open'],
+    input.among,
+  );
 }
 
 /**
@@ -84,6 +92,7 @@ export function leadsByStageQuery(
   pipelineIds: readonly string[],
   entityIds: readonly number[],
   states: readonly OpportunityState[],
+  among?: SQL,
 ) {
   const o = schema.opportunities;
   return ctx.tx
@@ -101,6 +110,7 @@ export function leadsByStageQuery(
         inArray(o.entityId, [...entityIds]),
         inArray(o.state, [...states]),
         scopeFilter(ctx),
+        among,
       ),
     )
     .groupBy(o.entityId, o.pipelineId, o.stageId)

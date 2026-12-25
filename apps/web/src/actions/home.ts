@@ -9,7 +9,6 @@ import {
   type SalesBySegmentOverviewDto,
   type Principal,
   type CallerHomeDto,
-  type CreditHomeDto,
   type PipelineStagesDto,
   type ResponseTimeDto,
   type SalesOverviewDto,
@@ -26,7 +25,6 @@ import {
   homeSlas as homeSlasQuery,
   salesBySegmentGroupTotal,
   homeCaller as homeCallerQuery,
-  homeCredit as homeCreditQuery,
   homePipeline as homePipelineQuery,
   homeResponseTimes as homeResponseTimesQuery,
   homeSales as homeSalesQuery,
@@ -98,17 +96,6 @@ export async function homeSales(): Promise<ActionResult<SalesOverviewDto>> {
     );
     return { companies, total: salesGroupTotal(companies) };
   });
-}
-
-/** Dealer credit, per company of Accounts. */
-export async function homeCredit(): Promise<ActionResult<CreditHomeDto[]>> {
-  return toResult('homeCredit', () =>
-    inEach('accounts', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeCreditQuery(context), {
-        name: 'homeCredit',
-      }),
-    ),
-  );
 }
 
 // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures

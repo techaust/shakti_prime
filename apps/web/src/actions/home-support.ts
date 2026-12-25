@@ -6,7 +6,7 @@ import {
   type Scope,
 } from '@shakti/contracts';
 import type { HomeSection } from '../screens/home';
-import { requestMeta, sessionSectionEntities, signedInIn } from './support';
+import { requestMeta, sessionSectionEntities, signedInIn, testNow } from './support';
 
 // What the home page's reads share (`home.ts`, `home-day.ts`): not actions, so not callable from a
 // browser.
@@ -59,13 +59,29 @@ export async function anyHolds(
 
 /**
  * A read's answer, or undefined where the person's rights in that company do not cover it: its
- * line or part is then left out of the page, as if it were not there. Any other failure stays one.
+ * line or part is then left out of the page, never said to be empty. A record that is not there for
+ * them (`not_found`) is one of those only where the caller names it. Any other failure stays one.
  */
-export async function whereAllowed<T>(read: () => Promise<T>): Promise<T | undefined> {
+export async function whereAllowed<T>(
+  read: () => Promise<T>,
+  codes: readonly DomainError['code'][] = ['forbidden'],
+): Promise<T | undefined> {
   try {
     return await read();
   } catch (e) {
-    if (e instanceof DomainError && e.code === 'forbidden') return undefined;
+    if (e instanceof DomainError && codes.includes(e.code)) return undefined;
     throw e;
   }
+}
+
+/** One read once in each company of a section, the companies left out where it is not theirs. */
+export async function eachWhereAllowed<T>(
+  section: HomeSection | readonly HomeSection[],
+  run: (...args: [...Parameters<Parameters<typeof inEach<T>>[1]>, now: Date]) => Promise<T>,
+): Promise<T[]> {
+  const now = (await testNow()) ?? new Date();
+  return inEach(section, async (principal, scope) => {
+    const answer = await whereAllowed(() => run(principal, scope, now));
+    return answer === undefined ? [] : [answer];
+  });
 }
