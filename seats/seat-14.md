@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 25-12-2026 04:45 UTC
+updated: 25-12-2026 04:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1110
@@ -26,14 +26,6 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: none
 done_when: report: fu-phone-empty done
 note: Start now. Moved here from seat 2, whose account waits for its limit; go on from what is pushed (cf23efa28). The app's part, now: fix/fu-phone-keeps is written and pushed, no need to wait for its report. The lead's word stands at the end of the report.
-
-lane: 1020
-role: review
-branch: feat/vs-sales
-run_file: docs/runs/phase7/vs-sales.md
-wait_for: report: vs-sales fixes
-done_when: review: vs-sales data check
-note: Findings 2 to 7 of seat 20's look at the data, by the ways it found them, on Postgres; then what the fixes brought to the two definers and the credit figures.
 
 lane: 1059
 role: review

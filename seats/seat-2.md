@@ -1,7 +1,15 @@
 seat: 2
 max_agents: 2
-updated: 25-12-2026 01:39 UTC
+updated: 25-12-2026 04:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1113
+role: review
+branch: feat/vs-sales
+run_file: docs/runs/phase7/vs-sales.md
+wait_for: none
+done_when: review: vs-sales data check
+note: Start now: the fixes are reported (5b0880c03). Findings 2 to 7 of seat 20's look at the data, by the ways it found them, on Postgres; then what the fixes brought to the two definers and the credit figures.
 
 lane: 953
 role: review
