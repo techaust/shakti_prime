@@ -123,6 +123,7 @@ const check = (over: Partial<SalarySheetCheckDto> = {}): SalarySheetCheckDto => 
   peopleCount: 2,
   changedCount: 0,
   totals: { incentives: '3620.00', claims: '3280.00' },
+  figures: 'x'.repeat(43),
   warnings: {
     undecidedPeople: 0,
     noShiftPeople: 0,
