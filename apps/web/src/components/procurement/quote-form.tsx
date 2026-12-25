@@ -115,7 +115,8 @@ export function QuoteFormDialog({
   );
   const { unit, factor } = seen;
   // Boxes written for another pack are made anew, so that nothing of it is saved for this one. What
-  // was typed while the item's pack was still being read stays: it had none beside it before.
+  // was typed while the item's pack was still being read stays: it had none beside it before. The
+  // unit keeps its place beside each box meanwhile, since a field without one is built another way.
   const pack = unit === null ? undefined : `${unit} ${factor ?? ''}`;
   const [written, setWritten] = useState({ pack, anew: 0 });
   if (pack !== undefined && pack !== written.pack) {
@@ -299,9 +300,7 @@ export function QuoteFormDialog({
         <Field
           id="quote-rate"
           label={t('rate')}
-          {...(unit === null
-            ? {}
-            : { actions: <span className="text-text-muted">{each(unit)}</span> })}
+          actions={<span className="text-text-muted">{unit === null ? null : each(unit)}</span>}
           error={problem === 'rate' ? t('rateWrong') : fieldError('rate')}
         >
           <Input
@@ -317,9 +316,7 @@ export function QuoteFormDialog({
           id="quote-moq"
           label={t('moq')}
           helper={t('moqHelper')}
-          {...(unit === null
-            ? {}
-            : { actions: <span className="text-text-muted">{many(unit)}</span> })}
+          actions={<span className="text-text-muted">{unit === null ? null : many(unit)}</span>}
           error={problem === 'moq' ? t('moqWrong') : fieldError('moq')}
         >
           <Input

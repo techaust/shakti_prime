@@ -6,30 +6,33 @@ import EditPurchaseOrderPage from './page';
 // with the rights they hold in both, so its form shows rate boxes only where the order gave rates.
 
 const { getPurchaseOrder } = vi.hoisted(() => ({ getPurchaseOrder: vi.fn() }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('next/navigation', () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock('../../../../../../actions/purchase-orders', () => ({ getPurchaseOrder }));
 vi.mock('../../../../../../components/procurement/order-form', () => ({ OrderForm: () => null }));
 vi.mock('../../order-form-data', () => ({
-  orderFormHubs: async () => [],
-  orderFormVendor: async () => undefined,
+  orderFormHubs: () => Promise.resolve([]),
+  orderFormVendor: () => Promise.resolve(undefined),
 }));
 vi.mock('../../../../../../screens/access', () => ({
   screenTitle: vi.fn(),
-  screenAccess: async () => ({
-    access: {
-      entities: [
-        {
-          entityId: 1,
-          entityName: 'Shakti Supreme',
-          grants: [
-            { key: 'procurement.po.write', scope: 'entity' },
-            { key: 'procurement.rate.read', scope: 'entity' },
-          ],
-        },
-      ],
-    },
-  }),
+  screenAccess: () =>
+    Promise.resolve({
+      access: {
+        entities: [
+          {
+            entityId: 1,
+            entityName: 'Shakti Supreme',
+            grants: [
+              { key: 'procurement.po.write', scope: 'entity' },
+              { key: 'procurement.rate.read', scope: 'entity' },
+            ],
+          },
+        ],
+      },
+    }),
 }));
 
 const id = '01990000-0000-7000-8000-000000000001';
