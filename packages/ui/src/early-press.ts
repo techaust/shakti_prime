@@ -31,6 +31,8 @@ interface Hold {
   form: HTMLFormElement;
   /** The button pressed; none for Enter in a form without one. */
   button: HTMLButtonElement | null;
+  /** The button was dimmed already, by the page itself. */
+  dimmed: boolean;
   /** The page that is one form, or the form. */
   place: Element;
   /** When, by the clock on the wall: a timer stands still while a phone sleeps. */
@@ -97,11 +99,24 @@ function earlyPress(words: EarlyPressWords): void {
     [...document.querySelectorAll<Kept>('input:not([type=hidden]),select,textarea')].filter(
       (box) => box.form === place || pageOf(box) === place,
     );
-  /** What boxes hold, by their names: the page may have put a new box in the place of one. */
+  /** What a box held when the server sent it. */
+  const asSent = (box: Box): Held | undefined =>
+    isTick(box)
+      ? box.defaultChecked
+      : 'options' in box
+        ? ([...box.options].find((option) => option.defaultSelected) ?? box.options[0])?.value
+        : box.defaultValue;
+  /**
+   * What boxes hold, by their names: the page may have put a new box in the place of one. Spaces
+   * and capitals say nothing, since a page may tidy what was typed (a PIN code without its spaces).
+   */
   const asText = (saw: Iterable<[Kept, Held]>) =>
     [...saw]
       .filter(([, value]) => value)
-      .map(([box, value]) => `${box.name || box.id}=${isTick(box) ? box.value : String(value)}`)
+      .map(([box, value]) => {
+        const says = isTick(box) ? box.value : String(value).replace(/\s/g, '').toLowerCase();
+        return `${box.name || box.id}=${says}`;
+      })
       .sort()
       .join('\n');
   const read = (place: Element) => boxesOf(place).map((box): [Kept, Held] => [box, held(box)]);
@@ -116,7 +131,8 @@ function earlyPress(words: EarlyPressWords): void {
       clearInterval(timer);
       timer = undefined;
     } else timer ??= window.setInterval(look, 250);
-    if (!note) {
+    // React draws the whole page anew when the server's part does not fit, and the sentence goes.
+    if (!note?.isConnected) {
       if (!timer) return;
       note = document.createElement('div');
       note.setAttribute('data-early-note', '');
@@ -156,7 +172,8 @@ function earlyPress(words: EarlyPressWords): void {
   const drop = (hold: Hold, text?: string) => {
     hold.button?.removeAttribute(mark);
     // A button that saves already says so itself.
-    if (hold.button?.ariaBusy !== 'true') hold.button?.removeAttribute('aria-disabled');
+    if (!hold.dimmed && hold.button?.ariaBusy !== 'true')
+      hold.button?.removeAttribute('aria-disabled');
     holds.delete(hold);
     if (text) word = { text, form: hold.form };
   };
@@ -220,17 +237,26 @@ function earlyPress(words: EarlyPressWords): void {
     ) {
       event.preventDefault();
       const button = event.submitter as HTMLButtonElement | null;
+      const dimmed = button?.ariaDisabled === 'true';
       button?.setAttribute(mark, '');
       // It is dimmed, and is read out as such; pressed again, it is held again.
       button?.setAttribute('aria-disabled', 'true');
       const place = pageOf(form) ?? form;
+      const saw = read(place);
+      // A browser may fill a box without a word: what the person saw in it counts as typed. Of a
+      // set of choices the one chosen speaks for the rest.
+      for (const [box, value] of saw) {
+        delete box.typedEarly;
+        if (value !== asSent(box) && (value || box.type !== 'radio')) box.typedEarly = value;
+      }
       holds.add({
         form,
         button,
+        dimmed,
         place,
         at: Date.now(),
         path: location.pathname,
-        saw: new Map(read(place)),
+        saw: new Map(saw),
       });
     }
     show();
@@ -265,11 +291,7 @@ function earlyPress(words: EarlyPressWords): void {
   const tell = (box: Kept) => {
     const now = box.typedEarly;
     delete box.typedEarly;
-    const sent = isTick(box)
-      ? box.defaultChecked
-      : 'options' in box
-        ? ([...box.options].find((option) => option.defaultSelected) ?? box.options[0])?.value
-        : box.defaultValue;
+    const sent = asSent(box);
     if (now === undefined || now === sent) return;
     // The page drew itself again meanwhile, and put back what it knew of.
     if (held(box) === sent) {

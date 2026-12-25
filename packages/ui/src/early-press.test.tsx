@@ -409,6 +409,71 @@ describe('a form pressed before the page is ready', () => {
     expect(shown()).toEqual({ ...TYPED, kind: 'home' });
   });
 
+  it('counts what the browser put in a box without a word, before the press', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    // As a password manager may, or a page brought back: the boxes change and nothing tells of it.
+    box('name').value = 'Kamla Devi';
+    box('note').value = '';
+    const home = document.getElementById('home') as HTMLInputElement;
+    home.checked = true;
+    save().click();
+    await ready(<Lead onSave={saved} />);
+    const filled = { ...TYPED, name: 'Kamla Devi', note: '', kind: 'home' };
+    expect(shown()).toEqual(filled);
+    expect(saved.mock.calls).toEqual([[filled]]);
+  });
+
+  it('goes when the page only tidies what was typed, its spaces and capitals', async () => {
+    const saved = vi.fn();
+    function Tidy() {
+      const [pin, setPin] = useState('');
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(pin);
+          }}
+        >
+          <Input
+            name="pin"
+            value={pin}
+            onChange={(e) => {
+              setPin(e.currentTarget.value.replaceAll(' ', '').toUpperCase());
+            }}
+          />
+          <Button type="submit">Save</Button>
+        </form>
+      );
+    }
+    draw(<Tidy />);
+    type('pin', ' 303 702 a');
+    save().click();
+    await ready(<Tidy />);
+    expect(box('pin').value).toBe('303702A');
+    expect(saved.mock.calls).toEqual([['303702A']]);
+  });
+
+  it('leaves a button dimmed that the page itself had dimmed', () => {
+    page.innerHTML = '<form><input name="name"><button aria-disabled="true">Save</button></form>';
+    save().click();
+    save().click();
+    expect(save().hasAttribute(PRESSED)).toBe(true);
+    key('Escape');
+    expect(save().hasAttribute(PRESSED)).toBe(false);
+    expect(save().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('says its sentence again when the page was drawn anew and took it away', () => {
+    draw(<Lead onSave={vi.fn()} />);
+    document.querySelector('[data-early-note]')?.remove();
+    save().click();
+    key('Escape');
+    expect(said()).toBe(WORDS.stopped);
+    expect(document.querySelectorAll('[data-early-note]')).toHaveLength(1);
+  });
+
   it('is not pressed when a box then holds something else, and says so', async () => {
     const saved = vi.fn();
     /** A form that puts its own word in a box as it becomes ready. */
