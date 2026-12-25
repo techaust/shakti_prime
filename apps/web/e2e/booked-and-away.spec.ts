@@ -1,5 +1,6 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { AWAY_JOURNEY } from './booked-and-away-fixtures';
+import { answersOf } from './support/answers';
 import {
   dataGrid,
   expect,
@@ -33,28 +34,13 @@ const VISIT = `${J.customer}, ${J.village}`;
 const DAY = { hour: '10:00' };
 const WITH_VISIT = '1 visit is booked on these days.';
 
-/** The planner's own browser, with every answer the server gave it kept. */
-async function plannerOf(
-  browser: Browser,
-): Promise<{ page: Page; answers: () => Promise<string> }> {
+/** The planner's own browser, signed in. */
+async function plannerOf(browser: Browser): Promise<Page> {
   const context: BrowserContext = await browser.newContext(signedOut);
   if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(context);
   const page = await context.newPage();
-  const kept: Promise<string>[] = [];
-  // Documents, the RSC payload and server actions' answers, once whole: a page left while something
-  // was still on its way never gets the rest of it, and waiting for that would never end.
-  page.on('requestfinished', (request) => {
-    kept.push(
-      request.response().then(async (answer) => {
-        const kind = answer?.headers()['content-type'] ?? '';
-        // A redirect has no body to read.
-        const read = answer !== null && answer.status() < 300 && /html|x-component|json/.test(kind);
-        return read ? answer.text() : '';
-      }),
-    );
-  });
   await signInThroughScreens(page, emailFor(J.planner.key));
-  return { page, answers: async () => (await Promise.all(kept)).join('\n') };
+  return page;
 }
 
 /** Fills the visit's form for the journey's day, and presses `button`. */
@@ -119,7 +105,8 @@ test.describe('somebody booked who is away', () => {
 
     // The planner books them: told that they asked, with no reason to give, and booked at the next
     // press.
-    const { page: planner, answers } = await plannerOf(browser);
+    const planner = await plannerOf(browser);
+    const { answers, allRead } = await answersOf(planner, /^\/projects(\/|$)/);
     await planner.goto(visitsOf);
     await choose(planner, first, 'Book the visit');
     await expect(planner.getByText('Somebody asked to be away then')).toBeVisible();
@@ -230,7 +217,8 @@ test.describe('somebody booked who is away', () => {
 
     // Nothing the planner was sent holds the kind of the leave or its reason; HR's page holds both,
     // so the search finds them where they are.
-    const sent = await answers();
+    await allRead();
+    const sent = answers.map((answer) => answer.text).join('\n');
     expect(sent).toContain(first);
     for (const secret of [J.leaveType, J.reason]) expect(sent).not.toContain(secret);
     await openPerson(first);
