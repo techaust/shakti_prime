@@ -28,8 +28,8 @@ import type { QuestionProps } from './question';
 const hasWords = (words: ReactNode) =>
   words !== undefined && words !== null && words !== false && words !== '';
 
-/** All that is asked; `failed` is for `Question`, which fetches this. */
-type Asks = Omit<QuestionProps, 'failed'>;
+/** All that is asked; `failed` is said by `Question`, when it could not fetch this. */
+type Asks = Omit<QuestionProps, 'failed'> & Partial<Pick<QuestionProps, 'failed'>>;
 
 /** The caller's own control, by the id its `Field` gives it. */
 const focusField = (id: string) => document.getElementById(id)?.focus();
