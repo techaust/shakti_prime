@@ -1,514 +1,539 @@
-import type {
-  ProjectBoardRowDto,
-  ProjectPapersDto,
-  ProjectVisitsDto,
-  SubsidyViewDto,
+import {
+  hasGrant,
+  PROJECT_ORDER_CANCELLED_REASON,
+  type Principal,
+  type ProjectViewDto,
 } from '@shakti/contracts';
 import { UPLOAD_LIMITS } from '@shakti/domain';
 import { Button, StatusBadge } from '@shakti/ui';
-import { VisitScheduleIcon } from '@shakti/ui/icons';
-import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import { ListSkeleton } from '@shakti/ui/skeletons';
-import { NoticeBand } from '@shakti/ui/notice-band';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { loadProjectDocumentAsks } from '../../../../../actions/document-collection';
+import { getProject } from '../../../../../actions/projects';
+import { projectVisits } from '../../../../../actions/schedule';
+import { ProjectDocuments } from '../../../../../components/documents/project-documents';
+import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
+import { getProjectHandover } from '../../../../../actions/project-handover';
+import { HandoverPanel } from '../../../../../components/projects/handover-panel';
+// F3 field jobs in the app
 import {
   getHandoverSignature,
   getPhotoCaptures,
   getProjectSurvey,
 } from '../../../../../actions/field-jobs';
-import { loadProjectPapers, loadProjectWait } from '../../../../../actions/project-board';
-import { getProjectHandover } from '../../../../../actions/project-handover';
-import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
-import type { ActionResult } from '../../../../../actions/result';
-import { projectVisits, visitContact } from '../../../../../actions/schedule';
-import { getSubsidyFlow } from '../../../../../actions/subsidy';
-import { bandHoldsMove, ProjectBand } from '../../../../../components/projects/project-band';
-import {
-  Directions,
-  ProjectBeside,
-  ProjectPeople,
-} from '../../../../../components/projects/project-beside';
-import { ProjectLine } from '../../../../../components/projects/project-line';
-import { ProjectMore } from '../../../../../components/projects/project-more';
-import { ReadFailed } from '../../../../../components/projects/read-failed';
-import { ChecksTab } from '../../../../../components/projects/checks-tab';
-import { CostsTab } from '../../../../../components/projects/costs-tab';
-import { HandoverTab } from '../../../../../components/projects/handover-tab';
-import { PapersTab } from '../../../../../components/projects/papers-tab';
-import { StepsTab } from '../../../../../components/projects/steps-tab';
-import { SurveyTab } from '../../../../../components/projects/survey-tab';
+import { HandoverSignature } from '../../../../../components/projects/handover-signature';
+import { SurveyPanel } from '../../../../../components/projects/survey-panel';
+import { CostsPanel } from '../../../../../components/projects/costs-panel';
+// FN6 job costing
 import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-tab-summary';
+import { QcPanel } from '../../../../../components/projects/qc-panel';
+import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
+import { ProjectActions } from '../../../../../components/projects/project-actions';
+import { ProjectVisits } from '../../../../../components/projects/project-visits';
+// J4 PM Surya Ghar
+import { SubsidyTab } from '../../../../../components/projects/subsidy-tab';
+import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
-import { companyNames } from '../../../../../screens/access';
-import { PROJECT_ORDER_CANCELLED_REASON } from '../../../../../screens/contract-values';
+import { navRequires } from '../../../../../nav';
+import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { customerHref } from '../../../../../screens/customers';
-import { formatCount, formatDate } from '../../../../../screens/format';
-import { openProject, projectTitle, type ProjectParams } from '../../../../../screens/open-project';
 import { orderHref } from '../../../../../screens/orders';
-import { projectsHref, type ProjectView } from '../../../../../screens/project-list';
-import {
-  projectMove,
-  type ProjectMove,
-  type ProjectRights,
-  tabWaits,
-  type TabWait,
-} from '../../../../../screens/project-page';
 import {
   PROJECT_STATE_TONE,
-  projectFormHref,
   projectHref,
   projectTab,
   visibleProjectTabs,
   type ProjectTab,
 } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
-import { bookVisitHref } from '../../../../../screens/visit-links';
+import { bookVisitHref } from '../../../../../screens/schedule';
 
 export const dynamic = 'force-dynamic';
 
-type Query = Record<string, string | string[] | undefined>;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function generateMetadata({
-  params,
-}: {
-  params: Promise<ProjectParams>;
-}): Promise<Metadata> {
-  return projectTitle(params);
+interface Params {
+  entityId: string;
+  projectId: string;
 }
 
-const valueOf = <T,>(result: ActionResult<T> | undefined): T | undefined =>
-  result?.ok === true ? result.data : undefined;
+export async function generateMetadata(): Promise<Metadata> {
+  return screenTitle(navRequires('projects'), (await getTranslations('projects'))('title'));
+}
+
+interface PanelProps {
+  view: ProjectViewDto;
+  names: Readonly<Record<string, string>>;
+  canStep: boolean;
+  // J4: the Subsidy tab reads the caller's grants.
+  principal: Principal;
+  /** The viewer writes this project (a manager of the company, or one on it at `own` scope). */
+  writes: boolean;
+  /** J7: may ask the customer on WhatsApp for a step's papers (writes the project, live). */
+  canAsk: boolean;
+}
+
+/** J7: the Documents tab, read on the server with the project's asks. */
+async function ProjectDocumentsTab({
+  entityId,
+  projectId,
+  canAsk,
+}: {
+  entityId: number;
+  projectId: string;
+  canAsk: boolean;
+}) {
+  const asks = await loadProjectDocumentAsks({ entityId, projectId });
+  return asks.ok ? (
+    <ProjectDocuments initial={asks.data} canAsk={canAsk} />
+  ) : (
+    <FailureMessage failure={firstFailure(asks)} />
+  );
+}
 
 /**
- * One project (docs/runs/phase7/vs-projects.md, points 7 to 12; docs/03-roadmap-appendix/phase4.md
- * §6.1): who it is for, the one thing it waits for with its button, every step in one line, and
- * its tabs, with the next visit, the customer and the people beside them. A project the caller may
- * not read, or an address that names none, shows the not-found page.
+ * Each tab's panel, by the tab's key (`PROJECT_TABS`). A later slice adds its panel here, one line
+ * each, beside its tab.
  */
-export default async function ProjectPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<ProjectParams>;
-  searchParams: Promise<Query>;
-}) {
-  const opened = await openProject(params, searchParams);
-  const { ids, from, query, principal } = opened;
-  const t = await getTranslations('projects');
-  const back = { href: projectsHref(from ?? 'going'), label: t('title') };
-  if (from === undefined) back.href = '/projects';
-  if (!opened.project.ok) {
+const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
+  // J7: the papers each step still needs, and Ask on WhatsApp.
+  documents: ({ view, canAsk }) => (
+    <ProjectDocumentsTab
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      canAsk={canAsk}
+    />
+  ),
+  // F3: the customer's signature beside the handover step.
+  milestones: ({ view, names, canStep }) => (
+    <StepsTab view={view} names={names} canStep={canStep} />
+  ),
+  // F3: the site survey, read-only on the web.
+  survey: ({ view }) => <SurveyTab view={view} />,
+  // J4 PM Surya Ghar and subsidy gates.
+  subsidy: ({ view, principal }) => {
+    const can = (key: Parameters<typeof hasGrant>[1], scope: Parameters<typeof hasGrant>[2]) =>
+      hasGrant(principal.permissions, key, scope);
+    const { project } = view;
+    const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
+    const manage = can('projects.write', 'entity');
     return (
-      <Page title={t('title')} back={back} width="detail">
-        <ReadFailed failure={firstFailure(opened.project)} />
-      </Page>
-    );
-  }
-  const { view, name, rights } = opened.project.data;
-  const { project } = view;
-  const rooftop = project.flow === 'surya_ghar';
-  // The costs' address answers not found to a person without them (PRD PRJ-05).
-  const asked = projectTab(query.tab);
-  if (asked === 'costs' && !rights.readsCosts) notFound();
-  const tabs = visibleProjectTabs(project.flow, rights.readsCosts);
-  const tab: ProjectTab = asked !== undefined && tabs.includes(asked) ? asked : 'steps';
-
-  const [wait, visits, papers, subsidy, survey, contact] = await Promise.all([
-    loadProjectWait(ids),
-    projectVisits(ids),
-    loadProjectPapers(ids),
-    rooftop ? getSubsidyFlow(ids) : undefined,
-    rooftop ? getProjectSurvey(ids) : undefined,
-    rights.schedules ? visitContact(ids) : undefined,
-  ]);
-  const row = valueOf(wait);
-  const subsidyView = valueOf(subsidy);
-  const move = projectMove(project, rooftop ? subsidyView?.flow : null, rights);
-  const inBand = bandHoldsMove(row);
-  const open = project.state === 'active' || project.state === 'on_hold';
-  const shown: Shown = {
-    ids,
-    from,
-    view,
-    name,
-    rights,
-    me: principal.id,
-    row,
-    visits: valueOf(visits),
-    papers: valueOf(papers),
-    papersRead: papers,
-    subsidy: subsidyView,
-    move: inBand ? undefined : move,
-  };
-  const order = view.soNo === null ? undefined : orderHref(ids.entityId, project.salesOrderId);
-  const people =
-    rights.manages && open ? projectFormHref(ids.entityId, project.id, 'people', from) : undefined;
-  const company = companyNames(opened.access)[ids.entityId] ?? '';
-  const flow = subsidyView?.flow;
-
-  return (
-    <Page
-      width="detail"
-      back={back}
-      title={name}
-      badge={
-        <StatusBadge tone={PROJECT_STATE_TONE[project.state]}>
-          {t(`states.${project.state}`)}
-        </StatusBadge>
-      }
-      description={
-        <span className="[overflow-wrap:anywhere]">
-          {[
-            t(`segments.${project.segment}`),
-            project.scheme === 'none' ? undefined : t(`schemes.${project.scheme}`),
-            t('page.projectNo', { projectNo: project.projectNo }),
-            view.soNo === null ? undefined : t('page.orderNo', { soNo: view.soNo }),
-            company,
-          ]
-            .filter((words) => words !== undefined && words !== '')
-            .join(', ')}
-        </span>
-      }
-      secondary={<SecondaryAct {...shown} order={order} />}
-      more={
-        rights.manages && (open || order !== undefined) ? (
-          <ProjectMore
-            project={{ entityId: ids.entityId, id: project.id, name }}
-            offers={{
-              people,
-              order,
-              // A rooftop's subsidy steps have no hold.
-              hold: project.flow === 'standard' && project.state === 'active',
-              finish: move?.kind === 'finish' && !inBand,
-              cancel: !open
-                ? undefined
-                : project.flow === 'standard'
-                  ? 'project'
-                  : flow && flow.stage !== 'completed' && flow.stage !== 'cancelled'
-                    ? 'subsidy'
-                    : undefined,
-            }}
-          />
-        ) : undefined
-      }
-    >
-      {!wait.ok ? (
-        <ReadFailed failure={firstFailure(wait)} />
-      ) : row ? (
-        <ProjectBand row={row} name={name} move={move} tab={tab} from={from} />
-      ) : (
-        <EndedBand {...shown} />
-      )}
-      <ProjectLine
+      <SubsidyTab
         project={project}
-        flow={flow}
-        surveyedAt={valueOf(survey)?.survey?.submittedAt ?? null}
+        me={principal.id}
+        documentsHref={
+          can('crm.account.read', 'entity')
+            ? customerHref(project.accountId, project.entityId)
+            : null
+        }
+        rights={{
+          write: manage || (can('projects.write', 'own') && onIt),
+          manage,
+          decide: can('projects.gate.approve', 'entity'),
+          signQc: can('projects.qc.signoff', 'entity'),
+        }}
       />
-      {/* Where there is no room beside, as on a phone or with large text, the visit and the customer
-          come before the tabs and the people after them: the columns follow the page's own width. */}
-      <div className="@container">
-        <div className="grid grid-cols-1 gap-x-10 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_17rem] @3xl:grid-rows-[auto_1fr]">
-          <aside aria-label={t('beside.label')} className="min-w-0 @3xl:col-start-2">
-            <ProjectBeside
-              view={view}
-              visits={shown.visits}
-              contact={valueOf(contact) ?? null}
-              customer={
-                rights.readsCustomers ? customerHref(project.accountId, ids.entityId) : undefined
-              }
-              schedules={rights.schedules}
-            />
-          </aside>
-          <div className="flex min-w-0 flex-col gap-6 @3xl:col-start-1 @3xl:[grid-row:1/span_2]">
-            <ProjectTabs tabs={tabs} tab={tab} {...shown} />
-            <Suspense key={tab} fallback={<ListSkeleton label={t('page.loading')} rows={4} />}>
-              <TabBody tab={tab} {...shown} survey={survey} subsidyFailed={subsidy} />
-            </Suspense>
-          </div>
-          <div className="min-w-0 @3xl:col-start-2">
-            <ProjectPeople view={view} change={people} />
-          </div>
-        </div>
-      </div>
-    </Page>
-  );
-}
+    );
+  },
+  // J6: the quality checks, and the costs (only with finance.cost.read; the page answers not
+  // found to anyone else).
+  qc: ({ view, principal, writes }) => (
+    <QcTab
+      view={view}
+      principal={principal}
+      canSubmit={writes && view.project.state === 'active'}
+    />
+  ),
+  // The charges are added and reversed with projects.cost.write for the company (question 1 (a)).
+  costs: ({ view, principal }) => (
+    <CostsTab
+      view={view}
+      writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
+      // FN6: the job's figures above the charges, for a holder of finance.read too.
+      jobFigures={hasGrant(principal.permissions, 'finance.read', 'entity')}
+    />
+  ),
+  // J11: the handover, its warranties and kit, its messages and the CMC.
+  // Preparing the kit again and renewing the CMC are for projects.write for the company; the kit
+  // opens for a reader of the customer (crm.account.read, any scope), as its file's row security
+  // decides.
+  handover: ({ view, principal }) => {
+    const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
+    return (
+      <HandoverTab
+        view={view}
+        canOpenKit={hasGrant(principal.permissions, 'crm.account.read', 'own')}
+        canPrepare={manages}
+        canRenew={manages}
+      />
+    );
+  },
+};
 
-/** What every part of the page is drawn from. */
-interface Shown {
-  ids: { entityId: number; projectId: string };
-  from: ProjectView | undefined;
-  view: Parameters<typeof ProjectBeside>[0]['view'];
-  name: string;
-  rights: ProjectRights;
-  me: string;
-  row: ProjectBoardRowDto | null | undefined;
-  visits: ProjectVisitsDto | undefined;
-  papers: ProjectPapersDto | undefined;
-  /** The same read as it came, for the tab to say why it is not here. */
-  papersRead: ActionResult<ProjectPapersDto>;
-  subsidy: SubsidyViewDto | undefined;
-  /** The step's own move, where the band does not hold it. */
-  move: ProjectMove | undefined;
-}
-
-/** The header's one other button: what this person most often does with a project. */
-async function SecondaryAct({
+async function HandoverTab({
   view,
-  name,
-  rights,
-  row,
-  visits,
-  order,
-}: Shown & { order: ReturnType<typeof orderHref> | undefined }): Promise<ReactNode> {
-  const t = await getTranslations('projects');
-  const { project } = view;
-  if (rights.schedules) {
-    // The band holds it while the step waits for a visit; an ended project is not visited.
-    if (!visits?.next || row?.waiting.action === 'book_visit') return null;
-    return (
-      <Button asChild variant="secondary">
-        <Link href={bookVisitHref(project.entityId, project.id)}>
-          <VisitScheduleIcon aria-hidden />
-          {t('waiting.button.book_visit')}
-        </Link>
-      </Button>
-    );
-  }
-  if (rights.writes) {
-    return view.mapPoint === null ? null : <Directions point={view.mapPoint} name={name} />;
-  }
-  if (rights.writesToCustomer && !rights.readsCustomers) {
-    return (
-      <Button asChild variant="secondary">
-        <Link href={`${customerHref(project.accountId, project.entityId)}#whatsapp-chats`}>
-          {t('page.messageCustomer')}
-        </Link>
-      </Button>
-    );
-  }
-  return order === undefined || rights.manages ? null : (
-    <Button asChild variant="secondary">
-      <Link href={order}>{t('page.openOrder')}</Link>
-    </Button>
+  canOpenKit,
+  canPrepare,
+  canRenew,
+}: {
+  view: ProjectViewDto;
+  canOpenKit: boolean;
+  canPrepare: boolean;
+  canRenew: boolean;
+}) {
+  const handover = await getProjectHandover({
+    entityId: view.project.entityId,
+    projectId: view.project.id,
+  });
+  if (!handover.ok) return <FailureMessage failure={firstFailure(handover)} />;
+  // Drawn afresh once the handover is recorded (the project completed on this screen).
+  return (
+    <HandoverPanel
+      key={handover.data.handover?.id ?? 'before'}
+      initial={handover.data}
+      projectNo={view.project.projectNo}
+      canOpenKit={canOpenKit}
+      canPrepare={canPrepare}
+      canRenew={canRenew}
+    />
   );
 }
 
-/** A project that has ended waits for nothing: how it ended, and when. */
-async function EndedBand({ view: { project } }: Shown) {
-  const t = await getTranslations('projects.ended');
-  const page = await getTranslations('projects.page');
-  if (project.state !== 'completed' && project.state !== 'cancelled') return null;
-  const reason =
-    project.cancelReason === null
-      ? undefined
-      : project.cancelReason === PROJECT_ORDER_CANCELLED_REASON
-        ? page('cancelledWithOrder')
-        : page('cancelReason', { reason: project.cancelReason });
+async function StepsTab({
+  view,
+  names,
+  canStep,
+}: {
+  view: ProjectViewDto;
+  names: Readonly<Record<string, string>>;
+  canStep: boolean;
+}) {
+  const signature = view.project.milestones.some((m) => m.key === 'handover')
+    ? await getHandoverSignature({ entityId: view.project.entityId, projectId: view.project.id })
+    : undefined;
   return (
-    <NoticeBand
-      tone={project.state === 'completed' ? 'done' : 'plain'}
-      title={t(project.state)}
-      detail={
-        <span data-dynamic>
-          {[t('on', { date: formatDate(project.stateChangedAt) }), reason]
-            .filter((words) => words !== undefined)
-            .join(' ')}
-        </span>
+    <MilestonesPanel
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      milestones={view.project.milestones}
+      names={names}
+      canStep={canStep}
+      stepExtras={
+        signature?.ok === true ? { handover: <HandoverSignature view={signature.data} /> } : {}
       }
     />
   );
 }
 
-/** The tabs, each with how many things in it a person is to see to. */
-async function ProjectTabs({
-  tabs,
-  tab,
-  ids,
-  from,
-  papers,
-  row,
-  rights,
-}: Shown & { tabs: readonly ProjectTab[]; tab: ProjectTab }) {
-  const t = await getTranslations('projects.tabs');
-  const waits: Partial<Record<ProjectTab, TabWait>> = tabWaits(papers, row, rights);
-  return (
-    <PageTabs label={t('label')}>
-      {tabs.map((key) => {
-        const { count, mine } = waits[key] ?? { count: 0, mine: false };
-        return (
-          <PageTab
-            key={key}
-            current={key === tab}
-            {...(count === 0
-              ? {}
-              : {
-                  count: formatCount(count),
-                  ...(mine
-                    ? { urgentText: t(key === 'checks' ? 'checksWait' : 'papersWait', { count }) }
-                    : {}),
-                })}
-            asChild
-          >
-            {/* On a phone the tabs stand under the visit: the page stays where it was pressed. */}
-            <Link
-              href={projectHref(ids.entityId, ids.projectId, { tab: key, from })}
-              scroll={false}
-            >
-              {t(key)}
-            </Link>
-          </PageTab>
-        );
-      })}
-    </PageTabs>
-  );
+async function SurveyTab({ view }: { view: ProjectViewDto }) {
+  const survey = await getProjectSurvey({
+    entityId: view.project.entityId,
+    projectId: view.project.id,
+  });
+  if (!survey.ok) return <FailureMessage failure={firstFailure(survey)} />;
+  return <SurveyPanel view={survey.data} />;
 }
 
-type BodyProps = Shown & {
-  tab: ProjectTab;
-  survey: Awaited<ReturnType<typeof getProjectSurvey>> | undefined;
-  subsidyFailed: Awaited<ReturnType<typeof getSubsidyFlow>> | undefined;
-};
-
-/** The open tab's content, read as the tab opens. */
-async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
-  const { ids, view, rights, name } = shown;
-  const { project } = view;
-  switch (tab) {
-    case 'steps': {
-      if (subsidyFailed?.ok === false) return <ReadFailed failure={firstFailure(subsidyFailed)} />;
-      const key = project.milestones.find((m) => m.state === 'open')?.key;
-      const qc =
-        project.flow === 'standard' && project.state === 'active' && key !== undefined
-          ? await getProjectQc(ids)
-          : undefined;
-      return (
-        <StepsTab
-          {...shown}
-          survey={valueOf(survey)}
-          check={valueOf(qc)?.steps.find((step) => step.key === key)}
-        />
-      );
-    }
-    case 'survey': {
-      const read = survey ?? (await getProjectSurvey(ids));
-      return read.ok ? <SurveyTab view={read.data} /> : <ReadFailed failure={firstFailure(read)} />;
-    }
-    case 'papers':
-      return <Papers {...shown} />;
-    case 'checks':
-      return <Checks {...shown} />;
-    case 'costs':
-      return <Costs {...shown} />;
-    case 'handover': {
-      const [handover, signature] = await Promise.all([
-        getProjectHandover(ids),
-        getHandoverSignature(ids),
-      ]);
-      return handover.ok ? (
-        <HandoverTab
-          key={handover.data.handover?.id ?? 'before'}
-          initial={handover.data}
-          signature={valueOf(signature)}
-          name={name}
-          canOpenKit={rights.readsAnyCustomer}
-          manages={rights.manages}
-        />
-      ) : (
-        <ReadFailed failure={firstFailure(handover)} />
-      );
-    }
-  }
-}
-
-/** A file's limits, from the one table the upload itself is checked by. */
-function limitOf(purpose: 'customer_document' | 'qc_photo') {
-  const found = UPLOAD_LIMITS[purpose];
-  if (found === undefined) throw new Error(`no upload limits for ${purpose}`);
+/** A quality check's photo limits, from `UPLOAD_LIMITS`. */
+function qcPhotoLimit() {
+  const found = UPLOAD_LIMITS.qc_photo;
+  if (found === undefined) throw new Error('no upload limits for qc_photo');
   return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
 }
 
-function Papers({ view, rights, papersRead }: Shown) {
-  if (!papersRead.ok) return <ReadFailed failure={firstFailure(papersRead)} />;
-  const { project } = view;
-  return (
-    <PapersTab
-      papers={papersRead.data}
-      customer={view.customerName}
-      flow={project.flow}
-      steps={project.milestones.map(({ key, title, position }) => ({ key, title, position }))}
-      canAsk={rights.writes && (project.state === 'active' || project.state === 'on_hold')}
-      writes={rights.writes}
-      limit={limitOf('customer_document')}
-    />
-  );
-}
-
-async function Checks({ ids, view, rights, me, papers }: Shown) {
-  const qc = await getProjectQc(ids);
-  if (!qc.ok) return <ReadFailed failure={firstFailure(qc)} />;
+async function QcTab({
+  view,
+  principal,
+  canSubmit,
+}: {
+  view: ProjectViewDto;
+  principal: Principal;
+  canSubmit: boolean;
+}) {
+  const qc = await getProjectQc({ entityId: view.project.entityId, projectId: view.project.id });
+  if (!qc.ok) return <FailureMessage failure={firstFailure(qc)} />;
+  // F3: where and when each photo the caller reads was taken.
   const photoIds = qc.data.steps.flatMap((step) =>
-    step.inspections.flatMap((inspection) =>
-      inspection.answers.flatMap((answer) => (Array.isArray(answer.value) ? answer.value : [])),
+    step.inspections.flatMap((i) =>
+      i.answers.flatMap((a) => (Array.isArray(a.value) ? a.value : [])),
     ),
   );
   const captures =
     photoIds.length === 0
       ? undefined
-      : valueOf(
-          await getPhotoCaptures({ entityId: ids.entityId, fileIds: photoIds.slice(0, 200) }),
-        );
-  const { project } = view;
-  const going = project.state === 'active';
-  const open = going ? project.milestones.find((m) => m.state === 'open') : undefined;
+      : await getPhotoCaptures({
+          entityId: view.project.entityId,
+          fileIds: photoIds.slice(0, 200),
+        });
   return (
-    <ChecksTab
-      entityId={ids.entityId}
-      projectId={ids.projectId}
+    <QcPanel
+      entityId={view.project.entityId}
+      projectId={view.project.id}
       qc={qc.data}
-      rights={{
-        me,
-        fills: rights.writes && going,
-        signs: rights.signs,
-        readsAllPhotos: rights.readsCompany,
-      }}
-      openStep={
-        open === undefined || papers === undefined
-          ? undefined
-          : {
-              key: open.key,
-              missingPapers: papers.neededNow.map((need) => need.requirementKey),
-              closes: rights.writes,
-            }
+      viewerId={principal.id}
+      canSubmit={canSubmit}
+      holdsSignoff={hasGrant(principal.permissions, 'projects.qc.signoff', 'entity')}
+      readsAllPhotos={hasGrant(principal.permissions, 'projects.read', 'entity')}
+      uploadLimit={qcPhotoLimit()}
+      captures={
+        captures?.ok === true
+          ? Object.fromEntries(captures.data.captures.map((c) => [c.fileId, c.capture]))
+          : {}
       }
-      uploadLimit={limitOf('qc_photo')}
-      captures={Object.fromEntries((captures?.captures ?? []).map((c) => [c.fileId, c.capture]))}
     />
   );
 }
 
-async function Costs({ ids, view, rights }: Shown) {
+async function CostsTab({
+  view,
+  writes,
+  jobFigures,
+}: {
+  view: ProjectViewDto;
+  writes: boolean;
+  jobFigures: boolean;
+}) {
+  const ref = { entityId: view.project.entityId, projectId: view.project.id };
   const [costs, contractors] = await Promise.all([
-    getProjectCosts(ids),
-    rights.writesCosts ? listContractors({ entityId: ids.entityId }) : undefined,
+    getProjectCosts(ref),
+    writes ? listContractors({ entityId: ref.entityId }) : undefined,
   ]);
-  if (!costs.ok) return <ReadFailed failure={firstFailure(costs)} />;
+  if (!costs.ok) return <FailureMessage failure={firstFailure(costs)} />;
+  const panel = (
+    <CostsPanel
+      entityId={ref.entityId}
+      projectId={ref.projectId}
+      costs={costs.data}
+      contractors={contractors?.ok === true ? contractors.data.contractors : []}
+      canWrite={writes}
+    />
+  );
+  // FN6: the job's figures (the project's order with all its projects) above J6's charges.
+  if (!jobFigures) return panel;
   return (
-    <div className="flex min-w-0 flex-col gap-8">
-      {rights.readsMoney ? (
-        <JobCostsTabSummary entityId={ids.entityId} orderId={view.project.salesOrderId} />
+    <div className="flex flex-col gap-8">
+      <JobCostsTabSummary entityId={ref.entityId} orderId={view.project.salesOrderId} />
+      {panel}
+    </div>
+  );
+}
+
+/**
+ * One project (docs/03-roadmap-appendix/phase4.md §6.1, PRD PRJ-01): its header (status, customer,
+ * order, business line, scheme, project manager and people), the moves a manager of the company
+ * may make, and its tabs, of which this slice builds Steps. A project the caller may not read, or
+ * an address that names none, shows the not-found screen.
+ */
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<Params>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { principal, access } = await screenAccess(navRequires('projects'));
+  const [{ entityId: rawEntityId, projectId }, query] = await Promise.all([params, searchParams]);
+  const entityId = Number(rawEntityId);
+  if (!Number.isInteger(entityId) || entityId < 1 || entityId > 32_767 || !UUID.test(projectId)) {
+    notFound();
+  }
+  if (!principal.entityIds.includes(entityId)) notFound();
+  const [result, visits] = await Promise.all([
+    getProject({ entityId, projectId }),
+    projectVisits({ entityId, projectId }),
+  ]);
+  if (!result.ok && ['project_missing', 'forbidden'].includes(result.error)) notFound();
+  const t = await getTranslations('projects');
+  if (!result.ok) {
+    return (
+      <Page
+        title={t('title')}
+        width="detail"
+        actions={
+          <Button asChild variant="secondary">
+            <Link href="/projects">{t('page.back')}</Link>
+          </Button>
+        }
+      >
+        <FailureMessage failure={firstFailure(result)} />
+      </Page>
+    );
+  }
+  const view = result.data;
+  const { project } = view;
+  const names = Object.fromEntries(view.people.map((p) => [p.id, p.name]));
+  const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
+  const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
+  const writes = manages || (hasGrant(principal.permissions, 'projects.write', 'own') && onIt);
+  const canStep = project.state === 'active' && project.flow === 'standard' && writes;
+  // J6: the Costs tab is for holders of finance.cost.read alone (PRD PRJ-05); its address answers
+  // not found to anyone else.
+  const visible = visibleProjectTabs(
+    hasGrant(principal.permissions, 'finance.cost.read', 'entity'),
+  );
+  // J4: a PM Surya Ghar project opens on its Subsidy tab; a standard project has none.
+  const tabs = visible.filter((key) => key !== 'subsidy' || project.flow === 'surya_ghar');
+  const asked = typeof query.tab === 'string' ? projectTab(query.tab) : undefined;
+  if (asked !== undefined && !visible.includes(asked)) notFound();
+  const tab: ProjectTab =
+    asked !== undefined && tabs.includes(asked)
+      ? asked
+      : project.flow === 'surya_ghar'
+        ? 'subsidy'
+        : 'milestones';
+  const isOpen = (key: string) => key === tab;
+  const company = companyNames(access)[entityId] ?? '';
+  const place =
+    view.village === null
+      ? null
+      : view.district === null
+        ? view.village
+        : t('page.place', { village: view.village, district: view.district });
+
+  return (
+    <Page
+      width="detail"
+      title={project.projectNo}
+      description={
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge tone={PROJECT_STATE_TONE[project.state]}>
+            {t(`states.${project.state}`)}
+          </StatusBadge>
+          {view.customerName === null ? (
+            <span>{t('noCustomer')}</span>
+          ) : hasGrant(principal.permissions, 'crm.account.read', 'entity') ? (
+            <Link
+              href={customerHref(project.accountId, entityId)}
+              className="text-accent-text hover:underline"
+            >
+              {view.customerName}
+            </Link>
+          ) : (
+            <span>{view.customerName}</span>
+          )}
+          {place === null ? null : <span className="text-text-muted">{place}</span>}
+          <span className="text-text-muted">{company}</span>
+        </span>
+      }
+      actions={
+        <>
+          <Button asChild variant="secondary">
+            <Link href="/projects">{t('page.back')}</Link>
+          </Button>
+          {manages ? (
+            <ProjectActions
+              project={{
+                entityId,
+                id: project.id,
+                projectNo: project.projectNo,
+                state: project.state,
+                flow: project.flow,
+                ownerId: project.ownerId,
+                assigneeIds: project.assigneeIds,
+                stepsDone: project.milestones.every((m) => m.state !== 'open'),
+              }}
+            />
+          ) : null}
+        </>
+      }
+    >
+      <dl className="border-border bg-surface grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Fact label={t('columns.segment')}>{t(`segments.${project.segment}`)}</Fact>
+        <Fact label={t('page.scheme')}>{t(`schemes.${project.scheme}`)}</Fact>
+        <Fact label={t('page.owner')}>
+          {project.ownerId === null
+            ? t('page.ownerNone')
+            : (names[project.ownerId] ?? t('page.ownerNone'))}
+        </Fact>
+        <Fact label={t('page.people')}>
+          {project.assigneeIds.length === 0
+            ? t('page.peopleNone')
+            : project.assigneeIds.map((id) => names[id] ?? '').join(', ')}
+        </Fact>
+        {view.soNo === null ? null : (
+          <Fact label={t('page.orderLabel')}>
+            <Link
+              href={orderHref(entityId, project.salesOrderId)}
+              className="text-accent-text hover:underline"
+            >
+              {view.soNo}
+            </Link>
+          </Fact>
+        )}
+      </dl>
+      {project.holdReason === null ? null : (
+        <p role="status" className="text-text-muted">
+          {t('page.holdReason', { reason: project.holdReason })}
+        </p>
+      )}
+      {project.cancelReason === null ? null : (
+        <p role="status" className="text-text-muted">
+          {project.cancelReason === PROJECT_ORDER_CANCELLED_REASON
+            ? t('page.cancelledWithOrder')
+            : t('page.cancelReason', { reason: project.cancelReason })}
+        </p>
+      )}
+      {project.flow === 'surya_ghar' ? (
+        <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
-      <CostsTab
-        entityId={ids.entityId}
-        projectId={ids.projectId}
-        costs={costs.data}
-        contractors={valueOf(contractors)?.contractors ?? []}
-        canWrite={rights.writesCosts}
-      />
+      {/* J5: which visit is booked, with whom and when; an ended project names any left booked. */}
+      {visits.ok ? (
+        <ProjectVisits
+          visits={visits.data}
+          ended={project.state === 'completed' || project.state === 'cancelled'}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(visits)} />
+      )}
+      {/* J9: its visits are booked on the visit schedule, whose form opens with it chosen. */}
+      {visits.ok &&
+      visits.data.next !== null &&
+      hasGrant(principal.permissions, 'projects.schedule.write', 'entity') ? (
+        <p>
+          <Link
+            href={bookVisitHref(entityId, project.id)}
+            className="text-accent-text hover:underline"
+          >
+            {t('page.visitScheduleLink', { projectNo: project.projectNo })}
+          </Link>
+        </p>
+      ) : null}
+      <nav aria-label={t('tabs.label')} className="border-border flex flex-wrap gap-1 border-b">
+        {tabs.map((key) => (
+          <Link
+            key={key}
+            href={`${projectHref(entityId, project.id)}?tab=${key}` as Route}
+            aria-current={isOpen(key) ? 'page' : undefined}
+            className={
+              isOpen(key)
+                ? 'border-accent text-text -mb-px border-b-2 px-3 py-2 font-medium'
+                : 'text-text-muted hover:text-text px-3 py-2'
+            }
+          >
+            {t(`tabs.${key}`)}
+          </Link>
+        ))}
+      </nav>
+      {TAB_PANELS[tab]({
+        view,
+        names,
+        canStep,
+        principal,
+        writes,
+        canAsk: (project.state === 'active' || project.state === 'on_hold') && writes,
+      })}
+    </Page>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-text-muted text-sm">{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }

@@ -19,11 +19,11 @@ import { schema } from '@shakti/db';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { CMC_STATES } from '@shakti/contracts';
 import {
-  cmcRegisterCountsAcross,
+  cmcRegisterCounts,
   cmcRegisterRows,
   getProjectHandover,
+  listCmcRegister,
 } from '../../src/queries/projects/handover';
-import { listContracts } from '../../src/queries/projects/project-board';
 
 const PREFIX = 'HOX/';
 const PROJECTS: Record<number, number> = { 1: 5000, 2: 1000 };
@@ -173,8 +173,8 @@ async function main(): Promise<void> {
   for (const run of [1, 2, 3]) {
     await asPrincipal(gm, async (ctx) => {
       const started = performance.now();
-      const page = await listContracts(ctx, { entityId: 1, state: 'due' });
-      const counted = await cmcRegisterCountsAcross(ctx.tx, [1]);
+      const page = await listCmcRegister(ctx, { entityId: 1, state: 'due' });
+      const counted = await cmcRegisterCounts(ctx, { entityId: 1 });
       const tab = await getProjectHandover(ctx, { entityId: 1, projectId: sample.id });
       const ms = Math.round(performance.now() - started);
       process.stdout.write(

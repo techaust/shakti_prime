@@ -167,6 +167,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'ownPresence loadOwnPresence',
         'ownPresences loadOwnPresences',
       ],
+      'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -374,8 +375,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/attendance.ts': [
         'listAttendanceSites listAttendanceSites',
+        'listAttendanceToDecide listAttendanceToDecide',
         'listCheckInsToReview listCheckInsToReview',
         'listRegularisations listRegularisations',
+        'readAttendanceDayCounts readAttendanceDayCounts',
+        'readAttendanceDecision readAttendanceDecision',
         'readMyAttendanceMonth readMyAttendanceMonth',
         'readTeamAttendanceDay readTeamAttendanceDay',
         'readTeamAttendanceMonth readTeamAttendanceMonth',
@@ -386,6 +390,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'readDaysOff readDaysOff',
+        'readLeaveAway readLeaveAway',
+        'readLeavePreview readLeavePreview',
+        'readLeaveRequest readLeaveRequest',
       ],
     },
   },
@@ -393,12 +401,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'no team rule',
     reason: 'Projects and their papers are read by company or by who works on the project.',
     calls: {
-      'apps/web/src/actions/project-board.ts': [
-        'loadBoardPeople listProjectBoardPeople',
-        'loadContracts listContracts',
-        'loadFinishedProjects listFinishedProjects',
-        'loadProjectBoard readProjectBoard',
-      ],
       'apps/web/src/actions/document-collection.ts': [
         'loadWaitingDocumentCounts waitingDocumentCounts',
       ],

@@ -18,7 +18,6 @@ import {
   type ProjectCostsDto,
   type ProjectQcDto,
   type QcInspectionDto,
-  type SignedOffQcDto,
 } from '@shakti/contracts';
 import {
   addCostLine as addCostLineCommand,
@@ -142,7 +141,7 @@ export async function submitQc(
 export async function signoffQc(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<SignedOffQcDto>> {
+): Promise<ActionResult<QcInspectionDto>> {
   return companyCommand('signoffQc', SignoffQcInput, signoffQcCommand, rawInput, idempotencyKey);
 }
 

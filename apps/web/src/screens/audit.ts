@@ -405,6 +405,7 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
@@ -1575,6 +1576,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1693,7 +1696,6 @@ const FIELD_KINDS = [
   ['inspectedOn', 'date'],
   ['subsidyGate', 'subsidyGate'],
   ['subsidyGateState', 'subsidyGateState'],
-  ['handedInOn', 'date'],
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],

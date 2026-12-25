@@ -29,7 +29,7 @@ import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { quoteHref } from '../../screens/quotes';
 import { firstFailure } from '../../screens/result';
-import { scheduleHref } from '../../screens/visit-links';
+import { scheduleHref } from '../../screens/schedule';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';

@@ -28,7 +28,6 @@ import {
   DOCUMENT_REVIEW_REASONS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
-  PAPER_GIVERS,
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
@@ -278,6 +277,8 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  PaymentsDueSortSchema,
+  PaymentsDueViewSchema,
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
@@ -532,6 +533,8 @@ import {
   // Q1 labels
   LABEL_KINDS as LABEL_KINDS_WEB,
   AGEING_KINDS as AGEING_KINDS_WEB,
+  PAYMENTS_DUE_SORTS as PAYMENTS_DUE_SORTS_WEB,
+  PAYMENTS_DUE_VIEWS as PAYMENTS_DUE_VIEWS_WEB,
   LABEL_REPRINT_MAX as LABEL_REPRINT_MAX_WEB,
   LABEL_SHEET_MAX as LABEL_SHEET_MAX_WEB,
   // FN4 stock valuation reconciliation
@@ -559,7 +562,6 @@ import {
   DOCUMENT_FLOWS as DOCUMENT_FLOWS_WEB,
   DOCUMENT_KINDS as DOCUMENT_KINDS_WEB,
   DOCUMENT_REQUIREMENT_KEYS as DOCUMENT_REQUIREMENT_KEYS_WEB,
-  PAPER_GIVERS as PAPER_GIVERS_WEB,
   DOCUMENT_STEP_KEYS as DOCUMENT_STEP_KEYS_WEB,
   DOCUMENT_STEPS as DOCUMENT_STEPS_WEB,
   SENSITIVE_DOCUMENT_KINDS as SENSITIVE_DOCUMENT_KINDS_WEB,
@@ -715,7 +717,6 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_REVIEW_REASONS_WEB).toEqual(DOCUMENT_REVIEW_REASONS);
     expect(DOCUMENT_REQUEST_SEND_OUTCOMES_WEB).toEqual(DOCUMENT_REQUEST_SEND_OUTCOMES);
     expect(DOCUMENT_REQUIREMENT_KEYS_WEB).toEqual(DOCUMENT_REQUIREMENT_KEYS);
-    expect(PAPER_GIVERS_WEB).toEqual(PAPER_GIVERS);
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
@@ -806,6 +807,8 @@ describe('the contract values copied for the browser', () => {
     // Q1 labels
     expect(LABEL_KINDS_WEB).toEqual(LabelKindSchema.options);
     expect(AGEING_KINDS_WEB).toEqual(AgeingKindSchema.options);
+    expect(PAYMENTS_DUE_VIEWS_WEB).toEqual(PaymentsDueViewSchema.options);
+    expect(PAYMENTS_DUE_SORTS_WEB).toEqual(PaymentsDueSortSchema.options);
     expect(LABEL_SHEET_MAX_WEB).toBe(LABEL_SHEET_MAX);
     expect(LABEL_REPRINT_MAX_WEB).toBe(LABEL_REPRINT_MAX);
     // J5 scheduling board

@@ -275,7 +275,6 @@ export {
   PROJECT_SEGMENTS,
   MILESTONE_STATES,
   DEFAULT_PROJECT_STEPS,
-  PROJECT_ORDER_CANCELLED_REASON,
 } from './contract-values-by-area/projects';
 
 // Customer loans.
@@ -300,6 +299,8 @@ export { LABEL_KINDS, LABEL_SHEET_MAX, LABEL_REPRINT_MAX } from './contract-valu
 // Payment terms and outstanding.
 export {
   AGEING_KINDS,
+  PAYMENTS_DUE_VIEWS,
+  PAYMENTS_DUE_SORTS,
   MILESTONE_DUE_RULES,
   MILESTONE_LOAN_GATES,
   PAYMENT_MILESTONE_STATES,

@@ -159,12 +159,12 @@ export const MENU_AREAS: readonly MenuArea[] = [
     key: 'projects',
     icon: ProjectsIcon,
     entries: [
-      { key: 'projects', icon: ProjectsIcon, screens: ['projects', 'projects-cmc'] },
+      { key: 'projects', icon: ProjectsIcon, screens: ['projects'] },
       { key: 'visitSchedule', icon: VisitScheduleIcon, screens: ['projects-schedule'] },
       {
         key: 'papersAndApprovals',
         icon: PapersIcon,
-        screens: ['projects-documents', 'projects-subsidy'],
+        screens: ['projects-documents', 'projects-subsidy', 'projects-cmc'],
       },
     ],
   },
@@ -218,7 +218,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
 /** A person's own days, leave, claims and earnings, reached from the person's menu. */
 export const MY_WORK: Omit<MenuEntry, 'icon'> = {
   key: 'myWork',
-  screens: ['hr-leave', 'hr-attendance', 'my-expenses', 'hr-incentives'],
+  screens: ['my-work', 'hr-attendance', 'my-leave', 'my-expenses', 'my-incentives'],
 };
 
 /** What stands in the top bar. */
