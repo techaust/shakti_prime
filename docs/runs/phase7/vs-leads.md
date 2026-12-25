@@ -546,6 +546,10 @@ In a first whole run two cases of `workspaces.test.tsx` failed while another lan
 2. The migration of whichever branch comes second moves after 0477.
 3. N5's other half, if it is wanted: until a phone line is set up every call is made by hand, so a call left by `N` is named only where the person comes back to it.
 
+### Room on Calling, 25-12-2026, seat 19 (lane 1089)
+
+In work: the parts are built and pushed, and their checks wait in the shared VM's queue. Before the change, on `36d8685c6`: Calling 198,911 bytes, Converting 201,318, a customer's page 192,537.
+
 ## Review
 
 Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
