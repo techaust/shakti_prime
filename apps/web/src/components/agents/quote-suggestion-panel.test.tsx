@@ -10,11 +10,16 @@ import { QuoteLinesTable } from '../quotes/quote-tables';
 
 it('the columns the inbox leaves out are the number, the HSN, the taxable value and the GST', () => {
   const html = renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <QuoteLinesTable lines={[] as QuoteLineDto[]} caption="Lines" availability={{ withCounts: false, lines: [] }} />
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      <QuoteLinesTable
+        lines={[] as QuoteLineDto[]}
+        caption="Lines"
+        availability={{ withCounts: false, lines: [] }}
+      />
     </NextIntlClientProvider>,
   );
-  const columns = [...html.matchAll(/<th[^>]*>(.*?)<\/th>/gs)].map((m) => m[1]);
+  const columns = [...html.matchAll(/<th scope[^>]*>(.*?)<\/th>/gs)].map((m) => m[1]);
+  expect(columns).toHaveLength(9);
   const { position, item, hsn, quantity, rate, taxable, gst, total } = en.quotes.page.lineColumns;
   expect(columns.slice(0, 8)).toEqual([position, item, hsn, quantity, rate, taxable, gst, total]);
 });
