@@ -74,6 +74,7 @@ describe('firstStepLines', () => {
       [DETAILS, '/settings/companies/1'],
       [RATES, '/settings/tax'],
       [{ step: 'people', active: 0, invited: 0, withoutTeam: 0 }, '/admin/users'],
+      [{ step: 'people', active: 0, invited: 2, withoutTeam: 1 }, '/admin/users?view=invited'],
       [{ step: 'people', active: 2, invited: 0, withoutTeam: 1 }, '/admin/teams'],
       [ITEMS, '/price-master/items/new'],
       [{ step: 'price_list', inUse: false, drafts: 0, tiersWithout: [] }, '/price-master/lists'],

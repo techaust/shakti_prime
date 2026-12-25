@@ -21,6 +21,7 @@ import {
   onNoStaffList,
   ownLeadsLine,
   partsOf,
+  peopleNext,
   sameIn,
   type FirstStepLine,
   type OwnLeadsLine,
@@ -187,9 +188,8 @@ async function firstWords(viewer: FirstStepsViewer) {
       if (line.way.kind === 'ask') return t(`missing.${line.step}`);
       const waits =
         line.step === 'converter' && partsOf(line, 'converter').some((p) => p.off.length > 0);
-      const alone =
-        line.step === 'people' && partsOf(line, 'people').every((p) => p.active + p.invited > 0);
-      return t(waits ? 'missing.converterOff' : alone ? 'todo.teams' : `todo.${line.step}`);
+      if (waits) return t('missing.converterOff');
+      return t(line.step === 'people' ? `people.${peopleNext(line)}` : `todo.${line.step}`);
     },
     why,
     /** Who takes the step: the reader and who else, or whom to ask. */

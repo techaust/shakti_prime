@@ -1791,8 +1791,6 @@
       "todo": {
         "company_details": "Fill in the companies’ details",
         "gst_rates": "Set the GST rates",
-        "people": "Invite the people",
-        "teams": "Put everybody in a team",
         "items": "Add the items you sell",
         "price_list": "Approve a price list",
         "pump_curve": "Give a pump its curve",
@@ -1801,6 +1799,11 @@
         "staff_list": "Start the staff list",
         "converter": "Choose who takes qualified leads",
         "lead_sources": "Connect where leads come from"
+      },
+      "people": {
+        "invite": "Invite the people",
+        "signIn": "See who has still to sign in",
+        "team": "Put everybody in a team"
       },
       "missing": {
         "company_details": "The companies’ details are not complete",

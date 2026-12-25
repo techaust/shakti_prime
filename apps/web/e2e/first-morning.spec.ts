@@ -372,7 +372,9 @@ test.describe('an empty company', () => {
       await expect(page).toHaveURL(/\/hr\/people$/);
       await page.getByRole('button', { name: 'Add a person' }).first().click();
       const person = dialog(page);
-      await person.getByLabel('Company').selectOption({ label: COMPANY });
+      await expect(person.getByLabel('Company').getByRole('option', { selected: true })).toHaveText(
+        COMPANY,
+      );
       await person.getByLabel('Name', { exact: true }).fill('Priya Sharma');
       await person.getByLabel('Their sign-in').selectOption({ label: 'Priya Sharma' });
       await person.getByLabel('Shift').selectOption({ label: 'Day shift' });
@@ -494,7 +496,7 @@ test.describe('with the demo data', () => {
       await expect(list(page).getByRole('listitem')).toHaveText([
         /^Fill in the companies’ details/,
         /^Set the GST rates.*No split of goods and services/,
-        /^Invite the people/,
+        /^See who has still to sign in/,
         /^Start the staff list/,
         /^Connect where leads come from/,
       ]);

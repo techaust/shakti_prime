@@ -76,6 +76,22 @@ const STAFF_PAGE = {
   person: page('/hr/people', 'hr-people'),
 };
 
+/**
+ * What the people of a line's companies need next: somebody to be invited, the first of them to
+ * sign in, or a team.
+ */
+export function peopleNext(line: Pick<FirstStepLine, 'parts'>): 'invite' | 'signIn' | 'team' {
+  const parts = partsOf(line, 'people');
+  if (parts.some((p) => p.active + p.invited === 0)) return 'invite';
+  return parts.some((p) => p.active === 0) ? 'signIn' : 'team';
+}
+
+const PEOPLE_PAGE = {
+  invite: page('/admin/users', 'admin-users'),
+  signIn: page('/admin/users?view=invited', 'admin-users'),
+  team: page('/admin/teams', 'admin-teams'),
+};
+
 /** The page a step is taken on: the record itself where there is one, else its list. */
 function pageOf(line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>): StepPage {
   const [entityId] = line.entityIds;
@@ -86,9 +102,7 @@ function pageOf(line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>): Step
     case 'gst_rates':
       return page('/settings/tax', 'settings-tax');
     case 'people':
-      return partsOf(line, 'people').every((p) => p.active > 0)
-        ? page('/admin/teams', 'admin-teams')
-        : page('/admin/users', 'admin-users');
+      return PEOPLE_PAGE[peopleNext(line)];
     case 'items':
       return items('/items/new');
     case 'price_list':
