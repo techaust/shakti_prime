@@ -969,6 +969,10 @@ All 30 are caught (the first five were run on `1a533b19`, before the cases of bo
 - An erasure's row of a note on another's lead names the customer and the day, and not who else asked, now that the lead has no row there; the row of `answers` does, when there is one.
 - **Not run:** the journeys and pictures, and Lighthouse. No screen was opened in a browser: the words were read in the tests of the components.
 
+### 25-12-2026, 18:41, the lead: the leads are in `join/two` (`ccf86e5b8`)
+
+Step 2 may begin as soon as step 1 is reported and looked at: the join, and P12 to P22 on the new pages.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
