@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { bucketFiles, folderFiles } from './files-store';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { awsAnswer, bucketFiles, folderFiles } from './files-store';
+import { pgRestore } from './pg-tools';
 
 // The files bucket through a stand-in for the AWS command line; no request is made.
 
@@ -38,6 +42,45 @@ describe('bucketFiles', () => {
     const failing = bucketFiles(() => Promise.reject(new Error('AccessDenied')));
     for (const store of [failing, saying('not json'), saying('null'), saying('{"Versions": 3}')]) {
       await expect(store.left()).rejects.toMatchObject({ code: 'files-unreadable' });
+    }
+  });
+});
+
+describe('the programs a run starts', () => {
+  let folder: string;
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'clean-start-programs-'));
+    for (const name of ['aws', 'pg_restore']) {
+      writeFileSync(
+        join(folder, name),
+        `#!/bin/bash\nexport -p > "${folder}/$(basename "$0").env"\necho 'pg_restore (PostgreSQL) 17.6'\n`,
+      );
+      chmodSync(join(folder, name), 0o755);
+    }
+    vi.stubEnv('PATH', `${folder}:${process.env.PATH ?? ''}`);
+    vi.stubEnv('DATABASE_URL_MIGRATOR', 'made-up-address');
+    vi.stubEnv('database_ca_cert', 'made-up-certificate');
+    vi.stubEnv('AWS_PROFILE', 'made-up-profile');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const given = (name: string) => readFileSync(join(folder, `${name}.env`), 'utf8');
+
+  it("the AWS command line gets the person's sign-in and never the database's address", async () => {
+    await awsAnswer(['s3api']);
+    expect(given('aws')).toContain('made-up-profile');
+    expect(given('aws')).not.toMatch(/DATABASE_|made-up-(address|certificate)/i);
+  });
+
+  it('pg_restore gets the PATH, UTC and nothing else of this window', async () => {
+    const read = await pgRestore(process.env);
+    for (const start of [() => read.list('a'), () => Array.fromAsync(read.data('a'))]) {
+      rmSync(join(folder, 'pg_restore.env'), { force: true });
+      await start();
+      expect(given('pg_restore')).toContain('TZ="UTC0"');
+      expect(given('pg_restore')).not.toMatch(/DATABASE_|AWS_|made-up-/i);
     }
   });
 });

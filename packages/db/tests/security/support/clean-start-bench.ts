@@ -34,7 +34,9 @@ const RECORD_TABLES = ['accounts', 'opportunities', 'sales_orders', 'payments', 
 /** The few tables the refusals read, with the columns they read, as the app's schema names them. */
 const TABLES = `
   create table public.principals (id uuid primary key, display_name text not null);
-  create table public.entities (id int primary key, created_at timestamptz not null default now());
+  create table public.entities (id int primary key, name text not null default 'a company',
+    created_at timestamptz not null default now());
+  create table public.feature_flags (key text not null, entity_id int, enabled boolean not null);
   ${RECORD_TABLES.map(
     (t) => `create table public.${t} (id uuid primary key default gen_random_uuid(),
       created_at timestamptz not null default now(), created_by uuid);`,
@@ -123,7 +125,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
           await own(tx);
           await tx.unsafe(
             `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions, drizzle cascade;
-             drop table if exists public.principals, public.entities, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
+             drop table if exists public.principals, public.entities, public.feature_flags, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
           );
           return false;
         });
@@ -175,6 +177,8 @@ export interface Bench {
   /** The line the copy's build printed; the person types it. */
   copyLine: string;
   copyFile: string;
+  /** What the person types when a look asks for a copy: nothing, unless a test names one. */
+  lookLine: string;
   pgTools: string;
   makeCopy(options?: CopyOptions): Promise<void>;
   canSignIn(role: string): Promise<boolean>;
@@ -410,6 +414,7 @@ export async function openBench(): Promise<Bench> {
     project: `127.0.0.1:${url.port}/${name}`,
     copyLine: '',
     copyFile: '',
+    lookLine: '',
     pgTools,
     async makeCopy(options) {
       const { line, file } = await standIns.makeCopy(options);
@@ -443,6 +448,7 @@ export async function openBench(): Promise<Bench> {
       bench.questions.push(question);
       if (question.includes('project')) return bench.project;
       if (question.includes('Paste')) return bench.copyLine;
+      if (question.includes('paste')) return bench.lookLine;
       if (question.includes('files are gone')) emptyFolder(files);
       return agree(question);
     },

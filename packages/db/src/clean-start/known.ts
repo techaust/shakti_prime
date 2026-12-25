@@ -22,6 +22,13 @@ const SUPABASE_SCHEMAS = [
   'vault',
 ] as const;
 
+/**
+ * The app's own schemas that a clean start leaves as they are. This one stands beside Supabase's
+ * Realtime, so on a hosted project alone: the rules on `realtime.messages` call its functions, and
+ * its migration replaces all of it when it runs again. It holds no record.
+ */
+export const KEPT_SCHEMAS = ['bos_realtime'] as const;
+
 /** The logins Supabase keeps in each project. They are never barred. */
 const SUPABASE_LOGINS = [
   'authenticator',
@@ -65,6 +72,32 @@ export function madeByMigrations(migrations: readonly string[]): ReadonlySet<str
   // The migrator's own record of what it applied.
   made.add('drizzle.__drizzle_migrations');
   return made;
+}
+
+let read: { folder: string; made: ReadonlySet<string> } | undefined;
+/** The same for the migrations of this folder, read once: a run asks for it at each step. */
+export function appMade(): ReadonlySet<string> {
+  const folder = migrationsFolder();
+  if (read?.folder !== folder) read = { folder, made: madeByMigrations(migrationTexts()) };
+  return read.made;
+}
+
+/** The jobs the app's migrations schedule. pg_cron keeps them in a schema of its own. */
+export const appJobs = () =>
+  [...appMade()].filter((name) => name.startsWith('job ')).map((name) => name.slice('job '.length));
+
+export async function cronThere(tx: postgres.ISql): Promise<boolean> {
+  const [row] = await tx<{ there: boolean }[]>`select to_regclass('cron.job') is not null as there`;
+  return row?.there === true;
+}
+
+/** Which of the app's jobs the scheduler does not run here. Nothing where there is no scheduler. */
+export async function jobsLacking(tx: postgres.ISql): Promise<string[]> {
+  if (!(await cronThere(tx))) return [];
+  const jobs = await tx<{ name: string }[]>`
+    select jobname as name from cron.job where database = current_database() and active`;
+  const there = new Set(jobs.map((job) => job.name));
+  return appJobs().filter((job) => !there.has(job));
 }
 
 const migrationFiles = () =>
@@ -130,9 +163,63 @@ export async function appObjects(tx: postgres.ISql): Promise<AppObject[]> {
 }
 
 /**
+ * What stands outside the app's schemas on something in them: a view, a key, a trigger, a rule or a
+ * column in one of Supabase's schemas, or a table of the app in a publication. No migration makes
+ * one, and dropping what it stands on would take it along, with whatever a column holds.
+ */
+async function standingOnTheApp(tx: postgres.ISql): Promise<string[]> {
+  const rows = await tx<{ name: string }[]>`
+    with app as (
+      select oid from pg_namespace where nspname = any (${[...APP_SCHEMAS]})
+    ), going as (
+      select 'pg_class'::regclass::oid as catalogue, oid from pg_class
+       where relnamespace in (select oid from app)
+      union all select 'pg_proc'::regclass, oid from pg_proc
+       where pronamespace in (select oid from app)
+      union all select 'pg_type'::regclass, oid from pg_type
+       where typnamespace in (select oid from app)
+    ), standing as (
+      select distinct d.classid, d.objid, d.objsubid from pg_depend d
+        join going g on g.catalogue = d.refclassid and g.oid = d.refobjid
+       where d.deptype in ('n', 'a')
+         -- An extension's objects stay, and so does what stands on them.
+         and not exists (select 1 from pg_depend e
+                          where e.classid = d.refclassid and e.objid = d.refobjid and e.deptype = 'e')
+    ), placed as (
+      select classid, objid, objsubid,
+             case classid
+               when 'pg_class'::regclass then (select relnamespace from pg_class where oid = objid)
+               when 'pg_proc'::regclass then (select pronamespace from pg_proc where oid = objid)
+               when 'pg_type'::regclass then (select typnamespace from pg_type where oid = objid)
+               when 'pg_rewrite'::regclass then (select c.relnamespace from pg_rewrite r
+                 join pg_class c on c.oid = r.ev_class where r.oid = objid)
+               when 'pg_trigger'::regclass then (select c.relnamespace from pg_trigger t
+                 join pg_class c on c.oid = t.tgrelid where t.oid = objid)
+               when 'pg_policy'::regclass then (select c.relnamespace from pg_policy p
+                 join pg_class c on c.oid = p.polrelid where p.oid = objid)
+               when 'pg_attrdef'::regclass then (select c.relnamespace from pg_attrdef a
+                 join pg_class c on c.oid = a.adrelid where a.oid = objid)
+               when 'pg_constraint'::regclass then
+                 (select connamespace from pg_constraint where oid = objid)
+               when 'pg_statistic_ext'::regclass then
+                 (select stxnamespace from pg_statistic_ext where oid = objid)
+             end as place
+        from standing
+    )
+    select distinct case when classid = 'pg_rewrite'::regclass
+             then pg_describe_object('pg_class'::regclass,
+                    (select ev_class from pg_rewrite where oid = objid), 0)
+             else pg_describe_object(classid, objid, objsubid) end as name
+      from placed where place is null or place not in (select oid from app)
+     order by 1`;
+  return rows.map(({ name }) => `the ${name}, which stands on the app's own`);
+}
+
+/**
  * What stands in the database that is on no list: a schema, a login, an object in the app's own
- * schemas or a job that neither the app nor Supabase made. Partitions of the app's tables, a
- * column's own sequence and an extension's objects belong to what made them.
+ * schemas, something elsewhere that stands on one, or a job that neither the app nor Supabase made.
+ * Partitions of the app's tables, a column's own sequence and an extension's objects belong to what
+ * made them.
  */
 export async function strangersIn(
   tx: postgres.ISql,
@@ -143,7 +230,7 @@ export async function strangersIn(
   const schemas = await tx<{ name: string }[]>`
     select nspname as name from pg_namespace
      where nspname !~ '^pg_' and nspname <> 'information_schema'
-       and nspname <> all (${[...APP_SCHEMAS, ...SUPABASE_SCHEMAS]}) order by 1`;
+       and nspname <> all (${[...APP_SCHEMAS, ...KEPT_SCHEMAS, ...SUPABASE_SCHEMAS]}) order by 1`;
   found.push(...schemas.map(({ name }) => `the schema ${name}`));
 
   const roles = await tx<{ name: string }[]>`
@@ -155,7 +242,7 @@ export async function strangersIn(
 
   const objects = await tx<{ kind: string; name: string }[]>`
     with app as (
-      select oid, nspname from pg_namespace where nspname = any (${[...APP_SCHEMAS]})
+      select oid, nspname from pg_namespace where nspname = any (${[...APP_SCHEMAS, ...KEPT_SCHEMAS]})
     ), standing as (
       select 'pg_class'::regclass as catalogue, c.oid, 'the table or view' as kind,
              app.nspname || '.' || c.relname as name
@@ -181,9 +268,9 @@ export async function strangersIn(
     ...objects.filter(({ name }) => !made.has(name)).map(({ kind, name }) => `${kind} ${name}`),
   );
 
-  const [cron] = await tx<{ there: boolean }[]>`
-    select to_regclass('cron.job') is not null as there`;
-  if (cron?.there === true) {
+  found.push(...(await standingOnTheApp(tx)));
+
+  if (await cronThere(tx)) {
     const jobs = await tx<{ name: string }[]>`
       select coalesce(jobname, 'number ' || jobid) as name from cron.job
        where database = current_database() order by 1`;

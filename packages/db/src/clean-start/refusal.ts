@@ -115,6 +115,10 @@ const REFUSALS = {
     is: 'The mark on this database is not the one this tool knows, letter for letter',
     todo: 'Do not go on. Ask the lead developer who wrote it, and when',
   },
+  'note-gone': {
+    is: "The app's logins are barred here and nothing says why: a clean start was stopped in the middle and its note was written over or taken off, or a way back was not finished",
+    todo: 'Keep the site shut. When a copy was just put back, end the way back with its last statements; otherwise ask the lead developer, who writes the note again',
+  },
   'other-migrations': {
     is: "This tool's migrations are not the ones this database has, so it would be made again as another release",
     todo: 'Start this from the commit that production runs, with nothing changed in the folder',
@@ -126,6 +130,10 @@ const REFUSALS = {
   'not-emptied': {
     is: 'No clean start emptied this database, so there is no way back to go',
     todo: 'Do not go on: this would remove the tables of a database that is whole',
+  },
+  'legal-hold': {
+    is: 'A legal hold is on, and while it is nothing may be removed',
+    todo: 'Do not go on. Ask the owner: start again only once the matter it was set for has ended and the hold is taken off in the app',
   },
   // The site.
   'site-serves': {
@@ -152,6 +160,14 @@ const REFUSALS = {
   'copy-does-not-open': {
     is: 'The copy does not open, or is not the file its build wrote down',
     todo: 'Do not go on without a copy that opens. Check that you are signed in to AWS as the administrator, or make a new copy',
+  },
+  'disk-full': {
+    is: 'There is no room on this computer for the copy',
+    todo: 'Make room on the disk, then start again',
+  },
+  'copy-of-another-run': {
+    is: 'The copy that was named is not the one the clean start here was made with',
+    todo: "Take the line that was written into the record of that day, and start again with it",
   },
   'copy-other-project': {
     is: 'The copy was made of another database',
@@ -185,8 +201,16 @@ const REFUSALS = {
   },
   // During the run and at its end.
   'records-came-back': {
-    is: 'A clean start was stopped in the middle here, and the database holds records again: a copy was put back',
-    todo: 'Do not go on. Ask the lead developer: this tool will not remove records that no new copy holds',
+    is: 'A clean start emptied this database, and it holds records again that are older than that: a copy was put back',
+    todo: 'Do not go on: end the way back with its last statements, or ask the lead developer. This tool will not remove records that no new copy holds',
+  },
+  'written-behind': {
+    is: "Something was written in the database while this ran, by the owner's own login, since the app's are barred",
+    todo: 'Start again: it names what was written and asks for its number before it removes it',
+  },
+  'work-begun': {
+    is: 'Somebody has begun to work in this database since its clean start, so there is no way back any more',
+    todo: 'Do not go on: what they wrote is in no copy. Put right what is wrong as it stands, with the lead developer',
   },
   'records-left': {
     is: 'The database still held records after it was emptied',
@@ -215,6 +239,7 @@ export type Standing =
   | 'unknown'
   | 'emptied'
   | 'lost'
+  | 'barring'
   | 'no-room'
   | 'note-gone'
   | 'ending'
@@ -228,6 +253,8 @@ const STANDING: Record<Standing, string> = {
   emptied:
     "The database is emptied, and the site must stay shut: the app's logins are barred until a run ends this. Start again to end it.",
   lost: 'The database was emptied. Whether another run has ended this since is not known: keep the site shut and start again, and the tool reads it from the database.',
+  barring:
+    "Whether the app's logins are barred now is not known, and while they are the site cannot work. Keep it shut and start again with the same word: the tool reads it from the database.",
   'no-room':
     "The empty tables may be partly removed, and the app's logins are barred. Keep the site shut and start again with the same word.",
   'note-gone':

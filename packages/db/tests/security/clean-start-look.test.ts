@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { APP_SCHEMAS } from '../../src/app-schemas';
@@ -7,6 +7,7 @@ import { lookAhead } from '../../src/clean-start/look';
 import { cleanStart } from '../../src/clean-start/run';
 import { requireEnv } from '../../src/env';
 import { openBench, type Bench } from './support/clean-start-bench';
+import { cuttingProxy } from './support/cutting-proxy';
 import { databaseSnapshot } from './support/database-snapshot';
 
 // The look at the clean start: it says everything the run would refuse for, all of it at once, and
@@ -55,8 +56,9 @@ describe('the look', () => {
     expect(before.length).toBeGreaterThan(60);
     expect(await look()).toEqual([]);
     expect(await whole()).toEqual(before);
-    // The project alone is asked for; no copy, no agreement.
-    expect(bench.questions).toHaveLength(1);
+    // The project, and whether a copy is to be opened too; no agreement.
+    expect(bench.questions).toHaveLength(2);
+    expect(spoken()).toContain('No copy was named, so none was opened.');
     expect(bench.steps).toEqual([]);
     expect(spoken()).toContain('Customers: 2, the last made by Demo Ravi');
     expect(spoken()).toContain('Nothing here would stop the clean start now.');
@@ -151,8 +153,68 @@ describe('the look', () => {
     bench.lines.length = 0;
     expect(await look()).toEqual([]);
     expect(spoken()).toContain('An earlier clean start was stopped in the middle');
-    await bench.admin`create table accounts (id int)`;
+    // Written since, by the owner's own login: the next run asks for its number.
+    await bench.admin`create table accounts (id int, created_at timestamptz default now())`;
     await bench.admin`insert into accounts values (1)`;
+    expect(await look()).toEqual([]);
+    expect(spoken()).toMatch(/by the owner's own login[^]*public\.accounts: 1/);
+    await bench.admin`update accounts set created_at = now() - interval '20 days'`;
     expect(await look()).toEqual(['records-came-back']);
+  });
+
+  it('refuses where the run would: no company, a hold, and what stands on the app from outside', async () => {
+    await bench.admin.unsafe(
+      'create schema auth; create view auth.by_hand as select id from public.accounts',
+    );
+    await bench.admin`insert into feature_flags values ('files.legal_hold', null, true)`;
+    await bench.admin`delete from entities`;
+    expect(await look()).toEqual(['stranger', 'legal-hold', 'not-the-app']);
+    expect(spoken()).toContain('the view auth.by_hand');
+  });
+
+  it('ends in words, whatever times and dates the database holds', async () => {
+    const database = bench.project.split('/')[1] ?? '';
+    await bench.admin`insert into accounts (created_at) values ('infinity')`;
+    await bench.admin.unsafe(`alter database ${database} set datestyle to 'SQL, DMY'`);
+    expect(await look()).toEqual([]);
+    expect(spoken()).toContain('Customers: 3, the last made by Demo Ravi');
+  });
+
+  it('says so when its connection is lost, once, and asks nothing more of the database', async () => {
+    const proxy = await cuttingProxy(bench.spec.url, 'max_locks_per_transaction', 'begin');
+    bench.tools.env = { ...bench.tools.env, DATABASE_URL_MIGRATOR: proxy.url };
+    bench.project = `${new URL(proxy.url).host}${new URL(proxy.url).pathname}`;
+    const from = Date.now();
+    expect(await look()).toEqual(['database-unreadable']);
+    expect(Date.now() - from).toBeLessThan(10_000);
+    expect(spoken()).toContain('Reasons: 1.');
+    expect(spoken()).toContain('Not looked at, because of the above: whatever stands');
+    await proxy.close();
+  });
+
+  it('opens a copy when one is named, one that goes after a day too, and says how old it is', async () => {
+    await bench.makeCopy({ startedAgo: 9000, keptAgo: 8900 });
+    bench.lookLine = bench.copyLine;
+    expect(await look()).toEqual([]);
+    expect(spoken()).toContain('The copy opens and is whole.');
+    expect(spoken()).toContain('the clean start itself needs a new one');
+
+    // Not yet kept for 30 days: a copy like any other, as it is a week before.
+    const [, key = ''] = /Kept (\S+),/.exec(bench.copyLine) ?? [];
+    const first = join(bench.spec.copies, key);
+    mkdirSync(dirname(first), { recursive: true });
+    renameSync(bench.copyFile, first);
+    expect(await look()).toEqual([]);
+
+    writeFileSync(join(bench.pgTools, 'whole'), '1');
+    expect(await look()).toEqual(['copy-does-not-open']);
+    writeFileSync(join(bench.pgTools, 'whole'), '0');
+    unlinkSync(first);
+    expect(await look()).toEqual(['copy-missing']);
+    bench.lookLine = 'made up';
+    expect(await look()).toEqual(['copy-not-named']);
+    await bench.makeCopy({ otherProject: true });
+    bench.lookLine = bench.copyLine;
+    expect(await look()).toEqual(['copy-other-project']);
   });
 });

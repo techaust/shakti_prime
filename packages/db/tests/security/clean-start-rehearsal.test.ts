@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, type TestContext 
 import { APP_SCHEMAS } from '../../src/app-schemas';
 import { makeRoom } from '../../src/clean-start/back';
 import { locksNeeded } from '../../src/clean-start/database';
+import { KEPT_SCHEMAS } from '../../src/clean-start/known';
 import { lookAhead } from '../../src/clean-start/look';
 import { cleanStart } from '../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../src/database-marks';
@@ -27,6 +28,9 @@ import { databaseSnapshot } from './support/database-snapshot';
 // The clean start with the real part that empties, on whole databases of the app: one full of
 // made-up rows is emptied, and must then be, line by line, what a database made on a first day is.
 
+/** The app's schemas, the one it keeps beside Supabase's Realtime, and Supabase's own two. */
+const ALL = [...APP_SCHEMAS, ...KEPT_SCHEMAS, 'auth', 'realtime'];
+
 const migrations = rehearsalMigrations();
 const open: AppDatabase[] = [];
 const runs: Rehearsal[] = [];
@@ -39,7 +43,7 @@ const database = async () => {
 };
 /** Everything but what no two databases share: their names, the times and random numbers. */
 const lines = async (of: AppDatabase) =>
-  (await databaseSnapshot(of.sql, APP_SCHEMAS, 'dateless'))
+  (await databaseSnapshot(of.sql, ALL, 'dateless'))
     // The day of the clean start stands where a first day has PostgreSQL's own words; the comment is
     // looked at by itself, and the rest of both lines, their rights among it, is compared.
     .map((line) =>
@@ -198,6 +202,76 @@ describe('the rehearsal', () => {
     expect(logins[0]?.n).toBe(LOGIN_ROLES.length);
   }, 180_000);
 
+  it('does on this database what it does on a hosted project: the live screens’ rules are there, and stay', async () => {
+    const full = await database();
+    const rules = async () =>
+      full.sql<{ name: string }[]>`
+        select policyname as name from pg_policies where schemaname = 'realtime' order by 1`;
+    expect((await rules()).map(({ name }) => name)).toEqual([
+      'bos_entity_channel_listen',
+      'bos_user_channel_listen',
+    ]);
+    const run = await start(full);
+    expect(await lookAhead(run.tools)).toEqual([]);
+    await cleanStart(run.tools);
+    expect(await rules()).toHaveLength(2);
+    expect(differences(firstDay, await lines(full))).toEqual(SAME);
+  }, 180_000);
+
+  it('refuses a job nobody knows, asks for its own nine, and drops no table with a record in it', async () => {
+    const full = await database();
+    const run = await start(full);
+    await full.sql`select cron.schedule('by-hand', '* * * * *', 'select 1')`;
+    const looked = await lookAhead(run.tools);
+    expect(looked.map(({ code }) => code)).toEqual(['stranger']);
+    expect(looked[0]?.message).toContain('the job by-hand');
+    await expect(cleanStart(run.tools)).rejects.toMatchObject({ code: 'stranger' });
+    await full.sql`select cron.unschedule(jobid) from cron.job where jobname = 'by-hand'`;
+
+    const { empty, clear, problems } = run.tools.work;
+    const jobs = async (on: postgres.ISql) =>
+      (await on<{ n: number }[]>`select count(*)::int as n from cron.job`)[0]?.n;
+    expect(await jobs(full.sql)).toBeGreaterThan(8);
+    // None may run on tables that are going.
+    run.tools.work.empty = async (tx) => {
+      await empty(tx);
+      expect(await jobs(tx)).toBe(0);
+    };
+    // Written by the owner's own login once the first tables have gone.
+    let rounds = 0;
+    run.tools.work.clear = (transaction) =>
+      clear((step) =>
+        transaction(async (tx) => {
+          rounds += 1;
+          if (rounds === 4) {
+            await full.sql`insert into feature_flags (id, key, enabled)
+                             values (gen_random_uuid(), 'by.hand', false)`;
+          }
+          return step(tx);
+        }),
+      );
+    const written = await cleanStart(run.tools).catch((error: unknown) => error);
+    expect(written).toMatchObject({ code: 'written-behind', detail: 'public.feature_flags' });
+    expect(await full.sql`select from feature_flags`).toHaveLength(1);
+
+    // The next run asks for its number. One job less at its end is not a first day.
+    run.tools.work.clear = clear;
+    run.tools.work.problems = async (tx) => {
+      await tx`select cron.unschedule(jobid) from cron.job where jobname = 'audit-logs-detach'`;
+      return problems(tx);
+    };
+    run.lines.length = 0;
+    const lacking = await cleanStart(run.tools).catch((error: unknown) => error);
+    expect(run.lines.join('\n')).toContain('public.feature_flags: 1');
+    expect(lacking).toMatchObject({
+      code: 'not-first-day',
+      detail: 'jobs are not scheduled: audit-logs-detach',
+    });
+    run.tools.work.problems = problems;
+    await cleanStart(run.tools);
+    expect(differences(firstDay, await lines(full))).toEqual(SAME);
+  }, 240_000);
+
   it('is ended by the next run wherever it is cut, between any two steps and inside them', async () => {
     const full = await database();
     await fill(full);
@@ -238,7 +312,7 @@ describe('the rehearsal', () => {
     await fill(full);
     const run = await start(full);
     const { tools, copy, program } = realCopy(full, run, context);
-    const was = await databaseSnapshot(full.sql, APP_SCHEMAS, 'exact');
+    const was = await databaseSnapshot(full.sql, ALL, 'exact');
     await cleanStart(tools);
 
     // 1. Room is made; the site is still shut and the logins are barred.
@@ -285,10 +359,10 @@ describe('the rehearsal', () => {
           ? line.replace(/[()]/g, '')
           : line.replace(/^(schema: public .*) \| standard public schema$/, '$1'),
       );
-    const now = await databaseSnapshot(full.sql, APP_SCHEMAS, 'exact');
+    const now = await databaseSnapshot(full.sql, ALL, 'exact');
     expect(differences(plain(was), plain(now))).toEqual(SAME);
     // The clean start could run again on it, as before.
-    expect(await lookAhead(rehearsalTools(run.spec))).toEqual([]);
+    expect(await lookAhead(tools)).toEqual([]);
   }, 240_000);
 
   it('takes no more locks in its one transaction than it says it needs, and few while it drops', async () => {

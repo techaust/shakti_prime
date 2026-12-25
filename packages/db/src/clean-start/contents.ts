@@ -12,8 +12,14 @@ export interface TableContents {
 
 type Chunks = AsyncIterable<Uint8Array | string>;
 
-/** Calls `line` with each line of a stream, as bytes and without its end. */
-async function eachLine(chunks: Chunks, line: (text: Buffer) => void): Promise<void> {
+/**
+ * Calls `line` with each line of a stream, as bytes and without its end. On Windows a program may
+ * end its lines with a carriage return too; one inside a value is always written as `\r`.
+ */
+async function eachLine(chunks: Chunks, whole: (text: Buffer) => void): Promise<void> {
+  const line = (text: Buffer) => {
+    whole(text.at(-1) === 0x0d ? text.subarray(0, -1) : text);
+  };
   let rest = Buffer.alloc(0);
   for await (const chunk of chunks) {
     const bytes = Buffer.concat([rest, typeof chunk === 'string' ? Buffer.from(chunk) : chunk]);

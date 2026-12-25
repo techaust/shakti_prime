@@ -2,10 +2,15 @@ import postgres from 'postgres';
 import { createHash } from 'node:crypto';
 import { APP_SCHEMAS } from '../app-schemas';
 import { connectionOptions } from '../connection';
-import { madeUpDataOnly, readDatabaseMarks, STARTED_FRESH } from '../database-marks';
+import {
+  madeUpDataOnly,
+  readDatabaseMarks,
+  STARTED_FRESH,
+  type DatabaseMarks,
+} from '../database-marks';
 import { differingTables, type TableContents } from './contents';
 import type { NamedCopy } from './copy';
-import { madeByMigrations, migrationHashes, migrationTexts, strangersIn } from './known';
+import { appMade, migrationHashes, strangersIn } from './known';
 import { CleanStartRefused, refuse } from './refusal';
 
 /** What the person is told of by name, each with its table. */
@@ -23,12 +28,30 @@ export interface DatabaseCount {
   total: number;
 }
 
+/** What a run that never ended left in the mark's place: when it emptied, its copy, its release. */
+export interface Note {
+  since: Date;
+  copy: string;
+  sha256: string;
+  migrations: string;
+}
 /** Where the database stands: marked and full, or emptied by a run that never ended. */
-export type Phase = { kind: 'first' } | { kind: 'again'; copy: string; migrations: string };
+export type Phase = { kind: 'first' } | ({ kind: 'again' } & Note);
+
+/** A few of the names, and how many more there are. */
+export const fewOf = (names: readonly string[]): string =>
+  `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${String(names.length - 5)} more` : ''}`;
 
 const NOTE = 'shakti clean start under way: ';
 const WHOLE_NOTE =
-  /^shakti clean start under way: since \d{4}-\d{2}-\d{2}T[\d:.]+Z, copy (backups\/\S+\.dump), version \S+, SHA-256 [0-9a-f]{64}, migrations ([0-9a-f]{64})$/;
+  /^shakti clean start under way: since (\d{4}-\d{2}-\d{2}T[\d:.]+Z), copy (backups\/\S+\.dump), version \S+, SHA-256 ([0-9a-f]{64}), migrations ([0-9a-f]{64})$/;
+
+function noteOf(marks: DatabaseMarks): Note | undefined {
+  const [, since = '', copy = '', sha256 = '', migrations = ''] =
+    WHOLE_NOTE.exec(marks.database ?? '') ?? [];
+  if (copy === '') return undefined;
+  return { since: new Date(since), copy, sha256, migrations };
+}
 
 /** Postgres gave up a lock that another session holds. */
 const BUSY = new Set(['55P03', '40P01']);
@@ -68,13 +91,43 @@ export function assertOneSession(sessions: readonly number[]): void {
 
 export async function phaseIn(tx: postgres.ISql): Promise<Phase> {
   const marks = await readDatabaseMarks(tx);
-  const note = WHOLE_NOTE.exec(marks.database ?? '');
+  const note = noteOf(marks);
   // Emptied and barred, so nobody works in it: that mark was set too soon, and has a way back.
-  if (marks.live) refuse(note === null ? 'live' : 'live-too-early');
+  if (marks.live) refuse(note === undefined ? 'live' : 'live-too-early');
   if (madeUpDataOnly(marks)) return { kind: 'first' };
   if (marks.database === null || marks.database === '') refuse('no-mark');
-  if (note?.[1] === undefined || note[2] === undefined) refuse('other-mark');
-  return { kind: 'again', copy: note[1], migrations: note[2] };
+  if (note === undefined) refuse('other-mark');
+  return { kind: 'again', ...note };
+}
+
+/** The day a clean start left behind, in India, or undefined when none did. */
+export async function startedFreshOn(tx: postgres.ISql): Promise<Date | undefined> {
+  const [row] = await tx<{ words: string | null }[]>`
+    select obj_description('public'::regnamespace, 'pg_namespace') as words`;
+  const words = row?.words ?? '';
+  if (!words.startsWith(STARTED_FRESH)) return undefined;
+  const [day, month, year] = words.slice(STARTED_FRESH.length).split('-');
+  const at = new Date(`${year ?? ''}-${month ?? ''}-${day ?? ''}T00:00:00+05:30`);
+  // The words were changed by hand: no time tells anything then.
+  return Number.isNaN(at.getTime()) ? new Date(0) : at;
+}
+
+/**
+ * Refuses when every login of the app is barred and nothing says why: a run was stopped here, and
+ * its note was written over or taken off by hand. The way back leaves them barred too, but then the
+ * day of the clean start stands there.
+ */
+export async function assertNoteStands(
+  tx: postgres.ISql,
+  logins: readonly string[],
+): Promise<void> {
+  const marks = await readDatabaseMarks(tx);
+  if (noteOf(marks) !== undefined) return;
+  if (marks.database === null && (await startedFreshOn(tx)) !== undefined) return;
+  const [row] = await tx<{ barred: number }[]>`
+    select count(*)::int as barred from pg_roles
+     where rolname = any (${[...logins]}) and not rolcanlogin`;
+  if (logins.length > 0 && row?.barred === logins.length) refuse('note-gone');
 }
 
 interface Table {
@@ -119,7 +172,7 @@ export async function countIn(tx: postgres.ISql): Promise<DatabaseCount> {
     const [last] = await tx<{ by: string | null; at: Date }[]>`
       select p.display_name as by, x.created_at as at
         from ${tx(`public.${table}`)} x left join public.principals p on p.id = x.created_by
-       order by x.created_at desc limit 1`;
+       where isfinite(x.created_at) order by x.created_at desc limit 1`;
     kinds.push({
       name,
       rows: count.get(`public.${table}`) ?? 0,
@@ -137,8 +190,7 @@ export async function assertCopied(
   const tables = (await tablesIn(tx)).filter((t) => t.leaf);
   const differing = await differingTables(tx, tables, contents);
   if (differing.length === 0) return;
-  const more = differing.length > 5 ? ` and ${String(differing.length - 5)} more` : '';
-  refuse('written-since-copy', `in ${differing.slice(0, 5).join(', ')}${more}`);
+  refuse('written-since-copy', `in ${fewOf(differing)}`);
 }
 
 /** Tables that hold rows on a database's first day: what the migrations and the seed write. */
@@ -160,16 +212,60 @@ export const FIRST_DAY_TABLES: ReadonlySet<string> = new Set([
   'public.roles',
 ]);
 
-/** The tables with a row in them that no first day has: somebody's work, whatever it is. */
-export async function workIn(tx: postgres.ISql): Promise<string[]> {
-  const tables = (await tablesIn(tx)).filter((t) => t.leaf && !FIRST_DAY_TABLES.has(t.plain));
-  if (tables.length === 0) return [];
-  const rows = await tx.unsafe<{ plain: string; held: boolean }[]>(
-    tables
-      .map((t) => `select ${literal(t.plain)} as plain, exists (select 1 from ${t.name}) as held`)
+/** Which of these tables hold a row that no first day has. The names are quoted already. */
+export async function rowsIn(
+  tx: postgres.ISql,
+  tables: readonly { name: string }[],
+): Promise<string[]> {
+  const asked = tables.filter((t) => !FIRST_DAY_TABLES.has(t.name));
+  if (asked.length === 0) return [];
+  const rows = await tx.unsafe<{ name: string; held: boolean }[]>(
+    asked
+      .map((t) => `select ${literal(t.name)} as name, exists (select 1 from ${t.name}) as held`)
       .join(' union all '),
   );
-  return rows.filter((r) => r.held).map((r) => r.plain);
+  return rows.filter((r) => r.held).map((r) => r.name);
+}
+
+/** The tables with a row in them that no first day has: somebody's work, whatever it is. */
+export async function workIn(tx: postgres.ISql): Promise<string[]> {
+  return rowsIn(
+    tx,
+    (await tablesIn(tx)).filter((t) => t.leaf),
+  );
+}
+
+/** Rows that stand where a clean start left none, by table. */
+export interface Written {
+  tables: { name: string; rows: number }[];
+  total: number;
+}
+export const sameWritten = (a: Written, b: Written): boolean =>
+  JSON.stringify(a.tables) === JSON.stringify(b.tables);
+
+/**
+ * What was written since a clean start emptied this database. Only the owner's own login can have:
+ * the app's are barred. Unless a copy was put back, which its rows' times tell: its companies, or
+ * anything else that is shown by name, were made before the emptying. That one is refused.
+ */
+export async function writtenSince(tx: postgres.ISql, since: Date): Promise<Written> {
+  const held = await workIn(tx);
+  if (held.length === 0) return { tables: [], total: 0 };
+  const known = new Set((await tablesIn(tx)).map((t) => t.plain));
+  const older = ['entities', ...KINDS.map(([, table]) => table)].filter((t) =>
+    known.has(`public.${t}`),
+  );
+  const [before] = await tx.unsafe<{ rows: boolean }[]>(
+    `select ${['false', ...older.map((t) => `exists (select 1 from public.${t} where created_at < $1::timestamptz)`)].join(' or ')} as rows`,
+    [since.toISOString()],
+  );
+  if (before?.rows !== false) refuse('records-came-back', fewOf(held));
+  const tables: Written['tables'] = [];
+  for (const name of held) {
+    const [row] = await tx.unsafe<{ n: string }[]>(`select count(*)::text as n from ${name}`);
+    tables.push({ name, rows: Number(row?.n) });
+  }
+  return { tables, total: tables.reduce((sum, t) => sum + t.rows, 0) };
 }
 
 /** One name for this folder's migrations, for the note a run leaves. */
@@ -179,21 +275,22 @@ const migrationsName = () => createHash('sha256').update(migrationHashes().join(
  * Refuses unless the database has exactly this folder's migrations, each as it is here: it is made
  * again from them, and must be the release that production runs. An emptied one names them in its
  * note, which decides there: a migration that failed leaves the table of them behind, and empty.
+ * With `whole` an emptied one must have them all: it was just made again.
  */
-export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
+export async function assertOwnMigrations(tx: postgres.ISql, whole = false): Promise<void> {
   const phase = await phaseIn(tx);
   if (phase.kind === 'again' && phase.migrations !== migrationsName()) refuse('other-migrations');
   const [record] = await tx<{ there: boolean }[]>`
     select to_regclass('drizzle.__drizzle_migrations') is not null as there`;
   if (record?.there !== true) {
-    if (phase.kind === 'again') return;
+    if (phase.kind === 'again' && !whole) return;
     refuse('not-the-app', '__drizzle_migrations');
   }
   const applied = await tx<{ hash: string }[]>`select hash from drizzle.__drizzle_migrations`;
   const here = new Set(migrationHashes());
   const there = new Set(applied.map((row) => row.hash));
   const more = [...there].filter((hash) => !here.has(hash)).length;
-  const fewer = phase.kind === 'again' ? 0 : [...here].filter((hash) => !there.has(hash)).length;
+  const fewer = phase.kind === 'again' && !whole ? 0 : [...here].filter((hash) => !there.has(hash)).length;
   if (more + fewer > 0) {
     refuse('other-migrations', `${String(more)} only there, ${String(fewer)} only here`);
   }
@@ -204,8 +301,23 @@ export async function assertNoStrangers(
   tx: postgres.ISql,
   logins: readonly string[],
 ): Promise<void> {
-  const found = await strangersIn(tx, madeByMigrations(migrationTexts()), logins);
+  const found = await strangersIn(tx, appMade(), logins);
   if (found.length > 0) refuse('stranger', found.join(', '));
+}
+
+/** The flag that stops every removal nobody asked for, for one company or the whole group. */
+const LEGAL_HOLD = 'files.legal_hold';
+
+/** Refuses while a legal hold is on, naming whose. An emptied database holds no flag. */
+export async function assertNoHold(tx: postgres.ISql): Promise<void> {
+  const [table] = await tx<{ there: boolean }[]>`
+    select to_regclass('public.feature_flags') is not null as there`;
+  if (table?.there !== true) return;
+  const held = await tx<{ whose: string }[]>`
+    select coalesce(e.name, 'the whole group') as whose
+      from public.feature_flags f left join public.entities e on e.id = f.entity_id
+     where f.key = ${LEGAL_HOLD} and f.enabled order by f.entity_id nulls first`;
+  if (held.length > 0) refuse('legal-hold', `for ${held.map(({ whose }) => whose).join(', ')}`);
 }
 
 /**
@@ -323,6 +435,12 @@ export async function untilNone(
 }
 
 /**
+ * Whatever the database's own setting is, each statement sees what is kept by then: with any other,
+ * a table held after the first statement would still be read as it stood before.
+ */
+const READ_ANEW = 'isolation level read committed';
+
+/**
  * The one session a run works in. It holds the lock that keeps a second person out for as long as
  * it lives, and each transaction proves that it is still the same session.
  */
@@ -381,10 +499,11 @@ export class CleanStartDatabase {
   /** All of it or none, in the session that holds the lock and while no migration runs. */
   async transaction<T>(run: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
     try {
-      const { value } = await this.sql.begin(async (tx) => {
+      const { value } = await this.sql.begin(READ_ANEW, async (tx) => {
         await tx`set local lock_timeout = '10s'`;
         await tx`set local statement_timeout = 0`;
         await tx`set local idle_in_transaction_session_timeout = 0`;
+        await tx`set local datestyle = 'ISO'`;
         const [row] = await tx<{ same: boolean; ours: boolean; quiet: boolean }[]>`
           select pg_backend_pid() = ${this.session} as same,
                  pg_try_advisory_xact_lock(hashtext('shakti.clean-start')) as ours,
@@ -402,9 +521,10 @@ export class CleanStartDatabase {
   /** Reads in a transaction that may write nothing and holds no lock of this tool's. */
   async look<T>(run: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
     try {
-      const { value } = await this.sql.begin('read only', async (tx) => {
+      const { value } = await this.sql.begin(`${READ_ANEW} read only`, async (tx) => {
         await tx`set local lock_timeout = '10s'`;
         await tx`set local statement_timeout = 0`;
+        await tx`set local datestyle = 'ISO'`;
         return { value: await run(tx) };
       });
       return value;
@@ -417,7 +537,7 @@ export class CleanStartDatabase {
   async tryOnly(run: (tx: postgres.TransactionSql) => Promise<void>): Promise<void> {
     const takenBack = new Error('taken back');
     try {
-      await this.sql.begin(async (tx) => {
+      await this.sql.begin(READ_ANEW, async (tx) => {
         await tx`set local lock_timeout = '10s'`;
         await run(tx);
         throw takenBack;
@@ -428,8 +548,11 @@ export class CleanStartDatabase {
   }
 
   /** Read before anything can refuse, so that every refusal can say what stands here. */
-  phase(): Promise<Phase> {
-    return this.look(phaseIn);
+  phase(logins: readonly string[]): Promise<Phase> {
+    return this.look(async (tx) => {
+      await assertNoteStands(tx, logins);
+      return phaseIn(tx);
+    });
   }
 
   /** Refuses when something unknown stands here, or this login may not do all that the run needs. */
@@ -437,6 +560,7 @@ export class CleanStartDatabase {
     await this.transaction(async (tx) => {
       await assertOwnMigrations(tx);
       await assertNoStrangers(tx, logins);
+      await assertNoHold(tx);
       await assertRights(tx, logins);
       await assertLocks(tx);
     });
@@ -451,19 +575,8 @@ export class CleanStartDatabase {
   }
 
   /** What a copy must hold to be this database's, whole. */
-  identity(): Promise<{ companies: string[]; tables: string[] }> {
-    return this.transaction(async (tx) => {
-      const tables = await tablesIn(tx);
-      if (!tables.some((t) => t.plain === 'public.entities')) refuse('not-the-app', 'entities');
-      const companies = await tx<{ made: string }[]>`
-        select id || ' ' || to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') as made
-          from public.entities`;
-      if (companies.length === 0) refuse('not-the-app', 'no company is in it');
-      return {
-        companies: companies.map((c) => c.made),
-        tables: tables.filter((t) => t.leaf).map((t) => t.plain),
-      };
-    });
+  identity(): Promise<Identity> {
+    return this.transaction(identityIn);
   }
 
   /** Ends every session of the app's logins here, and refuses when one is still there after 10 s. */
@@ -486,6 +599,23 @@ export class CleanStartDatabase {
   }
 }
 
+export interface Identity {
+  companies: string[];
+  tables: string[];
+}
+export async function identityIn(tx: postgres.ISql): Promise<Identity> {
+  const tables = await tablesIn(tx);
+  if (!tables.some((t) => t.plain === 'public.entities')) refuse('not-the-app', 'entities');
+  const companies = await tx<{ made: string }[]>`
+    select id || ' ' || to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') as made
+      from public.entities`;
+  if (companies.length === 0) refuse('not-the-app', 'no company is in it');
+  return {
+    companies: companies.map((c) => c.made),
+    tables: tables.filter((t) => t.leaf).map((t) => t.plain),
+  };
+}
+
 /** Whether another session holds one of the two locks now, read without taking either. */
 export async function assertNobodyElse(tx: postgres.ISql, which: 'run' | 'release'): Promise<void> {
   const lock = which === 'run' ? 'shakti.clean-start' : 'shakti.migrate';
@@ -504,11 +634,22 @@ export async function clockIn(tx: postgres.ISql): Promise<Date> {
   return row?.now ?? refuse('database-unreadable');
 }
 
-/** Holds every table of the app until the transaction ends, so what is read then cannot change. */
-export async function lockTables(tx: postgres.ISql): Promise<void> {
-  const tables = await tablesIn(tx);
-  if (tables.length === 0) return;
-  await tx.unsafe(`lock table ${tables.map((t) => t.name).join(', ')} in access exclusive mode`);
+/**
+ * Holds every table of the app until the transaction ends, so what is read then cannot change, and
+ * answers which. A new one can still be made meanwhile: `assertSameTables` asks for it at the end.
+ */
+export async function lockTables(tx: postgres.ISql): Promise<string[]> {
+  const tables = (await tablesIn(tx)).map((t) => t.name);
+  if (tables.length > 0) {
+    await tx.unsafe(`lock table ${tables.join(', ')} in access exclusive mode`);
+  }
+  return tables;
+}
+
+/** Refuses when a table stands here that was not held, and so was not compared with the copy. */
+export async function assertSameTables(tx: postgres.ISql, held: readonly string[]): Promise<void> {
+  const come = (await tablesIn(tx)).map((t) => t.name).filter((name) => !held.includes(name));
+  if (come.length > 0) refuse('written-since-copy', `new: ${fewOf(come)}`);
 }
 
 /** The phase again, inside the transaction that acts on it: refuses when it is another one now. */

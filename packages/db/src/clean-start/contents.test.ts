@@ -55,6 +55,14 @@ describe('contentsOfCopy', () => {
     }
   });
 
+  it('reads the same from a program that ends its lines as Windows does', async () => {
+    const plain = await read(DATA);
+    expect(await read(DATA.replaceAll('\n', '\r\n'))).toEqual(plain);
+    // One inside a value is written as two letters, and still counts.
+    const other = DATA.replace('1\t', '1\\r\t');
+    expect((await read(other)).get('public.entities')).not.toEqual(plain.get('public.entities'));
+  });
+
   it('refuses a copy that ends inside a table, and a table whose head holds anything but names', async () => {
     for (const text of [
       'COPY public.t (id) FROM stdin;\n1\n',

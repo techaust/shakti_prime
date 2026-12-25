@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertOneSession, compareLocks, untilNone } from './database';
-import { madeByMigrations } from './known';
+import { APP_SCHEMAS } from '../app-schemas';
+import { KEPT_SCHEMAS, madeByMigrations, migrationTexts } from './known';
 
 describe('assertOneSession', () => {
   it('holds only when every transaction had the same session', () => {
@@ -35,6 +36,36 @@ describe('untilNone', () => {
     await expect(untilNone(() => Promise.resolve(1), 3, 0)).rejects.toMatchObject({
       code: 'logins-open',
     });
+  });
+});
+
+describe('the schemas', () => {
+  it('that any migration makes, on a hosted project alone too, are emptied or kept, by name', () => {
+    const made = migrationTexts().flatMap((text) =>
+      [
+        ...text
+          .replace(/--[^\n]*/g, '')
+          .matchAll(/create\s+schema\s+(?:if\s+not\s+exists\s+)?"?(\w+)/gi),
+      ].map(([, name = '']) => name),
+    );
+    expect(made).toContain('bos_realtime');
+    const known: readonly string[] = [...APP_SCHEMAS, ...KEPT_SCHEMAS];
+    expect(made.filter((name) => !known.includes(name))).toEqual([]);
+  });
+
+  /** What a migration does only where something of Supabase's stands: the rehearsal has them all. */
+  it('and no migration asks for a thing of Supabase’s that the rehearsal does not have', () => {
+    const asked = migrationTexts().flatMap((text) =>
+      [
+        ...text
+          .replace(/--[^\n]*/g, '')
+          .matchAll(/to_reg(?:class|procedure|proc|type|namespace|role)\(\s*'([^']+)'/gi),
+      ].map(([, name = '']) => name),
+    );
+    expect([...new Set(asked)].sort()).toEqual([
+      'realtime.messages',
+      'realtime.send(jsonb,text,text,boolean)',
+    ]);
   });
 });
 

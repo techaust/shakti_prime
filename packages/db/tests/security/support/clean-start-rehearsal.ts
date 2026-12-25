@@ -1,7 +1,9 @@
 // The rehearsal of the clean start: whole databases of the app, made by every migration and the seed
-// on this computer's Postgres, and the real tool with the real part that empties. Two things stand
+// on this computer's Postgres, and the real tool with the real part that empties. Three things stand
 // in: the scheduler, whose extension exists only in the database `postgres` (a table and the three
-// functions the migrations call), and what stands around a run (`openStandIns`).
+// functions the migrations call); what Supabase puts beside the app on a hosted project alone, so
+// that each migration does here all that it does there; and what stands around a run
+// (`openStandIns`).
 import { randomBytes } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +39,28 @@ const SCHEDULER = `
     returns void language sql as
     $$ update cron.job j set schedule = coalesce($2, j.schedule), command = coalesce($3, j.command),
          active = coalesce($6, j.active) where j.jobid = $1 $$;`;
+
+/** What the migrations ask for with `to_regclass` and its like, and what a person may have beside it. */
+const SUPABASE = `
+  create schema auth;
+  create schema realtime;
+  grant usage on schema auth, realtime to authenticated;
+  create table auth.users (id uuid primary key, email text);
+  insert into auth.users values ('00000000-0000-4000-8000-000000000001', 'demo.asha@example.com');
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
+  create table realtime.messages (id uuid not null default gen_random_uuid(), topic text not null,
+    extension text not null, payload jsonb, event text, private boolean default false,
+    inserted_at timestamp not null default now(), primary key (id, inserted_at))
+    partition by range (inserted_at);
+  create table realtime.messages_default partition of realtime.messages default;
+  alter table realtime.messages enable row level security;
+  grant select, insert on realtime.messages to authenticated;
+  create function realtime.topic() returns text language sql stable as
+    $$ select nullif(current_setting('realtime.topic', true), '') $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+    returns void language sql as $$ insert into realtime.messages (payload, event, topic, private, extension)
+      values ($1, $2, $3, $4, 'broadcast') $$;`;
 
 const EXTENSION = 'create extension if not exists pg_cron with schema pg_catalog;';
 
@@ -81,6 +105,7 @@ export async function openAppDatabase(): Promise<AppDatabase> {
   const url = addressOf(name);
   const sql = postgres(url, { max: 1, onnotice: () => undefined });
   await sql.unsafe(SCHEDULER);
+  await sql.unsafe(SUPABASE);
   await migrateDatabase({ url, env: {}, quiet: true });
   await seedDatabase(url, {});
   return { name, url, sql };
@@ -135,7 +160,7 @@ export function rehearsalTools(
       ask: async (question) => {
         await hooks.asked?.(question);
         if (question.includes('project')) return `${host}${pathname}`;
-        if (question.includes('Paste')) return spec.copyLine;
+        if (question.toLowerCase().includes('paste')) return spec.copyLine;
         if (question.includes('files are gone')) emptyFolder(spec.files);
         return agree(question);
       },

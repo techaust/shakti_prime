@@ -130,15 +130,80 @@ describe('stopped after it', () => {
     expect(bench.steps).toEqual([]);
   });
 
+  /** What a copy that was put back brings: companies that are older than the emptying. */
+  const copyPutBack = async () => {
+    await bench.admin`update entities set created_at = now() - interval '20 days'`;
+    await bench.admin`insert into accounts default values`;
+  };
+
   it('refuses the second run when records are there again: a copy was put back', async () => {
     await runAndKill('seed');
-    await bench.admin`insert into accounts default values`;
+    await copyPutBack();
     expect((await refused()).code).toBe('records-came-back');
     // Before it asks for anything but the project.
     expect(bench.questions).toHaveLength(1);
     expect(bench.steps).toEqual([]);
     expect((await bench.state()).rows).toBe(1);
+    // A record alone that is older says the same: a copy without its companies.
+    await bench.admin`update entities set created_at = now()`;
+    await bench.admin`update accounts set created_at = now() - interval '2 days'`;
+    expect((await refused()).code).toBe('records-came-back');
   });
+
+  it("names what the owner's own login wrote since, asks for its number, and ends it", async () => {
+    await runAndKill('seed');
+    await bench.admin`insert into users default values`;
+    await bench.admin`insert into stock_movements values (9, 1, 'x'), (10, 1, 'y')`;
+    const answer = bench.hooks.answer;
+    bench.hooks.answer = (question) =>
+      question.includes('remove') ? 'remove 2 records' : (answer?.(question) ?? '');
+    expect((await refused()).code).toBe('not-agreed');
+    expect(bench.lines.join('\n')).toMatch(
+      /by the owner's own login[^]*public\.stock_movements: 2\n {2}public\.users: 1\n {2}All records together: 3/,
+    );
+    expect(bench.steps).toEqual([]);
+    bench.hooks.answer = answer;
+    await cleanStart(bench.tools);
+    expect(bench.questions.join()).toContain('type: remove 3 records');
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+  });
+
+  it('says where its copy is kept for 30 days, not where it goes after a day', async () => {
+    await runAndKill('seed');
+    await cleanStart(bench.tools);
+    expect(bench.lines.join('\n')).toMatch(/Its copy is clean-start\/local\/\S+\.dump\./);
+  });
+
+  it('is ended by the run it asks for when somebody was invited before its end', async () => {
+    const worked = bench.hooks.worked;
+    bench.hooks.worked = async (step) => {
+      if (step === 'seed') await bench.admin`insert into users default values`;
+      await worked?.(step);
+    };
+    expect((await refused()).code).toBe('not-first-day');
+    bench.hooks.worked = worked;
+    // It said to start again, and that ends it.
+    await cleanStart(bench.tools);
+    expect((await bench.state()).signIn).toEqual([true, true]);
+  });
+
+  it.each(['the mark set over it', 'no comment', 'the go-live words'])(
+    'says that the note is gone when it was written over or taken off: %s',
+    async (how) => {
+      await runAndKill('migrate');
+      const database = bench.project.split('/')[1] ?? '';
+      await bench.admin.unsafe(
+        `comment on database ${database} is ${how === 'the mark set over it' ? `'${PRE_LAUNCH_MARK}'` : 'null'}`,
+      );
+      if (how === 'the go-live words') {
+        await bench.admin.unsafe(`comment on schema public is 'shakti live'`);
+      }
+      const error = await refused();
+      expect(error.code).toBe('note-gone');
+      expect(error.message).toContain('a clean start was stopped in the middle');
+      expect(bench.steps).toEqual([]);
+    },
+  );
 
   it('is ended after a migration that failed, whose empty table the migrator leaves behind', async () => {
     const migrate = bench.tools.work.migrate;
@@ -164,6 +229,7 @@ describe('stopped after it', () => {
 
   it('refuses the second run for any work at all, in a table that is not shown by name', async () => {
     await runAndKill('seed');
+    await bench.admin`update entities set created_at = now() - interval '20 days'`;
     await bench.admin`insert into stock_movements values (9, 1, 'x')`;
     const error = await refused();
     expect(error.code).toBe('records-came-back');
@@ -185,9 +251,12 @@ describe('stopped after it', () => {
     expect(bench.steps).toEqual([]);
     bench.site.reply = closed;
     meanwhile(() => bench.admin`insert into accounts default values`);
-    expect((await refused()).code).toBe('records-came-back');
+    expect((await refused()).code).toBe('written-behind');
     expect(bench.steps).toEqual([]);
     expect((await bench.state()).rows).toBe(1);
+    meanwhile(copyPutBack);
+    expect((await refused()).code).toBe('records-came-back');
+    expect(bench.steps).toEqual([]);
   });
 
   it('refuses the second run when the note is not whole', async () => {
@@ -268,6 +337,33 @@ describe('the end of the run', () => {
     await bench.admin`delete from accounts`;
     afterSeed(`comment on schema public is 'shakti live'`);
     expect((await refused()).code).toBe('live-too-early');
+    expect((await bench.state()).signIn).toEqual([false, false]);
+  });
+
+  // While the run waits for the files to go, which can take long.
+  it.each([
+    ['a table', 'create table public.by_hand (id int)', 'stranger'],
+    ['a function', "create function by_hand() returns int language sql as 'select 1'", 'stranger'],
+    ['a schema', 'create schema by_hand', 'stranger'],
+    [
+      'a migration of another release',
+      `insert into drizzle.__drizzle_migrations (hash) values ('another')`,
+      'other-migrations',
+    ],
+    [
+      'a migration that is missing',
+      'delete from drizzle.__drizzle_migrations where id = 1',
+      'other-migrations',
+    ],
+  ])('does not end as a first day with %s in it', async (_what, statement, code) => {
+    const answer = bench.hooks.answer;
+    bench.hooks.answer = async (question) => {
+      if (question.includes('files are gone')) await bench.admin.unsafe(statement);
+      return (await answer?.(question)) ?? '';
+    };
+    const error = await refused();
+    expect(error.code).toBe(code);
+    expect(error.message).toContain('The database is emptied, and the site must stay shut');
     expect((await bench.state()).signIn).toEqual([false, false]);
   });
 

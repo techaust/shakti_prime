@@ -4,12 +4,19 @@ import { join } from 'node:path';
 import { keptKey, type NamedCopy } from './copy';
 import { awsAnswer } from './files-store';
 
-/** What the store says of a copy: a file to read, not there, or there and not to be opened. */
+/**
+ * What the store says of a copy: a file to read, not there, there and not to be opened, or no room
+ * on this computer for it.
+ */
 export type FoundCopy =
-  { state: 'open'; file: string; done: () => void } | { state: 'missing' } | { state: 'shut' };
+  | { state: 'open'; file: string; done: () => void }
+  | { state: 'missing' }
+  | { state: 'shut' }
+  | { state: 'full' };
 
 export interface CopyStore {
-  open(copy: NamedCopy): Promise<FoundCopy>;
+  /** Opens the copy that is kept for 30 days; with `orItsFirst`, else the one that goes after a day. */
+  open(copy: NamedCopy, orItsFirst?: boolean): Promise<FoundCopy>;
 }
 
 /** The backup's bucket and region (infra/aws/backups.yaml). */
@@ -41,7 +48,7 @@ function clearEarlier(temporary: string): void {
  */
 export function bucketCopies(aws: RunAws = awsAnswer, temporary = tmpdir()): CopyStore {
   return {
-    async open(copy) {
+    async open(copy, orItsFirst = false) {
       clearEarlier(temporary);
       const folder = mkdtempSync(join(temporary, PREFIX));
       const file = join(folder, 'copy.dump');
@@ -56,43 +63,46 @@ export function bucketCopies(aws: RunAws = awsAnswer, temporary = tmpdir()): Cop
         process.exit(130);
       };
       for (const signal of SIGNALS) process.once(signal, stop);
-      try {
-        await aws([
-          's3api',
-          'get-object',
-          '--bucket',
-          BUCKET,
-          '--key',
-          keptKey(copy.key),
-          '--region',
-          REGION,
-          file,
-        ]);
-        return { state: 'open', file, done };
-      } catch (error) {
-        done();
-        const { stderr } = error as { stderr?: unknown };
-        const none = typeof stderr === 'string' && /\((NoSuchKey|NoSuchVersion)\)/.test(stderr);
-        return { state: none ? 'missing' : 'shut' };
+      const fetched = async (which: string[]): Promise<'open' | 'missing' | 'full' | 'shut'> => {
+        try {
+          const from = ['s3api', 'get-object', '--bucket', BUCKET, ...which, '--region', REGION];
+          await aws([...from, file]);
+          return 'open';
+        } catch (error) {
+          const { stderr } = error as { stderr?: unknown };
+          const words = typeof stderr === 'string' ? stderr : '';
+          if (/\((NoSuchKey|NoSuchVersion)\)/.test(words)) return 'missing';
+          return /No space left on device|\[Errno 28\]/i.test(words) ? 'full' : 'shut';
+        }
+      };
+      let state = await fetched(['--key', keptKey(copy.key)]);
+      if (state === 'missing' && orItsFirst) {
+        state = await fetched(['--key', copy.key, '--version-id', copy.version]);
       }
+      if (state === 'open') return { state, file, done };
+      done();
+      return { state };
     },
   };
 }
 
 /** Copies in a folder of this computer, laid out as the bucket is, for a local run. */
 export function folderCopies(folder: string): CopyStore {
+  const at = (key: string): FoundCopy => {
+    const file = join(folder, key);
+    try {
+      return statSync(file).isFile()
+        ? { state: 'open', file, done: () => undefined }
+        : { state: 'shut' };
+    } catch (error) {
+      const { code } = error as { code?: unknown };
+      return { state: code === 'ENOENT' ? 'missing' : 'shut' };
+    }
+  };
   return {
-    open(copy) {
-      const file = join(folder, keptKey(copy.key));
-      try {
-        const found = statSync(file);
-        return Promise.resolve(
-          found.isFile() ? { state: 'open', file, done: () => undefined } : { state: 'shut' },
-        );
-      } catch (error) {
-        const { code } = error as { code?: unknown };
-        return Promise.resolve({ state: code === 'ENOENT' ? 'missing' : 'shut' });
-      }
+    open(copy, orItsFirst = false) {
+      const kept = at(keptKey(copy.key));
+      return Promise.resolve(kept.state === 'missing' && orItsFirst ? at(copy.key) : kept);
     },
   };
 }

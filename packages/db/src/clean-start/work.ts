@@ -2,22 +2,12 @@ import type postgres from 'postgres';
 import { migrateDatabase, verifyMigrations } from '../migrate-database';
 import { seedDatabase } from '../../seeds/seed-database';
 import { APP_SCHEMAS } from '../app-schemas';
-import { appObjects, madeByMigrations, migrationTexts, type AppObject } from './known';
+import { fewOf, rowsIn } from './database';
+import { appJobs, appObjects, cronThere, jobsLacking, type AppObject } from './known';
 import { refuse } from './refusal';
 import type { CleanStartWork } from './run';
 
 type Environment = Readonly<Record<string, string | undefined>>;
-
-/** The jobs the app's migrations schedule. pg_cron keeps them in a schema of its own. */
-const appJobs = () =>
-  [...madeByMigrations(migrationTexts())]
-    .filter((name) => name.startsWith('job '))
-    .map((name) => name.slice('job '.length));
-
-async function cronThere(tx: postgres.ISql): Promise<boolean> {
-  const [row] = await tx<{ there: boolean }[]>`select to_regclass('cron.job') is not null as there`;
-  return row?.there === true;
-}
 
 /**
  * Takes every row out of every table of the app, in the one transaction that also bars the logins
@@ -57,14 +47,22 @@ const ORDER: readonly AppObject['kind'][] = ['view', 'table', 'routine', 'sequen
 /**
  * Drops the next few things the app made, and answers whether it dropped any. Views before the
  * tables they read, tables before the functions their defaults and rules call; `cascade` reaches only
- * what stands on them, the app's rules on Supabase's own tables included. An extension's objects are
- * not the app's and stay. The schemas go last, and only when nothing is left in them.
+ * the app's own things that stand on them, since `strangersIn` has refused for any other. An
+ * extension's objects are not the app's and stay. A table goes only once it is held and seen to hold
+ * no record. The schemas go last, and only when nothing is left in them.
  */
 async function dropNext(tx: postgres.TransactionSql): Promise<boolean> {
   const objects = await appObjects(tx);
   for (const kind of ORDER) {
     const some = objects.filter((object) => object.kind === kind).slice(0, AT_ONCE[kind]);
     if (some.length === 0) continue;
+    if (kind === 'table') {
+      await tx.unsafe(
+        `lock table ${some.map(({ name }) => name).join(', ')} in access exclusive mode`,
+      );
+      const held = await rowsIn(tx, some);
+      if (held.length > 0) refuse('written-behind', fewOf(held));
+    }
     for (const { drop } of some) await tx.unsafe(`${drop} cascade`);
     return true;
   }
@@ -93,13 +91,8 @@ export function cleanStartWork(url: string, env: Environment): CleanStartWork {
     seed: () => seedDatabase(url, env),
     async problems(tx) {
       const problems = await verifyMigrations(tx);
-      if (await cronThere(tx)) {
-        const jobs = await tx<{ name: string }[]>`
-          select jobname as name from cron.job where database = current_database() and active`;
-        const there = new Set(jobs.map((job) => job.name));
-        const lacking = appJobs().filter((job) => !there.has(job));
-        if (lacking.length > 0) problems.push(`jobs are not scheduled: ${lacking.join(', ')}`);
-      }
+      const lacking = await jobsLacking(tx);
+      if (lacking.length > 0) problems.push(`jobs are not scheduled: ${lacking.join(', ')}`);
       const [seeded] = await tx<{ companies: number; roles: number; rights: number }[]>`
         select (select count(*)::int from public.entities) as companies,
                (select count(*)::int from public.roles) as roles,

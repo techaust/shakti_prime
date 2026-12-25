@@ -72,9 +72,13 @@ async function sha256Of(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-/** When the dump was started, from its own head: before it read its first row. */
-function startedAt(list: string): Date {
-  const at = /^; Archive created at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/m.exec(list);
+/**
+ * When the dump was started, from its own head: before it read its first row. On Windows PostgreSQL
+ * writes that time without its zone, which `pgRestore` sets to UTC everywhere.
+ */
+function startedAt(written: string): Date {
+  const list = written.replaceAll('\r\n', '\n');
+  const at = /^; Archive created at (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(?: UTC)?$/m.exec(list);
   const started = new Date(`${at?.[1] ?? ''}T${at?.[2] ?? ''}Z`);
   if (at === null || !/^;\s+Format: CUSTOM$/m.test(list) || Number.isNaN(started.getTime())) {
     refuse('copy-does-not-open', 'it does not begin as a copy does');
@@ -101,6 +105,10 @@ export interface CheckedCopy extends NamedCopy {
  * and holds every one of its tables. The companies' rows are made on a database's first day, and
  * tell another project's copy by name; that the copy holds what is in the database now is for
  * `differingTables()` to say.
+ *
+ * With `anyAge` its hour is not asked for: the look opens whatever copy is named, one that goes
+ * after a day too. The way back opens the one that is kept, on a database whose own companies are
+ * new and say nothing about it.
  */
 export async function checkCopy(
   copy: NamedCopy,
@@ -108,16 +116,21 @@ export async function checkCopy(
     store: CopyStore;
     read: ReadArchive;
     now: Date;
-    companies: readonly string[];
+    companies?: readonly string[];
     tables: readonly string[];
+    anyAge?: 'kept' | 'any';
   },
 ): Promise<CheckedCopy> {
+  const withinTheHour = (at: Date) => {
+    if (from.anyAge === undefined) assertWithinTheHour(at, from.now);
+  };
   if (copy.keptAt.getTime() - from.now.getTime() > CLOCKS_MS) {
     refuse('copy-does-not-open', 'its time has not come yet');
   }
-  assertWithinTheHour(copy.keptAt, from.now);
-  const found = await from.store.open(copy);
+  withinTheHour(copy.keptAt);
+  const found = await from.store.open(copy, from.anyAge === 'any');
   if (found.state === 'missing') refuse('copy-missing');
+  if (found.state === 'full') refuse('disk-full');
   if (found.state === 'shut') refuse('copy-does-not-open');
   try {
     const sha256 = await sha256Of(found.file).catch(() => undefined);
@@ -139,8 +152,14 @@ export async function checkCopy(
     if (started.getTime() - copy.keptAt.getTime() > CLOCKS_MS) {
       refuse('copy-does-not-open', 'it was started after it was kept');
     }
-    assertWithinTheHour(started, from.now);
-    if (companies.sort().join() !== [...from.companies].sort().join()) refuse('copy-other-project');
+    withinTheHour(started);
+    if (companies.length === 0) refuse('copy-incomplete', 'no company is in it');
+    if (
+      from.companies !== undefined &&
+      companies.sort().join() !== [...from.companies].sort().join()
+    ) {
+      refuse('copy-other-project');
+    }
     const lacking = from.tables.filter((table) => !contents.has(table));
     if (lacking.length > 0) refuse('copy-incomplete', lacking.slice(0, 5).join(', '));
     return { ...copy, startedAt: started, contents };

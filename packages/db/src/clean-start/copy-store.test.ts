@@ -48,6 +48,22 @@ describe('bucketCopies', () => {
     expect(readdirSync(temporary)).toEqual([]);
   });
 
+  it('takes the one that goes after a day only where it is asked for, by its version', async () => {
+    const calls: string[] = [];
+    const store = bucketCopies((args) => {
+      calls.push(args.join(' '));
+      if (args.includes('--version-id')) return Promise.resolve();
+      return Promise.reject(Object.assign(new Error('exit 254'), { stderr: '(NoSuchKey)' }));
+    }, temporary);
+    expect(await store.open(copy)).toEqual({ state: 'missing' });
+    expect(calls).toHaveLength(1);
+    const found = await store.open(copy, true);
+    expect(found.state).toBe('open');
+    expect(calls[2]).toContain(`--key ${copy.key} --version-id ${copy.version} `);
+    if (found.state === 'open') found.done();
+    expect(readdirSync(temporary)).toEqual([]);
+  });
+
   it('leaves no copy behind when it is stopped, and clears one that an earlier run left', async () => {
     mkdirSync(join(temporary, 'shakti-copy-earlier'));
     writeFileSync(join(temporary, 'shakti-copy-earlier', 'copy.dump'), 'a whole database');
@@ -84,6 +100,7 @@ describe('bucketCopies', () => {
       ['An error occurred (KMS.DisabledException) when calling the GetObject operation', 'shut'],
       ['Unable to locate credentials', 'shut'],
       ['', 'shut'],
+      ['[Errno 28] No space left on device', 'full'],
     ] as const) {
       expect(await failing(stderr).open(copy)).toEqual({ state });
     }

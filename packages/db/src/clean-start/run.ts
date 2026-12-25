@@ -1,23 +1,38 @@
 import type postgres from 'postgres';
 import { LOGIN_ROLES } from '../login-roles';
 import { assertNamed, assertOwnShell, cleanStartTarget, type CleanStartTarget } from './address';
-import { assertWithinTheHour, checkCopy, keptUntil, readKeptLine, type CheckedCopy } from './copy';
+import {
+  assertWithinTheHour,
+  checkCopy,
+  keptKey,
+  keptUntil,
+  readKeptLine,
+  type CheckedCopy,
+} from './copy';
 import { assertSameCommit, ownCommit, type OwnCommit } from './commit';
 import type { CopyStore } from './copy-store';
 import {
   assertCopied,
+  assertNoHold,
   assertNoStrangers,
+  assertOwnMigrations,
   assertPhase,
+  assertSameTables,
   CleanStartDatabase,
   clearNote,
   clockIn,
+  fewOf,
   lockTables,
   noteStartedFresh,
   noteUnderWay,
+  sameWritten,
   setLogins,
   working,
   workIn,
+  writtenSince,
   type DatabaseCount,
+  type Note,
+  type Written,
 } from './database';
 import type { FilesStore } from './files-store';
 import { pgRestore } from './pg-tools';
@@ -105,15 +120,32 @@ export function sayWayBack(terminal: Terminal, key: string, now: Date): void {
   );
 }
 
-const few = (names: readonly string[]) =>
-  `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${String(names.length - 5)} more` : ''}`;
+/** Names what was written behind the note, whoever wrote it, before its number is asked for. */
+export function showWritten(terminal: Terminal, written: Written): void {
+  terminal.say(
+    "Since the database was emptied, this was written in it by the owner's own login, and stands in no copy:",
+  );
+  for (const { name, rows } of written.tables) terminal.say(`  ${name}: ${String(rows)}`);
+  terminal.say(`  All records together: ${String(written.total)}`);
+}
 
-export async function noWork(
-  tx: postgres.ISql,
-  code: 'records-came-back' | 'records-left',
+/**
+ * Drops everything the app made. Before each step it looks again: what somebody made here since is
+ * not dropped in silence, and neither is a table that holds a record (`work.ts`).
+ */
+export function clearAll(
+  database: CleanStartDatabase,
+  work: CleanStartWork,
+  logins: readonly string[],
 ): Promise<void> {
-  const work = await workIn(tx);
-  if (work.length > 0) refuse(code, few(work));
+  return working(() =>
+    work.clear((run) =>
+      database.transaction(async (tx) => {
+        await assertNoStrangers(tx, logins);
+        return working(() => run(tx));
+      }),
+    ),
+  );
 }
 
 export async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
@@ -160,22 +192,30 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   };
 
   /** One transaction: the logins barred, every record gone, the note in the mark's place. */
-  const empty = (copy: CheckedCopy | undefined) =>
+  const empty = (copy: CheckedCopy | undefined, agreed?: { since: Date; written: Written }) =>
     database.transaction(async (tx) => {
-      await lockTables(tx);
+      const held = await lockTables(tx);
       await assertPhase(tx, copy === undefined ? 'again' : 'first');
+      // The tables are held now, that of the migrations and of the flags among them.
+      await assertOwnMigrations(tx);
       await assertNoStrangers(tx, loginRoles);
+      await assertNoHold(tx);
       const now = await clockIn(tx);
-      if (copy === undefined) {
-        await noWork(tx, 'records-came-back');
-      } else {
+      if (copy !== undefined) {
         assertWithinTheHour(copy.startedAt, now);
         await assertCopied(tx, copy.contents);
+      } else if (agreed !== undefined) {
+        const written = await writtenSince(tx, agreed.since);
+        if (!sameWritten(written, agreed.written)) refuse('written-behind');
       }
       await setLogins(tx, loginRoles, false);
       await working(() => work.empty(tx));
-      await noWork(tx, 'records-left');
-      // Read last, so that a mark set while this worked still stops it.
+      const left = await workIn(tx);
+      if (left.length > 0) refuse('records-left', fewOf(left));
+      // Read last, so that whatever was made or marked while this worked still stops it: a new
+      // table is held by nobody.
+      await assertNoStrangers(tx, loginRoles);
+      await assertSameTables(tx, held);
       await assertPhase(tx, copy === undefined ? 'again' : 'first');
       await noteUnderWay(tx, now, copy);
       // The commit comes next: if its answer is lost, only the database knows.
@@ -206,34 +246,40 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   const firstDay = async (tx: postgres.TransactionSql) => {
     await assertPhase(tx, 'again');
     const problems = await working(() => tools.work.problems(tx));
-    const work = await workIn(tx);
-    if (work.length > 0) problems.push(`it holds records already: ${few(work)}`);
+    const held = await workIn(tx);
+    if (held.length > 0) problems.push(`it holds records already: ${fewOf(held)}`);
     if (problems.length > 0) refuse('not-first-day', problems.join('; '));
+    await assertOwnMigrations(tx, true);
+    await assertNoStrangers(tx, loginRoles);
   };
 
-  const secondTime = async (copy: string) => {
-    terminal.say(`An earlier clean start was stopped in the middle. Its copy is ${copy}.`);
+  const secondTime = async ({ copy, since }: Note) => {
+    terminal.say(`An earlier clean start was stopped in the middle. Its copy is ${keptKey(copy)}.`);
     sayWayBack(terminal, copy, await database.now());
-    await database.transaction((tx) => noWork(tx, 'records-came-back'));
+    const written = await database.transaction((tx) => writtenSince(tx, since));
+    if (written.total > 0) {
+      showWritten(terminal, written);
+      await agree(terminal, `remove ${String(written.total)} records`);
+    }
     await agree(terminal, 'finish the clean start');
     await siteShut();
-    await empty(undefined);
+    await empty(undefined, { since, written });
   };
 
   try {
-    const phase = await database.phase();
+    const phase = await database.phase(loginRoles);
     if (phase.kind === 'again') standing = 'earlier-run';
     await database.assertReady(loginRoles);
     await siteShut();
     // Read now, so that the run cannot find out at its end that it may not count them.
     await files.left();
-    await (phase.kind === 'first' ? firstTime() : secondTime(phase.copy));
+    await (phase.kind === 'first' ? firstTime() : secondTime(phase));
 
     standing = 'emptied';
     terminal.say("The database is emptied, and the app's logins are barred.");
     await database.signOut(loginRoles);
     terminal.say("The app's logins are signed out.");
-    await working(() => work.clear((run) => database.transaction((tx) => working(() => run(tx)))));
+    await clearAll(database, work, loginRoles);
     terminal.say('Everything the app had made is removed.');
     // These two work on connections of their own: only while this run still holds its session.
     await database.now();

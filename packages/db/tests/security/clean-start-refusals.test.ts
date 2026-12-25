@@ -1,7 +1,8 @@
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setLogins } from '../../src/clean-start/database';
 import { CleanStartRefused, type RefusalCode } from '../../src/clean-start/refusal';
 import { cleanStart } from '../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../src/database-marks';
@@ -365,6 +366,105 @@ describe('what the app did not make', () => {
     await refusedUntouched('stranger');
   });
 
+  const another = async (statement: string) => {
+    const other = postgres(bench.spec.url, { max: 1, onnotice: () => undefined });
+    await other.unsafe(statement);
+    await other.end();
+  };
+
+  // No copy holds what is made after the copy was compared, and the emptying takes every table.
+  it.each([
+    ['a table', 'create table public.by_hand (id int); insert into public.by_hand values (1)'],
+    [
+      'a table named like an old part of the log',
+      `create schema audit_archive; create table audit_archive.audit_logs_2020_01 (id int);
+       insert into audit_archive.audit_logs_2020_01 values (1)`,
+    ],
+    ['a function', "create function app_by_hand() returns int language sql as 'select 1'"],
+    ['a schema', 'create schema by_hand'],
+  ])('refuses %s made while the emptying works, all put back', async (_what, statement) => {
+    const empty = bench.tools.work.empty;
+    bench.tools.work.empty = async (tx) => {
+      await another(statement);
+      await empty(tx);
+    };
+    const error = await refusal();
+    expect(['stranger', 'written-since-copy']).toContain(error.code);
+    expect(error.message).toContain('Nothing was changed.');
+    expect(error.message).toMatch(/by_hand|audit_logs_2020_01/);
+    expect(await bench.state()).toEqual(untouched);
+  });
+
+  it('refuses one made right after the emptying was kept, before anything is dropped', async () => {
+    const said = bench.hooks.said;
+    let made: Promise<void> | undefined;
+    bench.hooks.said = (line) => {
+      if (line.startsWith("The app's logins are signed out")) {
+        made = another(
+          'create table public.by_hand (id int); insert into public.by_hand values (1)',
+        );
+      }
+      said?.(line);
+    };
+    const clear = bench.tools.work.clear;
+    bench.tools.work.clear = async (transaction) => {
+      await made;
+      await clear(transaction);
+    };
+    const error = await refusal();
+    expect(error.code).toBe('stranger');
+    expect(error.message).toContain('The database is emptied, and the site must stay shut');
+    expect(bench.steps).toEqual(['empty']);
+    expect(await bench.admin`select * from by_hand`).toHaveLength(1);
+    // Once it is taken away by hand, the next run ends it.
+    await bench.admin`drop table by_hand`;
+    await cleanStart(bench.tools);
+    expect((await bench.state()).signIn).toEqual([true, true]);
+  });
+
+  it.each([
+    ['a view', 'create view auth.by_hand as select id from public.accounts', 'the view auth.by_hand'],
+    [
+      'a key',
+      'create table auth.t (id uuid references public.accounts (id))',
+      'constraint t_id_fkey on table auth.t',
+    ],
+    [
+      'a trigger',
+      `create table auth.t (id int); create function public.lead_ok() returns trigger language plpgsql
+         as 'begin return new; end';
+       create trigger by_hand before insert on auth.t for each row execute function public.lead_ok()`,
+      'trigger by_hand on table auth.t',
+    ],
+    [
+      'a column',
+      `create type public.tone as enum ('a'); create table auth.t (id int, made public.tone)`,
+      'column made of table auth.t',
+    ],
+    ['a publication', 'create publication by_hand for table public.accounts', 'by_hand'],
+  ])(
+    "refuses %s outside the app's schemas that stands on the app's own, and names it",
+    async (_what, statement, name) => {
+      await bench.admin.unsafe(`create schema auth; ${statement}`);
+      expect((await refusedUntouched('stranger')).message).toContain(name);
+    },
+  );
+
+  it("knows the app's own schema beside Supabase's Realtime, and refuses what is not its own in it", async () => {
+    await bench.admin.unsafe(`create schema bos_realtime;
+      create function bos_realtime.claims_ok() returns boolean language sql as 'select true'`);
+    await bench.admin.unsafe('create table bos_realtime.by_hand (id int)');
+    expect((await refusedUntouched('stranger')).message).toMatch(
+      /\(the table or view bos_realtime\.by_hand\)/,
+    );
+    await bench.admin.unsafe('drop table bos_realtime.by_hand');
+    await cleanStart(bench.tools);
+    // Supabase's rules call its functions, so it stays.
+    expect(
+      await bench.admin`select from pg_proc where pronamespace = 'bos_realtime'::regnamespace`,
+    ).toHaveLength(1);
+  });
+
   it("neither counts nor empties what is Supabase's", async () => {
     await bench.admin.unsafe(`create schema auth; create table auth.kept (id int);
       insert into auth.kept values (1), (2)`);
@@ -446,6 +546,86 @@ describe('the marks', () => {
     });
     await refusedUntouched('no-mark');
     expect(await bench.state()).toEqual({ ...untouched, mark: null });
+  });
+});
+
+describe('a legal hold', () => {
+  const hold = (company: number | null, enabled = true) =>
+    bench.admin`insert into feature_flags values ('files.legal_hold', ${company}, ${enabled})`;
+
+  it('refuses while one is on, and says whose it is', async () => {
+    await bench.admin`update entities set name = 'Agro Solar Hub' where id = 3`;
+    await hold(3);
+    await hold(1, false);
+    expect((await refusedUntouched('legal-hold')).message).toContain('(for Agro Solar Hub)');
+    // Before it asks for a copy.
+    expect(bench.questions).toHaveLength(1);
+    await bench.admin`delete from feature_flags`;
+    await hold(null);
+    expect((await refusedUntouched('legal-hold')).message).toContain('(for the whole group)');
+  });
+
+  it('refuses one that is set while the question stands, and goes through once it is off', async () => {
+    await hold(null, false);
+    await bench.makeCopy();
+    answering('remove', async (question) => {
+      await bench.admin`update feature_flags set enabled = true`;
+      return agree(question);
+    });
+    await refusedUntouched('legal-hold');
+    await bench.admin`update feature_flags set enabled = false`;
+    answering('remove', agree);
+    await cleanStart(bench.tools);
+  });
+});
+
+describe('the logins', () => {
+  it('are read back once they are barred: one that stayed open refuses', async () => {
+    const [app = ''] = bench.spec.loginRoles;
+    await bench.admin.begin(async (tx) => {
+      // A statement that is answered and does nothing, as a pooler in between could.
+      const deaf = new Proxy(tx, {
+        apply: (target, self, args: [TemplateStringsArray, ...unknown[]]) =>
+          args[0].join('').includes('alter role')
+            ? Promise.resolve([])
+            : (Reflect.apply(target, self, args) as unknown),
+      });
+      await expect(setLogins(deaf, [app], false)).rejects.toMatchObject({ code: 'logins-open' });
+      await expect(setLogins(tx, [app], false)).resolves.toBeUndefined();
+    });
+    expect(await bench.canSignIn(app)).toBe(false);
+  });
+});
+
+describe('a database set up another way', () => {
+  it('compares and counts as it does everywhere', async () => {
+    const database = bench.project.split('/')[1] ?? '';
+    // A row that the look and the run could not show, and settings that change what is read.
+    await bench.admin`insert into accounts (created_at) values ('infinity')`;
+    await bench.makeCopy();
+    await bench.admin.unsafe(`alter database ${database} set datestyle to 'SQL, DMY'`);
+    await bench.admin.unsafe(
+      `alter database ${database} set default_transaction_isolation to 'repeatable read'`,
+    );
+    await cleanStart(bench.tools);
+    expect(bench.lines.join('\n')).toContain('Customers: 3, the last made by Demo Ravi');
+  });
+
+  it('sees a row that was kept while it waited for the table, whatever the isolation is', async () => {
+    const database = bench.project.split('/')[1] ?? '';
+    await bench.admin.unsafe(
+      `alter database ${database} set default_transaction_isolation to 'repeatable read'`,
+    );
+    const other = postgres(bench.spec.url, { max: 1 });
+    answering('remove', async (question) => {
+      await other.unsafe('begin');
+      await other.unsafe('insert into accounts default values');
+      setTimeout(() => void other.unsafe('commit'), 1500);
+      return agree(question);
+    });
+    await refusedUntouched('written-since-copy');
+    await other.end();
+    expect((await bench.state()).rows).toBe(3);
   });
 });
 
@@ -565,6 +745,24 @@ describe('the copy', () => {
     await refusedUntouched('copy-does-not-open');
   });
 
+  it('refuses when this computer has no room for it, and says so', async () => {
+    bench.tools.copies = () => ({ open: () => Promise.resolve({ state: 'full' }) });
+    await refusedUntouched('disk-full');
+  });
+
+  it('opens one as PostgreSQL writes it on Windows: no zone behind the time, another line end', async () => {
+    const list = join(bench.pgTools, 'list');
+    const data = join(bench.pgTools, 'data');
+    writeFileSync(list, readFileSync(list, 'utf8').replace(' UTC\n', ' India Standard Time\n'));
+    await refusedUntouched('copy-does-not-open');
+    writeFileSync(
+      list,
+      readFileSync(list, 'utf8').replace(' India Standard Time', '').replaceAll('\n', '\r\n'),
+    );
+    writeFileSync(data, readFileSync(data, 'utf8').replaceAll('\n', '\r\n'));
+    await cleanStart(bench.tools);
+  });
+
   it('refuses one it may not read', async () => {
     // A folder in the file's place is what a refused read looks like to the root user too.
     bench.tools.copies = () => ({ open: () => Promise.resolve({ state: 'shut' }) });
@@ -622,6 +820,14 @@ describe('the copy', () => {
     });
     await late.end();
     await refusedUntouched('written-since-copy');
+  });
+
+  it('says that it was a release when one ran behind the question', async () => {
+    answering('remove', async (question) => {
+      await bench.admin`insert into drizzle.__drizzle_migrations (hash) values ('another')`;
+      return agree(question);
+    });
+    await refusedUntouched('other-migrations');
   });
 
   it('refuses when a table or a column has come that the copy does not know', async () => {
