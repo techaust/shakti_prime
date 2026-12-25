@@ -12,11 +12,11 @@ import { listLeadRows } from '../../actions/leads-list';
 import { formatCount } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
 import type { LeadsAddress } from '../../screens/leads-list';
-import { ShortTime } from '../calling/near-time';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';
 import { usePages } from '../screens/use-pages';
 import { usePart } from '../screens/use-part';
+import { SinceDay } from '../screens/since-day';
 import { useSizeWords } from './size-words';
 import { WaitBadge } from './wait-badge';
 
@@ -119,7 +119,7 @@ export function LeadsList({
       align: 'end',
       numeric: true,
       hideOnPhone: true,
-      cell: (lead) => <ShortTime value={lead.since} year />,
+      cell: (lead) => <SinceDay value={lead.since} />,
     },
   ];
 

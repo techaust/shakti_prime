@@ -13,10 +13,10 @@ import { customerHref } from '../../screens/customers';
 import { CUSTOMERS_PAGE, type customersAddress } from '../../screens/customers-list';
 import { formatCount } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
-import { ShortTime } from '../calling/near-time';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';
 import { usePages } from '../screens/use-pages';
+import { SinceDay } from '../screens/since-day';
 import { WorkBadge } from './work-badge';
 
 /**
@@ -100,7 +100,7 @@ export function CustomersList({
         row.lastContact === null ? (
           <span className="text-text-muted">{t('noContact')}</span>
         ) : (
-          <ShortTime value={row.lastContact.at} year />
+          <SinceDay value={row.lastContact.at} />
         ),
     },
   ];
