@@ -3,11 +3,11 @@ import { act, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { button, click, mount, settled, unmount } from '../../testing/mount';
-import { CompaniesInViewProvider } from './opened-for';
+import { COMPANY_LOOK, CompaniesInViewProvider, InViewOnly } from './opened-for';
 import { SignedInPerson } from './person';
 import { RecordWatch, useRecordCommand } from './record-watch';
 import { useAsRead } from './use-as-read';
-import { useCommand } from './use-command';
+import { useCommand, useQuery } from './use-command';
 import { heldWith, HOLD_MS, useHeld } from './use-held';
 import { usePress } from './use-press';
 
@@ -199,4 +199,82 @@ it('a held press keeps the companies it was made for, also when it goes again', 
   expect(done).toHaveBeenCalled();
   expect(sent(0)[1]).toEqual({ key: expect.stringMatching(KEY) as string, openedFor: [1] });
   expect(sent(1)[1]).toEqual(sent(0)[1]);
+});
+
+describe('a list that reads on (`useQuery()`)', () => {
+  let answer: ActionResult<string>;
+  const looked = vi.fn();
+  beforeEach(() => {
+    looked.mockReset();
+    window.addEventListener(COMPANY_LOOK, looked);
+  });
+  afterEach(() => {
+    window.removeEventListener(COMPANY_LOOK, looked);
+  });
+  function List() {
+    const { load, failure } = useQuery<string>();
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            load(() => Promise.resolve(answer), done);
+          }}
+        >
+          Press
+        </button>
+        <p>{failure?.error}</p>
+      </>
+    );
+  }
+
+  it('takes no rows read with another company in view, and has the tab look', async () => {
+    for (const inView of ['2', '1,2']) {
+      answer = { ok: true, data: 'rows', inView };
+      await open(<List />);
+      await press();
+      expect(done).not.toHaveBeenCalled();
+      expect(document.querySelector('p')?.textContent).toBe('company_changed');
+      await unmount();
+    }
+    expect(looked).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes those of its own company, and what a write answers', async () => {
+    await open(<List />);
+    answer = { ok: true, data: 'rows', inView: '1' };
+    await press();
+    // A dial comes through here too: placed for its own company with every one in view, it counts.
+    answer = { ok: true, data: 'placed' };
+    await press();
+    expect(done.mock.calls).toEqual([['rows'], ['placed']]);
+    expect(looked).not.toHaveBeenCalled();
+  });
+});
+
+describe('a page that waits for its company', () => {
+  const reload = vi.fn();
+  beforeEach(() => {
+    reload.mockReset();
+    // jsdom's own cannot be spied on, and nothing else of it is read here.
+    vi.stubGlobal(
+      'window',
+      Object.assign(Object.create(window) as object, { location: { reload } }),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is loaded again by itself when nothing else does it, but not under an open dialog', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true });
+    const dialog = document.body.appendChild(document.createElement('div'));
+    dialog.setAttribute('role', 'alertdialog');
+    await open(<InViewOnly companies="2">The page</InViewOnly>);
+    await passes(6_000);
+    expect(reload).not.toHaveBeenCalled();
+    dialog.remove();
+    await passes(5_000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
 });

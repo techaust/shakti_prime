@@ -315,7 +315,13 @@ export function ListFilters({
       </div>
       {/* Always here, so that a screen reader hears the words arrive. */}
       <div id={note} role="status" className="text-text-muted text-body-dense">
-        {held === undefined ? null : <p className="pt-1.5">{t('noSignal')}</p>}
+        {held === undefined ? null : (
+          <p data-no-signal className="pt-1.5">
+            {/* Left out where the page's own band says it already (`globals.css`). */}
+            <span data-says-no-signal>{t('noSignal')} </span>
+            {t('held')}
+          </p>
+        )}
         {short ? <p className="pt-1.5">{t('tooShort', { least: search.least })}</p> : null}
       </div>
     </div>

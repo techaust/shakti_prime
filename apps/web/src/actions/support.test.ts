@@ -16,7 +16,8 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { parseInput, readAsHeld, signedInIn } = await import('./support');
+const { commandOptions, parseInput, readAsHeld, signedIn, signedInIn } = await import('./support');
+const { toResult } = await import('./result');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -89,6 +90,23 @@ describe('readAsHeld', () => {
       expect(await read(input)).toMatchObject({ ok: false, error: 'unauthorized' });
     }
     state.held = true;
+  });
+});
+
+describe('what an answer says of the companies in view', () => {
+  it('is said of a read, and not of a write, which says itself whose it is', async () => {
+    state.principal = { id: 'u1', entityIds: [1, 2] };
+    const read = () => signedIn().then(() => 'read');
+    const write = () =>
+      signedIn().then(() => {
+        commandOptions({ client: {} });
+        return 'written';
+      });
+    expect(await toResult('read', read)).toEqual({ ok: true, data: 'read', inView: '1,2' });
+    expect(await toResult('write', write)).toEqual({ ok: true, data: 'written' });
+    // Two at once do not tell of each other.
+    const both = await Promise.all([toResult('read', read), toResult('write', write)]);
+    expect(both.map((r) => r.ok && r.inView)).toEqual(['1,2', undefined]);
   });
 });
 

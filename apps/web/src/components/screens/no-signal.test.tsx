@@ -53,6 +53,17 @@ describe('what opens a page by itself', () => {
   );
 });
 
+describe('where the page says already that there is no signal', () => {
+  it('says only what becomes of the link', async () => {
+    const page = await mountHook(() => NoSignalGuard(), undefined);
+    Object.assign(document, { querySelector: () => ({}) });
+    Object.assign(window, { navigator: { onLine: false } });
+    noSignal();
+    expect(said).toHaveBeenCalledExactlyOnceWith('noSignalDetail', { id: 'no-signal' });
+    await page.leave();
+  });
+});
+
 describe('a link pressed with no signal', () => {
   it('goes nowhere, and says so once', async () => {
     expect(await press('https://bos.test/orders', false)).toBe(true);

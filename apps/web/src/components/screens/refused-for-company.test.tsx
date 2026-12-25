@@ -63,6 +63,8 @@ const companiesFetchedFor = () =>
   new Headers(fetched.mock.lastCall?.[1].headers).get('x-shakti-opened-for');
 
 let looks: number;
+/** Uploads whose refusal was as it should be. */
+let tried: number;
 const looked = () => {
   looks += 1;
 };
@@ -176,7 +178,16 @@ describe('a refusal for the company has the tab look, and the screen said its ow
         const file = Object.assign(new File(['x'], 'leads.csv', { type: 'text/csv' }), {
           arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
         });
-        return () => send(file, { entityId: 1, purpose: 'import' }, controls, text);
+        return async () => {
+          // The company may be back by then ("Go on here"), so it can be sent again.
+          expect(
+            await send(file, { entityId: 1, purpose: 'import' }, controls, text),
+          ).toMatchObject({
+            status: 'failed',
+            canRetry: true,
+          });
+          tried += 1;
+        };
       }),
     ],
     [
@@ -215,7 +226,8 @@ describe('a refusal for the company has the tab look, and the screen said its ow
       }),
     ],
   ];
-  it.each(sent)('for %s', async (_name, action, at, Press) => {
+  it.each(sent)('for %s', async (name, action, at, Press) => {
+    tried = 0;
     await open(<Press />);
     await settled();
     await click(button('Press'));
@@ -224,6 +236,7 @@ describe('a refusal for the company has the tab look, and the screen said its ow
     });
     expect(action.mock.lastCall?.[at]).toMatchObject({ openedFor: [1] });
     await settled();
+    expect(tried).toBe(name === 'an upload' ? 1 : 0);
   });
 });
 

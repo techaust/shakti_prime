@@ -80,6 +80,11 @@ html:has([data-shell]) {
   }
 }
 
+/* The filters of a list leave to the page's band that there is no signal (`SignalPlace`). */
+body:has([data-no-signal='band']) [data-says-no-signal] {
+  display: none;
+}
+
 /* What stands in the place of a page that came for another company (`InViewOnly`). */
 [data-company-wait] {
   height: 10rem;

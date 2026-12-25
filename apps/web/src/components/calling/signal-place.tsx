@@ -91,7 +91,7 @@ export function SignalPlace({ children }: { children: ReactNode }) {
     <SignalContext value={signal}>
       {online && parts.size === 0 ? null : (
         // In sight wherever on the page the person is: a press that got no answer is said here alone.
-        <div className="top-topbar sticky z-20">
+        <div data-no-signal="band" className="top-topbar sticky z-20">
           <Suspense
             fallback={
               <p role="alert" className="bg-danger-soft text-text rounded-xl px-4 py-3.5">

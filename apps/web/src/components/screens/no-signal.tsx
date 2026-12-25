@@ -17,7 +17,12 @@ export function NoSignalGuard() {
   const t = useTranslations('app');
   useEffect(() => {
     const say = () => {
-      toast.error(t('noSignal'), { id: 'no-signal', description: t('noSignalDetail') });
+      // Said once: by the band of a page of many parts, or by its filters, when one of them does.
+      const said = document.querySelector('[data-no-signal]') !== null;
+      toast.error(said ? t('noSignalDetail') : t('noSignal'), {
+        id: 'no-signal',
+        ...(said ? {} : { description: t('noSignalDetail') }),
+      });
     };
     const press = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
