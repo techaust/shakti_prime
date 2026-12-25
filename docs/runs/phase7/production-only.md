@@ -713,6 +713,24 @@ The changed workflow files stand each in a commit of its own, with one line that
 
 **Where it stands:** a third build of the copy, with trial changes for 3, 4 and 5 there alone, is under way. The packed server has not been started yet, and the CI job is not written. The other points were built while these builds ran or waited for the lock.
 
+### 25-12-2026, the lead: E1, and the second round
+
+**E1. You were right to stop.** Try the smallest thing first, for one build: keep pnpm's own install and, in the release alone, right before the adapter's build, put a real copy of the one package it cannot follow (`apps/web/node_modules/@opentelemetry/api`) in the place of its link. Then nothing can be imported that is not declared, and the two patterns of `next.config.ts` hold. If `pnpm exec` lays the link again, call the adapter's program by its path.
+- **If the adapter then builds:** that is the way.
+- **If it asks for more than two or three such copies, or packs a server that does not start: the flat install,** for that job alone, is allowed. Your points 1 and 2 are accepted: CI's ordinary install has already refused every undeclared import of that same commit. The setting stands on the job (`env`), so install and build agree.
+- **In both ways:** the server's source maps are deleted once Sentry has them, and the size stands in the log with its limit, so that we see it coming (say what the largest ten parts are, and what is left under 250 MB); **a pattern of `outputFileTracingIncludes` that finds no file stops the build,** by a test of the packed output that names Chromium, its fonts, the PDF reader and the OCR's language file; the packed server starts and answers the health address, a page, an API route, and **renders one PDF.**
+- The CI job as said: when those files change, and once a day on `main`.
+
+**The second round, once E1 and the first round are reported:** all of seat 18's and seat 14's findings, N1 to N8 and R1 to R8, each with the test that fails without it, by the fix each proposes. To be exact:
+- **N1/R1:** `bos_realtime` is the app's own and stays; and the rehearsal's database gets Supabase's stand-ins, so that every migration does there what it does on a hosted project. Search the migrations for every other `if exists` or `to_regclass` that a local database skips, and list them in the report.
+- **R2:** as proposed, and `look` opens a copy when one is named. The owner opens a real copy on the real computer a week before: a step of DEPLOY.
+- **N2/R6:** strangers and the migrations are looked at again as the last thing inside the transaction, at the head of `clear`, and in `firstDay`.
+- **N3/R4:** one rule for both: behind the note, whoever the owner's own login wrote is named with its number and asked for, never called a copy put back. The way back ends with step 11, the runbook says so, and everything that can fail comes before it.
+- **N4/R3, N5, N7, N8/R5, R7, R8:** as proposed. **N6:** step 3 before step 2, and `back` asks for the copy's line and opens it before it drops anything.
+- A stopped run and then a release: the way out stands in the runbook.
+
+Seats 18 and 14 look once more afterwards, each at its own.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
