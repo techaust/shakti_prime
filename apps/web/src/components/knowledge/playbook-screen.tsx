@@ -23,6 +23,7 @@ import { isTypingTarget } from '../../screens/calling';
 import { PLAYBOOK_STATE_VALUES, PLAYBOOK_TYPE_VALUES } from '../../screens/contract-values';
 import { approvable, playbookShortcut, stepDirective } from '../../screens/playbook';
 import { FailureMessage } from '../screens/failure';
+import { settle } from '../screens/settle';
 import { useCommand, useQuery } from '../screens/use-command';
 import { PlaybookReview, STATE_TONE, type PlaybookDialog } from './playbook-review';
 
@@ -139,7 +140,7 @@ export function PlaybookScreen({
     const timer = setInterval(() => {
       if (Date.now() - started >= RECHECK_FOR_MS) {
         clearInterval(timer);
-        void playbookCheckWait().then((answer) => {
+        void settle(playbookCheckWait).then((answer) => {
           setWaited({ id: checkingId, wait: answer.ok ? answer.data : 'running' });
         });
         return;

@@ -16,6 +16,7 @@ import { settle } from './screens/settle';
 import type { ErrorKey } from '../i18n/types';
 import { THEMES } from '../screens/theme-values';
 import { FailureMessage } from './screens/failure';
+import { sentNow } from './screens/this-page';
 import { useCommand } from './screens/use-command';
 import { applyContrast, chosenOnThisPage, rememberOnThisDevice } from './theme-sync';
 
@@ -54,7 +55,7 @@ export function useThemeChoice(
     // next change is a new one.
     const idempotencyKey = crypto.randomUUID();
     startTransition(async () => {
-      const result = await settle(() => saveTheme({ theme }, idempotencyKey));
+      const result = await settle(() => saveTheme({ theme }, sentNow(idempotencyKey)));
       if (result.ok) return;
       setChosen(before);
       setTheme(before);

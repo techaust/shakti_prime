@@ -1,4 +1,5 @@
 import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -11,9 +12,12 @@ import { reportUnexpected } from '../log';
  * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
  * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
+ *
+ * `person` is who it was answered for, as the session named them (`answeredFor()`): the page shows
+ * only what is its own person's (`settle()`, docs/07-security.md §3.1).
  */
 export type ActionResult<T> =
-  | { ok: true; data: T }
+  | { ok: true; data: T; person?: string }
   | {
       ok: false;
       error: ErrorKey;
@@ -22,7 +26,17 @@ export type ActionResult<T> =
       count?: number;
       conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
+      person?: string;
     };
+
+/** The answer an action is working on now, and who it is for. */
+const answering = new AsyncLocalStorage<{ person?: string }>();
+
+/** Notes the person the session named for this action, so that its answer says whose it is. */
+export function answeredFor(person: string): void {
+  const answer = answering.getStore();
+  if (answer !== undefined) answer.person = person;
+}
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
 function firstIssuePath(
@@ -108,10 +122,13 @@ export function actionFailure(
 }
 
 /** Runs an action's body and answers its result: the data, or the failure as a catalogue key. */
-export async function toResult<T>(action: string, run: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { ok: true, data: await run() };
-  } catch (e) {
-    return actionFailure(action, e);
-  }
+export function toResult<T>(action: string, run: () => Promise<T>): Promise<ActionResult<T>> {
+  const answer: { person?: string } = {};
+  return answering.run(answer, async () => {
+    try {
+      return { ok: true, data: await run(), ...answer };
+    } catch (e) {
+      return { ...actionFailure(action, e), ...answer };
+    }
+  });
 }

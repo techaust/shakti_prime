@@ -4,10 +4,11 @@
 // and going on in the company a tab was in. The choice itself is `switchEntity` (`auth.ts`).
 
 import { CompanyInViewDto, DomainError } from '@shakti/contracts';
+import { assertDrawnFor } from '@shakti/domain';
 import { currentSession } from '../auth/current-principal';
 import { putInView } from '../auth/company-in-view';
 import { toResult, type ActionResult } from './result';
-import { parseInput, signedIn, signedInQuietly } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /** Which company is in view, asked by a tab in the background: the session is not extended. */
 export async function companyInView(): Promise<ActionResult<CompanyInViewDto>> {
@@ -21,9 +22,13 @@ export async function companyInView(): Promise<ActionResult<CompanyInViewDto>> {
  * Brings back the company this tab still shows, after another tab changed it, without leaving the
  * page: what is in hand on it stays. Refused for a company the person holds no role in any more.
  */
-export async function stayInCompany(rawInput: unknown): Promise<ActionResult<CompanyInViewDto>> {
+export async function stayInCompany(
+  rawInput: unknown,
+  sentWith?: unknown,
+): Promise<ActionResult<CompanyInViewDto>> {
   return toResult('stayInCompany', async () => {
-    await signedIn();
+    const principal = await signedIn();
+    assertDrawnFor(principal, commandOptions(await requestMeta(), sentWith).drawnFor);
     const input = parseInput(CompanyInViewDto, rawInput);
     const session = await currentSession();
     const put = session && (await putInView(session.access, input.company ?? undefined));

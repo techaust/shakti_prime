@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { pushBrowser, subscribePush, unsubscribePush } from '../../actions/notifications';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
+import { sentNow } from '../screens/this-page';
 import type { CommandFailure } from '../screens/use-command';
 
 /** The service worker that shows alerts; a static file the proxy and the CSP allow. */
@@ -146,7 +147,7 @@ export function PushToggle({ publicKey }: { publicKey: string | null }) {
               keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
               userAgent: navigator.userAgent.slice(0, 300),
             },
-            crypto.randomUUID(),
+            sentNow(crypto.randomUUID()),
           ),
         );
         if (!result.ok) {
@@ -171,7 +172,7 @@ export function PushToggle({ publicKey }: { publicKey: string | null }) {
         const subscription = await currentSubscription();
         if (subscription !== null) {
           const result = await settle(() =>
-            unsubscribePush({ endpoint: subscription.endpoint }, crypto.randomUUID()),
+            unsubscribePush({ endpoint: subscription.endpoint }, sentNow(crypto.randomUUID())),
           );
           if (!result.ok) {
             failed(result.error);

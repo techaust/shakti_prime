@@ -9,6 +9,7 @@ import { CORRECTIONS_PAGE, correctionsCsv } from '../../screens/import-correctio
 import { screenKind } from '../../screens/import-wizard';
 import { FailureMessage } from '../screens/failure';
 import { saveFile } from '../screens/save-file';
+import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 import { useRowSentences } from './row-sentences';
 
@@ -17,13 +18,15 @@ async function rowsToCorrect(job: ImportJobDto): Promise<ActionResult<ImportRowD
   const rows: ImportRowDto[] = [];
   let after: number | undefined;
   for (;;) {
-    const page = await listImportRows({
-      entityId: job.entityId,
-      jobId: job.id,
-      state: 'invalid',
-      limit: CORRECTIONS_PAGE,
-      ...(after === undefined ? {} : { after }),
-    });
+    const page = await settle(() =>
+      listImportRows({
+        entityId: job.entityId,
+        jobId: job.id,
+        state: 'invalid',
+        limit: CORRECTIONS_PAGE,
+        ...(after === undefined ? {} : { after }),
+      }),
+    );
     if (!page.ok) return page;
     rows.push(...page.data.rows);
     if (page.data.nextAfter === null) return { ok: true, data: rows };

@@ -18,7 +18,9 @@ import { openedForHeader } from '../../opened-for';
 import { sourceHref } from '../../screens/ask';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
+import { settle } from '../screens/settle';
 import { signInAfter } from '../screens/sign-in-after';
+import { noteRefusal } from '../screens/this-page';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
@@ -137,8 +139,8 @@ export function VoiceScreen({
 
   /** The day's minutes from the server again; the screen keeps what it had if that fails. */
   async function refreshToday() {
-    const today = await readVoiceToday().catch(() => undefined);
-    if (today?.ok !== true) return;
+    const today = await settle(readVoiceToday);
+    if (!today.ok) return;
     setLeft(today.data.minutesLeft);
     setTalkLength(today.data.sessionMaxMinutes);
     setStopped(today.data.stopped);
@@ -172,13 +174,9 @@ export function VoiceScreen({
     }
     // VC1: a filing names its group only; its proposals are read under the person's own sign-in.
     if (message.type === 'command') {
-      void readVoiceCommands({ groupId: message.groupId })
-        .then((read) => {
-          if (read.ok) {
-            setCommands((current) => withCommands(current, read.data));
-          }
-        })
-        .catch(() => undefined);
+      void settle(() => readVoiceCommands({ groupId: message.groupId })).then((read) => {
+        if (read.ok) setCommands((current) => withCommands(current, read.data));
+      });
       return;
     }
     // A weak connection: the microphone is on only while the hold button is held.
@@ -248,7 +246,9 @@ export function VoiceScreen({
       if (!response.ok) {
         const envelope = (await response.json().catch(() => undefined)) as
           { error?: { code?: string; details?: { reason?: string } } } | undefined;
-        failStart(envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal');
+        const error = envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal';
+        noteRefusal(error);
+        failStart(error);
         void refreshToday();
         return;
       }

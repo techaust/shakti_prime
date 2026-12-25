@@ -125,9 +125,9 @@ async function caller(request: Request, deps: AskRouteDeps, requestId: string): 
   ) {
     return fail('forbidden');
   }
-  // A voice session keeps the companies it was started for; a page says which it was drawn for.
+  // A voice session keeps the companies it was started for; a page says whose it is, and for which.
   const opened = authorization === null ? asOpenedFor(request.headers, principal) : principal;
-  if (opened === undefined) return fail('forbidden', 'company_changed');
+  if (typeof opened === 'string') return fail('forbidden', opened);
   return { ok: true, principal: opened };
 }
 

@@ -13,7 +13,7 @@ import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
 import { NoSignalLater } from '../../components/screens/after-page';
-import { CompaniesInViewProvider } from '../../components/screens/opened-for';
+import { PageOfProvider } from '../../components/screens/opened-for';
 import type { ShellSettings } from '../../components/shell/staff-menu';
 import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
@@ -71,7 +71,7 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
       {contrastStale ? (
         <ContrastSync saved={contrast === undefined ? undefined : contrast === 'high'} />
       ) : null}
-      <CompaniesInViewProvider companies={principal.entityIds}>
+      <PageOfProvider person={principal.id} companies={principal.entityIds}>
         <AppShell
           person={{
             name: session.access.name,
@@ -104,7 +104,7 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
         >
           {children}
         </AppShell>
-      </CompaniesInViewProvider>
+      </PageOfProvider>
     </ClientMessages>
   );
 }

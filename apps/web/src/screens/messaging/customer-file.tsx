@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { openFile } from '../../actions/files';
 import { openVoiceNote } from '../../actions/messaging';
 import { FailureMessage } from '../../components/screens/failure';
+import { sentNow } from '../../components/screens/this-page';
 import { useQuery } from '../../components/screens/use-command';
 import { playerError } from './player-error';
 
@@ -51,7 +52,7 @@ export function CustomerFile({
     load(
       () =>
         kind === 'sound'
-          ? openVoiceNote({ entityId, messageId: message.id }, download)
+          ? openVoiceNote({ entityId, messageId: message.id }, download, sentNow())
           : openFile(fileId, download),
       ({ url }) => {
         if (plays && !download) {

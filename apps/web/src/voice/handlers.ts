@@ -188,9 +188,10 @@ export async function startVoiceSessionRoute(
   ) {
     return failure('forbidden', requestId);
   }
-  // The talk is about the companies its page was drawn for, whatever another tab has chosen since.
+  // The talk is its page's person's, about the companies it was drawn for, whatever another tab has
+  // done since.
   const opened = asOpenedFor(request.headers, principal);
-  if (opened === undefined) return failure('forbidden', requestId, { reason: 'company_changed' });
+  if (typeof opened === 'string') return failure('forbidden', requestId, { reason: opened });
 
   // Voice is set up only with LiveKit, the signing keys and the issuer; otherwise nothing starts.
   const config = liveKitConfig(env);

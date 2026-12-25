@@ -39,6 +39,7 @@ import { useDocumentNames } from './document-names';
 import { settle } from '../screens/settle';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { sentNow } from '../screens/this-page';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 interface Dialogs {
@@ -459,7 +460,7 @@ function useOpenWaiting() {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
     setOpening(true);
-    void settle(() => openWaitingDocument({ entityId, intakeId })).then((result) => {
+    void settle(() => openWaitingDocument({ entityId, intakeId }, sentNow())).then((result) => {
       setOpening(false);
       if (result.ok) {
         setFailure(undefined);

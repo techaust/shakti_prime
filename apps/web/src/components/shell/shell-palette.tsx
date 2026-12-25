@@ -32,6 +32,7 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
+import { settle } from '../screens/settle';
 import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
@@ -131,15 +132,10 @@ export function ShellPalette({
     if (text === undefined || !open) return;
     let current = true;
     const timer = setTimeout(() => {
-      void searchPalette({ q: text }).then(
-        (result) => {
-          if (!current) return;
-          setAnswer(result.ok ? { q: text, answer: result.data } : { q: text, failed: true });
-        },
-        () => {
-          if (current) setAnswer({ q: text, failed: true });
-        },
-      );
+      void settle(() => searchPalette({ q: text })).then((result) => {
+        if (!current) return;
+        setAnswer(result.ok ? { q: text, answer: result.data } : { q: text, failed: true });
+      });
     }, PALETTE_DEBOUNCE_MS);
     return () => {
       current = false;

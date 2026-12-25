@@ -24,7 +24,7 @@ export type { IdempotencyClaim, IdempotencyStore } from './idempotency/store';
 export { IDEMPOTENCY_FRONT_SECONDS } from './idempotency/front';
 export type { EventPublisher, PublishResult } from './ports/event-publisher';
 export { commands, getCommand } from './command/registry';
-export { executeCommand, executeQuery } from './command/execute';
+export { assertDrawnFor, executeCommand, executeQuery } from './command/execute';
 export type { ExecuteOptions } from './command/execute';
 export { updateEntity } from './commands/org/update-entity';
 export {

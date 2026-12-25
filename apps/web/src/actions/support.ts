@@ -1,6 +1,5 @@
 import {
   DomainError,
-  IdempotencyKeySchema,
   newId,
   SentWithSchema,
   type Principal,
@@ -22,11 +21,13 @@ import {
 import { sectionEntities, type HomeSection } from '../screens/home';
 import { TEST_CLOCK_COOKIE, testClockFrom } from '../test-clock';
 import { nudgeOutbox } from '../workers/outbox';
+import { answeredFor } from './result';
 
 /** The caller of an action; `unauthorized` when nobody is signed in. */
 export async function signedIn(): Promise<Principal> {
   const principal = await currentPrincipal();
   if (!principal) throw new DomainError('unauthorized');
+  answeredFor(principal.id);
   return principal;
 }
 
@@ -37,13 +38,14 @@ export async function signedIn(): Promise<Principal> {
 export async function signedInQuietly(): Promise<Principal> {
   const principal = await currentPrincipalQuietly();
   if (!principal) throw new DomainError('unauthorized');
+  answeredFor(principal.id);
   return principal;
 }
 
 /** The caller as they act in one company they hold a role in (their grants and team there). */
 export async function signedInIn(entityId: number): Promise<Principal> {
   // Nobody signed in is `unauthorized`, as `signedIn()` says; only a company not held is `forbidden`.
-  if ((await currentPrincipal()) === undefined) throw new DomainError('unauthorized');
+  await signedIn();
   const principal = await currentPrincipalIn(entityId);
   if (!principal) throw new DomainError('forbidden', `no role in company ${entityId}`);
   return principal;
@@ -92,20 +94,45 @@ export async function testNow(): Promise<Date | undefined> {
 }
 
 /**
- * The options every action passes to `executeCommand`: the caller's address and browser for the
- * audit row, the nudge that has the outbox publisher deliver the command's events at once, and
- * the form's idempotency key when it sent one, so a double submit acts once (docs/06-api.md §1).
- * `useCommand()` sends the key together with the companies its page was drawn for (`SentWith`),
- * which the command compares with those in view (`companyChanged()`).
+ * The options of a command that no page of the BOS sends: the field app, the voice worker, the
+ * connector. The caller's address and browser for the audit row, the nudge that has the outbox
+ * publisher deliver the command's events at once, and the call's key when it sent one, so a repeat
+ * acts once (docs/06-api.md §1).
  */
-export function commandOptions(meta: { client: ClientMeta }, sentWith?: unknown): ExecuteOptions {
-  const options: ExecuteOptions = { client: meta.client, onCommitted: nudgeOutbox };
-  if (sentWith === undefined) return options;
-  if (typeof sentWith === 'string') {
-    return { ...options, idempotencyKey: parseInput(IdempotencyKeySchema, sentWith) };
+export function callerOptions(
+  meta: { client: ClientMeta },
+  idempotencyKey?: string,
+): ExecuteOptions {
+  return {
+    client: meta.client,
+    onCommitted: nudgeOutbox,
+    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+  };
+}
+
+/**
+ * The options every action passes to `executeCommand`: `callerOptions()`, and what the page sent
+ * beside its input (`SentWith`, from `useCommand()` or `sentNow()`). Its companies are compared
+ * with those in view (`companyChanged()`), and its person with the one signed in
+ * (`assertDrawnFor()`): a page that does not say whose it is, one of an earlier release among them,
+ * is refused.
+ */
+export function commandOptions(meta: { client: ClientMeta }, sentWith: unknown): ExecuteOptions {
+  if (typeof sentWith !== 'object' || sentWith === null) {
+    return { ...callerOptions(meta), drawnFor: null };
   }
-  const { key, openedFor } = parseInput(SentWithSchema, sentWith);
-  return { ...options, idempotencyKey: key, openedFor };
+  const { key, openedFor, person } = parseInput(SentWithSchema, sentWith);
+  return { ...callerOptions(meta, key), openedFor, drawnFor: person ?? null };
+}
+
+/**
+ * `commandOptions()` without the form's key, for what is to run at every press: a file opened or
+ * made again, a download, a call. Its answer is not kept to be given again.
+ */
+export function everyTimeOptions(meta: { client: ClientMeta }, sentWith: unknown): ExecuteOptions {
+  const options = commandOptions(meta, sentWith);
+  delete options.idempotencyKey;
+  return options;
 }
 
 /**

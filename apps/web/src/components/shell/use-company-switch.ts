@@ -8,8 +8,10 @@ import { switchEntity } from '../../actions/auth';
 import type { FormState } from '../../actions/auth';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
+import { DRAWN_FOR_FIELD } from '../../opened-for';
 import { chooseHere } from '../screens/company-tabs';
 import { connectionDropped } from '../screens/settle';
+import { noteRefusal, personOfPage } from '../screens/this-page';
 import { noteSwitch } from './focus-after-switch';
 import { leavePage } from './leave-page';
 
@@ -39,12 +41,14 @@ export function useCompanySwitch(
     const form = new FormData();
     form.set('entityId', entityId === undefined ? '' : String(entityId));
     form.set('returnTo', returnTo);
+    form.set(DRAWN_FOR_FIELD, personOfPage());
     leavePage((stayed) => {
       noteSwitch({ entityId });
       chooseHere({ company: entityId ?? null });
       start(async () => {
         const result = await answered(switchEntity(form));
         if (result.error === undefined) return;
+        noteRefusal(result.error);
         await errorWords.ready(result.error);
         noteSwitch(undefined);
         chooseHere(undefined);

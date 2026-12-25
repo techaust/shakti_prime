@@ -4,24 +4,28 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { asOpenedFor } from '../../opened-for-request';
-import { openedForHeader } from '../../opened-for';
+import { openedForHeader, sentWith } from '../../opened-for';
 import { stubBrowser } from './mount-hook';
-import { CompaniesInViewProvider } from './opened-for';
-import { sentWith, useCommand } from './use-command';
+import { PageOfProvider } from './opened-for';
+import { useCommand } from './use-command';
 
 const KEY = '0190e5a0-0000-4000-8000-000000000001';
+const ASHA = 'asha';
+const BIRJU = 'birju';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe('what a form sends beside its input', () => {
-  it('is its key with the companies it was opened for, or the key alone outside the BOS', () => {
-    expect(sentWith(KEY, [1, 2])).toEqual({ key: KEY, openedFor: [1, 2] });
-    expect(sentWith(KEY, [])).toBe(KEY);
+  it('is its key with whose page it is and its companies, or the key alone outside the BOS', () => {
+    const page = { person: ASHA, companies: [1, 2] };
+    expect(sentWith(KEY, page)).toEqual({ key: KEY, person: ASHA, openedFor: [1, 2] });
+    expect(sentWith(undefined, page)).toEqual({ person: ASHA, openedFor: [1, 2] });
+    expect(sentWith(KEY, undefined)).toBe(KEY);
   });
 
-  it('keeps those companies when the page is drawn again for another one around it', async () => {
+  it('stays as it was when the page is drawn again for others around it', async () => {
     const { document } = stubBrowser();
     const sent: unknown[] = [];
     const action = (_input: unknown, beside?: unknown): Promise<ActionResult<null>> => {
@@ -45,12 +49,12 @@ describe('what a form sends beside its input', () => {
         ownerDocument: document,
       }) as unknown as Element,
     );
-    const draw = (companies: number[], form = 'first') =>
+    const draw = (person: string, companies: number[], form = 'first') =>
       act(async () => {
         root.render(
-          <CompaniesInViewProvider companies={companies}>
+          <PageOfProvider person={person} companies={companies}>
             <Form key={form} />
-          </CompaniesInViewProvider>,
+          </PageOfProvider>,
         );
         await Promise.resolve();
       });
@@ -59,13 +63,16 @@ describe('what a form sends beside its input', () => {
         run?.();
         await new Promise((resolve) => setImmediate(resolve));
       });
-    await draw([1]);
-    await draw([2]);
+    await draw(ASHA, [1]);
+    await draw(BIRJU, [2]);
     await send();
-    // A form opened afresh is of the company in view then.
-    await draw([2], 'second');
+    // A form opened afresh is of the person and the company the page was drawn for then.
+    await draw(BIRJU, [2], 'second');
     await send();
-    expect(sent).toMatchObject([{ openedFor: [1] }, { openedFor: [2] }]);
+    expect(sent).toMatchObject([
+      { person: ASHA, openedFor: [1] },
+      { person: BIRJU, openedFor: [2] },
+    ]);
     await act(async () => {
       root.unmount();
       await Promise.resolve();
@@ -73,22 +80,32 @@ describe('what a form sends beside its input', () => {
   });
 });
 
-describe('the companies a call by fetch names', () => {
-  const person = { entityIds: [1, 2] } as unknown as Principal;
-  const from = (companies: number[]) =>
-    asOpenedFor(new Headers(openedForHeader(companies)), person);
+describe('what a call by fetch names', () => {
+  const person = { id: ASHA, entityIds: [1, 2] } as unknown as Principal;
+  const from = (companies: number[], by = ASHA) =>
+    asOpenedFor(new Headers(openedForHeader({ person: by, companies })), person);
+  const named = (value: string) =>
+    asOpenedFor(new Headers({ 'x-shakti-opened-for': value }), person);
 
-  it('narrow the person to them, and never widen', () => {
-    expect(from([1])?.entityIds).toEqual([1]);
-    expect(from([1, 2])?.entityIds).toEqual([1, 2]);
-    expect(from([3])).toBeUndefined();
-    expect(from([1, 3])).toBeUndefined();
+  it('narrows the person to the companies, and never widens', () => {
+    expect(from([1])).toMatchObject({ id: ASHA, entityIds: [1] });
+    expect(from([1, 2])).toMatchObject({ id: ASHA, entityIds: [1, 2] });
+    expect(from([3])).toBe('company_changed');
+    expect(from([1, 3])).toBe('company_changed');
   });
 
-  it('are asked for, and read only as company numbers', () => {
-    expect(from([])).toBeUndefined();
-    for (const value of ['', 'all', '1,', '1.5', '0', '-1', '1;2']) {
-      expect(asOpenedFor(new Headers({ 'x-shakti-opened-for': value }), person)).toBeUndefined();
+  it('asks for the companies, and reads them only as company numbers', () => {
+    expect(from([])).toBe('company_changed');
+    for (const value of ['', 'all', '1,', '1.5', '0', '-1', '1|2']) {
+      expect(named(`${ASHA};${value}`)).toBe('company_changed');
     }
+  });
+
+  it('is refused for a page of somebody else, and for one that does not say whose it is', () => {
+    expect(from([1], BIRJU)).toBe('person_changed');
+    for (const value of ['', '1,2', ';1', `${BIRJU};1`, ` ;1`]) {
+      expect(named(value)).toBe('person_changed');
+    }
+    expect(asOpenedFor(new Headers(), person)).toBe('person_changed');
   });
 });

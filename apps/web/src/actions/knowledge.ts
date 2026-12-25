@@ -37,7 +37,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { aiProvider } from '../integrations/ai';
 import { signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import { commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /*
  * The Knowledge Vault (docs/03-roadmap-appendix/phase1.md §8.4): thin wrappers (docs/06-api.md §4). Each runs with
@@ -101,6 +101,7 @@ export async function recheckKnowledgeFile(
 export async function openKnowledgeFile(
   rawId: unknown,
   rawDownload?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<{ url: string }>> {
   return toResult('openKnowledgeFile', async () => {
     const principal = await signedIn();
@@ -109,7 +110,7 @@ export async function openKnowledgeFile(
     const download = rawDownload === true;
     const meta = await requestMeta();
     const scope = { requestId: meta.requestId };
-    await executeCommand(principal, scope, viewKnowledgeFile, input, commandOptions(meta));
+    await executeCommand(principal, scope, viewKnowledgeFile, input, everyTimeOptions(meta, sentWith));
     const file = await executeQuery(
       principal,
       scope,

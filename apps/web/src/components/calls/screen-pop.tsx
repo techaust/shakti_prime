@@ -10,6 +10,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { ringingTicket } from '../../actions/screen-pop';
 import { isTyping, opensOnArrival } from '../../calls/auto-open';
 import { handOverPhone } from '../../calls/new-lead-phone';
+import { settle } from '../screens/settle';
 import { leavePage } from '../shell/leave-page';
 import { askRinging, startScreenPop, type PopHost, type Ticket } from '../../calls/pop-transport';
 
@@ -40,7 +41,7 @@ const browserHost: PopHost = {
 };
 
 async function renewTicket(): Promise<Ticket | undefined> {
-  const result = await ringingTicket();
+  const result = await settle(ringingTicket);
   return result.ok ? result.data : undefined;
 }
 

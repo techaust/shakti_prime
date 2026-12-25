@@ -14,6 +14,7 @@ import { useOpenFile } from '../files/use-open-file';
 import { settle } from '../screens/settle';
 import { formatDate } from '../../screens/format';
 import { ErrorFact, FailureMessage } from '../screens/failure';
+import { sentNow } from '../screens/this-page';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** How often the file is read again while it is being transcribed and read. */
@@ -328,10 +329,14 @@ function TranscriptPanel({
   );
 }
 
+/** Opening or saving a vault file is on the trail, so it says whose page asks. */
+const openVaultFile = (id: string, download?: boolean) =>
+  openKnowledgeFile(id, download, sentNow());
+
 /** A recording this browser cannot play: said, with a download to play it on the device. */
 function RecordingDownload({ id }: { id: string }) {
   const t = useTranslations('knowledge');
-  const { save, opening, failure } = useOpenFile(openKnowledgeFile);
+  const { save, opening, failure } = useOpenFile(openVaultFile);
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-text-muted text-sm" role="status">
@@ -358,7 +363,7 @@ function RecordingDownload({ id }: { id: string }) {
  */
 function VaultFileOpener({ file }: { file: KnowledgeFileDetailDto }) {
   const t = useTranslations('knowledge');
-  const { open, save, opening, failure } = useOpenFile(openKnowledgeFile);
+  const { open, save, opening, failure } = useOpenFile(openVaultFile);
   const shown = file.sourceType === 'pdf' || file.sourceType === 'photo';
   return (
     <div className="flex flex-col items-start gap-2">

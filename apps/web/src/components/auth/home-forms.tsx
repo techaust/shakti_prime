@@ -5,11 +5,22 @@ import { useActionState } from 'react';
 import { changePassword, type SetPasswordState } from '../../actions/auth';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
 import { blockWhilePending, Button, Field, FormError, useFormFeedback } from '../form';
+import { DRAWN_FOR_FIELD } from '../../opened-for';
+import { useOpenedFor } from '../screens/opened-for';
+import { noteRefusal } from '../screens/this-page';
 import { PasswordTextInput } from './password-text-input';
 
 export function ChangePasswordForm() {
   const t = useTranslations('auth.changePassword');
-  const [state, action, pending] = useActionState<SetPasswordState, FormData>(changePassword, {});
+  const openedFor = useOpenedFor();
+  const [state, action, pending] = useActionState<SetPasswordState, FormData>(
+    async (previous, form) => {
+      const answer = await changePassword(previous, form);
+      if (answer.error !== undefined) noteRefusal(answer.error);
+      return answer;
+    },
+    {},
+  );
   const { errorId, attempt, formRef } = useFormFeedback(state);
   const wrong = (name: string) =>
     state.error !== undefined && (state.field === undefined || state.field === name);
@@ -27,6 +38,7 @@ export function ChangePasswordForm() {
       onSubmit={blockWhilePending(pending)}
       className="flex flex-col gap-4"
     >
+      <input type="hidden" name={DRAWN_FOR_FIELD} value={openedFor?.person ?? ''} />
       <h2 className="font-semibold">{t('title')}</h2>
       <Field label={t('current')} id="currentPassword">
         <PasswordTextInput

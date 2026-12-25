@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { openDocument } from '../../actions/documents';
 import { settle } from '../screens/settle';
+import { sentNow } from '../screens/this-page';
 import type { CommandFailure } from '../screens/use-command';
 
 /**
@@ -18,7 +19,7 @@ export function useOpenDocument() {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
     setOpening(true);
-    void settle(() => openDocument({ entityId, documentId })).then((result) => {
+    void settle(() => openDocument({ entityId, documentId }, sentNow())).then((result) => {
       setOpening(false);
       if (result.ok) {
         setFailure(undefined);

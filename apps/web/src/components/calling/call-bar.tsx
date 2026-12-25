@@ -13,6 +13,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { dialCall, dialReadiness, providerCallStatus } from '../../actions/dialling';
 import { isTypingTarget } from '../../screens/calling';
 import { FailureMessage } from '../screens/failure';
+import { settle } from '../screens/settle';
+import { sentNow } from '../screens/this-page';
 import { useQuery } from '../screens/use-command';
 import { Key } from './calling-parts';
 
@@ -212,7 +214,9 @@ export function CallBar({
     if (shown === undefined || !live) return;
     if (!stillReading(shown, Date.now() + offset)) return;
     const timer = setTimeout(() => {
-      void providerCallStatus({ entityId: shown.entityId, providerCallId: shown.id }).then(
+      void settle(() =>
+        providerCallStatus({ entityId: shown.entityId, providerCallId: shown.id }),
+      ).then(
         (result) => {
           if (result.ok) {
             const read = result.data;
@@ -253,7 +257,7 @@ export function CallBar({
     // The dial leaves now: the server's start of the call is set against this moment.
     const sentAt = Date.now();
     dial.load(
-      () => dialCall({ entityId, opportunityId }),
+      () => dialCall({ entityId, opportunityId }, sentNow()),
       (outcome) => {
         if (outcome.kind === 'placed') {
           const ahead = serverClockOffset(outcome.call.startedAt, sentAt);

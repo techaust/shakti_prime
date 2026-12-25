@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { playRecording } from '../../actions/dialling';
 import { FailureMessage } from '../screens/failure';
+import { sentNow } from '../screens/this-page';
 import { useQuery } from '../screens/use-command';
 
 /**
@@ -43,7 +44,7 @@ export function PlayRecording({
         pending={pending}
         onClick={() => {
           load(
-            () => playRecording({ entityId, providerCallId }),
+            () => playRecording({ entityId, providerCallId }, sentNow()),
             (dto) => {
               setAddress(dto.url);
             },

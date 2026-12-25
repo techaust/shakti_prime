@@ -1,4 +1,4 @@
-import { commandOptions } from '../../actions/support';
+import { callerOptions } from '../../actions/support';
 import { defaultAuthDeps } from '../../auth/deps';
 import { fieldCipher } from '../../crypto/kms-cipher';
 import type { TallyRouteDeps } from './routes';
@@ -13,6 +13,6 @@ export function tallyRouteDeps(): TallyRouteDeps {
     now: () => new Date(),
     keyValue: defaultAuthDeps().keyValue,
     cipher: () => fieldCipher(),
-    options: (meta) => commandOptions(meta),
+    options: (meta) => callerOptions(meta),
   };
 }

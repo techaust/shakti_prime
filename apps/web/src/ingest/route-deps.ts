@@ -1,4 +1,4 @@
-import { commandOptions } from '../actions/support';
+import { callerOptions } from '../actions/support';
 import { defaultAuthDeps } from '../auth/deps';
 import { verifyTurnstile } from '../auth/turnstile';
 import { logger } from '../log';
@@ -22,7 +22,7 @@ export function ingestRouteDeps(): IngestRouteDeps {
         fetch: auth.fetch,
         logger,
       }),
-    options: (meta) => commandOptions(meta),
+    options: (meta) => callerOptions(meta),
     now: auth.now,
   };
 }

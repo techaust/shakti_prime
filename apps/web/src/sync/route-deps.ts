@@ -1,4 +1,4 @@
-import { commandOptions } from '../actions/support';
+import { callerOptions } from '../actions/support';
 import { defaultMobileDeps } from '../auth/mobile-routes';
 import type { SyncRouteDeps } from './routes';
 
@@ -6,6 +6,6 @@ import type { SyncRouteDeps } from './routes';
 export function syncRouteDeps(): SyncRouteDeps {
   return {
     ...defaultMobileDeps(),
-    executeOptions: (meta) => commandOptions({ client: meta.client ?? {} }),
+    executeOptions: (meta) => callerOptions({ client: meta.client ?? {} }),
   };
 }

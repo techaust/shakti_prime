@@ -95,6 +95,7 @@ export async function readVoiceCommands(
  */
 export async function confirmVoiceCommand(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<VoiceCommandDecisionDto>> {
   return toResult('confirmVoiceCommand', async () => {
     const principal = await signedIn();
@@ -105,7 +106,7 @@ export async function confirmVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       confirmCommand,
       { commandId: input.id },
-      commandOptions(meta, input.id),
+      { ...commandOptions(meta, sentWith), idempotencyKey: input.id },
     );
   });
 }
@@ -113,6 +114,7 @@ export async function confirmVoiceCommand(
 /** Discard on a card (`voice.command.discard`): every open reading of the group; nothing runs. */
 export async function discardVoiceCommand(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<VoiceCommandDecisionDto>> {
   return toResult('discardVoiceCommand', async () => {
     const principal = await signedIn();
@@ -123,7 +125,7 @@ export async function discardVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       discardCommand,
       { groupId: input.id },
-      commandOptions(meta, input.id),
+      { ...commandOptions(meta, sentWith), idempotencyKey: input.id },
     );
   });
 }

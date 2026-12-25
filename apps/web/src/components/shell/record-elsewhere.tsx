@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { findRecordElsewhere, type RecordElsewhere as Found } from '../../actions/record-place';
 import { opensOneRecord } from '../../screens/company-switch';
+import { settle } from '../screens/settle';
 import { useCompanySwitch } from './use-company-switch';
 
 export interface RecordElsewhereProps {
@@ -30,17 +31,9 @@ export function RecordElsewhere({ looking, children }: RecordElsewhereProps) {
   useEffect(() => {
     if (!asks) return;
     let current = true;
-    const settle = (answer: Found | null) => {
-      if (current) setFound(answer);
-    };
-    findRecordElsewhere({ pathname, search }).then(
-      (result) => {
-        settle(result.ok ? result.data : null);
-      },
-      () => {
-        settle(null);
-      },
-    );
+    void settle(() => findRecordElsewhere({ pathname, search })).then((result) => {
+      if (current) setFound(result.ok ? result.data : null);
+    });
     return () => {
       current = false;
     };

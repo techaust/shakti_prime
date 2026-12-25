@@ -9,6 +9,7 @@ import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
+import { isDrawnFor } from '../opened-for-request';
 import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import {
@@ -139,6 +140,11 @@ export async function issueRealtimeToken(
     principal.entityIds.length === 0
   ) {
     return failure('forbidden', requestId);
+  }
+
+  // Asked by a page of its own accord: it must not carry on as whoever signed in after it was drawn.
+  if (!isDrawnFor(request.headers, principal)) {
+    return failure('forbidden', requestId, { reason: 'person_changed' });
   }
 
   let counted: Awaited<ReturnType<typeof countRequest>>;

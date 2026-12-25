@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { ownPresences, savePresence } from '../../actions/handover';
 import { useSayError } from '../../i18n/use-error-words';
 import { settle } from '../screens/settle';
+import { sentNow } from '../screens/this-page';
 
 interface Row {
   entityId: number;
@@ -57,7 +58,7 @@ export function useOwnPresences(): {
     show(entityId, presence);
     // One key for each change: the same change delivered twice is kept once.
     const key = crypto.randomUUID();
-    void settle(() => savePresence({ entityId, presence }, key)).then((result) => {
+    void settle(() => savePresence({ entityId, presence }, sentNow(key))).then((result) => {
       if (result.ok) return;
       show(entityId, before);
       toast.error(sayError(result.error, result.reference), {

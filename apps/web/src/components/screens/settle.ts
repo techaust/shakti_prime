@@ -1,6 +1,7 @@
 import type { ActionResult } from '../../actions/result';
 import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
+import { isForAnother, personChanged } from './this-page';
 
 /**
  * Whether a call was rejected because the connection dropped: `fetch` rejects with a `TypeError`
@@ -41,6 +42,10 @@ export function mayBeSaved(failure: { error: string }): boolean {
  * A failure is handed on once it can be said: `errorWords.ready()` waits a moment for the file of
  * sentences when the failure comes before it. So a form, a toast and an upload each say a failure
  * the moment they hear of it.
+ *
+ * An answer for another person than the one whose page this is, who signed in on this browser
+ * since, is never handed on (`person_changed`): neither what was read nor why it was refused is
+ * this page's to show. The frame is told, and covers the page (`shell/other-person.tsx`).
  */
 export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   let result: ActionResult<T>;
@@ -49,6 +54,10 @@ export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<A
   } catch (e) {
     const error: ErrorKey = connectionDropped(e) ? 'connection_lost' : 'internal';
     return { ok: false, error };
+  }
+  if (isForAnother(result.person)) {
+    personChanged();
+    result = { ok: false, error: 'person_changed' };
   }
   if (!result.ok) await errorWords.ready(result.error);
   return result;

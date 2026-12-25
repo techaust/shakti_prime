@@ -1,8 +1,9 @@
 'use client';
 
-import type { AsReadChange, ScheduleConflictDto, SentWith } from '@shakti/contracts';
+import type { AsReadChange, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
+import { sentWith } from '../../opened-for';
 import { lookAgain } from './company-look';
 import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
@@ -90,15 +91,6 @@ function detailsOf(input: unknown): string {
   } catch {
     return '';
   }
-}
-
-/**
- * An action's second argument: the form's key, with the companies the form was opened for on a
- * screen of the BOS, so that a company chosen in another tab meanwhile is not saved into
- * (docs/07-security.md §3.1).
- */
-export function sentWith(key: string, openedFor: readonly number[]): SentWith | string {
-  return openedFor.length === 0 ? key : { key, openedFor: [...openedFor] };
 }
 
 /**

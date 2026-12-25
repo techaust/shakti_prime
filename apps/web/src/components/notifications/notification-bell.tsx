@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
+import { settle } from '../screens/settle';
 import { CountBadge } from '../shell/count-badge';
 import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
@@ -34,12 +35,9 @@ export function NotificationBell({
     let alive = true;
     const refresh = async () => {
       if (document.visibilityState !== 'visible') return;
-      try {
-        const result = await noticeCount();
-        if (alive && result.ok) setCount(result.data.unread);
-      } catch {
-        // A missed read waits for the next one; the count stays as it was.
-      }
+      const result = await settle(noticeCount);
+      // A missed read waits for the next one; the count stays as it was.
+      if (alive && result.ok) setCount(result.data.unread);
     };
     const timer = window.setInterval(() => void refresh(), BELL_POLL_MS);
     const onVisible = () => {

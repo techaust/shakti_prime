@@ -6,6 +6,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PasswordSchema,
 } from '@shakti/contracts';
+import { assertDrawnFor } from '@shakti/domain';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
@@ -20,6 +21,7 @@ import { errorKey, toDomainError } from '../auth/errors';
 import { reportUnexpected } from '../log';
 import { finishEnrolment } from '../auth/session-principal';
 import { TURNSTILE_HEADER } from '../auth/turnstile';
+import { DRAWN_FOR_FIELD } from '../opened-for';
 import { safeReturnAddress } from '../session-gate';
 
 /**
@@ -53,6 +55,14 @@ const field = (formData: FormData, name: string): string => {
   const value = formData.get(name);
   return typeof value === 'string' ? value : '';
 };
+
+/**
+ * Refuses a form of a staff page that was drawn for another person than the one now signed in
+ * (`DRAWN_FOR_FIELD`), before a password of the first is tried for the second or a cookie is set.
+ */
+function assertOwnForm(userId: string, formData: FormData): void {
+  assertDrawnFor({ id: userId }, field(formData, DRAWN_FOR_FIELD));
+}
 
 /** Which field of a password form a reason is about. */
 const PASSWORD_REASONS = new Set(['password_too_short', 'password_too_long', 'password_breached']);
@@ -244,6 +254,15 @@ export async function changePassword(
   _prev: SetPasswordState,
   formData: FormData,
 ): Promise<SetPasswordState> {
+  let userId: string;
+  try {
+    const session = await currentSession();
+    if (!session || session.blocked !== undefined) return { error: 'unauthorized' };
+    ({ userId } = session.session);
+    assertOwnForm(userId, formData);
+  } catch (e) {
+    return failure('changePassword', e);
+  }
   const next = field(formData, 'newPassword');
   if (next !== field(formData, 'confirm')) return { error: 'password_mismatch', field: 'confirm' };
   if (!PasswordSchema.safeParse(next).success) {
@@ -253,8 +272,6 @@ export async function changePassword(
     };
   }
   try {
-    const session = await currentSession();
-    if (!session || session.blocked !== undefined) return { error: 'unauthorized' };
     await auth.api.changePassword({
       body: {
         currentPassword: field(formData, 'currentPassword'),
@@ -263,7 +280,7 @@ export async function changePassword(
       },
       headers: await headers(),
     });
-    await forgetPrincipal(session.session.userId);
+    await forgetPrincipal(userId);
   } catch (e) {
     return failure('changePassword', e, {
       ...passwordFields('newPassword'),
@@ -286,6 +303,7 @@ export async function switchEntity(formData: FormData): Promise<FormState> {
     const session = await currentSession();
     signedIn = session !== undefined;
     if (session) {
+      assertOwnForm(session.session.userId, formData);
       const raw = field(formData, 'entityId');
       const parsed = EntityIdSchema.safeParse(Number(raw));
       await putInView(session.access, raw === '' || !parsed.success ? undefined : parsed.data);

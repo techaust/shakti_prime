@@ -19,6 +19,7 @@ import {
 } from '@shakti/contracts';
 import {
   dialReadiness as dialReadinessQuery,
+  assertDrawnFor,
   executeCommand,
   executeQuery,
   ownDialPhone as ownDialPhoneQuery,
@@ -38,7 +39,7 @@ import { systemWorkersPrincipal } from '../workers/events/system-principal';
 import { WEBHOOK_CONTRACTS } from '../workers/webhooks/contracts';
 import { handleExotelStatus } from '../workers/webhooks/exotel-status';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, testNow } from './support';
+import { commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn, testNow } from './support';
 
 /**
  * Click-to-dial (docs/03-roadmap-appendix/phase2.md §6.3): thin wrappers (docs/06-api.md §4) over
@@ -82,11 +83,18 @@ export async function dialReadiness(rawInput: unknown): Promise<ActionResult<Dia
  * `calls.call.dial` through the provider (`placeDial`): the call as placed, or every calling rule
  * it broke for the screen to list. No idempotency key: the command refuses a second press.
  */
-export async function dialCall(rawInput: unknown): Promise<ActionResult<DialOutcomeDto>> {
+export async function dialCall(
+  rawInput: unknown,
+  sentWith?: unknown,
+): Promise<ActionResult<DialOutcomeDto>> {
   return toResult('dialCall', async () => {
     const principal = await signedIn();
     const input = parseInput(DialCallInput, rawInput);
     const meta = await requestMeta();
+    // Before the DND register is asked: `placeDial` also runs a command of the platform's own, which
+    // takes the caller's options and no page's.
+    const { drawnFor, ...options } = everyTimeOptions(meta, sentWith);
+    assertDrawnFor(principal, drawnFor);
     const now = (await testNow()) ?? new Date();
     try {
       const call = await placeDial(principal, input, {
@@ -96,8 +104,7 @@ export async function dialCall(rawInput: unknown): Promise<ActionResult<DialOutc
         requestId: meta.requestId,
         hosted: hostedRuntime(),
         now,
-        // The caller's address and the outbox nudge; never a key (`commandOptions` takes none here).
-        options: commandOptions(meta),
+        options,
         logger,
       });
       return { kind: 'placed', call };
@@ -132,7 +139,10 @@ export async function providerCallStatus(
  * `calls.recording.play`: a 15-minute address that plays the recording, for a listener whose scope
  * covers the call's lead. Each listen is audited by the command.
  */
-export async function playRecording(rawInput: unknown): Promise<ActionResult<RecordingAddressDto>> {
+export async function playRecording(
+  rawInput: unknown,
+  sentWith?: unknown,
+): Promise<ActionResult<RecordingAddressDto>> {
   return toResult('playRecording', async () => {
     const principal = await signedIn();
     const input = parseInput(PlayCallRecordingInput, rawInput);
@@ -148,7 +158,7 @@ export async function playRecording(rawInput: unknown): Promise<ActionResult<Rec
       { entityIds: [input.entityId], requestId: meta.requestId },
       playCallRecording,
       input,
-      { client: meta.client },
+      everyTimeOptions(meta, sentWith),
     );
     // Signed by the store that holds the recording's bucket; one kept elsewhere is not played here.
     if (stored.bucket !== store.bucket) {

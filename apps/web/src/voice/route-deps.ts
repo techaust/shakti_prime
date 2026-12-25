@@ -9,7 +9,7 @@ import {
   startVoiceSession,
   voiceRecordingUpload,
 } from '@shakti/domain';
-import { commandOptions } from '../actions/support';
+import { callerOptions } from '../actions/support';
 import { currentPrincipal } from '../auth/current-principal';
 import { defaultAuthDeps } from '../auth/deps';
 import { voicePrincipalFromToken } from '../auth/voice-principal';
@@ -41,7 +41,7 @@ export function sessionRouteDeps(): SessionRouteDeps {
         { entityIds: principal.entityIds, requestId: meta.requestId },
         startVoiceSession,
         input,
-        commandOptions(meta),
+        callerOptions(meta),
       ),
   };
 }
@@ -56,7 +56,7 @@ export function tokenRouteDeps(): TokenRouteDeps {
         { entityIds: principal.entityIds, requestId: meta.requestId },
         refreshVoiceToken,
         {},
-        commandOptions(meta),
+        callerOptions(meta),
       ),
   };
 }
@@ -101,7 +101,7 @@ export function recordingRouteDeps(): RecordingRouteDeps {
       );
       return recorded.filesLinked && recorded.outcome !== 'missing';
     },
-    options: commandOptions,
+    options: callerOptions,
     keyValue: defaultAuthDeps().keyValue,
   };
 }
@@ -121,7 +121,7 @@ export function commandRouteDeps(): CommandRouteDeps {
         { entityIds: principal.entityIds, requestId: meta.requestId },
         proposeVoiceCommand,
         input,
-        commandOptions(meta, meta.idempotencyKey),
+        callerOptions(meta, meta.idempotencyKey),
       ),
   };
 }

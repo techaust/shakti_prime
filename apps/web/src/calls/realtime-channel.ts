@@ -1,3 +1,4 @@
+import { headerNow } from '../components/screens/this-page';
 import type { WakeChannel } from './pop-transport';
 
 /**
@@ -51,7 +52,8 @@ export function browserChannelHost(): ChannelHost {
     fetchToken: async () => {
       const response = await fetch('/api/v1/realtime/token', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        // Whose page it is: the token of whoever signed in since is not this page's.
+        headers: { 'content-type': 'application/json', ...headerNow() },
         body: '{}',
         cache: 'no-store',
       });

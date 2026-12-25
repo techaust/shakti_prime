@@ -1,4 +1,4 @@
-import { commandOptions } from '../actions/support';
+import { callerOptions } from '../actions/support';
 import { currentPrincipal } from '../auth/current-principal';
 import { defaultMobileDeps } from '../auth/mobile-routes';
 import type { CaptureRouteDeps } from './routes';
@@ -8,6 +8,6 @@ export function captureRouteDeps(): CaptureRouteDeps {
   return {
     mobile: defaultMobileDeps(),
     session: currentPrincipal,
-    options: commandOptions,
+    options: callerOptions,
   };
 }

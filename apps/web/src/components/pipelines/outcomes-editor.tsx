@@ -15,6 +15,7 @@ import {
 } from '../../screens/pipeline-settings';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
+import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import type { CompanyChoice } from './pipeline-settings-screen';
 import { ScopePicker } from './scope-picker';
@@ -39,7 +40,7 @@ export function OutcomesEditor({
   const list = useEditedScope<OutcomeDraft>(
     () => outcomeDrafts(initial),
     async (next) => {
-      const read = await listDispositions(scopeOf(next.company, next.segment));
+      const read = await settle(() => listDispositions(scopeOf(next.company, next.segment)));
       return read.ok ? { ok: true, data: outcomeDrafts(read.data.dispositions) } : read;
     },
   );

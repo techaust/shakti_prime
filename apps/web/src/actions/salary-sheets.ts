@@ -17,6 +17,7 @@ import {
 } from '@shakti/contracts';
 import {
   checkSalarySheetMonth as checkQuery,
+  assertDrawnFor,
   executeCommand,
   executeQuery,
   issueSalarySheet as issueCommand,
@@ -40,7 +41,7 @@ import { formatDateTime } from '../screens/format';
 import { salarySheetFileName } from '../screens/salary-sheets';
 import { MONTH_KEYS, monthParts } from '../screens/stock-valuation';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, testNow, type Schema } from './support';
+import { callerOptions, commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn, testNow, type Schema } from './support';
 
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1 points 7 and 12): HR ›
 // Salary sheet for the CA, each call in a request narrowed to the company named. Every read and
@@ -220,7 +221,7 @@ export async function issueSalarySheet(
     // The file's own record is a step of its own: it takes no key of the form's.
     const fileStored = content.sheet.fileStored
       ? true
-      : await storeWorkbook(principal, scope, commandOptions(meta), content);
+      : await storeWorkbook(principal, scope, callerOptions(meta), content);
     return { sheet: { ...content.sheet, fileStored }, fileStored };
   });
 }
@@ -228,12 +229,16 @@ export async function issueSalarySheet(
 /** Makes a version's workbook again from its frozen lines, when storing it failed the first time. */
 export async function makeSalarySheetFile(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<SalarySheetMadeDto>> {
   return toResult('makeSalarySheetFile', async () => {
     const { principal, input, meta, scope } = await companyCall(
       ReadSalarySheetContentInput,
       rawInput,
     );
+    // The file is stored before the command records it.
+    const options = everyTimeOptions(meta, sentWith);
+    assertDrawnFor(principal, options.drawnFor);
     const content = await executeQuery(
       principal,
       scope,
@@ -242,7 +247,7 @@ export async function makeSalarySheetFile(
     );
     const fileStored = content.sheet.fileStored
       ? true
-      : await storeWorkbook(principal, scope, commandOptions(meta), content);
+      : await storeWorkbook(principal, scope, options, content);
     if (!fileStored) {
       throw new DomainError('integration_unavailable', 'the salary sheet file was not stored');
     }

@@ -8,6 +8,7 @@ import type { ActionResult } from '../../actions/result';
 import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
 import { settle } from '../screens/settle';
+import { sentNow } from '../screens/this-page';
 
 /** How long the uploader waits for the checks before saying they will finish on their own. */
 export const CHECK_WAIT_MS = 30_000;
@@ -29,6 +30,8 @@ const RETRYABLE: ReadonlySet<string> = new Set([
   'integration_unavailable',
   'conflict',
   'rate_limited',
+  // Once the person whose page it is has signed in again.
+  'person_changed',
   'file_upload_mismatch',
 ]);
 
@@ -118,7 +121,7 @@ export async function sendFile(
         // A customer document names the customer it is uploaded for (J3).
         ...(target.accountId === undefined ? {} : { accountId: target.accountId }),
       },
-      crypto.randomUUID(),
+      sentNow(crypto.randomUUID()),
     ),
   );
   if (!slot.ok) return failedWith(slot, text);
@@ -129,7 +132,10 @@ export async function sendFile(
   controls.onProgress(100);
 
   const done = await settle(() =>
-    finishUpload({ fileId: slot.data.fileId, purpose: target.purpose }, crypto.randomUUID()),
+    finishUpload(
+      { fileId: slot.data.fileId, purpose: target.purpose },
+      sentNow(crypto.randomUUID()),
+    ),
   );
   if (!done.ok) return failedWith(done, text);
   controls.onWaiting(text.checking);

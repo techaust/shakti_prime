@@ -1,5 +1,5 @@
 import { askSourceLabelsAcross, executeQuery } from '@shakti/domain';
-import { commandOptions } from '../actions/support';
+import { callerOptions } from '../actions/support';
 import { currentPrincipal } from '../auth/current-principal';
 import { defaultAuthDeps } from '../auth/deps';
 import { voicePrincipalFromToken } from '../auth/voice-principal';
@@ -17,7 +17,7 @@ export function askRouteDeps(): AskRouteDeps {
     bearer: async (token) => (await voicePrincipalFromToken(token))?.principal,
     keyValue: defaultAuthDeps().keyValue,
     provider: aiProvider,
-    options: (meta) => commandOptions(meta),
+    options: (meta) => callerOptions(meta),
     labels: (principal, turn, requestId) => {
       const { entityIds } = turn.conversation;
       return askSourceLabelsAcross(

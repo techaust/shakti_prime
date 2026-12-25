@@ -30,14 +30,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import {
-  commandOptions,
-  companyRead,
-  parseInput,
-  requestMeta,
-  signedIn,
-  signedInQuietly,
-} from './support';
+import { commandOptions, companyRead, everyTimeOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
@@ -79,6 +72,7 @@ async function waitingPage(principal: Principal, rawInput: unknown): Promise<Wai
 export async function openVoiceNote(
   rawInput: unknown,
   rawDownload?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<{ url: string }>> {
   return toResult('openVoiceNote', async () => {
     const principal = await signedIn();
@@ -95,7 +89,7 @@ export async function openVoiceNote(
       { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       playVoiceNote,
       input,
-      { client: meta.client },
+      everyTimeOptions(meta, sentWith),
     );
     // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
     if (stored.bucket !== store.bucket) {

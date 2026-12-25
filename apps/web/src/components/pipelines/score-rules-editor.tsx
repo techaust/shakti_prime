@@ -26,6 +26,7 @@ import {
 } from '../../screens/pipeline-settings';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
+import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import type { CompanyChoice } from './pipeline-settings-screen';
 import { ScopePicker } from './scope-picker';
@@ -52,7 +53,7 @@ export function ScoreRulesEditor({
   const list = useEditedScope<RuleDraft>(
     () => initial.map(ruleDraft),
     async (next) => {
-      const read = await listScoreRules(scopeOf(next.company, next.segment));
+      const read = await settle(() => listScoreRules(scopeOf(next.company, next.segment)));
       return read.ok ? { ok: true, data: read.data.map(ruleDraft) } : read;
     },
   );
