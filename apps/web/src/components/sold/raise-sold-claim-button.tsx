@@ -3,14 +3,11 @@
 import type { SoldWarrantyDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { usePartOnPress } from '../screens/use-part-on-press';
 
 // The dialog loads on first use, so the page ships only the button.
-const RaiseSoldClaimDialog = dynamic(() =>
-  import('./raise-sold-claim-dialog').then((m) => m.RaiseSoldClaimDialog),
-);
+const loadDialog = () => import('./raise-sold-claim-dialog');
 
 export type SoldGoods = SoldWarrantyDto['goods'][number];
 
@@ -26,34 +23,31 @@ export function RaiseSoldClaimButton({
 }) {
   const t = useTranslations('soldOrders.warranty');
   const router = useRouter();
-  const button = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const { pending, opened, open, close } = usePartOnPress(loadDialog);
   return (
     <>
       <Button
-        ref={button}
         variant="secondary"
-        onClick={() => {
-          setOpen(true);
+        pending={pending}
+        onClick={(event) => {
+          open(event.currentTarget);
         }}
       >
         {t('raise')}
       </Button>
-      {open ? (
-        <RaiseSoldClaimDialog
+      {opened === undefined ? null : (
+        <opened.part.RaiseSoldClaimDialog
           entityId={entityId}
           goods={goods}
           showOrder={showOrder}
-          returnFocusTo={() => [button.current]}
-          onClose={() => {
-            setOpen(false);
-          }}
+          returnFocusTo={() => [opened.button]}
+          onClose={close}
           onSaved={() => {
-            setOpen(false);
+            close();
             router.refresh();
           }}
         />
-      ) : null}
+      )}
     </>
   );
 }
