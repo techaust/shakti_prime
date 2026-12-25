@@ -518,3 +518,11 @@ Beside these 27: a chat's STOP, a tag, a customer's and a person's details, a de
 - **An erasure and a separation:** one waits for the other. After the erasure the separation is refused ("merge_undo_erased") and the join too, so no name or number comes back; the other way round the erasure works on the customer it was asked for, separated.
 - A consent given or withdrawn beside a join is kept with its person, or refused as "not found" and not lost without a word.
 - Two joins at once of overlapping pairs, there and back or in a chain: one is done, the other told, and never a customer joined into a closed one.
+
+#### 2. Seat 14's D2 goes further: the call is placed
+
+| # | Severity | Where | What is wrong, and the case | The fix | How I know |
+|---|---|---|---|---|---|
+| N5 | **high; not made by this slice, so it does not hold this merge, but no promotional call should go out before it is mended** | `app.dial_facts()`, `queries/calls/dial-plan.ts`, `telecom/dial-plan.ts` `prepareDial()` (`dndIsFresh`, 7 days) | **The dial does not ask the register again when the record's own check is under seven days old.** So of two records with one number, one checked clean five days ago and one found on the do-not-disturb list yesterday, the first is dialled: **the promotional call is placed to a number we know is on the list.** D2 and the ruling on it rest on "the dial asks the register again", which is true only of an old check. After a join the same holds, with both people on one customer | in `app.dial_facts()` too, not in the lists alone: the number is on the list when the newest check of any holder of it says so, in one statement as consent is asked there (`withdrawn_contacts`). It is a migration, and `calls.call.dial` needs the test: two holders, one answer | run: two customers of one caller, `prepareDial()` allowed it without asking the register, and `calls.call.dial` answered with a placement, `promotional`; from the other record `recipient_on_dnd` |
+
+So D2 itself I came to by the same way, and would put it higher than medium for this reason: the lists are only where it shows.
