@@ -540,15 +540,6 @@ vi.mock('../../../actions/home', () => ({
   homeCash: () =>
     ok(sum({ outstanding: '1.00', beyond: '1.00', beyondDays: 90, receivedThisMonth: '1.00' }))(),
   homeAgents: ok(null),
-  homeCredit: () =>
-    ok(
-      sectionEntities(held(), 'accounts').map((entityId) => ({
-        entityId,
-        heldOrders: 2,
-        dealersOverLimit: 1,
-        overdueInvoices: 1,
-      })),
-    )(),
   homeMargins: () =>
     ok({
       from: '2026-04-01',
