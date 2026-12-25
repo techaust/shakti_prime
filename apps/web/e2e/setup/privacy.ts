@@ -6,7 +6,8 @@
 // with its subsidy application, which the erasure keeps and names with its reason. A third customer
 // has another merged into it, which its person's erasure says it takes along. A fourth has two people
 // and two notes nothing shows to be either's (fu-erase-own), with a file the tele-caller uploaded and
-// never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its person's erasure waits for.
+// never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its
+// person's erasure waits for; a sixth had one, cancelled since, so its case can be finished.
 import { newId } from '@shakti/contracts';
 import { asMigrator, PIPELINE_SEED, stageId, tierId } from '@shakti/db/testing';
 import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf, privacySharedNotes } from '../support/users';
@@ -148,6 +149,51 @@ async function ensurePerson(
   }
 }
 
+/**
+ * An erasure whose order was cancelled since, as the erasure and the notice scan leave it: the
+ * person is gone, and the customer's name waits to be erased. Made again once a run finished it.
+ */
+async function ensureReadyCase(m: Sql, farm: string, by: string): Promise<void> {
+  const [found] = await m`select 1 from accounts where name = ${farm} limit 1`;
+  if (found) return;
+  const [account, contact, order, request] = [newId(), newId(), newId(), newId()];
+  const orderNo = `JRC/SO/2098-99/${order.replaceAll('-', '').slice(-8)}`;
+  const today = m`(now() at time zone 'Asia/Kolkata')::date`;
+  await m`insert into accounts (id, type, name, erasure_reached_at, created_by)
+          values (${account}, 'farm', ${farm}, now(), ${by})`;
+  await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, ${ENTITY}, ${by}, ${by})`;
+  await m`insert into contacts (id, name, archived_at, created_by) values (${contact}, '', now(), ${by})`;
+  await m.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type,
+               tier_id, place_of_supply_state, supply_kind, state, cancel_reason, subtotal, cgst, sgst, igst,
+               tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+      values (${order}, ${ENTITY}, ${orderNo}, '2098-99', ${account}, 'farm', ${tierId('retail')}, '08',
+              'intra', 'cancelled', 'Not needed', 0, 0, 0, 0, 0, 0, 0, now(), ${by}, ${by})`;
+  });
+  const reach = {
+    at: new Date().toISOString(),
+    full: [account],
+    people: [contact],
+    ...Object.fromEntries(
+      ['shared', 'own', 'kept', 'near', 'keptChats', 'keptCalls', 'theirs'].map((k) => [k, []]),
+    ),
+  };
+  const erasure = {
+    erased: { people: 1, phones: 1 },
+    kept: [{ record: 'audit_trail', count: 1, reason: 'audit_trail' }],
+    waiting: [{ record: 'customer', count: 1, orderId: order, orderNo }],
+    reach,
+  };
+  await m`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+            received_on, due_on, state, handled_by, erased_at, erasure_json, ready_at, created_by)
+          values (${request}, ${ENTITY}, 'erasure', 'contact', ${contact}, 'Asked by letter to be forgotten',
+                  ${today}, ${today} + 30, 'in_progress', ${by}, now(), ${m.json(erasure)}, now(), ${by})`;
+  await m`insert into privacy_request_items (id, entity_id, request_id, kind, record_id, order_id, created_by)
+          values (${newId()}, ${ENTITY}, ${request}, 'customer', ${account}, ${order}, ${by})`;
+}
+
 /** Makes the privacy fixtures. */
 export async function ensurePrivacyJourneys(
   executiveId: string,
@@ -187,6 +233,7 @@ export async function ensurePrivacyJourneys(
         executiveId,
         'order',
       );
+      await ensureReadyCase(m, j.readyFarm, executiveId);
     }
     // RCREF's officer, always the same, and none for Shakti Motor Pumps.
     const { officer, contactCompany, noOfficerCompany } = PRIVACY_JOURNEY;

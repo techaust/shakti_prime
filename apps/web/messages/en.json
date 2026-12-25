@@ -8749,7 +8749,8 @@
       "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "erasure_ready": "An erasure can be finished now"
     },
     "settings": {
       "title": "Notification settings",
@@ -9059,6 +9060,10 @@
     "chief_briefing": {
       "title": "Your morning briefing is ready",
       "body": "What is waiting on your team this morning. Tap to open your home page."
+    },
+    "erasure_ready": {
+      "title": "An erasure can be finished now",
+      "body": "An order that some of a person's records waited for is closed. Tap to open the case and erase what is left."
     }
   },
   "orders": {
@@ -14738,7 +14743,7 @@
     "caption": "Privacy cases",
     "customerWaits": {
       "title": "Someone here asked us to erase their records",
-      "detail": "We can finish once their open order is closed. Until then, write nothing new about them here, only what the order needs."
+      "detail": "We can finish once an open order is closed. Until then, write nothing new about them here, only what the order needs."
     },
     "companiesLabel": "Company",
     "viewsLabel": "Which cases",
@@ -14751,6 +14756,10 @@
     "empty": "No cases yet. Log one when someone asks about their records.",
     "back": "All cases",
     "overdue": "Overdue",
+    "waits": {
+      "order": "Waits for an order",
+      "ready": "Can be finished now"
+    },
     "receivedOn": "Received {date}",
     "personHidden": "Not shown to you",
     "personErased": "Details erased",
@@ -14954,6 +14963,8 @@
       "choicesFailed": "We couldn't load the records you need to choose about. Refresh the page, and erase only once you can see them.",
       "waitTitle": "Some records wait for an open order",
       "waitDetail": "An open order still needs them. Once it is cancelled, dispatched, invoiced or paid, erase what is left, and anything written about this person since. Then you can close this case.",
+      "readyTitle": "You can finish this case now",
+      "readyDetail": "An order that some records waited for is closed. Erase what is left, and anything written about this person since. If another open order still needs a record, that record waits for it.",
       "waitLine": "{record}: kept until order <order></order> is closed",
       "waitListLabel": "Records that wait for an order",
       "eraseLeft": "Erase what is left",
