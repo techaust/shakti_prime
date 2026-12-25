@@ -23,6 +23,19 @@ import {
 /** A column name as the header row gives it, made unique by the parser. */
 export const ImportColumnSchema = z.string().min(1).max(IMPORT_LIMITS.maxHeaderLength);
 
+/**
+ * The name a column has whose cells stand past the last heading of the file ("No heading 1"). A row
+ * with anything there may have been cut at a comma, so that each part after it stands under the
+ * wrong heading: it is a row to correct, never one to add. The rows to correct are downloaded under
+ * the same name, so a file brought back unchanged is refused again.
+ */
+export const IMPORT_PAST_HEADINGS = /^No heading \d+/;
+
+/** Whether a column of an import holds what stands past the file's headings. */
+export function isPastHeadings(column: string): boolean {
+  return IMPORT_PAST_HEADINGS.test(column);
+}
+
 const Code = z.string().trim().min(1).max(40);
 
 /** A column fills one field at most. */

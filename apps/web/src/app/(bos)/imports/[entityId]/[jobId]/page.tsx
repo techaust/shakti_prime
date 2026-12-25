@@ -13,6 +13,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { leadFormOptions } from '../../../../../actions/crm';
 import {
+  countRowsPastHeadings,
   getImportJob,
   getImportReconciliation,
   listImportKinds,
@@ -130,13 +131,14 @@ async function jobStep(
     const rematch =
       props.may === 'yes' && !isPartlyAdded(job) && addressValue(query.step) === 'columns';
     if (job.state === 'uploaded' || rematch) {
-      const [templates, top, options] = await Promise.all([
+      const [templates, top, options, past] = await Promise.all([
         listImportTemplates({ entityId, kind: job.kind }),
         listImportRows({ entityId, jobId, limit: 1 }),
         leadFormOptions(),
+        countRowsPastHeadings({ entityId, jobId }),
       ]);
-      if (!templates.ok || !top.ok || !options.ok) {
-        const failure = firstFailure(templates, top, options);
+      if (!templates.ok || !top.ok || !options.ok || !past.ok) {
+        const failure = firstFailure(templates, top, options, past);
         return failure === undefined ? <MissingImport /> : <Unread failure={failure} />;
       }
       return (
@@ -145,6 +147,7 @@ async function jobStep(
           {...props}
           templates={templates.data}
           firstRow={top.data.rows[0]?.raw ?? {}}
+          pastHeadings={past.data.rows}
           pipelines={pipelinesFor(options.data.pipelines, job.entityId).map((p) => ({
             key: p.key,
             name: p.name,

@@ -161,6 +161,7 @@ describe('the matching', () => {
         {...plain({ state: 'uploaded', mapping: null, ...over })}
         templates={[]}
         firstRow={{ Vendor: 'Gupta Electric Stores', Fax: '' }}
+        pastHeadings={0}
         pipelines={[]}
         sources={[]}
         {...rest}
@@ -175,6 +176,17 @@ describe('the matching', () => {
     expect(page).toContain(en.imports.map.allMatched);
     expect(page).toContain('One column of your file, Fax, has no place yet.');
     expect(page).toContain(en.imports.map.unmatched);
+  });
+
+  it('says how many rows have more parts than the headings, before the rows are checked', () => {
+    expect(match({})).not.toContain('more parts than the headings');
+    const page = match({ columns: [...job.columns, 'No heading 1'] }, { pastHeadings: 1200 });
+    expect(page).toContain('1,200 rows have more parts than the headings');
+    expect(page).toContain(en.imports.map.pastHeadingsNote);
+    expect(match({}, { pastHeadings: 1 })).toContain('One row has more parts than the headings');
+    // What stands there is no column of the file: nothing asks where it goes.
+    expect(page).not.toContain('No heading 1');
+    expect(page).toContain('One column of your file, Fax, has no place yet.');
   });
 
   it('says which column must still be matched', () => {

@@ -4,6 +4,7 @@ import type { ImportField, ImportTemplateDto, LeadSourceDto } from '@shakti/cont
 import { Button, Field, Input, Select } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { NotYoursIcon } from '@shakti/ui/icons';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
@@ -11,6 +12,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { mapImportJob, previewImportJob } from '../../actions/imports';
+import { IMPORT_PAST_HEADINGS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
 import { jobHref } from '../../screens/import-file';
 import {
@@ -68,12 +70,15 @@ export function MatchStep({
   company,
   templates,
   firstRow,
+  pastHeadings,
   pipelines,
   sources,
 }: StepProps & {
   templates: ImportTemplateDto[];
   /** What the first row of the file says in each column. */
   firstRow: Record<string, string>;
+  /** How many rows have more parts than the headings: they are rows to correct, never added. */
+  pastHeadings: number;
   pipelines: PipelineChoice[];
   sources: LeadSourceDto[];
 }) {
@@ -87,11 +92,16 @@ export function MatchStep({
   const preview = useCommand(previewImportJob);
   const { refresh, pending: reading } = useReadAgain();
   const { note } = useSentBack();
+  // What stands past the headings belongs to no column, so it is given no place.
+  const own = job.columns.filter((column) => !IMPORT_PAST_HEADINGS.test(column));
   const [start] = useState(() => {
-    const fitting = job.mapping === null ? fittingTemplate(templates, job.columns) : undefined;
+    const fitting = job.mapping === null ? fittingTemplate(templates, own) : undefined;
     return {
       template: job.mapping === null ? fitting?.id : (job.templateId ?? undefined),
-      draft: fitting === undefined ? initialDraft(job) : draftForFile(fitting.mapping, job.columns),
+      draft:
+        fitting === undefined
+          ? initialDraft({ ...job, columns: own })
+          : draftForFile(fitting.mapping, own),
     };
   });
   const [draft, setDraft] = useState<MappingDraft>(start.draft);
@@ -108,7 +118,7 @@ export function MatchStep({
   // A line of business comes from a column or is chosen for every row, so it is asked for as well.
   const stillNeeded: readonly ImportField[] =
     problems.pipelineKey === undefined ? missing : [...missing, 'pipelineKey'];
-  const noPlace = job.columns.filter((column) => fieldOfColumn(draft, column) === undefined);
+  const noPlace = own.filter((column) => fieldOfColumn(draft, column) === undefined);
   const notInFile = IMPORT_FIELDS_BY_KIND[kind].filter(
     (field) =>
       draft.columns[field] === undefined &&
@@ -122,9 +132,8 @@ export function MatchStep({
   const nameWrong = again && name.trim().length < NAME_LEAST;
   // Nothing to save where the file is matched just as an earlier one was.
   const asBefore =
-    template !== undefined &&
-    draftChanges(draft, draftForFile(template.mapping, job.columns), job.columns) === 0;
-  const changes = draftChanges(start.draft, draft, job.columns);
+    template !== undefined && draftChanges(draft, draftForFile(template.mapping, own), own) === 0;
+  const changes = draftChanges(start.draft, draft, own);
   const guard = useLeaveGuard(changes > 0 && !sent);
   const pending = map.pending || preview.pending || reading;
   const listed = (keys: readonly ImportField[]) => keys.map((field) => fields(field)).join(', ');
@@ -251,6 +260,13 @@ export function MatchStep({
       more={<JobMore job={job} kind={kind} may="yes" items={['discard']} />}
     >
       <ImportSteps state="uploaded" />
+      {pastHeadings === 0 ? null : (
+        <NoticeBand
+          tone="failed"
+          title={t('pastHeadings', { count: pastHeadings, shown: formatCount(pastHeadings) })}
+          detail={t('pastHeadingsNote')}
+        />
+      )}
       <form id={FORM} onSubmit={submit} className="flex min-w-0 flex-col gap-6" noValidate>
         {templates.length === 0 ? null : (
           <Field id="match-template" label={t('template')} helper={t('templateHelper')}>
@@ -260,7 +276,7 @@ export function MatchStep({
                 const id = e.currentTarget.value;
                 setTemplateId(id);
                 const chosen = templates.find((x) => x.id === id);
-                if (chosen !== undefined) setDraft(draftForFile(chosen.mapping, job.columns));
+                if (chosen !== undefined) setDraft(draftForFile(chosen.mapping, own));
               }}
             >
               <option value="">{t('templateNone')}</option>
@@ -293,7 +309,7 @@ export function MatchStep({
             caption={t('caption')}
             columns={columns}
             rows={[
-              ...job.columns.map((column) => ({ name: column, identity: false })),
+              ...own.map((column) => ({ name: column, identity: false })),
               ...job.leftOutColumns.map((column) => ({ name: column, identity: true })),
             ]}
             rowKey={(column) => `${column.identity ? 'left' : 'kept'}-${column.name}`}

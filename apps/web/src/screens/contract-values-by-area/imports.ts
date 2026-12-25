@@ -20,6 +20,9 @@ export const IMPLEMENTED_IMPORT_KINDS = [
 /** The most sites later rows of one customer add to it from one file (`MORE_SITES_MAX`). */
 export const MORE_SITES_MAX = 100;
 
+/** The name of a column whose cells stand past the file's headings (`IMPORT_PAST_HEADINGS`). */
+export const IMPORT_PAST_HEADINGS = /^No heading \d+/;
+
 export const IMPORT_JOB_STATES = [
   'uploaded',
   'mapped',

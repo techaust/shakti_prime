@@ -1,14 +1,22 @@
-import { DomainError, IMPORT_LIMITS, type ImportFormat } from '@shakti/contracts';
+import { DomainError, IMPORT_LIMITS, isPastHeadings, type ImportFormat } from '@shakti/contracts';
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
 import Papa from 'papaparse';
-import { maskIdentityText, withoutIdentityNumbers } from './identity-columns';
+import {
+  maskIdentityCells,
+  maskIdentityText,
+  withoutIdentityNumbers,
+  type WithoutIdentityNumbers,
+} from './identity-columns';
 import { checkZipArchive } from './zip-guard';
 
 /** An import file read into a header and data rows, every cell a trimmed string. */
 export interface ParsedImportFile {
   format: ImportFormat;
-  /** Unique column names from the header row. */
+  /**
+   * Unique column names from the header row, then one for each place past them that a row fills
+   * (`isPastHeadings`).
+   */
   columns: string[];
   /** Data rows after the header, empty rows dropped; never wider than `columns`. */
   rows: string[][];
@@ -337,7 +345,10 @@ export function detectHeaderRow(rows: readonly (readonly string[])[], searchRows
   return -1;
 }
 
-/** Blank names become `Column 3`, repeats become `Phone (2)`. */
+/**
+ * Blank names become `Column 3`, repeats become `Phone (2)`, and the columns past the header's own
+ * become `No heading 1` (`isPastHeadings`).
+ */
 export function uniqueColumns(
   header: readonly string[],
   width: number,
@@ -351,13 +362,44 @@ export function uniqueColumns(
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, maxLength - 5);
-    const base = given === '' ? `Column ${String(i + 1)}` : given;
+    const unnamed =
+      i < header.length ? `Column ${String(i + 1)}` : `No heading ${String(i - header.length + 1)}`;
+    const base = given === '' ? unnamed : given;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${String(n)})`;
     used.add(name.toLowerCase());
     columns.push(name);
   }
   return columns;
+}
+
+/**
+ * The file's columns and rows without identity numbers. What stands past the headings comes last,
+ * is masked cell by cell and never left out whole, since it is what tells a row that was cut at a
+ * comma; a column there that no row fills is dropped.
+ */
+function filterColumns(columns: readonly string[], rows: readonly (readonly string[])[]) {
+  const places = columns.map((_, k) => k);
+  const own = places.filter((k) => !isPastHeadings(columns[k] ?? ''));
+  const past = places.filter((k) => !own.includes(k) && rows.some((row) => (row[k] ?? '') !== ''));
+  const pick = (of: readonly number[]) => ({
+    columns: of.map((k) => columns[k] ?? ''),
+    rows: rows.map((row) => of.map((k) => row[k] ?? '')),
+  });
+  const named = pick(own);
+  const kept: WithoutIdentityNumbers = withoutIdentityNumbers(named.columns, named.rows);
+  if (past.length === 0) return kept;
+  const beyond = pick(past);
+  const masked = maskIdentityCells(beyond.columns, beyond.rows);
+  return {
+    columns: [...kept.columns, ...beyond.columns],
+    rows: kept.rows.map((row, i) => {
+      const rest = masked.rows[i] ?? [];
+      return rest.length === 0 ? row : [...kept.columns.map((_, k) => row[k] ?? ''), ...rest];
+    }),
+    leftOutColumns: kept.leftOutColumns,
+    maskedValues: kept.maskedValues + masked.maskedValues,
+  };
 }
 
 /**
@@ -401,7 +443,7 @@ export async function parseImportFile(
   // No identity number goes further than this: not into the job's rows, not onto the preview.
   // Each header is masked before it is cut to its length limit, so a number that crosses the cut
   // never keeps eleven digits in the name (review M5).
-  const filtered = withoutIdentityNumbers(
+  const filtered = filterColumns(
     uniqueColumns(header.cells.map(maskIdentityText), width, limits.maxHeaderLength),
     data,
   );

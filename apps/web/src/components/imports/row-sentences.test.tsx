@@ -1,4 +1,5 @@
-import type { ImportMapping, ImportRowErrorDto } from '@shakti/contracts';
+import { isPastHeadings, type ImportMapping, type ImportRowErrorDto } from '@shakti/contracts';
+import { parseImportFile } from '@shakti/domain';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -15,11 +16,14 @@ const unclear = (field: ImportRowErrorDto['field']): ImportRowErrorDto => ({
 });
 
 /** What the rows to correct say, as the check step and the download both say it. */
-function said(rows: { raw: Record<string, string>; errors: ImportRowErrorDto[] }[]): string {
+function said(
+  rows: { raw: Record<string, string>; errors: ImportRowErrorDto[] }[],
+  columns = ['Code', 'Qty', 'Cost'],
+): string {
   let csv = '';
   function Probe() {
     const { problem } = useRowSentences('opening_stock', MAPPING);
-    csv = correctionsCsv(['Code', 'Qty', 'Cost'], rows, { heading: 'What to correct', problem });
+    csv = correctionsCsv(columns, rows, { heading: 'What to correct', problem });
     return null;
   }
   renderToStaticMarkup(
@@ -57,5 +61,32 @@ describe('a number of a file whose comma is not clear', () => {
     expect(said([{ raw: {}, errors: [unclear('qty')] }])).toContain(
       en.imports.rowErrors.comma_unclear.replaceAll('"', '""'),
     );
+  });
+});
+
+describe('a row with more parts than the headings', () => {
+  const read = (csv: string) => parseImportFile(new TextEncoder().encode(csv));
+
+  it('comes out of the download whole, and is refused again until it is corrected', async () => {
+    const parsed = await read('Code,Qty,Cost\nCB-4C,7,5,100\n');
+    const raw = Object.fromEntries(parsed.columns.map((c, k) => [c, parsed.rows[0]?.[k] ?? '']));
+    const csv = said(
+      [{ raw, errors: [{ field: 'row', code: 'more_than_headings' }] }],
+      [...parsed.columns],
+    );
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines[0]).toBe('Code,Qty,Cost,No heading 1,What to correct');
+    expect(lines[1]).toBe(
+      `CB-4C,7,5,100,"${en.imports.fields.row}: ${en.imports.rowErrors.more_than_headings}"`,
+    );
+
+    const cut = (file: Awaited<ReturnType<typeof read>>) =>
+      file.rows.map((row) =>
+        row.some((cell, k) => cell !== '' && isPastHeadings(file.columns[k] ?? '')),
+      );
+    expect(cut(await read(csv))).toEqual([true]);
+    const corrected = await read(csv.replace('CB-4C,7,5,100,', 'CB-4C,7.5,100,,'));
+    expect(cut(corrected)).toEqual([false]);
+    expect(corrected.rows[0]?.slice(0, 3)).toEqual(['CB-4C', '7.5', '100']);
   });
 });

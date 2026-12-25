@@ -20,6 +20,7 @@ import {
   type ImportKind,
   type ImportReconciliationDto,
   type ImportRowPage,
+  type ImportRowsPastHeadingsDto,
   type ImportTabsDto,
   type ImportTemplateDto,
   type Principal,
@@ -27,6 +28,7 @@ import {
 import {
   checkPermission,
   commitImportJob as commitImportJobCommand,
+  countRowsPastHeadings as countRowsPastHeadingsQuery,
   createImportJob,
   discardImportJob as discardImportJobCommand,
   executeCommand,
@@ -394,6 +396,23 @@ export async function listImportRows(rawInput: unknown): Promise<ActionResult<Im
       { entityIds: [input.entityId], requestId },
       (ctx) => listImportRowsQuery(ctx, input),
       { name: 'listImportRows' },
+    );
+  });
+}
+
+/** How many rows of the file have more parts than its headings, for the matching step to say. */
+export async function countRowsPastHeadings(
+  rawInput: unknown,
+): Promise<ActionResult<ImportRowsPastHeadingsDto>> {
+  return toResult('countRowsPastHeadings', async () => {
+    const principal = await signedIn();
+    const input = parseInput(GetImportJobInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => countRowsPastHeadingsQuery(ctx, input),
+      { name: 'countRowsPastHeadings' },
     );
   });
 }

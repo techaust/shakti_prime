@@ -5,9 +5,11 @@ import {
   ImportMappingSchema,
   ImportRowDto,
   ImportRowPage,
+  ImportRowsPastHeadingsDto,
   ImportTabsDto,
   ImportTemplateDto,
   hasGrant,
+  isPastHeadings,
   type GetImportJobInput,
   type ImportCreatedType,
   type ImportJobDto,
@@ -229,6 +231,27 @@ export async function listImportRows(
       ]),
     ),
   });
+}
+
+/**
+ * How many rows of a file have more parts than its headings, for the matching step to say before
+ * the rows are checked: the rows the check refuses for it.
+ */
+export async function countRowsPastHeadings(
+  ctx: QueryContext,
+  input: GetImportJobInput,
+): Promise<ImportRowsPastHeadingsDto> {
+  guard(ctx, input.entityId);
+  const { job } = await loadJob(ctx.tx, input.entityId, input.jobId);
+  const past = (job.columnsJson as string[]).filter(isPastHeadings);
+  if (past.length === 0) return { rows: 0 };
+  const [counted] = (await ctx.tx.execute(sql`
+    select count(*)::int as rows
+      from import_rows r
+     where r.job_id = ${job.id}
+       and exists (select 1 from jsonb_array_elements_text(${JSON.stringify(past)}::jsonb) c
+                    where coalesce(r.raw_json ->> c, '') <> '')`)) as unknown as { rows: number }[];
+  return ImportRowsPastHeadingsDto.parse({ rows: counted?.rows ?? 0 });
 }
 
 /**

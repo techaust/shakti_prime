@@ -6815,6 +6815,8 @@
       "identityFirst": "Left out, and never kept",
       "allMatched": "Everything that must be there is matched.",
       "stillNeeded": "Still to match: {fields}.",
+      "pastHeadings": "{count, plural, one {One row has more parts than the headings} other {{shown} rows have more parts than the headings}}",
+      "pastHeadingsNote": "The check lists each of them to correct, and adds none. A comma in a number or an address may have cut the row. In your file, write a number as 1200 or 7.5 and an address without commas, and give every column a heading.",
       "noPlace": "{count, plural, one {One column of your file, {columns}, has no place yet.} other {{shown} columns of your file have no place yet: {columns}.}}",
       "missing": "Choose the column that holds this: {fields}.",
       "everyRowNote": "What to write in a row that leaves it empty.",
@@ -7043,6 +7045,7 @@
       "date_invalid": "This date can't be read, or it is later than today. Write it as DD-MM-YYYY.",
       "warranty_unknown": "This item has no warranty months in the catalogue. Add a Warranty until column, or set the item's warranty first.",
       "comma_unclear": "The comma in this number is not clear. Write a part with a point, such as 7.5, and use commas only for thousands, such as 1,200.",
+      "more_than_headings": "This row has more parts than the headings. Write a number as 1200 or 7.5 and an address without commas, and give every column a heading.",
       "gstin_invalid": "Check this GSTIN against the GST certificate. One of its 15 letters and digits is wrong or missing."
     },
     "reconcile": {
@@ -7094,6 +7097,7 @@
         "date_invalid": "A date could not be read",
         "warranty_unknown": "The warranty’s end was not known",
         "comma_unclear": "The comma in a number was not clear",
+        "more_than_headings": "The row had more parts than the headings",
         "gstin_invalid": "The GSTIN was wrong"
       },
       "csvLine": "What happened",

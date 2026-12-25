@@ -1,4 +1,4 @@
-import { IMPORT_LIMITS } from '@shakti/contracts';
+import { IMPORT_LIMITS, isPastHeadings } from '@shakti/contracts';
 import ExcelJS from 'exceljs';
 import { readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -113,9 +113,10 @@ describe('parseImportFile: CSV', () => {
     ]);
   });
 
-  it('names blank and repeated columns, and widens the header for longer rows', async () => {
+  it('names blank and repeated columns, and says of longer rows that they pass the headings', async () => {
     const parsed = await parseImportFile(text('Name,,Phone,phone\nA,x,1,2,extra\n'));
-    expect(parsed.columns).toEqual(['Name', 'Column 2', 'Phone', 'phone (2)', 'Column 5']);
+    expect(parsed.columns).toEqual(['Name', 'Column 2', 'Phone', 'phone (2)', 'No heading 1']);
+    expect(parsed.columns.map(isPastHeadings)).toEqual([false, false, false, false, true]);
   });
 
   it.each([
@@ -244,6 +245,106 @@ describe('parseImportFile: XLSX limits met row by row', () => {
   });
 });
 
+describe('a row with more parts than the headings', () => {
+  const HEADS = ['Hub', 'Bin', 'SKU', 'Qty', 'Cost'];
+  /** Each row's part that stands past the headings, or nothing where the row keeps to them. */
+  async function past(bytes: Uint8Array): Promise<string[]> {
+    const parsed = await parseImportFile(bytes);
+    return parsed.rows.map((row) =>
+      row.filter((_, k) => isPastHeadings(parsed.columns[k] ?? '')).join('|'),
+    );
+  }
+
+  it('keeps what a comma without quotes pushed past the headings, and marks it', async () => {
+    const parsed = await parseImportFile(
+      text(`${HEADS.join(',')}\nH,A1,SKU,7,5,100\nH,A1,SKU,1,200,80\nH,A1,SKU,"7.5",100\n`),
+    );
+    expect(parsed.columns).toEqual([...HEADS, 'No heading 1']);
+    expect(parsed.rows).toEqual([
+      ['H', 'A1', 'SKU', '7', '5', '100'],
+      ['H', 'A1', 'SKU', '1', '200', '80'],
+      ['H', 'A1', 'SKU', '7.5', '100'],
+    ]);
+  });
+
+  it.each([
+    ['commas', ','],
+    ['semicolons', ';'],
+    ['tabs', '\t'],
+  ])('in a file parted by %s, and in a workbook', async (_name, by) => {
+    const rows = [HEADS, ['H', 'A1', 'SKU', '7', '5', '100'], ['H', 'A1', 'SKU', '7.5', '100']];
+    expect(await past(text(rows.map((r) => r.join(by)).join('\n')))).toEqual(['100', '']);
+    expect(await past(await workbook(rows))).toEqual(['100', '']);
+  });
+
+  it('takes a number with a comma where a semicolon parts the cells', async () => {
+    const parsed = await parseImportFile(text(`${HEADS.join(';')}\nH;A1;SKU;7,5;1,200\n`));
+    expect(parsed.columns).toEqual(HEADS);
+    expect(parsed.rows).toEqual([['H', 'A1', 'SKU', '7,5', '1,200']]);
+  });
+
+  it('is none where the extra parts are empty: a separator at the end of every line, or of one', async () => {
+    for (const lines of [
+      ['Hub,Bin,SKU,Qty,Cost,', 'H,A1,SKU,7.5,100,', 'H,A1,SKU,8,100,'],
+      ['Hub,Bin,SKU,Qty,Cost', 'H,A1,SKU,7.5,100,,', 'H,A1,SKU,8,100, '],
+    ]) {
+      const parsed = await parseImportFile(text(lines.join('\n')));
+      expect(parsed.columns).toEqual(HEADS);
+      expect(parsed.rows[0]).toEqual(['H', 'A1', 'SKU', '7.5', '100']);
+    }
+  });
+
+  it('counts the place of a part, not how many are filled', async () => {
+    expect(await past(text(`${HEADS.join(',')}\nH,,SKU,7,5,100\n`))).toEqual(['100']);
+  });
+
+  it('leaves a row with fewer parts as it was: what is not there is empty, and nothing moves', async () => {
+    const parsed = await parseImportFile(
+      text('Hub,Bin,SKU,Qty,Cost,Notes\nH,A1,SKU,7.5\nH,A1,SKU,7.5,100\n'),
+    );
+    expect(parsed.columns).toEqual([...HEADS, 'Notes']);
+    expect(parsed.rows).toEqual([
+      ['H', 'A1', 'SKU', '7.5'],
+      ['H', 'A1', 'SKU', '7.5', '100'],
+    ]);
+  });
+
+  it('counts a comma inside a heading as the file does: in quotes one heading, without them two', async () => {
+    const quoted = await parseImportFile(
+      text('Hub,Bin,SKU,"Qty, pieces",Cost\nH,A1,SKU,7,5,100\n'),
+    );
+    expect(quoted.columns).toEqual(['Hub', 'Bin', 'SKU', 'Qty, pieces', 'Cost', 'No heading 1']);
+    // Both halves are columns to match, each with its first cell beside it.
+    const halved = await parseImportFile(
+      text('Hub,Bin,SKU,Qty, pieces,Cost\nH,A1,SKU,7.5,100\nH,A1,SKU,7,5,100,9\n'),
+    );
+    expect(halved.columns).toEqual(['Hub', 'Bin', 'SKU', 'Qty', 'pieces', 'Cost', 'No heading 1']);
+    expect(halved.rows[0]).toEqual(['H', 'A1', 'SKU', '7.5', '100']);
+  });
+
+  it('knows its own mark in a file brought back, wherever the column stands', async () => {
+    const back = (row: string) =>
+      parseImportFile(text(`Hub,Bin,SKU,Qty,Cost,No heading 1,What to correct\n${row}\n`));
+    const same = await back('H,A1,SKU,7,5,100,More parts');
+    expect(same.columns).toEqual([...HEADS, 'What to correct', 'No heading 1']);
+    expect(same.rows).toEqual([['H', 'A1', 'SKU', '7', '5', 'More parts', '100']]);
+    // Once corrected nothing stands there, and the mark goes with it.
+    const right = await back('H,A1,SKU,7.5,100,,More parts');
+    expect(right.columns).toEqual([...HEADS, 'What to correct']);
+    expect(right.rows).toEqual([['H', 'A1', 'SKU', '7.5', '100', 'More parts']]);
+  });
+
+  it('masks an Aadhaar number past the headings and still marks the row', async () => {
+    const parsed = await parseImportFile(
+      text('Name,Phone\nRam,Kumar,2345 6789 0123\nSita,Devi,3456 7890 1234\n'),
+    );
+    expect(parsed.columns).toEqual(['Name', 'Phone', 'No heading 1']);
+    expect(parsed.rows.map((row) => row[2])).toEqual(['XXXX XXXX 0123', 'XXXX XXXX 1234']);
+    expect(parsed.maskedValues).toBe(2);
+    expect(parsed.leftOutColumns).toEqual([]);
+  });
+});
+
 describe('parser helpers', () => {
   it('finds the header among the leading rows and never takes numbers for one', () => {
     expect(detectHeaderRow([['Report'], ['Name', 'Phone'], ['A', '1']], 20)).toBe(1);
@@ -258,7 +359,7 @@ describe('parser helpers', () => {
       'a (2)',
       'A (3)',
       'Column 4',
-      'Column 5',
+      'No heading 1',
     ]);
     expect(uniqueColumns(['x'.repeat(100)], 1, 20)[0]).toHaveLength(15);
   });

@@ -119,6 +119,10 @@ export const ImportDedupeDto = z
   .strict();
 export type ImportDedupeDto = z.infer<typeof ImportDedupeDto>;
 
+/** How many rows of a file have more parts than its headings, so that none of them is added. */
+export const ImportRowsPastHeadingsDto = z.object({ rows: Count }).strict();
+export type ImportRowsPastHeadingsDto = z.infer<typeof ImportRowsPastHeadingsDto>;
+
 export const ImportRowDto = z
   .object({
     rowNo: z.number().int().min(1),

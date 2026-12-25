@@ -20,7 +20,7 @@ import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { reverseStock } from '../../src/commands/inventory/stock';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { listImportRows } from '../../src/queries/imports/import-queries';
+import { countRowsPastHeadings, listImportRows } from '../../src/queries/imports/import-queries';
 import { getStockCard } from '../../src/queries/inventory/stock';
 import { stockMove } from '../../src/stock/move';
 import {
@@ -422,5 +422,41 @@ describe('a comma in the opening stock', () => {
       { qty: '7.500', cost: '80.0000' },
       { qty: '125000.000', cost: '1200.5000' },
     ]);
+  });
+
+  it('is not taken for the end of a cell: a row with more parts than the headings is never added', async () => {
+    await clearOpenings();
+    const before = Number(await onHand(ENTITY, f.binA, f.cable));
+    const cable = `H${f.tag},A1,SC-${f.tag}`;
+    const job = await previewed(
+      ['Hub,Bin,SKU,Qty,Cost', `${cable},7,5,100`, `${cable},1,200,80`, `${cable},2.5,40`].join(
+        '\n',
+      ),
+    );
+    expect(job).toMatchObject({ state: 'previewed', validRows: 1, invalidRows: 2 });
+    const page = await asPrincipal({ ...exec, entityIds: [ENTITY] }, (ctx) =>
+      listImportRows(ctx, { entityId: ENTITY, jobId: job.id, state: 'invalid', limit: 50 }),
+    );
+    expect(page.rows.map((r) => [r.rowNo, r.errors])).toEqual([
+      [1, [{ field: 'row', code: 'more_than_headings' }]],
+      [2, [{ field: 'row', code: 'more_than_headings' }]],
+    ]);
+    // Nothing of the row is lost, so it can be corrected.
+    expect(page.rows[0]?.raw).toMatchObject({ Qty: '7', Cost: '5', 'No heading 1': '100' });
+    // How many there are is known before the rows are checked, and after.
+    await expect(
+      asPrincipal({ ...exec, entityIds: [ENTITY] }, (ctx) =>
+        countRowsPastHeadings(ctx, { entityId: ENTITY, jobId: job.id }),
+      ),
+    ).resolves.toEqual({ rows: 2 });
+
+    expect(await committed(job)).toMatchObject({ state: 'committed', committedRows: 1 });
+    expect(Number(await onHand(ENTITY, f.binA, f.cable)) - before).toBe(2.5);
+    const posted = await asMigrator(
+      (m) => m<{ qty: string }[]>`
+        select m.qty::text as qty from stock_movements m
+         where m.entity_id = ${ENTITY} and m.reason = 'opening' and m.ref_id = ${job.id}`,
+    );
+    expect(posted).toEqual([{ qty: '2.500' }]);
   });
 });

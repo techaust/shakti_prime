@@ -642,6 +642,7 @@ export { gstStateCode } from './imports/gst-states';
 export { checkAccountRow, companyNames, foldAccountRows } from './imports/accounts';
 export { checkPinCodeRow, localityName } from './imports/pin-codes';
 export {
+  countRowsPastHeadings,
   getImportJob,
   getImportReconciliation,
   listImportJobs,

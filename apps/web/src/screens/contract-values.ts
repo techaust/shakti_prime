@@ -149,6 +149,7 @@ export {
 export {
   IMPLEMENTED_IMPORT_KINDS,
   MORE_SITES_MAX,
+  IMPORT_PAST_HEADINGS,
   IMPORT_JOB_STATES,
 } from './contract-values-by-area/imports';
 

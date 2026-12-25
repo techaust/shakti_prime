@@ -2,6 +2,7 @@ import {
   DomainError,
   hasGrant,
   ImportJobDto,
+  isPastHeadings,
   PreviewImportJobInput,
   type AccountImportMapping,
   type AccountImportRowInput,
@@ -671,7 +672,12 @@ async function rowsToCheck(tx: RequestTx, { job }: LoadedJob): Promise<(FileRow 
 export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Promise<CheckedJob> {
   const { entityId } = loaded.job;
   const kind = implementedKind(loaded.job);
-  const rows = await rowsToCheck(ctx.tx, loaded);
+  const all = await rowsToCheck(ctx.tx, loaded);
+  // A row with more parts than the headings may have been cut at a comma, so none of its cells is
+  // read: it is one to correct, whatever it says.
+  const past = (loaded.job.columnsJson as string[]).filter(isPastHeadings);
+  const isCut = (row: FileRow) => past.some((column) => (row.raw[column] ?? '') !== '');
+  const rows = past.length === 0 ? all : all.filter((row) => !isCut(row));
 
   const mapping = loaded.job.mappingJson;
   const findings =
@@ -727,6 +733,12 @@ export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Prom
         existing: suggestions(finding.dedupe_json?.existing ?? [], before),
       };
     });
+  }
+
+  if (rows.length < all.length) {
+    for (const row of all.filter(isCut)) {
+      findings.push(invalid(row.rowNo, [{ field: 'row', code: 'more_than_headings' }]));
+    }
   }
 
   for (let start = 0; start < findings.length; start += CHUNK) {

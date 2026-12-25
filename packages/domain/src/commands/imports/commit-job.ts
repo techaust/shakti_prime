@@ -5,6 +5,7 @@ import {
   hasGrant,
   ImportCheckAsRead,
   ImportJobDto,
+  isPastHeadings,
   type ImplementedImportKind,
   type ImportCreatedType,
   type ImportRowErrorDto,
@@ -229,10 +230,15 @@ export const commitImportJob = defineCommand({
       });
       return toImportJobDto(checked.job);
     }
-    // U1 review L9: once a vendor list is committed, its rows keep only the mapped columns' cells.
+    // U1 review L9: once a vendor list is committed, its rows keep only the mapped columns' cells,
+    // and what stands past the headings, by which a row brought back uncorrected is refused again.
     if (implementedKind(loaded.job) === 'vendors') {
       const mapping = parseMappingFor('vendors', loaded.job.mappingJson);
-      await keepMappedCells(ctx.tx, input.entityId, loaded.job.id, Object.values(mapping.columns));
+      const past = (loaded.job.columnsJson as string[]).filter(isPastHeadings);
+      await keepMappedCells(ctx.tx, input.entityId, loaded.job.id, [
+        ...Object.values(mapping.columns),
+        ...past,
+      ]);
     }
     const committing = await updateJob(ctx.tx, loaded, {
       state: 'committing',
