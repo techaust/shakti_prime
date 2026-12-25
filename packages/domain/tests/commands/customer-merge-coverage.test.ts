@@ -161,7 +161,13 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
 };
 
 /** The writers of these hold the customer themselves (`app.hold_customer()` and its like). */
-const WRITERS_HOLD = new Set(['account_contacts', 'account_entities', 'customer_sites']);
+const WRITERS_HOLD = new Set([
+  'account_contacts',
+  'account_entities',
+  'customer_sites',
+  // A person's new lead (`crm.lead.create`) and the platform's (`crm.lead.ingest`).
+  'opportunities',
+]);
 
 /** The owner's connection, as `asMigrator()` hands it over. */
 type Migrator = Parameters<Parameters<typeof asMigrator>[0]>[0];
@@ -405,9 +411,7 @@ describe('every column that names a customer is decided', () => {
     );
     const moved = direct.filter(
       (r) =>
-        CUSTOMER_COLUMNS[`${r.name}.account_id`]?.fate !== 'stays' &&
-        !WRITERS_HOLD.has(r.name) &&
-        r.name !== 'opportunities',
+        CUSTOMER_COLUMNS[`${r.name}.account_id`]?.fate !== 'stays' && !WRITERS_HOLD.has(r.name),
     );
     expect(moved.filter((r) => !r.follows).map((r) => r.name)).toEqual([]);
   });

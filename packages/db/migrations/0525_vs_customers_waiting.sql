@@ -1,0 +1,2 @@
+CREATE INDEX "opportunities_live_updated_idx" ON "opportunities" USING btree ("entity_id","updated_at") WHERE "opportunities"."state" in ('open', 'nurture') and "opportunities"."archived_at" is null;--> statement-breakpoint
+CREATE INDEX "sales_orders_open_waiting_idx" ON "sales_orders" USING btree ("entity_id",(coalesce("credit_held_at", "state_changed_at"))) WHERE "sales_orders"."state" in ('draft', 'confirmed', 'partially_dispatched');

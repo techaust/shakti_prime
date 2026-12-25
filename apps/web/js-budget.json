@@ -223,7 +223,11 @@
     },
     "/duplicates": {
       "maxKb": 188,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the duplicate cards with their filter and buttons; the merge dialog loads when first opened. Measured 178.7 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and nothing of its own: the address leads to the pairs of the customers list (vs-customers). The limit is that of 22-12-2026."
+    },
+    "/duplicates/[entityId]/[candidateId]": {
+      "maxKb": 198,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and two records side by side with their two questions (vs-customers). Measured 188.2 kB on 25-12-2026, plus 5 %."
     },
     "/catalogue": {
       "maxKb": 196,
@@ -291,7 +295,7 @@
     },
     "/leads/board": {
       "maxKb": 193,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the board and its cards. Measured 183.6 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the board and its cards, with the kinds of work and the search over them. Measured 192.2 kB on 25-12-2026 (vs-customers), within the limit of 22-12-2026."
     },
     "/leads/new": {
       "maxKb": 188,

@@ -36,7 +36,7 @@ import { fieldStamps, fieldsNewerOnServer } from '../../sync/conflicts';
  */
 
 /** The customer, as the caller reads it in the page's company; a customer they cannot is missing. */
-async function readableAccount(ctx: CommandContext, accountId: string, entityId: number) {
+export async function readableAccount(ctx: CommandContext, accountId: string, entityId: number) {
   requireEntity(ctx, entityId);
   // Before the read: a merge of the customer that commits first leaves it archived (CRM-03).
   await holdCustomer(ctx, accountId);
@@ -82,7 +82,7 @@ function pick<T extends object>(row: T, keys: readonly (keyof T)[]): Partial<T> 
 const withoutSeen = <I extends { seen?: unknown }>(input: I) => ({ ...input, seen: undefined });
 
 /** The customer's timeline row for an edit, in the page's company. */
-function recordEdit(
+export function recordEdit(
   ctx: CommandContext,
   input: { accountId: string; entityId: number },
   type: 'customer_updated' | 'site_updated',
@@ -151,14 +151,12 @@ export const updateAccount = defineCommand({
       .limit(1)
       .for('no key update');
     if (!account) throw denied(`account ${input.accountId}`);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: account,
-        dto: AccountAsRead,
-        by: lastChangeOf([account]),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: account,
+      dto: AccountAsRead,
+      by: lastChangeOf([account]),
+    });
     const current = {
       name: account.name,
       accountType: account.type,
@@ -204,6 +202,30 @@ export const updateAccount = defineCommand({
     };
   },
 });
+
+/**
+ * Refuses a number that belongs to a colleague's customer: it is that customer, not a number of
+ * this one, and is routed as the lead form routes it (AUDIT M25). The lead form's number lock is
+ * held in each company of the request first, so a lead typed at the same moment with the number
+ * waits for this change, or this change for it, and then the number's own lock on this customer.
+ */
+export async function holdFreeNumber(
+  ctx: CommandContext,
+  accountId: string,
+  phone: string,
+): Promise<void> {
+  for (const entityId of [...ctx.entityIds].sort((a, b) => a - b)) {
+    await lockNewNumber(ctx.tx, phone, entityId);
+  }
+  // Two people may add it to one customer from two companies, each holding the locks of their own.
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`customer-phone:${accountId}:${phone}`}, 0))`,
+  );
+  const rows = (await ctx.tx.execute(
+    sql`select app.contact_phone_status(${phone}::text, ${accountId}::uuid) as status`,
+  )) as unknown as { status: 'clear' | 'held_by_other' }[];
+  if (rows[0]?.status === 'held_by_other') throw heldByColleague();
+}
 
 /**
  * `crm.contact.update`: a contact of the customer, with its numbers. Numbers are added (E.164
@@ -258,15 +280,13 @@ export const updateContact = defineCommand({
       .from(cp)
       .where(eq(cp.contactId, contact.id))
       .orderBy(cp.createdAt, cp.id);
-    if (input.seen !== undefined) {
-      // Every change of a number writes the contact too, so its row says who made the last.
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { ...contact, phones },
-        dto: ContactAsRead,
-        by: lastChangeOf([contact]),
-      });
-    }
+    // Every change of a number writes the contact too, so its row says who made the last.
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { ...contact, phones },
+      dto: ContactAsRead,
+      by: lastChangeOf([contact]),
+    });
     const removeIds = [...new Set(input.removePhoneIds ?? [])];
     const known = new Set(phones.map((p) => p.id));
     if (removeIds.some((id) => !known.has(id))) {
@@ -289,19 +309,10 @@ export const updateContact = defineCommand({
       });
     }
 
-    // A number that belongs to a colleague's customer is that customer, not a second number of
-    // this one: refused and routed as the lead form refuses it (AUDIT M25). The lead form's number
-    // lock is held in each company of the request first, so a lead typed at the same moment with
-    // the number waits for this change, or this change for it.
-    for (const p of added) {
+    // In one order, so that two edits with the same numbers cannot wait for each other.
+    for (const p of [...added].sort((a, b) => (a.phone < b.phone ? -1 : 1))) {
       if (phones.some((q) => q.e164 === p.phone)) continue;
-      for (const entityId of [...ctx.entityIds].sort((a, b) => a - b)) {
-        await lockNewNumber(ctx.tx, p.phone, entityId);
-      }
-      const rows = (await ctx.tx.execute(
-        sql`select app.contact_phone_status(${p.phone}::text, ${input.accountId}::uuid) as status`,
-      )) as unknown as { status: 'clear' | 'held_by_other' }[];
-      if (rows[0]?.status === 'held_by_other') throw heldByColleague();
+      await holdFreeNumber(ctx, input.accountId, p.phone);
     }
 
     const currentFields = {

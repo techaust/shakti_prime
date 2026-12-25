@@ -142,7 +142,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'users'],
+  '/converters': ['common', 'converters', 'unsaved', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -163,26 +163,40 @@ export const CLIENT_SCOPES = {
     'sizing',
     'unsaved',
   ],
+  // The list with its views; a customer's page adds its own.
   '/customers': [
     'calling.near',
     'calling.nearDay',
     'common',
+    'customerWork',
+    'customersList',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'pairs',
+    'signal',
+  ],
+  '/customers/[accountId]': [
+    'customerPage',
     'customers',
-    // J3: the Documents section.
     'documents',
     'duplicates',
     'files',
-    'leads',
+    // What is wrong with a person's number, in the words of the New lead form.
+    'leadNew.problem',
+    // J2: the loans under Quotes and orders.
     'loans',
     'messaging',
-    'orders',
     'pinLookup',
-    'qualification',
-    'quotes',
-    'signal',
+    // Papers: what a project still needs, and the question before the customer is asked for it.
+    'projects.ask',
+    'projects.lost',
+    'projects.papers',
+    // The price list of a customer (PRICE-1).
+    'quotes.tier',
     'sizing',
     'unsaved',
-    // R3: Raise a warranty claim on Account 360.
+    // R3: Start a warranty claim.
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
@@ -203,7 +217,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   '/design': ['common', 'design', 'formPage', 'leadBoard', 'unsaved'],
-  '/duplicates': ['common', 'duplicates', 'leads'],
+  '/duplicates': ['common', 'pairs', 'signal'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
   '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
@@ -225,8 +239,19 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
   // board and the two forms add their own.
-  '/leads': ['common', 'leads'],
-  '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
+  '/leads': [
+    'calling.near',
+    'calling.nearDay',
+    'calling.wants',
+    'common',
+    'leadBoard',
+    'leadPage.size',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'signal',
+  ],
+  '/leads/board': ['qualification', 'unsaved'],
   // A lead's own page: its calls, its size and quote, and its chats.
   '/leads/[entityId]/[opportunityId]': [
     'agents',
@@ -235,19 +260,17 @@ export const CLIENT_SCOPES = {
     'customers.timeline',
     'formPage',
     'holds',
-    'leadBoard',
     'leadPage',
     'messaging',
     'paperGaps',
     'qualification',
     'quotes',
-    'signal',
     'sizing',
     'salesBuilder',
     'unsaved',
   ],
   '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
-  '/leads/walk-in': ['leadWalkIn', 'pinLookup', 'unsaved'],
+  '/leads/walk-in': ['leadNew', 'pinLookup', 'unsaved'],
   '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',

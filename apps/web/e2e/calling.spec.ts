@@ -1,5 +1,4 @@
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -27,6 +26,7 @@ import {
   unfoldList,
 } from './support/lead-work';
 import { SNAPSHOT_LEADS, storageStatePath } from './support/users';
+import { findCustomer } from './support/customers';
 
 // Calling (PRD TEL-01, docs/runs/phase7/vs-leads.md, points 3, 4 and 7): one lead at a time beside
 // the queue. An outcome waits ten seconds with an Undo, and the next lead opens at once.
@@ -179,12 +179,10 @@ test.describe('calling as a tele-caller', () => {
     });
     const converter = await converterContext.newPage();
     await expect(async () => {
-      await converter.goto('/customers');
-      await converter.getByRole('searchbox', { name: 'Find a customer' }).fill(qualified);
-      await converter.getByRole('button', { name: 'Search', exact: true }).click();
-      await expect(
-        dataGrid(converter, 'Customers').getByRole('link', { name: qualified }),
-      ).toBeVisible({ timeout: 5_000 });
+      const found = await findCustomer(converter, qualified);
+      await expect(found.getByRole('link', { name: qualified, exact: true })).toBeVisible({
+        timeout: 5_000,
+      });
     }).toPass({ timeout: 60_000 });
     await converterContext.close();
 

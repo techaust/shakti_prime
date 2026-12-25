@@ -9,6 +9,14 @@
 @custom-variant foot-bar (@media (max-width: 767px) and (min-height: 480px));
 @custom-variant form-head (@media (min-width: 768px) and (min-height: 480px));
 
+/* The buttons at the end of a form that has no header's bar: on a phone they stay in sight above the
+   bar of screens until the form ends, and look like the bar of any page. */
+@utility form-foot {
+  @variant foot-bar {
+    @apply bg-surface border-border bottom-phone-bar sticky z-10 -mx-4 border-t px-4 py-2.5;
+  }
+}
+
 /* A page's title with its badge, as wide as its words. What stands beside it, a form's count, goes
    under it only where the title would have no room for a word. */
 @utility page-title {

@@ -27,6 +27,7 @@ import {
   SNAPSHOT_QUOTE_LEAD,
   seededUsers,
 } from './support/users';
+import { chooseMore, openView } from './support/customers';
 
 // Quotes (docs/03-roadmap-appendix/phase1.md §7.3). The seed makes a price tier of its own with two items and
 // a price list of it in the journeys' company and the snapshot company, test values for the
@@ -53,17 +54,16 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
 
     // The customer has no price tier: an Executive gives it one (PRICE-1).
-    await page.getByRole('button', { name: 'Set price tier' }).click();
+    await chooseMore(page, lead.name, 'Change the price list');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Price tier' })).toBeVisible();
     await dialog.getByLabel('Price tier').selectOption({ label: QUOTE_TIER });
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save the tier' }).click();
     await expect(page.getByText('Price tier saved.')).toBeVisible();
-    await expect(page.getByText(QUOTE_TIER, { exact: true })).toBeVisible();
 
     // The lead was sized by the seed; its quote is priced from the tier's list.
-    await section(page, 'Leads').getByRole('link', { name: 'Make a quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
     await expect(
       page.getByRole('heading', { name: `New quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
@@ -299,7 +299,10 @@ test.describe('as an Executive, the board', () => {
     await page.goto(
       `/leads/board?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&pipeline=residential_rooftop`,
     );
-    await expect(page.getByText(/\d kWp · In this stage/).first()).toBeVisible();
+    await expect(page.getByText(/\d kWp/).first()).toBeVisible();
+    await expect(
+      page.getByText(/^In this stage (since today|for \d+ days?)$/).first(),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -355,7 +358,7 @@ test.describe('the quotes of the snapshot company', () => {
     await snap(page, 'quote-builder-error');
   });
 
-  test('Account 360 lists the customer’s quotes', async ({ page }) => {
+  test('the customer’s page lists their quotes', async ({ page }) => {
     const { quotes } = seededUsers();
     await page.goto(`/quotes/${String(SNAPSHOT_COMPANY.entityId)}/${quotes.snapshotQuoteId}`);
     await section(page, 'Customer')
@@ -364,10 +367,10 @@ test.describe('the quotes of the snapshot company', () => {
     await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_QUOTE_LEAD.name, level: 1 }),
-    ).toBeVisible();
-    const list = section(page, 'Quotes');
+    ).toBeVisible({ timeout: 30_000 });
+    await openView(page, 'Quotes and orders');
+    const list = dataGrid(page, 'Quotes and orders');
     await expect(list.getByRole('link', { name: quotes.snapshotQuoteNo })).toBeVisible();
-    await expect(page.getByText(QUOTE_TIER, { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

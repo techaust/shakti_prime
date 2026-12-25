@@ -47,6 +47,7 @@ import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
 import { previewQuote } from '../../src/queries/sales/quote-builder';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { asJustRead } from '../as-just-read';
 import { asShown } from '../sales-shown';
 
 // The Sizing & Quote agent end to end on Postgres (AG1, docs/03-roadmap-appendix/phase6.md §5,
@@ -232,7 +233,8 @@ async function run<T = unknown>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  const pressed = await asShown(principal, {}, command, input);
+  const read = await asJustRead(command.name, input);
+  const pressed = await asShown(principal, {}, command, read);
   return asPrincipal(principal, (context) =>
     runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;

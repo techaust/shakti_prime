@@ -39,8 +39,6 @@ export function AskPapers({
 } & Pick<ButtonProps, 'size' | 'variant'>) {
   const t = useTranslations('projects.ask');
   const common = useTranslations('common');
-  const goBack = useTranslations('projects')('goBack');
-  const button = useTranslations('projects.waiting.button')('ask');
   const docs = useTranslations('documents.requirement');
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -73,7 +71,7 @@ export function AskPapers({
           setOpen(true);
         }}
       >
-        {button}
+        {t('confirm')}
       </Button>
       <Question
         open={open}
@@ -86,7 +84,7 @@ export function AskPapers({
           .filter((words) => words !== undefined)
           .join(' ')}
         confirmLabel={t('confirm')}
-        keepLabel={goBack}
+        keepLabel={t('goBack')}
         pending={act.pending}
         error={otherFailure === undefined ? undefined : act.problem}
         changed={changed}

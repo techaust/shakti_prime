@@ -7,6 +7,16 @@ import { queueGroups, type ViewedCompanies } from '../../screens/calling';
 import { ShortTime } from './near-time';
 import { QueueGroup, QueueRow } from './queue-rows';
 
+/** Why the customer cannot be called, said before the lead is opened, in the leads list's words. */
+const blockOf = (item: CallQueueItemDto) =>
+  item.phoneLast4 === null
+    ? 'no_number'
+    : item.consentWithdrawn
+      ? 'consent_withdrawn'
+      : item.onDnd
+        ? 'on_dnd'
+        : undefined;
+
 /** One lead in the queue: when its call is due, or when it came in, and what it wants. */
 function CallRow({
   item,
@@ -20,6 +30,7 @@ function CallRow({
   onOpen: () => void;
 }) {
   const t = useTranslations('calling');
+  const block = blockOf(item);
   return (
     <QueueRow
       id={item.opportunityId}
@@ -30,7 +41,7 @@ function CallRow({
       time={<ShortTime value={item.dueAt ?? item.createdAt} />}
       late={item.reason === 'first_call_late'}
       line={[
-        item.consentWithdrawn ? t('doNotCall') : undefined,
+        block === undefined ? undefined : t(`cannotCall.${block}`),
         item.village,
         item.attempts > 0 ? t('tries', { count: item.attempts }) : t(`wants.${item.segment}`),
       ]

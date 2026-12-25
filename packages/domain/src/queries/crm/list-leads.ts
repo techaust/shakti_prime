@@ -1,6 +1,7 @@
 import {
   hasGrant,
   LeadListItemDto,
+  type CallBlock,
   type LeadSort,
   type Principal,
   type ScoreChanger,
@@ -18,7 +19,7 @@ import {
   type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
-import { callOptOutSql } from '../calls/consent';
+import { callOptOutSql, phoneOnDndSql } from '../calls/consent';
 import { toLeadDto } from './lead-dto';
 
 export interface ListLeadsOptions {
@@ -201,10 +202,10 @@ async function scoreChangers(
 
 /**
  * The customers of one page of leads: account, its one owner contact and that contact's main
- * phone, and whether the number may be offered for a call (not on the do-not-disturb list, and no
- * call consent withdrawn, as Account 360 reads them).
+ * phone, and whether the number may be offered for a call: not on the do-not-disturb list, and no
+ * call consent withdrawn, each asked of every record that holds the number.
  */
-async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
+export async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
   const a = schema.accounts;
   const ac = schema.accountContacts;
   const c = schema.contacts;
@@ -226,7 +227,7 @@ async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
       contactId: c.id,
       contactName: c.name,
       phone: p.e164,
-      phoneIsDnd: p.isDnd,
+      phoneIsDnd: phoneOnDndSql(p.id),
       callConsentWithdrawn: callOptOutSql(sql`${a.id}`),
     })
     .from(a)
@@ -244,11 +245,22 @@ async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
           ? null
           : { id: row.contactId, name: row.contactName },
       phone: row.phone,
-      phoneIsDnd: row.phoneIsDnd === true,
+      phoneIsDnd: row.phoneIsDnd,
       callConsentWithdrawn: row.callConsentWithdrawn,
     });
   }
   return out;
+}
+
+/** Why the customer's number cannot be called, as the lists and Account 360 judge it. */
+export function callBlockOf(customer: {
+  phone: string | null;
+  phoneIsDnd: boolean;
+  callConsentWithdrawn: boolean;
+}): CallBlock | null {
+  if (customer.phone === null) return 'no_number';
+  if (customer.callConsentWithdrawn) return 'consent_withdrawn';
+  return customer.phoneIsDnd ? 'on_dnd' : null;
 }
 
 /** For tests and admin tools: how many leads the caller can see. */

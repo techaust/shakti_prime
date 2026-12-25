@@ -15,13 +15,14 @@ import {
   toast,
   useDeferredPart,
   useFocusTargets,
+  cn,
 } from '@shakti/ui';
 import { Bookmark } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState, type ComponentType, type ComponentProps } from 'react';
 import { deleteView, listSavedViews, saveView } from '../../actions/profile';
 import type { ActionResult } from '../../actions/result';
-import { FailureMessage } from './failure';
+import { FailureLater } from './failure-later';
 import { useQuery } from './use-command';
 import type { ViewsDialogs } from './views-dialogs';
 
@@ -54,6 +55,7 @@ export function ViewsMenu({
   standard,
   onApply,
   store = savedViewStore,
+  keeps = 'columns',
 }: {
   screen: SavedViewScreen;
   /** The grid as the person sees it now. */
@@ -61,6 +63,8 @@ export function ViewsMenu({
   standard: SavedViewSettings;
   onApply: (settings: SavedViewSettings) => void;
   store?: ViewStore;
+  /** A list whose filters stand in its address keeps those; a grid its columns, order and height. */
+  keeps?: 'columns' | 'filters';
 }) {
   const t = useTranslations('common.grid');
   const common = useTranslations('common');
@@ -116,7 +120,10 @@ export function ViewsMenu({
         trigger={
           <Button ref={trigger.ref('views')} variant="secondary" size="sm">
             <Bookmark aria-hidden />
-            <span className="max-w-40 truncate">{active?.name ?? t('viewsButton')}</span>
+            {/* On a phone a list's own two buttons need the room of the word. */}
+            <span className={cn('max-w-40 truncate', keeps === 'filters' && 'max-md:sr-only')}>
+              {active?.name ?? t('viewsButton')}
+            </span>
           </Button>
         }
       >
@@ -131,7 +138,7 @@ export function ViewsMenu({
                 </div>
               ) : (
                 <div className="px-2 py-1.5 text-sm">
-                  <FailureMessage failure={failure} />
+                  <FailureLater failure={failure} />
                 </div>
               )
             ) : views.length === 0 ? (
@@ -206,6 +213,7 @@ export function ViewsMenu({
           screen={screen}
           current={current}
           store={store}
+          keeps={keeps}
           returnFocusTo={returnFocusTo}
           onStored={stored}
           onDeleted={(view) => {

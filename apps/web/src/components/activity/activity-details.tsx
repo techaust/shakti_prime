@@ -46,6 +46,7 @@ import {
   PLAYBOOK_STATE_VALUES,
   PLAYBOOK_TYPE_VALUES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   ENTITY_CHANNEL_KINDS,
   INGEST_ASSIGNEES,
   INGEST_CHANNELS,
@@ -562,6 +563,8 @@ function useCodeText(
       }
       case 'accountType':
         return oneOf(ACCOUNT_TYPES, value) ? leads(`accountType.${value}`) : wordsOf(value);
+      case 'contactRole':
+        return oneOf(CONTACT_ROLES, value) ? customers(`contacts.role.${value}`) : wordsOf(value);
       case 'language':
         return oneOf(CUSTOMER_LANGUAGES, value) ? leads(`language.${value}`) : wordsOf(value);
       case 'siteType':

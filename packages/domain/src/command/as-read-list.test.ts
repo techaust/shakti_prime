@@ -42,7 +42,9 @@ const ASKS = `
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
     agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
-    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold`;
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold
+
+    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -92,12 +94,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'feat/vs-customers': {
-    'crm.account.update': 'A customer: Edit',
-    'crm.account.tier.set': 'A customer: Price tier',
-    'crm.contact.update': "A customer's person: Edit",
-    'crm.site.upsert': "A customer's site: Edit",
-  },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
@@ -130,7 +126,7 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
 const SAFE: Readonly<Record<string, string>> = {
   'it adds something of its own': `
     crm.ingest_key.create crm.lead.create crm.stage.create crm.referral_partner.create
-    crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
+    crm.contact.add crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
     voice.session.start pricing.list.create catalogue.item.create inventory.hub.create
     inventory.bin.create inventory.count.start inventory.warranty.raise inventory.return.create
     inventory.surplus.log inventory.report.export catalogue.kit.create admin.team.create

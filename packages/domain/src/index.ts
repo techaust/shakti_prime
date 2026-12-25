@@ -277,6 +277,7 @@ export { scoreLead } from './crm/score';
 export { createTask, completeTask, rescheduleTask, cancelTask } from './commands/crm/tasks';
 export { createTag, archiveTag, tagLead, untagLead } from './commands/crm/tags';
 export { updateAccount, updateContact, upsertSite, addNote } from './commands/crm/customer';
+export { addContact } from './commands/crm/add-contact';
 export { recordConsent, withdrawConsent } from './commands/crm/consent';
 export { logCall } from './commands/calls/log-call';
 export {
@@ -763,7 +764,27 @@ export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
-export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export {
+  countCustomerViewsAcross,
+  customerViewsOf,
+  listCustomersWithWorkAcross,
+} from './queries/crm/customer-views';
+export {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from './queries/crm/customer-page';
+export { loadDuplicatePairAcross } from './queries/crm/duplicate-pair';
+export { listLeadRowsAcross } from './queries/crm/list-lead-rows';
+export { countLeadViewsAcross, leadViewsOf } from './queries/crm/lead-views';
+export {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from './queries/crm/list-board-leads';
 export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
 export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';

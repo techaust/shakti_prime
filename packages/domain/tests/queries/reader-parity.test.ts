@@ -197,7 +197,26 @@ import {
   countMergeMoves,
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
-import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
+import {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from '../../src/queries/crm/list-board-leads';
+import { listLeadRowsAcross } from '../../src/queries/crm/list-lead-rows';
+import {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from '../../src/queries/crm/customer-page';
+import {
+  countCustomerViewsAcross,
+  listCustomersWithWorkAcross,
+} from '../../src/queries/crm/customer-views';
+import { loadDuplicatePairAcross } from '../../src/queries/crm/duplicate-pair';
+import { countLeadViewsAcross } from '../../src/queries/crm/lead-views';
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
@@ -791,7 +810,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
+  countBoardKindsAcross: (ctx) => countBoardKindsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  countLeadViewsAcross: (ctx) => countLeadViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
+  listBoardLeadsAcross: (ctx) =>
+    listBoardLeadsAcross(ctx.principal, (_, read) => read(ctx), { pipelineKey: PIPELINE }),
+  listBoardStageLeadsAcross: (ctx) =>
+    listBoardStageLeadsAcross(ctx.principal, (_, read) => read(ctx), {
+      pipelineKey: PIPELINE,
+      stageId: STAGE,
+      cursor: 'bm8',
+    }),
+  listLeadRowsAcross: (ctx) =>
+    listLeadRowsAcross(ctx.principal, (_, read) => read(ctx), { view: 'attention', q: 'ramesh' }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
   // A lead's own page: the newest lead the caller sees, and one that is not there.
@@ -847,6 +878,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listCustomersAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   searchCustomers: (ctx) => listCustomers(ctx, { q: 'ram', limit: 20 }),
   searchCustomersByPhone: (ctx) => listCustomers(ctx, { q: '98765', limit: 20 }),
+  loadCustomerHeader: (ctx) => loadCustomerHeader(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerOpen: (ctx) => loadCustomerOpen(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerPeople: (ctx) => loadCustomerPeople(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerSales: (ctx) => loadCustomerSales(ctx, { accountId: newId(), entityId: 1 }),
+  listCustomersWithWorkAcross: (ctx) =>
+    listCustomersWithWorkAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
+  countCustomerViewsAcross: (ctx) =>
+    countCustomerViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  loadDuplicatePairAcross: (ctx) =>
+    loadDuplicatePairAcross(ctx.principal, (_, read) => read(ctx), {
+      entityId: 1,
+      candidateId: newId(),
+    }),
   loadAccount360: (ctx) => loadAccount360(ctx, { accountId: newId(), entityId: 1 }),
   listDuplicates: (ctx) => listDuplicates(ctx, { limit: 20 }),
   listDuplicatesAcross: (ctx) =>

@@ -5,9 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { KeptItems } from '../catalogue/kept-items';
 import { KeptKits } from '../catalogue/kept-kits';
-import { CustomersScreen } from '../customers/customers-screen';
-import { DuplicatesScreen } from '../duplicates/duplicates-screen';
-import { LeadsScreen } from '../leads/leads-screen';
 import { PricedItems } from '../pricing/priced-items';
 import { PricedKits } from '../pricing/priced-kits';
 import type { CommandFailure } from './use-command';
@@ -24,7 +21,6 @@ vi.mock('./use-command', async (original) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../actions/catalogue', () => ({}));
 vi.mock('../../actions/crm', () => ({}));
-vi.mock('../../actions/duplicates', () => ({}));
 vi.mock('../../actions/orders', () => ({}));
 vi.mock('../../actions/pricing', () => ({}));
 vi.mock('../../actions/profile', () => ({
@@ -34,7 +30,6 @@ vi.mock('../../actions/profile', () => ({
 }));
 
 const nothing = { items: [], nextCursor: null };
-const many = { companies: { 1: 'Shakti Supreme' }, showCompany: false };
 
 const unpriced = {
   ...nothing,
@@ -44,22 +39,6 @@ const unpriced = {
 };
 
 const screens: [name: string, empty: string, screen: ReactElement][] = [
-  [
-    'Customers',
-    en.customers.empty,
-    <CustomersScreen key="c" initial={{ ...nothing, truncated: false }} {...many} />,
-  ],
-  ['Leads', en.leads.empty, <LeadsScreen key="l" initial={nothing} stages={{}} canAdd {...many} />],
-  [
-    'Leads, read only',
-    en.leads.emptyReadOnly,
-    <LeadsScreen key="r" initial={nothing} stages={{}} canAdd={false} {...many} />,
-  ],
-  [
-    'Duplicates',
-    en.duplicates.empty,
-    <DuplicatesScreen key="u" initial={nothing} companies={many.companies} />,
-  ],
   [
     'Items with their prices',
     en.catalogue.itemsEmpty,

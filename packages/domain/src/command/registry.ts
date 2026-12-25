@@ -73,6 +73,7 @@ import { dismissDuplicate, scanDuplicates, suggestDuplicate } from '../commands/
 import { mergeCustomers, mergeLeads, unmergeCustomers } from '../commands/crm/merges';
 import { reopenOpportunity } from '../commands/crm/reopen-opportunity';
 import { recordConsent, withdrawConsent } from '../commands/crm/consent';
+import { addContact } from '../commands/crm/add-contact';
 import { addNote, updateAccount, updateContact, upsertSite } from '../commands/crm/customer';
 import { archiveTag, createTag, tagLead, untagLead } from '../commands/crm/tags';
 import { cancelTask, completeTask, createTask, rescheduleTask } from '../commands/crm/tasks';
@@ -623,6 +624,7 @@ export const commands = Object.freeze({
   [untagLead.name]: untagLead,
   [updateAccount.name]: updateAccount,
   [updateContact.name]: updateContact,
+  [addContact.name]: addContact,
   [upsertSite.name]: upsertSite,
   [addNote.name]: addNote,
   [recordConsent.name]: recordConsent,

@@ -11,6 +11,7 @@ import {
   stageId,
   testPhone,
   testGstin,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -19,8 +20,10 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { addNote, updateAccount, updateContact, upsertSite } from '../../src/commands/crm/customer';
+import { setAccountTier } from '../../src/commands/crm/set-account-tier';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
+import { asJustRead } from '../as-just-read';
 import { expectHeldToPage } from '../held-to-page';
 import { defineCommand } from '../../src/command/define-command';
 import { CreateLeadInput } from '@shakti/contracts';
@@ -43,8 +46,8 @@ beforeAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   );
 }
 
@@ -668,6 +671,38 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
       billing_state_code: '08',
     });
     expect(await seenKept('crm.account.update')).toEqual([]);
+  });
+
+  it('a price tier is not set over one another Executive gave meanwhile', async () => {
+    const [mine, theirs, last] = [newId(), newId(), newId()];
+    await asMigrator(
+      (m) =>
+        m`insert into price_tiers ${m(
+          [mine, theirs, last].map((id) => ({
+            id,
+            code: `edit_${testTag(8)}`,
+            name: `Edit ${id}`,
+          })),
+        )}`,
+    );
+    const reader = await createTestPrincipal('executive', [1]);
+    const { k, of, page, by } = await opened();
+    const tierOf = () =>
+      asMigrator((m) => m`select tier_id::text as tier from accounts where id = ${k.accountId}`);
+    const { told } = await expectHeldToPage({
+      reader,
+      page: async (ctx) => ({ tierId: (await page(ctx)).account.tierId }),
+      first: by(setAccountTier, { tierId: theirs }),
+      second: by(setAccountTier, { tierId: last }),
+      press: (seen) => executeCommand(reader, {}, setAccountTier, { ...of, tierId: mine, seen }),
+      record: tierOf,
+    });
+    expect(told).toMatchObject({
+      changed: ['tierId'],
+      by: { kind: 'person' },
+      now: { tierId: theirs },
+    });
+    expect(await tierOf()).toEqual([{ tier: mine }]);
   });
 
   it('a contact and their numbers stay as a colleague left them', async () => {

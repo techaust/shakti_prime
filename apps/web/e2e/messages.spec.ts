@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { openCustomer, openView } from './support/customers';
 
 // WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1, PRD WA-04). The seed records a new
 // message from each project's customer of the tele-caller in company 1 on every run, so each
@@ -37,16 +38,12 @@ async function writesAgain(
   await expect(chat.getByText(text)).toBeVisible({ timeout: 40_000 });
 }
 
-/** Opens the page of the project's own WhatsApp customer. */
-async function openCustomer(page: Page): Promise<void> {
-  const customer = WHATSAPP.customers[projectName()];
-  await page.goto('/customers');
+/** Opens the history of the project's own WhatsApp customer, whose chat stands under it. */
+async function openChatOfCustomer(page: Page): Promise<void> {
+  const { name, phone } = WHATSAPP.customers[projectName()];
   // Found by the phone's last digits, so the customer is listed however many the run has added.
-  const search = page.getByRole('searchbox', { name: 'Find a customer' });
-  await hydrated(search);
-  await search.fill(customer.phone.replace(/\D/g, '').slice(-4));
-  await search.press('Enter');
-  await page.getByRole('link', { name: customer.name }).first().click();
+  await openCustomer(page, name, phone.replace(/\D/g, '').slice(-4));
+  await openView(page, 'History');
 }
 
 test.describe('as a tele-caller', () => {
@@ -127,7 +124,7 @@ test.describe('as a tele-caller', () => {
   });
 
   test('plays a voice note the customer sent, in the chat', async ({ page }) => {
-    await openCustomer(page);
+    await openChatOfCustomer(page);
     const chat = page.getByRole('region', { name: 'WhatsApp' });
     const label = 'Voice note or sound from the customer';
     const note = chat.getByRole('listitem').filter({ hasText: label }).last();
@@ -145,7 +142,7 @@ test.describe('as a tele-caller', () => {
   });
 
   test('reads that a video came, and what to do about it', async ({ page }) => {
-    await openCustomer(page);
+    await openChatOfCustomer(page);
     const chat = page.getByRole('region', { name: 'WhatsApp' });
     await expect(
       chat
@@ -162,7 +159,7 @@ test.describe('as a tele-caller', () => {
     request,
   }) => {
     test.setTimeout(90_000);
-    await openCustomer(page);
+    await openChatOfCustomer(page);
     const section = page.getByRole('region', { name: 'WhatsApp' });
     await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
     await expect(section.getByLabel('Reply', { exact: true })).toBeVisible();

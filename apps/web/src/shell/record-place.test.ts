@@ -37,6 +37,8 @@ const NO_RECORD = [
   '/settings/pipelines/[key]/edit',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Two records that may be one; in another company the list of its pairs opens in its place.
+  '/duplicates/[entityId]/[candidateId]',
   // Items and kits are the group's: their pages open in every company.
   ...['/catalogue', '/price-master'].flatMap((base) =>
     ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),

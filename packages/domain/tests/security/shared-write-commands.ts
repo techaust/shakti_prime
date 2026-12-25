@@ -193,6 +193,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'crm.account.update',
       'crm.consent.record',
       'crm.consent.withdraw',
+      'crm.contact.add',
       'crm.contact.update',
       'crm.customer.merge',
       'crm.customer.unmerge',

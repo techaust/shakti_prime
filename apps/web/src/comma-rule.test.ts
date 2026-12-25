@@ -222,6 +222,7 @@ const ALLOWED: readonly { file: string; what: string; times?: number; why: strin
     what: "replace(/\\D/g, '')",
     why: DIGITS,
   },
+  { file: 'apps/web/src/screens/lead-check.ts', what: "replaceAll(/\\D/g, '')", why: DIGITS },
   { file: 'apps/web/src/webhooks/typed-text.ts', what: "replace(/\\D/g, '')", why: DIGITS },
   { file: 'apps/web/src/workers/ocr/plan-masks.ts', what: "replace(/\\D/g, '')", why: DIGITS },
   { file: 'apps/web/src/workers/webhooks/whatsapp.ts', what: "replace(/\\D/g, '')", why: DIGITS },

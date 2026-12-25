@@ -14,6 +14,8 @@ import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox
 import { leadHeading, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
 import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
+import { saveNewLead } from './support/new-lead';
+import { chooseMore, openCustomer } from './support/customers';
 
 // The handover of qualified leads (PRD TEL-02, docs/03-roadmap-appendix/phase1.md §8.2): a tele-caller
 // qualifies a lead and the present Lead Converter gets it, with her callback and the customer; with
@@ -21,36 +23,15 @@ import { storageStatePath } from './support/users';
 // takes leads; a person switches their own presence; and a leaving caller's leads move at once.
 // Without a queue the app hands the lead over in its own process right after the stage is saved.
 
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
-
 /** A lead of this journey's own, added through the lead form; answers the customer's name. */
 async function addLead(page: Page, first: string, company?: string): Promise<string> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
-  await page.goto('/leads/new');
-  await page.getByLabel('Customer name').fill(name);
-  await page.getByLabel('Mobile number').fill(freshMobile());
-  const companies = page.getByLabel('Company', { exact: true });
-  if (company !== undefined && (await companies.isVisible())) {
-    await companies.selectOption({ label: company });
-  }
-  await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await saveNewLead(page, {
+    name,
+    wants: 'Farmer Pumps',
+    ...(company === undefined ? {} : { company }),
+  });
   return name;
-}
-
-/** Opens the customer's page from the customers list. */
-async function openCustomer(page: Page, name: string): Promise<void> {
-  await page.goto('/customers');
-  await page.getByRole('searchbox', { name: 'Find a customer' }).fill(name);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await dataGrid(page, 'Customers').getByRole('link', { name }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 
 /** Moves the lead to Qualified from the board, which asks for the handover. */
@@ -76,12 +57,12 @@ test.describe('a lead a tele-caller qualifies', () => {
     const name = await addLead(page, 'Hari Om Gurjar');
     await openCustomer(page, name);
     const tasks = page.getByRole('region', { name: 'Tasks' });
-    await tasks.getByRole('button', { name: 'Add task' }).click();
+    await chooseMore(page, name, 'Add a task');
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('What to do').selectOption({ label: 'Call back' });
     await dialog.getByLabel('Short note').fill('Ask about the borewell depth');
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(tasks.getByText('Call back · Ask about the borewell depth')).toBeVisible();
+    await expect(tasks.getByText('Call back: Ask about the borewell depth')).toBeVisible();
     const customerUrl = page.url();
 
     await qualify(page, name);
@@ -107,11 +88,11 @@ test.describe('a lead a tele-caller qualifies', () => {
     await expectNoAxeViolations(converter, { include: '[role="dialog"]' });
     await notice.getByRole('link', { name: 'A lead was given to you' }).click();
     await expect(converter.getByRole('heading', { name, level: 1 })).toBeVisible();
-    await expect(converter.getByText('Looked after by Kishan Verma')).toBeVisible();
-    const converterTasks = converter.getByRole('region', { name: 'Tasks' });
     await expect(
-      converterTasks.getByText('Call back · Ask about the borewell depth'),
+      converter.getByText('looked after by Kishan Verma', { exact: false }),
     ).toBeVisible();
+    const converterTasks = converter.getByRole('region', { name: 'Tasks' });
+    await expect(converterTasks.getByText('Call back: Ask about the borewell depth')).toBeVisible();
     expect(converter.url()).toBe(customerUrl);
     await context.close();
   });
@@ -213,7 +194,7 @@ test.describe('lead converters as a team lead', () => {
   test('lists the people who work on leads and sets how many one takes', async ({ page }) => {
     await page.goto('/converters');
     await expect(page.getByRole('heading', { name: 'Lead converters', level: 1 })).toBeVisible();
-    const table = dataGrid(page, 'People who work on leads and their part in the handover');
+    const table = dataGrid(page, 'People who take qualified leads');
     // A row of the table, or a card of the list on a phone.
     const row = table.locator('tr, li').filter({ hasText: 'Kishan Verma' }).first();
     await expect(row).toBeVisible();
@@ -221,17 +202,17 @@ test.describe('lead converters as a team lead', () => {
     await expectNoAxeViolations(page);
 
     await row.getByRole('button', { name: 'Edit settings for Kishan Verma' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Settings for Kishan Verma' });
+    const dialog = page.getByRole('dialog', { name: 'How Kishan Verma takes leads' });
     await expect(dialog.getByLabel('Takes qualified leads')).toBeChecked();
-    await dialog.getByLabel('Most open leads').fill('50,0');
+    await dialog.getByLabel('Most open leads at one time').fill('50,0');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByText('Write the number without commas.')).toBeVisible();
-    await expect(dialog.getByLabel('Most open leads')).toHaveValue('50,0');
-    await dialog.getByLabel('Most open leads').fill('500');
+    await expect(dialog.getByLabel('Most open leads at one time')).toHaveValue('50,0');
+    await dialog.getByLabel('Most open leads at one time').fill('500');
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Settings for Kishan Verma are saved.')).toBeVisible();
-    await expect(row.getByText('500')).toBeVisible();
+    await expect(page.getByText('Saved for Kishan Verma.')).toBeVisible();
+    await expect(row.getByText('of 500', { exact: false })).toBeVisible();
   });
 });
 
@@ -268,9 +249,13 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     test.slow();
     const leaver = `E2E team leaver ${projectName()}`;
     await page.goto('/converters');
-    const table = dataGrid(page, 'People who work on leads and their part in the handover');
-    const row = table.locator('tr, li').filter({ hasText: leaver }).first();
-    await row.getByRole('button', { name: `Move all leads from ${leaver}` }).click();
+    // Whoever takes no qualified leads stands in the fold under those who do.
+    await (await hydrated(page.locator('summary').filter({ hasText: 'Do not take them' }))).click();
+    const move = async () => {
+      await page.getByRole('button', { name: `More for ${leaver}` }).click();
+      await page.getByRole('menuitem', { name: 'Move all leads' }).click();
+    };
+    await move();
     const dialog = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await dialog.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
@@ -282,7 +267,7 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     ).toBeVisible({ timeout: 30_000 });
 
     // Nothing of the team is left with them: a second run finds no lead to move.
-    await row.getByRole('button', { name: `Move all leads from ${leaver}` }).click();
+    await move();
     const again = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await again.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await again.getByRole('button', { name: 'Move leads' }).click();

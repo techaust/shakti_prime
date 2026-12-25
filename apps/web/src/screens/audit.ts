@@ -120,6 +120,7 @@ const ACTIONS = {
   'crm.lead.tag': 'leadTag',
   'crm.lead.untag': 'leadUntag',
   'crm.account.update': 'accountUpdate',
+  'crm.contact.add': 'contactAdd',
   'crm.contact.update': 'contactUpdate',
   'crm.site.upsert': 'siteUpsert',
   'crm.note.add': 'noteAdd',
@@ -908,6 +909,7 @@ const CODE_GROUPS = [
   'sizingReason',
   'taskKind',
   'accountType',
+  'contactRole',
   'language',
   'siteType',
   'consentChannel',
@@ -1151,6 +1153,7 @@ const FIELD_KINDS = [
   // Customers
   ['accountType', 'accountType'],
   ['billingStateCode', 'text'],
+  ['contactRole', 'contactRole'],
   ['preferredLanguage', 'language'],
   ['phones', 'text'],
   ['primaryPhone', 'text'],

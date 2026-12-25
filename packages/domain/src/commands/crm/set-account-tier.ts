@@ -1,6 +1,12 @@
-import { AccountTierDto, DomainError, SetAccountTierInput } from '@shakti/contracts';
+import {
+  AccountTierAsRead,
+  AccountTierDto,
+  DomainError,
+  SetAccountTierInput,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from './opportunity-shared';
 
@@ -14,7 +20,8 @@ import { requireEntity } from './opportunity-shared';
  * move a customer to a cheaper tier. The trigger `accounts_tier_guard` refuses the change to any
  * other request in the database too. The customer is one record for the group (ADR 0008), so the
  * tier applies in every company; the update policy still needs the caller's customer write scope.
- * The change is recorded in the company of the page it was made from, on the customer's timeline.
+ * Two Executives who meet do not overwrite each other: the tier the form showed (`seen`) is held to
+ * the row under its lock. The change is recorded in the company of the page it was made from, on the customer's timeline.
  */
 export const setAccountTier = defineCommand({
   name: 'crm.account.tier.set',
@@ -45,16 +52,30 @@ export const setAccountTier = defineCommand({
     const a = schema.accounts;
     const ae = schema.accountEntities;
     const [account] = await ctx.tx
-      .select({ id: a.id, tierId: a.tierId })
+      .select({
+        id: a.id,
+        tierId: a.tierId,
+        createdBy: a.createdBy,
+        createdAt: a.createdAt,
+        updatedBy: a.updatedBy,
+        updatedAt: a.updatedAt,
+      })
       .from(a)
       .innerJoin(ae, and(eq(ae.accountId, a.id), eq(ae.entityId, input.entityId)))
       .where(and(eq(a.id, input.accountId), isNull(a.archivedAt)))
-      .limit(1);
+      .limit(1)
+      .for('no key update', { of: a });
     if (!account) {
       throw new DomainError('not_found', `account ${input.accountId} is not visible`, {
         reason: 'account_missing',
       });
     }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: account,
+      dto: AccountTierAsRead,
+      by: lastChangeOf([account]),
+    });
     if (account.tierId === input.tierId) return { accountId: account.id, tierId: account.tierId };
     const [row] = await ctx.tx
       .update(a)

@@ -264,7 +264,12 @@ describe('a total is made as it was read', () => {
       account: { type: 'household' },
       site: { type: 'rooftop', village: 'As read village' },
     });
-    await act(exec, setAccountTier, { entityId: E, accountId: lead.account.id, tierId: tier });
+    await act(exec, setAccountTier, {
+      entityId: E,
+      accountId: lead.account.id,
+      tierId: tier,
+      seen: { tierId: null },
+    });
     await act(lc, recordSizing, {
       entityId: E,
       opportunityId: lead.id,

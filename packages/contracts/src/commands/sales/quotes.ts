@@ -122,11 +122,20 @@ export const AttachQuotePdfInput = z
   .strict();
 export type AttachQuotePdfInput = z.input<typeof AttachQuotePdfInput>;
 
+/** The customer's price tier as its form was opened on it. */
+export const AccountTierAsRead = z.object({ tierId: IdSchema.nullable() });
+export type AccountTierAsRead = z.infer<typeof AccountTierAsRead>;
+
 /**
  * `crm.account.tier.set`: the price tier a customer's quotes are priced from, or none, set from the
  * customer's page in one company, whose timeline records it.
  */
 export const SetAccountTierInput = z
-  .object({ entityId: EntityIdSchema, accountId: IdSchema, tierId: IdSchema.nullable() })
+  .object({
+    entityId: EntityIdSchema,
+    accountId: IdSchema,
+    tierId: IdSchema.nullable(),
+    seen: AccountTierAsRead.strict(),
+  })
   .strict();
 export type SetAccountTierInput = z.input<typeof SetAccountTierInput>;

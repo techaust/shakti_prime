@@ -38,6 +38,7 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import { loadCustomerHeader } from '../../src/queries/crm/customer-page';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
@@ -2190,9 +2191,14 @@ describe('the customer’s page while an order is waited for', () => {
     const so = await order(own.account, own.lead, own.site);
     if (joined) await join(stays.account, own.account);
     const on = joined ? stays.account : own.account;
-    const says = async (accountId: string) =>
-      (await asPrincipal(exec, (ctx) => loadAccount360(ctx, { accountId, entityId: ENTITY })))
-        .erasureWaits;
+    // What stands above every view of the page, and the customer as a dialog reads them whole.
+    const says = (accountId: string) =>
+      asPrincipal(exec, async (ctx) => {
+        const { erasureWaits } = await loadCustomerHeader(ctx, { accountId, entityId: ENTITY });
+        const whole = await loadAccount360(ctx, { accountId, entityId: ENTITY });
+        expect(whole.erasureWaits).toBe(erasureWaits);
+        return erasureWaits;
+      });
     expect(await says(on)).toBe(false);
     const answer = await erase(contact(own.person), 'keep');
     expect(await says(on)).toBe(true);

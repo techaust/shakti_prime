@@ -18,6 +18,7 @@ import {
   saveAnyway,
   sendHeld,
 } from './support/lead-work';
+import { historyOf } from './support/customers';
 
 // T3 Click-to-dial (docs/03-roadmap-appendix/phase2.md §6.3, PRD TEL-01 and TEL-04) on the
 // simulated provider the journeys' app uses when no Exotel account is set (nothing rings): the
@@ -173,7 +174,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     });
     try {
       const own = await executive.newPage();
-      await own.goto(customer ?? '/customers');
+      await own.goto(historyOf(customer));
       const play = own.getByRole('button', { name: 'Play recording' }).first();
       await (await hydrated(play)).click();
       const audio = own.getByLabel('Recording of the call').first();

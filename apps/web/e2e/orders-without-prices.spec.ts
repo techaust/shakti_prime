@@ -12,6 +12,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { openView } from './support/customers';
 import { lookAgain, lostPress } from './support/sales';
 
 // The Inventory Manager opens an order made from a quote, which they read with no lead of their own:
@@ -245,15 +246,11 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
     const soNo = j.dealer.orderNo[project];
     const path = `/orders/${String(j.entityId)}/${j.dealer.orders[project]}`;
     await page.goto(`/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}`);
-    const orders = page.getByRole('region', { name: 'Orders', exact: true });
-    await expect(orders).toContainText(/Made on /);
-    // They read no lead: its leads and quotes are left out, which are not "none".
-    for (const name of ['Leads', 'Quotes']) {
-      await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
-    }
-    await expect(
-      page.getByText('You can see this customer but not change', { exact: false }),
-    ).toBeVisible();
+    // They read no lead: the view is named after the orders alone, and says nothing of quotes.
+    await openView(page, 'Orders');
+    await expect(page.getByRole('link', { name: /^Quotes/ })).toHaveCount(0);
+    const orders = dataGrid(page, 'Orders');
+    await expect(rowOf(orders, soNo)).toBeVisible();
     await expect(orders).not.toContainText('₹');
     await expectNoAxeViolations(page);
     await orders.getByRole('link', { name: soNo }).click();
@@ -323,10 +320,11 @@ test.describe('as the General Manager', () => {
     page,
   }) => {
     const project = projectName();
-    await page.goto(`/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}`);
-    await expect(page.getByRole('region', { name: 'Orders', exact: true })).toContainText(
-      '₹6,284.37, made on ',
+    await page.goto(
+      `/customers/${j.dealer.accounts[project]}?company=${String(j.entityId)}&view=orders`,
     );
+    const orders = dataGrid(page, 'Quotes and orders');
+    await expect(rowOf(orders, j.dealer.orderNo[project])).toContainText('₹6,284.37');
     await page.goto(`/orders/${String(j.entityId)}/${j.dealer.orders[project]}`);
     await expect(page.locator('main')).toContainText('₹6,284.37');
   });

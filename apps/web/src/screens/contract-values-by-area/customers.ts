@@ -4,6 +4,7 @@ import type {
   ConsentChannel,
   ConsentPurpose,
   ConsentSource,
+  ContactRole,
   CustomerLanguage,
   DuplicateKind,
   DuplicateReason,
@@ -60,6 +61,15 @@ export const ACCOUNT_TYPES = [
 export const SITE_TYPES = ['borewell', 'rooftop', 'factory'] as const satisfies readonly SiteType[];
 
 export const CUSTOMER_LANGUAGES = ['hinglish', 'en'] as const satisfies readonly CustomerLanguage[];
+
+/** A person's part in the customer, in the order Add a person offers them. */
+export const CONTACT_ROLES = [
+  'owner',
+  'family',
+  'manager',
+  'accountant',
+  'other',
+] as const satisfies readonly ContactRole[];
 
 export const CONSENT_CHANNELS = [
   'whatsapp',
