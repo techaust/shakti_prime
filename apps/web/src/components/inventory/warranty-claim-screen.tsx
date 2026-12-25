@@ -17,7 +17,7 @@ import { customerHref } from '../../screens/customers';
 import { formatDate, formatRupees } from '../../screens/format';
 import { serialHref } from '../../screens/inventory';
 import { CLAIM_STATE_TONE, claimSteps, warrantyListHref } from '../../screens/warranty';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { useClaimStateText, useSerialStateText } from './use-inventory-text';
 
 // The dialogs load on first use, so the sheet ships only what it shows.
@@ -164,7 +164,7 @@ export function WarrantyClaimScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={t('sheetTitle', { claim: claim.claimNo })}
       description={
@@ -312,6 +312,6 @@ export function WarrantyClaimScreen({
           onSaved={saved}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

@@ -82,7 +82,7 @@ function happens(type: string, target: EventTarget = goOnHere, key?: string): bo
 }
 
 const { mountHook } = await import('../screens/mount-hook');
-const { lookAgain } = await import('../screens/company-look');
+const { lookAgain, pageOfOthers } = await import('../screens/company-look');
 const { chooseHere } = await import('../screens/company-tabs');
 const { keepTab } = await import('../screens/work-in-hand');
 const { PAUSE_MS } = await import('../screens/pause');
@@ -204,6 +204,79 @@ describe('a tab with nothing in hand', () => {
     await tab.otherTabChooses(2);
     expect(tab.opened).toEqual([]);
     expect(tab.current().theirs).toBeUndefined();
+    await tab.leave();
+  });
+
+  it('asks again when the signal is back, if nobody answered', async () => {
+    const tab = await openTab(1);
+    browser.signedIn = false;
+    await tab.otherTabChooses(2);
+    expect(tab.opened).toEqual([]);
+    browser.signedIn = true;
+    await tab.act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(tab.opened).toEqual(['/leads?stage=new']);
+    await tab.leave();
+  });
+});
+
+describe('a page that came for another company than the frame’s', () => {
+  it('is opened again at once in its own, with nobody asked', async () => {
+    const tab = await openTab(1);
+    browser.cookie = 2;
+    // The link that brought it was pressed only now.
+    window.dispatchEvent(new Event('pointerdown'));
+    await tab.act(() => {
+      done = pageOfOthers([2]);
+    });
+    expect(tab.opened).toEqual(['/leads?stage=new']);
+    expect(browser.looks).toBe(0);
+    await tab.leave();
+  });
+
+  it('is opened again also when it was here before the tab could follow', async () => {
+    const before = await openTab(1);
+    await before.leave();
+    done = pageOfOthers([1, 2]);
+    const tab = await mountHook(useOtherTab, { shown: 1 });
+    expect(tab.visited[0]).toBe('again');
+    await tab.leave();
+  });
+
+  it('waits for the signal, and is drawn again when its company is the frame’s once more', async () => {
+    const tab = await openTab(1);
+    Object.assign(window, { navigator: { onLine: false } });
+    browser.signedIn = false;
+    await tab.act(() => {
+      done = pageOfOthers([2]);
+    });
+    expect(tab.opened).toEqual([]);
+    browser.signedIn = true;
+    await tab.act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(tab.opened).toEqual([]);
+    expect(browser.refreshed).toBe(1);
+    await tab.leave();
+  });
+
+  it('is asked about where something is in hand, and drawn again for going on here', async () => {
+    const tab = await openTab(1);
+    const finished = keepTab();
+    browser.cookie = 2;
+    let right: (() => void) | undefined;
+    await tab.act(() => {
+      right = pageOfOthers([2]);
+    });
+    expect(tab.opened).toEqual([]);
+    expect(tab.current()).toMatchObject({ mine: 1, theirs: { company: 2 } });
+    await tab.act(() => {
+      tab.current().stay();
+    });
+    expect(browser.refreshed).toBe(1);
+    right?.();
+    finished();
     await tab.leave();
   });
 });

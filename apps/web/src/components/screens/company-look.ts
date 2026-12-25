@@ -8,3 +8,17 @@ export const COMPANY_LOOK = 'shakti:company-look';
 export function lookAgain(): void {
   window.dispatchEvent(new Event(COMPANY_LOOK));
 }
+
+let others: readonly number[] | undefined;
+
+/** The companies the page on the screen was drawn for, while the frame names others. */
+export const drawnForOthers = (): readonly number[] | undefined => others;
+
+/** Notes them and has the tab look; the function it answers says the page is gone or right again. */
+export function pageOfOthers(companies: readonly number[]): () => void {
+  others = companies;
+  lookAgain();
+  return () => {
+    others = undefined;
+  };
+}

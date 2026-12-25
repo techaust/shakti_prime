@@ -27,6 +27,7 @@ import { StartProject } from '../../../../../components/projects/start-project';
 import { orderProject } from '../../../../../actions/projects';
 import { projectHref } from '../../../../../screens/projects';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -179,50 +180,54 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     ) : null;
   if (hidden && withoutPrices?.ok === true) {
     return (
-      <OrderWithoutPricesScreen
-        key={`${orderId}:${withoutPrices.data.state}`}
-        order={withoutPrices.data}
-        company={company}
-        availability={lineStock}
-        stock={stock}
-      >
-        {movement}
-      </OrderWithoutPricesScreen>
+      <DrawnFor>
+        <OrderWithoutPricesScreen
+          key={`${orderId}:${withoutPrices.data.state}`}
+          order={withoutPrices.data}
+          company={company}
+          availability={lineStock}
+          stock={stock}
+        >
+          {movement}
+        </OrderWithoutPricesScreen>
+      </DrawnFor>
     );
   }
   return order.ok ? (
-    <OrderScreen
-      // A fresh screen when the order moves on, so its stock reads again with it.
-      key={`${order.data.id}:${order.data.state}`}
-      initial={order.data}
-      company={company}
-      availability={lineStock}
-      stock={stock}
-      project={projectPart}
-    >
-      {gates === undefined ? null : gates.ok ? (
-        // The Payments and Loan parts below say the same to a person who reads them.
-        <OrderDispatchChecks
-          payment={payments.ok ? null : gates.data.payment}
-          loan={loans.ok ? null : gates.data.loan}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(gates)} />
-      )}
-      {movement}
-      {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
-      {payments.ok ? (
-        <OrderPaymentsPanel initial={payments.data} />
-      ) : payments.error === 'forbidden' ? null : (
-        // A reader without finance.read sees no tab; any other failure says so (review finding 11).
-        <FailureMessage failure={firstFailure(payments)} />
-      )}
-      {!payments.ok ? null : reminders.ok ? (
-        <OrderRemindersPanel reminders={reminders.data} />
-      ) : (
-        <FailureMessage failure={firstFailure(reminders)} />
-      )}
-    </OrderScreen>
+    <DrawnFor>
+      <OrderScreen
+        // A fresh screen when the order moves on, so its stock reads again with it.
+        key={`${order.data.id}:${order.data.state}`}
+        initial={order.data}
+        company={company}
+        availability={lineStock}
+        stock={stock}
+        project={projectPart}
+      >
+        {gates === undefined ? null : gates.ok ? (
+          // The Payments and Loan parts below say the same to a person who reads them.
+          <OrderDispatchChecks
+            payment={payments.ok ? null : gates.data.payment}
+            loan={loans.ok ? null : gates.data.loan}
+          />
+        ) : (
+          <FailureMessage failure={firstFailure(gates)} />
+        )}
+        {movement}
+        {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
+        {payments.ok ? (
+          <OrderPaymentsPanel initial={payments.data} />
+        ) : payments.error === 'forbidden' ? null : (
+          // A reader without finance.read sees no tab; any other failure says so (review finding 11).
+          <FailureMessage failure={firstFailure(payments)} />
+        )}
+        {!payments.ok ? null : reminders.ok ? (
+          <OrderRemindersPanel reminders={reminders.data} />
+        ) : (
+          <FailureMessage failure={firstFailure(reminders)} />
+        )}
+      </OrderScreen>
+    </DrawnFor>
   ) : (
     <Page
       title={t('title')}

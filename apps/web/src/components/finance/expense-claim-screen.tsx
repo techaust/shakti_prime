@@ -24,7 +24,7 @@ import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 
 // The reason dialog loads on first use.
 const RejectClaimDialog = dynamic(() =>
@@ -184,7 +184,7 @@ export function ExpenseClaimScreen({
     s === null ? t('notYet') : t('stepBy', { name: s.by, when: formatDateTime(s.at) });
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={t('claimTitle', { person: claim.person })}
       description={
@@ -237,6 +237,6 @@ export function ExpenseClaimScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }

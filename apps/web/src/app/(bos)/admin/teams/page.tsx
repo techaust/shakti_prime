@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { loadTeams } from '../../../../actions/teams';
 import { FailureMessage } from '../../../../components/screens/failure';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { TeamsScreen } from '../../../../components/teams/teams-screen';
 import { navRequires } from '../../../../nav';
@@ -27,7 +28,9 @@ export default async function TeamsPage() {
     .filter((e) => principal.entityIds.includes(e.entityId))
     .map((e) => ({ id: e.entityId, name: e.entityName }));
   return teams.ok ? (
-    <TeamsScreen initial={teams.data} companies={viewed} companyNames={companyNames(access)} />
+    <DrawnFor>
+      <TeamsScreen initial={teams.data} companies={viewed} companyNames={companyNames(access)} />
+    </DrawnFor>
   ) : (
     <Page title={t('title')} description={t('intro')}>
       <FailureMessage failure={firstFailure(teams)} />

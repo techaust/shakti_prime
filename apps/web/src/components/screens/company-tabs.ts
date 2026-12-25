@@ -38,8 +38,8 @@ export function choseHere(company: InView): boolean {
 
 /**
  * Runs `look` whenever another company may be in view: another tab says so, this tab comes back to
- * the front, or a save was refused for it. `heard` is what the other tab said; without one the
- * tab only came back.
+ * the front, the signal is back (a look without one got no answer), a save was refused for the
+ * company, or a page came that was drawn for another one. `heard` is what the other tab said.
  */
 export function onOtherCompany(look: (heard?: InView) => void): () => void {
   const listeners = new AbortController();
@@ -63,6 +63,7 @@ export function onOtherCompany(look: (heard?: InView) => void): () => void {
     },
     { signal },
   );
+  window.addEventListener('online', back, { signal });
   window.addEventListener(COMPANY_LOOK, back, { signal });
   return () => {
     listeners.abort();

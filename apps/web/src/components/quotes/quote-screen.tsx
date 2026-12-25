@@ -30,7 +30,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { QuoteLinesTable, QuoteTotals } from './quote-tables';
 
 // The signed copy's uploader is loaded only when someone records an acceptance.
@@ -108,7 +108,7 @@ export function QuoteScreen({
 
   const failure = requote.failure ?? pdf.failure;
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={quote.quoteNo}
       description={
@@ -325,7 +325,7 @@ export function QuoteScreen({
           }}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }
 

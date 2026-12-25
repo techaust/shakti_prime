@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { getPrivacyIncident } from '../../../../../../actions/privacy';
 import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incidents-screen';
 import { FailureMessage } from '../../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../../screens/access';
@@ -48,10 +49,12 @@ export default async function PrivacyIncidentPage({
     );
   }
   return (
-    <PrivacyIncidentScreen
-      incident={incident.data}
-      company={companyNames(access)[entityId] ?? ''}
-      canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
-    />
+    <DrawnFor>
+      <PrivacyIncidentScreen
+        incident={incident.data}
+        company={companyNames(access)[entityId] ?? ''}
+        canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
+      />
+    </DrawnFor>
   );
 }
