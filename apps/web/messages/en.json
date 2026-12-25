@@ -7068,6 +7068,7 @@
       "lat": "Latitude",
       "lng": "Longitude",
       "locationHelper": "Fill in both, or leave both empty.",
+      "place": "Place on the map",
       "taskTitle": "Add a task",
       "taskIntro": "A reminder on one of this customer's leads.",
       "taskLead": "Lead",

@@ -5,6 +5,7 @@ import { istCalendarDate } from '../src/numbering/financial-year';
 import { priceListState } from '../src/queries/pricing/list-state';
 import { readPriceSheet } from '../src/queries/pricing/price-sheet';
 import { projectPeople } from '../src/queries/projects/project-people';
+import { contactNow, customerNow } from './as-just-read';
 
 // A press on a page that was opened just now, for the tests of a command's other rules: `seen` is
 // what stands as the press is made. The tests of `seen` itself read the page first and give their
@@ -122,6 +123,8 @@ const page: Readonly<
     );
     return { openRule: openRule ?? null };
   },
+  'crm.account.update': ({ accountId }) => customerNow(accountId),
+  'crm.contact.update': ({ contactId }) => contactNow(contactId),
   'catalogue.pump_curve.set': async ({ itemId }) => ({
     curve: [
       ...(await asMigrator(

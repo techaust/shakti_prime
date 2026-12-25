@@ -25,6 +25,7 @@ import {
 import { CallIcon, MoreIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState, type ComponentProps, type DragEvent, type ReactNode } from 'react';
 import { listBoardStageLeads, moveOpportunityStage } from '../../actions/crm';

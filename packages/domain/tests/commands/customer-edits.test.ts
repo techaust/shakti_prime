@@ -21,6 +21,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { addNote, updateAccount, updateContact, upsertSite } from '../../src/commands/crm/customer';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
+import { asJustRead } from '../as-just-read';
 import { expectHeldToPage } from '../held-to-page';
 import { defineCommand } from '../../src/command/define-command';
 import { CreateLeadInput } from '@shakti/contracts';
@@ -43,8 +44,8 @@ beforeAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
   );
 }
 

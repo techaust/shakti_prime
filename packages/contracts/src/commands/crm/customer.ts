@@ -41,7 +41,7 @@ export const UpdateAccountInput = z
     type: AccountTypeSchema.optional(),
     gstin: EntityGstinSchema.nullable().optional(),
     billingStateCode: StateCode.nullable().optional(),
-    seen: AccountAsRead.strict().optional(),
+    seen: AccountAsRead.strict(),
   })
   .strict();
 export type UpdateAccountInput = z.infer<typeof UpdateAccountInput>;
@@ -79,7 +79,7 @@ export const UpdateContactInput = z
     /** The number that becomes the main one: an id of a number the contact keeps. */
     primaryPhoneId: IdSchema.optional(),
     removePhoneIds: z.array(IdSchema).max(10).optional(),
-    seen: ContactAsRead.strict().optional(),
+    seen: ContactAsRead.strict(),
   })
   .strict();
 export type UpdateContactInput = z.infer<typeof UpdateContactInput>;

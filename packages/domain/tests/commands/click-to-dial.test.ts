@@ -46,6 +46,7 @@ import {
   type ClickToDial,
 } from '../../src/ports/click-to-dial';
 import { fixtureDndRegistry, type DndRegistry } from '../../src/ports/dnd';
+import { asJustRead } from '../as-just-read';
 import { toldOf } from '../as-read-press';
 import { heldCommand } from '../held-command';
 
@@ -100,8 +101,12 @@ function run(
   input: unknown,
   now?: Date,
 ): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(
+      command,
+      { context, audit, outbox, ...(now === undefined ? {} : { now }) },
+      await asJustRead(command.name, input),
+    ),
   );
 }
 

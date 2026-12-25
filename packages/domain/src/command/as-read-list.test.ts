@@ -37,7 +37,8 @@ const ASKS = `
     finance.expense.claim.update finance.expense.claim.submit
     projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
 
-    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    crm.account.update crm.contact.update crm.site.upsert`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -106,11 +107,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
     'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
-  'feat/vs-customers': {
-    'crm.account.update': 'A customer: Edit',
-    'crm.contact.update': "A customer's person: Edit",
-    'crm.site.upsert': "A customer's site: Edit",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',

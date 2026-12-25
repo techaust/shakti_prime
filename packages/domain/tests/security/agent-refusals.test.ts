@@ -223,7 +223,11 @@ const CUSTOMER_WRITES: AnyCommand[] = Object.values(commands as Record<string, A
 
 const CUSTOMER = { entityId: 1, accountId: newId() };
 const CUSTOMER_INPUTS: Record<string, unknown> = {
-  'crm.account.update': { ...CUSTOMER, name: 'Refused customer name' },
+  'crm.account.update': {
+    ...CUSTOMER,
+    name: 'Refused customer name',
+    seen: { name: 'Refused', type: 'farm', gstin: null, billingStateCode: null },
+  },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.contact.add': {
     ...CUSTOMER,
@@ -231,7 +235,12 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
     role: 'family',
     phone: '9800000000',
   },
-  'crm.contact.update': { ...CUSTOMER, contactId: newId(), name: 'Refused contact name' },
+  'crm.contact.update': {
+    ...CUSTOMER,
+    contactId: newId(),
+    name: 'Refused contact name',
+    seen: { name: 'Refused', email: null, preferredLanguage: 'hinglish', phones: [] },
+  },
   'crm.consent.record': {
     ...CUSTOMER,
     contactId: newId(),

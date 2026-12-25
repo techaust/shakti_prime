@@ -151,14 +151,12 @@ export const updateAccount = defineCommand({
       .limit(1)
       .for('no key update');
     if (!account) throw denied(`account ${input.accountId}`);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: account,
-        dto: AccountAsRead,
-        by: lastChangeOf([account]),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: account,
+      dto: AccountAsRead,
+      by: lastChangeOf([account]),
+    });
     const current = {
       name: account.name,
       accountType: account.type,
@@ -282,15 +280,13 @@ export const updateContact = defineCommand({
       .from(cp)
       .where(eq(cp.contactId, contact.id))
       .orderBy(cp.createdAt, cp.id);
-    if (input.seen !== undefined) {
-      // Every change of a number writes the contact too, so its row says who made the last.
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { ...contact, phones },
-        dto: ContactAsRead,
-        by: lastChangeOf([contact]),
-      });
-    }
+    // Every change of a number writes the contact too, so its row says who made the last.
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { ...contact, phones },
+      dto: ContactAsRead,
+      by: lastChangeOf([contact]),
+    });
     const removeIds = [...new Set(input.removePhoneIds ?? [])];
     const known = new Set(phones.map((p) => p.id));
     if (removeIds.some((id) => !known.has(id))) {

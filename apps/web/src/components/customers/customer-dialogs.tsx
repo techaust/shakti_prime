@@ -1,6 +1,15 @@
 'use client';
 
-import type { Account360Dto, CustomerTaskDto, PriceTierOptionDto } from '@shakti/contracts';
+import type {
+  Account360Dto,
+  AccountAsRead,
+  ContactAsRead,
+  CustomerContactDto,
+  CustomerSiteDto,
+  CustomerTaskDto,
+  PriceTierOptionDto,
+  SiteAsRead,
+} from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -19,6 +28,8 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
@@ -56,6 +67,7 @@ import {
 import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { formatPhone } from '../../screens/format';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
@@ -65,7 +77,9 @@ import { formText } from '../screens/form-data';
 import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';
 import { askFirst } from '../leads/ask-first';
 import { useFormGuard } from '../leads/use-form-guard';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { useLeadName } from './lead-name';
 
 /** Which dialog Account 360 shows, with what it is about. */
@@ -270,11 +284,24 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
   const t = useTranslations('customers.dialogs');
   const leadsT = useTranslations('leads');
   const { run, pending, failure } = useCommand(updateAccount);
-  const fields = ['name', 'type', 'gstin', 'billingStateCode'];
-  const { fieldError, formFailure } = useFieldFailure(failure, fields);
+  // As the form was opened: the page may be read again under it.
+  const [opened] = useState<AccountAsRead>(() => {
+    const { name, type, gstin, billingStateCode } = view.account;
+    return { name, type, gstin, billingStateCode };
+  });
+  const kind = (type: AccountAsRead['type']) => leadsT(`accountType.${type}`);
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    name: { label: t('name'), show: (name) => name },
+    type: { label: t('type'), show: kind },
+    gstin: { label: t('gstin'), show: (gstin) => gstin },
+    billingStateCode: { label: t('billingState'), show: (code) => code },
+  });
+  /** The kind the person chose; none yet follows what is recorded. */
+  const [chosen, setChosen] = useState<string>();
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, Object.keys(opened));
   // Making a customer a dealer, or a dealer something else, is the Executive's (DOM-1): a caller
   // without the right keeps a dealer a dealer and is not offered dealer for anyone else.
-  const isDealer = view.account.type === 'dealer';
+  const isDealer = seen.type === 'dealer';
   const typeLocked = !view.canChangeDealer && isDealer;
   const types =
     view.canChangeDealer || isDealer
@@ -294,8 +321,9 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
         // A dealer's type is not offered to a caller who may not change it: it stays as it is.
         type: typeLocked ? undefined : formText(data, 'type'),
         // Checked when it is changed: an older mistyped one stops no other change.
-        gstin: gstin === view.account.gstin ? undefined : gstin,
+        gstin: gstin === seen.gstin ? undefined : gstin,
         billingStateCode: orNull(data, 'billingStateCode'),
+        seen,
       },
       onDone,
     );
@@ -305,7 +333,7 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
     <form onSubmit={submit} className={FORM} noValidate>
       <Header title={t('accountTitle')} intro={t('accountIntro')} />
       <Field id="account-name" label={t('name')} error={fieldError('name')}>
-        <Input name="name" defaultValue={view.account.name} required maxLength={120} />
+        <Input name="name" defaultValue={seen.name} required maxLength={120} />
       </Field>
       <Field
         id="account-type"
@@ -315,10 +343,17 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
         }
         error={fieldError('type')}
       >
-        <Select name="type" defaultValue={view.account.type} disabled={typeLocked}>
+        <Select
+          name="type"
+          value={typeLocked ? seen.type : (chosen ?? seen.type)}
+          onChange={(e) => {
+            setChosen(e.currentTarget.value);
+          }}
+          disabled={typeLocked}
+        >
           {types.map((type) => (
             <option key={type} value={type}>
-              {leadsT(`accountType.${type}`)}
+              {kind(type)}
             </option>
           ))}
         </Select>
@@ -331,7 +366,7 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
       >
         <Input
           name="gstin"
-          defaultValue={view.account.gstin ?? ''}
+          defaultValue={seen.gstin ?? ''}
           maxLength={15}
           autoCapitalize="characters"
         />
@@ -344,11 +379,12 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
       >
         <Input
           name="billingStateCode"
-          defaultValue={view.account.billingStateCode ?? ''}
+          defaultValue={seen.billingStateCode ?? ''}
           inputMode="numeric"
           maxLength={2}
         />
       </Field>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submitSave')}
@@ -459,18 +495,54 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
   );
 }
 
-function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contactId: string }) {
+function ContactForm({ contactId, ...props }: FormProps & { contactId: string }) {
+  // As the form was opened: the page may be read again under it.
+  const [contact] = useState(() => props.view.contacts.find((c) => c.id === contactId));
+  return contact === undefined ? null : <ContactFields {...props} contact={contact} />;
+}
+
+function ContactFields({
+  view,
+  onDone,
+  onCancel,
+  contact,
+}: FormProps & { contact: CustomerContactDto }) {
   const t = useTranslations('customers.dialogs');
   const leadsT = useTranslations('leads');
   const { run, pending, failure } = useCommand(updateContact);
+  const contacts = useTranslations('customers.contacts');
+  const spoken = (language: ContactAsRead['preferredLanguage']) => leadsT(`language.${language}`);
+  const { seen, changed, otherFailure } = useAsRead<ContactAsRead>(
+    {
+      name: contact.name,
+      email: contact.email,
+      preferredLanguage: contact.preferredLanguage,
+      phones: contact.phones.map(({ id, e164, isPrimary }) => ({ id, e164, isPrimary })),
+    },
+    failure,
+    {
+      name: { label: t('contactName'), show: (name) => name },
+      email: { label: t('email'), show: (email) => email },
+      preferredLanguage: { label: t('language'), show: spoken },
+      phones: {
+        label: t('numbers'),
+        show: (phones) =>
+          phones.map(({ id, e164, isPrimary }) => (
+            <span key={id} className="block">
+              {isPrimary ? `${contacts('main')}: ${formatPhone(e164)}` : formatPhone(e164)}
+            </span>
+          )),
+      },
+    },
+  );
+  /** The language the person chose; none yet follows what is recorded. */
+  const [chosen, setChosen] = useState<string>();
   const fields = ['name', 'email', 'preferredLanguage', 'addPhones'];
-  const { fieldError, formFailure } = useFieldFailure(failure, fields);
-  const contact = view.contacts.find((c) => c.id === contactId);
-  if (contact === undefined) return null;
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, fields);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || contact === undefined) return;
+    if (pending) return;
     const data = new FormData(e.currentTarget);
     const newPhone = formText(data, 'newPhone');
     const primary = formText(data, 'primary');
@@ -488,6 +560,7 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
           : { addPhones: [{ phone: newPhone, isWhatsapp: data.get('newIsWhatsapp') === 'on' }] }),
         ...(primary === '' || remove.includes(primary) ? {} : { primaryPhoneId: primary }),
         ...(remove.length === 0 ? {} : { removePhoneIds: remove }),
+        seen,
       },
       onDone,
     );
@@ -497,23 +570,29 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
     <form onSubmit={submit} className={FORM} noValidate>
       <Header title={t('contactTitle', { name: contact.name })} intro={t('contactIntro')} />
       <Field id="contact-name" label={t('contactName')} error={fieldError('name')}>
-        <Input name="name" defaultValue={contact.name} required maxLength={120} />
+        <Input name="name" defaultValue={seen.name} required maxLength={120} />
       </Field>
       <Field id="contact-email" label={t('email')} error={fieldError('email')}>
-        <Input name="email" type="email" defaultValue={contact.email ?? ''} maxLength={200} />
+        <Input name="email" type="email" defaultValue={seen.email ?? ''} maxLength={200} />
       </Field>
       <Field id="contact-language" label={t('language')} error={fieldError('preferredLanguage')}>
-        <Select name="preferredLanguage" defaultValue={contact.preferredLanguage}>
+        <Select
+          name="preferredLanguage"
+          value={chosen ?? seen.preferredLanguage}
+          onChange={(e) => {
+            setChosen(e.currentTarget.value);
+          }}
+        >
           {CUSTOMER_LANGUAGES.map((language) => (
             <option key={language} value={language}>
-              {leadsT(`language.${language}`)}
+              {spoken(language)}
             </option>
           ))}
         </Select>
       </Field>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-text-muted mb-1 font-medium">{t('numbers')}</legend>
-        {contact.phones.map((p) => (
+        {seen.phones.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="min-w-32 tabular-nums">{p.e164}</span>
             <label className="inline-flex min-h-8 items-center gap-2 max-md:min-h-control-phone">
@@ -545,6 +624,7 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
         <input type="checkbox" name="newIsWhatsapp" className="accent-accent size-4" />
         {t('newIsWhatsapp')}
       </label>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submitSave')}
@@ -553,14 +633,56 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
   );
 }
 
+/** What the boxes of a new site start from; it is never sent as read. */
+const NEW_SITE: SiteAsRead = {
+  type: SITE_TYPES[0],
+  address: null,
+  village: null,
+  tehsil: null,
+  district: null,
+  pin: null,
+  stateCode: null,
+  location: null,
+};
+
+function siteAsRead(site: CustomerSiteDto): SiteAsRead {
+  const { type, address, village, tehsil, district, pin, stateCode, lat, lng } = site;
+  const location = lat === null || lng === null ? null : { lat, lng };
+  return { type, address, village, tehsil, district, pin, stateCode, location };
+}
+
 function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: string | undefined }) {
   const t = useTranslations('customers.dialogs');
   const leadsT = useTranslations('leads');
   const { run, pending, failure } = useCommand(upsertSite);
-  const fields = ['type', 'address', 'village', 'tehsil', 'district', 'pin', 'stateCode'];
-  const { fieldError, formFailure } = useFieldFailure(failure, [...fields, 'location']);
-  const site = siteId === undefined ? undefined : view.sites.find((s) => s.id === siteId);
-  const { setPin, found } = usePinLookup(site?.pin ?? '');
+  // As the form was opened: the page may be read again under it.
+  const [site] = useState(() => view.sites.find((s) => s.id === siteId));
+  const kind = (type: SiteAsRead['type']) => leadsT(`siteType.${type}`);
+  const words = (label: string) => ({ label, show: (value: string | null) => value });
+  const { seen, changed, otherFailure } = useAsRead<SiteAsRead>(
+    site === undefined ? NEW_SITE : siteAsRead(site),
+    failure,
+    {
+      type: { label: t('siteType'), show: kind },
+      address: words(t('address')),
+      village: words(t('village')),
+      tehsil: words(t('tehsil')),
+      district: words(t('district')),
+      pin: words(t('pin')),
+      stateCode: words(t('stateCode')),
+      location: {
+        label: t('place'),
+        show: (place) => place && `${String(place.lat)}, ${String(place.lng)}`,
+      },
+    },
+  );
+  /** The kind the person chose; none yet follows what is recorded. */
+  const [chosen, setChosen] = useState<string>();
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, Object.keys(NEW_SITE));
+  const { setPin, found } = usePinLookup(seen.pin ?? '');
+  const commas = useSentCommas();
+  /** The one of the two that was left empty beside the other. */
+  const [missing, setMissing] = useState<'lat' | 'lng'>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -568,12 +690,22 @@ function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: str
     const data = new FormData(e.currentTarget);
     const lat = formText(data, 'lat');
     const lng = formText(data, 'lng');
-    const location = lat === '' && lng === '' ? null : { lat: Number(lat), lng: Number(lng) };
+    const none = lat === '' && lng === '';
+    const empty = none ? undefined : lat === '' ? 'lat' : lng === '' ? 'lng' : undefined;
+    setMissing(empty);
+    if (commas.stops(e.currentTarget, ['lat', 'lng'])) return;
+    if (empty !== undefined) {
+      document.getElementById(`site-${empty}`)?.focus();
+      return;
+    }
+    const location = none
+      ? null
+      : { lat: Number(withoutCommas(lat)), lng: Number(withoutCommas(lng)) };
     run(
       {
         entityId: view.entityId,
         accountId: view.account.id,
-        ...(site === undefined ? {} : { siteId: site.id }),
+        ...(site === undefined ? {} : { siteId: site.id, seen }),
         type: formText(data, 'type'),
         address: orNull(data, 'address'),
         village: orNull(data, 'village'),
@@ -587,12 +719,9 @@ function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: str
     );
   }
 
-  const text = (
-    name: string,
-    value: string | null | undefined,
-    extra: object = {},
-    helper?: ReactNode,
-  ) => (
+  const placeError = (name: 'lat' | 'lng') =>
+    commas.said(name) ?? (missing === name ? t('locationHelper') : undefined);
+  const text = (name: string, value: string | null, extra: object = {}, helper?: ReactNode) => (
     <Field
       id={`site-${name}`}
       label={t(name as 'village')}
@@ -607,24 +736,30 @@ function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: str
     <form onSubmit={submit} className={FORM} noValidate>
       <Header title={site === undefined ? t('siteTitleNew') : t('siteTitleEdit')} />
       <Field id="site-type" label={t('siteType')} error={fieldError('type')}>
-        <Select name="type" defaultValue={site?.type ?? SITE_TYPES[0]}>
+        <Select
+          name="type"
+          value={chosen ?? seen.type}
+          onChange={(e) => {
+            setChosen(e.currentTarget.value);
+          }}
+        >
           {SITE_TYPES.map((type) => (
             <option key={type} value={type}>
-              {leadsT(`siteType.${type}`)}
+              {kind(type)}
             </option>
           ))}
         </Select>
       </Field>
       <Field id="site-address" label={t('address')} error={fieldError('address')}>
-        <Textarea name="address" defaultValue={site?.address ?? ''} maxLength={300} rows={2} />
+        <Textarea name="address" defaultValue={seen.address ?? ''} maxLength={300} rows={2} />
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {text('village', site?.village, { list: 'site-village-offices' })}
-        {text('tehsil', site?.tehsil)}
-        {text('district', site?.district)}
+        {text('village', seen.village, { list: 'site-village-offices' })}
+        {text('tehsil', seen.tehsil)}
+        {text('district', seen.district)}
         {text(
           'pin',
-          site?.pin,
+          seen.pin,
           {
             inputMode: 'numeric',
             maxLength: 6,
@@ -635,28 +770,29 @@ function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: str
           found === undefined ? undefined : <PinHint found={found} />,
         )}
         <LocalityOptions id="site-village-offices" found={found} />
-        {text('stateCode', site?.stateCode, { inputMode: 'numeric', maxLength: 2 })}
+        {text('stateCode', seen.stateCode, { inputMode: 'numeric', maxLength: 2 })}
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">{t('locationHelper')}</legend>
         <div className="grid grid-cols-2 gap-4">
-          <Field id="site-lat" label={t('lat')} error={fieldError('location')}>
+          <Field id="site-lat" label={t('lat')} error={placeError('lat') ?? fieldError('location')}>
             <Input
               name="lat"
               inputMode="decimal"
-              defaultValue={site?.lat === null || site === undefined ? '' : String(site.lat)}
+              defaultValue={seen.location === null ? '' : String(seen.location.lat)}
             />
           </Field>
-          <Field id="site-lng" label={t('lng')}>
+          <Field id="site-lng" label={t('lng')} error={placeError('lng')}>
             <Input
               name="lng"
               inputMode="decimal"
-              defaultValue={site?.lng === null || site === undefined ? '' : String(site.lng)}
+              defaultValue={seen.location === null ? '' : String(seen.location.lng)}
             />
           </Field>
         </div>
         <p className="text-text-muted">{t('locationHelper')}</p>
       </fieldset>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submitSave')}
