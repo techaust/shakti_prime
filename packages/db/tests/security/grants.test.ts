@@ -818,6 +818,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
       'app.order_loan_gate(uuid)',
+      // How large a credit note each of the orders found may take, for Tally work's queue.
+      'app.order_note_rooms(smallint,uuid[])',
       'app.order_page_without_prices(smallint,text,boolean,text,timestamp with time zone,uuid,integer)',
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',

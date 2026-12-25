@@ -1969,7 +1969,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'FN1',
     fields: words(`amount canCancelProforma canIssue canPlan canWaive cancelReason cancelledAt
       cancelledByName cgst compositeRuleId description dispatchGate dueDays dueOn dueRule entityId
-      goodsRatePct goodsTaxable grandTotal hsn id igst issuedAt issuedByName itemId key kitId label
+      goodsRatePct goodsTaxable grandTotal hsn id igst invoicedOn issuedAt issuedByName itemId key kitId label
       lineTotal lines loanGate milestones orderId paidAmount pdfFileId percent placeOfSupplyState
       planFailure position proformaNo proformas qty roundOff seq servicesRatePct servicesTaxable
       sgst sku soNo state subtotal supplyKind taxRateId taxRatePct taxTotal taxableValue totals

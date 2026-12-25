@@ -36,8 +36,12 @@ describe('the questions before a step', () => {
     expect(tally('undo.detail', { ...intro, hasOrder: 'no' })).toBe(
       "Receipt RCT/9111 of ₹13,945.00 from Sambhar is matched to an order you can't see.",
     );
-    expect(tally('undo.effect', { type: 'receipt', applied: '₹13,945.00' })).toBe(
+    const effect = { type: 'receipt', applied: '₹13,945.00' };
+    expect(tally('undo.effect', { ...effect, left: 'no' })).toBe(
       'Undoing it takes the ₹13,945.00 it paid back off the order, so that is owed again. The record then waits to be matched again.',
+    );
+    expect(tally('undo.effect', { ...effect, left: 'yes' })).toBe(
+      'Undoing it takes the ₹13,945.00 it paid back off the order, so that is owed again. What it left over goes from To give back, and from any other order it was used for. The record then waits to be matched again.',
     );
   });
 

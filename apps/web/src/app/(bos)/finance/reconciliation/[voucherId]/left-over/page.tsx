@@ -1,14 +1,12 @@
-import { hasGrant, type ReceiptRestDto } from '@shakti/contracts';
+import { hasGrant } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
-import { PlainTable } from '@shakti/ui/plain-table';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readReceiptRest } from '../../../../../../actions/reconciliation';
+import { LeftOverOrders } from '../../../../../../components/finance/left-over-orders';
 import { ListPlace } from '../../../../../../components/finance/list-place';
-import { UseLeftOver } from '../../../../../../components/finance/money-questions';
-import { OrderName } from '../../../../../../components/finance/order-name';
 import { recordWords } from '../../../../../../components/finance/tally-record';
 import { ReadFailed } from '../../../../../../components/screens/read-failed';
 import { Page } from '../../../../../../components/shell/page';
@@ -99,7 +97,7 @@ export default async function LeftOverPage({
         {receipt.orders.length === 0 ? (
           <EmptyState title={t('use.none')} message={t('use.noneNote')} />
         ) : (
-          <Orders
+          <LeftOverOrders
             receipt={receipt}
             entityId={entityId}
             record={record}
@@ -110,73 +108,5 @@ export default async function LeftOverPage({
         {receipt.more ? <p className="text-text-muted">{t('use.more')}</p> : null}
       </ListPlace>
     </Page>
-  );
-}
-
-async function Orders({
-  receipt,
-  entityId,
-  record,
-  opensOrders,
-  back,
-}: {
-  receipt: ReceiptRestDto;
-  entityId: number;
-  record: string;
-  opensOrders: boolean;
-  back: Route;
-}) {
-  const t = await getTranslations('moneyBack.use');
-  const work = await getTranslations('tallyWork');
-  return (
-    <PlainTable
-      caption={t('orders')}
-      rows={receipt.orders}
-      rowKey={(o) => o.orderId}
-      columns={[
-        {
-          id: 'order',
-          header: work('matched.order'),
-          primary: true,
-          cell: (o) => (
-            <OrderName
-              entityId={entityId}
-              order={{ id: o.orderId, soNo: o.soNo }}
-              opens={opensOrders}
-            />
-          ),
-        },
-        {
-          id: 'payment',
-          header: work('find.payment'),
-          cell: (o) => o.payment?.label ?? work('find.noPayment'),
-        },
-        {
-          id: 'owed',
-          header: work('find.owes'),
-          align: 'end',
-          numeric: true,
-          cell: (o) => <span className="font-semibold">{formatRupees(o.owed)}</span>,
-        },
-      ]}
-      actions={{
-        label: t('open'),
-        cell: (o) => (
-          <UseLeftOver
-            input={{
-              entityId,
-              voucherId: receipt.voucherId,
-              linkId: receipt.linkId,
-              orderId: o.orderId,
-              seen: { left: receipt.left, owed: o.owed },
-            }}
-            record={record}
-            from={receipt.soNo}
-            order={o.soNo}
-            to={back}
-          />
-        ),
-      }}
-    />
   );
 }

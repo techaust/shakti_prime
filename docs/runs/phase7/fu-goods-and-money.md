@@ -362,7 +362,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 ### Where it stands (25-12-2026, seat 18, lane 1198; kept true with every push)
 
-**The next step, in one line:** run the web unit tests of `629d8d445` through (`pnpm --filter web exec vitest run`), mend what they show, then the domain and web suites on 54331, then the plans, documents, journeys and the whole checks of the list below.
+**The next step, in one line:** the whole domain and web suites on 54331, then the plans, documents, journeys and the whole checks of the list below.
 
 **Merged into this branch:** `join/two` at `2bdef4d1f` (by `ac56b4bd8`; it holds the returns, `b1c09515e`) and the lead's note (`f0d5cd1fb`). `join/two` has moved since (`77cb18299`, tests of load only) and is not taken in. Not in `join/two` and not here: `fix/fu-goods-parts` (`e0f5d77ba`, lane B) and `fix/fu-seller-sees` (`app.goods_with_customer()`; nothing here needs it so far).
 
@@ -371,17 +371,15 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 | Point | Stands | Tested |
 |---|---|---|
 | The three faults (the day itself, part paid before its day, invoiced on the road) | done | `order-follow.test.ts`, `reconcile.test.ts`: green |
-| 2, due when ready | done; `dispatch.test.ts` now names the event `inventory.dispatch.readied` in two lists | written, that file not run again since |
+| 2, due when ready | done | `order-follow.test.ts`, `dispatch.test.ts`: green |
 | 4, money to give back, and a receipt larger than the order owes | done, with its tab, its place on the order and Accounts' Home line | `give-back.test.ts`: green |
 | 1, the dealer's own days, *Let go*, the release that asks for days | done, with its screens; the dealers' cases of `five-buyers.test.ts` rewritten | `dealer-days.test.ts` (18), `five-buyers.test.ts`: green; `dealerSteps` has no unit test yet |
 | 3, send it again, or credited: tables, functions, commands, queries, events | done | `goods-credited.test.ts` (19 cases, 5 of them races from both sides with counts): green |
-| 3, the old tests it changes (`returns`, `return-work`, `dispatch`) | changed; three cases need a last look: an order set to cancelled by hand needs its `cancel_reason`, and the split dispatch's event list | red on the last run |
-| 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | written, typed and linted | unit tests written in the same files; not run through yet |
-| 3, the security lists of the new table, view and functions | done | `packages/db` whole suite: 125 of 130 files green on `3fd5f02b0`'s text; the five were mended after and run again: all green but one case of `phase5-isolation.test.ts` (next line) |
+| 3, the old tests it changes (`returns`, `return-work`, `dispatch`) | done | green |
+| 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | done | the web's unit tests whole: 6,077 green; not walked in a browser yet |
+| 3, the security lists of the new table, view and functions | done | `packages/db` whole suite: 125 of 130 files green on `3fd5f02b0`'s text; the five were mended after and are green |
 
-**Half done, and in which file:**
-- `packages/db/tests/security/phase5-isolation.test.ts`: `app.payment_let_go` and `app.order_goods_never_invoiced` need their refusal past the guard in `PAST_GUARD` (`23514` "the dispatch does not wait for this payment"; `40001` "no credit note waits for these goods").
-- `packages/domain/tests/queries/home-work.test.ts` and the isolation and reader lists of `packages/domain/tests` do not name the new reads yet (`listCreditNotesDue`, `readOrderGoodsCredited`, Home's `credit_notes_to_write`).
+**Half done:** nothing.
 
 **Missing:**
 - the plans at volume of `app.orders_to_follow()`, `order_money_back`, `order_credit_notes_due`, `app.recon_order()` and `app.recon_candidates()`, the dealers' positions and `app.line_availability()`;
@@ -389,7 +387,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 - stories 2 and 3 of the walk as journeys, with their pictures; the existing journeys of returns and Tally work, which now meet the new question and tab;
 - taking in the newest `join/two` and the renumbering; the whole typecheck, lint, format, unit tests, build with the js budget, the whole security suite, the journeys in light, dark and phone.
 
-**Checks, and on which commit:** typecheck of contracts, db, domain and web clean on `629d8d445` but for test files mended in it; copy-lint clean on `3fd5f02b0`; eslint clean on the touched folders of `packages` on `a08a80d42`; the db suite as above. No build, no whole suite of domain or web, no journey yet.
+**Checks, and on which commit:** on this push: typecheck of db, domain and web, prettier, eslint of `packages/db`, `packages/domain` and the web's `components` and `i18n`, copy-lint, all clean; the web's unit tests; the db suite as above. No build, no whole suite of domain or web, no journey yet.
 
 **Databases:** 54331 is the working one (migrated to 0529 as committed; its functions were replaced in place while 0529 was written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
 

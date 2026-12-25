@@ -568,6 +568,7 @@ const QUERY_MODULES = {
   reconciliationQ,
   remindersQ,
   giveBackQ,
+  goodsCreditedQ,
   followQ,
   stockValuationQ,
   tallyWorkQ,

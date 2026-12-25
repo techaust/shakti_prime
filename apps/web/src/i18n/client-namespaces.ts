@@ -195,8 +195,13 @@ export const CLIENT_SCOPES = {
   '/finance': [
     'collections',
     'common',
+    // A credit note that is not to come, and money to give back: their dialogs.
+    'creditNotes.never',
     'finance',
     'formPage',
+    'moneyBack.settle',
+    'moneyBack.takeBack',
+    'moneyBack.use',
     'moneyChanged',
     'pictureViewer',
     'stockValuation',
@@ -251,11 +256,17 @@ export const CLIENT_SCOPES = {
   '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',
+    // Money to give back and goods that were credited, on the order's Payments.
+    'creditNotes.never',
     'dispatch',
     'finance',
     'formPage',
     'holds',
     'loans',
+    'moneyBack.settle',
+    'moneyBack.takeBack',
+    'moneyBack.use',
+    'moneyChanged',
     'orders',
     'paperGaps',
     'projects',
