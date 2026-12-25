@@ -341,6 +341,13 @@ No test was skipped or weakened by this slice.
 
 Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-assistants ready`, with the screens scored again: none under 9. The lead reads the difference; no further review.
 
+### 25-12-2026, the lead: from the walk through the joined product
+
+Seat 1 walked all areas as the people of the group will ([joined-walk](https://github.com/techaust/shakti_prime/blob/review/joined-walk/docs/runs/phase7/joined-walk.md) on `review/joined-walk`, and in `join/two` when you take it in). Three of its findings are this area’s, each with its test, before `ready`:
+- **W18, high:** the inbox item of an enquiry handed to a Team Lead counts in the Inbox of the Inventory Manager, the Project Manager and Accounts too, without a name or a link, and one press on *Done* by any of them takes it away from who should act. An item is seen, counted and decided by whom it was handed to and by who may assign that lead, and by nobody else.
+- **W2:** such an item says what is so: a new enquiry nobody has called, not "ready for a quote. Qualified lead with no Lead Converter free"; and the bell does not speak of "your customer" to somebody who never knew them.
+- **W3:** it goes away with the assignment.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
