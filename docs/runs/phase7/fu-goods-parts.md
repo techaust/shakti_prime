@@ -60,19 +60,24 @@ Not yours: points 1 to 4, the payment gate, returns.
 | `companies-waiting.test.ts`, `stock-work-actions.test.ts` on Postgres | `7f29c6b79` | passed |
 | `db:generate` ("No schema changes"), `db:docs`, `machines:docs` | `7f29c6b79` | passed; `docs/data` committed in `59e683183` |
 
-**Red, and why**
-- `picking-screen.test.tsx`, "leaving the page": the question of leaving does not come up in the test. Being looked at; whether the page or the test is at fault is **not known**.
-- `put-away-explain.ts` at `7f29c6b79`: the list ran into the statement timeout with 4,000 receipts, because the running total was worked out anew for each line. Mended in `receiptLinesInReceiving()` (joined once), **not run yet**, neither the plan nor `put-away.test.ts`.
-- `inventory-home`, `line-availability`, `reader-parity` and `several-company-reads` of the domain lacked the new list, or the question of what is not picked. Mended in `59e683183`, not confirmed yet.
-- **Not this branch's.** Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`. `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`. `shared-writes.test.ts` of the domain (`agents.inbox.complete` stands in no list): **still so on `join/two`**. `inbox-reads.test.ts` ("Called Farm" reads `not_called`): this branch touches neither the test nor what it reads; the cause is not known.
+| `picking-screen.test.tsx` and its folder; `put-away.test.ts` | `9507bebcc` | 44; 11 passed |
+| `inventory-home`, `line-availability`, `reader-parity`, `several-company-reads` of the domain | `59e683183` | passed |
+| lint, folder by folder (27 folders and files), 6 GB of heap | `59e683183` | 22 clean; four errors of this branch's tests and of `put-away.ts`, mended since; one of `join/two` (`record-search-candidates.test.ts`, its `187def5d7`) |
+| the plan of the put-away list, 4,000 receipts of 5 lines in one bin | `9507bebcc` | 287 ms for the statement that counts; the statement timeout before the mend |
 
-**Not run:** the whole `pnpm test:security`; lint (one run over every folder died of memory with exit code 0; go folder by folder with `NODE_OPTIONS=--max-old-space-size=6144`); build; js-budget; every journey; doc links; the last two rules below.
+**Red, and why: none of it this branch's**
+- Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
+- `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`.
+- `inbox-reads.test.ts` ("Called Farm" reads `not_called`): a real fault of the base, not of its test. In `queries/agents/inbox-details.ts` the inner condition is written as `"opportunity_id" = "id"`, both of `calls`. Mended on `join/two`.
+- `shared-writes.test.ts` of the domain: `agents.inbox.complete` stands in no list. **Still so on `join/two`**, for whoever owns it there.
+- `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
+
+**Not run:** the whole `pnpm test:security` (running); build; js-budget; every journey; the last three rules below.
 
 **Next, in this order** (all through `bash tools/integration/heavy.sh`)
-1. `pnpm --filter web exec vitest run src/components/dispatch`, and the domain's `tests/commands/put-away.test.ts tests/queries tests/security` with `--config vitest.security.config.ts`.
-2. `pnpm test:security`, then `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` and `pnpm --filter web js-budget`.
+1. `pnpm test:security`.
+2. Typecheck of domain and web again, lint of the four mended files, then `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` and `pnpm --filter web js-budget`.
 3. `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test kit-in-parts purchase-orders inventory-home`.
-4. `pnpm --filter @shakti/domain exec tsx tests/spike/put-away-explain.ts`, the lint, `python3 tools/integration/check-doc-links.py`.
 
 **A fresh database:** the journeys want one, as the suites leave rows behind. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
 
@@ -99,7 +104,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 | other companies are named | `waits > 0` in `companies-waiting.tsx` | the page test of Payments due | 1 failed |
 | prices of the day of the order | `l.created_at <= so.created_at` in `app.dispatch_consignment()` | `dispatch-value.test.ts` | 2 failed |
 | the order is held while it is shared out | `app.dispatch_for_change()` in it | the same | 1 failed |
-| leaving with scans asks | the condition of `useLeaveGuard()` | `picking-screen.test.tsx` | **no proof yet**: the test fails with the rule in place too |
+| leaving with scans asks | the condition of `useLeaveGuard()` | `picking-screen.test.tsx` | not proven yet: the test was at fault (a new router at each drawing), mended in `9507bebcc` |
 | the bill is asked by the whole kit | `max(l.kit_value)` in the sum of `app.dispatch_ready()` | `dispatch-value.test.ts` | not run |
 | shares are those of what is picked | the refusal in `app.dispatch_ready()` | the same | not run |
 

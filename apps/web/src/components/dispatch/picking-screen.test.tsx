@@ -226,7 +226,7 @@ describe('a code that no box takes', () => {
   const scanner = (code: string) =>
     acted(() => {
       const at = document.activeElement ?? document.body;
-      for (const key of [...code, 'Enter']) {
+      for (const key of [...Array.from(code), 'Enter']) {
         at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
         if (!(at instanceof HTMLInputElement) || key === 'Enter') continue;
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
@@ -350,7 +350,9 @@ describe('leaving the page', () => {
     // Nothing is scanned: the link is the browser's to follow.
     const free = new MouseEvent('click', { bubbles: true, cancelable: true });
     document.body.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    await acted(() => back().dispatchEvent(free));
+    await acted(() => {
+      back().dispatchEvent(free);
+    });
     expect(document.body.textContent).not.toContain('Leave without saving');
     await typeIn(boxOf('pick-serial'), 'SN-1');
     await click(button(en.inventory.shelf.add));

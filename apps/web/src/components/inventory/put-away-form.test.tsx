@@ -77,7 +77,7 @@ describe('a receipt onto its shelves', () => {
     expect(said).toHaveBeenCalledWith('1 item is on its shelf.');
     expect(refresh).toHaveBeenCalled();
     // Until the page is read again a second press sends nothing.
-    await click(document.querySelector('button[type="submit"]') as HTMLElement);
+    await click(document.querySelector<HTMLElement>('button[type="submit"]') ?? document.body);
     expect(press.action).toHaveBeenCalledTimes(1);
   });
 

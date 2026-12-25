@@ -23,9 +23,7 @@ interface ReceiptRow {
   receivedAt: Date | string;
 }
 
-interface LineRow extends Omit<LineToPutAwayDto, 'qty'> {
-  position: number;
-}
+type LineRow = Omit<LineToPutAwayDto, 'qty'>;
 
 /**
  * `inventory.receipt.to_put_away` (W8): the goods receipts of a company with something still in the
@@ -68,7 +66,6 @@ export async function listReceiptsToPutAway(
   );
   const lines = (await ctx.tx.execute(sql`
     select l.id as "receiptLineId", l.item_id as "itemId", i.name as "itemName", i.sku, i.unit,
-           pl.line_no as position,
            (select b.bin_id from stock_balances b join bins bn on bn.id = b.bin_id
              where b.entity_id = l.entity_id and b.item_id = l.item_id
                and b.warehouse_id = r.warehouse_id and b.qty_on_hand > 0
@@ -92,7 +89,7 @@ export async function listReceiptsToPutAway(
       receiptId: id,
       entityId,
       receivedAt: new Date(receipt.receivedAt).toISOString(),
-      lines: lines.flatMap(({ position: _position, ...line }) => {
+      lines: lines.flatMap((line) => {
         const here = qtyOf.get(line.receiptLineId);
         return here?.receiptId === id ? [{ ...line, qty: here.qty }] : [];
       }),
