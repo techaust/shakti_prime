@@ -191,7 +191,9 @@ In none of them was a row left `ready` with no bytes or with others than it name
 
 **Two at once, ran:** one delivery stands before each of its steps in turn, and beside it runs, from start to end, the same job; the same job whose record fails and drops the bytes; the sweep a day later; the round over bytes five days old; an erasure; an erasure and the sweeps. Where the second must wait for the first it did, and nobody was left in a deadlock. Paper copy 60, transcript 92, recording 42, WhatsApp 54, export 42, checked photo 36, salary sheet 20 cases: no `ready` row without its bytes and none with others. Wrong was only finding 7 (once), and what stands on `main` already: a message that reaches us after its sender was erased begins a new chat with its photo, and an export stays open for its days.
 
-*Running now: the pairs of the PDF's pages and of a quote; then the plans at 200,000 rows and the tests.*
+The pages of a PDF, 116 cases, and a quote, 54, the same way: none wrong. 516 pairs in all.
+
+*Running now: rules taken out one at a time in a copy outside this branch, to see which test falls. Of the first eleven six are seen and five fall unseen: `assertBytesStored()` compares the size alone; the round takes its own clock and not the earlier of two; the hourly route's round deletes WhatsApp files with their switch off; that round has no time limit; `app.stored_key_unheld()` does not hold the row of the key's id. The volume of 200,000 rows and the plans come after it and have not run yet, since they share its database.*
 
 ### 25-12-2026, seat 1 (lane 1154)
 *Under way; the verdict comes first here when it is done. What is proved so far:*
