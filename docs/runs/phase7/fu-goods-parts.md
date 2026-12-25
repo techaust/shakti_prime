@@ -67,18 +67,21 @@ Not yours: points 1 to 4, the payment gate, returns.
 | typecheck domain, web; format:check; build; js-budget (199 pages, all within) | `e55ac64b9` | passed |
 | units of `components/dispatch` and `components/inventory` | `e55ac64b9` | 111 passed |
 | the whole security suite of `packages/db` | `9507bebcc` | 4,065 passed, 1 failed: `attendance-expenses.test.ts`, `join/two`'s, mended there by `187def5d7` |
+| the whole security suite of `web` | `e55ac64b9` | 1,113 passed, 3 skipped |
+| the whole security suite of `packages/domain` | `e55ac64b9` | 4,983 passed, 34 failed in 11 files, none about stock, dispatch, returns or money (below) |
 
 **Red, and why: none of it this branch's**
 - Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
 - `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`.
 - `inbox-reads.test.ts` ("Called Farm" reads `not_called`): a real fault of the base, not of its test. In `queries/agents/inbox-details.ts` the inner condition is written as `"opportunity_id" = "id"`, both of `calls`. Mended on `join/two`.
 - `shared-writes.test.ts` of the domain: `agents.inbox.complete` stands in no list. **Still so on `join/two`**, for whoever owns it there.
+- The other files of the 11 fail by an inbox item that may not be handed over (`inbox_item.assign needs its permission`), by a page's facts sent in an older form, and two by `187def5d7`'s causes. `git diff b59f00737` is empty over them and over the commands and queries they test.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
 
-**Not run:** the whole suites of domain and web (turbo stops at the one failure of db, so they run by themselves: `pnpm --filter @shakti/domain test:security`, `pnpm --filter web test:security`; running); every journey; the last three rules below.
+**Not run:** every journey (queued); the last three rules below.
 
 **Next, in this order** (all through `bash tools/integration/heavy.sh`)
-1. The two suites named above.
+1. The 11 red files of the domain at `b59f00737`, where this branch was cut, to prove that they fail there too: attendance-expenses, handover, knowledge-audio, playbook-check, playbook, teams-work and teams of `tests/commands`, inbox-reads and order-views of `tests/queries`, agent-refusals and shared-writes of `tests/security`.
 2. A build, which the journeys run on: `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`.
 3. `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test kit-in-parts purchase-orders inventory-home`.
 
