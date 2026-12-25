@@ -321,6 +321,8 @@ describe('the scanning', () => {
     let late = { back: () => Promise.resolve() };
     await mountAfterWhole(screen(sheet(pump)), () => {
       late = heldSignal();
+      // The server had the file; the browser has yet to fetch it.
+      signal.serialsHere = false;
       boxOf('count-serial').value = 'SN-1';
       boxOf('count-serial').focus();
     });

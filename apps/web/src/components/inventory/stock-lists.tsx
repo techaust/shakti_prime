@@ -20,6 +20,8 @@ async function itemCell(
   row: RunningLowRowDto | StockItemRowDto,
   companies: CompanyNames,
   list: string,
+  /** What stands under that. */
+  more?: ReactNode,
 ) {
   const t = await getTranslations('inventory.stockList');
   const company = companies?.[row.entityId];
@@ -34,6 +36,7 @@ async function itemCell(
           ...(company === undefined ? [] : [company]),
         ].join(', ')}
       </span>
+      {more}
     </span>
   );
 }
@@ -179,7 +182,29 @@ export async function StockItemsList({
   list: string;
 }) {
   const t = await getTranslations('inventory.stockList');
-  const item = await drawn(rows, keyOf, (row) => itemCell(row, companies, list));
+  const item = await drawn(rows, keyOf, (row) =>
+    itemCell(
+      row,
+      companies,
+      list,
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <PhoneFigures>
+          {t(apartOf(row) === undefined ? 'onPhone' : 'onPhoneOther', {
+            onHand: formatQty(row.onHand),
+            held: formatQty(row.held),
+            free: formatQty(row.free),
+            other: apartOf(row) ?? '',
+          })}
+        </PhoneFigures>
+        {/* Beside where it is in the table, unless it is nowhere. */}
+        {row.runningLow ? (
+          <span className={row.places.length === 0 ? undefined : '@md:hidden'}>
+            <StatusBadge tone="warning">{t('runningLow')}</StatusBadge>
+          </span>
+        ) : null}
+      </span>,
+    ),
+  );
   return (
     <PlainTable
       caption={t('caption')}
@@ -190,30 +215,33 @@ export async function StockItemsList({
         {
           id: 'where',
           header: t('columns.where'),
-          cell: (row) => (
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <PhoneFigures>
-                {t(apartOf(row) === undefined ? 'onPhone' : 'onPhoneOther', {
-                  onHand: formatQty(row.onHand),
-                  held: formatQty(row.held),
-                  free: formatQty(row.free),
-                  other: apartOf(row) ?? '',
-                })}
-              </PhoneFigures>
-              <span>
-                {row.places
-                  .map((place) => t('place', { hub: place.hubName, qty: formatQty(place.onHand) }))
-                  .join(', ')}
-              </span>
-              {/* What the figures beside it leave over; on a phone it stands in their line. */}
-              {apartOf(row) === undefined ? null : (
-                <span className="text-text-muted hidden tabular-nums @md:inline">
-                  {t('setApart', { other: apartOf(row) ?? '' })}
+          phonePlace: 'own',
+          cell: (row) =>
+            row.places.length === 0 ? null : (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  {row.places.map((place, i) => (
+                    <span key={place.hubId} className="block @md:inline">
+                      {t('place', { hub: place.hubName, qty: formatQty(place.onHand) })}
+                      {i === row.places.length - 1 ? null : (
+                        <span className="hidden @md:inline">, </span>
+                      )}
+                    </span>
+                  ))}
                 </span>
-              )}
-              {row.runningLow ? <StatusBadge tone="warning">{t('runningLow')}</StatusBadge> : null}
-            </span>
-          ),
+                {/* What the figures beside it leave over; on a phone it stands in their line. */}
+                {apartOf(row) === undefined ? null : (
+                  <span className="text-text-muted hidden tabular-nums @md:inline">
+                    {t('setApart', { other: apartOf(row) ?? '' })}
+                  </span>
+                )}
+                {row.runningLow ? (
+                  <span className="hidden @md:inline">
+                    <StatusBadge tone="warning">{t('runningLow')}</StatusBadge>
+                  </span>
+                ) : null}
+              </span>
+            ),
         },
         {
           id: 'onHand',
