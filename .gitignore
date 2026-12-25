@@ -16,6 +16,9 @@ apps/web/AGENTS.md
 apps/web/CLAUDE.md
 coverage/
 
+# The OCR model a release packs (tools/release/ocr-model.sh)
+apps/web/ocr-model/
+
 # Environment and secrets
 .env
 .env.*

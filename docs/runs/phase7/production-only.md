@@ -706,7 +706,10 @@ The changed workflow files stand each in a commit of its own, with one line that
 
 Opus 5.6 at high, in the cloud. No hosted service was called; no workflow was started.
 
-#### E1: the lead rules
+#### E1, after the lead's ruling: the flat install, for that job alone
+**The smallest way was tried first and does not hold** (one build, 25-12-2026, in a clean copy with pnpm's own install). `apps/web/node_modules/@opentelemetry/api` does not exist: the link the adapter names stands beside `next` in pnpm's store, one of eight there. With a real copy in its place (`pnpm exec` left it) the adapter took it and stopped at the next, `@swc/helpers`. And no number of copies is enough: the app's own server is packed with 384 links, and by the adapter's own words Amplify's packing keeps files and folders only. The packed server without its links does not start: `Cannot find module 'next'`. So the flat install stands on the job, as the lead allowed. In work.
+
+#### E1 as it was put to the lead
 **It has met the lead's stop trigger, so nothing of it is in the code:** `release.yml`, `next.config.ts` and `ci.yml` carry no change for it. The way itself works, shown to its end in a clean copy of the commit `5bfc69298`, taken with `git archive`.
 
 **The question:** a flat install lets a package import what it does not declare; that is what flat means. `web` could import `postgres` or `zod`, which the ordinary install refuses. **Nothing that runs does so today**, by a search of every installed package's and our own code's imports. 544 undeclared ones find a package; 515 find the same version either way, 29 another or one where there was none. 23 of the 29 stand in tests, benchmarks, examples, browser bundles, and the words of `lint-fences.test.ts`; five more belong to `eslint`, `jest`, `sinon`, `nise` and the field app's Metro, which the server does not run; the last is `debug`'s optional `supports-color` (7.2.0, where it was 7.2.0 or 8.1.1), for colours in a terminal.

@@ -2,6 +2,7 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { API_CONTENT_SECURITY_POLICY } from './src/csp';
+import { withoutServerMaps } from './src/server-maps';
 
 /**
  * The message catalogue is compiled in the build: every `messages/en.json` import gets each sentence
@@ -63,8 +64,13 @@ const SECURITY_HEADERS = [
  */
 const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
 
-/** The folder of pnpm's store that holds tesseract.js with the packages it loads beside it. */
-const TESSERACT = '../../node_modules/.pnpm/tesseract.js@*/node_modules';
+/**
+ * Where tesseract.js stands with the packages it loads beside it: in a folder of pnpm's store, or, in
+ * the release's own flat install (`release.yml`), at the top. A pattern that finds no file is passed
+ * over without a word, so `scripts/packed-build.ts` looks for the files themselves in what a release
+ * has packed.
+ */
+const TESSERACT = '../../node_modules{/.pnpm/tesseract.js@*/node_modules,}';
 
 const config: NextConfig = {
   typedRoutes: true,
@@ -99,7 +105,7 @@ const config: NextConfig = {
   // where its own `require()` looks for them (e2e/ocr-trace.spec.ts runs them from the trace).
   outputFileTracingIncludes: {
     '/api/v1/workers/pdf/render': [
-      '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
+      '../../node_modules{/.pnpm/@sparticuz+chromium@*/node_modules,}/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
     ],
     // The file checks mask a customer's document in the one route the queue delivers events to. The
@@ -111,6 +117,9 @@ const config: NextConfig = {
       `${TESSERACT}/wasm-feature-detect/{package.json,dist/**}`,
       `${TESSERACT}/tesseract.js-core/package.json`,
       `${TESSERACT}/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}{,-lstm}.{js,wasm}`,
+      // The English model, which a release puts there (tools/release/ocr-model.sh) and
+      // `OCR_LANG_PATH` names; no other build has the folder.
+      './ocr-model/eng.traineddata.gz',
     ],
     // HP1: the help panel reads the help of the screen it opens on, from any staff screen, and asks
     // for the role's guide by a hash of its words, its template and the fonts it embeds.
@@ -169,4 +178,4 @@ function withSentry(next: NextConfig): NextConfig {
   });
 }
 
-export default withSentry(readEveryValue(withNextIntl(config)));
+export default withoutServerMaps(withSentry(readEveryValue(withNextIntl(config))));
