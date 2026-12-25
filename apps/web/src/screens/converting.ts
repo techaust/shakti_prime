@@ -8,7 +8,6 @@ import type {
   Segment,
   SizingKind,
 } from '@shakti/contracts';
-import type { Route } from 'next';
 import type { LeadPageTab } from './lead-page';
 
 /** What a key pressed on the workspace asks for. */
@@ -24,6 +23,19 @@ export type ConvertingShortcut =
   | { kind: 'help' }
   | { kind: 'outcome'; key: number };
 
+const KEYS: ReadonlyMap<string, ConvertingShortcut> = new Map([
+  ['/', { kind: 'search' }],
+  ['?', { kind: 'help' }],
+  ['j', { kind: 'move', step: 1 }],
+  ['k', { kind: 'move', step: -1 }],
+  ['n', { kind: 'next' }],
+  ['l', { kind: 'log' }],
+  ['c', { kind: 'callback' }],
+  ['s', { kind: 'sizing' }],
+  ['q', { kind: 'quote' }],
+  ['d', { kind: 'dial' }],
+]);
+
 /**
  * The workspace's keys (docs/08-design-system.md §6, Caller workspace): `/` search, `J` and `K` down and up
  * the board, `N` the first thing on the list, `L` log a call, `C` set a callback, `S` the sizing,
@@ -38,38 +50,8 @@ export function convertingShortcut(event: {
   altKey: boolean;
 }): ConvertingShortcut | undefined {
   if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
-  switch (event.key) {
-    case '/':
-      return { kind: 'search' };
-    case '?':
-      return { kind: 'help' };
-    case 'j':
-    case 'J':
-      return { kind: 'move', step: 1 };
-    case 'k':
-    case 'K':
-      return { kind: 'move', step: -1 };
-    case 'n':
-    case 'N':
-      return { kind: 'next' };
-    case 'l':
-    case 'L':
-      return { kind: 'log' };
-    case 'c':
-    case 'C':
-      return { kind: 'callback' };
-    case 's':
-    case 'S':
-      return { kind: 'sizing' };
-    case 'q':
-    case 'Q':
-      return { kind: 'quote' };
-    case 'd':
-    case 'D':
-      return { kind: 'dial' };
-    default:
-      return /^[1-9]$/.test(event.key) ? { kind: 'outcome', key: Number(event.key) } : undefined;
-  }
+  if (/^[1-9]$/.test(event.key)) return { kind: 'outcome', key: Number(event.key) };
+  return KEYS.get(event.key.toLowerCase());
 }
 
 /** One column of the board: the leads at one stage, in the order the board read them. */
@@ -136,14 +118,6 @@ export function groupByRule(
 /** The part of the lead a row opens: the calls for a call back or a quote to ask about. */
 export function tabOfAction(action: Pick<NextActionDto, 'rule'> | undefined): LeadPageTab {
   return action?.rule === 'callback_due' || action?.rule === 'quote_expiring' ? 'calls' : 'size';
-}
-
-/** The page as the address opens it: a team lead's own leads, their team first without it. */
-export const MY_LEADS_HREF = '/converting?view=mine' as Route;
-
-/** The page of one converter's board, for a team lead looking at a person of their team. */
-export function converterHref(ownerId: string, entityId: number): Route {
-  return `/converting?owner=${ownerId}&company=${String(entityId)}` as Route;
 }
 
 /** The sizing a business line needs, which the sizing panel opens on: pumps for farmers, rooftop systems for the rest. */

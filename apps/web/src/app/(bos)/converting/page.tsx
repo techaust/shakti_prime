@@ -11,7 +11,8 @@ import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { memberOf } from '../../../screens/calling';
-import { boardInput, groupByStage, MY_LEADS_HREF } from '../../../screens/converting';
+import { boardInput, groupByStage } from '../../../screens/converting';
+import { MY_LEADS_HREF } from '../../../screens/converting-address';
 import { isInTeam } from '../../../screens/in-team';
 import { firstFailure } from '../../../screens/result';
 

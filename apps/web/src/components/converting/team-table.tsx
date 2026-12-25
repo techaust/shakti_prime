@@ -4,7 +4,7 @@ import { LimitBar } from '@shakti/ui/limit-bar';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { converterHref } from '../../screens/converting';
+import { converterHref } from '../../screens/converting-address';
 import { formatCount } from '../../screens/format-count';
 import { BADGE_WRAPS } from '../calling/badge-wraps';
 import { NearTime } from '../calling/time-beside';

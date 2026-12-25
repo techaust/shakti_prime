@@ -2,7 +2,6 @@ import type { ConvertingLeadDto, NextActionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   boardInput,
-  converterHref,
   convertingShortcut,
   groupByRule,
   groupByStage,
@@ -11,6 +10,7 @@ import {
   sizingKindFor,
   tabOfAction,
 } from './converting';
+import { converterHref } from './converting-address';
 
 const key = (k: string, extra: object = {}) => ({
   key: k,

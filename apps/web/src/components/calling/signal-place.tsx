@@ -33,11 +33,10 @@ interface Signal {
 export const SignalContext = createContext<Signal | undefined>(undefined);
 
 function watchSignal(told: () => void): () => void {
-  window.addEventListener('online', told);
-  window.addEventListener('offline', told);
+  const either = ['online', 'offline'];
+  for (const change of either) window.addEventListener(change, told);
   return () => {
-    window.removeEventListener('online', told);
-    window.removeEventListener('offline', told);
+    for (const change of either) window.removeEventListener(change, told);
   };
 }
 
@@ -87,6 +86,8 @@ export function SignalPlace({ children }: { children: ReactNode }) {
   }, [online]);
 
   const missing = [...parts.values()].some((read) => read !== undefined);
+  const title = t('title');
+  const detail = t('detail');
   return (
     <SignalContext value={signal}>
       {online && parts.size === 0 ? null : (
@@ -95,14 +96,14 @@ export function SignalPlace({ children }: { children: ReactNode }) {
           <Suspense
             fallback={
               <p role="alert" className="bg-danger-soft text-text rounded-xl px-4 py-3.5">
-                <span className="font-semibold">{t('title')}</span> {t('detail')}
+                <span className="font-semibold">{title}</span> {detail}
               </p>
             }
           >
             <NoticeBand
               tone="failed"
-              title={t('title')}
-              detail={t('detail')}
+              title={title}
+              detail={detail}
               {...(online && missing
                 ? {
                     action: (
