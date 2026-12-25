@@ -71,7 +71,7 @@ const NOTICES: NoticeViewPage = {
 };
 
 const panels: Record<
-  string,
+  'help' | 'notifications',
   { panel: ReactNode; answer: typeof help; data: unknown; says: string[] }
 > = {
   help: {
@@ -133,7 +133,7 @@ afterEach(() => {
 });
 
 describe.each(['help', 'notifications'] as const)('the panel of %s', (name) => {
-  const { panel, answer, data, says } = panels[name] as (typeof panels)[string];
+  const { panel, answer, data, says } = panels[name];
 
   it('waits and fails with the words of the page alone', async () => {
     answer.mockReturnValue(new Promise(() => undefined));
@@ -145,14 +145,14 @@ describe.each(['help', 'notifications'] as const)('the panel of %s', (name) => {
       root.unmount();
     });
     root = createRoot(document.body.appendChild(document.createElement('div')));
-    answer.mockResolvedValue({ ok: false, error: 'internal' } as ActionResult<unknown>);
+    answer.mockResolvedValue({ ok: false, error: 'internal' });
     await show(panel);
     expect(document.body.textContent).toContain(en[name].readFailed);
     expect(missing).toEqual([]);
   });
 
   it('says the rest with the words of its answer, which the page has not', async () => {
-    answer.mockResolvedValue({ ok: true, data } as ActionResult<unknown>);
+    answer.mockResolvedValue({ ok: true, data });
     await show(panel);
     for (const words of says) {
       expect(document.body.textContent).toContain(words);

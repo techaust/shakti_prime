@@ -97,7 +97,7 @@ export async function ClientMessages({
   children: ReactNode;
 }) {
   if (CLIENT_SCOPES[scope].length === 0) return children;
-  const messages = scopeWords((await getMessages()) as AbstractIntlMessages, scope, {
+  const messages = scopeWords(await getMessages(), scope, {
     authGroups,
     keep,
   });
@@ -142,6 +142,6 @@ export async function PageMessages({
   children: ReactNode;
 }) {
   const { group, parts } = PAGE_WORDS[page];
-  const words = keepMessages((await getMessages()) as AbstractIntlMessages, { [group]: parts });
+  const words = keepMessages(await getMessages(), { [group]: parts });
   return <AddMessages messages={{ [group]: words[group] ?? {} }}>{children}</AddMessages>;
 }

@@ -16,7 +16,7 @@ import { NotificationBell } from '../notifications/notification-bell';
 import { CountBadge } from './count-badge';
 import { DeferredCompanySwitcher, DeferredProfileMenu, type ShellPerson } from './deferred-menus';
 import { SpriteLogo } from './menu-icon';
-import type { CompanyOption } from './menu-triggers';
+import { CompanyLine, type CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
 import { PhoneBar } from './phone-bar';
 import { SettingsBeside } from './settings-beside';
@@ -201,6 +201,8 @@ export function AppShell({
     (c) => activeCompany === undefined || c.entityId === activeCompany,
   );
 
+  const shownCompany = inView.length === 1 ? inView[0] : undefined;
+
   const at = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   // The person's own screens hang on their button, where no line of the menu holds them.
   const own =
@@ -319,6 +321,7 @@ export function AppShell({
               <HelpButton />
             </div>
           </header>
+          <CompanyLine name={shownCompany?.label ?? t('allCompanies')} />
 
           <main
             id="main-content"

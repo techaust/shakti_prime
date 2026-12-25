@@ -316,9 +316,7 @@ test.describe('on a phone', () => {
   test.describe('the names on a small phone with large text (N6)', () => {
     test.use(signedInAs('executive'));
 
-    test('break at no letter in the notification settings, and the company is its sign alone', async ({
-      page,
-    }) => {
+    test('break at no letter in the notification settings', async ({ page }) => {
       for (const width of [320, 390, 430]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto('/settings/notifications');
@@ -356,16 +354,55 @@ test.describe('on a phone', () => {
           ];
           expect(Math.abs(head - tick), `${name} at ${String(width)}`).toBeLessThan(2);
         }
-        const company = page.getByRole('button', { name: /Choose a company$/ });
-        await expect(company).toBeVisible();
-        const cut = await company
-          .locator('span.truncate')
-          .evaluate((name) => name.getClientRects().length > 0);
-        expect(cut, `a piece of the company's name at ${String(width)}`).toBe(false);
         await expectNoAxeViolations(page);
       }
     });
   });
+
+  for (const [role, name] of [
+    ['executive', 'All companies'],
+    ['storeManager', 'Shakti Supreme'],
+  ] as const) {
+    test.describe(`the company's name with large text, as ${role} (N6, W19)`, () => {
+      test.use(signedInAs(role));
+
+      test('is read whole under the bar, whose sign stands alone', async ({ page }) => {
+        await page.goto('/settings/profile');
+        const bar = page.getByRole('banner');
+        const inBar = bar.getByText(name, { exact: true });
+        await expect(inBar).toBeVisible();
+        for (const [width, text] of [
+          [320, 150],
+          [320, 200],
+          [400, 200],
+          [430, 190],
+          [430, 200],
+        ] as const) {
+          const at = `${String(width)} px, ${String(text)} %`;
+          await page.setViewportSize({ width, height: 800 });
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = `${String(size)}%`;
+          }, text);
+          // One of the two holds it, whole: the line under the bar, and no piece of it in the bar.
+          const line = page.locator('p').getByText(name, { exact: true });
+          await expect(line, at).toBeVisible();
+          expect(
+            await line.evaluate((el) => el.scrollWidth - el.clientWidth),
+            at,
+          ).toBeLessThanOrEqual(0);
+          expect((await inBar.boundingBox())?.width ?? 0, at).toBeLessThanOrEqual(1);
+          expect(await tooWide(page), at).toBeLessThanOrEqual(0);
+          await expectNoAxeViolations(page);
+        }
+        // And with the text as it is, the name is in the bar alone.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '';
+        });
+        await expect(inBar).toBeVisible();
+        await expect(page.locator('p').getByText(name, { exact: true })).toBeHidden();
+      });
+    });
+  }
 
   test.describe('the filters of a list', () => {
     test.use(signedInAs('executive'));
